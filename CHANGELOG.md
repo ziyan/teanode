@@ -6,6 +6,16 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.244.0] - 2026-11-28
+
+### Added
+
+- The iPhone and Android Search tab lists what was opened from it lately, with Clear, and shortcuts to common pages before anything is typed. (#808)
+
+### Fixed
+
+- Choosing an action on a feed card says the button in the main chat with the card shown above it, instead of repeating the card's title, and the iPhone and Android apps no longer draw the card as a recording called "Photo". (#807)
+
 ## [0.243.1] - 2026-11-28
 
 ### Fixed
