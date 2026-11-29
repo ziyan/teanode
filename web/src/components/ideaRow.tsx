@@ -8,7 +8,7 @@ import { useToast } from './toast'
 import { useQuery } from './useQuery'
 
 // An idea is an offer of work the agent can do for the person, with what
-// became of it. The Ideas tab lists them all; the drawer shows the first
+// became of it. The Ideas section of the Goals tab lists them all; the drawer shows the first
 // few in an empty conversation. Both draw them with IdeaRow and act on them
 // with the operations below, the same ones the command line and the agent's
 // own idea tool call.
@@ -247,7 +247,7 @@ export function IdeaRow({
 }
 
 // ideaSuggestionCount is how many ideas an empty conversation offers: a
-// start, not the whole list, which is on the Ideas tab.
+// start, not the whole list, which is in the Ideas section of the Goals tab.
 const ideaSuggestionCount = 3
 
 // IdeaSuggestions is the best few open ideas, offered in an empty
