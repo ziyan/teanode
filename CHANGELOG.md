@@ -6,6 +6,17 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.245.0] - 2026-11-29
+
+### Added
+
+- A statement or tax document that failed or imported nothing can be read again from the dashboard's Imports, as on iPhone. (#809)
+
+### Changed
+
+- Finance's Imports on the dashboard shows each file with a preview, where it came from and when on one line, what came of it with a status only when something needs a look, and its buttons in the same place on every row. (#809)
+- On iPhone and Android a message's details line up beside their names, say in words whether the sender is checked, and show the agent's marks as chips; its headers read one to a row with a Copy button. (#810)
+
 ## [0.244.1] - 2026-11-29
 
 ### Fixed
