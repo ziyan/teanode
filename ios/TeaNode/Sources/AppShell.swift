@@ -383,6 +383,10 @@ struct MainView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabViewCustomization($sidebarCustomization)
+        // The bar is drawn again whenever the person's choice of tabs
+        // changes: a tab moved in place keeps the symbol of the tab that was
+        // there before (Chats showing Mail's envelope) until the app restarts.
+        .id(tabBarText)
         // On the iPad the tabs are the sidebar from the start, as the side
         // menu was pinned, rather than a bar of tabs along the top.
         .defaultAdaptableTabBarPlacement(.sidebar)
