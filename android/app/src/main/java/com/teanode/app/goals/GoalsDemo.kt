@@ -33,7 +33,7 @@ private fun goalEntry(
 private val goalEntries: Map<String, String> = linkedMapOf(
     "goal-waiting" to goalEntry(
         "goal-waiting", "Plan the garden for spring", "Draw up a planting plan for the back garden: what goes where, and what to order.",
-        "waiting", "Waiting for you: which beds get sun in the afternoon?", null, emoji = "\uD83E\uDEB4",
+        "waiting", "Waiting for you: which beds get sun in the afternoon?", null, emoji = "\uD83C\uDF31",
     ),
     // On set times: every Monday and one moment.
     "goal-working" to goalEntry(
