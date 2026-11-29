@@ -22,9 +22,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,12 +56,10 @@ import com.teanode.kit.goals.runGoal
 import com.teanode.kit.goals.updateGoal
 import com.teanode.kit.goals.goal
 import com.teanode.kit.goals.setGoalState
-import com.teanode.kit.goals.tellGoal
 import kotlinx.coroutines.launch
 
 /**
- * GoalDetailScreen is one goal: what it is for, what it did, when it runs (with the editor), telling it something, and
- * running it now, pausing, finishing, dropping or reopening it (ios GoalsView.swift, GoalDetail).
+ * GoalDetailScreen is one goal: what it is for, what it did, when it runs (with the editor), and running it now, pausing, finishing, dropping or reopening it (ios GoalsView.swift, GoalDetail).
  */
 @Composable
 fun GoalDetailScreen(conversationId: String) {
@@ -73,7 +69,6 @@ fun GoalDetailScreen(conversationId: String) {
     val scope = rememberCoroutineScope()
     val resources = LocalContext.current.resources
     val goal = rememberLoad(conversationId) { connection.goal(conversationId) ?: throw TeaNodeError.UnreadableAnswer }
-    var told by remember { mutableStateOf("") }
     var isConfirmingDrop by remember { mutableStateOf(false) }
     var isEditingWhen by remember { mutableStateOf(false) }
     var isEditingText by remember { mutableStateOf(false) }
@@ -83,7 +78,6 @@ fun GoalDetailScreen(conversationId: String) {
     var emojiDraft by remember { mutableStateOf("") }
     var descriptionDraft by remember { mutableStateOf("") }
     val titleText = goal.value?.let { found -> "${found.shownEmoji} ${found.goalTitle}" }.orEmpty()
-    val saidTold = stringResource(R.string.goals_said_told)
     val saidMet = stringResource(R.string.goals_said_met)
     val saidDropped = stringResource(R.string.goals_said_dropped)
     val saidReopened = stringResource(R.string.goals_said_reopened)
@@ -164,43 +158,6 @@ fun GoalDetailScreen(conversationId: String) {
                             leadingIcon = Icons.Outlined.Edit,
                             onClick = { whenDraft = GoalWhenDraft.of(found); isEditingWhen = true },
                         )
-                    }
-                }
-                if (found.isOpen) {
-                    item {
-                        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            OutlinedTextField(
-                                value = told,
-                                onValueChange = { text -> told = text },
-                                label = { Text(stringResource(R.string.goals_tell_hint)) },
-                                modifier = Modifier.fillMaxWidth(),
-                                minLines = 2,
-                            )
-                            Text(
-                                stringResource(R.string.goals_tell_footer),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                Button(
-                                    enabled = told.isNotBlank(),
-                                    onClick = {
-                                        val text = told.trim()
-                                        scope.launch {
-                                            try {
-                                                connection.tellGoal(conversationId, text)
-                                                told = ""
-                                                snackbar.show(saidTold)
-                                                goal.refresh()
-                                            } catch (failure: Exception) {
-                                                snackbar.showError(failure)
-                                            }
-                                        }
-                                    },
-                                ) { Text(stringResource(R.string.goals_send)) }
-                            }
-                        }
                     }
                 }
                 val activity = found.activity.orEmpty().filterNotNull()

@@ -128,27 +128,6 @@ it('lists goals by where they stand, with when each runs in words and a Paused g
   expect(screen.getByText('Old goal')).toBeTruthy()
 })
 
-it('answers a goal from its page', async () => {
-  serve([waitingGoal], {
-    activity: [
-      {
-        id: 'a1',
-        createdAt: '2030-05-01T09:00:00Z',
-        goalActivityKind: 'started',
-        activityHeadline: 'Started Boiler reply',
-      },
-    ],
-  })
-  show()
-  fireEvent.click(await screen.findByRole('button', { name: 'Boiler reply' }))
-  expect(await screen.findByText('Started Boiler reply')).toBeTruthy()
-  fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'Yes, write again' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Tell it' }))
-  await waitFor(() =>
-    expect(called('TellAgentGoal')[0]?.[1]).toEqual({ conversationId: 'goal-boiler', text: 'Yes, write again' }),
-  )
-})
-
 it('starts a goal at its own pace with no times, then on set times, then on mail', async () => {
   serve([])
   show()

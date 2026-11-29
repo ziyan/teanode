@@ -159,8 +159,7 @@ struct GoalRow: View {
 }
 
 /// GoalDetail is one goal: what it is for, what it did, when it runs,
-/// telling it something, and running it now, pausing, finishing or
-/// dropping it.
+/// and running it now, pausing, finishing or dropping it.
 struct GoalDetail: View {
     let connection: Connection
     let conversationId: String
@@ -168,7 +167,6 @@ struct GoalDetail: View {
     @Binding var problemText: String?
     @Environment(AppModel.self) private var app
     @State private var goal: AgentGoal?
-    @State private var told = ""
     @State private var isConfirmingDrop = false
     @State private var isEditingWhen = false
     @State private var isEditingWords = false
@@ -177,9 +175,6 @@ struct GoalDetail: View {
         List {
             if let goal {
                 aboutSection(goal)
-                if goal.isOpen {
-                    tellSection
-                }
                 whenSection(goal)
                 activitySection(goal)
                 actionsSection(goal)
@@ -232,16 +227,6 @@ struct GoalDetail: View {
                 app.openedConversationId = goal.conversationId
             }
             .actionColor()
-        }
-    }
-
-    private var tellSection: some View {
-        Section {
-            TextField("Tell it something", text: $told, axis: .vertical)
-            Button("Send") { Task { await tell() } }
-                .disabled(told.trimmed.isEmpty)
-        } footer: {
-            Text("It reads this at its next turn.")
         }
     }
 
@@ -319,18 +304,6 @@ struct GoalDetail: View {
     private func load() async {
         do {
             goal = try await connection.goal(conversationId)
-        } catch {
-            problemText = error.localizedDescription
-        }
-    }
-
-    private func tell() async {
-        let text = told.trimmed
-        do {
-            try await connection.tellGoal(conversationId, text: text)
-            told = ""
-            doneText = String(localized: "Told")
-            await load()
         } catch {
             problemText = error.localizedDescription
         }

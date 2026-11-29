@@ -11,9 +11,6 @@
     <string name="goals_now">当前</string>
     <string name="goals_next_check_in">下次检查</string>
     <string name="goals_open_conversation">打开它的对话</string>
-    <string name="goals_tell_hint">告诉它一些事</string>
-    <string name="goals_send">发送</string>
-    <string name="goals_tell_footer">它会在下一次运行时读到。</string>
     <string name="goals_what_it_did">做了什么</string>
     <string name="goals_mark_met">完成</string>
     <string name="goals_drop">放弃目标</string>
@@ -23,7 +20,6 @@
     <string name="goals_said_met">已标记为达成</string>
     <string name="goals_said_dropped">已放弃</string>
     <string name="goals_said_reopened">已重新开启</string>
-    <string name="goals_said_told">已告知</string>
     <string name="goals_starter_title_hint">要达成什么</string>
     <string name="goals_emoji_hint">表情符号</string>
     <string name="goals_starter_details_hint">怎样算完成，以及它应知道的事</string>

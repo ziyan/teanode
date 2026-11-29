@@ -99,11 +99,6 @@ const RUN_GOAL = `
     RunAgentGoal(conversationId: $conversationId) { conversationId }
   }`
 
-const TELL_GOAL = `
-  mutation ($conversationId: String!, $text: String!) {
-    TellAgentGoal(conversationId: $conversationId, text: $text) { conversationId }
-  }`
-
 const SET_GOAL_STATE = `
   mutation ($conversationId: String!, $goalState: String!) {
     SetAgentGoalState(conversationId: $conversationId, goalState: $goalState) { conversationId }
@@ -432,12 +427,11 @@ function StartGoalCard({ onStarted }: { onStarted: () => void }) {
   )
 }
 
-// GoalPage is one goal: what it is for, where it stands, when it runs, a box
-// to answer it, what it made, and what happened on it.
+// GoalPage is one goal: what it is for, where it stands, when it runs,
+// what it made, and what happened on it.
 function GoalPage({ conversationId, onBack }: { conversationId: string; onBack: () => void }) {
   const { t, language } = useTranslation()
   const toast = useToast()
-  const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState(false)
   // The words being edited, once the person asks to change them; null while
   // the dialog is closed.
@@ -477,14 +471,6 @@ function GoalPage({ conversationId, onBack }: { conversationId: string; onBack: 
 
   const setState = (goalState: GoalState, done: Key) =>
     void act(() => graphql(SET_GOAL_STATE, { conversationId, goalState }), done)
-
-  async function tell(event: FormEvent) {
-    event.preventDefault()
-    const text = answer.trim()
-    if (!text) return
-    await act(() => graphql(TELL_GOAL, { conversationId, text }), 'goals.told')
-    setAnswer('')
-  }
 
   // Only what changed is sent; the server leaves the rest as it is.
   function changedWords(draft: { goalTitle: string; goalEmoji: string; goalDescription: string }) {
@@ -550,22 +536,6 @@ function GoalPage({ conversationId, onBack }: { conversationId: string; onBack: 
           ) : null}
           {found.goalStatus ? <p className="goal-status">{found.goalStatus}</p> : null}
           <p className="goal-description">{found.goalDescription}</p>
-          {isOpen ? (
-            <form className="goal-tell" onSubmit={(event) => void tell(event)}>
-              <textarea
-                rows={2}
-                value={answer}
-                placeholder={t(found.goalState === 'waiting' ? 'goals.answerPlaceholder' : 'goals.tellPlaceholder')}
-                aria-label={t('goals.tellLabel')}
-                onChange={(event) => setAnswer(event.target.value)}
-              />
-              <div>
-                <button type="submit" className="primary" disabled={busy || answer.trim() === ''}>
-                  {t('goals.tell')}
-                </button>
-              </div>
-            </form>
-          ) : null}
           <div className="goal-actions">
             {isWorking ? (
               <button

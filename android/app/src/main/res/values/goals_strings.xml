@@ -11,9 +11,6 @@
     <string name="goals_now">Now</string>
     <string name="goals_next_check_in">Next check-in</string>
     <string name="goals_open_conversation">Open its conversation</string>
-    <string name="goals_tell_hint">Tell it something</string>
-    <string name="goals_send">Send</string>
-    <string name="goals_tell_footer">It reads this at its next turn.</string>
     <string name="goals_what_it_did">What it did</string>
     <string name="goals_mark_met">Done</string>
     <string name="goals_drop">Drop goal</string>
@@ -23,7 +20,6 @@
     <string name="goals_said_met">Marked met</string>
     <string name="goals_said_dropped">Dropped</string>
     <string name="goals_said_reopened">Reopened</string>
-    <string name="goals_said_told">Told</string>
     <string name="goals_starter_title_hint">What to work toward</string>
     <string name="goals_emoji_hint">Emoji</string>
     <string name="goals_starter_details_hint">What done looks like, and anything it should know</string>

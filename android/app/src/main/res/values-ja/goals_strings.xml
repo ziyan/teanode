@@ -11,9 +11,6 @@
     <string name="goals_now">現在</string>
     <string name="goals_next_check_in">次の確認</string>
     <string name="goals_open_conversation">会話を開く</string>
-    <string name="goals_tell_hint">伝えたいこと</string>
-    <string name="goals_send">送信</string>
-    <string name="goals_tell_footer">次のターンで読みます。</string>
     <string name="goals_what_it_did">したこと</string>
     <string name="goals_mark_met">完了</string>
     <string name="goals_drop">目標をやめる</string>
@@ -23,7 +20,6 @@
     <string name="goals_said_met">達成にしました</string>
     <string name="goals_said_dropped">やめました</string>
     <string name="goals_said_reopened">再開しました</string>
-    <string name="goals_said_told">伝えました</string>
     <string name="goals_starter_title_hint">目指すこと</string>
     <string name="goals_emoji_hint">絵文字</string>
     <string name="goals_starter_details_hint">完了の条件と、知っておくべきこと</string>

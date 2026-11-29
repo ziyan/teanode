@@ -103,18 +103,15 @@ class GoalsTest {
     }
 
     @Test
-    fun aGoalIsToldRunAndItsStateIsSet() = runBlocking {
+    fun aGoalIsRunAndItsStateIsSet() = runBlocking {
         val (connection, fake) = fakeConnection {
-            """{"data":{"TellAgentGoal":{"conversationId":"c","goalTitle":"T","goalDescription":"D","goalState":"working","goalStatus":""},
-                "RunAgentGoal":{"conversationId":"c","goalTitle":"T","goalDescription":"D","goalState":"working","goalStatus":""},
+            """{"data":{"RunAgentGoal":{"conversationId":"c","goalTitle":"T","goalDescription":"D","goalState":"working","goalStatus":""},
                 "SetAgentGoalState":{"conversationId":"c","goalTitle":"T","goalDescription":"D","goalState":"paused","goalStatus":""}}}"""
         }
-        connection.tellGoal("c", "Keep going")
         connection.runGoal("c")
         connection.setGoalState("c", "paused")
-        assertEquals(JsonPrimitive("Keep going"), sentVariables(fake, 0)["text"])
-        assertEquals(JsonPrimitive("c"), sentVariables(fake, 1)["conversationId"])
-        assertEquals(JsonPrimitive("paused"), sentVariables(fake, 2)["goalState"])
+        assertEquals(JsonPrimitive("c"), sentVariables(fake, 0)["conversationId"])
+        assertEquals(JsonPrimitive("paused"), sentVariables(fake, 1)["goalState"])
     }
 
     @Test

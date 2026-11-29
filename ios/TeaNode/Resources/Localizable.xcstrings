@@ -22865,22 +22865,6 @@
         }
       }
     },
-    "It reads this at its next turn.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "次のターンで読みます。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "它会在下一次运行时读到。"
-          }
-        }
-      }
-    },
     "It takes no more turns. You can reopen it later.": {
       "localizations": {
         "ja": {
@@ -41484,22 +41468,6 @@
         }
       }
     },
-    "Tell it something": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "伝えたいこと"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "告诉它一些事"
-          }
-        }
-      }
-    },
     "Tell me about what arrives here that I should know now": {
       "localizations": {
         "ja": {
@@ -45184,22 +45152,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已用 token"
-          }
-        }
-      }
-    },
-    "Told": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "伝えました"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已告知"
           }
         }
       }

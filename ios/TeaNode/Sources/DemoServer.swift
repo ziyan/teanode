@@ -412,7 +412,7 @@
                     #","goalOriginTitle":null,"activity":[{"id":"a1","createdAt":"2026-10-10T07:00:00Z","goalActivityKind":"turn","activityHeadline":"Dropped four articles","activityDetail":"Four pieces had sat unread for a month."},{"id":"a2","createdAt":"2026-10-03T07:00:00Z","goalActivityKind":"turn","activityHeadline":"Checked the list","activityDetail":""}]}"#
                 return #"{"data":{"GetAgentGoal":"# + String(found.json.dropLast()) + activity + "}}"
             }
-            for operation in ["StartAgentGoal", "UpdateAgentGoal", "RunAgentGoal", "TellAgentGoal", "SetAgentGoalState"] where query.contains(operation) {
+            for operation in ["StartAgentGoal", "UpdateAgentGoal", "RunAgentGoal", "SetAgentGoalState"] where query.contains(operation) {
                 return #"{"data":{"\#(operation)":{"conversationId":"g2"}}}"#
             }
             return nil
