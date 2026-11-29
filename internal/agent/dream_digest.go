@@ -35,7 +35,9 @@ func (self *Agent) dreamDigest(ctx context.Context, run *Run, record *models.Age
 			log.Warningf("cannot list what is waiting to be read: %s", err)
 			return
 		}
-		if previous < 0 {
+		// The backlog is what waited when the night began reading; the
+		// reading at the night's end does not restate it smaller.
+		if previous < 0 && record.Backlog == 0 {
 			record.Backlog = int(backlog)
 		}
 		// A page that left the backlog as it was read nothing: the model
@@ -325,6 +327,13 @@ func (self *Agent) digestShown(ctx context.Context, run *Run, documents []*model
 		return 0, false
 	}
 	answer, err := self.parseDigestResponse(ctx, run, budget, thinking.Text)
+	if err != nil && ctx.Err() != nil {
+		// An answer cut off by the end of the reading's time is not one
+		// the model garbled: counted as one, a batch cut off twice was let
+		// go as read without a word of it filed.
+		log.Infof("a dream's reading ran out of time in the middle of an answer about %d documents; they wait", len(documents))
+		return 0, false
+	}
 	if err != nil {
 		self.retitle(ctx, run, thinking.Conversation, fmt.Sprintf("Read %d documents, and the answer could not be read: %s", len(documents), cutRunes(err.Error(), 160)))
 		return 0, self.givingUpOn(ctx, run, documents) && completeDigestWithoutFacts(ctx, run, documents, complete)

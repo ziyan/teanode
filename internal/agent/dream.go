@@ -151,7 +151,13 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	// person's records, not from what the reading files, so nothing is lost
 	// by writing them first.
 	self.dreamJournal(ctx, run, record, budget)
-	self.dreamDigest(ctx, run, record, budget)
+	// The reading has half of what is left of the night, and the rest at
+	// its end. It goes on until nothing is waiting, so with a backlog of
+	// thousands it took the whole night and the phases after it (the
+	// timeline, the overviews, the themes, the reflections) never ran.
+	reading, stopReading := shareOfNight(ctx, dreamReadingShare)
+	self.dreamDigest(reading, run, record, budget)
+	stopReading()
 	// The pictures after the words, and outside the reading's share of
 	// the night: what is decided here is not what to read but what is
 	// worth opening at all, and the reading would otherwise take the
@@ -179,6 +185,15 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	self.dreamReflect(ctx, run, record, budget)
 	self.dreamQuietHalf(ctx, run, record, time.Now())
 	self.dreamAssociate(ctx, run, record, budget)
+	// What is left of the night goes back to the reading, keeping the
+	// vectors' grace for what it files.
+	reading, stopReading = shareOfNight(ctx, 1)
+	if deadline, hasDeadline := reading.Deadline(); hasDeadline {
+		stopReading()
+		reading, stopReading = context.WithDeadline(ctx, deadline.Add(-dreamGrace))
+	}
+	self.dreamDigest(reading, run, record, budget)
+	stopReading()
 	// Vectors before rehearsal, because rehearsal asks the graph by
 	// meaning and everything filed tonight has no vector until this runs.
 	// The other way round, a night's own work was invisible to the phase
@@ -233,6 +248,24 @@ const (
 	dreamGrace     = 5 * time.Minute
 	dreamOutOfTime = "the night ran out of time before every phase had run; the next one carries on"
 )
+
+// dreamReadingShare is the part of the night the reading has before the
+// other phases run; what they leave is read at the end.
+const dreamReadingShare = 0.5
+
+// shareOfNight is the night's context cut at a share of the time it has
+// left: a night with no deadline is not cut.
+func shareOfNight(ctx context.Context, share float64) (context.Context, context.CancelFunc) {
+	deadline, hasDeadline := ctx.Deadline()
+	if !hasDeadline {
+		return context.WithCancel(ctx)
+	}
+	left := time.Until(deadline)
+	if left <= 0 {
+		return context.WithCancel(ctx)
+	}
+	return context.WithDeadline(ctx, time.Now().Add(time.Duration(float64(left)*share)))
+}
 
 // graceAfter is the night's own context while it has at least the grace
 // left, and the grace of its own once it has not: for the work that must
