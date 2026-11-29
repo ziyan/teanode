@@ -96,8 +96,8 @@ func GoalPath(conversationId string) string {
 	return "/settings/agent/goals?goal=" + url.QueryEscape(conversationId)
 }
 
-// IdeasPath opens the agent's ideas.
-const IdeasPath = "/settings/agent/ideas"
+// IdeasPath opens the agent's ideas, the Ideas section of the Goals tab.
+const IdeasPath = "/settings/agent/goals#ideas"
 
 // isDashboardAddress says an address from a document is a path of this
 // dashboard: a slash and then a letter, a digit or one of ._~-, with no
