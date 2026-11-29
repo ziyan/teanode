@@ -121,7 +121,8 @@
             } else if query.contains("ListMailboxThreads") {
                 answer = Self.threads
             } else if query.contains("GetMailboxThread") {
-                answer = Self.letterThread
+                // The plumber's message (m1) is the letter under its own subject, so one opened over the other shows.
+                answer = query.contains(#""itemId":"m1""#) ? Self.letterThread.replacingOccurrences(of: "The weekly garden letter", with: "Thursday at 9") : Self.letterThread
             } else if query.contains("GetMailContent") {
                 answer = Self.letterContent
             } else if query.contains("AgentGraphChildren") {

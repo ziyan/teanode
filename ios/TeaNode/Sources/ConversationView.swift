@@ -30,6 +30,8 @@ struct ConversationView: View {
     /// however far up it is, where scrolling to the last line needs that
     /// line built, which a long lazy list has not done.
     @State private var scrollPosition = ScrollPosition(edge: .bottom)
+    /// The jumps to the end while a transcript just opened settles (settleAtEnd).
+    @State private var settlingAtEnd: Task<Void, Never>?
     /// When the person last moved the conversation themselves, and the pending second look for its end after a card folds.
     @State private var lastScrolledAt = Date.distantPast
     @State private var refindEnd: Task<Void, Never>?
@@ -284,10 +286,10 @@ struct ConversationView: View {
             // Read, or read again on coming back: opened at its end, where
             // the newest message is, whatever the lazy list measured first.
             .onChange(of: model.isLoaded) { _, isLoaded in
-                if isLoaded { scrollPosition.scrollTo(edge: .bottom) }
+                if isLoaded { settleAtEnd(scroller) }
             }
             .onAppear {
-                if model.isLoaded { scrollPosition.scrollTo(edge: .bottom) }
+                if model.isLoaded { settleAtEnd(scroller) }
             }
             // The cards of the messages read so far, asked for before the lazy
             // list draws them (LinkPreviewBelow).
@@ -352,6 +354,29 @@ struct ConversationView: View {
         try? await Task.sleep(for: .milliseconds(150))
         guard !Task.isCancelled, lastScrolledAt < askedAt else { return }
         scrollPosition.scrollTo(edge: .bottom)
+    }
+
+    /// Opens the transcript at its end and keeps it there while the rows
+    /// settle. The first jump to the edge is made from heights the lazy list
+    /// guessed for rows it had not drawn; when the newest rows came out taller
+    /// (a table, a card, a quoted reply), the view was left well above the
+    /// end, with the newest messages below it. The last row is asked for by
+    /// its id a few times as the layout settles, which draws it, and the edge
+    /// after it. Not once the person has scrolled.
+    private func settleAtEnd(_ scroller: ScrollViewProxy) {
+        let openedAt = Date.now
+        scrollPosition.scrollTo(edge: .bottom)
+        settlingAtEnd?.cancel()
+        settlingAtEnd = Task { @MainActor in
+            for waitMilliseconds in [80, 250, 600, 1200] {
+                try? await Task.sleep(for: .milliseconds(waitMilliseconds))
+                guard !Task.isCancelled, lastScrolledAt < openedAt, !isFingerOnList else { return }
+                if let lastId = ConversationItem.items(of: shownLines).last?.id {
+                    scroller.scrollTo(lastId, anchor: .bottom)
+                }
+                scrollPosition.scrollTo(edge: .bottom)
+            }
+        }
     }
 
     private func messages(_ scroller: ScrollViewProxy) -> some View {
