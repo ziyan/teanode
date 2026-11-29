@@ -100,7 +100,7 @@ class JournalNarrativeTest {
     fun aRecordWithNoScreenOpensItsPartOrNothing() {
         assertEquals(JournalRecordOpening.Part("calendar"), JournalRecordOpening.of("calendar_occurrence", "e@t", "/calendar"))
         assertEquals(JournalRecordOpening.Part("finance"), JournalRecordOpening.of("finance_transaction", "t1", "/finance"))
-        assertEquals(JournalRecordOpening.Part("ideas"), JournalRecordOpening.of("idea", "i1", ""))
+        assertEquals(JournalRecordOpening.Part("goals"), JournalRecordOpening.of("idea", "i1", ""))
         assertEquals(JournalRecordOpening.Part("goals"), JournalRecordOpening.of("goal", "g1", ""))
         assertEquals(JournalRecordOpening.Part("shopping"), JournalRecordOpening.of("shopping_trip", "s1", "/shopping"))
         // The part is by the app's own name for it, which the app opens.

@@ -1,16 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ideas_title">想法</string>
-    <string name="ideas_for_you">为你</string>
-    <string name="ideas_for_you_empty">还没有。你的助手每晚会从你的邮件和记忆中寻找想法。</string>
-    <string name="ideas_for_you_footer">从你的邮件、记忆和日历中发现。在你发出它打开的请求之前，什么都不会开始。</string>
-    <string name="ideas_history">历史</string>
+    <string name="ideas_hint">你的助手可以替你接手的事。</string>
+    <string name="ideas_past">过往想法（%1$d）</string>
+    <string name="ideas_past_hide">隐藏过往想法</string>
     <string name="ideas_try_it">试试</string>
     <string name="ideas_dismiss">忽略</string>
     <string name="ideas_done">完成</string>
     <string name="ideas_restore">恢复</string>
     <string name="ideas_more_actions">更多操作</string>
-    <string name="ideas_said_dismissed">已忽略。想找回时在历史中。</string>
+    <string name="ideas_said_dismissed">已忽略。想找回时在过往想法中。</string>
     <string name="ideas_said_done">已标记为完成。</string>
     <string name="ideas_said_restored">已放回待选的想法中。</string>
     <string name="ideas_category_assistant">更好地使用你的助手</string>

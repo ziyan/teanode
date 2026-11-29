@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.teanode.app.R
+import com.teanode.app.ideas.ideasSection
+import com.teanode.app.ideas.rememberGoalIdeas
 import com.teanode.app.session.LocalConnection
 import com.teanode.app.shell.LocalAppNavigator
 import com.teanode.app.ui.components.EmptyState
@@ -46,6 +48,7 @@ fun GoalsSection() {
     val connection = LocalConnection.current
     val navigator = LocalAppNavigator.current
     val goals = rememberLoad { connection.goals() }
+    val goalIdeas = rememberGoalIdeas()
     // The list is read again every ten seconds without a spinner; a failed quiet read leaves what is shown.
     LaunchedEffect(goals, connection) {
         while (true) {
@@ -65,7 +68,7 @@ fun GoalsSection() {
         LoadedContent(
             state = goals,
             modifier = Modifier.fillMaxSize().padding(contentPadding),
-            isEmpty = { list -> list.isEmpty() },
+            isEmpty = { list -> list.isEmpty() && !goalIdeas.isShown },
             empty = {
                 EmptyState(
                     icon = Icons.Outlined.TrackChanges,
@@ -83,6 +86,7 @@ fun GoalsSection() {
                 goalSection(R.string.goals_working, list.filter { goal -> goal.goalState == "working" }) { goal ->
                     navigator.navigate(GoalRoutes.detail(goal.conversationId))
                 }
+                ideasSection(goalIdeas)
                 goalSection(R.string.goals_paused, list.filter { goal -> goal.isPaused }) { goal ->
                     navigator.navigate(GoalRoutes.detail(goal.conversationId))
                 }

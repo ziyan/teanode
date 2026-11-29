@@ -53,7 +53,7 @@ again with a fresh token after a 401, as the iPhone app does.
 
 ## The contract for a part of the app
 
-Every part of TeaNode (`AppSection`: Chats, Journal, Goals, Ideas, Mail, Calendar, Contacts, Photos, Location, Health,
+Every part of TeaNode (`AppSection`: Chats, Journal, Goals, Mail, Calendar, Contacts, Photos, Location, Health,
 Passwords, Shopping, Knowledge, Finance, Recordings, Coding, Settings) already exists as a placeholder, in its own
 package, plugged into the shell. Building a part means filling its package. Nobody edits the shell, `Areas.kt` or
 `AndroidManifest.xml` for it.

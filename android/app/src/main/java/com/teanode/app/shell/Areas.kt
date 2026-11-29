@@ -8,7 +8,6 @@ import com.teanode.app.feed.feedArea
 import com.teanode.app.finance.financeArea
 import com.teanode.app.goals.goalsArea
 import com.teanode.app.health.healthArea
-import com.teanode.app.ideas.ideasArea
 import com.teanode.app.journal.journalArea
 import com.teanode.app.knowledge.knowledgeArea
 import com.teanode.app.location.locationArea
@@ -27,7 +26,7 @@ import com.teanode.app.shopping.shoppingArea
  */
 object Areas {
     val all: List<Area> = listOf(
-        feedArea, chatsArea, journalArea, goalsArea, ideasArea, mailArea, calendarArea, locationArea, contactsArea, photosArea,
+        feedArea, chatsArea, journalArea, goalsArea, mailArea, calendarArea, locationArea, contactsArea, photosArea,
         healthArea, passwordsArea, shoppingArea, knowledgeArea, financeArea, recordingsArea, codingArea, settingsArea,
         searchArea,
     )

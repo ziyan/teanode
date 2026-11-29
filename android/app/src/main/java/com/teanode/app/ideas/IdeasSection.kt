@@ -2,11 +2,9 @@ package com.teanode.app.ideas
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
@@ -35,26 +33,39 @@ import com.teanode.app.R
 import com.teanode.app.goals.ChatHandoff
 import com.teanode.app.session.LocalConnection
 import com.teanode.app.shell.LocalAppNavigator
-import com.teanode.app.ui.components.LoadedContent
 import com.teanode.app.ui.components.LocalSnackbar
 import com.teanode.app.ui.components.TeaNodeRow
-import com.teanode.app.ui.components.TeaNodeScreen
 import com.teanode.app.ui.components.TeaNodeSectionHeader
 import com.teanode.app.ui.components.rememberLoad
 import com.teanode.kit.Connection
+import com.teanode.app.ui.components.LoadState
 import com.teanode.kit.ideas.IdeaEntry
+import com.teanode.kit.ideas.IdeaList
 import com.teanode.kit.ideas.allIdeas
 import com.teanode.kit.ideas.setIdeaStatus
 import com.teanode.kit.ideas.startIdea
 import kotlinx.coroutines.launch
 
 /**
- * IdeasSection is the dashboard's Ideas tab (ios IdeasView.swift, IdeasScreen): ideas found for the person in their
- * own mail and memory, the catalog's ideas by category, and what became of the rest. Trying one starts a conversation
- * of its own and sends the request it opens with; nothing starts before that.
+ * GoalIdeas is what the Ideas section of the Goals screen holds and does (ios IdeasView.swift, IdeasSection): the
+ * ideas read from the server, and trying, dismissing, finishing or restoring one. Trying one starts a conversation of
+ * its own and sends the request it opens with; nothing starts before that.
  */
+class GoalIdeas(
+    val ideas: LoadState<IdeaList>,
+    val isBusy: Boolean,
+    val isShowingHistory: Boolean,
+    val start: (IdeaEntry) -> Unit,
+    val setStatus: (IdeaEntry, String) -> Unit,
+    val openConversation: (String) -> Unit,
+    val toggleHistory: () -> Unit,
+) {
+    /** Whether there is an idea to show, on offer or in the history; with none the section draws nothing. */
+    val isShown: Boolean get() = ideas.value?.ideas?.isNotEmpty() == true
+}
+
 @Composable
-fun IdeasSection() {
+fun rememberGoalIdeas(): GoalIdeas {
     val connection = LocalConnection.current
     val navigator = LocalAppNavigator.current
     val snackbar = LocalSnackbar.current
@@ -62,11 +73,18 @@ fun IdeasSection() {
     val language = Connection.shownLanguage()
     val ideas = rememberLoad { connection.allIdeas(language) }
     var isBusy by remember { mutableStateOf(false) }
+    var isShowingHistory by remember { mutableStateOf(false) }
     val saidDismissed = stringResource(R.string.ideas_said_dismissed)
     val saidDone = stringResource(R.string.ideas_said_done)
     val saidRestored = stringResource(R.string.ideas_said_restored)
 
-    fun setStatus(idea: IdeaEntry, ideaStatus: String, said: String) {
+    /** Says what became of an idea: done, dismissed, or open again. */
+    fun setStatus(idea: IdeaEntry, ideaStatus: String) {
+        val said = when (ideaStatus) {
+            "dismissed" -> saidDismissed
+            "done" -> saidDone
+            else -> saidRestored
+        }
         scope.launch {
             try {
                 connection.setIdeaStatus(idea.id, ideaStatus)
@@ -93,53 +111,48 @@ fun IdeasSection() {
         }
     }
 
-    TeaNodeScreen(title = stringResource(R.string.ideas_title)) { contentPadding ->
-        LoadedContent(ideas, modifier = Modifier.fillMaxSize().padding(contentPadding)) { list ->
-            LazyColumn(Modifier.fillMaxSize()) {
-                item(key = "for-you") { TeaNodeSectionHeader(stringResource(R.string.ideas_for_you)) }
-                if (list.forYou.isEmpty()) {
-                    item(key = "for-you-empty") {
-                        Text(
-                            stringResource(R.string.ideas_for_you_empty),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                items(list.forYou, key = { idea -> "you-${idea.id}" }) { idea ->
-                    OpenIdeaRow(idea, isBusy, onTry = { start(idea) }, onDismiss = { setStatus(idea, "dismissed", saidDismissed) })
-                }
-                item(key = "for-you-footer") {
-                    Text(
-                        stringResource(R.string.ideas_for_you_footer),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                for (group in list.byCategory) {
-                    item(key = "category-${group.ideaCategory}") { TeaNodeSectionHeader(IdeaWords.category(group.ideaCategory)) }
-                    items(group.ideas, key = { idea -> "catalog-${idea.id}" }) { idea ->
-                        OpenIdeaRow(idea, isBusy, onTry = { start(idea) }, onDismiss = { setStatus(idea, "dismissed", saidDismissed) })
-                    }
-                }
-                historySection(list.history, onOpenConversation = { conversationId -> ChatHandoff.open(navigator, conversationId) },
-                    onDone = { idea -> setStatus(idea, "done", saidDone) }, onRestore = { idea -> setStatus(idea, "open", saidRestored) })
-            }
-        }
-    }
+    return GoalIdeas(
+        ideas = ideas,
+        isBusy = isBusy,
+        isShowingHistory = isShowingHistory,
+        start = ::start,
+        setStatus = ::setStatus,
+        openConversation = { conversationId -> ChatHandoff.open(navigator, conversationId) },
+        toggleHistory = { isShowingHistory = !isShowingHistory },
+    )
 }
 
-private fun LazyListScope.historySection(
-    history: List<IdeaEntry>,
-    onOpenConversation: (String) -> Unit,
-    onDone: (IdeaEntry) -> Unit,
-    onRestore: (IdeaEntry) -> Unit,
-) {
-    if (history.isEmpty()) return
-    item(key = "history") { TeaNodeSectionHeader(stringResource(R.string.ideas_history)) }
-    items(history, key = { idea -> "history-${idea.id}" }) { idea ->
-        HistoryIdeaRow(idea, onOpenConversation, onDone, onRestore)
+/**
+ * The Ideas section of the Goals list: ideas found for the person in their own mail and memory first, then the
+ * catalog's, and a row at the end that shows what became of the rest.
+ */
+fun LazyListScope.ideasSection(goalIdeas: GoalIdeas) {
+    val list = goalIdeas.ideas.value ?: return
+    if (!goalIdeas.isShown) return
+    item(key = "ideas-header") { TeaNodeSectionHeader(stringResource(R.string.ideas_title)) }
+    item(key = "ideas-hint") {
+        Text(
+            stringResource(R.string.ideas_hint),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    val offered = list.forYou + list.byCategory.flatMap { group -> group.ideas }
+    items(offered, key = { idea -> "idea-${idea.id}" }) { idea ->
+        OpenIdeaRow(idea, goalIdeas.isBusy, onTry = { goalIdeas.start(idea) }, onDismiss = { goalIdeas.setStatus(idea, "dismissed") })
+    }
+    if (list.history.isEmpty()) return
+    item(key = "ideas-past") {
+        TeaNodeRow(
+            headline = if (goalIdeas.isShowingHistory) stringResource(R.string.ideas_past_hide) else stringResource(R.string.ideas_past, list.history.size),
+            onClick = goalIdeas.toggleHistory,
+        )
+    }
+    if (goalIdeas.isShowingHistory) {
+        items(list.history, key = { idea -> "history-${idea.id}" }) { idea ->
+            HistoryIdeaRow(idea, goalIdeas.openConversation, onDone = { done -> goalIdeas.setStatus(done, "done") }, onRestore = { restored -> goalIdeas.setStatus(restored, "open") })
+        }
     }
 }
 
