@@ -107,7 +107,9 @@
             } else if query.contains("GetServiceCapabilities") {
                 answer = #"{"data":{"GetServiceCapabilities":{"isMailRoutingEnabled":true,"isMailboxEnabled":true,"isCalendarEnabled":true,"isRemindersEnabled":true,"isContactsEnabled":true,"isPhotosEnabled":true,"isAssistantEnabled":true,"hasPendingServiceRestart":false,"hasCompletedSetup":true}}}"#
             } else if query.contains("ReadAgentConversation") {
-                if Self.screen?.hasPrefix("conversation-long-message") == true {
+                if Self.screen?.hasPrefix("conversation-many") == true {
+                    answer = Self.manyMessagesConversation
+                } else if Self.screen?.hasPrefix("conversation-long-message") == true {
                     answer = Self.longMessageConversation
                 } else if Self.screen == "conversation-link" {
                     answer = Self.linkConversation
@@ -811,6 +813,25 @@
         static var opensMainChat: Bool {
             guard isRequested, let screen else { return false }
             return screen == "conversation" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
+                || screen == "conversation-many"
+        }
+
+        /// `-TeaNodeScreen conversation-many`: a hundred messages of every
+        /// height, the newest last, opened at once; `conversation-many-from-chats`
+        /// opens it from the list of conversations a moment after launch, as a
+        /// person does. Either should show the last message at the bottom.
+        static var manyMessagesConversation: String {
+            var messages: [String] = []
+            for index in 0..<50 {
+                let minute = String(format: "%02d", index % 60)
+                messages.append(#"{"id":"u\#(index)","createdAt":"2026-10-10T09:\#(minute):00Z","role":"user","content":"Question \#(index + 1): what about the garden this week?"}"#)
+                let paragraphs = (0...(index % 4)).map { "Paragraph \($0 + 1) of answer \(index + 1) talks about the roses, the tomatoes and the bulbs, and runs on for a few lines so its height is not the height of a line." }
+                let list = index % 3 == 0 ? "\\n\\n- **Monday** prune the roses\\n- **Wednesday** water the beds\\n- **Friday** plant the bulbs" : ""
+                let content = paragraphs.joined(separator: "\\n\\n") + list
+                messages.append(#"{"id":"a\#(index)","createdAt":"2026-10-10T09:\#(minute):05Z","role":"assistant","content":"\#(content)"}"#)
+            }
+            messages[messages.count - 1] = #"{"id":"last","createdAt":"2026-10-10T10:00:05Z","role":"assistant","content":"This is the newest message, at the very end."}"#
+            return #"{"data":{"ReadAgentConversation":{"conversation":{"id":"main","kind":"main","title":null,"summary":null,"lastAt":"2026-10-10T10:00:05Z"},"todos":[],"messages":["# + messages.joined(separator: ",") + #"],"total":300},"ListAgentInteractions":[]}}"#
         }
 
         /// What the Search tab finds for the words, as the server answers a
