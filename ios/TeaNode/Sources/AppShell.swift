@@ -392,6 +392,18 @@ struct MainView: View {
         }
         .modifier(PhotoScaleAccessory(isShown: !isWide && app.isPhotoScaleOffered, scale: Bindable(app).photoScale))
         .environment(\.symbolVariants, .none)
+        #if DEBUG
+            // `-TeaNodeScreen tab-bar-edited`: Chats taken out of the bar and put back, as
+            // the tab bar editor does, then chosen; its tab shows its own symbol.
+            .task {
+                guard DemoServer.isRequested, DemoServer.screen == "tab-bar-edited" else { return }
+                try? await Task.sleep(for: .seconds(1))
+                tabBarText = TabBarChoice.text(of: [.feed, .mail, .calendar])
+                try? await Task.sleep(for: .seconds(1))
+                tabBarText = TabBarChoice.defaultText
+                tab = .section(.agent)
+            }
+        #endif
     }
 
     /// The tab chosen, where choosing the More tab while it is on screen goes
