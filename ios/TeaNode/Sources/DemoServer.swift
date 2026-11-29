@@ -830,7 +830,23 @@
                 let content = paragraphs.joined(separator: "\\n\\n") + list
                 messages.append(#"{"id":"a\#(index)","createdAt":"2026-10-10T09:\#(minute):05Z","role":"assistant","content":"\#(content)"}"#)
             }
-            messages[messages.count - 1] = #"{"id":"last","createdAt":"2026-10-10T10:00:05Z","role":"assistant","content":"This is the newest message, at the very end."}"#
+            // The end of a working day's chat: a mail asked about, the tools
+            // that read it, an answer with a table, a quoted answer replied to,
+            // and the agent's last word.
+            messages.removeLast()
+            let table = "Here are the bills due:\\n\\n| Bill | Due | Amount | Paid |\\n|---|---|---:|---|\\n| Water | Dec 2 | 41.20 | no |\\n| Power | Dec 5 | 88.10 | no |\\n| Phone | Dec 9 | 30.00 | yes |"
+            messages += [
+                #"{"id":"e1","createdAt":"2026-10-10T09:50:00Z","role":"user","content":"File this one with the bills","references":[{"itemId":"item-bill","threadId":"thread-bill","subject":"Your invoice for November","from":"Water Company"}]}"#,
+                #"{"id":"e2","createdAt":"2026-10-10T09:50:01Z","role":"assistant","content":"","toolCalls":[{"id":"t1","name":"think_harder","arguments":"{}","intention":"Thinking it over"}]}"#,
+                #"{"id":"e3","createdAt":"2026-10-10T09:50:02Z","role":"tool","name":"think_harder","content":"Read it, then move it.","toolCallId":"t1"}"#,
+                #"{"id":"e4","createdAt":"2026-10-10T09:50:03Z","role":"assistant","content":"","toolCalls":[{"id":"t2","name":"mail_read","arguments":"{}","intention":"Reading the invoice"}]}"#,
+                #"{"id":"e5","createdAt":"2026-10-10T09:50:04Z","role":"tool","name":"mail_read","content":"{}","toolCallId":"t2"}"#,
+                #"{"id":"e6","createdAt":"2026-10-10T09:50:05Z","role":"assistant","content":"\#(table)"}"#,
+                #"{"id":"e7","createdAt":"2026-10-10T09:59:00Z","role":"user","content":"Did it keep its unread mark?","references":[{"agentMessageId":"e6","quotedRole":"assistant","quotedText":"Moved the invoice to **Bills**, keeping its read mark as it was."}]}"#,
+                #"{"id":"e8","createdAt":"2026-10-10T09:59:01Z","role":"assistant","content":"","toolCalls":[{"id":"t3","name":"subagent","arguments":"{}","intention":"Checking the folder"}]}"#,
+                #"{"id":"e9","createdAt":"2026-10-10T09:59:30Z","role":"tool","name":"subagent","content":"{\"answer\":\"It is unread in Bills.\"}","toolCallId":"t3"}"#,
+                #"{"id":"last","createdAt":"2026-10-10T10:00:05Z","role":"assistant","content":"This is the newest message, at the very end: the invoice is in **Bills** and still unread."}"#,
+            ]
             return #"{"data":{"ReadAgentConversation":{"conversation":{"id":"main","kind":"main","title":null,"summary":null,"lastAt":"2026-10-10T10:00:05Z"},"todos":[],"messages":["# + messages.joined(separator: ",") + #"],"total":300},"ListAgentInteractions":[]}}"#
         }
 
