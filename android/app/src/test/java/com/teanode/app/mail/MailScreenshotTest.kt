@@ -62,13 +62,16 @@ class MailScreenshotTest {
     @Test fun `search everywhere`() { show(Look.Light, waitsFor = "Lunch on Friday?") { mail -> list(inbox, mail, words = "lunch") }; composeRule.photograph("mail-search-light") }
 
     @Composable
-    private fun thread(itemId: String, mail: MailModel, everythingOpen: Boolean = false) =
-        MailThreadScreen(mail, itemId, "folder-inbox", onBack = {}, onCompose = { _, _ -> }, startsWithEverythingOpen = everythingOpen)
+    private fun thread(itemId: String, mail: MailModel, everythingOpen: Boolean = false, detailsShown: Boolean = false) =
+        MailThreadScreen(mail, itemId, "folder-inbox", onBack = {}, onCompose = { _, _ -> }, startsWithEverythingOpen = everythingOpen, startsWithDetailsShown = detailsShown)
 
     @Test fun `thread light`() { show(Look.Light, waitsFor = "Hi Alex") { mail -> thread("item-lunch", mail) }; composeRule.photograph("mail-thread-light") }
     @Test fun `thread dark`() { show(Look.Dark, waitsFor = "Hi Alex") { mail -> thread("item-lunch", mail) }; composeRule.photograph("mail-thread-dark") }
     @Test fun `thread largest text`() { show(Look.Light, 2f, "Hi Alex") { mail -> thread("item-lunch", mail) }; composeRule.photograph("mail-thread-largest-text-light") }
     @Test fun `thread with everything open`() { show(Look.Light, waitsFor = "Are you free for lunch", content = { mail -> thread("item-lunch", mail, true) }); composeRule.photograph("mail-thread-all-open-light") }
+    @Test fun `message details light`() { show(Look.Light, waitsFor = "Sender checked") { mail -> thread("item-invoice", mail, detailsShown = true) }; composeRule.photograph("mail-message-details-light") }
+    @Test fun `message details dark`() { show(Look.Dark, waitsFor = "Sender checked") { mail -> thread("item-invoice", mail, detailsShown = true) }; composeRule.photograph("mail-message-details-dark") }
+    @Test fun `message details largest text`() { show(Look.Light, 2f, "Sender checked") { mail -> thread("item-invoice", mail, detailsShown = true) }; composeRule.photograph("mail-message-details-largest-text-light") }
     @Test fun `thread with an attachment`() { show(Look.Light, waitsFor = "receipt-1042.pdf") { mail -> thread("item-invoice", mail) }; composeRule.photograph("mail-thread-attachment-light") }
     @Test fun `thread with an attachment dark`() { show(Look.Dark, waitsFor = "receipt-1042.pdf") { mail -> thread("item-invoice", mail) }; composeRule.photograph("mail-thread-attachment-dark") }
 

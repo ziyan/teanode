@@ -120,6 +120,10 @@
                 answer = Self.mailboxes
             } else if query.contains("ListMailboxThreads") {
                 answer = Self.threads
+            } else if query.contains("GetMailboxThread") {
+                answer = Self.letterThread
+            } else if query.contains("GetMailContent") {
+                answer = Self.letterContent
             } else if query.contains("AgentGraphChildren") {
                 answer = Self.knowledge
             } else if let financeManageAnswer = Self.financeManageAnswer(query: query) {
@@ -695,6 +699,16 @@
             ]
             return #"{"data":{"ListMailboxThreads":{"total":3,"threads":["# + rows.joined(separator: ",") + "]}}}"
         }
+
+        /// `-TeaNodeScreen mail-message-details`: a weekly letter sent through a
+        /// relay that hides the sender's address behind a long one, opened with
+        /// its details and its headers showing.
+        static var letterThread: String {
+            let receivedAt = CalendarDates.text(Date().addingTimeInterval(-26 * 3600))
+            return #"{"data":{"GetMailboxThread":{"threadId":"m3","subject":"The weekly garden letter","truncated":false,"summary":null,"heldReply":null,"items":[{"folderId":"inbox","folderName":"Inbox","folderKind":"inbox","item":{"id":"m3","folderId":"inbox","mailId":"m3","seen":true,"flagged":false,"answered":false,"forwarded":false,"draft":false,"addedAt":"\#(receivedAt)","subscriptionId":"","insight":{"category":"newsletter","priority":"low","needsReply":false,"summary":"The garden letter covers pruning roses, starting tomatoes indoors and planting bulbs before the first frost.","actionItems":["Plant the bulbs before the first frost"],"notes":"","model":"","runId":"","proposals":[]},"mail":{"id":"m3","from":"letters_at_garden_example_k2x9q7@relay.example.net","fromName":"Pat Fixture, Garden Weekly","sender":"","subject":"The weekly garden letter","recipients":["robin@example.com","Robin Fixture <robin+letters@example.com>"],"receivedAt":"\#(receivedAt)","size":100,"attachmentCount":0,"messageId":"","listKey":"","listName":"","logoDomain":"","authenticationResults":{"spf":{"result":"pass"},"dkims":[{"result":"pass"},{"result":"fail"}],"dmarc":{"result":"pass"},"spamFilter":{"score":0.4}}}}}]}}}"#
+        }
+
+        static let letterContent = #"{"data":{"GetMailContent":{"mailId":"m3","available":true,"text":"This week: prune the roses, start the tomatoes indoors, and put the bulbs in the ground before the first frost.","html":"","hasRemoteContent":false,"imagesAllowed":false,"rawHeaders":"Received: from mail.garden.example\r\n\tby mx.example.com; Sat, 28 Nov 2026 07:23:00 +0000\r\nFrom: Pat Fixture, Garden Weekly <letters_at_garden_example_k2x9q7@relay.example.net>\r\nTo: robin@example.com\r\nSubject: The weekly garden letter\r\nDKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;\r\n d=garden.example; s=letters; h=from:to:subject:date\r\nList-Unsubscribe: <https://garden.example/unsubscribe>\r\n","headers":[],"attachments":[]}}}"#
 
         static let knowledge = #"""
             {"data":{"AgentGraphChildren":{"total":5,"rows":[

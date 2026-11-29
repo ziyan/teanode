@@ -340,4 +340,11 @@
     <plurals name="mail_uploading_files">
         <item quantity="other">%1$d 個のファイルをアップロード中…</item>
     </plurals>
+    <string name="mail_verdict_checked">送信者を確認済み</string>
+    <string name="mail_verdict_not_verified">送信者を確認できませんでした</string>
+    <string name="mail_verdict_unconfirmed">送信者を確かめられません</string>
+    <string name="mail_high_priority">優先度高</string>
+    <string name="mail_low_priority">優先度低</string>
+    <string name="mail_headers">ヘッダー</string>
+    <string name="mail_copy">コピー</string>
 </resources>

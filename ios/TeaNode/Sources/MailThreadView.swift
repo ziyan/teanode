@@ -377,6 +377,7 @@ struct MessageCard: View {
     @State private var isShowingHeaders = false
     @State private var isLoadingPictures = false
     @State private var isOriginalLook = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let message = item.mail
@@ -385,18 +386,22 @@ struct MessageCard: View {
                 HStack(alignment: .top, spacing: 10) {
                     SenderLogo(domain: message?.logoDomain ?? "", name: message?.shownSender ?? "")
                     VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text(message?.shownSender ?? String(localized: "Unknown sender"))
-                                .font(.headline.weight(item.seen ? .regular : .semibold))
-                                .lineLimit(1)
-                            if item.draft {
-                                Text("Draft").font(.caption.weight(.semibold)).foregroundStyle(.red)
+                        // At the largest text sizes the name has the line to
+                        // itself and the time goes under it, where side by
+                        // side left the name a letter and the time a syllable.
+                        if dynamicTypeSize.isAccessibilitySize {
+                            senderName(message).lineLimit(2)
+                            HStack {
+                                VerdictShield(results: message?.authenticationResults)
+                                receivedTime(message)
                             }
-                            Spacer()
-                            VerdictShield(results: message?.authenticationResults)
-                            Text(MailTime.short(message?.receivedAt ?? item.addedAt))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                        } else {
+                            HStack {
+                                senderName(message).lineLimit(1)
+                                Spacer()
+                                VerdictShield(results: message?.authenticationResults)
+                                receivedTime(message)
+                            }
                         }
                         if isOtherFolder {
                             Text(entry.folderName).font(.caption).foregroundStyle(.secondary)
@@ -406,11 +411,12 @@ struct MessageCard: View {
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(2)
-                        } else if let to = message?.recipients, !to.isEmpty {
+                        } else if let to = message?.recipients, !to.isEmpty, !isShowingDetails {
+                            // The details say who it went to, one to a line.
                             Text("To \(to.joined(separator: ", "))")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
-                                .lineLimit(isShowingDetails ? nil : 1)
+                                .lineLimit(1)
                         }
                     }
                 }
@@ -423,6 +429,15 @@ struct MessageCard: View {
         }
         .padding()
         .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 14))
+        #if DEBUG
+            // `-TeaNodeScreen mail-message-details`: the letter with its details and headers showing.
+            .onAppear {
+                if DemoServer.isRequested, DemoServer.screen == "mail-message-details" {
+                    isShowingDetails = true
+                    isShowingHeaders = true
+                }
+            }
+        #endif
         .task(id: isOpen) {
             guard isOpen, content == nil, let mailId = message?.id else { return }
             do {
@@ -431,6 +446,24 @@ struct MessageCard: View {
                 problemText = error.localizedDescription
             }
         }
+    }
+
+    private func senderName(_ message: MailMessage?) -> some View {
+        HStack(spacing: 6) {
+            Text(message?.shownSender ?? String(localized: "Unknown sender"))
+                .font(.headline.weight(item.seen ? .regular : .semibold))
+            if item.draft {
+                Text("Draft").font(.caption.weight(.semibold)).foregroundStyle(.red)
+            }
+        }
+    }
+
+    private func receivedTime(_ message: MailMessage?) -> some View {
+        Text(MailTime.short(message?.receivedAt ?? item.addedAt))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .fixedSize()
     }
 
     @ViewBuilder
@@ -476,10 +509,7 @@ struct MessageCard: View {
             MessageDetails(message: message, insight: item.insight)
         }
         if isShowingHeaders, let raw = content?.rawHeaders, !raw.isEmpty {
-            ScrollView(.horizontal) {
-                Text(raw).font(.caption.monospaced()).textSelection(.enabled)
-            }
-            .frame(maxHeight: 240)
+            RawHeadersList(rawHeaders: raw)
         }
         InvitationCard(mail: mail, itemId: item.id)
         let offers = (item.insight?.proposals ?? []).enumerated().filter { $0.element.status.isEmpty && entry.folderKind != "junk" && entry.folderKind != "trash" }
@@ -648,40 +678,235 @@ struct ProposalCard: View {
     }
 }
 
-/// MessageDetails are who it is from and to, when it came, how it was
-/// checked, and what the agent made of it.
+/// MessageDetails are who it is from and to, when it came, whether the
+/// sender is who they say, and what the agent made of it, in a card under the
+/// message's first line: the names on the left in one column, every value
+/// starting on one line beside them, an address kept to one line with its
+/// middle left out, and the agent's marks as the chips the list shows.
 struct MessageDetails: View {
     let message: MailMessage
     let insight: MailInsight?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            LabeledContent("From", value: message.fromName.isEmpty ? message.from : "\(message.fromName) <\(message.from)>")
-            LabeledContent("To", value: message.recipients.joined(separator: ", "))
-            if let received = ServerTime.date(message.receivedAt) {
-                LabeledContent("Received", value: received.formatted(date: .abbreviated, time: .shortened))
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                LabeledContent("From") {
+                    VStack(alignment: .leading, spacing: 1) {
+                        if !message.fromName.isEmpty {
+                            Text(verbatim: message.fromName)
+                        }
+                        Text(verbatim: message.from)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
+                if !message.recipients.isEmpty {
+                    LabeledContent("To") {
+                        VStack(alignment: .leading, spacing: 1) {
+                            ForEach(Array(message.recipients.enumerated()), id: \.offset) { _, recipient in
+                                Text(verbatim: recipient)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                        }
+                    }
+                }
+                if let received = ServerTime.date(message.receivedAt) {
+                    LabeledContent("Received") {
+                        Text(received.formatted(date: .long, time: .shortened))
+                    }
+                }
             }
-            let checks = MailVerdict.detail(message.authenticationResults)
-            if !checks.isEmpty {
-                LabeledContent("Checks", value: checks)
-            }
+            .labeledContentStyle(MessageDetailStyle())
+            SenderCheckLine(results: message.authenticationResults)
             if let insight {
-                LabeledContent("Category", value: insight.category)
-                LabeledContent("Priority", value: insight.priority)
-                LabeledContent("Needs reply", value: insight.needsReply ? String(localized: "Yes") : String(localized: "No"))
-                if !insight.summary.isEmpty {
-                    Text(insight.summary)
+                Divider()
+                InsightDetails(insight: insight)
+            }
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Color(.tertiarySystemBackground), in: .rect(cornerRadius: 12))
+        .textSelection(.enabled)
+    }
+}
+
+/// MessageDetailStyle puts a detail's name in a column of its own on the
+/// left, every value starting on one line beside it; at the largest text
+/// sizes the name goes above its value, where a column would leave the
+/// value a word a line.
+struct MessageDetailStyle: LabeledContentStyle {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .subheadline) private var nameWidth: CGFloat = 76
+
+    func makeBody(configuration: Configuration) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                configuration.label.foregroundStyle(.secondary)
+                configuration.content
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                configuration.label
+                    .foregroundStyle(.secondary)
+                    .frame(width: nameWidth, alignment: .leading)
+                configuration.content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+/// SenderCheckLine is whether the message is from who it says, in words,
+/// with the checks it rests on under them: "Sender checked" over "SPF pass ·
+/// DKIM pass · DMARC pass · spam 0.4".
+struct SenderCheckLine: View {
+    let results: MailMessage.Verdicts?
+
+    var body: some View {
+        let detail = MailVerdict.detail(results)
+        if !detail.isEmpty {
+            let verdict = MailVerdict.of(results)
+            Label {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(Self.words(verdict))
+                    Text(verbatim: detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                ForEach(insight.actionItems, id: \.self) { action in
-                    Label(action, systemImage: "checkmark.circle")
+            } icon: {
+                Image(systemName: Self.symbol(verdict))
+                    .foregroundStyle(Self.color(verdict))
+            }
+        }
+    }
+
+    static func words(_ verdict: MailVerdict) -> String {
+        switch verdict {
+        case .good: String(localized: "Sender checked")
+        case .warn: String(localized: "Looks like spam")
+        case .bad: String(localized: "Sender not verified")
+        case .unknown: String(localized: "Sender could not be confirmed")
+        }
+    }
+
+    static func symbol(_ verdict: MailVerdict) -> String {
+        switch verdict {
+        case .good: "checkmark.shield"
+        case .warn: "exclamationmark.shield"
+        case .bad: "xmark.shield"
+        case .unknown: "shield"
+        }
+    }
+
+    static func color(_ verdict: MailVerdict) -> Color {
+        switch verdict {
+        case .good: .green
+        case .warn: .orange
+        case .bad: .red
+        case .unknown: .secondary
+        }
+    }
+}
+
+/// InsightDetails is what the agent made of a message: its summary first,
+/// then its marks as chips (the category, a priority that is not normal,
+/// and that it needs a reply), what to do about it, and any notes.
+struct InsightDetails: View {
+    let insight: MailInsight
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !insight.summary.isEmpty {
+                Text(verbatim: insight.summary)
+            }
+            let chips = chipWords
+            if !chips.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { chipViews(chips) }
+                    VStack(alignment: .leading, spacing: 4) { chipViews(chips) }
                 }
-                if let notes = insight.notes, !notes.isEmpty {
-                    Text(notes).foregroundStyle(.secondary)
+            }
+            ForEach(insight.actionItems, id: \.self) { action in
+                Label {
+                    Text(verbatim: action)
+                } icon: {
+                    Image(systemName: "checkmark.circle").foregroundStyle(.secondary)
+                }
+            }
+            if let notes = insight.notes, !notes.isEmpty {
+                Text(verbatim: notes).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// The chips' words, with whether each is an alert (high priority).
+    private var chipWords: [(text: String, isAlert: Bool)] {
+        var chips: [(text: String, isAlert: Bool)] = []
+        if !insight.category.isEmpty, insight.category != "other" {
+            chips.append((insight.category, false))
+        }
+        switch insight.priority {
+        case "high": chips.append((String(localized: "High priority"), true))
+        case "low": chips.append((String(localized: "Low priority"), false))
+        default: break
+        }
+        if insight.needsReply {
+            chips.append((String(localized: "Needs reply"), false))
+        }
+        return chips
+    }
+
+    @ViewBuilder
+    private func chipViews(_ chips: [(text: String, isAlert: Bool)]) -> some View {
+        ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
+            Chip(text: chip.text, isAlert: chip.isAlert)
+        }
+    }
+}
+
+/// RawHeadersList is a message's headers as it was received, one header to
+/// a row: its name small above its value, which wraps, with a button that
+/// copies the whole block as it came.
+struct RawHeadersList: View {
+    let rawHeaders: String
+    @State private var isCopied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Headers")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button(isCopied ? LocalizedStringKey("Copied") : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc") {
+                    UIPasteboard.general.string = rawHeaders
+                    isCopied = true
+                    Task {
+                        try? await Task.sleep(for: .seconds(2))
+                        isCopied = false
+                    }
+                }
+                .font(.footnote)
+            }
+            ForEach(Array(MailHeaderLine.lines(of: rawHeaders).enumerated()), id: \.offset) { _, header in
+                VStack(alignment: .leading, spacing: 1) {
+                    if !header.name.isEmpty {
+                        Text(verbatim: header.name)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(verbatim: header.value)
+                        .font(.caption.monospaced())
+                        .textSelection(.enabled)
                 }
             }
         }
-        .font(.footnote)
-        .textSelection(.enabled)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Color(.tertiarySystemBackground), in: .rect(cornerRadius: 12))
     }
 }
 

@@ -44,6 +44,19 @@ final class MailTests: XCTestCase {
         XCTAssertEqual(MailVerdict.of(forwarded), .good)
         XCTAssertEqual(MailVerdict.detail(forwarded), "SPF pass · DKIM fail · DMARC pass at forwarder.example.com")
         XCTAssertEqual(MailVerdict.detail(try verdicts(#"{"spf":{"result":"pass"},"dkims":[{"result":"pass"}],"dmarc":{"result":"pass"},"spamFilter":{"score":0.4}}"#)), "SPF pass · DKIM pass · DMARC pass · spam 0.4")
+        // Signed twice, one signature broken on the way: the one that holds is what counts.
+        XCTAssertEqual(MailVerdict.detail(try verdicts(#"{"spf":{"result":"pass"},"dkims":[{"result":"pass"},{"result":"fail"}],"dmarc":{"result":"pass"}}"#)), "SPF pass · DKIM pass · DMARC pass")
+    }
+
+    func testRawHeadersReadAsNamedLinesWithFoldedValuesJoined() {
+        let raw = "Received: from mail.example.org\r\n\tby mx.example.com; Sat, 28 Nov 2026 07:23:00 +0000\r\nSubject: The weekly garden letter\r\nDKIM-Signature: v=1; a=rsa-sha256;\r\n d=example.org; s=one\r\nnot a header\r\n"
+        XCTAssertEqual(MailHeaderLine.lines(of: raw), [
+            MailHeaderLine(name: "Received", value: "from mail.example.org by mx.example.com; Sat, 28 Nov 2026 07:23:00 +0000"),
+            MailHeaderLine(name: "Subject", value: "The weekly garden letter"),
+            MailHeaderLine(name: "DKIM-Signature", value: "v=1; a=rsa-sha256; d=example.org; s=one"),
+            MailHeaderLine(name: "", value: "not a header"),
+        ])
+        XCTAssertEqual(MailHeaderLine.lines(of: ""), [])
     }
 
     func testAReplyGoesBackToTheSenderFromTheAddressWrittenTo() throws {
