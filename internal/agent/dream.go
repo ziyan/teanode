@@ -158,33 +158,50 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	reading, stopReading := shareOfNight(ctx, dreamReadingShare)
 	self.dreamDigest(reading, run, record, budget)
 	stopReading()
-	// The pictures after the words, and outside the reading's share of
-	// the night: what is decided here is not what to read but what is
-	// worth opening at all, and the reading would otherwise take the
-	// whole share every night on an archive with fifty thousand files in
-	// it and never leave a minute for them. What it opens gets its
-	// passages tonight and is read like anything else tomorrow.
-	self.dreamAttachments(ctx, run, budget)
-	// The timeline's month pages are written from the journal's months,
-	// written above (see dreamTimeline).
-	self.dreamTimeline(ctx, run, record, budget)
-	self.dreamConsolidate(ctx, run, record, budget)
-	self.dreamOrganize(ctx, run, record, budget)
-	self.dreamSplit(ctx, run, record, budget)
-	// Pages exist now, the new ones included, so the links from them to the
-	// person's own records are made here. It asks no model and spends none of
-	// the night's share (see dreamRecordLinks).
-	self.dreamRecordLinks(ctx, run)
-	// Overviews after the openings are rewritten and the crowded pages
-	// divided, since both are what an overview is written from.
-	self.dreamOverviews(ctx, run, record, budget)
-	// Themes after the overviews, so a theme made tonight is written up
-	// tomorrow from members whose overviews are as new as they get; and
-	// reflections after the themes, over the overviews the themes have.
-	self.dreamThemes(ctx, run, record, budget)
-	self.dreamReflect(ctx, run, record, budget)
-	self.dreamQuietHalf(ctx, run, record, time.Now())
-	self.dreamAssociate(ctx, run, record, budget)
+	// The other phases share the time the reading left, each an equal part
+	// of what is left when it starts, so one that finishes early leaves its
+	// time to the next. Several have no count of their own (the rewriting
+	// goes over every page due), and given the whole of what was left the
+	// first of them took it, and the overviews, the themes and the
+	// reflections never ran. The two that ask no model run whatever is
+	// left, in their places.
+	phases := []dreamPhase{
+		// The pictures after the words: what is decided here is not what
+		// to read but what is worth opening at all. What it opens gets its
+		// passages tonight and is read like anything else tomorrow.
+		{run: func(ctx context.Context) { self.dreamAttachments(ctx, run, budget) }},
+		// The timeline's month pages are written from the journal's
+		// months, written above (see dreamTimeline).
+		{run: func(ctx context.Context) { self.dreamTimeline(ctx, run, record, budget) }},
+		{run: func(ctx context.Context) { self.dreamConsolidate(ctx, run, record, budget) }},
+		{run: func(ctx context.Context) { self.dreamOrganize(ctx, run, record, budget) }},
+		{run: func(ctx context.Context) { self.dreamSplit(ctx, run, record, budget) }},
+		// Pages exist now, the new ones included, so the links from them
+		// to the person's own records are made here (see dreamRecordLinks).
+		{isWithoutModel: true, run: func(ctx context.Context) { self.dreamRecordLinks(ctx, run) }},
+		// Overviews after the openings are rewritten and the crowded pages
+		// divided, since both are what an overview is written from.
+		{run: func(ctx context.Context) { self.dreamOverviews(ctx, run, record, budget) }},
+		// Themes after the overviews, so a theme made tonight is written
+		// up tomorrow from members whose overviews are as new as they get;
+		// and reflections after the themes, over the overviews they have.
+		{run: func(ctx context.Context) { self.dreamThemes(ctx, run, record, budget) }},
+		{run: func(ctx context.Context) { self.dreamReflect(ctx, run, record, budget) }},
+		{isWithoutModel: true, run: func(ctx context.Context) { self.dreamQuietHalf(ctx, run, record, time.Now()) }},
+		{run: func(ctx context.Context) { self.dreamAssociate(ctx, run, record, budget) }},
+		// Vectors before rehearsal, because rehearsal asks the graph by
+		// meaning and everything filed tonight has no vector until this
+		// runs. The other way round, a night's own work was invisible to
+		// the phase whose whole job is to notice what the graph cannot
+		// answer, and every question about it came back as a gap.
+		{run: func(ctx context.Context) {
+			embedding, stopEmbedding := graceAfter(ctx, dreamGrace)
+			self.dreamEmbed(embedding, run, record)
+			stopEmbedding()
+			self.dreamRehearse(ctx, run, record, budget)
+		}},
+	}
+	runDreamPhases(ctx, phases)
 	// What is left of the night goes back to the reading, keeping the
 	// vectors' grace for what it files.
 	reading, stopReading = shareOfNight(ctx, 1)
@@ -194,12 +211,6 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	}
 	self.dreamDigest(reading, run, record, budget)
 	stopReading()
-	// Vectors before rehearsal, because rehearsal asks the graph by
-	// meaning and everything filed tonight has no vector until this runs.
-	// The other way round, a night's own work was invisible to the phase
-	// whose whole job is to notice what the graph cannot answer, and
-	// every question about it came back as a gap.
-	//
 	// Given time of its own when the night has run out: what was filed
 	// tonight and has no vector cannot be found by meaning, and a run of
 	// nights that each ran out before this point left a day of filing
@@ -207,7 +218,6 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	embedding, stopEmbedding := graceAfter(ctx, dreamGrace)
 	self.dreamEmbed(embedding, run, record)
 	stopEmbedding()
-	self.dreamRehearse(ctx, run, record, budget)
 
 	finished := time.Now()
 	record.FinishedAt = &finished
@@ -248,6 +258,39 @@ const (
 	dreamGrace     = 5 * time.Minute
 	dreamOutOfTime = "the night ran out of time before every phase had run; the next one carries on"
 )
+
+// dreamPhase is one phase of a night after the reading. One that asks no
+// model is quick and runs on whatever is left of the night; the others
+// share the time.
+type dreamPhase struct {
+	isWithoutModel bool
+	run            func(ctx context.Context)
+}
+
+// runDreamPhases runs the phases in order, each that asks a model with an
+// equal part of the night left when it starts, and each that asks none with
+// a minute of grace once the night is out, so the arithmetic is never
+// skipped.
+func runDreamPhases(ctx context.Context, phases []dreamPhase) {
+	modelPhasesLeft := 0
+	for _, phase := range phases {
+		if !phase.isWithoutModel {
+			modelPhasesLeft++
+		}
+	}
+	for _, phase := range phases {
+		if phase.isWithoutModel {
+			quick, stopQuick := graceAfter(ctx, time.Minute)
+			phase.run(quick)
+			stopQuick()
+			continue
+		}
+		share, stopShare := shareOfNight(ctx, 1/float64(modelPhasesLeft))
+		phase.run(share)
+		stopShare()
+		modelPhasesLeft--
+	}
+}
 
 // dreamReadingShare is the part of the night the reading has before the
 // other phases run; what they leave is read at the end.
