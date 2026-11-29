@@ -25,6 +25,7 @@
     <string name="goals_said_reopened">Reopened</string>
     <string name="goals_said_told">Told</string>
     <string name="goals_starter_title_hint">What to work toward</string>
+    <string name="goals_emoji_hint">Emoji</string>
     <string name="goals_starter_details_hint">What done looks like, and anything it should know</string>
     <string name="goals_start">Start</string>
     <string name="goals_mail_any">When any mail arrives</string>

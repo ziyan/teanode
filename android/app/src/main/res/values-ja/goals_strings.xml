@@ -25,6 +25,7 @@
     <string name="goals_said_reopened">再開しました</string>
     <string name="goals_said_told">伝えました</string>
     <string name="goals_starter_title_hint">目指すこと</string>
+    <string name="goals_emoji_hint">絵文字</string>
     <string name="goals_starter_details_hint">完了の条件と、知っておくべきこと</string>
     <string name="goals_start">開始</string>
     <string name="goals_mail_any">メールが届くたび</string>

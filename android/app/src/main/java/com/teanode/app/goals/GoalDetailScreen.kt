@@ -52,6 +52,7 @@ import com.teanode.app.ui.components.relativeTimeText
 import com.teanode.app.ui.components.rememberLoad
 import com.teanode.kit.TeaNodeError
 import com.teanode.kit.calendar.ServerTime
+import com.teanode.kit.chats.EmojiReaction
 import com.teanode.kit.goals.GoalChange
 import com.teanode.kit.goals.runGoal
 import com.teanode.kit.goals.updateGoal
@@ -79,8 +80,9 @@ fun GoalDetailScreen(conversationId: String) {
     var isSaving by remember { mutableStateOf(false) }
     var whenDraft by remember { mutableStateOf(GoalWhenDraft()) }
     var titleDraft by remember { mutableStateOf("") }
+    var emojiDraft by remember { mutableStateOf("") }
     var descriptionDraft by remember { mutableStateOf("") }
-    val titleText = goal.value?.goalTitle.orEmpty()
+    val titleText = goal.value?.let { found -> "${found.shownEmoji} ${found.goalTitle}" }.orEmpty()
     val saidTold = stringResource(R.string.goals_said_told)
     val saidMet = stringResource(R.string.goals_said_met)
     val saidDropped = stringResource(R.string.goals_said_dropped)
@@ -124,7 +126,7 @@ fun GoalDetailScreen(conversationId: String) {
         actions = {
             val found = goal.value
             if (found != null && (found.isOpen || found.isPaused)) {
-                IconButton(onClick = { titleDraft = found.goalTitle; descriptionDraft = found.goalDescription; isEditingText = true }) {
+                IconButton(onClick = { titleDraft = found.goalTitle; emojiDraft = found.shownEmoji; descriptionDraft = found.goalDescription; isEditingText = true }) {
                     Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.goals_edit))
                 }
             }
@@ -298,11 +300,18 @@ fun GoalDetailScreen(conversationId: String) {
             confirmLabel = stringResource(R.string.goals_save),
             isConfirmEnabled = titleDraft.isNotBlank() && descriptionDraft.isNotBlank(),
             isWorking = isSaving,
-            onConfirm = { save(GoalChange(goalTitle = titleDraft.trim(), goalDescription = descriptionDraft.trim())) },
+            onConfirm = {
+                // Only what changed is sent.
+                val found = goal.value
+                val emojiChange = emojiDraft.trim().takeIf { emoji -> emoji != found?.shownEmoji }
+                save(GoalChange(goalTitle = titleDraft.trim(), goalEmoji = emojiChange, goalDescription = descriptionDraft.trim()))
+            },
             onDismiss = { isEditingText = false },
         ) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 FormField(titleDraft, { text -> titleDraft = text }, stringResource(R.string.goals_starter_title_hint))
+                // One emoji: whatever is typed is cut to the first one.
+                FormField(emojiDraft, { text -> emojiDraft = EmojiReaction.firstEmoji(text).orEmpty() }, stringResource(R.string.goals_emoji_hint))
                 FormField(descriptionDraft, { text -> descriptionDraft = text }, stringResource(R.string.goals_starter_details_hint), isSingleLine = false, minLines = 4)
             }
         }

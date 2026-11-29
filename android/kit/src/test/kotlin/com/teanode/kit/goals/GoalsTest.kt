@@ -47,6 +47,26 @@ class GoalsTest {
     }
 
     @Test
+    fun aGoalShowsItsEmojiOrTheTargetWhenNoneCame() {
+        val marked = TeaNodeJson.decodeFromString(
+            AgentGoal.serializer(),
+            """{"conversationId":"c","goalTitle":"T","goalDescription":"D","goalEmoji":"\uD83D\uDECD\uFE0F","goalState":"working","goalStatus":""}""",
+        )
+        assertEquals("\uD83D\uDECD\uFE0F", marked.shownEmoji)
+        assertEquals("", goal("working").goalEmoji)
+        assertEquals("\uD83C\uDFAF", goal("working").shownEmoji)
+    }
+
+    @Test
+    fun aGoalsEmojiIsSentOnlyWhenItIsSet() = runBlocking {
+        val (connection, fake) = fakeConnection { """{"data":{"UpdateAgentGoal":{"conversationId":"c","goalTitle":"T","goalDescription":"D","goalState":"working","goalStatus":""}}}""" }
+        connection.updateGoal("c", GoalChange(goalEmoji = "\uD83C\uDF31"))
+        assertEquals(JsonPrimitive("\uD83C\uDF31"), sentVariables(fake)["goalEmoji"])
+        connection.updateGoal("c", GoalChange(goalTitle = "Garden"))
+        assertNull(sentVariables(fake, 1)["goalEmoji"])
+    }
+
+    @Test
     fun theListLeavesOutTheNullsAGoSliceMayHold() = runBlocking {
         val (connection, _) = fakeConnection {
             """{"data":{"ListAgentGoals":[null,{"conversationId":"c","goalTitle":"T","goalDescription":"D","goalState":"working","goalStatus":"","goalTimes":[],"goalMailConditions":[],"goalSetAt":null,"goalNextAt":null,"lastAt":null}]}}"""

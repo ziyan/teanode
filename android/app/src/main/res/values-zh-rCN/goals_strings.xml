@@ -25,6 +25,7 @@
     <string name="goals_said_reopened">已重新开启</string>
     <string name="goals_said_told">已告知</string>
     <string name="goals_starter_title_hint">要达成什么</string>
+    <string name="goals_emoji_hint">表情符号</string>
     <string name="goals_starter_details_hint">怎样算完成，以及它应知道的事</string>
     <string name="goals_start">开始</string>
     <string name="goals_mail_any">每收到一封邮件时</string>
