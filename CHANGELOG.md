@@ -6,6 +6,13 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.246.1] - 2026-11-29
+
+### Fixed
+
+- iPhone: a chat opened from a notification or the list of chats lands at its newest message. (#816)
+- iPhone: a link to a message in a chat opens that message even when another message is open in Mail. (#816)
+
 ## [0.246.0] - 2026-11-29
 
 ### Added
