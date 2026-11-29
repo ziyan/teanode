@@ -397,13 +397,15 @@ struct MainView: View {
             // the tab bar editor does, then chosen; its tab shows its own symbol.
             .task {
                 guard DemoServer.isRequested, DemoServer.screen == "tab-bar-edited" else { return }
-                // Chats under More, opened there, and the bar edited from More.
-                tabBarText = TabBarChoice.text(of: [.feed, .mail, .calendar])
-                try? await Task.sleep(for: .seconds(1))
+                // As the editor does it: a tab taken out, Feed added at the
+                // end, then dragged to the front, all while More is open.
+                tabBarText = TabBarChoice.text(of: [.agent, .mail, .calendar])
                 tab = .more
-                moreSection = .agent
                 try? await Task.sleep(for: .seconds(1))
-                moreSection = nil
+                tabBarText = TabBarChoice.text(of: [.agent, .mail])
+                try? await Task.sleep(for: .seconds(1))
+                tabBarText = TabBarChoice.text(of: [.agent, .mail, .feed])
+                try? await Task.sleep(for: .seconds(1))
                 tabBarText = TabBarChoice.text(of: [.feed, .agent, .mail])
                 try? await Task.sleep(for: .seconds(1))
                 tab = .section(.agent)
