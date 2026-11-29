@@ -278,13 +278,19 @@ struct KnowledgeFolder: View {
 struct KnowledgeRowView: View {
     let row: KnowledgeRow
     let selfName: String?
+    /// The symbols' column, one width for every kind, so that every name and
+    /// every line under a name starts at one edge.
+    @ScaledMetric(relativeTo: .headline) private var symbolColumnPoints: CGFloat = 26
 
     var body: some View {
-        HStack {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: KnowledgeSymbols.symbol(row.node?.kind ?? ""))
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .frame(width: symbolColumnPoints)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Image(systemName: KnowledgeSymbols.symbol(row.node?.kind ?? ""))
-                        .foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(row.node?.isSelf == true ? (selfName ?? String(localized: "You")) : row.node?.shownName ?? "")
                         .font(.headline)
                         .lineLimit(1)
@@ -298,7 +304,7 @@ struct KnowledgeRowView: View {
                     Text(line).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
-            Spacer()
+            Spacer(minLength: 8)
             if row.children > 0 {
                 Text("\(row.children)").font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
             }

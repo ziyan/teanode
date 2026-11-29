@@ -21,7 +21,7 @@
     /// here: a gradient and a few shapes in a color taken from the photo's id.
     extension DemoServer {
         private struct DemoPhoto {
-            let id: String
+            var id: String
             let kind: String
             let takenAt: String
             let offsetMinutes: Int
@@ -434,7 +434,12 @@
                 json = #"{"data":{"ReadPhotoPlace":\#(photoPositionPlaceJSON(photoId: variables["photoId"] as? String ?? ""))}}"#
             } else if body.contains("ReadPhoto") {
                 let photoId = variables["photoId"] as? String ?? demoPhotos[0].id
-                let photo = demoPhotos.first { $0.id == photoId } ?? demoPhotos[0]
+                var photo = demoPhotos.first { $0.id == photoId } ?? demoPhotos[0]
+                // A journal day's photos (`journal-photo-<day>-<index>`) are the library's, each its own.
+                if photo.id != photoId, photoId.hasPrefix("journal-photo-"), let index = Int(photoId.split(separator: "-").last ?? "") {
+                    photo = demoPhotos[index % demoPhotos.count]
+                    photo.id = photoId
+                }
                 let isVideo = photo.kind == "video"
                 let file =
                     #"{"photoFileRole":"original","contentType":"\#(isVideo ? "video/quicktime" : "image/heic")","fileSizeBytes":\#(isVideo ? 48_200_000 : 2_345_678),"originalFilename":"IMG_\#(photo.id.suffix(2)).\#(isVideo ? "MOV" : "HEIC")","fileUrl":"/api/v1/photos/\#(photo.id)/files/original"}"#

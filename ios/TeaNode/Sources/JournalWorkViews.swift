@@ -105,13 +105,17 @@ struct JournalOpenedPhoto: Identifiable, Hashable {
 
 /// JournalPhotoViewer opens a photo of the day in the app's photo viewer,
 /// over the day, with the day's other photos a swipe away. The photos are not
-/// in any list the Photos screens have read, so it has a model of its own,
-/// which holds the tapped photo at once and the others as they are read.
+/// in any list the Photos screens have read, so it has a model of its own.
+///
+/// The day's photos are read together before the viewer opens, so the tapped
+/// one is in its place in the day from the start. The viewer keeps its photo
+/// by its place in the list: a list that began with the tapped photo alone
+/// and was filled in as the others arrived left the viewer on the tapped
+/// photo while the strip under it marked the day's first.
 struct JournalPhotoViewer: View {
     let photoIds: [String]
     let openedPhotoId: String
     @State private var model: PhotosModel
-    @State private var openedPhoto: Photo?
     @State private var readiness = Readiness.reading
     @Environment(\.dismiss) private var dismiss
 
@@ -127,7 +131,6 @@ struct JournalPhotoViewer: View {
         switch readiness {
         case .ready:
             PhotoViewer(model: model, listKey: .library, openedPhotoId: openedPhotoId, canShowNearby: false)
-                .task { await readTheRest() }
         case .reading:
             ProgressView()
                 .task { await read() }
@@ -147,28 +150,32 @@ struct JournalPhotoViewer: View {
         }
     }
 
+    /// Reads the tapped photo and the day's others at once and holds them in
+    /// the order the day lists them. One of the others that cannot be read is
+    /// left out; the tapped one that cannot be read says why.
     private func read() async {
+        let connection = model.connection
+        let otherIds = photoIds.filter { $0 != openedPhotoId }
+        async let opened = connection.photoDetail(openedPhotoId)
+        let others = await withTaskGroup(of: Photo?.self) { group in
+            for photoId in otherIds {
+                group.addTask { try? await connection.photoDetail(photoId).photo }
+            }
+            var found: [Photo] = []
+            for await photo in group {
+                if let photo { found.append(photo) }
+            }
+            return found
+        }
         do {
-            let detail = try await model.connection.photoDetail(openedPhotoId)
-            openedPhoto = detail.photo
-            model.hold([detail.photo], as: .library)
+            let openedPhoto = try await opened.photo
+            var found = Dictionary(others.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            found[openedPhoto.id] = openedPhoto
+            let ordered = photoIds.contains(openedPhotoId) ? photoIds.compactMap { found[$0] } : [openedPhoto]
+            model.hold(ordered, as: .library)
             readiness = .ready
         } catch {
             readiness = .failed(error.localizedDescription)
-        }
-    }
-
-    /// Reads the day's other photos one after another and puts them in the
-    /// order the day lists them, so that the viewer can page to them as they
-    /// arrive. One that cannot be read is left out.
-    private func readTheRest() async {
-        guard let openedPhoto else { return }
-        var found: [String: Photo] = [openedPhoto.id: openedPhoto]
-        for photoId in photoIds where found[photoId] == nil {
-            if Task.isCancelled { return }
-            guard let detail = try? await model.connection.photoDetail(photoId) else { continue }
-            found[photoId] = detail.photo
-            model.hold(photoIds.compactMap { found[$0] }, as: .library)
         }
     }
 }

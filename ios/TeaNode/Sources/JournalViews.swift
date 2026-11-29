@@ -183,11 +183,12 @@ struct JournalScreen: View {
         /// the work chat folded), `journal-day-words` (a day with words only),
         /// `journal-day-shopping` (the same day from its trips to the shops),
         /// `journal-write` (the write sheet over today), `journal-week`,
-        /// `journal-month`, `journal-search` (words typed in the search field).
+        /// `journal-month`, `journal-search` (words typed in the search field),
+        /// `journal-day-photo` (the full day's third photo opened).
         private func openDemoScreen() {
             guard DemoServer.isRequested, path.isEmpty else { return }
             switch DemoServer.screen {
-            case "journal-day", "journal-day-work", "journal-day-shopping": path = [.day(JournalDemo.fullDay)]
+            case "journal-day", "journal-day-work", "journal-day-shopping", "journal-day-photo": path = [.day(JournalDemo.fullDay)]
             case "journal-search": search.query = JournalDemo.searchQuery
             case "journal-day-words": path = [.day(JournalDemo.wordsDay)]
             case "journal-week": path = [.period(.week, JournalDemo.fullDay)]
