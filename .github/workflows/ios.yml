@@ -314,6 +314,7 @@ jobs:
           # Choosing the tabs: the three in the bar, to move or take out, and the others to put in.
           shoot tab-bar-edit-light light large -TeaNodeDemo -TeaNodeTab more -TeaNodeScreen tab-bar-edit
           shoot tab-bar-edit-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab more -TeaNodeScreen tab-bar-edit
+          shoot tab-bar-edited-light light large -TeaNodeDemo -TeaNodeScreen tab-bar-edited
           shoot more-dark dark large -TeaNodeDemo -TeaNodeTab more
           shoot more-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab more
           # Search: before anything is typed, and with the words typed, grouped by part.
