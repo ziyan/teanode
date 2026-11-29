@@ -38,7 +38,10 @@ func ValidateGoalEmoji(goalEmoji string) error {
 }
 
 // goalEmojiKeyword is a group of word beginnings and the emoji they call for.
-// A word matches when it starts with one of the beginnings.
+// A word matches a beginning of goalEmojiStemLeast letters or more when it
+// starts with it, and a shorter one only as itself or with a plain ending
+// (see isGoalEmojiStemOf), so "car" is not found in "card" nor "read" in
+// "ready".
 type goalEmojiKeyword struct {
 	goalEmoji string
 	stems     []string
@@ -86,7 +89,7 @@ func PickGoalEmoji(goalTitle, goalDescription string) string {
 		for _, keyword := range goalEmojiKeywords {
 			for _, word := range found {
 				for _, stem := range keyword.stems {
-					if strings.HasPrefix(word, stem) {
+					if isGoalEmojiStemOf(stem, word) {
 						return keyword.goalEmoji
 					}
 				}
@@ -94,6 +97,35 @@ func PickGoalEmoji(goalTitle, goalDescription string) string {
 		}
 	}
 	return DefaultGoalEmoji
+}
+
+// goalEmojiStemLeast is the shortest beginning matched at the start of any
+// word; a shorter one is too likely to begin an unrelated word.
+const goalEmojiStemLeast = 5
+
+// isGoalEmojiStemOf says whether a word is one a keyword's beginning calls
+// for: any word it begins when it is long enough, else the word itself or
+// the word with a plain ending (trips, shopping, cooked).
+func isGoalEmojiStemOf(stem, word string) bool {
+	if len(stem) >= goalEmojiStemLeast {
+		return strings.HasPrefix(word, stem)
+	}
+	if word == stem {
+		return true
+	}
+	ending, isStem := strings.CutPrefix(word, stem)
+	if !isStem {
+		return false
+	}
+	// A doubled last letter before the ending, as in shopping or running.
+	if len(ending) > 1 && ending[0] == stem[len(stem)-1] {
+		ending = ending[1:]
+	}
+	switch ending {
+	case "s", "es", "ing", "ed", "er", "ers":
+		return true
+	}
+	return false
 }
 
 // goalEmojiWords is the lowercase words of a text, split at anything that is

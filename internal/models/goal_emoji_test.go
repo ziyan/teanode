@@ -38,6 +38,13 @@ func TestPickGoalEmoji(t *testing.T) {
 		{"Practice the cello", "", "🎯"},
 		// Case and punctuation do not matter.
 		{"FLIGHT-deals!", "", "✈️"},
+		// A short keyword matches a word with a plain ending, not one it only begins.
+		{"Two trips to the coast", "", "✈️"},
+		{"Weekend shopping", "", "🛒"},
+		{"Pay off the card", "", "💰"},
+		{"Renew the card", "", "📄"},
+		{"Sort the category list", "", "🎯"},
+		{"Get ready by noon", "", "🎯"},
 		// A word that only contains a keyword does not match it.
 		{"Scatter plot of the arrangement", "", "🎯"},
 		{"", "", "🎯"},

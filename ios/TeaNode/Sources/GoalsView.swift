@@ -83,12 +83,14 @@ struct GoalRow: View {
     let goal: AgentGoal
 
     private var whenLines: [String] { UpkeepWords.goalWhenLines(goal) }
+    /// The emoji's column, one width for every goal, growing with the text.
+    @ScaledMetric(relativeTo: .body) private var emojiColumnPoints: CGFloat = 30
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             // A column of one width, so that the titles line up whatever the emoji.
             Text(verbatim: goal.shownEmoji)
-                .frame(width: 30)
+                .frame(width: emojiColumnPoints)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(goal.goalTitle)
