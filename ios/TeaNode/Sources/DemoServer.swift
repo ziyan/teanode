@@ -368,27 +368,27 @@
         private static var demoGoalObjects: [(id: String, json: String)] { [
             (
                 "g1",
-                #"{"conversationId":"g1","goalTitle":"Plan the spring trip","goalDescription":"Find dates and a place everyone can make.","goalState":"waiting","goalStatus":"Two weekends work; which one do you prefer?","goalTimes":[],"goalMailConditions":[],"goalWrittenBy":"person","isGoalNotifiedWhenPosted":false,"goalSetAt":"2026-10-01T09:00:00Z","goalNextAt":null,"goalSurfacedAt":null,"lastAt":"2026-10-10T08:00:00Z"}"#
+                #"{"conversationId":"g1","goalTitle":"Plan the spring trip","goalDescription":"Find dates and a place everyone can make.","goalEmoji":"✈️","goalState":"waiting","goalStatus":"Two weekends work; which one do you prefer?","goalTimes":[],"goalMailConditions":[],"goalWrittenBy":"person","isGoalNotifiedWhenPosted":false,"goalSetAt":"2026-10-01T09:00:00Z","goalNextAt":null,"goalSurfacedAt":null,"lastAt":"2026-10-10T08:00:00Z"}"#
             ),
             (
                 "g2",
-                #"{"conversationId":"g2","goalTitle":"Keep the reading list short","goalDescription":"Each week, drop what I will not read.","goalState":"working","goalStatus":"Dropped four articles this week.","goalTimes":["0 9 * * 1","@at 2026-12-11 09:00"],"goalMailConditions":[],"goalWrittenBy":"person","isGoalNotifiedWhenPosted":true,"goalSetAt":"2026-09-20T09:00:00Z","goalNextAt":"\#(nextDemoTime(hour: 9, minute: 0, weekdays: [2]))","goalSurfacedAt":null,"lastAt":"2026-10-10T07:00:00Z"}"#
+                #"{"conversationId":"g2","goalTitle":"Keep the reading list short","goalDescription":"Each week, drop what I will not read.","goalEmoji":"📚","goalState":"working","goalStatus":"Dropped four articles this week.","goalTimes":["0 9 * * 1","@at 2026-12-11 09:00"],"goalMailConditions":[],"goalWrittenBy":"person","isGoalNotifiedWhenPosted":true,"goalSetAt":"2026-09-20T09:00:00Z","goalNextAt":"\#(nextDemoTime(hour: 9, minute: 0, weekdays: [2]))","goalSurfacedAt":null,"lastAt":"2026-10-10T07:00:00Z"}"#
             ),
             (
                 "g-brief",
-                #"{"conversationId":"g-brief","goalTitle":"Daily brief","goalDescription":"What is on today, what arrived overnight that needs me, and the weather for the walk to the station.","goalState":"working","goalStatus":"Sent this morning.","goalTimes":["30 7 * * 1-5"],"goalMailConditions":[],"goalWrittenBy":"built_in","isGoalNotifiedWhenPosted":false,"goalSetAt":"2026-09-01T09:00:00Z","goalNextAt":"\#(nextDemoTime(hour: 7, minute: 30, weekdays: [2, 3, 4, 5, 6]))","goalSurfacedAt":null,"lastAt":"2026-10-09T07:30:00Z"}"#
+                #"{"conversationId":"g-brief","goalTitle":"Daily brief","goalDescription":"What is on today, what arrived overnight that needs me, and the weather for the walk to the station.","goalEmoji":"☀️","goalState":"working","goalStatus":"Sent this morning.","goalTimes":["30 7 * * 1-5"],"goalMailConditions":[],"goalWrittenBy":"built_in","isGoalNotifiedWhenPosted":false,"goalSetAt":"2026-09-01T09:00:00Z","goalNextAt":"\#(nextDemoTime(hour: 7, minute: 30, weekdays: [2, 3, 4, 5, 6]))","goalSurfacedAt":null,"lastAt":"2026-10-09T07:30:00Z"}"#
             ),
             (
                 "g4",
-                #"{"conversationId":"g4","goalTitle":"School pictures","goalDescription":"Save the pictures and videos it links to the photo library.","goalState":"working","goalStatus":"Saved twelve pictures from the last newsletter.","goalTimes":[],"goalMailConditions":[{"field":"from","header":null,"operator":"contains","value":"news@school.example"}],"goalWrittenBy":"person","isGoalNotifiedWhenPosted":false,"goalSetAt":"2026-09-10T09:00:00Z","goalNextAt":null,"goalSurfacedAt":null,"lastAt":"2026-10-08T15:20:00Z"}"#
+                #"{"conversationId":"g4","goalTitle":"School pictures","goalDescription":"Save the pictures and videos it links to the photo library.","goalEmoji":"📸","goalState":"working","goalStatus":"Saved twelve pictures from the last newsletter.","goalTimes":[],"goalMailConditions":[{"field":"from","header":null,"operator":"contains","value":"news@school.example"}],"goalWrittenBy":"person","isGoalNotifiedWhenPosted":false,"goalSetAt":"2026-09-10T09:00:00Z","goalNextAt":null,"goalSurfacedAt":null,"lastAt":"2026-10-08T15:20:00Z"}"#
             ),
             (
                 "g5",
-                #"{"conversationId":"g5","goalTitle":"Water the plants","goalDescription":"Remind me to water the plants, and say which ones were watered last week.","goalState":"paused","goalStatus":"","goalTimes":["0 9 * * 0"],"goalMailConditions":[],"goalWrittenBy":"person","isGoalNotifiedWhenPosted":true,"goalSetAt":"2026-09-01T09:00:00Z","goalNextAt":null,"goalSurfacedAt":null,"lastAt":"2026-09-27T09:00:00Z"}"#
+                #"{"conversationId":"g5","goalTitle":"Water the plants","goalDescription":"Remind me to water the plants, and say which ones were watered last week.","goalEmoji":"🪴","goalState":"paused","goalStatus":"","goalTimes":["0 9 * * 0"],"goalMailConditions":[],"goalWrittenBy":"person","isGoalNotifiedWhenPosted":true,"goalSetAt":"2026-09-01T09:00:00Z","goalNextAt":null,"goalSurfacedAt":null,"lastAt":"2026-09-27T09:00:00Z"}"#
             ),
             (
                 "g3",
-                #"{"conversationId":"g3","goalTitle":"Renew the passport","goalDescription":"Before the summer.","goalState":"met","goalStatus":"Renewed; the new one arrived.","goalTimes":[],"goalMailConditions":[],"goalWrittenBy":"person","isGoalNotifiedWhenPosted":false,"goalSetAt":"2026-08-01T09:00:00Z","goalNextAt":null,"goalSurfacedAt":null,"lastAt":"2026-09-02T07:00:00Z"}"#
+                #"{"conversationId":"g3","goalTitle":"Renew the passport","goalDescription":"Before the summer.","goalEmoji":"🪪","goalState":"met","goalStatus":"Renewed; the new one arrived.","goalTimes":[],"goalMailConditions":[],"goalWrittenBy":"person","isGoalNotifiedWhenPosted":false,"goalSetAt":"2026-08-01T09:00:00Z","goalNextAt":null,"goalSurfacedAt":null,"lastAt":"2026-09-02T07:00:00Z"}"#
             ),
         ] }
 

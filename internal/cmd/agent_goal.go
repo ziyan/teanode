@@ -45,7 +45,7 @@ func newAgentGoalCommand() *cli.Command {
 				Name:      "start",
 				Usage:     "start a goal: a title of a few words, then what it is for and what done looks like; - reads it from stdin",
 				ArgsUsage: "<title> <description | ->",
-				Flags:     []cli.Flag{JSONFlag(), goalTimeFlag(), onMailFlag(), goalNotifyFlag()},
+				Flags:     []cli.Flag{JSONFlag(), goalEmojiFlag(), goalTimeFlag(), onMailFlag(), goalNotifyFlag()},
 				Action:    runAgentGoalStart,
 			},
 			{
@@ -55,6 +55,7 @@ func newAgentGoalCommand() *cli.Command {
 				Flags: []cli.Flag{
 					JSONFlag(),
 					&cli.StringFlag{Name: "title", Usage: "what it is called"},
+					goalEmojiFlag(),
 					&cli.StringFlag{Name: "description", Usage: "what it is for, and for a goal with times what to do at each; - reads it from stdin"},
 					goalTimeFlag(),
 					&cli.BoolFlag{Name: "no-times", Usage: "take its times away, so it keeps its own pace"},
@@ -114,6 +115,11 @@ func newAgentGoalCommand() *cli.Command {
 			},
 		},
 	}
+}
+
+// goalEmojiFlag is --emoji, the one emoji shown before a goal's title.
+func goalEmojiFlag() cli.Flag {
+	return &cli.StringFlag{Name: "emoji", Usage: "one emoji shown before its title, such as 🛒; left out, one is chosen from its words, and an empty one on set chooses a fresh one"}
 }
 
 // goalTimeFlag is --time, a time a goal takes its turns at.
@@ -190,7 +196,7 @@ func runAgentGoalList(ctx context.Context, command *cli.Command) error {
 	}
 	rows := make([][]string, 0, len(goals))
 	for _, goal := range goals {
-		rows = append(rows, []string{goal.ConversationID, goalStateWords(goal.GoalState), forTerminal(goal.GoalTitle), forTerminal(goalWhen(goal)), forTerminal(goal.GoalStatus)})
+		rows = append(rows, []string{goal.ConversationID, goalStateWords(goal.GoalState), forTerminal(goal.GoalEmoji + " " + goal.GoalTitle), forTerminal(goalWhen(goal)), forTerminal(goal.GoalStatus)})
 	}
 	return printTable([]string{"id", "state", "goal", "when", "status"}, rows)
 }
@@ -211,7 +217,7 @@ func runAgentGoalShow(ctx context.Context, command *cli.Command) error {
 		return PrintJSON(goal)
 	}
 	writer := command.Writer
-	_, _ = fmt.Fprintf(writer, "%s (%s)\n", forTerminal(goal.GoalTitle), goalStateWords(goal.GoalState))
+	_, _ = fmt.Fprintf(writer, "%s %s (%s)\n", forTerminal(goal.GoalEmoji), forTerminal(goal.GoalTitle), goalStateWords(goal.GoalState))
 	if goal.GoalStatus != "" {
 		_, _ = fmt.Fprintf(writer, "%s\n", forTerminal(goal.GoalStatus))
 	}
@@ -256,6 +262,10 @@ func runAgentGoalStart(ctx context.Context, command *cli.Command) error {
 	}
 	title := command.Args().Get(0)
 	change := &client.AgentGoalChange{GoalTitle: &title, GoalDescription: &description, GoalTimes: command.StringSlice("time"), GoalMailConditions: conditions}
+	if command.IsSet("emoji") {
+		goalEmoji := command.String("emoji")
+		change.GoalEmoji = &goalEmoji
+	}
 	if command.IsSet("notify") {
 		notify := command.Bool("notify")
 		change.IsGoalNotifiedWhenPosted = &notify
@@ -311,12 +321,16 @@ func runAgentGoalSet(ctx context.Context, command *cli.Command) error {
 		}
 		change.GoalMailConditions = conditions
 	}
+	if command.IsSet("emoji") {
+		goalEmoji := command.String("emoji")
+		change.GoalEmoji = &goalEmoji
+	}
 	if command.IsSet("notify") {
 		notify := command.Bool("notify")
 		change.IsGoalNotifiedWhenPosted = &notify
 	}
-	if change.GoalTitle == nil && change.GoalDescription == nil && change.GoalTimes == nil && change.GoalMailConditions == nil && change.IsGoalNotifiedWhenPosted == nil {
-		return usage("nothing to change: give --title, --description, --time, --no-times, --on-mail, --no-mail or --notify")
+	if change.GoalTitle == nil && change.GoalDescription == nil && change.GoalEmoji == nil && change.GoalTimes == nil && change.GoalMailConditions == nil && change.IsGoalNotifiedWhenPosted == nil {
+		return usage("nothing to change: give --title, --emoji, --description, --time, --no-times, --on-mail, --no-mail or --notify")
 	}
 	connection, err := openClient(command)
 	if err != nil {

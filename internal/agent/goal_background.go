@@ -50,6 +50,7 @@ const (
 type GoalStart struct {
 	GoalTitle                string
 	GoalDescription          string
+	GoalEmoji                string
 	OriginConversationID     string
 	GoalTimes                []string
 	GoalMailConditions       []models.MailboxRuleCondition
@@ -70,6 +71,14 @@ func (self *Agent) StartGoal(tx db.Transaction, agent *models.Agent, owner *mode
 	if goalTitle == "" {
 		goalTitle = firstWords(goalDescription, goalTitleCharacters)
 	}
+	// The emoji given is one emoji; with none, one is chosen from the
+	// goal's words.
+	goalEmoji := strings.TrimSpace(start.GoalEmoji)
+	if goalEmoji == "" {
+		goalEmoji = models.PickGoalEmoji(goalTitle, goalDescription)
+	} else if err := models.ValidateGoalEmoji(goalEmoji); err != nil {
+		return nil, err
+	}
 	now := time.Now()
 	goalTimes, next, err := self.settleGoalTiming(owner, start.GoalTimes, start.GoalMailConditions, now, true)
 	if err != nil {
@@ -86,7 +95,7 @@ func (self *Agent) StartGoal(tx db.Transaction, agent *models.Agent, owner *mode
 		var err error
 		if started, err = tx.CreateAgentConversation(&models.AgentConversation{
 			AgentID: agent.ID, Kind: models.AgentConversationGoal, Title: goalTitle, TitledBy: "program", Surface: "goal", LastAt: now,
-			Goal: goalDescription, GoalTitle: goalTitle, GoalState: models.GoalWorking, GoalNextAt: next, GoalSetAt: &now,
+			Goal: goalDescription, GoalTitle: goalTitle, GoalEmoji: goalEmoji, GoalState: models.GoalWorking, GoalNextAt: next, GoalSetAt: &now,
 			GoalOriginConversationID: originOf(tx, agent.ID, start.OriginConversationID),
 			GoalTimes:                goalTimes, GoalMailConditions: start.GoalMailConditions,
 			GoalWrittenBy: models.KnownWriter(start.GoalWrittenBy), IsGoalNotifiedWhenPosted: start.IsGoalNotifiedWhenPosted,
@@ -124,6 +133,7 @@ func (self *Agent) settleGoalTiming(owner *models.User, goalTimes []string, goal
 type GoalChange struct {
 	GoalTitle                *string
 	GoalDescription          *string
+	GoalEmoji                *string
 	GoalTimes                *[]string
 	GoalMailConditions       *[]models.MailboxRuleCondition
 	GoalWrittenBy            string
@@ -156,6 +166,18 @@ func (self *Agent) UpdateGoal(tx db.Transaction, agent *models.Agent, owner *mod
 	if isTimingChanged && len(goalTimes) > 0 && next == nil && len(goalMailConditions) == 0 {
 		return nil, fmt.Errorf("every time given has passed; give one still to come")
 	}
+	// An emoji given is one emoji; an empty one asks for a fresh choice from
+	// the goal's words once the title and description are settled.
+	var goalEmoji *string
+	if change.GoalEmoji != nil {
+		given := strings.TrimSpace(*change.GoalEmoji)
+		if given != "" {
+			if err := models.ValidateGoalEmoji(given); err != nil {
+				return nil, err
+			}
+		}
+		goalEmoji = &given
+	}
 	return tx.UpdateAgentConversation(goal.ID, func(changing *models.AgentConversation) error {
 		if change.GoalTitle != nil {
 			if title := strings.TrimSpace(strings.ReplaceAll(*change.GoalTitle, "\n", " ")); title != "" {
@@ -168,6 +190,12 @@ func (self *Agent) UpdateGoal(tx db.Transaction, agent *models.Agent, owner *mod
 				return fmt.Errorf("a goal needs a description: what it is for and what done looks like")
 			}
 			changing.Goal = description
+		}
+		if goalEmoji != nil {
+			changing.GoalEmoji = *goalEmoji
+			if *goalEmoji == "" {
+				changing.GoalEmoji = models.PickGoalEmoji(changing.GoalTitle, changing.Goal)
+			}
 		}
 		// The person saving what it says or when it runs makes it theirs
 		// (or the switch's, for the goal a switch started); anything the

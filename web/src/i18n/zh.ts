@@ -3793,6 +3793,7 @@ export const zh: Catalog = {
   'goals.start': '开始一个目标',
   'goals.startHint': '先用几个字给它起个名字，再写它的目的以及怎样算完成。智能体会立即开始第一步。',
   'goals.titleLabel': '标题',
+  'goals.emojiLabel': '表情符号',
   'goals.titlePlaceholder': '房东关于锅炉的回复',
   'goals.descriptionLabel': '目的',
   'goals.descriptionPlaceholder': '留意房东关于锅炉的回复，如果周五前还没回复就告诉我。',

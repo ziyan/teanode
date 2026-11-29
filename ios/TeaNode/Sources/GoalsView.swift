@@ -83,10 +83,32 @@ struct GoalRow: View {
     let goal: AgentGoal
 
     private var whenLines: [String] { UpkeepWords.goalWhenLines(goal) }
+    /// The emoji's column, one width for every goal, growing with the text.
+    @ScaledMetric(relativeTo: .body) private var emojiColumnPoints: CGFloat = 30
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                // At the largest sizes the column would take a third of the
+                // line from the title: the emoji goes in front of it instead.
+                lines(title: Text(verbatim: "\(goal.shownEmoji) ") + Text(goal.goalTitle))
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    // A column of one width, so that the titles line up whatever the emoji.
+                    Text(verbatim: goal.shownEmoji)
+                        .frame(width: emojiColumnPoints)
+                        .accessibilityHidden(true)
+                    lines(title: Text(goal.goalTitle))
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func lines(title: Text) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(goal.goalTitle)
+            title
             if !goal.goalStatus.isEmpty {
                 Text(goal.goalStatus).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
             }
@@ -97,7 +119,6 @@ struct GoalRow: View {
                 nextLine(next)
             }
         }
-        .padding(.vertical, 2)
     }
 
     /// A check-in whose time has passed is about to run, not "next 17 hours
@@ -141,7 +162,7 @@ struct GoalDetail: View {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
-        .navigationTitle(goal?.goalTitle ?? "")
+        .navigationTitle(goal.map { "\($0.shownEmoji) \($0.goalTitle)" } ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if goal != nil {
@@ -371,6 +392,7 @@ struct GoalWordsEditor: View {
     let onSaved: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var title: String
+    @State private var emoji: String
     @State private var details: String
     @State private var isSaving = false
     @State private var problemText: String?
@@ -380,6 +402,7 @@ struct GoalWordsEditor: View {
         self.goal = goal
         self.onSaved = onSaved
         _title = State(initialValue: goal.goalTitle)
+        _emoji = State(initialValue: goal.shownEmoji)
         _details = State(initialValue: goal.goalDescription)
     }
 
@@ -387,6 +410,11 @@ struct GoalWordsEditor: View {
         NavigationStack {
             Form {
                 TextField("What to work toward", text: $title)
+                TextField("Emoji", text: $emoji)
+                    // One emoji is one Character, however many scalars it is written with.
+                    .onChange(of: emoji) { _, newValue in
+                        if newValue.count > 1, let first = newValue.first { emoji = String(first) }
+                    }
                 Section {
                     TextField("What done looks like, and anything it should know", text: $details, axis: .vertical)
                         .lineLimit(4...)
@@ -413,6 +441,7 @@ struct GoalWordsEditor: View {
         // Only what changed is sent.
         var change = AgentGoalChange()
         if title.trimmed != goal.goalTitle { change.goalTitle = title.trimmed }
+        if emoji.trimmed != goal.shownEmoji { change.goalEmoji = emoji.trimmed }
         if details.trimmed != goal.goalDescription { change.goalDescription = details.trimmed }
         do {
             try await connection.updateGoal(goal.conversationId, change: change)

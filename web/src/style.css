@@ -13810,6 +13810,13 @@ button.idea-history-title {
   min-width: 0;
 }
 
+.goal-emoji {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-right: var(--space-1);
+  text-align: center;
+}
+
 .goal-title {
   padding: 0;
   border: 0;

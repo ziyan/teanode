@@ -88,11 +88,11 @@ func TestGoalParity(test *testing.T) {
 	// Every argument of starting and changing a goal is a flag and a property,
 	// under the name each surface gives it, or is exempt with the reason.
 	flagNames := map[string]string{
-		"goalTitle": "title", "goalDescription": "description", "goalTimes": "time", "goalMailConditions": "on-mail",
+		"goalTitle": "title", "goalDescription": "description", "goalEmoji": "emoji", "goalTimes": "time", "goalMailConditions": "on-mail",
 		"isGoalNotifiedWhenPosted": "notify",
 	}
 	propertyNames := map[string]string{
-		"goalTitle": "title", "goalDescription": "text", "goalTimes": "times", "goalMailConditions": "on_mail",
+		"goalTitle": "title", "goalDescription": "text", "goalEmoji": "emoji", "goalTimes": "times", "goalMailConditions": "on_mail",
 		"isGoalNotifiedWhenPosted": "is_notified_when_posted", "conversationId": "goal_id",
 	}
 	exempt := map[string]string{

@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /** The goals' GraphQL: the same text as the command line's (internal/client/agent_goal.go) and the iPhone app's. */
 object GoalDocuments {
     private const val GOAL_FIELDS =
-        "conversationId goalTitle goalDescription goalState goalStatus goalTimes goalMailConditions { field header operator value } " +
+        "conversationId goalTitle goalDescription goalEmoji goalState goalStatus goalTimes goalMailConditions { field header operator value } " +
             "goalWrittenBy isGoalNotifiedWhenPosted goalSetAt goalNextAt goalSurfacedAt lastAt"
 
     const val GOALS = """query (${'$'}goalStates: [String!]) { ListAgentGoals(goalStates: ${'$'}goalStates) { $GOAL_FIELDS } }"""
@@ -20,11 +20,11 @@ object GoalDocuments {
     activity { id createdAt goalActivityKind activityHeadline activityDetail }
   }
 }"""
-    const val START_GOAL = """mutation (${'$'}goalTitle: String!, ${'$'}goalDescription: String!, ${'$'}originConversationId: String, ${'$'}goalTimes: [String!], ${'$'}goalMailConditions: [MailboxRuleConditionInput!], ${'$'}isGoalNotifiedWhenPosted: Boolean) {
-  StartAgentGoal(goalTitle: ${'$'}goalTitle, goalDescription: ${'$'}goalDescription, originConversationId: ${'$'}originConversationId, goalTimes: ${'$'}goalTimes, goalMailConditions: ${'$'}goalMailConditions, isGoalNotifiedWhenPosted: ${'$'}isGoalNotifiedWhenPosted) { $GOAL_FIELDS }
+    const val START_GOAL = """mutation (${'$'}goalTitle: String!, ${'$'}goalDescription: String!, ${'$'}goalEmoji: String, ${'$'}originConversationId: String, ${'$'}goalTimes: [String!], ${'$'}goalMailConditions: [MailboxRuleConditionInput!], ${'$'}isGoalNotifiedWhenPosted: Boolean) {
+  StartAgentGoal(goalTitle: ${'$'}goalTitle, goalDescription: ${'$'}goalDescription, goalEmoji: ${'$'}goalEmoji, originConversationId: ${'$'}originConversationId, goalTimes: ${'$'}goalTimes, goalMailConditions: ${'$'}goalMailConditions, isGoalNotifiedWhenPosted: ${'$'}isGoalNotifiedWhenPosted) { $GOAL_FIELDS }
 }"""
-    const val UPDATE_GOAL = """mutation (${'$'}conversationId: String!, ${'$'}goalTitle: String, ${'$'}goalDescription: String, ${'$'}goalTimes: [String!], ${'$'}goalMailConditions: [MailboxRuleConditionInput!], ${'$'}isGoalNotifiedWhenPosted: Boolean) {
-  UpdateAgentGoal(conversationId: ${'$'}conversationId, goalTitle: ${'$'}goalTitle, goalDescription: ${'$'}goalDescription, goalTimes: ${'$'}goalTimes, goalMailConditions: ${'$'}goalMailConditions, isGoalNotifiedWhenPosted: ${'$'}isGoalNotifiedWhenPosted) { $GOAL_FIELDS }
+    const val UPDATE_GOAL = """mutation (${'$'}conversationId: String!, ${'$'}goalTitle: String, ${'$'}goalDescription: String, ${'$'}goalEmoji: String, ${'$'}goalTimes: [String!], ${'$'}goalMailConditions: [MailboxRuleConditionInput!], ${'$'}isGoalNotifiedWhenPosted: Boolean) {
+  UpdateAgentGoal(conversationId: ${'$'}conversationId, goalTitle: ${'$'}goalTitle, goalDescription: ${'$'}goalDescription, goalEmoji: ${'$'}goalEmoji, goalTimes: ${'$'}goalTimes, goalMailConditions: ${'$'}goalMailConditions, isGoalNotifiedWhenPosted: ${'$'}isGoalNotifiedWhenPosted) { $GOAL_FIELDS }
 }"""
     const val RUN_GOAL = """mutation (${'$'}conversationId: String!) { RunAgentGoal(conversationId: ${'$'}conversationId) { $GOAL_FIELDS } }"""
     const val TELL_GOAL = """mutation (${'$'}conversationId: String!, ${'$'}text: String!) {
@@ -41,6 +41,8 @@ data class AgentGoal(
     val conversationId: String,
     val goalTitle: String,
     val goalDescription: String,
+    /** The one emoji shown before the title; the server chooses one for a goal that has none. */
+    val goalEmoji: String = "",
     /** working, waiting, paused, met or dropped. */
     val goalState: String,
     val goalStatus: String,
@@ -69,6 +71,9 @@ data class AgentGoal(
 
     val id: String get() = conversationId
 
+    /** What is drawn before the title: its emoji, or the target when an older server sent none. */
+    val shownEmoji: String get() = goalEmoji.ifEmpty { "\uD83C\uDFAF" }
+
     val isOpen: Boolean get() = goalState == "working" || goalState == "waiting"
 
     val isPaused: Boolean get() = goalState == "paused"
@@ -84,6 +89,7 @@ data class AgentGoal(
 data class GoalChange(
     val goalTitle: String? = null,
     val goalDescription: String? = null,
+    val goalEmoji: String? = null,
     val goalTimes: List<String>? = null,
     val goalMailConditions: List<GoalMailCondition>? = null,
     val isGoalNotifiedWhenPosted: Boolean? = null,
@@ -92,6 +98,7 @@ data class GoalChange(
         val variables = mutableMapOf<String, JsonElement>()
         goalTitle?.let { text -> variables["goalTitle"] = JsonPrimitive(text) }
         goalDescription?.let { text -> variables["goalDescription"] = JsonPrimitive(text) }
+        goalEmoji?.let { text -> variables["goalEmoji"] = JsonPrimitive(text) }
         goalTimes?.let { lines -> variables["goalTimes"] = JsonArray(lines.map { line -> JsonPrimitive(line) }) }
         goalMailConditions?.let { conditions -> variables["goalMailConditions"] = GoalMailTrigger.variables(conditions) }
         isGoalNotifiedWhenPosted?.let { isNotified -> variables["isGoalNotifiedWhenPosted"] = JsonPrimitive(isNotified) }
@@ -133,7 +140,7 @@ suspend fun Connection.startGoal(change: GoalChange): String {
     return execute<StartGoalAnswer>(GoalDocuments.START_GOAL, variables).StartAgentGoal.conversationId
 }
 
-/** Changes a goal: its title, description, times, mail conditions and whether a post notifies. */
+/** Changes a goal: its title, emoji, description, times, mail conditions and whether a post notifies. */
 suspend fun Connection.updateGoal(conversationId: String, change: GoalChange): AgentGoal? {
     val variables = change.variables()
     variables["conversationId"] = JsonPrimitive(conversationId)

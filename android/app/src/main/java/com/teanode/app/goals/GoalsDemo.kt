@@ -24,40 +24,40 @@ private val weekdays = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDN
 /** One goal as the server answers it; [times] are the lines of goalTimes and [mail] the JSON of its mail conditions. */
 private fun goalEntry(
     conversationId: String, title: String, description: String, state: String, status: String, nextAt: String?,
-    times: List<String> = emptyList(), mail: String = "[]", writtenBy: String = "person", isNotified: Boolean = false,
+    times: List<String> = emptyList(), mail: String = "[]", writtenBy: String = "person", isNotified: Boolean = false, emoji: String = "",
 ): String =
-    """{"conversationId":"$conversationId","goalTitle":"$title","goalDescription":"$description","goalState":"$state","goalStatus":"$status",""" +
+    """{"conversationId":"$conversationId","goalTitle":"$title","goalDescription":"$description","goalEmoji":"$emoji","goalState":"$state","goalStatus":"$status",""" +
         """"goalTimes":[${times.joinToString(",") { line -> "\"$line\"" }}],"goalMailConditions":$mail,"goalWrittenBy":"$writtenBy","isGoalNotifiedWhenPosted":$isNotified,""" +
         """"goalSetAt":"${hoursFromNow(-72)}","goalNextAt":${nextAt?.let { at -> "\"$at\"" } ?: "null"},"goalSurfacedAt":null,"lastAt":"${hoursFromNow(-3)}"}"""
 
 private val goalEntries: Map<String, String> = linkedMapOf(
     "goal-waiting" to goalEntry(
         "goal-waiting", "Plan the garden for spring", "Draw up a planting plan for the back garden: what goes where, and what to order.",
-        "waiting", "Waiting for you: which beds get sun in the afternoon?", null,
+        "waiting", "Waiting for you: which beds get sun in the afternoon?", null, emoji = "\uD83C\uDF31",
     ),
     // On set times: every Monday and one moment.
     "goal-working" to goalEntry(
         "goal-working", "Compare three standing desks", "Read the reviews and tell me which one to buy, with a price under 500.",
         "working", "Reading the third set of reviews", nextTime(9, 0, setOf(DayOfWeek.MONDAY)),
-        times = listOf("0 9 * * 1", "@at ${LocalDate.now().plusDays(20)} 09:00"), isNotified = true,
+        times = listOf("0 9 * * 1", "@at ${LocalDate.now().plusDays(20)} 09:00"), isNotified = true, emoji = "\uD83E\uDE91",
     ),
     // Waiting for mail: no times, a condition on the sender.
     "goal-mail" to goalEntry(
         "goal-mail", "Keep track of the school newsletter", "Note every date and form in the newsletter and add the dates to my calendar.",
-        "working", "Nothing new since the last newsletter", null,
+        "working", "Nothing new since the last newsletter", null, emoji = "\uD83C\uDFEB",
         mail = """[{"field":"from","header":null,"operator":"contains","value":"news@school.example"}]""",
     ),
     "goal-brief" to goalEntry(
         "goal-brief", "Daily brief", "What the day holds and what is waiting for you.",
-        "working", "Sent this morning", nextTime(7, 30, weekdays), times = listOf("30 7 * * 1-5"), writtenBy = "built_in",
+        "working", "Sent this morning", nextTime(7, 30, weekdays), times = listOf("30 7 * * 1-5"), writtenBy = "built_in", emoji = "\u2600\uFE0F",
     ),
     "goal-paused" to goalEntry(
         "goal-paused", "Watch the price of the desk lamp", "Tell me when the lamp I liked drops below 40.",
-        "paused", "Paused until you resume it", null, times = listOf("0 18 * * 5"),
+        "paused", "Paused until you resume it", null, times = listOf("0 18 * * 5"), emoji = "\uD83D\uDCA1",
     ),
     "goal-done" to goalEntry(
         "goal-done", "Book the dentist", "Find a time next month that does not clash with my calendar.",
-        "met", "Booked for the 14th", null,
+        "met", "Booked for the 14th", null, emoji = "\uD83E\uDDB7",
     ),
 )
 

@@ -19,6 +19,7 @@ const waitingGoal = {
   conversationId: 'goal-boiler',
   goalTitle: 'Boiler reply',
   goalDescription: 'Watch for the landlord’s reply about the boiler.',
+  goalEmoji: '🔥',
   goalState: 'waiting',
   goalStatus: 'No reply yet; shall I write again?',
   goalTimes: [] as string[],
@@ -223,6 +224,19 @@ it('edits the title and description, sending only the one that changed', async (
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(called('UpdateAgentGoal')).toHaveLength(1))
   expect(called('UpdateAgentGoal')[0][1]).toEqual({ conversationId: 'goal-boiler', goalTitle: 'Boiler repair' })
+})
+
+it("shows a goal's emoji before its title and changes it from the edit form, keeping one", async () => {
+  serve([{ ...waitingGoal, goalState: 'working' }])
+  show('/settings/agent/goals?goal=goal-boiler')
+  expect(await screen.findByRole('heading', { name: '🔥 Boiler reply' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit title and description' }))
+  const dialog = await screen.findByRole('dialog')
+  fireEvent.change(within(dialog).getByLabelText('Emoji'), { target: { value: '🧯🔥' } })
+  expect((within(dialog).getByLabelText('Emoji') as HTMLInputElement).value).toBe('🧯')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(called('UpdateAgentGoal')).toHaveLength(1))
+  expect(called('UpdateAgentGoal')[0][1]).toEqual({ conversationId: 'goal-boiler', goalEmoji: '🧯' })
 })
 
 it('runs a working goal now and pauses it', async () => {

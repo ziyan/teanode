@@ -14,6 +14,8 @@ public struct AgentGoal: Codable, Hashable, Sendable, Identifiable {
     public let conversationId: String
     public let goalTitle: String
     public let goalDescription: String
+    /// The one emoji shown before the title; the server chooses one for a goal that has none.
+    public let goalEmoji: String
     /// working, waiting, paused, met or dropped.
     public let goalState: String
     public let goalStatus: String
@@ -36,12 +38,12 @@ public struct AgentGoal: Codable, Hashable, Sendable, Identifiable {
     public let activity: [Activity?]?
 
     enum CodingKeys: String, CodingKey {
-        case conversationId, goalTitle, goalDescription, goalState, goalStatus, goalTimes, goalMailConditions, goalWrittenBy
+        case conversationId, goalTitle, goalDescription, goalEmoji, goalState, goalStatus, goalTimes, goalMailConditions, goalWrittenBy
         case isGoalNotifiedWhenPosted, goalSetAt, goalNextAt, lastAt, goalOriginTitle, activity
     }
 
     public init(
-        conversationId: String, goalTitle: String, goalDescription: String = "", goalState: String = "working", goalStatus: String = "",
+        conversationId: String, goalTitle: String, goalDescription: String = "", goalEmoji: String = "", goalState: String = "working", goalStatus: String = "",
         goalTimes: [String] = [], goalMailConditions: [MailRule.Condition] = [], goalWrittenBy: String = "person",
         isGoalNotifiedWhenPosted: Bool = false, goalSetAt: String? = nil, goalNextAt: String? = nil, lastAt: String? = nil,
         goalOriginTitle: String? = nil, activity: [Activity?]? = nil
@@ -49,6 +51,7 @@ public struct AgentGoal: Codable, Hashable, Sendable, Identifiable {
         self.conversationId = conversationId
         self.goalTitle = goalTitle
         self.goalDescription = goalDescription
+        self.goalEmoji = goalEmoji
         self.goalState = goalState
         self.goalStatus = goalStatus
         self.goalTimes = goalTimes
@@ -67,6 +70,7 @@ public struct AgentGoal: Codable, Hashable, Sendable, Identifiable {
         conversationId = try container.decode(String.self, forKey: .conversationId)
         goalTitle = try container.decode(String.self, forKey: .goalTitle)
         goalDescription = try container.decodeIfPresent(String.self, forKey: .goalDescription) ?? ""
+        goalEmoji = try container.decodeIfPresent(String.self, forKey: .goalEmoji) ?? ""
         goalState = try container.decode(String.self, forKey: .goalState)
         goalStatus = try container.decodeIfPresent(String.self, forKey: .goalStatus) ?? ""
         goalTimes = try container.decodeIfPresent([String].self, forKey: .goalTimes) ?? []
@@ -81,6 +85,8 @@ public struct AgentGoal: Codable, Hashable, Sendable, Identifiable {
     }
 
     public var id: String { conversationId }
+    /// What is drawn before the title: its emoji, or the target when an older server sent none.
+    public var shownEmoji: String { goalEmoji.isEmpty ? "🎯" : goalEmoji }
     public var isOpen: Bool { goalState == "working" || goalState == "waiting" }
     /// The person switched it off: no turns, no mail.
     public var isPaused: Bool { goalState == "paused" }
@@ -197,16 +203,18 @@ public enum GoalTime: Hashable, Sendable {
 public struct AgentGoalChange: Hashable, Sendable {
     public var goalTitle: String?
     public var goalDescription: String?
+    public var goalEmoji: String?
     public var goalTimes: [String]?
     public var goalMailConditions: [MailRule.Condition]?
     public var isGoalNotifiedWhenPosted: Bool?
 
     public init(
-        goalTitle: String? = nil, goalDescription: String? = nil, goalTimes: [String]? = nil, goalMailConditions: [MailRule.Condition]? = nil,
+        goalTitle: String? = nil, goalDescription: String? = nil, goalEmoji: String? = nil, goalTimes: [String]? = nil, goalMailConditions: [MailRule.Condition]? = nil,
         isGoalNotifiedWhenPosted: Bool? = nil
     ) {
         self.goalTitle = goalTitle
         self.goalDescription = goalDescription
+        self.goalEmoji = goalEmoji
         self.goalTimes = goalTimes
         self.goalMailConditions = goalMailConditions
         self.isGoalNotifiedWhenPosted = isGoalNotifiedWhenPosted
@@ -217,6 +225,7 @@ public struct AgentGoalChange: Hashable, Sendable {
         var variables: [String: JSONValue] = [:]
         if let goalTitle { variables["goalTitle"] = .string(goalTitle) }
         if let goalDescription { variables["goalDescription"] = .string(goalDescription) }
+        if let goalEmoji { variables["goalEmoji"] = .string(goalEmoji) }
         if let goalTimes { variables["goalTimes"] = .array(goalTimes.map { .string($0) }) }
         if let goalMailConditions { variables["goalMailConditions"] = GoalMailTrigger.variables(goalMailConditions) }
         if let isGoalNotifiedWhenPosted { variables["isGoalNotifiedWhenPosted"] = .bool(isGoalNotifiedWhenPosted) }
@@ -226,7 +235,7 @@ public struct AgentGoalChange: Hashable, Sendable {
 
 extension Documents {
     static let goalFields = """
-        conversationId goalTitle goalDescription goalState goalStatus goalTimes goalMailConditions { field header operator value } goalWrittenBy isGoalNotifiedWhenPosted goalSetAt goalNextAt goalSurfacedAt lastAt
+        conversationId goalTitle goalDescription goalEmoji goalState goalStatus goalTimes goalMailConditions { field header operator value } goalWrittenBy isGoalNotifiedWhenPosted goalSetAt goalNextAt goalSurfacedAt lastAt
         """
     public static let goals = """
         query { ListAgentGoals { \(goalFields) } }
@@ -241,13 +250,13 @@ extension Documents {
         }
         """
     public static let startGoal = """
-        mutation ($goalTitle: String!, $goalDescription: String!, $goalTimes: [String!], $goalMailConditions: [MailboxRuleConditionInput!], $isGoalNotifiedWhenPosted: Boolean) {
-          StartAgentGoal(goalTitle: $goalTitle, goalDescription: $goalDescription, goalTimes: $goalTimes, goalMailConditions: $goalMailConditions, isGoalNotifiedWhenPosted: $isGoalNotifiedWhenPosted) { conversationId }
+        mutation ($goalTitle: String!, $goalDescription: String!, $goalEmoji: String, $goalTimes: [String!], $goalMailConditions: [MailboxRuleConditionInput!], $isGoalNotifiedWhenPosted: Boolean) {
+          StartAgentGoal(goalTitle: $goalTitle, goalDescription: $goalDescription, goalEmoji: $goalEmoji, goalTimes: $goalTimes, goalMailConditions: $goalMailConditions, isGoalNotifiedWhenPosted: $isGoalNotifiedWhenPosted) { conversationId }
         }
         """
     public static let updateGoal = """
-        mutation ($conversationId: String!, $goalTitle: String, $goalDescription: String, $goalTimes: [String!], $goalMailConditions: [MailboxRuleConditionInput!], $isGoalNotifiedWhenPosted: Boolean) {
-          UpdateAgentGoal(conversationId: $conversationId, goalTitle: $goalTitle, goalDescription: $goalDescription, goalTimes: $goalTimes, goalMailConditions: $goalMailConditions, isGoalNotifiedWhenPosted: $isGoalNotifiedWhenPosted) { conversationId }
+        mutation ($conversationId: String!, $goalTitle: String, $goalDescription: String, $goalEmoji: String, $goalTimes: [String!], $goalMailConditions: [MailboxRuleConditionInput!], $isGoalNotifiedWhenPosted: Boolean) {
+          UpdateAgentGoal(conversationId: $conversationId, goalTitle: $goalTitle, goalDescription: $goalDescription, goalEmoji: $goalEmoji, goalTimes: $goalTimes, goalMailConditions: $goalMailConditions, isGoalNotifiedWhenPosted: $isGoalNotifiedWhenPosted) { conversationId }
         }
         """
     public static let runGoal = """

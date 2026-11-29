@@ -253,6 +253,7 @@ type agentConversationModel struct {
 	GoalMailConditions       []byte `gorm:"column:goal_mail_conditions;type:jsonb"`
 	GoalMailArrivals         []byte `gorm:"column:goal_mail_arrivals;type:jsonb"`
 	GoalWrittenBy            string `gorm:"column:goal_written_by"`
+	GoalEmoji                string `gorm:"column:goal_emoji"`
 	IsGoalNotifiedWhenPosted bool   `gorm:"column:is_goal_notified_when_posted"`
 
 	// The chat a conversation of the kind chat is a member's own for. See
@@ -572,6 +573,7 @@ func conversationFromModel(model *agentConversationModel) *models.AgentConversat
 		conversation.GoalOriginConversationID = *model.GoalOriginConversationID
 	}
 	conversation.GoalWrittenBy, conversation.IsGoalNotifiedWhenPosted = model.GoalWrittenBy, model.IsGoalNotifiedWhenPosted
+	conversation.GoalEmoji = model.GoalEmoji
 	// Read leniently: a conversation whose goal columns cannot be read is
 	// still a conversation, and its goal is then one without times.
 	if err := decodeJSON(model.GoalTimes, &conversation.GoalTimes); err != nil {
@@ -667,6 +669,7 @@ func (self *transaction) CreateAgentConversation(conversation *models.AgentConve
 		GoalSurfacedAt: conversation.GoalSurfacedAt,
 
 		GoalWrittenBy:            conversation.GoalWrittenBy,
+		GoalEmoji:                conversation.GoalEmoji,
 		IsGoalNotifiedWhenPosted: conversation.IsGoalNotifiedWhenPosted,
 	}
 	if conversation.GoalOriginConversationID != "" {
@@ -730,7 +733,7 @@ func (self *transaction) UpdateAgentConversation(conversationId string, modify f
 		"last_at": after.LastAt, "compacted_through": after.CompactedThrough, "surface": after.Surface,
 		"goal": after.Goal, "goal_title": truncateRunes(after.GoalTitle, 200), "goal_state": string(after.GoalState), "goal_note": after.GoalNote, "goal_next_at": after.GoalNextAt, "goal_set_at": after.GoalSetAt, "goal_surfaced_at": after.GoalSurfacedAt,
 		"goal_times": goalTimes, "goal_mail_conditions": goalMailConditions, "goal_mail_arrivals": goalMailArrivals,
-		"goal_written_by": after.GoalWrittenBy, "is_goal_notified_when_posted": after.IsGoalNotifiedWhenPosted,
+		"goal_written_by": after.GoalWrittenBy, "goal_emoji": after.GoalEmoji, "is_goal_notified_when_posted": after.IsGoalNotifiedWhenPosted,
 	}).Error; err != nil {
 		return nil, err
 	}

@@ -3937,6 +3937,7 @@ export const ja: Catalog = {
   'goals.startHint':
     '呼び名を短く、それから何のためか、どうなれば完了かを書いてください。エージェントはすぐに最初の作業を始めます。',
   'goals.titleLabel': 'タイトル',
+  'goals.emojiLabel': '絵文字',
   'goals.titlePlaceholder': 'ボイラーについての大家さんの返事',
   'goals.descriptionLabel': '目的',
   'goals.descriptionPlaceholder':
