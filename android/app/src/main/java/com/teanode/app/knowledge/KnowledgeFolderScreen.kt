@@ -2,12 +2,15 @@ package com.teanode.app.knowledge
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -31,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -271,17 +275,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchResults(
     }
 }
 
-/** A page in a folder: its name, a pin, what it is about, and how many pages it holds. */
+/**
+ * A page in a folder: its name, a pin, what it is about, and how many pages it holds. The symbols are in a column of
+ * one width, so every name and every line under a name starts at one edge; the symbol and the count sit on the name's
+ * line.
+ */
 @Composable
 fun KnowledgeRowView(row: KnowledgeRow, node: KnowledgeNode, selfName: String?, onClick: () -> Unit) {
     val pinnedLabel = stringResource(R.string.knowledge_always_in_prompt)
-    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val titleStyle = MaterialTheme.typography.titleMedium
+    val titleLineHeight = with(LocalDensity.current) { titleStyle.lineHeight.toDp() }
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.width(24.dp).height(titleLineHeight), contentAlignment = Alignment.Center) {
+            Icon(KnowledgeSymbols.icon(node.kind), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(KnowledgeSymbols.icon(node.kind), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 Text(
                     if (node.isSelf) selfName ?: stringResource(R.string.knowledge_you) else node.shownName,
-                    style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (node.pinned == true) {
                     Icon(Icons.Filled.PushPin, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp).semantics { contentDescription = pinnedLabel })
@@ -293,7 +305,9 @@ fun KnowledgeRowView(row: KnowledgeRow, node: KnowledgeNode, selfName: String?, 
             }
         }
         if (row.children > 0) {
-            Text(row.children.toString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(Modifier.height(titleLineHeight), contentAlignment = Alignment.Center) {
+                Text(row.children.toString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

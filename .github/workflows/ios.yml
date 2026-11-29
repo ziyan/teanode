@@ -410,6 +410,7 @@ jobs:
           done
           shoot journal-day-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab journal -TeaNodeScreen journal-day
           shoot journal-search-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab journal -TeaNodeScreen journal-search
+          shoot journal-day-photo-dark dark large -TeaNodeDemo -TeaNodeTab journal -TeaNodeScreen journal-day-photo
           shoot journal-settings-light light large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen journal-settings
           shoot journal-settings-dark dark large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen journal-settings
           # Passwords: the list, a login (with its one-time code, a site and a passkey), a card, the agent's
