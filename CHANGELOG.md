@@ -6,6 +6,17 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.246.0] - 2026-11-29
+
+### Added
+
+- Goals carry an emoji before their title, chosen by the agent or by you, on the dashboard, the CLI, the iPhone and Android. (#814)
+
+### Fixed
+
+- iPhone: a photo opened from a journal day is marked in the strip under it, not the day's first photo. (#813)
+- iPhone and Android: Knowledge rows line up their symbols, names and descriptions. (#813)
+
 ## [0.245.0] - 2026-11-29
 
 ### Added
