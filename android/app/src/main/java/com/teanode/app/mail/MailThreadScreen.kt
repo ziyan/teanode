@@ -5,6 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -24,7 +26,9 @@ import androidx.compose.material.icons.automirrored.outlined.Forward
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Description
@@ -54,10 +58,12 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Notes
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -75,7 +81,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -114,6 +122,7 @@ import com.teanode.kit.mail.showMailImages
 import com.teanode.kit.mail.sortMail
 import com.teanode.kit.contacts.contacts
 import com.teanode.kit.contacts.saveContact
+import com.teanode.kit.mail.MailHeaderLine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.DecimalFormat
@@ -127,6 +136,8 @@ fun MailThreadScreen(
     onBack: () -> Unit,
     onCompose: (ComposeKind, String?) -> Unit,
     startsWithEverythingOpen: Boolean = false,
+    // Each message's details and headers shown from the start, for a screenshot of them.
+    startsWithDetailsShown: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -328,6 +339,7 @@ fun MailThreadScreen(
                     val item = entry.item ?: continue
                     MessageCard(
                         mail, entry, item, isOpen = expanded.contains(item.id), isOtherFolder = folderId != null && entry.folderId != folderId,
+                        startsWithDetailsShown = startsWithDetailsShown,
                         onToggle = {
                             if (item.draft) {
                                 onCompose(ComposeKind.Draft, item.id)
@@ -417,14 +429,16 @@ fun SummaryStrip(summary: MailThreadView.Summary) {
 
 /** One message of the conversation: its sender and time folded to a line, or opened to read with its actions, attachments and body. */
 @Composable
-fun MessageCard(mail: MailModel, entry: MailThreadView.Entry, item: MailItem, isOpen: Boolean, isOtherFolder: Boolean, onToggle: () -> Unit) {
+fun MessageCard(
+    mail: MailModel, entry: MailThreadView.Entry, item: MailItem, isOpen: Boolean, isOtherFolder: Boolean, startsWithDetailsShown: Boolean = false, onToggle: () -> Unit,
+) {
     val message = item.mail
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var content by remember { mutableStateOf<MailContent?>(null) }
     var failure by remember { mutableStateOf<Throwable?>(null) }
-    var isShowingDetails by remember { mutableStateOf(false) }
-    var isShowingHeaders by remember { mutableStateOf(false) }
+    var isShowingDetails by remember { mutableStateOf(startsWithDetailsShown) }
+    var isShowingHeaders by remember { mutableStateOf(startsWithDetailsShown) }
     var isLoadingPictures by remember { mutableStateOf(false) }
     var isOriginalLook by remember { mutableStateOf(false) }
     var isMenuOpen by remember { mutableStateOf(false) }
@@ -502,10 +516,11 @@ fun MessageCard(mail: MailModel, entry: MailThreadView.Entry, item: MailItem, is
                             item.insight?.summary?.ifEmpty { null } ?: message?.subject.orEmpty(), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
-                    } else if (message != null && message.recipients.isNotEmpty()) {
+                    } else if (message != null && message.recipients.isNotEmpty() && !isShowingDetails) {
+                        // The details say who it went to, one to a line.
                         Text(
                             stringResource(R.string.mail_to_recipients, message.recipients.joinToString(", ")), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (isShowingDetails) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -513,11 +528,7 @@ fun MessageCard(mail: MailModel, entry: MailThreadView.Entry, item: MailItem, is
             if (isOpen) {
                 if (isShowingDetails && message != null) MessageDetails(message, item.insight)
                 val rawHeaders = content?.rawHeaders
-                if (isShowingHeaders && !rawHeaders.isNullOrEmpty()) {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).horizontalScroll(rememberScrollState())) {
-                        SelectionContainer { Text(rawHeaders, style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)) }
-                    }
-                }
+                if (isShowingHeaders && !rawHeaders.isNullOrEmpty()) RawHeadersList(rawHeaders)
                 InvitationCard(mail, item.id)
                 val offers = (item.insight?.proposals ?: emptyList()).withIndex().filter { offer -> offer.value.status.isEmpty() && entry.folderKind != "junk" && entry.folderKind != "trash" }
                 for (offer in offers) ProposalCard(mail, item.id, offer.index, offer.value)
@@ -661,36 +672,155 @@ private fun proposalWhen(proposal: MailProposal): String {
     return if (end != null) "${MailTimes.dateAndTime(start)} - ${MailTimes.timeOfDay(end)}" else MailTimes.dateAndTime(start)
 }
 
-/** The facts of a message: who, to whom, when, the checks, and what the agent made of it. */
+/**
+ * The facts of a message in a card under its first line: who it is from and to and when it came, each name in a column of its own
+ * with every value starting on one line beside it (above it at the largest text), whether the sender is who they say in words
+ * with the checks under them, and what the agent made of it, its marks as chips.
+ */
 @Composable
 fun MessageDetails(message: MailMessage, insight: MailInsight?) {
-    SelectionContainer {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            DetailLine(stringResource(R.string.mail_from), if (message.fromName.isEmpty()) message.from else "${message.fromName} <${message.from}>")
-            DetailLine(stringResource(R.string.mail_to), message.recipients.joinToString(", "))
-            ServerTime.instant(message.receivedAt)?.let { received -> DetailLine(stringResource(R.string.mail_received), MailTimes.dateAndTime(received)) }
-            val checks = MailVerdict.detail(message.authenticationResults)
-            if (checks.isNotEmpty()) DetailLine(stringResource(R.string.mail_checks), checks)
-            if (insight != null) {
-                DetailLine(stringResource(R.string.mail_category), insight.category)
-                DetailLine(stringResource(R.string.mail_priority_label), insight.priority)
-                DetailLine(stringResource(R.string.mail_needs_reply), stringResource(if (insight.needsReply) R.string.mail_yes else R.string.mail_no))
-                if (insight.summary.isNotEmpty()) Text(insight.summary, style = MaterialTheme.typography.bodySmall)
-                for (action in insight.actionItems) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.CheckCircle, null, Modifier.size(16.dp).padding(end = 4.dp))
-                    Text(action, style = MaterialTheme.typography.bodySmall)
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        SelectionContainer {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DetailLine(stringResource(R.string.mail_from)) {
+                        if (message.fromName.isNotEmpty()) Text(message.fromName, style = MaterialTheme.typography.bodyMedium)
+                        Text(message.from, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                    }
+                    if (message.recipients.isNotEmpty()) {
+                        DetailLine(stringResource(R.string.mail_to)) {
+                            for (recipient in message.recipients) Text(recipient, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                        }
+                    }
+                    ServerTime.instant(message.receivedAt)?.let { received ->
+                        DetailLine(stringResource(R.string.mail_received)) { Text(MailTimes.dateAndTime(received), style = MaterialTheme.typography.bodyMedium) }
+                    }
                 }
-                if (!insight.notes.isNullOrEmpty()) Text(insight.notes.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SenderCheckLine(message.authenticationResults)
+                if (insight != null) {
+                    HorizontalDivider()
+                    InsightDetails(insight)
+                }
             }
         }
     }
 }
 
+/** A detail's name in a column of its own with its value beside it; at the largest text the name goes above the value, where a column would leave the value a word a line. */
 @Composable
-private fun DetailLine(label: String, value: String) {
-    Row {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp))
-        Text(value, style = MaterialTheme.typography.bodySmall)
+private fun DetailLine(label: String, value: @Composable ColumnScope.() -> Unit) {
+    val isLargestText = LocalDensity.current.fontScale >= 1.6f
+    if (isLargestText) {
+        Column {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            value()
+        }
+    } else {
+        Row {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp))
+            Column(Modifier.weight(1f), content = value)
+        }
+    }
+}
+
+/** Whether the message is from who it says, in words, with the checks it rests on under them: "Sender checked" over "SPF pass · DKIM pass · DMARC pass · spam 0.4". */
+@Composable
+private fun SenderCheckLine(results: MailMessage.Verdicts?) {
+    val detail = MailVerdict.detail(results)
+    if (detail.isEmpty()) return
+    val verdict = MailVerdict.of(results)
+    val (icon, tint) = when (verdict) {
+        MailVerdict.Good -> Icons.Outlined.GppGood to androidx.compose.ui.graphics.Color(0xFF2E7D32)
+        MailVerdict.Warn -> Icons.Outlined.GppMaybe to androidx.compose.ui.graphics.Color(0xFFE08A00)
+        MailVerdict.Bad -> Icons.Outlined.GppBad to MaterialTheme.colorScheme.error
+        MailVerdict.Unknown -> Icons.Outlined.Shield to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val words = when (verdict) {
+        MailVerdict.Good -> R.string.mail_verdict_checked
+        MailVerdict.Warn -> R.string.mail_looks_like_spam
+        MailVerdict.Bad -> R.string.mail_verdict_not_verified
+        MailVerdict.Unknown -> R.string.mail_verdict_unconfirmed
+    }
+    Row(verticalAlignment = Alignment.Top) {
+        Icon(icon, null, Modifier.size(20.dp), tint = tint)
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(stringResource(words), style = MaterialTheme.typography.bodyMedium)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** What the agent made of a message: its summary, its marks as chips (the category, a priority that is not normal, that it needs a reply), what to do, and any notes. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InsightDetails(insight: MailInsight) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (insight.summary.isNotEmpty()) Text(insight.summary, style = MaterialTheme.typography.bodyMedium)
+        val chips = buildList {
+            if (insight.category.isNotEmpty() && insight.category != "other") add(insight.category to false)
+            when (insight.priority) {
+                "high" -> add(stringResource(R.string.mail_high_priority) to true)
+                "low" -> add(stringResource(R.string.mail_low_priority) to false)
+            }
+            if (insight.needsReply) add(stringResource(R.string.mail_needs_reply) to false)
+        }
+        if (chips.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for ((text, isAlert) in chips) {
+                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Text(
+                            text, style = MaterialTheme.typography.labelMedium,
+                            color = if (isAlert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+        }
+        for (action in insight.actionItems) Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(8.dp))
+            Text(action, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (!insight.notes.isNullOrEmpty()) Text(insight.notes.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A message's headers as it was received, one header to a row: its name small above its value, which wraps, with a button that copies the whole block as it came. */
+@Composable
+private fun RawHeadersList(rawHeaders: String) {
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    var isCopied by remember { mutableStateOf(false) }
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.mail_headers), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(rawHeaders))
+                    isCopied = true
+                    scope.launch {
+                        kotlinx.coroutines.delay(2000)
+                        isCopied = false
+                    }
+                }) {
+                    Icon(if (isCopied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(if (isCopied) R.string.mail_copied else R.string.mail_copy))
+                }
+            }
+            SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (header in MailHeaderLine.lines(rawHeaders)) {
+                        Column {
+                            if (header.name.isNotEmpty()) Text(header.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(header.value, style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

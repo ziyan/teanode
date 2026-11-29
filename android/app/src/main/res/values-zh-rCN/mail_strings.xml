@@ -340,4 +340,11 @@
     <plurals name="mail_uploading_files">
         <item quantity="other">正在上传 %1$d 个文件…</item>
     </plurals>
+    <string name="mail_verdict_checked">已验证发件人</string>
+    <string name="mail_verdict_not_verified">发件人未通过验证</string>
+    <string name="mail_verdict_unconfirmed">无法确认发件人</string>
+    <string name="mail_high_priority">高优先级</string>
+    <string name="mail_low_priority">低优先级</string>
+    <string name="mail_headers">邮件头</string>
+    <string name="mail_copy">复制</string>
 </resources>
