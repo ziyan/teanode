@@ -144,6 +144,13 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	// share: after it, a night working through a backlog had spent
 	// everything on the reading and never looked (see dreamIdeas).
 	self.dreamIdeas(ctx, run, budget)
+	// The journal's narratives before the reading too, for the same reason:
+	// the reading goes on until nothing is waiting, a backlog of thousands
+	// of documents takes the whole night, and every night after the reading
+	// ended before a day was written. The days are written from the
+	// person's records, not from what the reading files, so nothing is lost
+	// by writing them first.
+	self.dreamJournal(ctx, run, record, budget)
 	self.dreamDigest(ctx, run, record, budget)
 	// The pictures after the words, and outside the reading's share of
 	// the night: what is decided here is not what to read but what is
@@ -152,9 +159,8 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	// it and never leave a minute for them. What it opens gets its
 	// passages tonight and is read like anything else tomorrow.
 	self.dreamAttachments(ctx, run, budget)
-	// The journal's narratives before the timeline, whose month pages are
-	// written from the journal's months (see dreamTimeline).
-	self.dreamJournal(ctx, run, record, budget)
+	// The timeline's month pages are written from the journal's months,
+	// written above (see dreamTimeline).
 	self.dreamTimeline(ctx, run, record, budget)
 	self.dreamConsolidate(ctx, run, record, budget)
 	self.dreamOrganize(ctx, run, record, budget)
