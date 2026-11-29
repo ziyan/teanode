@@ -72,6 +72,10 @@ type StartAgentGoalArguments struct {
 	GoalTitle       string `json:"goalTitle"`
 	GoalDescription string `json:"goalDescription"`
 
+	// GoalEmoji is the one emoji shown before its title; left out, one is
+	// chosen from its words.
+	GoalEmoji *string `json:"goalEmoji" graphapi:"nullable"`
+
 	// OriginConversationID is the conversation the goal was asked for in,
 	// which the goal's page links to.
 	OriginConversationID string `json:"originConversationId" graphapi:"nullable"`
@@ -96,6 +100,7 @@ type UpdateAgentGoalArguments struct {
 	ConversationID           string                        `json:"conversationId"`
 	GoalTitle                *string                       `json:"goalTitle" graphapi:"nullable"`
 	GoalDescription          *string                       `json:"goalDescription" graphapi:"nullable"`
+	GoalEmoji                *string                       `json:"goalEmoji" graphapi:"nullable"`
 	GoalTimes                []string                      `json:"goalTimes" graphapi:"nullable"`
 	GoalMailConditions       []models.MailboxRuleCondition `json:"goalMailConditions" graphapi:"nullable"`
 	IsGoalNotifiedWhenPosted *bool                         `json:"isGoalNotifiedWhenPosted" graphapi:"nullable"`
@@ -125,6 +130,10 @@ type AgentGoalView struct {
 
 	GoalTitle       string `json:"goalTitle"`
 	GoalDescription string `json:"goalDescription"`
+
+	// GoalEmoji is the one emoji shown before the title: the one it was
+	// given, or for a goal with none, one chosen from its words.
+	GoalEmoji string `json:"goalEmoji"`
 
 	// GoalState is working, waiting, paused, met or dropped, and
 	// GoalStatus the agent's one line on where it stands; while it waits,
@@ -202,6 +211,7 @@ func (self *graph) StartAgentGoal(ctx context.Context, arguments StartAgentGoalA
 	}
 	started, err := worker.StartGoal(self.transaction(ctx), found, principal.User, &agent.GoalStart{
 		GoalTitle: arguments.GoalTitle, GoalDescription: arguments.GoalDescription, OriginConversationID: arguments.OriginConversationID,
+		GoalEmoji: stringOrEmpty(arguments.GoalEmoji),
 		GoalTimes: arguments.GoalTimes, GoalMailConditions: arguments.GoalMailConditions,
 		GoalWrittenBy:            goalWriter(principal),
 		IsGoalNotifiedWhenPosted: arguments.IsGoalNotifiedWhenPosted != nil && *arguments.IsGoalNotifiedWhenPosted,
@@ -222,7 +232,7 @@ func (self *graph) UpdateAgentGoal(ctx context.Context, arguments UpdateAgentGoa
 		return nil, agent.ErrUnavailable
 	}
 	change := &agent.GoalChange{
-		GoalTitle: arguments.GoalTitle, GoalDescription: arguments.GoalDescription,
+		GoalTitle: arguments.GoalTitle, GoalDescription: arguments.GoalDescription, GoalEmoji: arguments.GoalEmoji,
 		GoalWrittenBy: goalWriter(principal), IsGoalNotifiedWhenPosted: arguments.IsGoalNotifiedWhenPosted,
 	}
 	if arguments.GoalTimes != nil {
@@ -375,10 +385,19 @@ func goalView(goal *models.AgentConversation) *AgentGoalView {
 	}
 	return &AgentGoalView{
 		ConversationID: goal.ID, GoalTitle: title, GoalDescription: goal.Goal,
+		GoalEmoji: models.GoalEmojiOrPicked(goal.GoalEmoji, title, goal.Goal),
 		GoalState: string(goal.GoalState), GoalStatus: goal.GoalNote,
 		GoalTimes: goalTimes, GoalMailConditions: goalMailConditions,
 		GoalWrittenBy: models.KnownWriter(goal.GoalWrittenBy), IsGoalNotifiedWhenPosted: goal.IsGoalNotifiedWhenPosted,
 		GoalSetAt: goal.GoalSetAt, GoalNextAt: goal.GoalNextAt, GoalSurfacedAt: goal.GoalSurfacedAt, LastAt: goal.LastAt,
 		Activity: []*models.AgentGoalActivity{}, BackgroundWork: []*AgentBackgroundWorkView{}, Artifacts: []*models.AgentGoalArtifact{},
 	}
+}
+
+// stringOrEmpty is what a text given is, or empty when none was.
+func stringOrEmpty(text *string) string {
+	if text == nil {
+		return ""
+	}
+	return *text
 }

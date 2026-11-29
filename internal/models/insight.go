@@ -241,6 +241,12 @@ type AgentConversation struct {
 	// something it read. Empty is taken to be the agent.
 	GoalWrittenBy string `json:"goalWrittenBy,omitempty"`
 
+	// GoalEmoji is the one emoji shown before the goal's title, chosen by
+	// the agent that started it or by the person. Empty for a goal that
+	// has none, which is shown with one chosen from its words. See
+	// migration 0286.
+	GoalEmoji string `json:"goalEmoji,omitempty"`
+
 	// IsGoalNotifiedWhenPosted makes the first card each turn of the goal
 	// posts send one quiet notification, "<title> is ready", though its
 	// cards are not urgent.

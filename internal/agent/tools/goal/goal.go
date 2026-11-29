@@ -32,14 +32,15 @@ func init() {
 			{
 				Name: "goal", Family: tools.FamilyGeneral, Core: true, Risk: tools.RiskWrite,
 				Description: "Goals: what you keep at for the person in the background, between conversations, each in a conversation of its own where your turns on it run out of their sight, until it is met or they drop it. They hear from a goal only when it needs them, or in their feed. " +
-					"`start` starts one, with a title of a few words and text saying what it is for and what done looks like; use it when they ask you to keep at, watch for or follow up on something that outlasts this conversation, and for anything at a time they name. `list` is every goal and where it stands; `show` one with what happened on it and what it made. " +
+					"`start` starts one, with a title of a few words, one emoji that fits it, and text saying what it is for and what done looks like; use it when they ask you to keep at, watch for or follow up on something that outlasts this conversation, and for anything at a time they name. `list` is every goal and where it stands; `show` one with what happened on it and what it made. " +
 					"A goal paces itself, unless it is given times or on_mail: times are cron lines in the person's zone (\"30 7 * * 1-5\" is weekdays at 7:30) or single moments (\"@at 2026-09-12 09:00\", \"@in 2h\"), and on_mail runs it whenever a message passes every test. Its turns are then at those times, and the text says what to do at each: \"every weekday at 8, tell me what needs me\" is a goal with times [\"0 8 * * 1-5\"]; a reminder in two hours is a goal with times [\"@in 2h\"]. " +
-					"`tell` passes words to a goal by goal_id: the person's answer to what it asked, or something it should know. `set` changes a goal's title, text, times, on_mail or is_notified_when_posted; `run` gives it a turn now. `done`, `drop`, `pause` and `resume` close a goal as met, stop it, switch it off for now, or take it up again; do them when the person asks, or when a goal's own text says to. " +
+					"`tell` passes words to a goal by goal_id: the person's answer to what it asked, or something it should know. `set` changes a goal's title, emoji, text, times, on_mail or is_notified_when_posted; `run` gives it a turn now. `done`, `drop`, `pause` and `resume` close a goal as met, stop it, switch it off for now, or take it up again; do them when the person asks, or when a goal's own text says to. " +
 					"In a goal's own turns: `note` with status (where it stands, one line), the minutes until your next turn (not used for a goal with times), and activity when something happened worth their reading later; `wait` with status saying what you need from them, which is said to them in their main conversation; `met` with text saying how it ended, as soon as it is done.",
 				Parameters: tools.Object(map[string]any{
 					"action":  tools.EnumProperty("what to do", "start", "list", "show", "tell", "set", "run", "done", "drop", "pause", "resume", "note", "wait", "met"),
 					"goal_id": tools.StringProperty("for show, tell, set, run, done, drop, pause and resume: the goal, by the id list gives"),
 					"title":   tools.StringProperty("for start and set: what the goal is called, a few words"),
+					"emoji":   tools.StringProperty("for start and set: one emoji that fits the goal, shown before its title in the person's lists, such as 🛒 for a shopping goal; leave it out and one is chosen from the title. For set, an empty text chooses a fresh one"),
 					"text":    tools.StringProperty("for start and set: what it is for and what done looks like, and for a goal with times what to do at each. For tell: the person's words. For met: how it ended and what came of it; when the person was not there it is what they are told in their main conversation"),
 					"status":  tools.StringProperty("for note: where the goal stands, in one line. For wait: what you need from the person, a sentence they can answer"),
 					"times":   tools.ArrayProperty("for start and set: when its turns are, in the person's zone; each five cron fields (minute hour day month weekday, such as 0 8 * * 1-5), or once: @at 2026-09-12 09:00, or @in 5m, @in 2h, @in 1 day. For set, an empty list takes them away", tools.StringProperty("a cron line or a moment")),
@@ -84,6 +85,7 @@ type arguments struct {
 	Action   string  `json:"action"`
 	GoalID   string  `json:"goal_id"`
 	Title    *string `json:"title"`
+	Emoji    *string `json:"emoji"`
 	Text     string  `json:"text"`
 	Status   string  `json:"status"`
 	Activity string  `json:"activity"`
@@ -282,6 +284,9 @@ func goalVariables(asked *arguments) map[string]any {
 	variables := map[string]any{}
 	if asked.Title != nil {
 		variables["goalTitle"] = strings.TrimSpace(*asked.Title)
+	}
+	if asked.Emoji != nil {
+		variables["goalEmoji"] = strings.TrimSpace(*asked.Emoji)
 	}
 	if asked.Times != nil {
 		variables["goalTimes"] = *asked.Times

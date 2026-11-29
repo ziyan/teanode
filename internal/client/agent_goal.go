@@ -14,6 +14,7 @@ type AgentGoal struct {
 	ConversationID  string `json:"conversationId"`
 	GoalTitle       string `json:"goalTitle"`
 	GoalDescription string `json:"goalDescription"`
+	GoalEmoji       string `json:"goalEmoji"`
 
 	// GoalState is working, waiting, paused, met or dropped, and
 	// GoalStatus the agent's one line on where it stands.
@@ -56,7 +57,7 @@ type AgentGoalArtifact struct {
 	ArtifactTitle     string    `json:"artifactTitle"`
 }
 
-const goalFields = `conversationId goalTitle goalDescription goalState goalStatus goalTimes goalMailConditions { field header operator value } goalWrittenBy isGoalNotifiedWhenPosted goalSetAt goalNextAt goalSurfacedAt lastAt`
+const goalFields = `conversationId goalTitle goalDescription goalEmoji goalState goalStatus goalTimes goalMailConditions { field header operator value } goalWrittenBy isGoalNotifiedWhenPosted goalSetAt goalNextAt goalSurfacedAt lastAt`
 
 // The documents the command line and the goal tool send, exported so a
 // test can check them against the schema.
@@ -72,11 +73,11 @@ const (
 			artifacts { id createdAt goalArtifactKind artifactReference artifactTitle }
 		}
 	}`
-	DocumentStartAgentGoal = `mutation ($goalTitle: String!, $goalDescription: String!, $originConversationId: String, $goalTimes: [String!], $goalMailConditions: [MailboxRuleConditionInput!], $isGoalNotifiedWhenPosted: Boolean) {
-		StartAgentGoal(goalTitle: $goalTitle, goalDescription: $goalDescription, originConversationId: $originConversationId, goalTimes: $goalTimes, goalMailConditions: $goalMailConditions, isGoalNotifiedWhenPosted: $isGoalNotifiedWhenPosted) { ` + goalFields + ` }
+	DocumentStartAgentGoal = `mutation ($goalTitle: String!, $goalDescription: String!, $goalEmoji: String, $originConversationId: String, $goalTimes: [String!], $goalMailConditions: [MailboxRuleConditionInput!], $isGoalNotifiedWhenPosted: Boolean) {
+		StartAgentGoal(goalTitle: $goalTitle, goalDescription: $goalDescription, goalEmoji: $goalEmoji, originConversationId: $originConversationId, goalTimes: $goalTimes, goalMailConditions: $goalMailConditions, isGoalNotifiedWhenPosted: $isGoalNotifiedWhenPosted) { ` + goalFields + ` }
 	}`
-	DocumentUpdateAgentGoal = `mutation ($conversationId: String!, $goalTitle: String, $goalDescription: String, $goalTimes: [String!], $goalMailConditions: [MailboxRuleConditionInput!], $isGoalNotifiedWhenPosted: Boolean) {
-		UpdateAgentGoal(conversationId: $conversationId, goalTitle: $goalTitle, goalDescription: $goalDescription, goalTimes: $goalTimes, goalMailConditions: $goalMailConditions, isGoalNotifiedWhenPosted: $isGoalNotifiedWhenPosted) { ` + goalFields + ` }
+	DocumentUpdateAgentGoal = `mutation ($conversationId: String!, $goalTitle: String, $goalDescription: String, $goalEmoji: String, $goalTimes: [String!], $goalMailConditions: [MailboxRuleConditionInput!], $isGoalNotifiedWhenPosted: Boolean) {
+		UpdateAgentGoal(conversationId: $conversationId, goalTitle: $goalTitle, goalDescription: $goalDescription, goalEmoji: $goalEmoji, goalTimes: $goalTimes, goalMailConditions: $goalMailConditions, isGoalNotifiedWhenPosted: $isGoalNotifiedWhenPosted) { ` + goalFields + ` }
 	}`
 	DocumentRunAgentGoal = `mutation ($conversationId: String!) {
 		RunAgentGoal(conversationId: $conversationId) { ` + goalFields + ` }
@@ -122,6 +123,7 @@ func GetAgentGoal(ctx context.Context, connection *Client, conversationId string
 type AgentGoalChange struct {
 	GoalTitle                *string
 	GoalDescription          *string
+	GoalEmoji                *string
 	GoalTimes                []string
 	GoalMailConditions       []MailboxRuleCondition
 	IsGoalNotifiedWhenPosted *bool
@@ -134,6 +136,9 @@ func (self *AgentGoalChange) variables() map[string]any {
 	}
 	if self.GoalDescription != nil {
 		variables["goalDescription"] = *self.GoalDescription
+	}
+	if self.GoalEmoji != nil {
+		variables["goalEmoji"] = *self.GoalEmoji
 	}
 	if self.GoalTimes != nil {
 		variables["goalTimes"] = self.GoalTimes
