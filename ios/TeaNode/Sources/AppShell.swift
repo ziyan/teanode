@@ -4,7 +4,7 @@ import TeaNodeKit
 /// AppSection is a part of TeaNode, as the dashboard's sidebar has them: a
 /// tab of the tab bar, a row of the More tab, or a row of the iPad's sidebar.
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case feed, agent, journal, goals, ideas, mail, calendar, contacts, photos, location, health, passwords, shopping, knowledge, finance, recordings, coding, settings
+    case feed, agent, journal, goals, mail, calendar, contacts, photos, location, health, passwords, shopping, knowledge, finance, recordings, coding, settings
 
     var id: String { rawValue }
 
@@ -17,7 +17,6 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .agent: String(localized: "Chats")
         case .journal: JournalText.title
         case .goals: String(localized: "Goals")
-        case .ideas: String(localized: "Ideas")
         case .mail: String(localized: "Mail")
         case .calendar: String(localized: "Calendar")
         case .location: String(localized: "Location")
@@ -40,7 +39,6 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .agent: "bubble.left"
         case .journal: "book.closed"
         case .goals: "target"
-        case .ideas: "lightbulb"
         case .mail: "envelope"
         case .calendar: "calendar"
         case .location: "location"
@@ -733,8 +731,6 @@ struct MainView: View {
             PhotosScreen(model: photos)
         case .goals:
             GoalsScreen(connection: connection)
-        case .ideas:
-            IdeasScreen(connection: connection)
         case .knowledge:
             KnowledgeStack(connection: connection)
         case .finance:

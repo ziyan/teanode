@@ -510,7 +510,6 @@ jobs:
           shoot finance-import-detail-light light large -TeaNodeDemo -TeaNodeTab finance -TeaNodeScreen finance-import-detail
           shoot finance-import-detail-dark dark large -TeaNodeDemo -TeaNodeTab finance -TeaNodeScreen finance-import-detail
           shoot finance-import-detail-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab finance -TeaNodeScreen finance-import-detail
-          shoot ideas-light light large -TeaNodeDemo -TeaNodeTab ideas
           shoot goals-light light large -TeaNodeDemo -TeaNodeTab goals
           shoot goals-dark dark large -TeaNodeDemo -TeaNodeTab goals
           shoot goals-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab goals
@@ -905,7 +904,6 @@ jobs:
             "spending|-TeaNodeTab finance -TeaNodeScreen spending-groups"
             "net-worth-chosen|-TeaNodeTab finance -TeaNodeScreen net-worth-chosen"
             "finance-receipt-entry|-TeaNodeTab finance -TeaNodeScreen finance-receipt-entry"
-            "ideas|-TeaNodeTab ideas"
             "goals|-TeaNodeTab goals"
             "goal-detail|-TeaNodeTab settings -TeaNodeScreen goal-detail"
             "photos-library|-TeaNodeTab photos -TeaNodeScreen photos-library"

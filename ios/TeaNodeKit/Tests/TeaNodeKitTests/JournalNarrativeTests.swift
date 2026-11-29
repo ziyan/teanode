@@ -69,7 +69,7 @@ final class JournalNarrativeTests: XCTestCase {
     func testARecordWithNoScreenOpensItsPartOrNothing() {
         XCTAssertEqual(JournalRecordOpening.of(recordKind: "calendar_occurrence", recordId: "e@t", dashboardPath: "/calendar"), .part("calendar"))
         XCTAssertEqual(JournalRecordOpening.of(recordKind: "finance_transaction", recordId: "t1", dashboardPath: "/finance"), .part("finance"))
-        XCTAssertEqual(JournalRecordOpening.of(recordKind: "idea", recordId: "i1", dashboardPath: ""), .part("ideas"))
+        XCTAssertEqual(JournalRecordOpening.of(recordKind: "idea", recordId: "i1", dashboardPath: ""), .part("goals"))
         XCTAssertEqual(JournalRecordOpening.of(recordKind: "goal", recordId: "g1", dashboardPath: ""), .part("goals"))
         XCTAssertEqual(JournalRecordOpening.of(recordKind: "shopping_trip", recordId: "s1", dashboardPath: "/shopping"), .part("shopping"))
         // The part is by the app's own name for it, which the app opens.

@@ -6,6 +6,7 @@ import TeaNodeKit
 struct GoalsScreen: View {
     let connection: Connection
     @State private var goals: [AgentGoal] = []
+    @State private var ideaList: IdeaList?
     @State private var isLoaded = false
     @State private var isStarting = false
     @State private var doneText: String?
@@ -16,6 +17,7 @@ struct GoalsScreen: View {
             List {
                 section(String(localized: "Waiting for you"), goals.filter { $0.goalState == "waiting" })
                 section(String(localized: "Working"), goals.filter { $0.goalState == "working" })
+                IdeasSection(connection: connection, list: ideaList, doneText: $doneText, problemText: $problemText, reload: loadIdeas)
                 section(String(localized: "Paused"), goals.filter { $0.isPaused })
                 section(String(localized: "Done"), goals.filter { !$0.isOpen && !$0.isPaused })
             }
@@ -24,7 +26,7 @@ struct GoalsScreen: View {
                 GoalDetail(connection: connection, conversationId: goal.conversationId, doneText: $doneText, problemText: $problemText)
             }
             .overlay {
-                if isLoaded, goals.isEmpty {
+                if isLoaded, goals.isEmpty, ideaList?.isShownInGoals != true {
                     ContentUnavailableView("No goals yet", systemImage: "target", description: Text("Give your agent something to work toward on its own, and it checks in when it needs you."))
                 } else if !isLoaded {
                     ProgressView()
@@ -41,12 +43,16 @@ struct GoalsScreen: View {
                 }
             }
             .task {
+                await loadIdeas()
                 while !Task.isCancelled {
                     await load()
                     try? await Task.sleep(for: .seconds(10))
                 }
             }
-            .refreshable { await load() }
+            .refreshable {
+                await load()
+                await loadIdeas()
+            }
             .sheet(isPresented: $isStarting) {
                 GoalStarter(connection: connection) { Task { await load() } }
             }
@@ -74,6 +80,12 @@ struct GoalsScreen: View {
         } catch {
             problemText = error.localizedDescription
         }
+    }
+
+    /// The ideas are a side of the page: when they cannot be read, the goals
+    /// are still shown.
+    private func loadIdeas() async {
+        if let loaded = try? await connection.allIdeas(language: DisplayLanguage.languageCode) { ideaList = loaded }
     }
 }
 

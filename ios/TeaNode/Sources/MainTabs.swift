@@ -23,7 +23,7 @@ enum AppSectionGroup: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .everyDay: [.feed, .agent, .journal, .mail, .photos, .calendar, .contacts, .location, .health, .passwords, .shopping]
         case .work: [.coding, .knowledge, .recordings]
-        case .plans: [.goals, .ideas]
+        case .plans: [.goals]
         case .money: [.finance]
         }
     }
