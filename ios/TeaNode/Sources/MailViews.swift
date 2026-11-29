@@ -19,7 +19,10 @@ struct MailScreen: View {
                     MailSearchScreen(mail: mail, start: start, composing: $composing)
                 }
                 .navigationDestination(for: OpenedThread.self) { opened in
+                    // A screen of its own for each message: one opened where
+                    // another was open took that one's place and kept showing it.
                     MailThreadScreen(mail: mail, opened: opened, composing: $composing)
+                        .id(opened)
                 }
         }
         // Another mailbox has other folders, so what was open of the last gives way.
@@ -27,10 +30,17 @@ struct MailScreen: View {
         .onChange(of: app.openedMailItemId, initial: true) { _, itemId in
             guard let itemId else { return }
             app.openedMailItemId = nil
+            let wasOpen = !path.isEmpty
             path = NavigationPath()
             // Back from the conversation lands in the inbox, where mail is read.
-            if let inbox = mail.folder(kind: "inbox") { path.append(MailPlace.folder(inbox.id)) }
-            path.append(OpenedThread(itemId: itemId, folderId: nil))
+            // Over a message already open, the stack is emptied first and the
+            // new one put on it a moment later: replaced in one change, the
+            // stack kept the message that was open.
+            Task { @MainActor in
+                if wasOpen { try? await Task.sleep(for: .milliseconds(50)) }
+                if let inbox = mail.folder(kind: "inbox") { path.append(MailPlace.folder(inbox.id)) }
+                path.append(OpenedThread(itemId: itemId, folderId: nil))
+            }
         }
         // A place the Search tab opens by name.
         .onChange(of: app.openedMailPlace, initial: true) { _, place in
