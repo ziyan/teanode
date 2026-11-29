@@ -278,30 +278,68 @@ struct KnowledgeFolder: View {
 struct KnowledgeRowView: View {
     let row: KnowledgeRow
     let selfName: String?
+    /// The symbols' column, one width for every kind, so that every name and
+    /// every line under a name starts at one edge.
+    @ScaledMetric(relativeTo: .headline) private var symbolColumnPoints: CGFloat = 26
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack {
+        if dynamicTypeSize.isAccessibilitySize {
+            // At the largest sizes the column would take half the line from
+            // what the page is about: the line starts under the symbol.
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Image(systemName: KnowledgeSymbols.symbol(row.node?.kind ?? ""))
-                        .foregroundStyle(.secondary)
-                    Text(row.node?.isSelf == true ? (selfName ?? String(localized: "You")) : row.node?.shownName ?? "")
-                        .font(.headline)
-                        .lineLimit(1)
-                    if row.node?.pinned == true {
-                        Image(systemName: "pin.fill").font(.caption).foregroundStyle(.secondary)
-                            .accessibilityLabel("Always in its prompt")
-                    }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    symbol
+                    title
+                    Spacer(minLength: 8)
+                    count
                 }
-                let line = row.line
-                if !line.isEmpty {
-                    Text(line).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                summary
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                symbol.frame(width: symbolColumnPoints)
+                VStack(alignment: .leading, spacing: 2) {
+                    title
+                    summary
                 }
+                Spacer(minLength: 8)
+                count
             }
-            Spacer()
-            if row.children > 0 {
-                Text("\(row.children)").font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+        }
+    }
+
+    private var symbol: some View {
+        Image(systemName: KnowledgeSymbols.symbol(row.node?.kind ?? ""))
+            .font(.body)
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+    }
+
+    private var title: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(row.node?.isSelf == true ? (selfName ?? String(localized: "You")) : row.node?.shownName ?? "")
+                .font(.headline)
+                .lineLimit(1)
+            if row.node?.pinned == true {
+                Image(systemName: "pin.fill").font(.caption).foregroundStyle(.secondary)
+                    .accessibilityLabel("Always in its prompt")
             }
+        }
+    }
+
+    @ViewBuilder
+    private var summary: some View {
+        let line = row.line
+        if !line.isEmpty {
+            Text(line).font(.subheadline).foregroundStyle(.secondary).lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
+        }
+    }
+
+    @ViewBuilder
+    private var count: some View {
+        if row.children > 0 {
+            Text("\(row.children)").font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
         }
     }
 }

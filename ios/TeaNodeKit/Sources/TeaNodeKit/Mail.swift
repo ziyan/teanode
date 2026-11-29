@@ -202,13 +202,15 @@ public enum MailVerdict: String, Sendable {
         return .unknown
     }
 
-    /// "SPF pass · DKIM pass · DMARC pass · spam 0.4".
+    /// "SPF pass · DKIM pass · DMARC pass · spam 0.4", as the dashboard
+    /// says it: one signature that holds is a signature that holds, so a
+    /// message signed twice with one broken by a forwarder reads "DKIM pass".
     public static func detail(_ results: MailMessage.Verdicts?) -> String {
         guard let results else { return "" }
         var parts: [String] = []
         if let spf = results.spf?.result, !spf.isEmpty { parts.append("SPF \(spf)") }
-        let dkims = (results.dkims ?? []).compactMap { $0?.result }.filter { !$0.isEmpty }
-        if !dkims.isEmpty { parts.append("DKIM \(dkims.joined(separator: "/"))") }
+        let dkims = (results.dkims ?? []).compactMap { $0?.result.lowercased() }.filter { !$0.isEmpty }
+        if let dkim = dkims.contains("pass") ? "pass" : dkims.first { parts.append("DKIM \(dkim)") }
         if let forwarderDomain = results.dmarc?.passedAtForwarderDomain, !forwarderDomain.isEmpty {
             parts.append("DMARC pass at \(forwarderDomain)")
         } else if let dmarc = results.dmarc?.result, !dmarc.isEmpty {
@@ -216,6 +218,41 @@ public enum MailVerdict: String, Sendable {
         }
         if let score = results.spamFilter?.score { parts.append(String(format: "spam %.1f", score)) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// MailHeaderLine is one header of a message as it was received: its name
+/// and its value, a value folded over several lines joined into one.
+public struct MailHeaderLine: Hashable, Sendable {
+    public let name: String
+    public let value: String
+
+    public init(name: String, value: String) {
+        self.name = name
+        self.value = value
+    }
+
+    /// The headers of the raw header block, in their order. A line that
+    /// starts with a space or a tab carries on the header before it; a line
+    /// without a colon that does not carry one on is kept as a value with
+    /// no name rather than dropped.
+    public static func lines(of rawHeaders: String) -> [MailHeaderLine] {
+        var names: [String] = []
+        var values: [String] = []
+        for line in rawHeaders.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: true) {
+            if let first = line.first, first == " " || first == "\t", !values.isEmpty {
+                values[values.count - 1] += " " + line.trimmingCharacters(in: .whitespaces)
+                continue
+            }
+            if let colon = line.firstIndex(of: ":") {
+                names.append(String(line[..<colon]).trimmingCharacters(in: .whitespaces))
+                values.append(String(line[line.index(after: colon)...]).trimmingCharacters(in: .whitespaces))
+            } else {
+                names.append("")
+                values.append(line.trimmingCharacters(in: .whitespaces))
+            }
+        }
+        return zip(names, values).map { MailHeaderLine(name: $0, value: $1) }
     }
 }
 

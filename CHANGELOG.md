@@ -6,6 +6,26 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.245.0] - 2026-11-29
+
+### Added
+
+- A statement or tax document that failed or imported nothing can be read again from the dashboard's Imports, as on iPhone. (#809)
+
+### Changed
+
+- Finance's Imports on the dashboard shows each file with a preview, where it came from and when on one line, what came of it with a status only when something needs a look, and its buttons in the same place on every row. (#809)
+- On iPhone and Android a message's details line up beside their names, say in words whether the sender is checked, and show the agent's marks as chips; its headers read one to a row with a Copy button. (#810)
+
+## [0.244.1] - 2026-11-29
+
+### Fixed
+
+- iPhone: after the tab bar is edited, each tab shows its own symbol; Chats no longer shows Mail's envelope until the app restarts. (#811)
+- The journal is written every night again when the dream has a long backlog to read. (#812)
+- A long backlog no longer keeps the dream from writing month pages, overviews, themes and reflections: the reading has half the night, the other phases share the rest, and the reading gets back what they leave. (#812)
+- Documents the dream's deadline cut off in the middle of reading are read again on a later night instead of being marked read unread. (#812)
+
 ## [0.244.0] - 2026-11-28
 
 ### Added

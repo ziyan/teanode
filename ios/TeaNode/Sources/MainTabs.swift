@@ -268,11 +268,19 @@ struct TabBarEditor: View {
     @Binding var tabBarText: String
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    /// The tabs as edited, kept here until the editor closes: the tab bar is
+    /// drawn again when they change, and that would close the editor too.
+    @State private var draftText: String
+
+    init(tabBarText: Binding<String>) {
+        _tabBarText = tabBarText
+        _draftText = State(initialValue: tabBarText.wrappedValue)
+    }
 
     /// The parts in the bar. One the server turned off has no tab, so it
     /// holds no place in the bar while it is off.
     private var chosen: [AppSection] {
-        let sections = TabBarChoice.sections(from: tabBarText)
+        let sections = TabBarChoice.sections(from: draftText)
         return app.services == nil ? sections : sections.filter { app.isSectionAvailable($0) }
     }
 
@@ -292,12 +300,12 @@ struct TabBarEditor: View {
                     .onMove { offsets, destination in
                         var moved = chosen
                         moved.move(fromOffsets: offsets, toOffset: destination)
-                        tabBarText = TabBarChoice.text(of: moved)
+                        draftText = TabBarChoice.text(of: moved)
                     }
                     .onDelete { offsets in
                         var kept = chosen
                         kept.remove(atOffsets: offsets)
-                        tabBarText = TabBarChoice.text(of: kept)
+                        draftText = TabBarChoice.text(of: kept)
                     }
                 } header: {
                     Text("In the tab bar")
@@ -307,13 +315,16 @@ struct TabBarEditor: View {
                 Section("In More") {
                     ForEach(others) { section in
                         TabBarAddRow(section: section, isFull: chosen.count >= TabBarChoice.mostCount) {
-                            tabBarText = TabBarChoice.text(of: chosen + [section])
+                            draftText = TabBarChoice.text(of: chosen + [section])
                         }
                     }
                 }
             }
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Tab bar")
+            .onDisappear {
+                if draftText != tabBarText { tabBarText = draftText }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

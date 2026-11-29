@@ -310,10 +310,14 @@ jobs:
           shoot mail-inbox-light light large -TeaNodeDemo -TeaNodeTab mail -TeaNodeScreen mail-inbox
           shoot mail-inbox-dark dark large -TeaNodeDemo -TeaNodeTab mail -TeaNodeScreen mail-inbox
           shoot mail-inbox-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab mail -TeaNodeScreen mail-inbox
+          shoot mail-message-details-light light large -TeaNodeDemo -TeaNodeTab mail -TeaNodeScreen mail-message-details
+          shoot mail-message-details-dark dark large -TeaNodeDemo -TeaNodeTab mail -TeaNodeScreen mail-message-details
+          shoot mail-message-details-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab mail -TeaNodeScreen mail-message-details
           shoot more-light light large -TeaNodeDemo -TeaNodeTab more
           # Choosing the tabs: the three in the bar, to move or take out, and the others to put in.
           shoot tab-bar-edit-light light large -TeaNodeDemo -TeaNodeTab more -TeaNodeScreen tab-bar-edit
           shoot tab-bar-edit-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab more -TeaNodeScreen tab-bar-edit
+          shoot tab-bar-edited-light light large -TeaNodeDemo -TeaNodeScreen tab-bar-edited
           shoot more-dark dark large -TeaNodeDemo -TeaNodeTab more
           shoot more-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab more
           # Search: before anything is typed, and with the words typed, grouped by part.
@@ -406,6 +410,7 @@ jobs:
           done
           shoot journal-day-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab journal -TeaNodeScreen journal-day
           shoot journal-search-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab journal -TeaNodeScreen journal-search
+          shoot journal-day-photo-dark dark large -TeaNodeDemo -TeaNodeTab journal -TeaNodeScreen journal-day-photo
           shoot journal-settings-light light large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen journal-settings
           shoot journal-settings-dark dark large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen journal-settings
           # Passwords: the list, a login (with its one-time code, a site and a passkey), a card, the agent's

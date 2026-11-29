@@ -72,7 +72,14 @@ struct JournalDayScreen: View {
                 JournalPhotoViewer(photoIds: viewerPhotoIds, openedPhotoId: photo.photoId, connection: connection)
             }
             .toast(done: $model.doneText, problem: $model.problemText)
-            .task { await model.load() }
+            .task {
+                await model.load()
+                #if DEBUG
+                    if DemoServer.isRequested, DemoServer.screen == "journal-day-photo", viewerPhotoIds.count > 2 {
+                        openedPhoto = JournalOpenedPhoto(photoId: viewerPhotoIds[2])
+                    }
+                #endif
+            }
             // While the touched-up words or the story are being written, the
             // day is read again every few seconds.
             .task(id: model.isPending) { await model.readWhilePending() }

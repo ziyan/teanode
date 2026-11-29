@@ -63,6 +63,26 @@ class MailTest {
             "SPF pass · DKIM pass · DMARC pass · spam 0.4",
             MailVerdict.detail(verdicts("""{"spf":{"result":"pass"},"dkims":[{"result":"pass"}],"dmarc":{"result":"pass"},"spamFilter":{"score":0.4}}""")),
         )
+        // Signed twice, one signature broken on the way: the one that holds is what counts.
+        assertEquals(
+            "SPF pass · DKIM pass · DMARC pass",
+            MailVerdict.detail(verdicts("""{"spf":{"result":"pass"},"dkims":[{"result":"pass"},{"result":"fail"}],"dmarc":{"result":"pass"}}""")),
+        )
+    }
+
+    @Test
+    fun rawHeadersReadAsNamedLinesWithFoldedValuesJoined() {
+        val raw = "Received: from mail.example.org\r\n\tby mx.example.com; Sat, 28 Nov 2026 07:23:00 +0000\r\nSubject: The weekly garden letter\r\nDKIM-Signature: v=1; a=rsa-sha256;\r\n d=example.org; s=one\r\nnot a header\r\n"
+        assertEquals(
+            listOf(
+                MailHeaderLine("Received", "from mail.example.org by mx.example.com; Sat, 28 Nov 2026 07:23:00 +0000"),
+                MailHeaderLine("Subject", "The weekly garden letter"),
+                MailHeaderLine("DKIM-Signature", "v=1; a=rsa-sha256; d=example.org; s=one"),
+                MailHeaderLine("", "not a header"),
+            ),
+            MailHeaderLine.lines(raw),
+        )
+        assertEquals(emptyList<MailHeaderLine>(), MailHeaderLine.lines(""))
     }
 
     @Test

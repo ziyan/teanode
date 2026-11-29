@@ -46,10 +46,14 @@ struct MailScreen: View {
             path.append(MailSearchStart(words: search.words))
         }
         #if DEBUG
-            // `-TeaNodeScreen mail-inbox`: the inbox is opened from the list of folders.
+            // `-TeaNodeScreen mail-inbox`: the inbox is opened from the list of folders;
+            // `mail-message-details`: and a letter in it, with its details and headers showing.
             .task(id: mail.isLoaded) {
-                guard DemoServer.isRequested, DemoServer.screen == "mail-inbox", path.isEmpty, let inbox = mail.folder(kind: "inbox") else { return }
+                guard DemoServer.isRequested, let screen = DemoServer.screen, ["mail-inbox", "mail-message-details"].contains(screen), path.isEmpty,
+                    let inbox = mail.folder(kind: "inbox")
+                else { return }
                 path.append(MailPlace.folder(inbox.id))
+                if screen == "mail-message-details" { path.append(OpenedThread(itemId: "m3", folderId: inbox.id)) }
             }
         #endif
     }

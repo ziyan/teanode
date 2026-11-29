@@ -26633,20 +26633,25 @@ a.feed-agenda-body:hover .feed-agenda-title {
   fill: var(--feed-chart-measured);
 }
 
-/* The Imports table keeps its three columns on a phone. What came of a file
-   is a sentence or two and is shown whole: it wraps in its cell, and the
-   run's button sits under it. */
+/* The Imports table keeps its columns on a phone: the file, what came of
+   it, and the row's actions. Every row has the same shape: a 40px square
+   (the picture, or a mark for what the file was read as), the name on one
+   line and where it came from under it, the outcome, then the action
+   buttons, each in its own place so one action is at the same spot on every
+   row. The cells line up through the middle, so a one-line outcome sits
+   level with the name and the buttons. */
 .finance-imports-table .table-surface td {
   white-space: normal;
-  vertical-align: top;
+  vertical-align: middle;
   padding-top: 10px;
   padding-bottom: 10px;
 }
 
 /* Fixed columns, the outcome a wrapping one (td.wrap, so a phone does not
-   size the table to the sentence on one line): the file and its status take
-   what they need and the outcome the rest; below 480px the table scrolls
-   sideways a little rather than squeezing the status to a word a line. */
+   size the table to the sentence on one line): the file takes a third, the
+   actions what their buttons need, and the outcome the rest; below 480px
+   the table scrolls sideways a little rather than squeezing the outcome to
+   a word a line. */
 .finance-imports-table .table-surface table {
   table-layout: fixed;
   width: 100%;
@@ -26654,54 +26659,110 @@ a.feed-agenda-body:hover .feed-agenda-title {
 }
 .finance-imports-table .table-surface th:nth-child(1),
 .finance-imports-table .table-surface td:nth-child(1) {
-  width: 24%;
-}
-.finance-imports-table .table-surface th:nth-child(2),
-.finance-imports-table .table-surface td:nth-child(2) {
-  width: 20%;
-}
-.finance-imports-table .table-surface td {
-  overflow-wrap: anywhere;
+  width: 34%;
 }
 
-.finance-imports-table .table-surface td:last-child .button {
-  margin-top: 6px;
-}
-
-/* The file of an import: a thumbnail no taller than 56px and no wider than
-   its cell, or buttons, under the name. */
 .finance-import-file {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 6px;
-  margin-top: 6px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.finance-import-file-words {
+  min-width: 0;
+  flex: 1;
+}
+
+/* The name gives up its end to an ellipsis rather than wrapping; the whole
+   name is in its title. */
+.finance-import-name,
+.finance-import-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.finance-import-meta {
+  font-size: 13px;
+}
+
+.finance-import-preview {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--field);
+  overflow: hidden;
+}
+
+.finance-import-mark {
+  color: var(--muted);
+}
+
+.finance-import-preview .picture-opener {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .finance-import-thumbnail {
   display: block;
-  max-height: 56px;
-  max-width: 100%;
-  width: auto;
-  height: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-2);
-  background: var(--field);
-  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.finance-import-file .picture-opener {
-  max-width: 100%;
+.finance-import-outcome {
+  overflow-wrap: anywhere;
 }
 
-.finance-imports-table .table-surface td .finance-import-file .button {
-  margin-top: 0;
+/* The status of an import that did not simply finish, then its reason on
+   the same line. */
+.finance-import-outcome .tag {
+  margin-right: 8px;
+  vertical-align: 1px;
 }
 
+.finance-import-actions {
+  display: grid;
+  gap: 4px;
+  justify-content: end;
+}
+
+.finance-import-action {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+}
+
+/* A phone gives the columns fixed widths: the file 190px, the actions what
+   their buttons need, the outcome the rest of 600px, and the surface scrolls
+   sideways from the outcome on. The table stays a table here: the phone's
+   rules draw tables as blocks, which sizes each cell to its content and
+   leaves the file's one-line name as wide as the screen. */
 @media (max-width: 600px) {
   .finance-imports-table .table-surface th,
   .finance-imports-table .table-surface td {
     padding-left: 6px;
     padding-right: 6px;
+  }
+  .finance-imports-table .table-surface table {
+    display: table;
+    width: 600px;
+    min-width: 600px;
+  }
+  .finance-imports-table .table-surface th:nth-child(1),
+  .finance-imports-table .table-surface td:nth-child(1) {
+    width: 190px;
+  }
+  /* What it was read as, where from and when wrap under the name rather
+     than lose the time to an ellipsis in the narrow column. */
+  .finance-import-meta {
+    white-space: normal;
   }
 }

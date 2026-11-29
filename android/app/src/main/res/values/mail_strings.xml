@@ -345,4 +345,11 @@
         <item quantity="one">Uploading %1$d file…</item>
         <item quantity="other">Uploading %1$d files…</item>
     </plurals>
+    <string name="mail_verdict_checked">Sender checked</string>
+    <string name="mail_verdict_not_verified">Sender not verified</string>
+    <string name="mail_verdict_unconfirmed">Sender could not be confirmed</string>
+    <string name="mail_high_priority">High priority</string>
+    <string name="mail_low_priority">Low priority</string>
+    <string name="mail_headers">Headers</string>
+    <string name="mail_copy">Copy</string>
 </resources>

@@ -88,19 +88,74 @@ function renderSection(address = '/finance/imports') {
 }
 
 describe('the Imports section', () => {
-  it('shows what each file was read as, where it came from, its status and the whole outcome', async () => {
+  it('shows what each file was read as, where it came from and the whole outcome', async () => {
     answerWith([finished, waiting])
     renderSection()
     expect(await screen.findByText('picture-1.jpg')).toBeTruthy()
-    expect(screen.getByText(/finance\.importKind\.statement/)).toBeTruthy()
-    expect(screen.getByText(/finance\.importSource\.upload/)).toBeTruthy()
-    expect(screen.getByText('finance.importState.done')).toBeTruthy()
-    // The outcome is whole, not cut with an ellipsis.
+    expect(screen.getAllByText(/finance\.importKind\.statement/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/finance\.importSource\.upload/).length).toBeGreaterThan(0)
+    // The outcome is whole, not cut with an ellipsis, and a file read into
+    // Finance has no status beside it: the outcome says it.
     expect(screen.getByText(longOutcome)).toBeTruthy()
-    // A file with no name and no outcome yet says so.
+    expect(screen.queryByText('finance.importPhase.imported')).toBeNull()
+    // A file with no name and nothing read yet says it is waiting.
     expect(screen.getByText('finance.importNoFileName')).toBeTruthy()
-    expect(screen.getByText('finance.importState.queued')).toBeTruthy()
-    expect(screen.getByText('finance.importNoOutcome')).toBeTruthy()
+    expect(screen.getByText('finance.importPhase.waiting')).toBeTruthy()
+  })
+
+  it('marks a file that imported nothing and gives the reason without repeating it', async () => {
+    answerWith([
+      { ...finished, outcomeText: 'Imported nothing: the statement shows no account number' },
+      { ...finished, agentJobId: 'job-dead', agentJobStatus: 'dead', outcomeText: 'The file could not be opened' },
+    ])
+    renderSection()
+    expect(await screen.findByText('finance.importPhase.nothingImported')).toBeTruthy()
+    expect(screen.getByText('The statement shows no account number')).toBeTruthy()
+    expect(screen.getByText('finance.importPhase.failed').className).toContain('bad')
+    expect(screen.getByText('The file could not be opened')).toBeTruthy()
+  })
+
+  it('reads a statement again after it imported nothing, and lists the new job', async () => {
+    const failedStatement = {
+      ...finished,
+      agentAttachmentId: 'att-9',
+      attachmentContentType: 'application/pdf',
+      outcomeText: 'Imported nothing: the balance has no date',
+    }
+    const readAgainCalls: unknown[] = []
+    execute.mockImplementation(async (document, variables) => {
+      if (document.includes('ReadStatement(')) {
+        readAgainCalls.push(variables)
+        return { ReadStatement: { agentAttachmentId: 'att-9', agentJobId: 'job-new' } }
+      }
+      const rows =
+        readAgainCalls.length > 0 ? [{ ...waiting, agentJobId: 'job-new' }, failedStatement] : [failedStatement]
+      return { FinanceImports: { financeImports: rows, hasMore: false, totalCount: rows.length } }
+    })
+    renderSection()
+    fireEvent.click(await screen.findByRole('button', { name: /finance\.importReadAgainOf/ }))
+    await waitFor(() => expect(readAgainCalls).toEqual([{ agentAttachmentId: 'att-9' }]))
+    expect(await screen.findByText('finance.importPhase.waiting')).toBeTruthy()
+  })
+
+  it('keeps each action in the same place on every row', async () => {
+    answerWith([
+      { ...finished, agentJobId: 'job-mail', financeImportSource: 'mail', mailboxItemId: 'item-1' },
+      finished,
+    ])
+    renderSection()
+    await screen.findAllByText('picture-1.jpg')
+    const rows = Array.from(document.querySelectorAll('.finance-import-actions'))
+    expect(rows).toHaveLength(2)
+    // The page has a message button and a run button; the row without a
+    // message keeps its place empty, so the run button is last on both.
+    for (const row of rows) {
+      const places = Array.from(row.querySelectorAll('.finance-import-action'))
+      expect(places).toHaveLength(2)
+      expect(places[1].querySelector('[aria-label*="finance.importOpenRunOf"]')).toBeTruthy()
+    }
+    expect(rows[0].querySelectorAll('.finance-import-action')[0].children).toHaveLength(1)
+    expect(rows[1].querySelectorAll('.finance-import-action')[0].children).toHaveLength(0)
   })
 
   it('opens the run of a file that has been read, and only of one', async () => {

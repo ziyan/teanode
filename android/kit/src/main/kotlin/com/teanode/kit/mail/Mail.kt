@@ -213,8 +213,11 @@ enum class MailVerdict {
             val parts = mutableListOf<String>()
             val spf = results.spf?.result
             if (!spf.isNullOrEmpty()) parts.add("SPF $spf")
-            val dkims = (results.dkims ?: emptyList()).mapNotNull { outcome -> outcome?.result }.filter { text -> text.isNotEmpty() }
-            if (dkims.isNotEmpty()) parts.add("DKIM ${dkims.joinToString("/")}")
+            // One signature that holds is a signature that holds, as the dashboard says it: a message signed twice with one
+            // broken by a forwarder reads "DKIM pass".
+            val dkims = (results.dkims ?: emptyList()).mapNotNull { outcome -> outcome?.result?.lowercase() }.filter { text -> text.isNotEmpty() }
+            val dkim = if ("pass" in dkims) "pass" else dkims.firstOrNull()
+            if (dkim != null) parts.add("DKIM $dkim")
             val forwarderDomain = results.dmarc?.passedAtForwarderDomain
             val dmarc = results.dmarc?.result
             if (!forwarderDomain.isNullOrEmpty()) {
@@ -225,6 +228,36 @@ enum class MailVerdict {
             val score = results.spamFilter?.score
             if (score != null) parts.add(String.format(java.util.Locale.US, "spam %.1f", score))
             return parts.joinToString(" · ")
+        }
+    }
+}
+
+/** MailHeaderLine is one header of a message as it was received: its name and its value, a value folded over several lines joined into one. */
+data class MailHeaderLine(val name: String, val value: String) {
+    companion object {
+        /**
+         * The headers of the raw header block, in their order. A line that starts with a space or a tab carries on the header
+         * before it; a line without a colon that does not carry one on is kept as a value with no name rather than dropped.
+         */
+        fun lines(rawHeaders: String): List<MailHeaderLine> {
+            val names = mutableListOf<String>()
+            val values = mutableListOf<String>()
+            for (line in rawHeaders.replace("\r\n", "\n").split("\n")) {
+                if (line.isEmpty()) continue
+                if ((line.first() == ' ' || line.first() == '\t') && values.isNotEmpty()) {
+                    values[values.size - 1] = values.last() + " " + line.trim()
+                    continue
+                }
+                val colon = line.indexOf(':')
+                if (colon >= 0) {
+                    names.add(line.substring(0, colon).trim())
+                    values.add(line.substring(colon + 1).trim())
+                } else {
+                    names.add("")
+                    values.add(line.trim())
+                }
+            }
+            return names.zip(values) { name, value -> MailHeaderLine(name, value) }
         }
     }
 }
