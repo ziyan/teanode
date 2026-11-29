@@ -399,7 +399,7 @@ struct MainView: View {
                 guard DemoServer.isRequested, DemoServer.screen == "tab-bar-edited" else { return }
                 // As the editor does it: a tab taken out, Feed added at the
                 // end, then dragged to the front, all while More is open.
-                tabBarText = TabBarChoice.text(of: [.agent, .mail, .calendar])
+                tabBarText = TabBarChoice.text(of: [.agent, .mail, .photos])
                 tab = .more
                 try? await Task.sleep(for: .seconds(1))
                 tabBarText = TabBarChoice.text(of: [.agent, .mail])
