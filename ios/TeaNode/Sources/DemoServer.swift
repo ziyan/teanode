@@ -107,6 +107,8 @@
             } else if query.contains("GetServiceCapabilities") {
                 answer = #"{"data":{"GetServiceCapabilities":{"isMailRoutingEnabled":true,"isMailboxEnabled":true,"isCalendarEnabled":true,"isRemindersEnabled":true,"isContactsEnabled":true,"isPhotosEnabled":true,"isAssistantEnabled":true,"hasPendingServiceRestart":false,"hasCompletedSetup":true}}}"#
             } else if query.contains("ReadAgentConversation") {
+                // `conversation-many-slow`: read as slowly as over a phone's network.
+                if Self.screen == "conversation-many-slow" { try? await Task.sleep(for: .seconds(1.5)) }
                 if Self.screen?.hasPrefix("conversation-many") == true {
                     answer = Self.manyMessagesConversation
                 } else if Self.screen?.hasPrefix("conversation-long-message") == true {
@@ -814,6 +816,11 @@
             guard isRequested, let screen else { return false }
             return screen == "conversation" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
                 || screen == "conversation-many" || screen == "conversation-many-late"
+        }
+
+        /// `conversation-many-slow` opens from the list too, read slowly.
+        static var opensMainChatFromList: Bool {
+            screen == "conversation-many-from-chats" || screen == "conversation-many-slow"
         }
 
         /// `-TeaNodeScreen conversation-many`: a hundred messages of every

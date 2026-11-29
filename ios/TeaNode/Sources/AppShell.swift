@@ -882,7 +882,7 @@ struct MainView: View {
                 chatPath = [ChatPlace.conversation(chat)]
             } else if DemoServer.opensMainChat {
                 chatPath = [ChatPlace.main]
-            } else if DemoServer.isRequested, DemoServer.screen == "conversation-many-from-chats" {
+            } else if DemoServer.isRequested, DemoServer.opensMainChatFromList {
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(2))
                     chatPath = [ChatPlace.main]
