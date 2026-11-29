@@ -121,6 +121,9 @@ struct JournalPhotoViewer: View {
 
     private enum Readiness { case reading, ready, failed(String) }
 
+    /// How many of the day's photos are read at once.
+    private static let readsAtOnce = 6
+
     init(photoIds: [String], openedPhotoId: String, connection: Connection) {
         self.photoIds = photoIds
         self.openedPhotoId = openedPhotoId
@@ -157,13 +160,20 @@ struct JournalPhotoViewer: View {
         let connection = model.connection
         let otherIds = photoIds.filter { $0 != openedPhotoId }
         async let opened = connection.photoDetail(openedPhotoId)
+        // A few at a time: a day of dozens of photos would otherwise ask for
+        // all of them at once.
         let others = await withTaskGroup(of: Photo?.self) { group in
-            for photoId in otherIds {
+            var waiting = otherIds[...]
+            for _ in 0..<min(Self.readsAtOnce, waiting.count) {
+                let photoId = waiting.removeFirst()
                 group.addTask { try? await connection.photoDetail(photoId).photo }
             }
             var found: [Photo] = []
             for await photo in group {
                 if let photo { found.append(photo) }
+                if let photoId = waiting.popFirst() {
+                    group.addTask { try? await connection.photoDetail(photoId).photo }
+                }
             }
             return found
         }
