@@ -344,6 +344,24 @@ final class AgentUpkeepTests: XCTestCase {
         XCTAssertFalse(goal.canRunNow)
     }
 
+    func testReadsAGoalsEmojiAndFallsBackToTheTargetWhenThereIsNone() throws {
+        let marked = try JSONDecoder().decode(
+            AgentGoal.self, from: Data(#"{"conversationId":"goal-1","goalTitle":"Plan the trip","goalEmoji":"✈️","goalState":"working"}"#.utf8))
+        XCTAssertEqual(marked.goalEmoji, "✈️")
+        XCTAssertEqual(marked.shownEmoji, "✈️")
+        let unmarked = try JSONDecoder().decode(AgentGoal.self, from: Data(#"{"conversationId":"goal-2","goalTitle":"Learn","goalState":"working"}"#.utf8))
+        XCTAssertEqual(unmarked.goalEmoji, "")
+        XCTAssertEqual(unmarked.shownEmoji, "🎯")
+    }
+
+    func testSendsAGoalsEmojiOnlyWhenItIsSet() async throws {
+        let (connection, fake) = connection(answering: #"{"data":{"UpdateAgentGoal":{"conversationId":"goal-1"}}}"#)
+        try await connection.updateGoal("goal-1", change: AgentGoalChange(goalEmoji: "🌱"))
+        XCTAssertEqual(try sentVariables(fake.sent[0]), ["conversationId": .string("goal-1"), "goalEmoji": .string("🌱")])
+        try await connection.updateGoal("goal-1", change: AgentGoalChange(goalTitle: "Garden"))
+        XCTAssertNil(try sentVariables(fake.sent[1])["goalEmoji"])
+    }
+
     func testSaysAGoalsTimesInWords() throws {
         guard case .weekly(let timing) = GoalTime("30 7 * * 1-5") else { return XCTFail("a weekly line reads as weekly") }
         XCTAssertEqual(timing.dayPattern, .weekdays)
