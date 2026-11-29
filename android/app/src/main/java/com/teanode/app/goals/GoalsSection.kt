@@ -68,7 +68,8 @@ fun GoalsSection() {
         LoadedContent(
             state = goals,
             modifier = Modifier.fillMaxSize().padding(contentPadding),
-            isEmpty = { list -> list.isEmpty() && !goalIdeas.isShown },
+            // Empty only once the ideas are known too: before they arrive, "No goals yet" flashed over a list that had ideas.
+            isEmpty = { list -> list.isEmpty() && !goalIdeas.isShown && (goalIdeas.ideas.value != null || goalIdeas.ideas.error != null) },
             empty = {
                 EmptyState(
                     icon = Icons.Outlined.TrackChanges,
