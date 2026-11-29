@@ -3982,6 +3982,7 @@ export const en = {
   'goals.startHint':
     'A few words to call it by, then what it is for and what done looks like. Your agent takes its first turn at once.',
   'goals.titleLabel': 'Title',
+  'goals.emojiLabel': 'Emoji',
   'goals.titlePlaceholder': 'Landlord reply about the boiler',
   'goals.descriptionLabel': 'What it is for',
   'goals.descriptionPlaceholder':

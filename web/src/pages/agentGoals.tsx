@@ -35,6 +35,8 @@ export interface Goal {
   conversationId: string
   goalTitle: string
   goalDescription: string
+  // The one emoji shown before the title; the server fills one in for a goal that has none.
+  goalEmoji: string
   goalState: GoalState
   goalStatus: string
   // When its turns are (a cron line or "@at" and a moment, in the person's
@@ -66,7 +68,7 @@ interface GoalDetails extends Goal {
 }
 
 export const GOAL_FIELDS =
-  'conversationId goalTitle goalDescription goalState goalStatus goalTimes goalMailConditions { field header operator value } goalWrittenBy isGoalNotifiedWhenPosted goalSetAt goalNextAt lastAt'
+  'conversationId goalTitle goalDescription goalEmoji goalState goalStatus goalTimes goalMailConditions { field header operator value } goalWrittenBy isGoalNotifiedWhenPosted goalSetAt goalNextAt lastAt'
 
 export const GOALS = `query { ListAgentGoals { ${GOAL_FIELDS} } }`
 
@@ -87,8 +89,8 @@ const START_GOAL = `
   }`
 
 const UPDATE_GOAL = `
-  mutation ($conversationId: String!, $goalTitle: String, $goalDescription: String, $goalTimes: [String!], $goalMailConditions: [MailboxRuleConditionInput!], $isGoalNotifiedWhenPosted: Boolean) {
-    UpdateAgentGoal(conversationId: $conversationId, goalTitle: $goalTitle, goalDescription: $goalDescription, goalTimes: $goalTimes, goalMailConditions: $goalMailConditions, isGoalNotifiedWhenPosted: $isGoalNotifiedWhenPosted) { conversationId }
+  mutation ($conversationId: String!, $goalTitle: String, $goalDescription: String, $goalEmoji: String, $goalTimes: [String!], $goalMailConditions: [MailboxRuleConditionInput!], $isGoalNotifiedWhenPosted: Boolean) {
+    UpdateAgentGoal(conversationId: $conversationId, goalTitle: $goalTitle, goalDescription: $goalDescription, goalEmoji: $goalEmoji, goalTimes: $goalTimes, goalMailConditions: $goalMailConditions, isGoalNotifiedWhenPosted: $isGoalNotifiedWhenPosted) { conversationId }
   }`
 
 const RUN_GOAL = `
@@ -316,6 +318,9 @@ function GoalRow({
       />
       <div className="goal-text">
         <button type="button" className="goal-title" onClick={() => onOpen(goal.conversationId)}>
+          <span className="goal-emoji" aria-hidden="true">
+            {goal.goalEmoji}
+          </span>
           {goal.goalTitle}
         </button>
         {goal.goalStatus ? <span className="goal-note muted">{goal.goalStatus}</span> : null}
@@ -343,6 +348,25 @@ function startVariables(draft: WhenDraft) {
     goalMailConditions: variables.goalMailConditions,
     ...(draft.whenMode === 'setTimes' ? { isGoalNotifiedWhenPosted: variables.isGoalNotifiedWhenPosted } : {}),
   }
+}
+
+// firstGrapheme is the first character a person would count in the text, so
+// that a field for one emoji keeps one: a flag, a skin tone or a family is
+// one, not the several code points it is written with.
+function firstGrapheme(text: string) {
+  const segmenter = (
+    Intl as unknown as {
+      Segmenter?: new (
+        locale?: string,
+        options?: { granularity: 'grapheme' },
+      ) => { segment: (text: string) => Iterable<{ segment: string }> }
+    }
+  ).Segmenter
+  if (segmenter) {
+    for (const part of new segmenter(undefined, { granularity: 'grapheme' }).segment(text)) return part.segment
+    return ''
+  }
+  return Array.from(text)[0] ?? ''
 }
 
 // StartGoalCard starts a goal straight away, from a title and what it is
@@ -415,7 +439,11 @@ function GoalPage({ conversationId, onBack }: { conversationId: string; onBack: 
   const [busy, setBusy] = useState(false)
   // The words being edited, once the person asks to change them; null while
   // the dialog is closed.
-  const [wordsDraft, setWordsDraft] = useState<{ goalTitle: string; goalDescription: string } | null>(null)
+  const [wordsDraft, setWordsDraft] = useState<{
+    goalTitle: string
+    goalEmoji: string
+    goalDescription: string
+  } | null>(null)
   const [whenDraft, setWhenDraft] = useState<WhenDraft | null>(null)
   const goal = useQuery(() => graphql<{ GetAgentGoal: GoalDetails }>(GOAL, { conversationId }), [conversationId], {
     refresh: true,
@@ -457,9 +485,10 @@ function GoalPage({ conversationId, onBack }: { conversationId: string; onBack: 
   }
 
   // Only what changed is sent; the server leaves the rest as it is.
-  function changedWords(draft: { goalTitle: string; goalDescription: string }) {
-    const changes: { goalTitle?: string; goalDescription?: string } = {}
+  function changedWords(draft: { goalTitle: string; goalEmoji: string; goalDescription: string }) {
+    const changes: { goalTitle?: string; goalEmoji?: string; goalDescription?: string } = {}
     if (draft.goalTitle.trim() !== found!.goalTitle) changes.goalTitle = draft.goalTitle.trim()
+    if (draft.goalEmoji.trim() !== found!.goalEmoji) changes.goalEmoji = draft.goalEmoji.trim()
     if (draft.goalDescription.trim() !== found!.goalDescription) changes.goalDescription = draft.goalDescription.trim()
     return changes
   }
@@ -493,7 +522,7 @@ function GoalPage({ conversationId, onBack }: { conversationId: string; onBack: 
           ← {t('goals.back')}
         </button>
       </div>
-      <SettingsSection card title={found.goalTitle}>
+      <SettingsSection card title={`${found.goalEmoji} ${found.goalTitle}`}>
         <div className="goal-page">
           <span className="goal-meta muted">
             <Tag value={t(STATE_LABEL[found.goalState])} tone={found.goalState === 'waiting' ? 'warn' : undefined} />
@@ -571,7 +600,13 @@ function GoalPage({ conversationId, onBack }: { conversationId: string; onBack: 
             <button
               type="button"
               disabled={busy}
-              onClick={() => setWordsDraft({ goalTitle: found.goalTitle, goalDescription: found.goalDescription })}
+              onClick={() =>
+                setWordsDraft({
+                  goalTitle: found.goalTitle,
+                  goalEmoji: found.goalEmoji,
+                  goalDescription: found.goalDescription,
+                })
+              }
             >
               {t('goals.editWords')}
             </button>
@@ -618,6 +653,13 @@ function GoalPage({ conversationId, onBack }: { conversationId: string; onBack: 
               autoFocus
               value={wordsDraft.goalTitle}
               onChange={(event) => setWordsDraft({ ...wordsDraft, goalTitle: event.target.value })}
+            />
+          </label>
+          <label>
+            <span>{t('goals.emojiLabel')}</span>
+            <input
+              value={wordsDraft.goalEmoji}
+              onChange={(event) => setWordsDraft({ ...wordsDraft, goalEmoji: firstGrapheme(event.target.value) })}
             />
           </label>
           <label>
