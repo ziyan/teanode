@@ -1605,12 +1605,12 @@ function LocationContent({ userId }: { userId: string }) {
                     {dayKey !== key && (
                       <button
                         type="button"
-                        className="button-quiet"
+                        className="icon-action"
+                        title={t('location.dayMap')}
                         aria-label={t('location.showDay', { day: dayFormat.format(parseDayKey(key) ?? new Date()) })}
                         onClick={() => selectDay(key)}
                       >
-                        <MapIcon size={14} />
-                        {t('location.dayMap')}
+                        <MapIcon size={16} />
                       </button>
                     )}
                   </div>

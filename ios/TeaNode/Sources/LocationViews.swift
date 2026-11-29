@@ -551,7 +551,6 @@ struct LocationVisitsList: View {
     let recorder: LocationRecorder
     let showPeople: () -> Void
     let showSharing: () -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var forgettingVisit: PlaceVisit?
 
     var body: some View {
@@ -595,17 +594,12 @@ struct LocationVisitsList: View {
                                 .font(.headline)
                                 .foregroundStyle(.primary)
                             Spacer()
-                            // At the largest text sizes the word broke across two lines; the
-                            // symbol alone says it, and the hint below reads it out.
-                            if dynamicTypeSize.isAccessibilitySize {
-                                Image(systemName: "map")
-                                    .font(.subheadline)
-                                    .accessibilityLabel("Map")
-                            } else {
-                                Label("Map", systemImage: "map")
-                                    .labelStyle(.pageRow)
-                                    .font(.subheadline)
-                            }
+                            // The symbol alone, in the color of an action; the hint below
+                            // reads out what it does.
+                            Image(systemName: "map")
+                                .font(.body)
+                                .foregroundStyle(.tint)
+                                .accessibilityLabel("Map")
                         }
                         .frame(minHeight: 44)
                     }
