@@ -85,27 +85,40 @@ struct GoalRow: View {
     private var whenLines: [String] { UpkeepWords.goalWhenLines(goal) }
     /// The emoji's column, one width for every goal, growing with the text.
     @ScaledMetric(relativeTo: .body) private var emojiColumnPoints: CGFloat = 30
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            // A column of one width, so that the titles line up whatever the emoji.
-            Text(verbatim: goal.shownEmoji)
-                .frame(width: emojiColumnPoints)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(goal.goalTitle)
-                if !goal.goalStatus.isEmpty {
-                    Text(goal.goalStatus).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                }
-                ForEach(whenLines, id: \.self) { line in
-                    Text(verbatim: line).font(.footnote).foregroundStyle(.secondary)
-                }
-                if goal.goalState == "working", let next = ServerTime.date(goal.goalNextAt) {
-                    nextLine(next)
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                // At the largest sizes the column would take a third of the
+                // line from the title: the emoji goes in front of it instead.
+                lines(title: Text(verbatim: "\(goal.shownEmoji) ") + Text(goal.goalTitle))
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    // A column of one width, so that the titles line up whatever the emoji.
+                    Text(verbatim: goal.shownEmoji)
+                        .frame(width: emojiColumnPoints)
+                        .accessibilityHidden(true)
+                    lines(title: Text(goal.goalTitle))
                 }
             }
         }
         .padding(.vertical, 2)
+    }
+
+    private func lines(title: Text) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            title
+            if !goal.goalStatus.isEmpty {
+                Text(goal.goalStatus).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            }
+            ForEach(whenLines, id: \.self) { line in
+                Text(verbatim: line).font(.footnote).foregroundStyle(.secondary)
+            }
+            if goal.goalState == "working", let next = ServerTime.date(goal.goalNextAt) {
+                nextLine(next)
+            }
+        }
     }
 
     /// A check-in whose time has passed is about to run, not "next 17 hours
