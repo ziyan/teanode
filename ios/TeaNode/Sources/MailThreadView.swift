@@ -377,6 +377,7 @@ struct MessageCard: View {
     @State private var isShowingHeaders = false
     @State private var isLoadingPictures = false
     @State private var isOriginalLook = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let message = item.mail
@@ -385,18 +386,22 @@ struct MessageCard: View {
                 HStack(alignment: .top, spacing: 10) {
                     SenderLogo(domain: message?.logoDomain ?? "", name: message?.shownSender ?? "")
                     VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text(message?.shownSender ?? String(localized: "Unknown sender"))
-                                .font(.headline.weight(item.seen ? .regular : .semibold))
-                                .lineLimit(1)
-                            if item.draft {
-                                Text("Draft").font(.caption.weight(.semibold)).foregroundStyle(.red)
+                        // At the largest text sizes the name has the line to
+                        // itself and the time goes under it, where side by
+                        // side left the name a letter and the time a syllable.
+                        if dynamicTypeSize.isAccessibilitySize {
+                            senderName(message).lineLimit(2)
+                            HStack {
+                                VerdictShield(results: message?.authenticationResults)
+                                receivedTime(message)
                             }
-                            Spacer()
-                            VerdictShield(results: message?.authenticationResults)
-                            Text(MailTime.short(message?.receivedAt ?? item.addedAt))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                        } else {
+                            HStack {
+                                senderName(message).lineLimit(1)
+                                Spacer()
+                                VerdictShield(results: message?.authenticationResults)
+                                receivedTime(message)
+                            }
                         }
                         if isOtherFolder {
                             Text(entry.folderName).font(.caption).foregroundStyle(.secondary)
@@ -406,11 +411,12 @@ struct MessageCard: View {
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(2)
-                        } else if let to = message?.recipients, !to.isEmpty {
+                        } else if let to = message?.recipients, !to.isEmpty, !isShowingDetails {
+                            // The details say who it went to, one to a line.
                             Text("To \(to.joined(separator: ", "))")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
-                                .lineLimit(isShowingDetails ? nil : 1)
+                                .lineLimit(1)
                         }
                     }
                 }
@@ -440,6 +446,24 @@ struct MessageCard: View {
                 problemText = error.localizedDescription
             }
         }
+    }
+
+    private func senderName(_ message: MailMessage?) -> some View {
+        HStack(spacing: 6) {
+            Text(message?.shownSender ?? String(localized: "Unknown sender"))
+                .font(.headline.weight(item.seen ? .regular : .semibold))
+            if item.draft {
+                Text("Draft").font(.caption.weight(.semibold)).foregroundStyle(.red)
+            }
+        }
+    }
+
+    private func receivedTime(_ message: MailMessage?) -> some View {
+        Text(MailTime.short(message?.receivedAt ?? item.addedAt))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .fixedSize()
     }
 
     @ViewBuilder
