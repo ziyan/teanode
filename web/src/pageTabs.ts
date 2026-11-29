@@ -77,7 +77,6 @@ export const AGENT_ADMIN_TABS: PageTab[] = [
 // something to link through or linked already, which only the page knows.
 export const AGENT_TABS: PageTab[] = [
   { id: 'overview', label: 'agent.tabOverview' },
-  { id: 'ideas', label: 'agent.tabIdeas' },
   { id: 'goals', label: 'agent.tabGoals' },
   { id: 'alerts', label: 'agent.tabAlerts' },
   { id: 'mail', label: 'agent.tabMail', isShown: (services) => services?.isMailboxEnabled !== false },

@@ -1,20 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
 
 import { graphql, openAgentConversation, sendToAgentConversation } from '../api'
-import { ErrorMessage, Loading, Tag, formatTime } from '../components/common'
-import { Column, DataTable } from '../components/dataTable'
-import { CheckIcon, RestartIcon } from '../components/icons'
-import { Idea, IdeaList, IdeaRow, LIST_IDEAS, setIdeaStatus, startIdea } from '../components/ideaRow'
-import { SettingsEmpty, SettingsSection } from '../components/settingsList'
-import { useToast } from '../components/toast'
-import { useQuery } from '../components/useQuery'
 import { Key, useTranslation } from '../i18n/i18n'
+import { ErrorMessage, Tag, formatTime } from './common'
+import { Column, DataTable } from './dataTable'
+import { CheckIcon, RestartIcon } from './icons'
+import { Idea, IdeaList, IdeaRow, LIST_IDEAS, setIdeaStatus, startIdea } from './ideaRow'
+import { SettingsSection } from './settingsList'
+import { useToast } from './toast'
+import { useQuery } from './useQuery'
 
-// The Ideas tab: what the agent offers to do for the person, the ones found
-// in their own mail and memory first and then the rest by area, and below
-// them the history of every idea taken up, finished, dismissed or gone
-// stale. The same list the command line's agent idea shows and the agent
-// manages with its idea tool.
+// The Ideas section of the Goals tab: what the agent offers to do for the
+// person, the ones found in their own mail and memory first and then the
+// rest by area, and at the end the history of every idea taken up, finished,
+// dismissed or gone stale. The same list the command line's agent idea shows
+// and the agent manages with its idea tool. The old Ideas tab's address
+// opens the Goals tab at this section.
 
 type ClosedStatus = 'started' | 'done' | 'dismissed' | 'expired'
 
@@ -28,18 +30,34 @@ export function ideaStatusKey(idea: Pick<Idea, 'ideaStatus' | 'expiredReason'>):
   return `ideas.status.${idea.ideaStatus}` as Key
 }
 
-export function IdeasTab() {
+// IdeasRedirect is where the old Ideas tab's address leads: the Goals tab, at
+// its Ideas section.
+export function IdeasRedirect() {
+  return <Navigate to="/settings/agent/goals#ideas" replace />
+}
+
+export function GoalIdeas() {
   const { t, language } = useTranslation()
   const toast = useToast()
+  const location = useLocation()
   const [busy, setBusy] = useState(false)
-  const { data, error, loading, reload } = useQuery(() => graphql<IdeaList>(LIST_IDEAS, { language }), [language])
+  const [isShowingHistory, setShowingHistory] = useState(false)
+  const { data, error, reload } = useQuery(() => graphql<IdeaList>(LIST_IDEAS, { language }), [language])
   const ideas = data?.ListAgentIdeas.ideas ?? []
   const categories = data?.ListAgentIdeas.ideaCategories ?? []
   const open = ideas.filter((idea) => idea.ideaStatus === 'open')
   const history = ideas.filter((idea) => idea.ideaStatus !== 'open')
+  const isShown = open.length > 0 || history.length > 0
 
-  if (loading && !data) return <Loading />
+  // A link to #ideas, the old Ideas tab's address among them, scrolls here
+  // once the section has been drawn.
+  useEffect(() => {
+    if (!isShown || location.hash !== '#ideas') return
+    document.getElementById('ideas')?.scrollIntoView?.()
+  }, [isShown, location.hash])
+
   if (error) return <ErrorMessage error={error} />
+  if (!isShown) return null
 
   async function act(work: () => Promise<void>, done?: string) {
     setBusy(true)
@@ -61,62 +79,54 @@ export function IdeasTab() {
   const onDismiss = (idea: Idea) => void act(() => setIdeaStatus(idea, 'dismissed'), t('ideas.dismissed'))
 
   const personal = open.filter((idea) => idea.ideaKind === 'personal')
-  const sections = categories
-    .map((category) => ({
-      category: category.ideaCategory,
-      ideas: open.filter((idea) => idea.ideaKind === 'catalog' && idea.ideaCategory === category.ideaCategory),
-    }))
-    .filter((section) => section.ideas.length > 0)
+  const catalog = categories.flatMap((category) =>
+    open.filter((idea) => idea.ideaKind === 'catalog' && idea.ideaCategory === category.ideaCategory),
+  )
+  const offered = [...personal, ...catalog]
 
   return (
-    <>
-      <SettingsSection card title={t('ideas.forYou')} description={t('ideas.forYouHint')}>
-        {personal.length === 0 ? (
-          <SettingsEmpty>{t('ideas.noneForYou')}</SettingsEmpty>
-        ) : (
-          <div className="idea-list">
-            {personal.map((idea) => (
-              <IdeaRow key={idea.id} idea={idea} busy={busy} onStart={onStart} onDismiss={onDismiss} />
-            ))}
-          </div>
-        )}
-      </SettingsSection>
-      {sections.map((section) => (
-        <SettingsSection key={section.category} card title={t(`ideas.category.${section.category}` as Key)}>
-          <div className="idea-list">
-            {section.ideas.map((idea) => (
-              <IdeaRow key={idea.id} idea={idea} busy={busy} onStart={onStart} onDismiss={onDismiss} />
-            ))}
-          </div>
-        </SettingsSection>
-      ))}
-      <IdeaHistory
-        ideas={history}
-        busy={busy}
-        onMarkDone={(idea) => void act(() => setIdeaStatus(idea, 'done'), t('ideas.markedDone'))}
-        onRestore={(idea) => {
-          // A catalog idea expires when the agent stops offering it. One
-          // that needs a tool the person has not connected would only
-          // expire again, so the server refuses it, and it comes back on
-          // its own with the tool. One they already do can come back, and
-          // stays. A personal idea restored past its date comes back with
-          // no date at all.
-          if (idea.ideaKind === 'catalog' && idea.ideaStatus === 'expired' && idea.expiredReason !== 'already_used') {
-            toast.failed(
-              t(idea.expiredReason === 'missing_tool' ? 'ideas.cannotRestoreMissingTool' : 'ideas.cannotRestore'),
-            )
-            return
-          }
-          void act(() => setIdeaStatus(idea, 'open'), t('ideas.restored'))
-        }}
-      />
-    </>
+    <SettingsSection id="ideas" card title={t('goals.ideas')} description={t('goals.ideasHint')}>
+      {offered.length > 0 ? (
+        <div className="idea-list">
+          {offered.map((idea) => (
+            <IdeaRow key={idea.id} idea={idea} busy={busy} onStart={onStart} onDismiss={onDismiss} />
+          ))}
+        </div>
+      ) : null}
+      {history.length === 0 ? null : isShowingHistory ? (
+        <IdeaHistory
+          ideas={history}
+          busy={busy}
+          onMarkDone={(idea) => void act(() => setIdeaStatus(idea, 'done'), t('ideas.markedDone'))}
+          onRestore={(idea) => {
+            // A catalog idea expires when the agent stops offering it. One
+            // that needs a tool the person has not connected would only
+            // expire again, so the server refuses it, and it comes back on
+            // its own with the tool. One they already do can come back, and
+            // stays. A personal idea restored past its date comes back with
+            // no date at all.
+            if (idea.ideaKind === 'catalog' && idea.ideaStatus === 'expired' && idea.expiredReason !== 'already_used') {
+              toast.failed(
+                t(idea.expiredReason === 'missing_tool' ? 'ideas.cannotRestoreMissingTool' : 'ideas.cannotRestore'),
+              )
+              return
+            }
+            void act(() => setIdeaStatus(idea, 'open'), t('ideas.restored'))
+          }}
+        />
+      ) : (
+        <button type="button" onClick={() => setShowingHistory(true)}>
+          {t('goals.showIdeaHistory', { count: String(history.length) })}
+        </button>
+      )}
+    </SettingsSection>
   )
 }
 
 // IdeaHistory is every idea that is no longer only on offer: taken up,
-// finished, dismissed or gone stale, the latest first. Any of them can be
-// restored to the open ideas, to be taken up afresh.
+// finished, dismissed or gone stale, the latest first, shown when the person
+// asks for it. Any of them can be restored to the open ideas, to be taken up
+// afresh.
 function IdeaHistory({
   ideas,
   busy,
@@ -204,14 +214,12 @@ function IdeaHistory({
     },
   ]
   return (
-    <SettingsSection card title={t('ideas.history')} description={t('ideas.historyHint')}>
-      <DataTable
-        columns={columns}
-        rows={rows}
-        rowKey={(idea) => idea.id}
-        emptyMessage={t('ideas.noHistory')}
-        countLabel={(count) => plural(count, { one: 'ideas.countOne', other: 'ideas.countOther' })}
-      />
-    </SettingsSection>
+    <DataTable
+      columns={columns}
+      rows={rows}
+      rowKey={(idea) => idea.id}
+      emptyMessage={t('ideas.noHistory')}
+      countLabel={(count) => plural(count, { one: 'ideas.countOne', other: 'ideas.countOther' })}
+    />
   )
 }

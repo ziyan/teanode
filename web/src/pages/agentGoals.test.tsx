@@ -259,3 +259,41 @@ it('resumes a paused goal, which cannot be run now', async () => {
     expect(called('SetAgentGoalState')[0]?.[1]).toEqual({ conversationId: 'goal-boiler', goalState: 'working' }),
   )
 })
+
+it('lists the open ideas on the goals page, after the working goals and before the paused ones', async () => {
+  const idea = {
+    id: 'idea-watering',
+    ideaKind: 'catalog',
+    ideaCategory: 'home',
+    emoji: '🪴',
+    headline: 'Plan the watering',
+    body: 'Tell me the plants and I will keep a schedule.',
+    openingRequest: 'Plan the watering for my plants.',
+    suggestionReason: '',
+    evidence: [],
+    ideaStatus: 'open',
+    expiredReason: '',
+    startedConversationId: '',
+    createdAt: '2030-01-01T00:00:00Z',
+    shownAt: '2030-01-01T00:00:00Z',
+    startedAt: null,
+    closedAt: null,
+  }
+  execute.mockImplementation(async (document: string) => {
+    if (document.includes('ListAgentIdeas'))
+      return { ListAgentIdeas: { ideas: [idea], ideaCategories: [{ ideaCategory: 'home', emojis: ['🏠'] }] } }
+    return {
+      ListAgentGoals: [
+        { ...waitingGoal, goalState: 'working' },
+        { ...waitingGoal, conversationId: 'goal-paused', goalTitle: 'Paused one', goalState: 'paused' },
+      ],
+    }
+  })
+  show()
+  const row = await screen.findByRole('button', { name: /Plan the watering\s*Tell/ })
+  const headings = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+  const ideasAt = headings.indexOf('Ideas')
+  expect(ideasAt).toBeGreaterThan(headings.indexOf('Tracking'))
+  expect(ideasAt).toBeLessThan(headings.indexOf('Paused'))
+  expect(row).toBeTruthy()
+})

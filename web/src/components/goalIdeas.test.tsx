@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { graphql, openAgentConversation, sendToAgentConversation } from '../api'
-import { Idea } from '../components/ideaRow'
-import { IdeasTab, ideaStatusKey } from './agentIdeas'
+import { GoalIdeas, IdeasRedirect, ideaStatusKey } from './goalIdeas'
+import { Idea } from './ideaRow'
 
 const notices = vi.hoisted(() => ({ done: vi.fn(), failed: vi.fn(), failure: vi.fn() }))
 vi.mock('../api', () => ({
@@ -15,7 +15,7 @@ vi.mock('../api', () => ({
 vi.mock('../i18n/i18n', () => ({
   useTranslation: () => ({ t: (key: string) => key, plural: (count: number) => String(count), language: 'en' }),
 }))
-vi.mock('../components/toast', () => ({ useToast: () => notices }))
+vi.mock('./toast', () => ({ useToast: () => notices }))
 const execute = vi.mocked(graphql)
 const send = vi.mocked(sendToAgentConversation)
 const open = vi.mocked(openAgentConversation)
@@ -59,7 +59,7 @@ afterEach(cleanup)
 function drawIdeas() {
   return render(
     <MemoryRouter>
-      <IdeasTab />
+      <GoalIdeas />
     </MemoryRouter>,
   )
 }
@@ -95,6 +95,7 @@ it('opens the conversation of an idea in the history only when it has one', asyn
     ]),
   )
   drawIdeas()
+  fireEvent.click(await screen.findByRole('button', { name: 'goals.showIdeaHistory' }))
   fireEvent.click(await screen.findByRole('button', { name: /^🪴 Plan the watering kept$/ }))
   expect(open).toHaveBeenCalledWith('kept-conversation')
   expect(screen.queryByRole('button', { name: /^🪴 Plan the watering orphan$/ })).toBeNull()
@@ -111,6 +112,7 @@ it('restores an idea from the history to the open ones, with a toast', async () 
     return listing([idea('kept', { ideaStatus, closedAt: '2030-01-02T00:00:00Z' })])
   })
   drawIdeas()
+  fireEvent.click(await screen.findByRole('button', { name: 'goals.showIdeaHistory' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Plan the watering kept: ideas.restore' }))
   await waitFor(() => expect(notices.done).toHaveBeenCalledWith('ideas.restored'))
   expect(execute).toHaveBeenCalledWith(expect.stringContaining('SetAgentIdeaStatus'), {
@@ -125,6 +127,7 @@ it('restores a started idea too, beside marking it done', async () => {
     listing([idea('kept', { ideaStatus: 'started', startedConversationId: 'kept-conversation' })]),
   )
   drawIdeas()
+  fireEvent.click(await screen.findByRole('button', { name: 'goals.showIdeaHistory' }))
   expect(await screen.findByRole('button', { name: 'Plan the watering kept: ideas.markDone' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Plan the watering kept: ideas.restore' })).toBeTruthy()
 })
@@ -135,6 +138,7 @@ it('says why the server refused to restore an idea', async () => {
     return listing([idea('kept', { ideaStatus: 'dismissed' })])
   })
   drawIdeas()
+  fireEvent.click(await screen.findByRole('button', { name: 'goals.showIdeaHistory' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Plan the watering kept: ideas.restore' }))
   await waitFor(() => expect(notices.failure).toHaveBeenCalledWith(expect.any(Error), 'ideas.failed'))
   expect(notices.done).not.toHaveBeenCalled()
@@ -148,6 +152,7 @@ it.each([
   async (expiredReason, notice) => {
     execute.mockResolvedValue(listing([idea('kept', { ideaStatus: 'expired', expiredReason })]))
     drawIdeas()
+    fireEvent.click(await screen.findByRole('button', { name: 'goals.showIdeaHistory' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Plan the watering kept: ideas.restore' }))
     expect(notices.failed).toHaveBeenCalledWith(notice)
     expect(execute).not.toHaveBeenCalledWith(expect.stringContaining('SetAgentIdeaStatus'), expect.anything())
@@ -160,6 +165,7 @@ it('restores a catalog idea the person already does', async () => {
     return listing([idea('kept', { ideaStatus: 'expired', expiredReason: 'already_used' })])
   })
   drawIdeas()
+  fireEvent.click(await screen.findByRole('button', { name: 'goals.showIdeaHistory' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Plan the watering kept: ideas.restore' }))
   await waitFor(() => expect(notices.done).toHaveBeenCalledWith('ideas.restored'))
   expect(notices.failed).not.toHaveBeenCalled()
@@ -174,6 +180,7 @@ it('says in the history why an idea expired, and out of date when nobody knows',
     ]),
   )
   drawIdeas()
+  fireEvent.click(await screen.findByRole('button', { name: 'goals.showIdeaHistory' }))
   expect(await screen.findByText('ideas.expiredReason.past_date')).toBeTruthy()
   expect(screen.getByText('ideas.expiredReason.missing_tool')).toBeTruthy()
   expect(screen.getByText('ideas.status.expired')).toBeTruthy()
@@ -197,6 +204,50 @@ it('restores an expired personal idea', async () => {
     return listing([idea('kept', { ideaKind: 'personal', ideaStatus: 'expired' })])
   })
   drawIdeas()
+  fireEvent.click(await screen.findByRole('button', { name: 'goals.showIdeaHistory' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Plan the watering kept: ideas.restore' }))
   await waitFor(() => expect(notices.done).toHaveBeenCalledWith('ideas.restored'))
+})
+
+it('dismisses an open idea with a toast, and keeps the history one click away', async () => {
+  let ideaStatus: Idea['ideaStatus'] = 'open'
+  execute.mockImplementation(async (document: string) => {
+    if (document.includes('SetAgentIdeaStatus')) {
+      ideaStatus = 'dismissed'
+      return { SetAgentIdeaStatus: { id: 'first', ideaStatus } }
+    }
+    return listing([idea('first', { ideaStatus })])
+  })
+  drawIdeas()
+  fireEvent.click(await screen.findByRole('button', { name: 'Plan the watering first: ideas.notInterested' }))
+  await waitFor(() => expect(notices.done).toHaveBeenCalledWith('ideas.dismissed'))
+  expect(execute).toHaveBeenCalledWith(expect.stringContaining('SetAgentIdeaStatus'), {
+    ideaId: 'first',
+    ideaStatus: 'dismissed',
+  })
+  expect(await screen.findByRole('button', { name: 'goals.showIdeaHistory' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /Plan the watering first\s*Tell/ })).toBeNull()
+})
+
+it('draws nothing when there are no ideas at all', async () => {
+  execute.mockResolvedValue(listing([]))
+  const { container } = drawIdeas()
+  await waitFor(() => expect(execute).toHaveBeenCalled())
+  expect(container.textContent).toBe('')
+})
+
+it('sends the old Ideas address to the Goals tab at its Ideas section', () => {
+  function Here() {
+    const location = useLocation()
+    return <p>{location.pathname + location.hash}</p>
+  }
+  render(
+    <MemoryRouter initialEntries={['/settings/agent/ideas']}>
+      <Routes>
+        <Route path="/settings/agent/ideas" element={<IdeasRedirect />} />
+        <Route path="/settings/agent/goals" element={<Here />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  expect(screen.getByText('/settings/agent/goals#ideas')).toBeTruthy()
 })

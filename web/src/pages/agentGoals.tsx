@@ -14,6 +14,7 @@ import {
   whenVariables,
 } from '../components/goalWhen'
 import { describeMailWhen } from '../components/mailConditions'
+import { GoalIdeas } from '../components/goalIdeas'
 import { IdeaList, LIST_IDEAS } from '../components/ideaRow'
 import { SettingsEmpty, SettingsSection } from '../components/settingsList'
 import { useToast } from '../components/toast'
@@ -237,6 +238,7 @@ function GoalList({ onOpen }: { onOpen: (conversationId: string) => void }) {
       <SettingsSection card title={t('goals.tracking')} description={t('goals.trackingHint')}>
         {tracking.length === 0 ? <SettingsEmpty>{t('goals.none')}</SettingsEmpty> : rows(tracking)}
       </SettingsSection>
+      <GoalIdeas />
       {paused.length > 0 ? (
         <SettingsSection card title={t('goals.pausedGroup')} description={t('goals.pausedHint')}>
           {rows(paused)}

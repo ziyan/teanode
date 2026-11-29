@@ -31,7 +31,6 @@ import { Tabs, TabItem } from '../components/tabs'
 import { FinanceTab } from './agentFinance'
 import { useFinancePresence } from './finance/financePresence'
 import { GoalsTab } from './agentGoals'
-import { IdeasTab } from './agentIdeas'
 import { MemoryCheckSection } from '../components/memoryCheck'
 import { Tooltip } from '../components/tooltip'
 import { useToast } from '../components/toast'
@@ -427,7 +426,6 @@ export function AgentPage() {
       {/* The places it reads: each a source of an installed type. */}
       {tab === 'sources' ? <KnowledgeSourcesCard /> : null}
       {tab === 'finance' ? <FinanceTab /> : null}
-      {tab === 'ideas' ? <IdeasTab /> : null}
       {tab === 'alerts' ? (
         <>
           <AlertSettings agent={agent} busy={busy} onSave={update} />
