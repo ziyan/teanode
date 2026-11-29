@@ -813,14 +813,20 @@
         static var opensMainChat: Bool {
             guard isRequested, let screen else { return false }
             return screen == "conversation" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
-                || screen == "conversation-many"
+                || screen == "conversation-many" || screen == "conversation-many-late"
         }
 
         /// `-TeaNodeScreen conversation-many`: a hundred messages of every
         /// height, the newest last, opened at once; `conversation-many-from-chats`
         /// opens it from the list of conversations a moment after launch, as a
         /// person does. Either should show the last message at the bottom.
+        /// When the conversation was first asked for; `conversation-many-late`
+        /// answers with its table grown once a moment has passed, as a row
+        /// grows when a picture or a card under it arrives after it is drawn.
+        static let manyMessagesFirstAskedAt = Date()
+
         static var manyMessagesConversation: String {
+            let isGrown = screen == "conversation-many-late" && Date().timeIntervalSince(manyMessagesFirstAskedAt) > 1
             var messages: [String] = []
             for index in 0..<50 {
                 let minute = String(format: "%02d", index % 60)
@@ -834,7 +840,8 @@
             // that read it, an answer with a table, a quoted answer replied to,
             // and the agent's last word.
             messages.removeLast()
-            let table = "Here are the bills due:\\n\\n| Bill | Due | Amount | Paid |\\n|---|---|---:|---|\\n| Water | Dec 2 | 41.20 | no |\\n| Power | Dec 5 | 88.10 | no |\\n| Phone | Dec 9 | 30.00 | yes |"
+            let grownRows = isGrown ? (1...12).map { "\\n| Bill \($0) | Dec \($0) | 10.00 | no |" }.joined() : ""
+            let table = "Here are the bills due:\\n\\n| Bill | Due | Amount | Paid |\\n|---|---|---:|---|\\n| Water | Dec 2 | 41.20 | no |\\n| Power | Dec 5 | 88.10 | no |\\n| Phone | Dec 9 | 30.00 | yes |" + grownRows
             messages += [
                 #"{"id":"e1","createdAt":"2026-10-10T09:50:00Z","role":"user","content":"File this one with the bills","references":[{"itemId":"item-bill","threadId":"thread-bill","subject":"Your invoice for November","from":"Water Company"}]}"#,
                 #"{"id":"e2","createdAt":"2026-10-10T09:50:01Z","role":"assistant","content":"","toolCalls":[{"id":"t1","name":"think_harder","arguments":"{}","intention":"Thinking it over"}]}"#,
