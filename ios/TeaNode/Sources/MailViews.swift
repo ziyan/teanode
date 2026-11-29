@@ -57,13 +57,19 @@ struct MailScreen: View {
         }
         #if DEBUG
             // `-TeaNodeScreen mail-inbox`: the inbox is opened from the list of folders;
-            // `mail-message-details`: and a letter in it, with its details and headers showing.
+            // `mail-message-details`: and a letter in it, with its details and headers showing;
+            // `mail-opened-over-open`: the letter open, then another message opened from elsewhere, as a chat's
+            // link does, which shows in its place.
             .task(id: mail.isLoaded) {
-                guard DemoServer.isRequested, let screen = DemoServer.screen, ["mail-inbox", "mail-message-details"].contains(screen), path.isEmpty,
-                    let inbox = mail.folder(kind: "inbox")
+                guard DemoServer.isRequested, let screen = DemoServer.screen, ["mail-inbox", "mail-message-details", "mail-opened-over-open"].contains(screen),
+                    path.isEmpty, let inbox = mail.folder(kind: "inbox")
                 else { return }
                 path.append(MailPlace.folder(inbox.id))
-                if screen == "mail-message-details" { path.append(OpenedThread(itemId: "m3", folderId: inbox.id)) }
+                if screen != "mail-inbox" { path.append(OpenedThread(itemId: "m3", folderId: inbox.id)) }
+                if screen == "mail-opened-over-open" {
+                    try? await Task.sleep(for: .seconds(2))
+                    app.openedMailItemId = "m1"
+                }
             }
         #endif
     }

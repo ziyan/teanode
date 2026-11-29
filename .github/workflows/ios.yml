@@ -313,6 +313,7 @@ jobs:
           shoot mail-message-details-light light large -TeaNodeDemo -TeaNodeTab mail -TeaNodeScreen mail-message-details
           shoot mail-message-details-dark dark large -TeaNodeDemo -TeaNodeTab mail -TeaNodeScreen mail-message-details
           shoot mail-message-details-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab mail -TeaNodeScreen mail-message-details
+          shoot mail-opened-over-open-light light large -TeaNodeDemo -TeaNodeTab mail -TeaNodeScreen mail-opened-over-open
           shoot more-light light large -TeaNodeDemo -TeaNodeTab more
           # Choosing the tabs: the three in the bar, to move or take out, and the others to put in.
           shoot tab-bar-edit-light light large -TeaNodeDemo -TeaNodeTab more -TeaNodeScreen tab-bar-edit
