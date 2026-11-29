@@ -4,6 +4,8 @@ import TeaNodeKit
 /// GoalsScreen is the dashboard's Goals tab: what the agent works toward
 /// on its own, those waiting for the person first, and starting a new one.
 struct GoalsScreen: View {
+    /// The Ideas section's place in the list, for scrolling to it.
+    static let ideasSectionId = "ideas"
     let connection: Connection
     @State private var goals: [AgentGoal] = []
     @State private var ideaList: IdeaList?
@@ -14,12 +16,23 @@ struct GoalsScreen: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                section(String(localized: "Waiting for you"), goals.filter { $0.goalState == "waiting" })
-                section(String(localized: "Working"), goals.filter { $0.goalState == "working" })
-                IdeasSection(connection: connection, list: ideaList, doneText: $doneText, problemText: $problemText, reload: loadIdeas)
-                section(String(localized: "Paused"), goals.filter { $0.isPaused })
-                section(String(localized: "Done"), goals.filter { !$0.isOpen && !$0.isPaused })
+            ScrollViewReader { proxy in
+                List {
+                    section(String(localized: "Waiting for you"), goals.filter { $0.goalState == "waiting" })
+                    section(String(localized: "Working"), goals.filter { $0.goalState == "working" })
+                    IdeasSection(connection: connection, list: ideaList, doneText: $doneText, problemText: $problemText, reload: loadIdeas)
+                        .id(GoalsScreen.ideasSectionId)
+                    section(String(localized: "Paused"), goals.filter { $0.isPaused })
+                    section(String(localized: "Done"), goals.filter { !$0.isOpen && !$0.isPaused })
+                }
+                #if DEBUG
+                    // `-TeaNodeScreen goals-ideas`: the list scrolled to its Ideas section.
+                    .task(id: ideaList?.isShownInGoals) {
+                        guard DemoServer.isRequested, DemoServer.screen == "goals-ideas", ideaList?.isShownInGoals == true else { return }
+                        try? await Task.sleep(for: .milliseconds(500))
+                        proxy.scrollTo(GoalsScreen.ideasSectionId, anchor: .top)
+                    }
+                #endif
             }
             .navigationTitle("Goals")
             .navigationDestination(for: AgentGoal.self) { goal in
