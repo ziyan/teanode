@@ -8,8 +8,9 @@ import (
 	"github.com/ziyan/teanode/internal/util/emoji"
 )
 
-// The bounds of a goal's emoji: one emoji, as a person sees it, however many
-// code points a flag, a skin tone or a family joins into it.
+// GoalEmojiMaximumBytes is the most bytes a goal's emoji takes: one emoji, as
+// a person sees it, however many code points a flag, a skin tone or a family
+// joins into it.
 const GoalEmojiMaximumBytes = 32
 
 // DefaultGoalEmoji is what a goal is marked with when no keyword of its words
