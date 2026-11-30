@@ -476,6 +476,11 @@ type FinanceReceipt struct {
 	GmailMessageID    string            `json:"gmailMessageId,omitempty" graphapi:"nullable"`
 	AgentAttachmentID string            `json:"agentAttachmentId,omitempty" graphapi:"nullable"`
 
+	// AgentJobID is the import job that made or last read it, empty for a
+	// receipt written by a person or by the tool, or from before the job
+	// was remembered. Not shown: the list of imports reads it.
+	AgentJobID string `json:"-"`
+
 	// MailboxItemID is where the message is in the person's mailboxes now,
 	// for opening it; filled when the receipt is read for the person, not
 	// stored, and empty when the message is gone.

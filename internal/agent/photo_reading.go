@@ -414,7 +414,7 @@ func (self *Agent) runReadStatementPhoto(ctx context.Context, run *Run) error {
 	}
 	var imported *models.FinanceStatementImport
 	if err == nil {
-		imported, err = self.ImportTransactionRows(ctx, run.Agent, run.Owner, check)
+		imported, err = self.ImportTransactionRows(ctx, run.Agent, run.Owner, check, run.Job.ID)
 	}
 	if errors.Is(err, finance.ErrTransactionRowsRefused) {
 		// Reading the file again would read the same. A refusal is written

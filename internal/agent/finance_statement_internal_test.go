@@ -99,7 +99,7 @@ func statementFile(content string) []*StatementFile {
 
 func (self *financeFixture) importStatement(t *testing.T, content string) *models.FinanceStatementImport {
 	t.Helper()
-	result, err := self.worker.ImportStatementFiles(t.Context(), self.agent, self.owner, statementFile(content), models.StatementImportOriginUpload, "")
+	result, err := self.worker.ImportStatementFiles(t.Context(), self.agent, self.owner, statementFile(content), models.StatementImportOriginUpload, "", "")
 	if err != nil {
 		t.Fatalf("ImportStatementFiles: %s", err)
 	}
@@ -625,7 +625,7 @@ func TestRefusedTransactionRowsLeaveTheLastImport(t *testing.T) {
 	builds := []statementBuild{{statementName: "the transactions", build: func(db.Transaction, *models.AgentKnowledgeSource, []byte, []finance.ExistingStatementAccount) (*finance.StatementImport, error) {
 		return nil, fmt.Errorf("%w: the number ending 0042 could be any of two accounts", finance.ErrTransactionRowsRefused)
 	}}}
-	if _, err := fixture.worker.importStatements(t.Context(), fixture.agent, fixture.owner, before, result, nil, builds, ""); !errors.Is(err, finance.ErrTransactionRowsRefused) {
+	if _, err := fixture.worker.importStatements(t.Context(), fixture.agent, fixture.owner, before, result, nil, builds, "", ""); !errors.Is(err, finance.ErrTransactionRowsRefused) {
 		t.Fatalf("a refusal under the lock answered %v", err)
 	}
 	after := fixture.statementSource(t)

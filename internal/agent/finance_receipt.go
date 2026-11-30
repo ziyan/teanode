@@ -71,6 +71,10 @@ type ReceiptRecording struct {
 	// call, and wrong for the receipt job, which would lose the upload's
 	// reading for good.
 	IsRecordedWhenHandMatchRefused bool
+
+	// AgentJobID is the import job recording it, remembered on the receipt
+	// so the list of imports can open it; empty for a person or the tool.
+	AgentJobID string
 }
 
 // RecordedReceipt is what recording a receipt did: the receipt as stored,
@@ -160,7 +164,7 @@ func (self *Agent) RecordReceipt(ctx context.Context, agentRow *models.Agent, re
 	if receiptCheckState == models.ReceiptCheckStateUnbalanced && !recording.IsUnbalancedAccepted {
 		return nil, receiptUnbalancedError(receipt, checkDifferenceAmount)
 	}
-	receipt.AgentID = agentRow.ID
+	receipt.AgentID, receipt.AgentJobID = agentRow.ID, recording.AgentJobID
 	receipt.ReceiptCheckState, receipt.CheckDifferenceAmount = receiptCheckState, checkDifferenceAmount
 	recorded := &RecordedReceipt{ReceiptMatchCandidates: []finance.ReceiptMatchCandidate{}, DroppedReceiptMatchReasons: []string{}}
 	err = self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {

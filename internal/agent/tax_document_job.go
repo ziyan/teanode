@@ -305,7 +305,7 @@ func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
 		title = paystubRunTitle(recorded)
 	case (documentKind == "w2" || documentKind == "w-2" || documentKind == "w2c" || documentKind == "w-2c") && answer.Value.TaxForm != nil:
 		taxForm := answer.Value.TaxForm.taxForm()
-		taxForm.AgentAttachmentID = source.attachment.ID
+		taxForm.AgentAttachmentID, taxForm.AgentJobID = source.attachment.ID, run.Job.ID
 		recorded, err := self.RecordTaxForm(ctx, run.Agent, taxForm)
 		if isTaxDocumentRefusal(err) {
 			title, whyNothing = fmt.Sprintf("Read %s, and recorded nothing: %s", sourceName, err), err.Error()
@@ -334,7 +334,7 @@ func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
 				continue
 			}
 			taxForm := formAnswer.taxForm()
-			taxForm.AgentAttachmentID = source.attachment.ID
+			taxForm.AgentAttachmentID, taxForm.AgentJobID = source.attachment.ID, run.Job.ID
 			// One file keeps one form of each kind: a statement of two
 			// accounts with a 1099-DIV each keeps the first, and says so,
 			// rather than the second quietly taking its place.

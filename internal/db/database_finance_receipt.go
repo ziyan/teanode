@@ -242,6 +242,7 @@ type agentFinanceReceiptModel struct {
 	MailID                *string    `gorm:"column:mail_id"`
 	GmailMessageID        *string    `gorm:"column:gmail_message_id"`
 	AgentAttachmentID     *string    `gorm:"column:agent_attachment_id"`
+	AgentJobID            *string    `gorm:"column:agent_job_id"`
 	MerchantName          string     `gorm:"column:merchant_name"`
 	MerchantReceiptNumber string     `gorm:"column:merchant_receipt_number"`
 	PurchasedOn           *time.Time `gorm:"column:purchased_on"`
@@ -262,7 +263,7 @@ func (self *agentFinanceReceiptModel) toModel() *models.FinanceReceipt {
 	return &models.FinanceReceipt{
 		ID: self.ID, AgentID: self.AgentID, ReceiptSourceKind: models.ReceiptSourceKind(self.ReceiptSourceKind),
 		MailID: optionalString(self.MailID), GmailMessageID: optionalString(self.GmailMessageID),
-		AgentAttachmentID: optionalString(self.AgentAttachmentID), MerchantName: self.MerchantName,
+		AgentAttachmentID: optionalString(self.AgentAttachmentID), AgentJobID: optionalString(self.AgentJobID), MerchantName: self.MerchantName,
 		MerchantReceiptNumber: self.MerchantReceiptNumber, PurchasedOn: formatOptionalDay(self.PurchasedOn),
 		PurchasedAt: localTime(self.PurchasedAt), CurrencyCode: self.CurrencyCode,
 		SubtotalAmount: optionalString(self.SubtotalAmount), TotalAmount: self.TotalAmount,
@@ -503,6 +504,7 @@ func checkedReceiptRow(receipt *models.FinanceReceipt) (*agentFinanceReceiptMode
 		MerchantName: strings.TrimSpace(receipt.MerchantName), MerchantReceiptNumber: strings.TrimSpace(receipt.MerchantReceiptNumber),
 		PurchasedAt: receipt.PurchasedAt, CurrencyCode: currencyCode, SubtotalAmount: subtotalAmount, TotalAmount: totalAmount,
 		PaymentAccountMask: paymentAccountMask, ReceiptCheckState: string(receipt.ReceiptCheckState), CheckDifferenceAmount: checkDifferenceAmount,
+		AgentJobID: optionalID(receipt.AgentJobID),
 	}
 	if purchasedOn != "" {
 		day, _ := time.Parse(time.DateOnly, purchasedOn)
@@ -627,6 +629,11 @@ func (self *transaction) PutFinanceReceipt(receipt *models.FinanceReceipt) (*mod
 		}
 		before = receiptAudit(previous)
 		row.ID, row.CreatedAt = existing[0].ID, existing[0].CreatedAt
+		// A receipt read again by a person or the tool keeps the job that
+		// made it; only a job reading it again takes it over.
+		if row.AgentJobID == nil {
+			row.AgentJobID = existing[0].AgentJobID
+		}
 	} else {
 		row.ID, row.CreatedAt = newID(), now
 	}

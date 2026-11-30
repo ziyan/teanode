@@ -111,6 +111,9 @@ func TestTaxDocumentJobReadsAW2AndLeavesTheRest(t *testing.T) {
 	if len(taxForms) != 1 || taxForms[0].AgentAttachmentID != form.ID || taxForms[0].TaxFormKind != models.TaxFormKindW2 || len(taxForms[0].TaxFormEntries) != 4 {
 		t.Fatalf("one W-2, from the first picture: %+v", taxForms)
 	}
+	if taxForms[0].AgentJobID != "job-tax-document" {
+		t.Fatalf("the form remembers the job that read it: %q", taxForms[0].AgentJobID)
+	}
 	if entry := taxForms[0].TaxFormEntries[3]; entry.BoxCode != "12" || entry.BoxQualifier != "D" {
 		t.Fatalf("box 12 D is normalized: %+v", entry)
 	}

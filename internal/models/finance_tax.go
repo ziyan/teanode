@@ -274,6 +274,11 @@ type FinanceTaxForm struct {
 	AgentID           string `json:"agentId"`
 	AgentAttachmentID string `json:"agentAttachmentId"`
 
+	// AgentJobID is the import job that made or last read it, empty for a
+	// form from before the job was remembered. Not shown: the list of
+	// imports reads it.
+	AgentJobID string `json:"-"`
+
 	TaxFormKind TaxFormKind `json:"taxFormKind"`
 	TaxYear     int         `json:"taxYear"`
 	// IsCorrected says it is a corrected form (a W-2c).

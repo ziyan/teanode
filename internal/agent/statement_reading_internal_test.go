@@ -158,7 +158,7 @@ func TestTheReadingNamesTheAccountAScreenshotIsOf(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	if _, err := fixture.worker.ImportTransactionRows(test.Context(), fixture.agent, fixture.owner, check); err != nil {
+	if _, err := fixture.worker.ImportTransactionRows(test.Context(), fixture.agent, fixture.owner, check, ""); err != nil {
 		test.Fatalf("ImportTransactionRows: %s", err)
 	}
 	cardId := dbtest.QueryString(test, fixture.database, `SELECT "id" FROM "agent_finance_account" WHERE "currency_code" = 'USD' AND "account_kind" = 'credit'`)

@@ -474,8 +474,10 @@ func (self whitespaceDroppingReader) Read(buffer []byte) (int, error) {
 // it. A file that cannot be read is named in the answer's error and the
 // others are still imported; the error comes back as an error only when
 // the database fails. mailId names the message the files came from, for
-// the import job to know it has done this one already.
-func (self *Agent) ImportStatementFiles(ctx context.Context, agentRow *models.Agent, owner *models.User, files []*StatementFile, origin models.StatementImportOrigin, mailId string) (*models.FinanceStatementImport, error) {
+// the import job to know it has done this one already, and agentJobId the
+// job importing them, remembered on the transactions it inserts; empty
+// for a person's own upload.
+func (self *Agent) ImportStatementFiles(ctx context.Context, agentRow *models.Agent, owner *models.User, files []*StatementFile, origin models.StatementImportOrigin, mailId, agentJobId string) (*models.FinanceStatementImport, error) {
 	source, err := self.EnsureStatementSource(ctx, agentRow)
 	if err != nil {
 		return nil, err
@@ -525,7 +527,7 @@ func (self *Agent) ImportStatementFiles(ctx context.Context, agentRow *models.Ag
 			}})
 		}
 	}
-	return self.importStatements(ctx, agentRow, owner, source, result, failures, builds, mailId)
+	return self.importStatements(ctx, agentRow, owner, source, result, failures, builds, mailId, agentJobId)
 }
 
 // ImportTransactionRows imports one account's transaction rows, checked
@@ -539,7 +541,7 @@ func (self *Agent) ImportStatementFiles(ctx context.Context, agentRow *models.Ag
 // rows at once cannot both find them new. A refusal the second time is
 // returned as the first is, and leaves the source's last import as it
 // was.
-func (self *Agent) ImportTransactionRows(ctx context.Context, agentRow *models.Agent, owner *models.User, check *finance.TransactionRowsCheck) (*models.FinanceStatementImport, error) {
+func (self *Agent) ImportTransactionRows(ctx context.Context, agentRow *models.Agent, owner *models.User, check *finance.TransactionRowsCheck, agentJobId string) (*models.FinanceStatementImport, error) {
 	if _, err := self.PreviewTransactionRows(ctx, agentRow, owner, check); err != nil {
 		return nil, err
 	}
@@ -559,7 +561,7 @@ func (self *Agent) ImportTransactionRows(ctx context.Context, agentRow *models.A
 		}
 		return plan.StatementImport, nil
 	}}}
-	return self.importStatements(ctx, agentRow, owner, source, result, nil, builds, "")
+	return self.importStatements(ctx, agentRow, owner, source, result, nil, builds, "", agentJobId)
 }
 
 // previewAccountKey keys the account a preview would make when the agent
@@ -731,7 +733,7 @@ type statementBuild struct {
 // its lock, records the import in the source's cursor (and by mailId, for
 // a mailed one), and runs what follows a sync.
 func (self *Agent) importStatements(ctx context.Context, agentRow *models.Agent, owner *models.User, source *models.AgentKnowledgeSource,
-	result *models.FinanceStatementImport, failures []string, builds []statementBuild, mailId string) (*models.FinanceStatementImport, error) {
+	result *models.FinanceStatementImport, failures []string, builds []statementBuild, mailId, agentJobId string) (*models.FinanceStatementImport, error) {
 	today := time.Now().In(Location(owner)).Format(time.DateOnly)
 	merged := &db.FinanceSyncApplied{FinanceTransactionIDsToCategorize: []string{}, InsertedFinanceTransactionIDs: []string{}}
 	isImported := false
@@ -793,6 +795,11 @@ func (self *Agent) importStatements(ctx context.Context, agentRow *models.Agent,
 				return err
 			}
 			isImported = true
+			if agentJobId != "" {
+				if err := tx.SetFinanceTransactionsAgentJob(agentRow.ID, applied.InsertedFinanceTransactionIDs, agentJobId); err != nil {
+					return err
+				}
+			}
 			added := len(statementImport.SyncResult.Added)
 			result.AddedTransactionCount += applied.InsertedTransactionCount
 			result.UpdatedTransactionCount += applied.WrittenTransactionCount - applied.InsertedTransactionCount
@@ -960,7 +967,7 @@ func (self *Agent) runStatementImport(ctx context.Context, run *Run) error {
 			// job that runs first tries again on the ladder.
 			return fmt.Errorf("the message with the statement cannot be read yet: %w", err)
 		}
-		if result, err = self.ImportStatementFiles(ctx, run.Agent, run.Owner, StatementFilesOf(headers, body), models.StatementImportOriginMail, mailId); err != nil {
+		if result, err = self.ImportStatementFiles(ctx, run.Agent, run.Owner, StatementFilesOf(headers, body), models.StatementImportOriginMail, mailId, run.Job.ID); err != nil {
 			return err
 		}
 	}

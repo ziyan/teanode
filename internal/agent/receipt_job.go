@@ -360,6 +360,7 @@ func (self *Agent) runReadReceipt(ctx context.Context, run *Run) error {
 	// same, so refusing either would lose the reading for good.
 	recorded, err := self.RecordReceipt(ctx, run.Agent, receipt, ReceiptRecording{
 		IsUnbalancedAccepted: true, FinanceTransactionID: source.financeTransactionId, IsRecordedWhenHandMatchRefused: true,
+		AgentJobID: run.Job.ID,
 	})
 	if errors.Is(err, finance.ErrReceiptRefused) || errors.Is(err, db.ErrInvalidArguments) || errors.Is(err, db.ErrNotFound) {
 		// What the model read cannot be a receipt; reading it again would
