@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.248.2] - 2026-11-30
+
+### Changed
+
+- iPhone: the app opens on the first tab of your tab bar when it starts, and stays where you were when you come back to it. (#819)
+
 ## [0.248.1] - 2026-11-30
 
 ### Changed
