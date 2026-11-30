@@ -12,6 +12,7 @@ import UIKit
 @MainActor
 func openFeedRecord(_ reference: AgentReference, in app: AppModel) {
     if let itemId = reference.itemId, !itemId.isEmpty {
+        app.openedMailThreadId = reference.threadId
         app.openedMailItemId = itemId
     } else if let path = reference.path, !path.isEmpty {
         app.openedKnowledgePath = path

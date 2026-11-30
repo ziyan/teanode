@@ -64,10 +64,22 @@ export function memoryPath(written: string): string | null {
   return `/knowledge/${path}${owner === undefined ? '' : `?owner=${encodeURIComponent(owner)}`}`
 }
 
-// mailPath is the message a mail:ITEM_ID link opens, or null. Starred opens
-// any item by id whichever folder it is in.
-export function mailPath(itemId: string): string | null {
-  return /^[A-Za-z0-9]+$/.test(itemId) ? `/mailbox/starred/${itemId}` : null
+// MAIL_ID is what an item id or a thread id is made of.
+const MAIL_ID = /^[A-Za-z0-9]+$/
+
+// mailPath is the message a mail:ITEM_ID link or a reference opens, or null.
+// The page it names reads the message and moves to the address of the folder
+// it is in, so it opens it where it is rather than in Starred; the thread id,
+// when the reference has one, is what finds a message that has since been
+// moved, because moving it gave it a new item id. A conversation with no item
+// id opens at its newest message.
+export function mailPath(itemId: string | undefined, threadId?: string): string | null {
+  const hasItem = itemId !== undefined && itemId !== ''
+  if (hasItem && !MAIL_ID.test(itemId)) return null
+  const hasThread = threadId !== undefined && threadId !== ''
+  if (hasThread && !MAIL_ID.test(threadId)) return null
+  if (!hasItem && !hasThread) return null
+  return `/mailbox/item/${hasItem ? itemId : '-'}${hasThread ? `?thread=${threadId}` : ''}`
 }
 
 // CONNECT_PATH is the page that shows the code a phone scans to connect.
@@ -108,6 +120,15 @@ export function shownPath(written: string): string | null {
   if (written === HEALTH_SETTINGS_PATH) return written
   // The one query a path of ours carries: whose shared page a Knowledge
   // address opens (memoryPath). Checked here, apart from the segments.
+  // The other is which conversation a message address belongs to (mailPath).
+  const [beforeThread, thread, ...otherThreads] = written.split('?thread=')
+  if (
+    otherThreads.length > 0 ||
+    (thread !== undefined && (!MAIL_ID.test(thread) || !/^\/mailbox\/item\/[A-Za-z0-9-]+$/.test(beforeThread)))
+  ) {
+    return null
+  }
+  if (thread !== undefined) return `${beforeThread}?thread=${thread}`
   const [withoutQuery, owner, ...others] = written.split('?owner=')
   if (
     others.length > 0 ||

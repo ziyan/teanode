@@ -478,3 +478,62 @@ func TestGetMailboxThreadLeavesOutWhatIsFlaggedDeleted(test *testing.T) {
 		}
 	})
 }
+
+// A link made before a message was moved carries the old item id, which is
+// gone, and the thread id, which is not: the conversation opens by it, in the
+// folder the message is in now, and only for the person whose mailbox holds it.
+func TestGetMailboxThreadOpensByThreadIDAfterTheMessageMoved(test *testing.T) {
+	database, resolver, principal, mailbox, _ := noteFixture(test)
+	inbox := folderOfKind(test, database, mailbox.ID, models.MailboxFolderKindInbox)
+	archive := folderOfKind(test, database, mailbox.ID, models.MailboxFolderKindArchive)
+	const threadId = "examplethread0002"
+	var oldItemId, movedItemId string
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		stored, err := transaction.CreateMail(&models.Mail{Kind: models.MailKindIncoming, Subject: "Trip plans", ThreadID: threadId}, nil)
+		if err != nil {
+			test.Fatal(err)
+		}
+		item, err := transaction.AddItem(inbox.ID, stored.ID, "", models.MailboxItemFlags{})
+		if err != nil {
+			test.Fatal(err)
+		}
+		oldItemId = item.ID
+		moved, err := transaction.MoveItems([]string{item.ID}, archive.ID)
+		if err != nil || len(moved) != 1 {
+			test.Fatalf("moved=%+v, %v", moved, err)
+		}
+		movedItemId = moved[0].ID
+	})
+	if oldItemId == movedItemId {
+		test.Fatal("moving a message kept its item id")
+	}
+	asPerson(test, database, principal, func(ctx context.Context) {
+		if _, err := resolver.GetMailboxThread(ctx, GetMailboxThreadArguments{ItemID: oldItemId}); !errors.Is(err, api.ErrNotFound) {
+			test.Fatalf("the old item id alone: %v", err)
+		}
+		for name, arguments := range map[string]GetMailboxThreadArguments{
+			"the old item id and the thread id": {ItemID: oldItemId, ThreadID: threadId},
+			"the thread id alone":               {ThreadID: threadId},
+		} {
+			thread, err := resolver.GetMailboxThread(ctx, arguments)
+			if err != nil || len(thread.Items) != 1 || thread.Items[0].Item.ID != movedItemId || thread.Items[0].FolderID != archive.ID || thread.ThreadID != threadId {
+				test.Fatalf("%s: thread=%+v, %v", name, thread, err)
+			}
+		}
+		if _, err := resolver.GetMailboxThread(ctx, GetMailboxThreadArguments{ThreadID: "examplethread-nobody"}); !errors.Is(err, api.ErrNotFound) {
+			test.Fatalf("an unknown thread id: %v", err)
+		}
+		if _, err := resolver.GetMailboxThread(ctx, GetMailboxThreadArguments{}); !errors.Is(err, api.ErrInvalidArguments) {
+			test.Fatalf("no ids: %v", err)
+		}
+	})
+
+	// Somebody else's mailbox does not answer to the thread id.
+	otherId := dbtest.CreateUser(test, database, "other-reader")
+	stranger := &api.Principal{User: &models.User{ID: otherId}, Permissions: principal.Permissions}
+	asPerson(test, database, stranger, func(ctx context.Context) {
+		if _, err := resolver.GetMailboxThread(ctx, GetMailboxThreadArguments{ThreadID: threadId}); !errors.Is(err, api.ErrNotFound) {
+			test.Fatalf("another person's thread id: %v", err)
+		}
+	})
+}

@@ -34,7 +34,7 @@ object MailRoutes {
     const val HOME = "mail/home"
     const val PLACE = "mail/place/{place}"
     const val SEARCH = "mail/search?words={words}"
-    const val THREAD = "mail/thread/{itemId}?folderId={folderId}"
+    const val THREAD = "mail/thread/{itemId}?folderId={folderId}&threadId={threadId}"
     const val COMPOSE = "mail/compose/{kind}?itemId={itemId}&to={to}"
     const val SETTINGS = "mail/settings"
     const val SETTINGS_GENERAL = "mail/settings/general"
@@ -54,7 +54,10 @@ object MailRoutes {
 
     fun place(place: MailPlace): String = "mail/place/${Uri.encode(place.routeText)}"
     fun search(words: String): String = "mail/search?words=${Uri.encode(words)}"
-    fun thread(itemId: String, folderId: String?): String = "mail/thread/${Uri.encode(itemId)}" + (folderId?.let { id -> "?folderId=${Uri.encode(id)}" } ?: "")
+    /** [threadId] is the conversation's id from a reference: what finds the message when it was moved and [itemId] is gone. */
+    fun thread(itemId: String, folderId: String?, threadId: String? = null): String =
+        "mail/thread/${Uri.encode(itemId)}" + listOfNotNull(folderId?.let { id -> "folderId=${Uri.encode(id)}" }, threadId?.let { id -> "threadId=${Uri.encode(id)}" })
+            .joinToString("&").let { query -> if (query.isEmpty()) "" else "?$query" }
     fun compose(kind: ComposeKind, itemId: String? = null, to: String? = null): String =
         "mail/compose/${kind.routeName}" + listOfNotNull(itemId?.let { id -> "itemId=${Uri.encode(id)}" }, to?.let { address -> "to=${Uri.encode(address)}" })
             .joinToString("&").let { query -> if (query.isEmpty()) "" else "?$query" }

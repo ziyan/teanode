@@ -112,3 +112,23 @@ func TestReadPagesALongMessage(test *testing.T) {
 }
 
 func (self *invitationRun) Owner() *models.User { return nil }
+
+// A message moved to another folder has a new item id: the thread id still
+// reads it, and so does a stale item id given with the thread id.
+func TestReadFallsBackToTheThreadWhenTheItemIsGone(test *testing.T) {
+	operations := &invitationOperations{invitation: `{"GetMailContent":{"text":"Pack the tent."}}`}
+	operations.thread = `{"GetMailboxThread":{"threadId":"thread-one","subject":"Planning","items":[{"folderId":"folder-inbox","item":{"id":"item-moved","mailId":"mail-one","mail":{"id":"mail-one","from":"a@example.com","subject":"Planning"}}}]}}`
+
+	for _, arguments := range []string{`{"thread_id":"thread-one"}`, `{"item_id":"item-stale","thread_id":"thread-one"}`} {
+		result, err := readWith(test, operations, arguments)
+		if err != nil {
+			test.Fatalf("%s: %v", arguments, err)
+		}
+		if !strings.Contains(result.Content, "Pack the tent.") || !strings.Contains(result.Content, `"item_id":"item-moved"`) {
+			test.Fatalf("%s: %s", arguments, result.Content)
+		}
+	}
+	if _, err := readWith(test, operations, `{}`); err == nil {
+		test.Fatal("a read of nothing succeeded")
+	}
+}

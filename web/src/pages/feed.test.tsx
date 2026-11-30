@@ -638,7 +638,7 @@ it('draws a list layout as rows that link out, and only to web addresses', async
   expect(screen.getByText('Warehouse fleets grow')).toBeTruthy()
   expect(screen.getByText('Daily Bots')).toBeTruthy()
   expect(screen.queryByRole('link', { name: /Unsafe row/ })).toBeNull()
-  expect(screen.getByRole('link', { name: /A mail/ }).getAttribute('href')).toBe('/mailbox/starred/mail1')
+  expect(screen.getByRole('link', { name: /A mail/ }).getAttribute('href')).toBe('/mailbox/item/mail1')
   expect(screen.queryByText('Fallback words')).toBeNull()
 })
 

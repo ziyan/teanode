@@ -55,13 +55,14 @@ fun NavGraphBuilder.mailRoutes(navigator: AppNavigator) {
             com.teanode.app.ui.components.LoadingState()
         }
     }
-    composable(MailRoutes.THREAD, arguments = listOf(stringArgument("itemId"), stringArgument("folderId", isOptional = true)), deepLinks = Routes.deepLinks(MailRoutes.THREAD)) { entry ->
+    composable(MailRoutes.THREAD, arguments = listOf(stringArgument("itemId"), stringArgument("folderId", isOptional = true), stringArgument("threadId", isOptional = true)), deepLinks = Routes.deepLinks(MailRoutes.THREAD)) { entry ->
         val mail = rememberMailModel()
         val nav = LocalAppNavigator.current
         androidx.compose.runtime.LaunchedEffect(mail) { if (!mail.isLoaded) mail.load() }
         MailThreadScreen(
             mail, entry.arguments?.getString("itemId").orEmpty(), entry.arguments?.getString("folderId"), onBack = { nav.back() },
             onCompose = { kind, itemId -> nav.navigate(MailRoutes.compose(kind, itemId)) },
+            threadId = entry.arguments?.getString("threadId"),
         )
     }
     composable(

@@ -56,6 +56,9 @@ if (framedDrawer) listenForHandedToken()
 const MailboxComposePage = lazyPage(async () => ({
   default: (await import(/* webpackChunkName: "mailbox" */ './pages/mailboxCompose')).MailboxComposePage,
 }))
+const MailboxItemPage = lazyPage(async () => ({
+  default: (await import(/* webpackChunkName: "mailbox" */ './pages/mailboxItem')).MailboxItemPage,
+}))
 const AddressBookPage = lazyPage(async () => ({
   default: (await import(/* webpackChunkName: "mailbox" */ './pages/addressBook')).AddressBookPage,
 }))
@@ -628,6 +631,7 @@ export function App() {
                       <Route path="/mailbox/calendar" element={<CalendarPage />} />
                       <Route path="/mailbox/subscriptions" element={<MailboxSubscriptionsPage />} />
                       <Route path="/mailbox/subscriptions/:key" element={<MailboxSubscriptionsPage />} />
+                      <Route path="/mailbox/item/:itemId" element={<MailboxItemPage />} />
                       <Route path="/mailbox/:folderId" element={<MailboxPage />} />
                       <Route path="/mailbox/:folderId/:itemId" element={<MailboxPage />} />
                       {/* What the agent posted unasked, first in the rail. */}

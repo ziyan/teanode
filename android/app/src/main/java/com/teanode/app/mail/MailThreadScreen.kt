@@ -138,12 +138,16 @@ fun MailThreadScreen(
     startsWithEverythingOpen: Boolean = false,
     // Each message's details and headers shown from the start, for a screenshot of them.
     startsWithDetailsShown: Boolean = false,
+    // The conversation's id from a reference: what finds the message when it was moved and itemId is gone.
+    threadId: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val navigator = com.teanode.app.shell.LocalAppNavigator.current
     var thread by remember { mutableStateOf<MailThreadView?>(null) }
     var failure by remember { mutableStateOf<Throwable?>(null) }
+    // The message the screen is about: the one opened, or the conversation's newest when it was moved since and its item id is gone.
+    var shownItemId by remember { mutableStateOf<String?>(null) }
     val expanded = remember { mutableStateListOf<String>() }
     var isSorting by remember { mutableStateOf(false) }
     var isMenuOpen by remember { mutableStateOf(false) }
@@ -154,20 +158,23 @@ fun MailThreadScreen(
 
     suspend fun load() {
         try {
-            val read = mail.connection.mailThread(itemId)
+            val read = mail.connection.mailThread(itemId, threadId)
             val isFirst = thread == null
             thread = read
+            val readItems = read.entries.mapNotNull { entry -> entry.item }
+            val openedItemId = if (readItems.any { item -> item.id == itemId }) itemId else readItems.firstOrNull()?.id ?: itemId
+            shownItemId = openedItemId
             if (isFirst) {
-                val items = read.entries.mapNotNull { entry -> entry.item }
+                val items = readItems
                 val open = items.filter { item -> !item.seen }.map { item -> item.id }.toMutableSet()
                 items.firstOrNull { item -> !item.draft }?.let { newest -> open.add(newest.id) }
-                open.add(itemId)
+                open.add(openedItemId)
                 if (startsWithEverythingOpen) open.addAll(items.map { item -> item.id })
                 expanded.clear()
                 expanded.addAll(open)
                 val marking = read.entries.filter { entry ->
                     val item = entry.item
-                    item != null && open.contains(item.id) && !item.seen && !item.draft && (item.id == itemId || folderId == null || entry.folderId == folderId)
+                    item != null && open.contains(item.id) && !item.seen && !item.draft && (item.id == openedItemId || folderId == null || entry.folderId == folderId)
                 }.mapNotNull { entry -> entry.item?.id }
                 if (marking.isNotEmpty()) {
                     scope.launch {
@@ -175,7 +182,7 @@ fun MailThreadScreen(
                         mail.load()
                     }
                 }
-                if (itemId == items.firstOrNull()?.id && items.firstOrNull()?.draft == true) onCompose(ComposeKind.Draft, itemId)
+                if (openedItemId == items.firstOrNull()?.id && items.firstOrNull()?.draft == true) onCompose(ComposeKind.Draft, openedItemId)
             }
         } catch (failed: kotlinx.coroutines.CancellationException) {
             throw failed
@@ -190,7 +197,7 @@ fun MailThreadScreen(
         if (thread?.summary?.pending != true) return@LaunchedEffect
         repeat(6) {
             delay(5000)
-            runCatching { mail.connection.mailThread(itemId) }.getOrNull()?.let { read ->
+            runCatching { mail.connection.mailThread(itemId, threadId) }.getOrNull()?.let { read ->
                 thread = read
                 if (read.summary?.pending != true) return@LaunchedEffect
             }
@@ -200,7 +207,7 @@ fun MailThreadScreen(
     val entries = thread?.entries ?: emptyList()
     val targetItems = run {
         val inFolder = entries.filter { entry -> folderId != null && entry.folderId == folderId }.mapNotNull { entry -> entry.item }
-        inFolder.ifEmpty { entries.mapNotNull { entry -> entry.item }.filter { item -> item.id == itemId } }
+        inFolder.ifEmpty { entries.mapNotNull { entry -> entry.item }.filter { item -> item.id == (shownItemId ?: itemId) } }
     }
     val newest = entries.mapNotNull { entry -> entry.item }.firstOrNull()
     val isAnyUnread = targetItems.any { item -> !item.seen }
@@ -352,7 +359,7 @@ fun MailThreadScreen(
                         },
                     )
                 }
-                com.teanode.app.knowledge.InMemoryCard("mail", itemId)
+                com.teanode.app.knowledge.InMemoryCard("mail", shownItemId ?: itemId)
             }
             failure != null -> ErrorState((failure?.message ?: "").asReasonSentence(), onRetry = { failure = null; scope.launch { load() } })
             else -> LoadingState(Modifier.padding(contentPadding))

@@ -29,7 +29,9 @@ struct MailScreen: View {
         .onChange(of: mail.currentMailboxId) { path = NavigationPath() }
         .onChange(of: app.openedMailItemId, initial: true) { _, itemId in
             guard let itemId else { return }
+            let threadId = app.openedMailThreadId
             app.openedMailItemId = nil
+            app.openedMailThreadId = nil
             let wasOpen = !path.isEmpty
             path = NavigationPath()
             // Back from the conversation lands in the inbox, where mail is read.
@@ -39,7 +41,7 @@ struct MailScreen: View {
             Task { @MainActor in
                 if wasOpen { try? await Task.sleep(for: .milliseconds(50)) }
                 if let inbox = mail.folder(kind: "inbox") { path.append(MailPlace.folder(inbox.id)) }
-                path.append(OpenedThread(itemId: itemId, folderId: nil))
+                path.append(OpenedThread(itemId: itemId, folderId: nil, threadId: threadId))
             }
         }
         // A place the Search tab opens by name.
@@ -119,6 +121,9 @@ struct MailSearchScreen: View {
 struct OpenedThread: Hashable {
     let itemId: String
     let folderId: String?
+    /// The conversation's id, from a reference: what finds the message when
+    /// it has been moved and `itemId` is gone.
+    var threadId: String? = nil
 }
 
 /// MailboxesList is the mail's first screen: the Inbox, Starred, Priority,

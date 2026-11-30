@@ -2,7 +2,7 @@ import { act, cleanup, render } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { SHARED_CITATION, memoryPath, shownPath, useShowPage } from './dashboardPath'
+import { SHARED_CITATION, mailPath, memoryPath, shownPath, useShowPage } from './dashboardPath'
 
 afterEach(cleanup)
 
@@ -46,6 +46,31 @@ it('finds a fact cited from another person’s shared page in an answer', () => 
   expect([...'people/a#3 and people/b#4 (shared by Ada)'.matchAll(SHARED_CITATION)].map((match) => match[1])).toEqual([
     'people/b',
   ])
+})
+
+it('opens a mail reference where the message is, by its item and its conversation', () => {
+  expect(mailPath('item42')).toBe('/mailbox/item/item42')
+  expect(mailPath('item42', 'thread7')).toBe('/mailbox/item/item42?thread=thread7')
+  expect(mailPath(undefined, 'thread7')).toBe('/mailbox/item/-?thread=thread7')
+  expect(mailPath('item42', '')).toBe('/mailbox/item/item42')
+  for (const [itemId, threadId] of [
+    [undefined, undefined],
+    ['', ''],
+    ['item/../x', undefined],
+    ['item42', 'thread7&x=1'],
+    ['item 42', 'thread7'],
+  ] as const) {
+    expect(mailPath(itemId, threadId), `${itemId} ${threadId}`).toBeNull()
+  }
+  expect(shownPath('/mailbox/item/item42?thread=thread7')).toBe('/mailbox/item/item42?thread=thread7')
+  expect(shownPath('/mailbox/item/-?thread=thread7')).toBe('/mailbox/item/-?thread=thread7')
+  for (const path of [
+    '/mailbox/starred/item42?thread=thread7',
+    '/mailbox/item/item42?thread=a b',
+    '/mailbox/item/x?thread=a?thread=b',
+  ]) {
+    expect(shownPath(path), path).toBeNull()
+  }
 })
 
 it('shows only the parts of the dashboard the agent may take the person to', () => {

@@ -142,8 +142,8 @@ export function parseFeedLayout(feedCardLayout: string, layoutContent: string): 
 // calendar the caller names. Null for a reference this cannot place.
 function recordPathOf(reference: AgentReference | null, calendarPath?: string): string | null {
   if (!reference) return null
-  if (reference.itemId) return calendarPath ?? mailPath(reference.itemId)
-  if (reference.threadId && !calendarPath) return mailPath(reference.threadId)
+  if (reference.itemId) return calendarPath ?? mailPath(reference.itemId, reference.threadId)
+  if (reference.threadId && !calendarPath) return mailPath(undefined, reference.threadId)
   if (reference.path) return memoryPath(reference.path)
   return null
 }

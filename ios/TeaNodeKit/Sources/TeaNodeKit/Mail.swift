@@ -644,8 +644,8 @@ extension Documents {
         }
         """
     public static let mailThread = """
-        query ($itemId: String!) {
-          GetMailboxThread(itemId: $itemId) {
+        query ($itemId: String!, $threadId: String) {
+          GetMailboxThread(itemId: $itemId, threadId: $threadId) {
             threadId subject truncated
             summary { summary messageCount stale pending }
             heldReply { id status subject to text sendAfter draftItemId }
@@ -887,9 +887,15 @@ extension Connection {
         return try await execute(Documents.mailThreads, variables: variables, as: Answer.self).ListMailboxThreads
     }
 
-    public func mailThread(itemId: String) async throws -> MailThreadView {
+    /// The conversation a message belongs to. A message moved to another folder
+    /// has a new item id and keeps its conversation's id, so a reference that
+    /// carries both still opens it: the server reads the conversation by
+    /// `threadId` when the item is gone.
+    public func mailThread(itemId: String, threadId: String? = nil) async throws -> MailThreadView {
         struct Answer: Decodable, Sendable { let GetMailboxThread: MailThreadView }
-        return try await execute(Documents.mailThread, variables: ["itemId": .string(itemId)], as: Answer.self).GetMailboxThread
+        var variables: [String: JSONValue] = ["itemId": .string(itemId)]
+        if let threadId, !threadId.isEmpty { variables["threadId"] = .string(threadId) }
+        return try await execute(Documents.mailThread, variables: variables, as: Answer.self).GetMailboxThread
     }
 
     public func mailItem(_ itemId: String) async throws -> MailItem {

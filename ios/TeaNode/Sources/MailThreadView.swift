@@ -13,6 +13,9 @@ struct MailThreadScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var app
     @State private var thread: MailThreadView?
+    // The message the screen is about: the one opened, or the conversation's
+    // newest when it was moved since and its item id is gone.
+    @State private var shownItemId: String?
     @State private var problemText: String?
     @State private var expanded = Set<String>()
     // Closed at first and remembered, as the dashboard keeps it.
@@ -62,7 +65,7 @@ struct MailThreadScreen: View {
         .toolbar { toolbar }
         // The bar at the bottom is this screen's own, so the tab bar gives way to it.
         .toolbarVisibility(.hidden, for: .tabBar)
-        .inMemory(memory, recordKind: "mail", recordId: opened.itemId)
+        .inMemory(memory, recordKind: "mail", recordId: shownItemId ?? opened.itemId)
         .task { await load() }
         .task(id: thread?.summary?.pending) {
             // A summary being written is read again every five seconds, six
@@ -71,7 +74,7 @@ struct MailThreadScreen: View {
             for _ in 0..<6 {
                 try? await Task.sleep(for: .seconds(5))
                 guard !Task.isCancelled else { return }
-                if let read = try? await mail.connection.mailThread(itemId: opened.itemId) {
+                if let read = try? await mail.connection.mailThread(itemId: opened.itemId, threadId: opened.threadId) {
                     thread = read
                     if read.summary?.pending != true { return }
                 }
@@ -94,14 +97,20 @@ struct MailThreadScreen: View {
 
     private func load() async {
         do {
-            let read = try await mail.connection.mailThread(itemId: opened.itemId)
+            let read = try await mail.connection.mailThread(itemId: opened.itemId, threadId: opened.threadId)
             let isFirst = thread == nil
+            let items = read.entries.compactMap(\.item)
+            shownItemId = items.contains { $0.id == opened.itemId } ? opened.itemId : items.first?.id
             thread = read
             if isFirst { openFirst(read) }
         } catch {
             problemText = error.localizedDescription
         }
     }
+
+    /// The message the screen opened on: the one asked for, or the newest of
+    /// the conversation when the one asked for has been moved.
+    private var openedItemId: String { shownItemId ?? opened.itemId }
 
     /// Opens the newest message that is not a draft, every unread one and
     /// the one tapped, and marks those read: the ones in the folder being
@@ -110,19 +119,19 @@ struct MailThreadScreen: View {
         let items = read.entries.compactMap(\.item)
         var open = Set(items.filter { !$0.seen }.map(\.id))
         if let newest = items.first(where: { !$0.draft }) { open.insert(newest.id) }
-        open.insert(opened.itemId)
+        open.insert(openedItemId)
         expanded = open
         let marking = read.entries.filter { entry in
             guard let item = entry.item, open.contains(item.id), !item.seen, !item.draft else { return false }
-            return item.id == opened.itemId || opened.folderId == nil || entry.folderId == opened.folderId
+            return item.id == openedItemId || opened.folderId == nil || entry.folderId == opened.folderId
         }.compactMap(\.item?.id)
         guard !marking.isEmpty else { return }
         Task {
             try? await mail.connection.setMailFlags(marking, isSeen: true)
             await mail.load()
         }
-        if opened.itemId == items.first?.id, items.first?.draft == true {
-            composing = ComposeStart(kind: .draft, itemId: opened.itemId)
+        if openedItemId == items.first?.id, items.first?.draft == true {
+            composing = ComposeStart(kind: .draft, itemId: openedItemId)
         }
     }
 
@@ -149,7 +158,7 @@ struct MailThreadScreen: View {
         let entries = thread?.entries ?? []
         let inFolder = entries.filter { opened.folderId != nil && $0.folderId == opened.folderId }.compactMap(\.item)
         if !inFolder.isEmpty { return inFolder }
-        return entries.compactMap(\.item).filter { $0.id == opened.itemId }
+        return entries.compactMap(\.item).filter { $0.id == openedItemId }
     }
 
     private var newest: MailItem? { thread?.entries.compactMap(\.item).first }

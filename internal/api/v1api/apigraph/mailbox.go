@@ -2,6 +2,7 @@ package apigraph
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -632,8 +633,15 @@ func (self *graph) ListMailboxThreads(ctx context.Context, arguments ListMailbox
 
 type GetMailboxThreadArguments struct {
 	// Any message of the conversation. The conversation is found from it, so
-	// that a link to a message keeps working.
-	ItemID string `json:"itemId"`
+	// that a link to a message keeps working. May be empty when ThreadID is
+	// given.
+	ItemID string `json:"itemId" graphapi:"nullable"`
+
+	// The conversation's id, which a message keeps when it is moved to
+	// another folder although its item id does not. Read when the item id is
+	// empty or is gone, so that a link to a message that has since been moved
+	// still opens it.
+	ThreadID string `json:"threadId" graphapi:"nullable"`
 }
 
 // MailboxThreadView is a conversation as it is read: every message of it in
@@ -706,23 +714,45 @@ type MailboxThreadItem struct {
 // the conversation is being read from the Inbox, and a conversation missing
 // your own replies reads as though you never answered.
 func (self *graph) GetMailboxThread(ctx context.Context, arguments GetMailboxThreadArguments) (*MailboxThreadView, error) {
-	items, mailbox, err := self.requireItems(ctx, models.PermissionMailRead, []string{arguments.ItemID})
-	if err != nil {
-		return nil, err
+	if arguments.ItemID == "" && arguments.ThreadID == "" {
+		return nil, api.ErrInvalidArguments
 	}
 	tx := self.transaction(ctx)
-	mails, err := tx.GetMails([]string{items[0].MailID}, nil)
-	if err != nil {
-		return nil, err
+	var items []*models.MailboxItem
+	var mailbox *models.Mailbox
+	threadId := arguments.ThreadID
+	if arguments.ItemID != "" {
+		var err error
+		items, mailbox, err = self.requireItems(ctx, models.PermissionMailRead, []string{arguments.ItemID})
+		// A message moved since it was named is found by its thread instead.
+		isFoundByThread := errors.Is(err, api.ErrNotFound) && arguments.ThreadID != ""
+		if err != nil && !isFoundByThread {
+			return nil, err
+		}
+		if err == nil {
+			mails, err := tx.GetMails([]string{items[0].MailID}, nil)
+			if err != nil {
+				return nil, err
+			}
+			if len(mails) == 0 || mails[0] == nil {
+				return nil, api.ErrNotFound
+			}
+			threadId = mails[0].ThreadID
+			if threadId == "" {
+				// A message stored before conversations existed, or by a path that
+				// did not work one out. It is a conversation of one.
+				threadId = mails[0].ID
+			}
+		}
 	}
-	if len(mails) == 0 || mails[0] == nil {
-		return nil, api.ErrNotFound
-	}
-	threadId := mails[0].ThreadID
-	if threadId == "" {
-		// A message stored before conversations existed, or by a path that
-		// did not work one out. It is a conversation of one.
-		threadId = mails[0].ID
+	if mailbox == nil {
+		// The message's item is gone, as it is when the message was moved to
+		// another folder, so the conversation is found by its id among this
+		// person's own mailboxes only.
+		var err error
+		if mailbox, items, err = self.findThread(ctx, threadId); err != nil {
+			return nil, err
+		}
 	}
 
 	// By when each message was written, not by when its item was filed:
@@ -778,6 +808,45 @@ func (self *graph) GetMailboxThread(ctx context.Context, arguments GetMailboxThr
 		view.HeldReply = held[0]
 	}
 	return view, nil
+}
+
+// findThread is the person's mailbox that holds the conversation with this
+// id, and its messages that are not flagged deleted, newest first. The
+// conversation's id is the same before and after a message is moved, which an
+// item's id is not.
+func (self *graph) findThread(ctx context.Context, threadId string) (*models.Mailbox, []*models.MailboxItem, error) {
+	if err := self.requireService(models.ServiceMailboxes); err != nil {
+		return nil, nil, err
+	}
+	principal, err := self.requirePermission(ctx, models.PermissionMailRead)
+	if err != nil {
+		return nil, nil, err
+	}
+	if principal.User == nil {
+		return nil, nil, api.ErrNotFound
+	}
+	tx := self.transaction(ctx)
+	mailboxes, err := tx.ListMailboxes(principal.User.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	isDeleted := false
+	for _, mailbox := range mailboxes {
+		found, err := tx.ListItems("", &db.ItemOptions{
+			MailboxID:  mailbox.ID,
+			ThreadID:   threadId,
+			ByReceived: true,
+			Limit:      threadLimit,
+			Deleted:    &isDeleted,
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(found) > 0 {
+			return mailbox, found, nil
+		}
+	}
+	return nil, nil, api.ErrNotFound
 }
 
 // threadSummary is the agent's summary of a conversation, for a mailbox the

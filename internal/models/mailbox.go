@@ -1,6 +1,9 @@
 package models
 
 import (
+	"encoding/json"
+	"regexp/syntax"
+	"strings"
 	"time"
 )
 
@@ -408,6 +411,107 @@ func (self *MailboxRule) Validate() error {
 		}
 	}
 	return errors.ErrOrNil()
+}
+
+// addressHeaders are the headers whose value is made of addresses, by their
+// lowercase name.
+var addressHeaders = map[string]bool{
+	"from": true, "to": true, "cc": true, "bcc": true, "reply-to": true, "sender": true,
+	"return-path": true, "delivered-to": true, "x-original-to": true, "envelope-to": true,
+	"resent-from": true, "resent-to": true, "resent-cc": true, "resent-sender": true,
+}
+
+// holdsAddresses says the condition tests a value made of addresses.
+func holdsAddresses(condition MailboxRuleCondition) bool {
+	switch condition.Field {
+	case "from", "to":
+		return true
+	case "header":
+		return addressHeaders[strings.ToLower(strings.TrimSpace(condition.Header))]
+	}
+	return false
+}
+
+// ValidatePatterns reports a pattern of the rule that can never match:
+// one over addresses that needs a backslash, which no address contains (it
+// was probably escaped twice, and the rule would let every message through
+// without a word).
+func (self *MailboxRule) ValidatePatterns() error {
+	var errors ValidationErrors
+	for index, condition := range self.Conditions {
+		if condition.Operator == "matches" && holdsAddresses(condition) && patternRequiresBackslash(condition.Value) {
+			errors.add("conditions", "rule %q condition %d: the pattern '%s' needs a backslash, which no address contains, so it can never match; it was probably escaped twice", self.Name, index, condition.Value)
+		}
+	}
+	if len(errors) > 0 {
+		return errors
+	}
+	return nil
+}
+
+// ValidateChangedRulePatterns checks the patterns of the rules that are new
+// or changed between two versions of a mailbox's rules. A rule kept as it
+// was is not checked, so a mailbox holding an older rule that can never match
+// can still be saved for anything else.
+func ValidateChangedRulePatterns(before, after []MailboxRule) error {
+	kept := map[string]bool{}
+	for _, rule := range before {
+		if encoded, err := json.Marshal(rule); err == nil {
+			kept[string(encoded)] = true
+		}
+	}
+	for _, rule := range after {
+		if encoded, err := json.Marshal(rule); err == nil && kept[string(encoded)] {
+			continue
+		}
+		if err := rule.ValidatePatterns(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// patternRequiresBackslash says every string the pattern matches contains a
+// backslash. Found from the parsed pattern, not from its text, so that `\.`,
+// `[.]` and `\s` are not mistaken for one. A pattern that does not compile is
+// left to whatever reads it.
+func patternRequiresBackslash(pattern string) bool {
+	parsed, err := syntax.Parse("(?i)"+pattern, syntax.Perl)
+	if err != nil {
+		return false
+	}
+	return requiresBackslash(parsed)
+}
+
+func requiresBackslash(node *syntax.Regexp) bool {
+	switch node.Op {
+	case syntax.OpLiteral:
+		for _, character := range node.Rune {
+			if character == '\\' {
+				return true
+			}
+		}
+	case syntax.OpCharClass:
+		return len(node.Rune) == 2 && node.Rune[0] == '\\' && node.Rune[1] == '\\'
+	case syntax.OpCapture, syntax.OpPlus:
+		return requiresBackslash(node.Sub[0])
+	case syntax.OpRepeat:
+		return node.Min > 0 && requiresBackslash(node.Sub[0])
+	case syntax.OpConcat:
+		for _, child := range node.Sub {
+			if requiresBackslash(child) {
+				return true
+			}
+		}
+	case syntax.OpAlternate:
+		for _, child := range node.Sub {
+			if !requiresBackslash(child) {
+				return false
+			}
+		}
+		return len(node.Sub) > 0
+	}
+	return false
 }
 
 // MailboxRuleCondition is one test: a field, how to compare, and against what.
