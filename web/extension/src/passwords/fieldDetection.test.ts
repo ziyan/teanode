@@ -58,6 +58,15 @@ describe('classifyField', () => {
     expect(classifyField(field('#b'), false)).toBeNull()
   })
 
+  it('takes a user name field with autocomplete off beside a password field, and nothing else with it off', () => {
+    page(`<form><input id="a" type="text" name="loginId" autocomplete="off"><input type="password"></form>
+      <input id="b" type="text" name="note" autocomplete="off">`)
+    expect(classifyField(field('#a'), true)).toBe('userName')
+    expect(classifyField(field('#a'), false)).toBeNull()
+    expect(classifyField(field('#b'), true)).toBeNull()
+    expect(findLoginScope(field('#a')).userNameField?.id).toBe('a')
+  })
+
   it('leaves out search boxes, card fields, disabled and read-only fields', () => {
     page(`<input id="a" type="text" name="search_user">
       <input id="b" type="text" autocomplete="cc-number">

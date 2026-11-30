@@ -36,13 +36,18 @@ export function classifyField(input: HTMLInputElement, hasPasswordFieldNear = fa
   if (!TEXT_LIKE_TYPES.has(type)) return null
   if (tokens.includes('one-time-code')) return 'oneTimeCode'
   if (tokens.includes('username') || tokens.includes('email')) return 'userName'
-  if (tokens.includes('off') || tokens.some((token) => token.startsWith('cc-'))) return null
+  if (tokens.some((token) => token.startsWith('cc-'))) return null
   const name = nameText(input)
   if (IGNORED_NAME_PATTERN.test(name)) return null
-  if (ONE_TIME_CODE_PATTERN.test(name) && (input.maxLength === -1 || input.maxLength <= 10)) return 'oneTimeCode'
+  // A field named for a user name beside a password field is one, whatever
+  // its autocomplete says: sign-in pages turn autocomplete off on the user
+  // name to keep the browser's list of past entries away, and browsers fill
+  // it all the same. Anything else with autocomplete off is left alone.
   if (hasPasswordFieldNear && (type === '' || type === 'text' || type === 'email') && USER_NAME_PATTERN.test(name)) {
     return 'userName'
   }
+  if (tokens.includes('off')) return null
+  if (ONE_TIME_CODE_PATTERN.test(name) && (input.maxLength === -1 || input.maxLength <= 10)) return 'oneTimeCode'
   return null
 }
 
