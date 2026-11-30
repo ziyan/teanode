@@ -724,7 +724,9 @@ func (self *graph) GetMailboxThread(ctx context.Context, arguments GetMailboxThr
 	if arguments.ItemID != "" {
 		var err error
 		items, mailbox, err = self.requireItems(ctx, models.PermissionMailRead, []string{arguments.ItemID})
-		if err != nil && !(errors.Is(err, api.ErrNotFound) && arguments.ThreadID != "") {
+		// A message moved since it was named is found by its thread instead.
+		isFoundByThread := errors.Is(err, api.ErrNotFound) && arguments.ThreadID != ""
+		if err != nil && !isFoundByThread {
 			return nil, err
 		}
 		if err == nil {
