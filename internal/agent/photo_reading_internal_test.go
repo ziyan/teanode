@@ -312,7 +312,7 @@ func TestAStatementPhotoImportsIntoTheAccountImportedBefore(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	if _, err := fixture.worker.ImportTransactionRows(test.Context(), fixture.agent, fixture.owner, check); err != nil {
+	if _, err := fixture.worker.ImportTransactionRows(test.Context(), fixture.agent, fixture.owner, check, ""); err != nil {
 		test.Fatalf("ImportTransactionRows: %s", err)
 	}
 	if err := fixture.worker.runReadStatementPhoto(test.Context(), fixture.jobRun(models.AgentJobStatementPhoto, document.ID)); err != nil {

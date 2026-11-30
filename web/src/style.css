@@ -26671,8 +26671,9 @@ a.feed-agenda-body:hover .feed-agenda-title {
 }
 
 /* Fixed columns, the outcome a wrapping one (td.wrap, so a phone does not
-   size the table to the sentence on one line): the file takes a third, the
-   actions what their buttons need, and the outcome the rest; below 480px
+   size the table to the sentence on one line): the file takes what its name
+   and its line under it need, the actions what their buttons need, and the
+   outcome the rest; below 480px
    the table scrolls sideways a little rather than squeezing the outcome to
    a word a line. */
 .finance-imports-table .table-surface table {
@@ -26682,7 +26683,7 @@ a.feed-agenda-body:hover .feed-agenda-title {
 }
 .finance-imports-table .table-surface th:nth-child(1),
 .finance-imports-table .table-surface td:nth-child(1) {
-  width: 34%;
+  width: 300px;
 }
 
 .finance-import-file {
@@ -26740,21 +26741,31 @@ a.feed-agenda-body:hover .feed-agenda-title {
   object-fit: cover;
 }
 
+/* One line a row: the status of an import that did not simply finish, then
+   its reason, which gives up its end to an ellipsis; the whole reason is in
+   its title. Wrapped, most rows took two lines at any width. */
 .finance-import-outcome {
-  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
-/* The status of an import that did not simply finish, then its reason on
-   the same line. */
 .finance-import-outcome .tag {
-  margin-right: 8px;
-  vertical-align: 1px;
+  flex: none;
+}
+
+.finance-import-reason {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .finance-import-actions {
-  display: grid;
+  display: flex;
   gap: 4px;
-  justify-content: end;
+  justify-content: flex-end;
 }
 
 .finance-import-action {

@@ -849,11 +849,13 @@ func TestMirroredMigrationMarksStoredCopies(t *testing.T) {
 		t.Fatalf("the data set does not say what it was meant to: %v", detected)
 	}
 
-	var migration, laterMigration, shoppingMigration, shoppingTripMigration migrations.Migration
+	var migration, laterMigration, shoppingMigration, shoppingTripMigration, recordJobMigration migrations.Migration
 	for _, candidate := range migrations.Migrations() {
 		switch candidate.ID {
 		case "0280_shopping_item_bought_by_trip":
 			shoppingTripMigration = candidate
+		case "0287_finance_record_agent_job":
+			recordJobMigration = candidate
 		case "0144_agent_finance_transaction_duplicate":
 			migration = candidate
 		case "0154_finance_receipts":
@@ -862,8 +864,8 @@ func TestMirroredMigrationMarksStoredCopies(t *testing.T) {
 			shoppingMigration = candidate
 		}
 	}
-	if migration.SQL == "" || migration.ReverseSQL == "" || laterMigration.SQL == "" || shoppingMigration.ReverseSQL == "" || shoppingTripMigration.ReverseSQL == "" {
-		t.Fatal("the migrations 0144_agent_finance_transaction_duplicate, 0154_finance_receipts, 0260_shopping and 0280_shopping_item_bought_by_trip are missing")
+	if migration.SQL == "" || migration.ReverseSQL == "" || laterMigration.SQL == "" || shoppingMigration.ReverseSQL == "" || shoppingTripMigration.ReverseSQL == "" || recordJobMigration.ReverseSQL == "" {
+		t.Fatal("the migrations 0144_agent_finance_transaction_duplicate, 0154_finance_receipts, 0260_shopping, 0280_shopping_item_bought_by_trip and 0287_finance_record_agent_job are missing")
 	}
 	// A later migration adds columns to the same table after these, so it
 	// is taken off first and put back after, newest first as a downgrade
@@ -872,6 +874,9 @@ func TestMirroredMigrationMarksStoredCopies(t *testing.T) {
 	// receipts, so they are taken off before them and put back after; a
 	// shopping item points at the trip that bought it, so that comes off
 	// first of all.
+	// The import job of a record is a column of the transactions and the
+	// receipts added after all of these, so it comes off first and back last.
+	dbtest.Exec(t, database, recordJobMigration.ReverseSQL)
 	dbtest.Exec(t, database, shoppingTripMigration.ReverseSQL)
 	dbtest.Exec(t, database, shoppingMigration.ReverseSQL)
 	dbtest.Exec(t, database, laterMigration.ReverseSQL)
@@ -885,6 +890,7 @@ func TestMirroredMigrationMarksStoredCopies(t *testing.T) {
 	dbtest.Exec(t, database, laterMigration.SQL)
 	dbtest.Exec(t, database, shoppingMigration.SQL)
 	dbtest.Exec(t, database, shoppingTripMigration.SQL)
+	dbtest.Exec(t, database, recordJobMigration.SQL)
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		migrated := duplicateOfByProviderId(t, tx, fixture.agentId)
 		if fmt.Sprint(migrated) != fmt.Sprint(detected) {

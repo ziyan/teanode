@@ -235,7 +235,7 @@ func (self *graph) ImportStatement(ctx context.Context, arguments ImportStatemen
 			return nil, fmt.Errorf("%w: the message has no OFX file attached (.ofx, .qfx or .qbo)", api.ErrInvalidArguments)
 		}
 	}
-	result, err := worker.ImportStatementFiles(ctx, found, principal.User, files, origin, "")
+	result, err := worker.ImportStatementFiles(ctx, found, principal.User, files, origin, "", "")
 	if err != nil {
 		return nil, err
 	}
@@ -483,7 +483,7 @@ func (self *graph) ImportTransactions(ctx context.Context, arguments ImportTrans
 	if err != nil {
 		return nil, err
 	}
-	result, err := worker.ImportTransactionRows(ctx, found, principal.User, check)
+	result, err := worker.ImportTransactionRows(ctx, found, principal.User, check, "")
 	if err != nil {
 		return nil, transactionRowsError(err)
 	}

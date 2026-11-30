@@ -19,32 +19,25 @@ extension FinanceImport {
         (outcomeText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Whether the job finished but the run says it imported nothing: the
-    /// server starts such a sentence with "Imported nothing" or "Not read".
-    var isNothingImported: Bool {
-        guard agentJobStatus == "done" else { return false }
-        return outcomeSentence.hasPrefix("Imported nothing") || outcomeSentence.hasPrefix("Not read")
-    }
-
     var phase: FinanceImportPhase {
         switch agentJobStatus {
         case "running": .reading
-        case "done": isNothingImported ? .nothingImported : .imported
+        // The server says whether it made anything, the same way for every
+        // shape of outcome.
+        case "done": (isNothingImported ?? false) ? .nothingImported : .imported
         case "dead": .failed
         case "cancelled": .cancelled
         default: .waiting
         }
     }
 
-    /// The outcome without the words the status beside it already says:
-    /// "Imported nothing: it shows no account number" reads "It shows no
-    /// account number" under a status of Imported nothing.
+    /// The outcome without the file's name or the words the status beside it
+    /// already says, as the server gives it: "Imported nothing: it shows no
+    /// account number" reads "It shows no account number" under a status of
+    /// Imported nothing.
     var reasonSentence: String {
-        for prefix in ["Imported nothing: ", "Not read: "] where outcomeSentence.hasPrefix(prefix) {
-            let reason = String(outcomeSentence.dropFirst(prefix.count))
-            return reason.prefix(1).uppercased() + reason.dropFirst()
-        }
-        return outcomeSentence
+        let reason = (outcomeReason ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return reason.isEmpty ? outcomeSentence : reason
     }
 
     var hasAttachment: Bool { !(agentAttachmentId ?? "").isEmpty }
@@ -79,8 +72,11 @@ extension FinanceImport {
         case .waiting: String(localized: "Waiting to be read")
         case .reading: String(localized: "Reading…")
         case .cancelled: String(localized: "Cancelled")
-        case .imported, .nothingImported, .failed:
-            if !outcomeSentence.isEmpty { outcomeSentence } else if phase == .failed { String(localized: "Failed") } else { String(localized: "Done") }
+        case .nothingImported:
+            // Every import that made nothing says so the same way, then why.
+            if reasonSentence.isEmpty { String(localized: "Imported nothing") } else { String(localized: "Imported nothing") + ": " + reasonSentence }
+        case .imported, .failed:
+            if !reasonSentence.isEmpty { reasonSentence } else if phase == .failed { String(localized: "Failed") } else { String(localized: "Done") }
         }
     }
 
@@ -165,10 +161,20 @@ struct FinanceImportsView: View {
             ForEach(days) { day in
                 Section {
                     ForEach(day.imports) { financeImport in
-                        NavigationLink {
-                            FinanceImportDetailView(financeImport: financeImport) { Task { await refreshFirstPage() } }
-                        } label: {
-                            FinanceImportRow(financeImport: financeImport)
+                        // A row that made records opens them, and has its own
+                        // details one step further; any other opens its details.
+                        if financeImport.hasCreatedRecords {
+                            NavigationLink {
+                                FinanceImportCreatedView(financeImport: financeImport) { Task { await refreshFirstPage() } }
+                            } label: {
+                                FinanceImportRow(financeImport: financeImport)
+                            }
+                        } else {
+                            NavigationLink {
+                                FinanceImportDetailView(financeImport: financeImport) { Task { await refreshFirstPage() } }
+                            } label: {
+                                FinanceImportRow(financeImport: financeImport)
+                            }
                         }
                     }
                 } header: {
@@ -366,6 +372,112 @@ struct FinanceImportLeading: View {
             picture = await app.picture(financeImport.attachmentPath)
             isMissing = picture == nil
         }
+    }
+}
+
+// MARK: What an import made
+
+/// FinanceImportCreatedView is what an import made, opened from its row: a
+/// single receipt is the receipt itself, as the receipts list opens one;
+/// otherwise the receipts it made, the taxes of the year of its tax form,
+/// and the transactions of the account it imported into, with its details
+/// last.
+struct FinanceImportCreatedView: View {
+    let financeImport: FinanceImport
+    /// Called after the file is queued to be read again, from its details.
+    let onReadAgain: () -> Void
+    @Environment(FinanceModel.self) private var finance
+    @State private var receipts: [FinanceReceipt] = []
+    @State private var loadProblemText: String?
+
+    private var receiptIds: [String] { financeImport.financeReceiptIds ?? [] }
+    private var firstAccountId: String? { (financeImport.financeAccountIds ?? []).first }
+    private var hasTaxForms: Bool { !(financeImport.financeTaxFormIds ?? []).isEmpty }
+
+    /// Whether the receipt is all it made, so that it opens at once.
+    private var isOnlyOneReceipt: Bool {
+        receiptIds.count == 1 && !hasTaxForms && firstAccountId == nil
+    }
+
+    var body: some View {
+        content
+            .task { await load() }
+    }
+
+    @ViewBuilder private var content: some View {
+        if isOnlyOneReceipt {
+            if let receipt = receipts.first {
+                ReceiptDetailView(receipt: receipt) { Task { await load() } }
+            } else if let loadProblemText {
+                LoadFailedView(problemText: loadProblemText) { await load() }
+            } else {
+                ProgressView()
+            }
+        } else {
+            List {
+                if !receipts.isEmpty {
+                    Section("Receipts") {
+                        ForEach(receipts) { receipt in
+                            NavigationLink {
+                                ReceiptDetailView(receipt: receipt) { Task { await load() } }
+                            } label: {
+                                ReceiptRow(receipt: receipt)
+                            }
+                        }
+                    }
+                }
+                if hasTaxForms {
+                    Section {
+                        NavigationLink {
+                            TaxesView(taxYear: financeImport.taxYear)
+                        } label: {
+                            Label("Taxes", systemImage: "doc.text")
+                                .labelStyle(.pageRow)
+                        }
+                    }
+                }
+                if let firstAccountId {
+                    Section {
+                        NavigationLink(value: TransactionLink(filter: transactionFilter(accountId: firstAccountId))) {
+                            Label("Transactions", systemImage: "list.bullet")
+                                .labelStyle(.pageRow)
+                        }
+                    }
+                }
+                Section {
+                    NavigationLink {
+                        FinanceImportDetailView(financeImport: financeImport, onReadAgain: onReadAgain)
+                    } label: {
+                        Label("Details", systemImage: "info.circle")
+                            .labelStyle(.pageRow)
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle(financeImport.kindText)
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func transactionFilter(accountId: String) -> FinanceTransactionFilter {
+        var filter = FinanceTransactionFilter()
+        filter.financeAccountId = accountId
+        return filter
+    }
+
+    /// Reads the receipts it made, each by its id, in the order it made them.
+    private func load() async {
+        var found: [FinanceReceipt] = []
+        for receiptId in receiptIds {
+            do {
+                if let receipt = try await finance.connection.financeReceipt(id: receiptId) { found.append(receipt) }
+            } catch {
+                loadProblemText = error.loadProblemText
+                return
+            }
+        }
+        receipts = found
+        loadProblemText = nil
     }
 }
 

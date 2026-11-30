@@ -951,7 +951,7 @@ const (
 
 	DocumentFinanceImports = `query ($limit: Int, $offset: Int) {
   FinanceImports(limit: $limit, offset: $offset) {
-    financeImports { agentJobId financeImportKind financeImportSource agentJobStatus fileName agentAttachmentId attachmentContentType mailboxItemId queuedAt finishedAt outcomeText runConversationId }
+    financeImports { agentJobId financeImportKind financeImportSource agentJobStatus fileName agentAttachmentId attachmentContentType mailboxItemId queuedAt finishedAt outcomeText runConversationId importedRecordCount financeReceiptIds financeTaxFormIds financeAccountIds taxYear isNothingImported outcomeReason }
     hasMore totalCount
   }
 }`
@@ -1238,6 +1238,13 @@ type FinanceImport struct {
 	FinishedAt            *time.Time `json:"finishedAt"`
 	OutcomeText           string     `json:"outcomeText"`
 	RunConversationID     string     `json:"runConversationId"`
+	ImportedRecordCount   int        `json:"importedRecordCount"`
+	FinanceReceiptIDs     []string   `json:"financeReceiptIds"`
+	FinanceTaxFormIDs     []string   `json:"financeTaxFormIds"`
+	FinanceAccountIDs     []string   `json:"financeAccountIds"`
+	TaxYear               int        `json:"taxYear"`
+	IsNothingImported     bool       `json:"isNothingImported"`
+	OutcomeReason         string     `json:"outcomeReason"`
 }
 
 // FinanceImportPage is one page of imports.

@@ -21,24 +21,21 @@ import {
   READ_STATEMENT,
   READ_TAX_DOCUMENT,
 } from './financeApi'
+import { transactionsPath } from './financeFilters'
 
 // FinanceImportPhase is how an import stands, as the iPhone and Android apps
 // say it: a job that finished but imported nothing is a problem to look
 // into, even though the job itself did not fail.
 export type FinanceImportPhase = 'waiting' | 'reading' | 'imported' | 'nothingImported' | 'failed' | 'cancelled'
 
-// The server starts the sentence of a run that recorded nothing with one of
-// these; the status beside it says that much, so the reason is shown without.
-const NOTHING_IMPORTED_PREFIXES = ['Imported nothing', 'Not read']
-
 export function financeImportPhase(financeImport: FinanceImport): FinanceImportPhase {
   switch (financeImport.agentJobStatus) {
     case 'running':
       return 'reading'
-    case 'done': {
-      const outcome = financeImport.outcomeText.trim()
-      return NOTHING_IMPORTED_PREFIXES.some((prefix) => outcome.startsWith(prefix)) ? 'nothingImported' : 'imported'
-    }
+    case 'done':
+      // The server says whether it made anything, for every shape of
+      // outcome the same way.
+      return financeImport.isNothingImported ? 'nothingImported' : 'imported'
     case 'dead':
       return 'failed'
     case 'cancelled':
@@ -48,18 +45,26 @@ export function financeImportPhase(financeImport: FinanceImport): FinanceImportP
   }
 }
 
-// The reason a run gives, without the words its status already says:
-// "Imported nothing: it shows no account number" reads "It shows no account
-// number" beside a status of Imported nothing.
+// The reason the server gives, without the file's name or the words its
+// status already says: "Imported nothing: it shows no account number" is
+// "It shows no account number" beside a status of Imported nothing.
 export function financeImportReason(financeImport: FinanceImport): string {
-  const outcome = financeImport.outcomeText.trim()
-  for (const prefix of NOTHING_IMPORTED_PREFIXES) {
-    if (outcome.startsWith(`${prefix}: `)) {
-      const reason = outcome.slice(prefix.length + 2)
-      return reason.charAt(0).toUpperCase() + reason.slice(1)
-    }
+  return financeImport.outcomeReason?.trim() || financeImport.outcomeText.trim()
+}
+
+// Where a row opens what its job created: the receipt (the receipts list
+// opens its dialog, with the others of the job listed beside it), else the
+// year of its tax form, else the transactions of the account it imported
+// into. Empty when it created none of those, and the row is not openable.
+export function financeImportDestination(financeImport: FinanceImport): string {
+  const [receiptId] = financeImport.financeReceiptIds ?? []
+  if (receiptId) return `/finance/receipts?receipt=${encodeURIComponent(receiptId)}`
+  if ((financeImport.financeTaxFormIds ?? []).length > 0) {
+    return financeImport.taxYear > 0 ? `/finance/taxes?year=${financeImport.taxYear}` : '/finance/taxes'
   }
-  return outcome
+  const [financeAccountId] = financeImport.financeAccountIds ?? []
+  if (financeAccountId) return transactionsPath({ financeAccountId })
+  return ''
 }
 
 const PHASE_WORDS: Record<FinanceImportPhase, Key> = {
@@ -318,12 +323,23 @@ export function FinanceImportsSection() {
         // A file read into Finance says what came of it and needs no status
         // beside it; any other says its status first.
         if (phase === 'imported') {
-          return <div className="finance-import-outcome">{reason || t(PHASE_WORDS.imported)}</div>
+          const words = reason || t(PHASE_WORDS.imported)
+          return (
+            <div className="finance-import-outcome">
+              <span className="finance-import-reason" title={words}>
+                {words}
+              </span>
+            </div>
+          )
         }
         return (
           <div className="finance-import-outcome">
             <Tag value={t(PHASE_WORDS[phase])} tone={PHASE_TONES[phase]} />
-            {reason ? <span className="finance-import-reason">{reason}</span> : null}
+            {reason ? (
+              <span className="finance-import-reason" title={reason}>
+                {reason}
+              </span>
+            ) : null}
           </div>
         )
       },
@@ -333,19 +349,19 @@ export function FinanceImportsSection() {
     columns.push({
       key: 'actions',
       header: '',
-      // Each place is a 28px button with 4px between them; the cell's
-      // padding is added to that.
+      // Room for the most buttons a row of this page has, 28px each with 4px
+      // between them; the cell's padding is added to that.
       width: `${shownActions.length * 28 + (shownActions.length - 1) * 4}px`,
       render: (financeImport) => {
         const actions = actionsOf(financeImport)
+        // A row's own buttons, together at the end of the cell and evenly
+        // spaced, in the same order on every row. Empty places kept for a
+        // button another row has left gaps that read as uneven spacing.
         return (
-          <div
-            className="finance-import-actions"
-            style={{ gridTemplateColumns: `repeat(${shownActions.length}, 28px)` }}
-          >
-            {shownActions.map((action) => (
+          <div className="finance-import-actions">
+            {IMPORT_ACTIONS.filter((action) => actions.has(action)).map((action) => (
               <span key={action} className="finance-import-action">
-                {actions.has(action) ? actionButton(financeImport, action) : null}
+                {actionButton(financeImport, action)}
               </span>
             ))}
           </div>
@@ -365,6 +381,9 @@ export function FinanceImportsSection() {
           rowKey={(financeImport) => financeImport.agentJobId}
           loading={!shownPage}
           remote={{ total: totalCount, onRange }}
+          onRowOpen={(financeImport) => navigate(financeImportDestination(financeImport))}
+          canRowOpen={(financeImport) => financeImportDestination(financeImport) !== ''}
+          rowOpenLabel={(financeImport) => t('finance.importOpenRecordsOf', { name: importName(financeImport) })}
           emptyMessage={t('finance.importsEmpty')}
           countLabel={countWords}
         />

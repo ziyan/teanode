@@ -314,6 +314,7 @@ type Transaction interface {
 	WatchedItemOperation
 	AlertOperation
 	FinanceOperation
+	FinanceImportOperation
 	FinanceReceiptOperation
 	FinanceTaxOperation
 	TaxYearOperation

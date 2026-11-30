@@ -97,13 +97,26 @@ func runFinanceImports(ctx context.Context, command *cli.Command) error {
 	for _, financeImport := range page.FinanceImports {
 		queuedAt := financeImport.QueuedAt
 		rows = append(rows, []string{formatTime(&queuedAt), financeImport.FinanceImportKind, financeImport.FinanceImportSource,
-			financeImport.FileName, financeImport.AgentJobStatus, financeImport.OutcomeText})
+			financeImport.FileName, financeImport.AgentJobStatus, financeImportResult(financeImport), financeImport.OutcomeText})
 	}
-	if err := printTable([]string{"queued", "read as", "from", "file", "status", "outcome"}, rows); err != nil {
+	if err := printTable([]string{"queued", "read as", "from", "file", "status", "imported", "outcome"}, rows); err != nil {
 		return err
 	}
 	if page.HasMore {
 		fmt.Fprintf(os.Stderr, "%d of %d shown; --offset %d for the next page\n", len(page.FinanceImports), page.TotalCount, int(command.Int("offset"))+len(page.FinanceImports))
 	}
 	return nil
+}
+
+// financeImportResult says whether an import made anything: how many
+// records, "nothing" when it finished and made none, empty while it is not
+// finished or from before records remembered their import.
+func financeImportResult(financeImport *client.FinanceImport) string {
+	switch {
+	case financeImport.IsNothingImported:
+		return "nothing"
+	case financeImport.ImportedRecordCount > 0:
+		return fmt.Sprintf("%d", financeImport.ImportedRecordCount)
+	}
+	return ""
 }

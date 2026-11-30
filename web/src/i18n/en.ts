@@ -4452,6 +4452,7 @@ export const en = {
   'finance.importPhase.cancelled': 'Cancelled',
   'finance.importOpenRun': 'Open the run',
   'finance.importOpenRunOf': 'Open the run that read {name}',
+  'finance.importOpenRecordsOf': 'Open what {name} made',
   'finance.importOpenFile': 'Open file',
   'finance.importOpenFileOf': 'Open the file {name}',
   'finance.importOpenMessage': 'Open message',

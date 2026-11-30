@@ -84,8 +84,28 @@ public struct FinanceImport: Codable, Hashable, Sendable, Identifiable {
     public let attachmentContentType: String?
     /// The message a mailed file came in; empty for an upload.
     public let mailboxItemId: String?
+    /// How many receipts, tax forms and transactions the job created; zero
+    /// for an import from before records remembered theirs.
+    public let importedRecordCount: Int?
+    /// The ids of the receipts and tax forms it created, to open them, the
+    /// finance accounts its transactions are on, and the year of its first
+    /// tax form (zero when it made none).
+    public let financeReceiptIds: [String]?
+    public let financeTaxFormIds: [String]?
+    public let financeAccountIds: [String]?
+    public let taxYear: Int?
+    /// Whether the job finished and made nothing, and the outcome without
+    /// the file's name (why it made nothing, or what came of it).
+    public let isNothingImported: Bool?
+    public let outcomeReason: String?
 
     public var id: String { agentJobId }
+
+    /// Whether it created something the app can open: a receipt, a tax form
+    /// or transactions on a known account.
+    public var hasCreatedRecords: Bool {
+        !(financeReceiptIds ?? []).isEmpty || !(financeTaxFormIds ?? []).isEmpty || !(financeAccountIds ?? []).isEmpty
+    }
 
     /// Whether the file is a picture, so that it can be shown as one.
     public var isPicture: Bool { (attachmentContentType ?? "").hasPrefix("image/") }
@@ -113,7 +133,7 @@ extension Documents {
     public static let financeImports = """
         query ($limit: Int, $offset: Int) {
           FinanceImports(limit: $limit, offset: $offset) {
-            financeImports { agentJobId financeImportKind financeImportSource agentJobStatus fileName queuedAt finishedAt outcomeText runConversationId agentAttachmentId attachmentContentType mailboxItemId }
+            financeImports { agentJobId financeImportKind financeImportSource agentJobStatus fileName queuedAt finishedAt outcomeText runConversationId agentAttachmentId attachmentContentType mailboxItemId importedRecordCount financeReceiptIds financeTaxFormIds financeAccountIds taxYear isNothingImported outcomeReason }
             hasMore totalCount
           }
         }

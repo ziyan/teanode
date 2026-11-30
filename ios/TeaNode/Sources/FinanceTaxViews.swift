@@ -13,7 +13,7 @@ import UniformTypeIdentifiers
 /// what is worth knowing; and the W-2s and paystubs read, with adding more.
 struct TaxesView: View {
     @Environment(FinanceModel.self) private var finance
-    @State private var taxYear = Calendar.current.component(.year, from: Date())
+    @State private var taxYear: Int
     @State private var summary: TaxYearSummary?
     @State private var paystubs: [FinancePaystub] = []
     @State private var taxForms: [FinanceTaxFormView] = []
@@ -27,6 +27,12 @@ struct TaxesView: View {
     @State private var isRegeneratingAddress = false
     @State private var isTypingPaystub = false
     @State private var isTypingTaxForm = false
+
+    /// The year to show first: the one given (a tax form an import made is
+    /// in its year), else this one.
+    init(taxYear: Int? = nil) {
+        _taxYear = State(initialValue: taxYear ?? Calendar.current.component(.year, from: Date()))
+    }
 
     /// This year and the four before it.
     private var taxYears: [Int] {

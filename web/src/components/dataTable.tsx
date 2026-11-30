@@ -124,6 +124,7 @@ export function DataTable<Row>({
   rowLink,
   onRowOpen,
   rowOpenLabel,
+  canRowOpen,
   loading,
   emptyMessage,
   initialFilters,
@@ -155,6 +156,9 @@ export function DataTable<Row>({
   // screen reader. The controls inside the row keep their clicks.
   onRowOpen?: (row: Row) => void
   rowOpenLabel?: (row: Row) => string
+  // Some rows have nothing to open: when given, a row it answers false for
+  // is a plain row, with no pointer, no hover and no tab stop.
+  canRowOpen?: (row: Row) => boolean
 
   loading?: boolean
   emptyMessage: string
@@ -458,7 +462,7 @@ export function DataTable<Row>({
           <tbody>
             {visible.map((row) => {
               const href = rowLink?.(row)
-              const isOpenable = !href && onRowOpen !== undefined
+              const isOpenable = !href && onRowOpen !== undefined && (canRowOpen?.(row) ?? true)
               return (
                 <tr
                   key={rowKey(row)}

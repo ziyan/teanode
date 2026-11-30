@@ -247,6 +247,9 @@ func TestReceiptJobMatchesAnUploadToItsCharge(t *testing.T) {
 	if len(receipts) != 1 || receipts[0].AgentAttachmentID != attachment.ID || receipts[0].ReceiptCheckState != models.ReceiptCheckStateUnbalanced {
 		t.Fatalf("the upload's receipt is kept, marked unbalanced: %+v", receipts)
 	}
+	if receipts[0].AgentJobID != "job-receipt" {
+		t.Fatalf("the receipt remembers the job that read it: %q", receipts[0].AgentJobID)
+	}
 	if matches := receipts[0].ReceiptMatches; len(matches) != 1 || matches[0].FinanceTransactionID != other.ID || matches[0].ReceiptMatchSource != models.ReceiptMatchSourcePerson {
 		t.Fatalf("it is matched to the charge it was uploaded to, by hand: %+v", matches)
 	}

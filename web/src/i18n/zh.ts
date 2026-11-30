@@ -4237,6 +4237,7 @@ export const zh: Catalog = {
   'finance.importPhase.cancelled': '已取消',
   'finance.importOpenRun': '打开这次运行',
   'finance.importOpenRunOf': '打开读取 {name} 的那次运行',
+  'finance.importOpenRecordsOf': '打开 {name} 生成的记录',
   'finance.importOpenFile': '打开文件',
   'finance.importOpenFileOf': '打开文件 {name}',
   'finance.importOpenMessage': '打开邮件',

@@ -523,6 +523,19 @@ export type FinanceImport = {
   agentAttachmentId: string
   attachmentContentType: string
   mailboxItemId: string
+  // What the job created, as the server counts it: receipts, tax forms and
+  // transactions together, the ids to open the receipts and tax forms, the
+  // accounts the transactions are on, and the year of the first tax form.
+  // Zero and empty for an import from before records remembered theirs.
+  importedRecordCount: number
+  financeReceiptIds: string[]
+  financeTaxFormIds: string[]
+  financeAccountIds: string[]
+  taxYear: number
+  // The job finished and made nothing, and the outcome without the file's
+  // name: why it made nothing, or what came of it.
+  isNothingImported: boolean
+  outcomeReason: string
 }
 
 export type FinanceImportPage = { financeImports: FinanceImport[]; hasMore: boolean; totalCount: number }
@@ -531,7 +544,7 @@ export type FinanceImportPage = { financeImports: FinanceImport[]; hasMore: bool
 // a page, 50 when no limit is given.
 export const FINANCE_IMPORTS = `query ($limit: Int, $offset: Int) {
   FinanceImports(limit: $limit, offset: $offset) {
-    financeImports { agentJobId financeImportKind financeImportSource agentJobStatus fileName queuedAt finishedAt outcomeText runConversationId agentAttachmentId attachmentContentType mailboxItemId }
+    financeImports { agentJobId financeImportKind financeImportSource agentJobStatus fileName queuedAt finishedAt outcomeText runConversationId agentAttachmentId attachmentContentType mailboxItemId importedRecordCount financeReceiptIds financeTaxFormIds financeAccountIds taxYear isNothingImported outcomeReason }
     hasMore
     totalCount
   }

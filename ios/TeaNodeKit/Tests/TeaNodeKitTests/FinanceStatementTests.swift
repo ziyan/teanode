@@ -65,4 +65,15 @@ final class FinanceStatementTests: XCTestCase {
         XCTAssertEqual((sent?["variables"] as? [String: Any])?["offset"] as? Int, 4)
         XCTAssertTrue((sent?["query"] as? String)?.contains("agentAttachmentId attachmentContentType mailboxItemId") == true)
     }
+
+    func testAnImportSaysWhatItCreated() async throws {
+        let body = #"{"data":{"FinanceImports":{"financeImports":[{"agentJobId":"job-1","financeImportKind":"receipt","financeImportSource":"upload","agentJobStatus":"done","queuedAt":"2026-10-14T12:00:00Z","outcomeText":"Read a receipt","importedRecordCount":2,"financeReceiptIds":["receipt-1","receipt-2"],"financeTaxFormIds":[],"financeAccountIds":[],"taxYear":0,"isNothingImported":false,"outcomeReason":"Read a receipt"},{"agentJobId":"job-2","financeImportKind":"receipt","financeImportSource":"upload","agentJobStatus":"done","queuedAt":"2026-10-14T12:00:00Z","outcomeText":"Read a receipt: not a purchase, so nothing was recorded","importedRecordCount":0,"financeReceiptIds":[],"financeTaxFormIds":[],"financeAccountIds":[],"taxYear":0,"isNothingImported":true,"outcomeReason":"Not a purchase, so nothing was recorded"}],"hasMore":false,"totalCount":2}}}"#
+        let (connection, _) = try connection(answering: body)
+        let imports = try await connection.financeImports().shownImports
+        XCTAssertEqual(imports.first?.financeReceiptIds, ["receipt-1", "receipt-2"])
+        XCTAssertEqual(imports.first?.hasCreatedRecords, true)
+        XCTAssertEqual(imports.last?.isNothingImported, true)
+        XCTAssertEqual(imports.last?.hasCreatedRecords, false)
+        XCTAssertEqual(imports.last?.outcomeReason, "Not a purchase, so nothing was recorded")
+    }
 }
