@@ -1,6 +1,8 @@
 package models
 
 import (
+	"regexp/syntax"
+	"strings"
 	"time"
 )
 
@@ -393,6 +395,9 @@ func (self *MailboxRule) Validate() error {
 		default:
 			errors.add("conditions", "condition %d: %q is not an operator", index, condition.Operator)
 		}
+		if condition.Operator == "matches" && holdsAddresses(condition) && patternRequiresBackslash(condition.Value) {
+			errors.add("conditions", "condition %d: the pattern '%s' needs a backslash, which no address contains, so it can never match; it was probably escaped twice", index, condition.Value)
+		}
 	}
 	for index, action := range self.Actions {
 		switch action.Kind {
@@ -408,6 +413,68 @@ func (self *MailboxRule) Validate() error {
 		}
 	}
 	return errors.ErrOrNil()
+}
+
+// addressHeaders are the headers whose value is made of addresses, by their
+// lowercase name.
+var addressHeaders = map[string]bool{
+	"from": true, "to": true, "cc": true, "bcc": true, "reply-to": true, "sender": true,
+	"return-path": true, "delivered-to": true, "x-original-to": true, "envelope-to": true,
+	"resent-from": true, "resent-to": true, "resent-cc": true, "resent-sender": true,
+}
+
+// holdsAddresses says the condition tests a value made of addresses.
+func holdsAddresses(condition MailboxRuleCondition) bool {
+	switch condition.Field {
+	case "from", "to":
+		return true
+	case "header":
+		return addressHeaders[strings.ToLower(strings.TrimSpace(condition.Header))]
+	}
+	return false
+}
+
+// patternRequiresBackslash says every string the pattern matches contains a
+// backslash. Found from the parsed pattern, not from its text, so that `\.`,
+// `[.]` and `\s` are not mistaken for one. A pattern that does not compile is
+// left to whatever reads it.
+func patternRequiresBackslash(pattern string) bool {
+	parsed, err := syntax.Parse("(?i)"+pattern, syntax.Perl)
+	if err != nil {
+		return false
+	}
+	return requiresBackslash(parsed)
+}
+
+func requiresBackslash(node *syntax.Regexp) bool {
+	switch node.Op {
+	case syntax.OpLiteral:
+		for _, character := range node.Rune {
+			if character == '\\' {
+				return true
+			}
+		}
+	case syntax.OpCharClass:
+		return len(node.Rune) == 2 && node.Rune[0] == '\\' && node.Rune[1] == '\\'
+	case syntax.OpCapture, syntax.OpPlus:
+		return requiresBackslash(node.Sub[0])
+	case syntax.OpRepeat:
+		return node.Min > 0 && requiresBackslash(node.Sub[0])
+	case syntax.OpConcat:
+		for _, child := range node.Sub {
+			if requiresBackslash(child) {
+				return true
+			}
+		}
+	case syntax.OpAlternate:
+		for _, child := range node.Sub {
+			if !requiresBackslash(child) {
+				return false
+			}
+		}
+		return len(node.Sub) > 0
+	}
+	return false
 }
 
 // MailboxRuleCondition is one test: a field, how to compare, and against what.
