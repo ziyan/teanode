@@ -8,6 +8,16 @@ import type { Photo, PhotoLibrary } from '../../photos/api'
 import { PhotoViewer } from './viewer'
 import { stripPhotos, stripScrollLeft } from './viewerStrip'
 
+// transformOf reads the picture's translate and scale back from its style,
+// however the browser writes it: a translate with no second length (jsdom
+// writes translate(0px) for a translate of 0px, 0px) has its y at 0.
+function transformOf(transform: string) {
+  const translate = /translate\((-?[\d.]+)px(?:,\s*(-?[\d.]+)px)?\)/.exec(transform)
+  const scale = /scale\(([\d.]+)\)/.exec(transform)
+  if (!translate) return null
+  return { offsetX: Number(translate[1]), offsetY: Number(translate[2] ?? 0), scale: scale ? Number(scale[1]) : 1 }
+}
+
 vi.mock('../../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api')>()),
   graphql: vi.fn(),
@@ -862,7 +872,7 @@ describe('dragging down to close, on a touch screen', () => {
     fireEvent.pointerDown(target, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 100, clientY: 100 })
     fireEvent.pointerMove(target, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 104, clientY: 220 })
     const picture = target.querySelector('.photo-viewer-picture') as HTMLElement
-    expect(picture.style.transform).toContain('translate(4px, 120px)')
+    expect(transformOf(picture.style.transform)).toMatchObject({ offsetX: 4, offsetY: 120 })
     expect(picture.style.transform).toContain('scale(')
     expect(screen.getByRole('dialog', { name: 'Photo viewer' }).style.getPropertyValue('--photo-viewer-fade')).not.toBe(
       '1',
@@ -880,7 +890,7 @@ describe('dragging down to close, on a touch screen', () => {
     fireEvent.pointerMove(target, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 100, clientY: 125 })
     fireEvent.pointerUp(target, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 100, clientY: 125 })
     const picture = target.querySelector('.photo-viewer-picture') as HTMLElement
-    expect(picture.style.transform).toContain('translate(0px, 0px)')
+    expect(transformOf(picture.style.transform)).toMatchObject({ offsetX: 0, offsetY: 0 })
     await waitFor(() => expect(picture.style.transform).toBe(''))
     expect(onClose).not.toHaveBeenCalled()
   })
@@ -947,11 +957,8 @@ describe('zooming and panning the photo', () => {
       ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect
     return element
   }
-  const viewOf = (target: HTMLElement) => {
-    const transform = (target.querySelector('.photo-viewer-picture') as HTMLElement).style.transform
-    const match = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(transform)
-    return match ? { offsetX: Number(match[1]), offsetY: Number(match[2]), scale: Number(match[3]) } : null
-  }
+  const viewOf = (target: HTMLElement) =>
+    transformOf((target.querySelector('.photo-viewer-picture') as HTMLElement).style.transform)
   const touch = (
     target: HTMLElement,
     type: 'pointerDown' | 'pointerMove' | 'pointerUp',
@@ -972,8 +979,10 @@ describe('zooming and panning the photo', () => {
     const view = viewOf(target)!
     expect(view.scale).toBeGreaterThan(1)
     // The spot that was under the pointer is under it still.
-    expect(view.offsetX).toBeCloseTo(200 * (1 - view.scale), 5)
-    expect(view.offsetY).toBeCloseTo(-150 * (1 - view.scale), 5)
+    // The style holds the numbers rounded, so the point stays put to a
+    // hundredth of a pixel.
+    expect(view.offsetX).toBeCloseTo(200 * (1 - view.scale), 2)
+    expect(view.offsetY).toBeCloseTo(-150 * (1 - view.scale), 2)
     expect(screen.getByRole('button', { name: 'Zoom out' })).toBeTruthy()
   })
 
