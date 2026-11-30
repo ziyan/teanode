@@ -25833,14 +25833,19 @@ button.voice-bubble-transcribe {
   min-width: 0;
   margin: 0;
 }
+/* The chevron of an answered card sits in the card's top right corner, the
+   same size as the dismiss cross and a small gap left of it, so the two read
+   as one pair of buttons whatever the title above or beside them. */
 .feed-head .feed-fold {
-  flex: none;
-  margin-top: -4px;
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 1;
+  width: 32px;
+  height: 32px;
 }
-/* The chevron sits right beside the card's dismiss cross: the head then
-   keeps room only for the cross. */
-.feed-card.has-dismiss .feed-head:has(.feed-fold) {
-  padding-right: 38px;
+.feed-card.has-dismiss .feed-head .feed-fold {
+  right: calc(var(--space-2) + 32px + 2px);
 }
 .feed-card.has-dismiss .feed-kicker,
 .feed-card.has-dismiss .feed-head {
@@ -25852,6 +25857,19 @@ button.voice-bubble-transcribe {
 /* One place on every card: a 32px target whose cross is centered on the
    source line, 8px in from the top and right edges. Its place does not depend
    on anything inside the card. */
+/* A card with the chevron and the cross keeps both clear of its source line
+   and headline; one with the chevron alone, the room for one button. */
+.feed-card:has(.feed-fold) .feed-kicker,
+.feed-card:has(.feed-fold) .feed-head {
+  padding-right: 40px;
+}
+.feed-card.has-dismiss:has(.feed-fold) .feed-kicker,
+.feed-card.has-dismiss:has(.feed-fold) .feed-head {
+  padding-right: 68px;
+}
+.feed-card:has(.feed-fold) .feed-fresh-dot {
+  right: calc(var(--space-2) + 66px + var(--space-1));
+}
 .feed-dismiss {
   position: absolute;
   top: var(--space-2);
@@ -25861,7 +25879,8 @@ button.voice-bubble-transcribe {
   height: 32px;
 }
 /* Over a picture the cross needs a ground of its own. */
-.feed-dismiss.is-over-media {
+.feed-dismiss.is-over-media,
+.feed-fold.is-over-media {
   background: color-mix(in srgb, var(--surface) 80%, transparent);
 }
 /* Dismissed and Dismiss read, above the first card, at the column's end. */
