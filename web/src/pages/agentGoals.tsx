@@ -59,7 +59,22 @@ interface GoalActivity {
   activityDetail?: string
 }
 
+// How the person responded to the cards a goal posted; the same counts the
+// command line and the apps show.
+interface GoalCardEngagement {
+  postedCardCount: number
+  usefulCardCount: number
+  likedCardCount: number
+  discussedCardCount: number
+  actedOnCardCount: number
+  expectedCardCount: number
+  dismissedCardCount: number
+  readOnlyCardCount: number
+  notReadCardCount: number
+}
+
 interface GoalDetails extends Goal {
+  cardEngagement: GoalCardEngagement
   goalOriginConversationId: string
   goalOriginTitle: string
   isGoalOriginMain: boolean
@@ -78,6 +93,7 @@ const GOAL = `
     GetAgentGoal(conversationId: $conversationId) {
       ${GOAL_FIELDS}
       goalOriginConversationId goalOriginTitle isGoalOriginMain
+      cardEngagement { postedCardCount usefulCardCount likedCardCount discussedCardCount actedOnCardCount expectedCardCount dismissedCardCount readOnlyCardCount notReadCardCount }
       activity { id createdAt goalActivityKind activityHeadline activityDetail }
       backgroundWork { id workKind workStatus title }
       artifacts { id goalArtifactKind artifactReference artifactTitle }
@@ -687,6 +703,29 @@ function GoalPage({ conversationId, onBack }: { conversationId: string; onBack: 
                 </div>
               </div>
             ))}
+          </div>
+        </SettingsSection>
+      ) : null}
+      {found.cardEngagement && found.cardEngagement.postedCardCount > 0 ? (
+        <SettingsSection card title={t('goals.cardEngagement')}>
+          <div className="goal-text">
+            <span>
+              {t('goals.cardEngagementUseful', {
+                useful: String(found.cardEngagement.usefulCardCount),
+                posted: String(found.cardEngagement.postedCardCount),
+              })}
+            </span>
+            <span className="goal-meta muted">
+              {[
+                t('goals.cardEngagementLiked', { count: String(found.cardEngagement.likedCardCount) }),
+                t('goals.cardEngagementDiscussed', { count: String(found.cardEngagement.discussedCardCount) }),
+                t('goals.cardEngagementActedOn', { count: String(found.cardEngagement.actedOnCardCount) }),
+                t('goals.cardEngagementExpected', { count: String(found.cardEngagement.expectedCardCount) }),
+                t('goals.cardEngagementDismissed', { count: String(found.cardEngagement.dismissedCardCount) }),
+                t('goals.cardEngagementReadOnly', { count: String(found.cardEngagement.readOnlyCardCount) }),
+                t('goals.cardEngagementNotRead', { count: String(found.cardEngagement.notReadCardCount) }),
+              ].join(' · ')}
+            </span>
           </div>
         </SettingsSection>
       ) : null}
