@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useSt
 import { createPortal } from 'react-dom'
 
 import { ChevronDownIcon } from './icons'
+import { SearchField } from './searchField'
 
 // A dropdown the dashboard draws itself.
 //
@@ -72,7 +73,9 @@ export function Select({
   const searching = searchable ?? (options.length >= searchableFrom || Boolean(allowCustom))
   const words = query.trim().toLowerCase()
   let shown = words
-    ? options.filter((option) => option.label.toLowerCase().includes(words) || option.value.toLowerCase().includes(words))
+    ? options.filter(
+        (option) => option.label.toLowerCase().includes(words) || option.value.toLowerCase().includes(words),
+      )
     : options
   if (allowCustom && words && !options.some((option) => option.value.toLowerCase() === words)) {
     shown = [{ value: query.trim(), label: `“${query.trim()}”` }, ...shown]
@@ -260,7 +263,7 @@ export function Select({
       >
         <span className={chosen || value ? 'select-value' : 'select-value placeholder'}>
           {chosen?.label ?? value ?? ''}
-          {!chosen && !value ? placeholder ?? '' : ''}
+          {!chosen && !value ? (placeholder ?? '') : ''}
         </span>
         <ChevronDownIcon size={14} className="chevron" />
       </button>
@@ -268,15 +271,15 @@ export function Select({
         createPortal(
           <div className="select-list" id={id} ref={list} style={position}>
             {searching && (
-              <input
-                ref={search}
+              <SearchField
+                inputRef={search}
                 className="select-search"
-                type="search"
+                size="compact"
                 value={query}
                 placeholder={placeholder ?? label}
-                aria-label={label}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={onKeyDown}
+                label={label}
+                onChange={setQuery}
+                inputProps={{ onKeyDown }}
               />
             )}
             <div role="listbox" aria-label={label}>

@@ -9,6 +9,8 @@ import { PasswordsFieldList } from './passwordsFieldList'
 import { PasswordItem } from './passwordsProtocol'
 import { useRekeyFailedToast } from './passwordsRekey'
 import { PasswordItemDraft, passwordsSession } from './passwordsSession'
+import { Loading } from '../../components/common'
+import { SettingsEmpty } from '../../components/settingsList'
 
 // Earlier versions of an item the person owns: the list (when, and whether
 // they or another device or program saved it), one version shown read-only
@@ -123,9 +125,9 @@ export function PasswordsVersionsDialog({ item, onClose }: { item: PasswordItem;
       title={t('passwords.versionsTitle')}
       body={
         versions === null ? (
-          <p className="muted">{t('common.loading')}</p>
+          <Loading isInline />
         ) : versions.length === 0 ? (
-          <p className="muted">{t('passwords.versionsEmpty')}</p>
+          <SettingsEmpty isCompact>{t('passwords.versionsEmpty')}</SettingsEmpty>
         ) : (
           <dl className="passwords-fields">
             {versions.map((version) => (

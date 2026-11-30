@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ConfirmDialog } from '../../components/dialog'
+import { SearchField } from '../../components/searchField'
 import { useToast } from '../../components/toast'
 import { useTranslation } from '../../i18n/i18n'
 import { removePhotoLocation, searchPhotoPlaces, setPhotoLocation } from '../../photos/api'
@@ -133,14 +134,11 @@ export function ChangeLocationDialog({
       title={t('photos.changeLocation')}
       body={
         <>
-          <input
-            type="search"
-            autoFocus
-            autoComplete="off"
+          <SearchField
             value={searchText}
-            placeholder={t('photos.searchPlaces')}
-            aria-label={t('photos.searchPlaces')}
-            onChange={(event) => typeSearch(event.target.value)}
+            onChange={typeSearch}
+            label={t('photos.searchPlaces')}
+            inputProps={{ autoFocus: true, autoComplete: 'off' }}
           />
           {query !== '' && places !== null && places.length === 0 && (
             <p className="muted">{t('photos.noPlacesMatch')}</p>

@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { Domain, Layout, Template, graphql } from '../api'
 import { ErrorMessage, Loading, Tag } from '../components/common'
-import { Tooltip } from '../components/tooltip'
 import { ConfirmDialog, FormDialog } from '../components/dialog'
 import { TrashIcon } from '../components/icons'
 import { RelativeTime } from '../components/relativeTime'
@@ -11,6 +10,7 @@ import { SettingsEmpty, SettingsRow, SettingsSection } from '../components/setti
 import { useQuery } from '../components/useQuery'
 import { useToast } from '../components/toast'
 import { useTranslation } from '../i18n/i18n'
+import { IconButton } from '../components/iconButton'
 
 const LIST = `
   query ($domainId: String!) {
@@ -160,16 +160,14 @@ export function TemplatesTab() {
                   {t('templates.send')}
                 </Link>
                 <div className="row-actions">
-                  <Tooltip label={t('common.remove')}>
-                    <button
-                      className="icon-action danger"
-                      type="button"
-                      aria-label={`${template.name}: ${t('common.remove')}`}
-                      onClick={() => setRemovingTemplate(template)}
-                    >
-                      <TrashIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('common.remove')}
+                    accessibleLabel={`${template.name}: ${t('common.remove')}`}
+                    icon={<TrashIcon />}
+                    tone="danger"
+                    onClick={() => setRemovingTemplate(template)}
+                  />
                 </div>
               </>
             }
@@ -210,16 +208,14 @@ export function TemplatesTab() {
             }
             actions={
               <div className="row-actions">
-                <Tooltip label={t('common.remove')}>
-                  <button
-                    className="icon-action danger"
-                    type="button"
-                    aria-label={`${describeLayout(layout, t)}: ${t('common.remove')}`}
-                    onClick={() => setRemovingLayout(layout)}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  size="compact"
+                  label={t('common.remove')}
+                  accessibleLabel={`${describeLayout(layout, t)}: ${t('common.remove')}`}
+                  icon={<TrashIcon />}
+                  tone="danger"
+                  onClick={() => setRemovingLayout(layout)}
+                />
               </div>
             }
           />

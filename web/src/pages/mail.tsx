@@ -106,7 +106,9 @@ export function MailPage() {
         value: (mail) => mail.subject ?? '',
         sort: (first, second) => (first.subject ?? '').localeCompare(second.subject ?? ''),
         render: (mail) => (
-          <Link to={`/manage/mail/${mail.id}`}>{mail.subject || <span className="muted">{t('mail.noSubject')}</span>}</Link>
+          <Link to={`/manage/mail/${mail.id}`}>
+            {mail.subject || <span className="muted">{t('mail.noSubject')}</span>}
+          </Link>
         ),
       },
       {

@@ -5,6 +5,8 @@ import { useTranslation } from '../i18n/i18n'
 import { useIsImperial } from '../pages/journal/journalApi'
 import { ConfirmDialog } from './dialog'
 import { FoundPlace, travelDistanceText } from './locationData'
+import { SearchField } from './searchField'
+import { SettingsEmpty } from './settingsList'
 
 const SEARCH_ADDRESSES = `query ($query: String!, $placeId: String) {
   SearchAddresses(query: $query, placeId: $placeId) {
@@ -93,19 +95,19 @@ export function LocationAddressChooser({
               void search()
             }}
           >
-            <input
-              type="search"
+            <SearchField
               value={queryText}
-              autoFocus
-              aria-label={t('location.addressQuery')}
-              placeholder={t('location.addressQuery')}
-              onChange={(event) => setQueryText(event.target.value)}
+              label={t('location.addressQuery')}
+              onChange={setQueryText}
+              inputProps={{ autoFocus: true }}
             />
             <button type="submit" disabled={isBusy || queryText.trim() === ''}>
               {t('location.findPlaceButton')}
             </button>
           </form>
-          {matches !== null && matches.length === 0 && <p className="muted">{t('location.addressNoMatch')}</p>}
+          {matches !== null && matches.length === 0 && (
+            <SettingsEmpty isCompact>{t('location.addressNoMatch')}</SettingsEmpty>
+          )}
           {matches !== null && matches.length === 0 && notFoundNote && <p className="muted">{notFoundNote}</p>}
           {matches !== null && matches.length > 0 && (
             <div className="location-nearby">

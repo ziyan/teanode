@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { graphql, isNotFound } from '../api'
+import { IconButton } from '../components/iconButton'
 import { Avatar } from '../components/avatar'
 import { PageHeadingActions, useBreadcrumbDetail } from '../components/breadcrumb'
 import { CalendarRenameDialog } from '../components/calendarRename'
@@ -14,7 +15,6 @@ import { SHARE_LEVELS, GrantableLevel } from '../components/calendarShare'
 import { LOCATION_SHARE_LEVELS, LocationShareLevel } from '../components/locationShare'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../components/settingsList'
 import { useToast } from '../components/toast'
-import { Tooltip } from '../components/tooltip'
 import { useQuery } from '../components/useQuery'
 import { Key, useTranslation } from '../i18n/i18n'
 import { personPath, personPhotosAddress } from '../lib/circlePeople'
@@ -832,33 +832,28 @@ function CircleDetail() {
         action={
           isAdmin ? (
             <div className="row-actions head-icons">
-              <Tooltip label={t('circles.rename')}>
-                <button
-                  type="button"
-                  className="icon-action"
-                  aria-label={`${circle.name}: ${t('circles.rename')}`}
-                  onClick={() => {
-                    clearProblem()
-                    setRenameDraft(circle.name)
-                    setRenaming(true)
-                  }}
-                >
-                  <PencilIcon size={16} />
-                </button>
-              </Tooltip>
-              <Tooltip label={t('circles.delete')}>
-                <button
-                  type="button"
-                  className="icon-action danger"
-                  aria-label={`${circle.name}: ${t('circles.delete')}`}
-                  onClick={() => {
-                    clearProblem()
-                    setDeleting(true)
-                  }}
-                >
-                  <TrashIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('circles.rename')}
+                accessibleLabel={`${circle.name}: ${t('circles.rename')}`}
+                icon={<PencilIcon />}
+                onClick={() => {
+                  clearProblem()
+                  setRenameDraft(circle.name)
+                  setRenaming(true)
+                }}
+              />
+              <IconButton
+                size="compact"
+                tone="danger"
+                label={t('circles.delete')}
+                accessibleLabel={`${circle.name}: ${t('circles.delete')}`}
+                icon={<TrashIcon />}
+                onClick={() => {
+                  clearProblem()
+                  setDeleting(true)
+                }}
+              />
             </div>
           ) : undefined
         }
@@ -898,9 +893,9 @@ function CircleDetail() {
               actions={
                 !isYou ? (
                   <MenuButton
-                    className="icon-action"
+                    className="icon-button is-compact"
                     label={`${nameOf(member)}: ${t('circles.memberMenu')}`}
-                    icon={<MoreIcon size={16} />}
+                    icon={<MoreIcon />}
                     render={(close) => (
                       <>
                         <button
@@ -970,32 +965,25 @@ function CircleDetail() {
           action={
             isAdmin && circleCalendar ? (
               <div className="row-actions head-icons">
-                <Tooltip label={t('circles.calendar.rename')}>
-                  <button
-                    type="button"
-                    className="icon-action"
-                    aria-label={t('circles.calendar.rename')}
-                    onClick={() => {
-                      clearProblem()
-                      setRenamingCalendar(true)
-                    }}
-                  >
-                    <PencilIcon size={16} />
-                  </button>
-                </Tooltip>
-                <Tooltip label={t('circles.calendar.delete')}>
-                  <button
-                    type="button"
-                    className="icon-action danger"
-                    aria-label={t('circles.calendar.delete')}
-                    onClick={() => {
-                      clearProblem()
-                      setDeletingCalendar(true)
-                    }}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  size="compact"
+                  label={t('circles.calendar.rename')}
+                  icon={<PencilIcon />}
+                  onClick={() => {
+                    clearProblem()
+                    setRenamingCalendar(true)
+                  }}
+                />
+                <IconButton
+                  size="compact"
+                  tone="danger"
+                  label={t('circles.calendar.delete')}
+                  icon={<TrashIcon />}
+                  onClick={() => {
+                    clearProblem()
+                    setDeletingCalendar(true)
+                  }}
+                />
               </div>
             ) : undefined
           }
@@ -1074,19 +1062,15 @@ function CircleDetail() {
           description={t('circles.albums.intro')}
           action={
             <div className="row-actions head-icons">
-              <Tooltip label={t('circles.albums.newAlbum')}>
-                <button
-                  type="button"
-                  className="icon-action"
-                  aria-label={t('circles.albums.newAlbum')}
-                  onClick={() => {
-                    clearProblem()
-                    setMakingAlbum(true)
-                  }}
-                >
-                  <PlusIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('circles.albums.newAlbum')}
+                icon={<PlusIcon />}
+                onClick={() => {
+                  clearProblem()
+                  setMakingAlbum(true)
+                }}
+              />
             </div>
           }
         >
@@ -1197,22 +1181,19 @@ function CircleDetail() {
               })}
               actions={
                 <div className="row-actions">
-                  <Tooltip label={t('circles.withdraw')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      disabled={isBusy}
-                      aria-label={`${invitation.invitedUsername}: ${t('circles.withdraw')}`}
-                      onClick={() =>
-                        void act(
-                          () => graphql(WITHDRAW_CIRCLE_INVITATION, { invitationId: invitation.id }),
-                          t('circles.withdrawn'),
-                        )
-                      }
-                    >
-                      <CloseIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('circles.withdraw')}
+                    accessibleLabel={`${invitation.invitedUsername}: ${t('circles.withdraw')}`}
+                    icon={<CloseIcon />}
+                    disabled={isBusy}
+                    onClick={() =>
+                      void act(
+                        () => graphql(WITHDRAW_CIRCLE_INVITATION, { invitationId: invitation.id }),
+                        t('circles.withdrawn'),
+                      )
+                    }
+                  />
                 </div>
               }
             />

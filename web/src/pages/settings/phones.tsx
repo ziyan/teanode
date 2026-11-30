@@ -6,9 +6,9 @@ import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { PencilIcon, SentIcon, TrashIcon } from '../../components/icons'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
+import { IconButton } from '../../components/iconButton'
 
 function messageOf(caught: unknown): string {
   return caught instanceof Error ? caught.message : String(caught)
@@ -145,48 +145,40 @@ export function PhonesPage() {
               subtitle={detail.filter(Boolean).join(' · ')}
               actions={
                 <div className="row-actions">
-                  <Tooltip label={t('phones.test')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`${phone.phoneName || t('phones.unnamed')}: ${t('phones.test')}`}
-                      disabled={busy === phone.id || !phone.canBeNotified}
-                      onClick={() =>
-                        void act(
-                          phone,
-                          () => graphql(PHONE_DOCUMENTS.TestAgentPhone, { phoneId: phone.id }),
-                          t('phones.tested', { name: phone.phoneName }),
-                        )
-                      }
-                    >
-                      <SentIcon size={16} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={t('common.edit')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`${phone.phoneName || t('phones.unnamed')}: ${t('common.edit')}`}
-                      disabled={busy === phone.id}
-                      onClick={() => {
-                        setProblem(null)
-                        setEditing({ phone, phoneName: phone.phoneName, notificationKinds: phone.notificationKinds })
-                      }}
-                    >
-                      <PencilIcon size={16} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={t('common.remove')}>
-                    <button
-                      type="button"
-                      className="icon-action danger"
-                      aria-label={`${phone.phoneName || t('phones.unnamed')}: ${t('common.remove')}`}
-                      disabled={busy === phone.id}
-                      onClick={() => setRemoving(phone)}
-                    >
-                      <TrashIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('phones.test')}
+                    accessibleLabel={`${phone.phoneName || t('phones.unnamed')}: ${t('phones.test')}`}
+                    icon={<SentIcon />}
+                    disabled={busy === phone.id || !phone.canBeNotified}
+                    onClick={() =>
+                      void act(
+                        phone,
+                        () => graphql(PHONE_DOCUMENTS.TestAgentPhone, { phoneId: phone.id }),
+                        t('phones.tested', { name: phone.phoneName }),
+                      )
+                    }
+                  />
+                  <IconButton
+                    size="compact"
+                    label={t('common.edit')}
+                    accessibleLabel={`${phone.phoneName || t('phones.unnamed')}: ${t('common.edit')}`}
+                    icon={<PencilIcon />}
+                    disabled={busy === phone.id}
+                    onClick={() => {
+                      setProblem(null)
+                      setEditing({ phone, phoneName: phone.phoneName, notificationKinds: phone.notificationKinds })
+                    }}
+                  />
+                  <IconButton
+                    size="compact"
+                    label={t('common.remove')}
+                    accessibleLabel={`${phone.phoneName || t('phones.unnamed')}: ${t('common.remove')}`}
+                    icon={<TrashIcon />}
+                    tone="danger"
+                    disabled={busy === phone.id}
+                    onClick={() => setRemoving(phone)}
+                  />
                 </div>
               }
             />

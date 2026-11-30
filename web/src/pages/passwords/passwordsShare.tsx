@@ -8,7 +8,6 @@ import { CloseIcon } from '../../components/icons'
 import { personLabel, personName } from '../../components/personLabel'
 import { Select } from '../../components/select'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
 import { hasPermission, useSession } from '../../session'
@@ -25,6 +24,8 @@ import { SafetyCode } from './passwordsParts'
 import { PasswordItem, splitSharesByRecord } from './passwordsProtocol'
 import { useRekeyFailedToast } from './passwordsRekey'
 import { passwordsSession, ShareTarget } from './passwordsSession'
+import { IconButton } from '../../components/iconButton'
+import { SettingsEmpty } from '../../components/settingsList'
 
 // Sharing one item with a circle or a person in one. The owner's device seals
 // the item's key for each person who has set up Passwords, so the server never
@@ -236,7 +237,7 @@ export function PasswordsShareDialog({ item, onClose }: { item: PasswordItem; on
       onClose={onClose}
     >
       <p className="muted">{t('passwords.shareIntro')}</p>
-      {rows.length === 0 && <p className="muted">{t('passwords.shareNobody')}</p>}
+      {rows.length === 0 && <SettingsEmpty isCompact>{t('passwords.shareNobody')}</SettingsEmpty>}
       {unrecordedNames.length > 0 && (
         <p className="muted">{t('passwords.shareNotFromYou', { names: unrecordedNames.join(', ') })}</p>
       )}
@@ -245,18 +246,16 @@ export function PasswordsShareDialog({ item, onClose }: { item: PasswordItem; on
           <legend>
             <strong>{row.kind === 'circle' ? t('passwords.shareEveryoneIn', { name: row.name }) : row.name}</strong>
           </legend>
-          <Tooltip label={t('passwords.shareStop', { name: row.name })}>
-            <button
-              type="button"
-              className="icon-action danger passwords-share-remove"
-              aria-label={t('passwords.shareStop', { name: row.name })}
-              onClick={() => setRows((previous) => previous.filter((other) => granteeKey(other) !== granteeKey(row)))}
-            >
-              <CloseIcon size={16} />
-            </button>
-          </Tooltip>
+          <IconButton
+            size="compact"
+            label={t('passwords.shareStop', { name: row.name })}
+            icon={<CloseIcon />}
+            tone="danger"
+            className="passwords-share-remove"
+            onClick={() => setRows((previous) => previous.filter((other) => granteeKey(other) !== granteeKey(row)))}
+          />
           {row.kind === 'circle' && row.recipients.length === 0 && (
-            <p className="muted">{t('passwords.shareNoRecipients')}</p>
+            <SettingsEmpty isCompact>{t('passwords.shareNoRecipients')}</SettingsEmpty>
           )}
           <ul className="passwords-recipients">
             {row.recipients.map((recipient) => {
@@ -318,7 +317,7 @@ export function PasswordsShareDialog({ item, onClose }: { item: PasswordItem; on
         <p className="muted">{t('passwords.shareNeedsCircles')}</p>
       ) : choices.data && people.length === 0 && circles.length === 0 ? (
         <>
-          <p className="muted">{t('passwords.shareNoPeople')}</p>
+          <SettingsEmpty isCompact>{t('passwords.shareNoPeople')}</SettingsEmpty>
           <div className="page-actions">
             <button type="button" onClick={() => navigate('/circles')}>
               {t('circles.open')}

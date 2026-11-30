@@ -7,6 +7,7 @@ import { formatMoney } from './common'
 import { mailPath, memoryPath } from './dashboardPath'
 import { CloseIcon, ReplyIcon, SparkIcon } from './icons'
 import { Tooltip } from './tooltip'
+import { IconButton } from './iconButton'
 
 // referenceDay is a finance transaction's posted day as its chip says it:
 // "Jun 9", with the year only when it is not this one.
@@ -108,15 +109,7 @@ export function ReplyQuote({
         <div className="agent-reply-quote-title">{title}</div>
         <div className="agent-reply-quote-text">{reference.quotedText}</div>
       </div>
-      <button
-        type="button"
-        className="icon-action"
-        title={t('agentDrawer.cancelReply')}
-        aria-label={t('agentDrawer.cancelReply')}
-        onClick={onRemove}
-      >
-        <CloseIcon size={12} />
-      </button>
+      <IconButton size="compact" label={t('agentDrawer.cancelReply')} icon={<CloseIcon />} onClick={onRemove} />
     </div>
   )
 }
@@ -158,15 +151,13 @@ export function ReferenceChips({
                 <ReferenceMark reference={reference} />
                 <span className="agent-reference-label">{label}</span>
                 {onRemove && (
-                  <button
-                    type="button"
-                    className="icon-action"
-                    title={t('agentDrawer.remove')}
-                    aria-label={`${label}: ${t('agentDrawer.remove')}`}
+                  <IconButton
+                    size="compact"
+                    label={t('agentDrawer.remove')}
+                    accessibleLabel={`${label}: ${t('agentDrawer.remove')}`}
+                    icon={<CloseIcon />}
                     onClick={() => onRemove(reference)}
-                  >
-                    <CloseIcon size={12} />
-                  </button>
+                  />
                 )}
               </span>
             )}

@@ -5,8 +5,8 @@ import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { CheckIcon, CloseIcon, PencilIcon, PeopleIcon } from '../../components/icons'
 import { Pager } from '../../components/pager'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
+import { IconButton } from '../../components/iconButton'
 import { useTranslation } from '../../i18n/i18n'
 import {
   addPhotosToAlbum,
@@ -224,28 +224,21 @@ export function ShareAlbumDialog({
                       {share.isFaceNamesIncluded && <Tag value={t('photos.shareFaceNamesIncluded')} />}
                     </span>
                     <span className="row-actions">
-                      <Tooltip label={t('photos.shareChange', { name })}>
-                        <button
-                          type="button"
-                          className="icon-action"
-                          aria-label={t('photos.shareChange', { name })}
-                          disabled={isBusy}
-                          onClick={() => choose(choiceOfShare(share))}
-                        >
-                          <PencilIcon size={16} />
-                        </button>
-                      </Tooltip>
-                      <Tooltip label={t('photos.shareStopFor', { name })}>
-                        <button
-                          type="button"
-                          className="icon-action danger"
-                          aria-label={t('photos.shareStopFor', { name })}
-                          disabled={isBusy}
-                          onClick={() => setStopping(share)}
-                        >
-                          <CloseIcon size={16} />
-                        </button>
-                      </Tooltip>
+                      <IconButton
+                        size="compact"
+                        label={t('photos.shareChange', { name })}
+                        icon={<PencilIcon />}
+                        disabled={isBusy}
+                        onClick={() => choose(choiceOfShare(share))}
+                      />
+                      <IconButton
+                        size="compact"
+                        label={t('photos.shareStopFor', { name })}
+                        icon={<CloseIcon />}
+                        tone="danger"
+                        disabled={isBusy}
+                        onClick={() => setStopping(share)}
+                      />
                     </span>
                   </li>
                 )

@@ -1,7 +1,9 @@
 import { Children, createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { IconButton } from '../../components/iconButton'
 import { FilterIcon, MoreIcon } from '../../components/icons'
 import { MenuButton } from '../../components/menuButton'
-import { Tooltip } from '../../components/tooltip'
+import { PageToolbar } from '../../components/pageToolbar'
+import { SegmentedControl } from '../../components/segmentedControl'
 import { useTranslation } from '../../i18n/i18n'
 import type { PhotoKind } from '../../photos/api'
 import { FILTER_KINDS, parseDay } from '../../photos/filters'
@@ -60,26 +62,30 @@ export function PhotoToolbar({
   if (!hasTools && !hasActions && Children.toArray(essentials).length === 0) return null
   const isOverflowing = isPhone && hasTools && hasActions
   return (
-    <div className="photo-toolbar">
+    <PageToolbar
+      className="photo-toolbar"
+      end={
+        <div className="photo-toolbar-actions">
+          {essentials}
+          {isOverflowing ? (
+            <MenuButton
+              className="icon-button photo-toolbar-more"
+              label={t('photos.more')}
+              icon={<MoreIcon />}
+              render={(close) => (
+                <PhotoToolbarMenuContext.Provider value={{ close }}>
+                  <div className="photo-toolbar-menu">{children}</div>
+                </PhotoToolbarMenuContext.Provider>
+              )}
+            />
+          ) : (
+            children
+          )}
+        </div>
+      }
+    >
       <div className="photo-toolbar-tools">{tools}</div>
-      <div className="photo-toolbar-actions">
-        {essentials}
-        {isOverflowing ? (
-          <MenuButton
-            className="icon-action photo-toolbar-more"
-            label={t('photos.more')}
-            icon={<MoreIcon size={18} />}
-            render={(close) => (
-              <PhotoToolbarMenuContext.Provider value={{ close }}>
-                <div className="photo-toolbar-menu">{children}</div>
-              </PhotoToolbarMenuContext.Provider>
-            )}
-          />
-        ) : (
-          children
-        )}
-      </div>
-    </div>
+    </PageToolbar>
   )
 }
 
@@ -159,17 +165,13 @@ export function PhotoIconAction({
     )
   }
   return (
-    <Tooltip label={label}>
-      <button
-        type="button"
-        className={isDangerous ? 'icon-action danger' : 'icon-action'}
-        aria-label={label}
-        disabled={isDisabled}
-        onClick={onClick}
-      >
-        {icon}
-      </button>
-    </Tooltip>
+    <IconButton
+      label={label}
+      icon={icon}
+      tone={isDangerous ? 'danger' : undefined}
+      disabled={isDisabled}
+      onClick={onClick}
+    />
   )
 }
 
@@ -282,24 +284,21 @@ export function PhotoScaleSwitch({
   onChange: (scale: OverviewScale | '') => void
 }) {
   const { t } = useTranslation()
-  const choices: { scale: OverviewScale | ''; label: string }[] = [
-    { scale: 'years', label: t('photos.scaleYears') },
-    { scale: 'months', label: t('photos.scaleMonths') },
-    { scale: '', label: t('photos.scaleAll') },
+  const choices: { key: string; scale: OverviewScale | ''; label: string }[] = [
+    { key: 'years', scale: 'years', label: t('photos.scaleYears') },
+    { key: 'months', scale: 'months', label: t('photos.scaleMonths') },
+    { key: 'all', scale: '', label: t('photos.scaleAll') },
   ]
   return (
-    <div className="segmented photo-scale-switch" role="group" aria-label={t('photos.scaleGroup')}>
-      {choices.map((choice) => (
-        <button
-          key={choice.scale || 'all'}
-          type="button"
-          className={choice.scale === scale ? 'active' : ''}
-          aria-pressed={choice.scale === scale}
-          onClick={() => choice.scale !== scale && onChange(choice.scale)}
-        >
-          {choice.label}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      className="photo-scale-switch"
+      label={t('photos.scaleGroup')}
+      options={choices.map((choice) => ({ key: choice.key, label: choice.label }))}
+      selectedKey={scale || 'all'}
+      onSelect={(key) => {
+        const chosen = choices.find((choice) => choice.key === key)
+        if (chosen && chosen.scale !== scale) onChange(chosen.scale)
+      }}
+    />
   )
 }

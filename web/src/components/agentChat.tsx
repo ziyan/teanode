@@ -5,13 +5,15 @@ import { graphql, type AgentReference } from '../api'
 import { useTranslation, type Key, type Values } from '../i18n/i18n'
 import { personPath } from '../lib/circlePeople'
 import { Avatar } from './avatar'
-import { Tag } from './common'
+import { Loading, Tag } from './common'
 import { ConfirmDialog, FormDialog } from './dialog'
 import { PeopleIcon, PlusIcon, SparkIcon, TrashIcon, UserIcon, VideoIcon } from './icons'
 import { mentionSpansOf, type MentionWord } from './mentionMarks'
 import { Tooltip } from './tooltip'
 import type { AgentMessageReaction } from './agentReactions'
 import type { ChatCallSummary } from '../calls/chatCallApi'
+import { IconButton } from './iconButton'
+import { SettingsEmpty } from './settingsList'
 
 // Chats in the drawer. A chat is a conversation with people in it: it is
 // listed with the other conversations, read and followed the way they are,
@@ -1174,7 +1176,7 @@ export function ChatPeopleDialog({
         title={dialogTitle}
         body={
           <>
-            <p className="muted">{t('chat.noPeople')}</p>
+            <SettingsEmpty isCompact>{t('chat.noPeople')}</SettingsEmpty>
             <p>
               <Link className="button" to="/circles" onClick={onClose}>
                 {t('circles.open')}
@@ -1204,7 +1206,7 @@ export function ChatPeopleDialog({
         </label>
       )}
       {people === null ? (
-        <p className="muted">{t('common.loading')}</p>
+        <Loading isInline />
       ) : choices.length === 0 ? (
         // For a failed read the error above says it.
         purpose === 'add' && !problem ? (
@@ -1358,16 +1360,14 @@ export function ChatMembersDialog({
                     ) : null}
                   </span>
                   {canChange && member.userId !== ownUserId ? (
-                    <Tooltip label={t('chat.removeMember')}>
-                      <button
-                        type="button"
-                        className="icon-action danger"
-                        aria-label={`${name}: ${t('chat.removeMember')}`}
-                        onClick={() => setRemoving(member)}
-                      >
-                        <TrashIcon size={16} />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      size="compact"
+                      tone="danger"
+                      label={t('chat.removeMember')}
+                      accessibleLabel={`${name}: ${t('chat.removeMember')}`}
+                      icon={<TrashIcon />}
+                      onClick={() => setRemoving(member)}
+                    />
                   ) : null}
                 </li>
               )

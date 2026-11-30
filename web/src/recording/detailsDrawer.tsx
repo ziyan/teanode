@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from '../i18n/i18n'
+import { IconButton } from '../components/iconButton'
 import { CloseIcon } from '../components/icons'
 
 // RecordingDetailsDrawer slides in from the right with the advanced panels:
@@ -26,15 +27,7 @@ export function RecordingDetailsDrawer({ onClose, children }: { onClose: () => v
       <aside className="recording-drawer" role="dialog" aria-modal="true" aria-label={t('recordings.detailsTitle')}>
         <div className="recording-drawer-head">
           <h3>{t('recordings.detailsTitle')}</h3>
-          <button
-            type="button"
-            className="icon-button"
-            ref={closeButton}
-            aria-label={t('common.close')}
-            onClick={onClose}
-          >
-            <CloseIcon size={18} />
-          </button>
+          <IconButton ref={closeButton} label={t('common.close')} icon={<CloseIcon />} onClick={onClose} />
         </div>
         <div className="recording-drawer-body">{children}</div>
       </aside>

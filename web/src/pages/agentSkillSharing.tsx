@@ -21,9 +21,9 @@ import {
   type SkillShareCall,
 } from '../components/skillShare'
 import { useToast } from '../components/toast'
-import { Tooltip } from '../components/tooltip'
 import { useQuery } from '../components/useQuery'
 import { useTranslation } from '../i18n/i18n'
+import { IconButton } from '../components/iconButton'
 
 // Sharing a skill: the person's own skills, lent to somebody in a circle they
 // share, each use run on their own computer as them and held to the limits they
@@ -144,17 +144,14 @@ export function SkillSharesCard() {
             title={skill.name}
             subtitle={[skill.description, skill.tools.map((tool) => tool.name).join(', ')].filter(Boolean).join(' · ')}
             actions={
-              <Tooltip label={t('skillShare.share')}>
-                <button
-                  type="button"
-                  className="icon-action"
-                  aria-label={`${skill.name}: ${t('skillShare.share')}`}
-                  disabled={people.length === 0}
-                  onClick={() => setSharing(skill)}
-                >
-                  <AddPersonIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('skillShare.share')}
+                accessibleLabel={`${skill.name}: ${t('skillShare.share')}`}
+                icon={<AddPersonIcon />}
+                disabled={people.length === 0}
+                onClick={() => setSharing(skill)}
+              />
             }
           />
         ))}
@@ -184,28 +181,23 @@ export function SkillSharesCard() {
                   subtitle={limitsAndMonth(share, t)}
                   actions={
                     <>
-                      <Tooltip label={t('skillShare.activity')}>
-                        <button
-                          type="button"
-                          className="icon-action"
-                          aria-label={`${share.skillName}, ${name}: ${t('skillShare.activity')}`}
-                          aria-expanded={opened.has(share.id)}
-                          onClick={() => toggle(share.id)}
-                        >
-                          <ListIcon size={16} />
-                        </button>
-                      </Tooltip>
-                      <Tooltip label={t('skillShare.stop')}>
-                        <button
-                          type="button"
-                          className="icon-action danger"
-                          aria-label={`${share.skillName}, ${name}: ${t('skillShare.stop')}`}
-                          disabled={busy}
-                          onClick={() => setStopping(share)}
-                        >
-                          <TrashIcon size={16} />
-                        </button>
-                      </Tooltip>
+                      <IconButton
+                        size="compact"
+                        label={t('skillShare.activity')}
+                        accessibleLabel={`${share.skillName}, ${name}: ${t('skillShare.activity')}`}
+                        icon={<ListIcon />}
+                        aria-expanded={opened.has(share.id)}
+                        onClick={() => toggle(share.id)}
+                      />
+                      <IconButton
+                        size="compact"
+                        label={t('skillShare.stop')}
+                        accessibleLabel={`${share.skillName}, ${name}: ${t('skillShare.stop')}`}
+                        icon={<TrashIcon />}
+                        tone="danger"
+                        disabled={busy}
+                        onClick={() => setStopping(share)}
+                      />
                     </>
                   }
                 />
@@ -238,17 +230,14 @@ export function SkillSharesCard() {
                   }
                   subtitle={limitsAndMonth(share, t)}
                   actions={
-                    <Tooltip label={t('skillShare.activity')}>
-                      <button
-                        type="button"
-                        className="icon-action"
-                        aria-label={`${share.skillName}, ${name}: ${t('skillShare.activity')}`}
-                        aria-expanded={opened.has(share.id)}
-                        onClick={() => toggle(share.id)}
-                      >
-                        <ListIcon size={16} />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      size="compact"
+                      label={t('skillShare.activity')}
+                      accessibleLabel={`${share.skillName}, ${name}: ${t('skillShare.activity')}`}
+                      icon={<ListIcon />}
+                      aria-expanded={opened.has(share.id)}
+                      onClick={() => toggle(share.id)}
+                    />
                   }
                 />
                 {opened.has(share.id) ? <ShareCalls share={share} isOwner={false} /> : null}

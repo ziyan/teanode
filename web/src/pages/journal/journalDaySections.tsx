@@ -2,9 +2,9 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 
 import { graphql } from '../../api'
+import { IconButton } from '../../components/iconButton'
 import { CodeIcon, DocumentIcon, ExternalIcon, EyeOffIcon, TrashIcon } from '../../components/icons'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useTranslation } from '../../i18n/i18n'
 import { photoSmallPreviewPath } from '../../photos/api'
 import {
@@ -79,24 +79,21 @@ function HideChoiceButton({
   const { t } = useTranslation()
   const toast = useToast()
   return (
-    <Tooltip label={t('journal.hideChoice')}>
-      <button
-        type="button"
-        className="icon-action"
-        aria-label={`${t('journal.hideChoice')}: ${name}`}
-        onClick={async () => {
-          try {
-            await graphql(REMOVE_JOURNAL_LINK, { linkId: link.linkId })
-            toast.done(t('journal.choiceHidden'))
-            await onChanged()
-          } catch (caught) {
-            toast.failure(caught, t('journal.choiceFailed'))
-          }
-        }}
-      >
-        <EyeOffIcon size={16} />
-      </button>
-    </Tooltip>
+    <IconButton
+      size="compact"
+      label={t('journal.hideChoice')}
+      accessibleLabel={`${t('journal.hideChoice')}: ${name}`}
+      icon={<EyeOffIcon />}
+      onClick={async () => {
+        try {
+          await graphql(REMOVE_JOURNAL_LINK, { linkId: link.linkId })
+          toast.done(t('journal.choiceHidden'))
+          await onChanged()
+        } catch (caught) {
+          toast.failure(caught, t('journal.choiceFailed'))
+        }
+      }}
+    />
   )
 }
 
@@ -172,24 +169,22 @@ export function PinsSection({ day, onChanged }: Section) {
           title={pin.record.isUnavailable ? t('journal.pinGone') : pin.record.title}
           detail={pin.linkReason}
           action={
-            <Tooltip label={t('common.remove')}>
-              <button
-                type="button"
-                className="icon-action danger"
-                aria-label={`${t('common.remove')}: ${pin.record.title || t('journal.pinned')}`}
-                onClick={async () => {
-                  try {
-                    await graphql(REMOVE_JOURNAL_LINK, { linkId: pin.linkId })
-                    toast.done(t('journal.pinRemoved'))
-                    await onChanged()
-                  } catch (caught) {
-                    toast.failure(caught, t('journal.choiceFailed'))
-                  }
-                }}
-              >
-                <TrashIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              tone="danger"
+              label={t('common.remove')}
+              accessibleLabel={`${t('common.remove')}: ${pin.record.title || t('journal.pinned')}`}
+              icon={<TrashIcon />}
+              onClick={async () => {
+                try {
+                  await graphql(REMOVE_JOURNAL_LINK, { linkId: pin.linkId })
+                  toast.done(t('journal.pinRemoved'))
+                  await onChanged()
+                } catch (caught) {
+                  toast.failure(caught, t('journal.choiceFailed'))
+                }
+              }}
+            />
           }
         />
       ))}

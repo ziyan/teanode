@@ -10,7 +10,6 @@ import { usePageInAddress } from '../../components/pager'
 import { SettingsSection } from '../../components/settingsList'
 import { useIsDesktop } from '../../components/sidebar'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
 import { InMemory } from '../../memoryLinks'
@@ -53,6 +52,9 @@ import { ReceiptEntryDialog } from './financeReceiptEntry'
 import { FinanceTransactionDialog } from './financeTransactionDialog'
 import { ShoppingReceiptSection } from '../shopping/shoppingReceipt'
 import { useSpendingCategoryDisplayName } from './spendingCategoryName'
+import { IconButton } from '../../components/iconButton'
+import { SearchField } from '../../components/searchField'
+import { SettingsEmpty } from '../../components/settingsList'
 
 // The Receipts section: every receipt read, the newest purchase first and
 // those that print no day last, as teanode finance receipts lists them,
@@ -259,7 +261,10 @@ export function FinanceReceiptListSection() {
   useEffect(() => {
     if (!linkedReceiptId || linkedReceipt.current.id === linkedReceiptId) return
     linkedReceipt.current = { id: linkedReceiptId, wasShown: false }
-    void graphql<{ FinanceReceipts?: FinanceReceiptPage | null }>(FINANCE_RECEIPTS, { receiptId: linkedReceiptId, limit: 1 })
+    void graphql<{ FinanceReceipts?: FinanceReceiptPage | null }>(FINANCE_RECEIPTS, {
+      receiptId: linkedReceiptId,
+      limit: 1,
+    })
       .then((answer) => {
         const found = answer?.FinanceReceipts?.financeReceipts[0]
         if (!found) {
@@ -591,7 +596,7 @@ export function FinanceReceiptListSection() {
         </label>
         <label>
           <span>{t('finance.receiptSearchText')}</span>
-          <input type="search" value={typed} onChange={(event) => setTyped(event.target.value)} />
+          <SearchField label={t('finance.receiptSearchText')} placeholder="" value={typed} onChange={setTyped} />
         </label>
       </div>
       <div className="finance-filter-ticks">
@@ -764,17 +769,14 @@ function FinanceReceiptDialog({
                           .join(' · ')}
                       </span>
                     </div>
-                    <Tooltip label={t('finance.unmatchReceiptFrom')}>
-                      <button
-                        type="button"
-                        className="icon-action"
-                        disabled={isBusy}
-                        aria-label={`${label || t('finance.receiptMatchedChargeUnread')}: ${t('finance.unmatchReceiptFrom')}`}
-                        onClick={() => onUnmatch(receiptMatch.financeTransactionId)}
-                      >
-                        <UnlinkIcon size={16} />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      size="compact"
+                      label={t('finance.unmatchReceiptFrom')}
+                      accessibleLabel={`${label || t('finance.receiptMatchedChargeUnread')}: ${t('finance.unmatchReceiptFrom')}`}
+                      icon={<UnlinkIcon />}
+                      disabled={isBusy}
+                      onClick={() => onUnmatch(receiptMatch.financeTransactionId)}
+                    />
                   </li>
                 )
               })}
@@ -852,7 +854,7 @@ function ReceiptChargeChooser({
           <p className="muted">{t('finance.matchChargeHint')}</p>
           {candidates === null ? <Loading /> : null}
           {candidates !== null && candidates.length === 0 ? (
-            <p className="muted">{t('finance.noChargeCandidates')}</p>
+            <SettingsEmpty isCompact>{t('finance.noChargeCandidates')}</SettingsEmpty>
           ) : null}
           {candidates && candidates.length > 0 ? (
             <ul className="finance-receipt-candidates">
@@ -880,17 +882,14 @@ function ReceiptChargeChooser({
                           .join(' · ')}
                       </span>
                     </div>
-                    <Tooltip label={t('finance.matchToThisCharge')}>
-                      <button
-                        type="button"
-                        className="icon-action"
-                        disabled={isBusy}
-                        aria-label={`${name}: ${t('finance.matchToThisCharge')}`}
-                        onClick={() => onMatch(candidate)}
-                      >
-                        <LinkIcon size={16} />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      size="compact"
+                      label={t('finance.matchToThisCharge')}
+                      accessibleLabel={`${name}: ${t('finance.matchToThisCharge')}`}
+                      icon={<LinkIcon />}
+                      disabled={isBusy}
+                      onClick={() => onMatch(candidate)}
+                    />
                   </li>
                 )
               })}

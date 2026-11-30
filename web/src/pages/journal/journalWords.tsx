@@ -2,8 +2,10 @@ import { useRef, useState } from 'react'
 
 import { graphql } from '../../api'
 import { FormDialog } from '../../components/dialog'
+import { IconButton } from '../../components/iconButton'
 import { MicrophoneIcon, PencilIcon, SparkIcon } from '../../components/icons'
-import { Tooltip } from '../../components/tooltip'
+import { SegmentedControl } from '../../components/segmentedControl'
+import { SettingsEmpty } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
 import { useTranslation } from '../../i18n/i18n'
 import { useDictation, useVoiceAvailability } from '../../voice/useDictation'
@@ -106,24 +108,16 @@ export function JournalWordsCard({
   }
 
   const switchControl = words.isTouchUpOn ? (
-    <div className="segmented" role="group" aria-label={t('journal.wordsWhichText')}>
-      <button
-        type="button"
-        className={isTouchedUpShown ? 'active' : undefined}
-        aria-pressed={isTouchedUpShown}
-        onClick={() => setOpenText(null)}
-      >
-        {t('journal.touchedUp')}
-      </button>
-      <button
-        type="button"
-        className={isTouchedUpShown ? undefined : 'active'}
-        aria-pressed={!isTouchedUpShown}
-        onClick={() => setOpenText('original')}
-      >
-        {t('journal.yourOriginal')}
-      </button>
-    </div>
+    <SegmentedControl
+      size="compact"
+      label={t('journal.wordsWhichText')}
+      selectedKey={isTouchedUpShown ? 'touchedUp' : 'original'}
+      onSelect={(key) => setOpenText(key === 'touchedUp' ? null : 'original')}
+      options={[
+        { key: 'touchedUp', label: t('journal.touchedUp') },
+        { key: 'original', label: t('journal.yourOriginal') },
+      ]}
+    />
   ) : undefined
 
   const description = isTouchedUpShown
@@ -174,7 +168,9 @@ export function JournalWordsCard({
           ) : hasWords ? (
             <Prose text={words.original} />
           ) : (
-            <p className="muted">{isPeriod ? t('journal.lookingBackEmpty') : t('journal.wordsEmpty')}</p>
+            <SettingsEmpty isCompact>
+              {isPeriod ? t('journal.lookingBackEmpty') : t('journal.wordsEmpty')}
+            </SettingsEmpty>
           )}
           {isEditable && !hasWords && !words.isTouchUpOn && emptyWriteLabel !== undefined && (
             <div className="page-actions">
@@ -382,20 +378,14 @@ function OriginalEditor({
       <div className="journal-card-foot">
         <span className="journal-card-foot-actions">
           {voice.isDictationAvailable && (
-            <Tooltip label={dictation.state === 'off' ? t('dictation.start') : t('dictation.stop')}>
-              <button
-                type="button"
-                className={['icon-button', 'journal-dictate', dictation.state !== 'off' ? 'is-listening' : '']
-                  .filter(Boolean)
-                  .join(' ')}
-                aria-label={dictation.state === 'off' ? t('dictation.start') : t('dictation.stop')}
-                aria-pressed={dictation.state !== 'off'}
-                disabled={isBusy}
-                onClick={dictation.toggle}
-              >
-                <MicrophoneIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              className={dictation.state !== 'off' ? 'journal-dictate is-listening' : 'journal-dictate'}
+              label={dictation.state === 'off' ? t('dictation.start') : t('dictation.stop')}
+              icon={<MicrophoneIcon />}
+              isPressed={dictation.state !== 'off'}
+              disabled={isBusy}
+              onClick={dictation.toggle}
+            />
           )}
           <button type="submit" className="primary" disabled={isBusy || !hasChanged}>
             {words.isTouchUpOn ? t('journal.saveAndTouchUp') : t('common.save')}

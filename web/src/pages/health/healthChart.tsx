@@ -35,6 +35,7 @@ import {
   typeName,
   wholeNumberText,
 } from './healthApi'
+import { SegmentedControl } from '../../components/segmentedControl'
 
 // One health type drawn: bars for what adds up (steps, energy, time), a line
 // with a band from the lowest to the highest reading for what is read as a
@@ -324,32 +325,20 @@ export function HealthTypePanel({
   // can be answered with another choice.
   const controls = (
     <div className="health-controls">
-      <div className="segmented" role="group" aria-label={t('health.range')}>
-        {RANGES.map((rangeChoice) => (
-          <button
-            key={rangeChoice.id}
-            type="button"
-            className={range === rangeChoice.id ? 'active' : ''}
-            aria-pressed={range === rangeChoice.id}
-            onClick={() => onRange(rangeChoice.id)}
-          >
-            {t(rangeChoice.label)}
-          </button>
-        ))}
-      </div>
-      <div className="segmented" role="group" aria-label={t('health.period')}>
-        {PERIODS.map((periodChoice) => (
-          <button
-            key={periodChoice.id}
-            type="button"
-            className={period === periodChoice.id ? 'active' : ''}
-            aria-pressed={period === periodChoice.id}
-            onClick={() => onPeriod(periodChoice.id)}
-          >
-            {t(periodChoice.label)}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        size="compact"
+        label={t('health.range')}
+        options={RANGES.map((rangeChoice) => ({ key: rangeChoice.id, label: t(rangeChoice.label) }))}
+        selectedKey={range}
+        onSelect={onRange}
+      />
+      <SegmentedControl
+        size="compact"
+        label={t('health.period')}
+        options={PERIODS.map((periodChoice) => ({ key: periodChoice.id, label: t(periodChoice.label) }))}
+        selectedKey={period}
+        onSelect={onPeriod}
+      />
     </div>
   )
 
@@ -360,9 +349,9 @@ export function HealthTypePanel({
       action={
         ownerUserId === null ? (
           <MenuButton
-            className="icon-action"
+            className="icon-button is-compact"
             label={t('health.moreMenu', { name: typeLabel })}
-            icon={<MoreIcon size={16} />}
+            icon={<MoreIcon />}
             render={(close) => (
               <button
                 type="button"

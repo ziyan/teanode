@@ -2,14 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { graphql } from '../../api'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../../components/settingsList'
-import { Tag } from '../../components/common'
-import { Tooltip } from '../../components/tooltip'
+import { Loading, Tag } from '../../components/common'
 import { ListIcon, TrashIcon } from '../../components/icons'
 import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { Markdown } from '../../components/markdown'
 import { useToast } from '../../components/toast'
 import { useTranslation } from '../../i18n/i18n'
 import { LIST_SOURCE_TYPES, SourceType, sourceTypeReaderKey } from '../../components/sourceTypeSettings'
+import { IconButton } from '../../components/iconButton'
+import { SearchField } from '../../components/searchField'
 
 // Source types: how a knowledge source is read. The operator installs one
 // from the registry, or adds a file of their own, and everybody here can
@@ -180,28 +181,23 @@ export function SourceTypesSection() {
               actions={
                 <div className="row-actions">
                   {sourceType.guide.trim() !== '' ? (
-                    <Tooltip label={t('sourceTypes.guide')}>
-                      <button
-                        type="button"
-                        className="icon-action"
-                        aria-label={`${sourceType.name}: ${t('sourceTypes.guide')}`}
-                        onClick={() => setReading(sourceType)}
-                      >
-                        <ListIcon size={16} />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      size="compact"
+                      label={t('sourceTypes.guide')}
+                      accessibleLabel={`${sourceType.name}: ${t('sourceTypes.guide')}`}
+                      icon={<ListIcon />}
+                      onClick={() => setReading(sourceType)}
+                    />
                   ) : null}
-                  <Tooltip label={t('agentSettings.remove')}>
-                    <button
-                      type="button"
-                      className="icon-action danger"
-                      aria-label={`${sourceType.name}: ${t('agentSettings.remove')}`}
-                      disabled={busy === sourceType.name}
-                      onClick={() => setRemoving(sourceType)}
-                    >
-                      <TrashIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('agentSettings.remove')}
+                    accessibleLabel={`${sourceType.name}: ${t('agentSettings.remove')}`}
+                    icon={<TrashIcon />}
+                    tone="danger"
+                    disabled={busy === sourceType.name}
+                    onClick={() => setRemoving(sourceType)}
+                  />
                 </div>
               }
             />
@@ -215,16 +211,14 @@ export function SourceTypesSection() {
         title={t('sourceTypes.registry')}
         description={t('sourceTypes.registryDescription')}
         action={
-          <input
-            type="search"
+          <SearchField
             value={filter}
-            placeholder={t('agentSettings.skillRegistryFilter')}
-            aria-label={t('agentSettings.skillRegistryFilter')}
-            onChange={(event) => setFilter(event.target.value)}
+            onChange={setFilter}
+            label={t('agentSettings.skillRegistryFilter')}
           />
         }
       >
-        {offers === null ? <p className="muted">{t('agentSettings.skillRegistryLoading')}</p> : null}
+        {offers === null ? <Loading /> : null}
         {offers !== null && offers.length === 0 ? <SettingsEmpty>{t('agentSettings.noOffers')}</SettingsEmpty> : null}
         {(offers ?? [])
           .filter((offer) => {

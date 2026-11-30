@@ -4,12 +4,12 @@ import { useParams } from 'react-router-dom'
 import { Credential, graphql } from '../api'
 import { Tag } from '../components/common'
 import { ConfirmDialog, FormDialog } from '../components/dialog'
-import { Tooltip } from '../components/tooltip'
 import { PencilIcon, TrashIcon } from '../components/icons'
 import { SecretDialog, SettingsEmpty, SettingsSection } from '../components/settingsList'
 import { useToast } from '../components/toast'
 import { useTranslation } from '../i18n/i18n'
 import { DomainTabProps } from './domainTabs'
+import { IconButton } from '../components/iconButton'
 
 const CREATE_CREDENTIAL = `
   mutation ($domainId: String!, $comment: String) {
@@ -94,26 +94,21 @@ export function DomainCredentialsTab({ domain, run }: DomainTabProps) {
                   <td className="mono muted">{credential.id}</td>
                   <td className="shrink">
                     <div className="row-actions">
-                      <Tooltip label={t('common.edit')}>
-                        <button
-                          type="button"
-                          className="icon-action"
-                          aria-label={`${credential.comment || credential.id}: ${t('common.edit')}`}
-                          onClick={() => edit(credential)}
-                        >
-                          <PencilIcon size={16} />
-                        </button>
-                      </Tooltip>
-                      <Tooltip label={t('common.remove')}>
-                        <button
-                          type="button"
-                          className="icon-action danger"
-                          aria-label={`${credential.comment || credential.id}: ${t('common.remove')}`}
-                          onClick={() => setDeleting(credential)}
-                        >
-                          <TrashIcon size={16} />
-                        </button>
-                      </Tooltip>
+                      <IconButton
+                        size="compact"
+                        label={t('common.edit')}
+                        accessibleLabel={`${credential.comment || credential.id}: ${t('common.edit')}`}
+                        icon={<PencilIcon />}
+                        onClick={() => edit(credential)}
+                      />
+                      <IconButton
+                        size="compact"
+                        label={t('common.remove')}
+                        accessibleLabel={`${credential.comment || credential.id}: ${t('common.remove')}`}
+                        icon={<TrashIcon />}
+                        tone="danger"
+                        onClick={() => setDeleting(credential)}
+                      />
                     </div>
                   </td>
                 </tr>

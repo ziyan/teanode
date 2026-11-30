@@ -6,9 +6,9 @@ import { ConfirmDialog } from './dialog'
 import { ArrowLeftIcon, StopIcon } from './icons'
 import { RelativeTime } from './relativeTime'
 import { useToast } from './toast'
-import { Tooltip } from './tooltip'
 import { useQuery } from './useQuery'
 import { Trans, useTranslation } from '../i18n/i18n'
+import { IconButton } from './iconButton'
 
 // What the agent's shell tool left running on the person's computers: the
 // commands it started in the background, or moved there when one outlived
@@ -425,11 +425,7 @@ function BackgroundPanelOutput({
   return (
     <>
       <header className="background-menu-head">
-        <Tooltip label={t('backgroundCommands.back')}>
-          <button type="button" className="icon-action" aria-label={t('backgroundCommands.back')} onClick={onBack}>
-            <ArrowLeftIcon size={14} />
-          </button>
-        </Tooltip>
+        <IconButton size="compact" label={t('backgroundCommands.back')} icon={<ArrowLeftIcon />} onClick={onBack} />
         <strong>{t('backgroundCommands.outputTitle')}</strong>
         {isRunning ? (
           <StopButton

@@ -4,11 +4,11 @@ import { graphql } from '../../api'
 import { FormDialog } from '../../components/dialog'
 import { CloseIcon } from '../../components/icons'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useTranslation } from '../../i18n/i18n'
 import { TAX_DOCUMENT_UPLOAD_PATH, TaxFormFinding, taxFormKindName } from './financeApi'
 import { RECORD_TAX_FORM, TAX_FORM_KINDS, TaxFormEntryInput } from './financeEntryApi'
 import { SourceFile, SourceFileField, blankToUndefined, isOptionalDecimal } from './financeEntryCommon'
+import { IconButton } from '../../components/iconButton'
 
 // The dialog that records a tax form by hand: the Add tax form button on
 // the Taxes page opens it. It asks for the form as RecordTaxForm takes it
@@ -225,17 +225,16 @@ export function TaxFormEntryDialog({
               />
               {t('finance.entryBoxIsChecked')}
             </label>
-            <Tooltip label={t('common.remove')}>
-              <button
-                type="button"
-                className="icon-action danger finance-entry-line-remove"
-                disabled={entries.length === 1}
-                aria-label={`${t('finance.entryBoxNumber', { number: index + 1 })}: ${t('common.remove')}`}
-                onClick={() => removeEntry(entry.key)}
-              >
-                <CloseIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('common.remove')}
+              accessibleLabel={`${t('finance.entryBoxNumber', { number: index + 1 })}: ${t('common.remove')}`}
+              icon={<CloseIcon />}
+              tone="danger"
+              className="finance-entry-line-remove"
+              disabled={entries.length === 1}
+              onClick={() => removeEntry(entry.key)}
+            />
           </div>
         ))}
         <button type="button" onClick={addEntry}>

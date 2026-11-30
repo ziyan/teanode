@@ -3,13 +3,13 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { graphql } from '../api'
 import { Avatar } from '../components/avatar'
-import { PageHeadingActions } from '../components/breadcrumb'
 import { Select } from '../components/select'
 import { contactPhotoAddress, SET_CONTACT_ACCOUNT, useContactEditor } from '../components/contactEditor'
 import { Column, DataTable } from '../components/dataTable'
 import { ConfirmDialog, FormDialog } from '../components/dialog'
 import { PencilIcon, TrashIcon, UserIcon, KeptPersonIcon } from '../components/icons'
-import { Tooltip } from '../components/tooltip'
+import { IconButton } from '../components/iconButton'
+import { PageToolbar } from '../components/pageToolbar'
 import { SenderLogo } from '../components/senderLogo'
 import { useQuery } from '../components/useQuery'
 import { useToast } from '../components/toast'
@@ -346,43 +346,33 @@ export function AddressBookPage() {
             {/* Which contact is the person is their own note about their own
                 book; a circle's card is nobody's to mark. */}
             {isCircleBook ? null : (
-              <Tooltip label={contact.id === myContactId ? t('agent.myContactClear') : t('agent.myContactSet')}>
-                {/* The card that is the person shows a person with a tick,
-                    in the accent: the same outline in both states left "not
-                    me" and "that is you" telling apart by tooltip alone. */}
-                <button
-                  type="button"
-                  className={contact.id === myContactId ? 'icon-action marked' : 'icon-action'}
-                  disabled={busy}
-                  aria-label={`${contact.name}: ${contact.id === myContactId ? t('agent.myContactClear') : t('agent.myContactSet')}`}
-                  onClick={() => void markAsMe(contact.id === myContactId ? null : contact)}
-                >
-                  {contact.id === myContactId ? <KeptPersonIcon size={16} /> : <UserIcon size={16} />}
-                </button>
-              </Tooltip>
-            )}
-            <Tooltip label={t('common.edit')}>
-              <button
-                type="button"
-                className="icon-action"
-                aria-label={`${contact.name}: ${t('common.edit')}`}
-                disabled={busy || editor.isBusy || editor.openingContactId === contact.id}
-                onClick={() => void editor.open(contact.id)}
-              >
-                <PencilIcon size={16} />
-              </button>
-            </Tooltip>
-            <Tooltip label={t('common.delete')}>
-              <button
-                type="button"
-                className="icon-action danger"
-                aria-label={`${contact.name}: ${t('common.delete')}`}
+              <IconButton
+                size="compact"
+                className={contact.id === myContactId ? 'marked' : undefined}
+                label={contact.id === myContactId ? t('agent.myContactClear') : t('agent.myContactSet')}
+                accessibleLabel={`${contact.name}: ${contact.id === myContactId ? t('agent.myContactClear') : t('agent.myContactSet')}`}
+                icon={contact.id === myContactId ? <KeptPersonIcon /> : <UserIcon />}
                 disabled={busy}
-                onClick={() => setDeleting(contact)}
-              >
-                <TrashIcon size={16} />
-              </button>
-            </Tooltip>
+                onClick={() => void markAsMe(contact.id === myContactId ? null : contact)}
+              />
+            )}
+            <IconButton
+              size="compact"
+              label={t('common.edit')}
+              accessibleLabel={`${contact.name}: ${t('common.edit')}`}
+              icon={<PencilIcon />}
+              disabled={busy || editor.isBusy || editor.openingContactId === contact.id}
+              onClick={() => void editor.open(contact.id)}
+            />
+            <IconButton
+              size="compact"
+              tone="danger"
+              label={t('common.delete')}
+              accessibleLabel={`${contact.name}: ${t('common.delete')}`}
+              icon={<TrashIcon />}
+              disabled={busy}
+              onClick={() => setDeleting(contact)}
+            />
           </div>
         ),
       },
@@ -460,46 +450,50 @@ export function AddressBookPage() {
   }))
   return (
     <>
-      <PageHeadingActions>
-        {isCircleBook && book?.canManage ? (
+      {/* The book shown, and at the end what is done to it: as on every
+          page's toolbar, the button that adds is the last thing in the row. */}
+      <PageToolbar
+        end={
           <>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setProblem(null)
-                setBookNameDraft(book.name)
-                setRenamingBook(true)
-              }}
-            >
-              {t('addressBook.renameBook')}
-            </button>
-            <button
-              type="button"
-              className="danger"
-              disabled={busy}
-              onClick={() => {
-                setProblem(null)
-                setDeletingBook(true)
-              }}
-            >
-              {t('addressBook.deleteBook')}
+            {isCircleBook && book?.canManage ? (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setProblem(null)
+                    setBookNameDraft(book.name)
+                    setRenamingBook(true)
+                  }}
+                >
+                  {t('addressBook.renameBook')}
+                </button>
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={busy}
+                  onClick={() => {
+                    setProblem(null)
+                    setDeletingBook(true)
+                  }}
+                >
+                  {t('addressBook.deleteBook')}
+                </button>
+              </>
+            ) : null}
+            <button className="primary" type="button" disabled={!bookId} onClick={editor.openNew}>
+              {t('addressBook.new')}
             </button>
           </>
-        ) : null}
-        <button className="primary" type="button" disabled={!bookId} onClick={editor.openNew}>
-          {t('addressBook.new')}
-        </button>
-      </PageHeadingActions>
-
-      {bookList.length > 1 && (
-        <div className="book-toolbar">
+        }
+      >
+        {bookList.length > 1 && (
           <label>
             <span>{t('addressBook.showing')}</span>
             <Select value={bookId} label={t('addressBook.showing')} options={bookOptions} onChange={chooseBook} />
           </label>
-        </div>
-      )}
+        )}
+      </PageToolbar>
       {isCircleBook && book && (
         <p className="muted">{t('addressBook.circleBookIntro', { circle: book.circleName ?? '' })}</p>
       )}

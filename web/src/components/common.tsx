@@ -6,6 +6,7 @@ import { Tooltip } from './tooltip'
 import { useToast } from './toast'
 import { AuthenticationResults, Mail, graphql } from '../api'
 import { Key, useTranslation } from '../i18n/i18n'
+import { IconButton } from './iconButton'
 
 // A tag with nothing to say draws nothing, rather than an empty pill.
 export function Tag({ value, tone }: { value: string; tone?: 'good' | 'bad' | 'warn' }) {
@@ -159,31 +160,28 @@ export function CopyIconButton({
   const said = state === 'failed' ? t('common.copyFailed') : state === 'copied' ? t('common.copied') : name
 
   return (
-    <Tooltip label={said}>
-      <button
-        type="button"
-        className="icon-button copy-button"
-        aria-label={state === 'copied' ? t('common.copied') : name}
-        onClick={() => {
-          // The clipboard API is absent on an insecure origin, which a
-          // deployment behind plain HTTP is. Say so rather than doing nothing:
-          // the value is on the screen either way.
-          if (!navigator.clipboard) {
-            setState('failed')
-            return
-          }
-          void navigator.clipboard.writeText(value).then(
-            () => {
-              setState('copied')
-              onCopied?.(value)
-            },
-            () => setState('failed'),
-          )
-        }}
-      >
-        {state === 'copied' ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
-      </button>
-    </Tooltip>
+    <IconButton
+      size="compact"
+      className="copy-button"
+      label={said}
+      icon={state === 'copied' ? <CheckIcon /> : <CopyIcon />}
+      onClick={() => {
+        // The clipboard API is absent on an insecure origin, which a
+        // deployment behind plain HTTP is. Say so rather than doing nothing:
+        // the value is on the screen either way.
+        if (!navigator.clipboard) {
+          setState('failed')
+          return
+        }
+        void navigator.clipboard.writeText(value).then(
+          () => {
+            setState('copied')
+            onCopied?.(value)
+          },
+          () => setState('failed'),
+        )
+      }}
+    />
   )
 }
 
@@ -223,7 +221,10 @@ export function toneFor(value?: string): 'good' | 'bad' | 'warn' | undefined {
 // enough that a slow one does not look like a page that failed to load.
 const PATIENCE = 250
 
-export function Loading() {
+// Loading is said while a page or a part of it waits, after a moment so a
+// quick answer does not flash it. isInline is the one inside a menu, a row
+// or a picker, drawn where it stands rather than centered in a space.
+export function Loading({ isInline }: { isInline?: boolean } = {}) {
   const { t } = useTranslation()
   const [visible, setVisible] = useState(false)
 
@@ -235,7 +236,7 @@ export function Loading() {
   if (!visible) {
     return null
   }
-  return <p className="loading muted">{t('common.loading')}</p>
+  return <p className={isInline ? 'loading is-inline muted' : 'loading muted'}>{t('common.loading')}</p>
 }
 
 // Whatever went wrong, said in the one place the eye already looks for it.

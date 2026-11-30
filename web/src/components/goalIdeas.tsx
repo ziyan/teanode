@@ -10,6 +10,7 @@ import { Idea, IdeaList, IdeaRow, LIST_IDEAS, setIdeaStatus, startIdea } from '.
 import { SettingsSection } from './settingsList'
 import { useToast } from './toast'
 import { useQuery } from './useQuery'
+import { IconButton } from './iconButton'
 
 // The Ideas section of the Goals tab: what the agent offers to do for the
 // person, the ones found in their own mail and memory first and then the
@@ -188,27 +189,23 @@ function IdeaHistory({
       render: (idea) => (
         <div className="row-actions">
           {idea.ideaStatus === 'started' ? (
-            <button
-              type="button"
-              className="icon-action"
+            <IconButton
+              size="compact"
               disabled={busy}
-              title={t('ideas.markDone')}
-              aria-label={`${idea.headline}: ${t('ideas.markDone')}`}
+              label={t('ideas.markDone')}
+              accessibleLabel={`${idea.headline}: ${t('ideas.markDone')}`}
+              icon={<CheckIcon />}
               onClick={() => onMarkDone(idea)}
-            >
-              <CheckIcon size={16} />
-            </button>
+            />
           ) : null}
-          <button
-            type="button"
-            className="icon-action"
+          <IconButton
+            size="compact"
             disabled={busy}
-            title={t('ideas.restore')}
-            aria-label={`${idea.headline}: ${t('ideas.restore')}`}
+            label={t('ideas.restore')}
+            accessibleLabel={`${idea.headline}: ${t('ideas.restore')}`}
+            icon={<RestartIcon />}
             onClick={() => onRestore(idea)}
-          >
-            <RestartIcon size={16} />
-          </button>
+          />
         </div>
       ),
     },

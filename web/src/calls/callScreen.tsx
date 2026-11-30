@@ -16,6 +16,7 @@ import {
   VideoIcon,
   VideoOffIcon,
 } from '../components/icons'
+import { IconButton } from '../components/iconButton'
 import { MenuButton } from '../components/menuButton'
 import { useToast } from '../components/toast'
 import { Tooltip } from '../components/tooltip'
@@ -452,16 +453,7 @@ function CallScreenView({ activeCall }: { activeCall: ActiveChatCall }) {
               {t('calls.transcribing')}
             </span>
           ) : null}
-          <Tooltip label={t('calls.minimize')}>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t('calls.minimize')}
-              onClick={() => setMinimized(true)}
-            >
-              <MinimizeIcon size={18} />
-            </button>
-          </Tooltip>
+          <IconButton label={t('calls.minimize')} icon={<MinimizeIcon />} onClick={() => setMinimized(true)} />
         </div>
 
         {isNoticeShown ? (
@@ -470,16 +462,11 @@ function CallScreenView({ activeCall }: { activeCall: ActiveChatCall }) {
               <strong>{noticeTitle}</strong>
               <span className="muted">{t('calls.transcriptionOnHint')}</span>
             </div>
-            <Tooltip label={t('calls.dismiss')}>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={t('calls.dismiss')}
-                onClick={() => setNoticeClosedCallId(activeCall.callId)}
-              >
-                <CloseIcon size={18} />
-              </button>
-            </Tooltip>
+            <IconButton
+              label={t('calls.dismiss')}
+              icon={<CloseIcon />}
+              onClick={() => setNoticeClosedCallId(activeCall.callId)}
+            />
           </div>
         ) : null}
 
@@ -596,37 +583,26 @@ function CallMiniView({ activeCall }: { activeCall: ActiveChatCall }) {
         <span className="muted call-mini-status">{status}</span>
       </button>
       <div className="row-actions">
-        <Tooltip label={snapshot.isMuted ? t('calls.unmute') : t('calls.mute')}>
-          <button
-            type="button"
-            className="icon-action"
-            aria-label={snapshot.isMuted ? t('calls.unmute') : t('calls.mute')}
-            aria-pressed={snapshot.isMuted}
-            onClick={() => activeCall.session.setMuted(!snapshot.isMuted)}
-          >
-            {snapshot.isMuted ? <MicrophoneOffIcon size={16} /> : <MicrophoneIcon size={16} />}
-          </button>
-        </Tooltip>
-        <Tooltip label={t('calls.restore')}>
-          <button
-            type="button"
-            className="icon-action"
-            aria-label={t('calls.restore')}
-            onClick={() => setMinimized(false)}
-          >
-            <ExpandIcon size={16} />
-          </button>
-        </Tooltip>
-        <Tooltip label={t('calls.leave')}>
-          <button
-            type="button"
-            className="icon-action danger"
-            aria-label={t('calls.leave')}
-            onClick={() => void leaveCall()}
-          >
-            <PhoneHangUpIcon size={16} />
-          </button>
-        </Tooltip>
+        <IconButton
+          size="compact"
+          label={snapshot.isMuted ? t('calls.unmute') : t('calls.mute')}
+          icon={snapshot.isMuted ? <MicrophoneOffIcon /> : <MicrophoneIcon />}
+          isPressed={snapshot.isMuted}
+          onClick={() => activeCall.session.setMuted(!snapshot.isMuted)}
+        />
+        <IconButton
+          size="compact"
+          label={t('calls.restore')}
+          icon={<ExpandIcon />}
+          onClick={() => setMinimized(false)}
+        />
+        <IconButton
+          size="compact"
+          tone="danger"
+          label={t('calls.leave')}
+          icon={<PhoneHangUpIcon />}
+          onClick={() => void leaveCall()}
+        />
       </div>
     </div>
   )

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { graphql } from '../../api'
+import { IconButton } from '../../components/iconButton'
 import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import {
   ActivityIcon,
@@ -22,7 +23,6 @@ import {
   TargetIcon,
 } from '../../components/icons'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useTranslation } from '../../i18n/i18n'
 import {
   CORRECTION_MOST_COUNT,
@@ -273,12 +273,21 @@ export function NarrativeCard({
           onClose={() => setIsCorrecting(false)}
           onSubmit={(correctionText) =>
             run(async () => {
-              const answer = await graphql<{ CorrectJournalNarrative: { isCorrectionAlreadyKept: boolean } }>(CORRECT_JOURNAL_NARRATIVE, {
-                ...targetVariables(target),
-                correctionText,
-              })
+              const answer = await graphql<{ CorrectJournalNarrative: { isCorrectionAlreadyKept: boolean } }>(
+                CORRECT_JOURNAL_NARRATIVE,
+                {
+                  ...targetVariables(target),
+                  correctionText,
+                },
+              )
               setIsCorrecting(false)
-              toast.done(t(answer.CorrectJournalNarrative.isCorrectionAlreadyKept ? 'journal.correctionAlreadyKept' : 'journal.correctionSaved'))
+              toast.done(
+                t(
+                  answer.CorrectJournalNarrative.isCorrectionAlreadyKept
+                    ? 'journal.correctionAlreadyKept'
+                    : 'journal.correctionSaved',
+                ),
+              )
               await onChanged()
             }, t('journal.correctionFailed'))
           }
@@ -306,17 +315,15 @@ function Corrections({
           <span>
             <strong>{t('journal.yourCorrection')}</strong> {correction.correctionText}
           </span>
-          <Tooltip label={t('common.remove')}>
-            <button
-              type="button"
-              className="icon-action danger"
-              aria-label={`${t('common.remove')}: ${correction.correctionText}`}
-              disabled={isBusy}
-              onClick={() => onRemove(correctionIndex)}
-            >
-              <TrashIcon size={16} />
-            </button>
-          </Tooltip>
+          <IconButton
+            size="compact"
+            tone="danger"
+            label={t('common.remove')}
+            accessibleLabel={`${t('common.remove')}: ${correction.correctionText}`}
+            icon={<TrashIcon />}
+            disabled={isBusy}
+            onClick={() => onRemove(correctionIndex)}
+          />
         </li>
       ))}
     </ul>

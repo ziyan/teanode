@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { graphql } from '../api'
+import { IconButton } from '../components/iconButton'
+import { SearchField } from '../components/searchField'
 import { Tag } from '../components/common'
 import { ConfirmDialog, FormDialog } from '../components/dialog'
 import { CheckIcon, CloseIcon, UnlinkIcon } from '../components/icons'
 import { Pager, usePageInAddress } from '../components/pager'
 import { useDebounced } from '../components/preview'
-import { SettingsRow, SettingsSection } from '../components/settingsList'
-import { Tooltip } from '../components/tooltip'
+import { SettingsEmpty, SettingsRow, SettingsSection } from '../components/settingsList'
 import { useQuery } from '../components/useQuery'
 import { useTranslation } from '../i18n/i18n'
 import {
@@ -172,7 +173,7 @@ export function LinkedRecords({
         ) : undefined
       }
     >
-      {linkCount === 0 ? <p className="muted">{t('knowledge.noLinkedRecords')}</p> : null}
+      {linkCount === 0 ? <SettingsEmpty isCompact>{t('knowledge.noLinkedRecords')}</SettingsEmpty> : null}
       {groups.map((group) => (
         <div key={group.recordKind} className="linked-records-group">
           <h4 className="linked-records-kind">
@@ -210,30 +211,25 @@ export function LinkedRecords({
                 actions={
                   <div className="row-actions">
                     {isProposed(link) ? (
-                      <Tooltip label={t('memoryLinks.confirm')}>
-                        <button
-                          type="button"
-                          className="icon-action"
-                          disabled={isBusy}
-                          aria-label={`${title}: ${t('memoryLinks.confirm')}`}
-                          onClick={() => void confirm(link)}
-                        >
-                          <CheckIcon size={16} />
-                        </button>
-                      </Tooltip>
-                    ) : null}
-                    <Tooltip label={t('memoryLinks.remove')}>
-                      <button
-                        type="button"
-                        className="icon-action danger"
+                      <IconButton
+                        size="compact"
+                        label={t('memoryLinks.confirm')}
+                        accessibleLabel={`${title}: ${t('memoryLinks.confirm')}`}
+                        icon={<CheckIcon />}
                         disabled={isBusy}
-                        aria-label={`${title}: ${t('memoryLinks.remove')}`}
-                        // A guess is taken away at once; a link somebody stated asks first.
-                        onClick={() => (isProposed(link) ? void remove(link) : setRemoving(link))}
-                      >
-                        {isProposed(link) ? <CloseIcon size={16} /> : <UnlinkIcon size={16} />}
-                      </button>
-                    </Tooltip>
+                        onClick={() => void confirm(link)}
+                      />
+                    ) : null}
+                    <IconButton
+                      size="compact"
+                      tone="danger"
+                      label={t('memoryLinks.remove')}
+                      accessibleLabel={`${title}: ${t('memoryLinks.remove')}`}
+                      icon={isProposed(link) ? <CloseIcon /> : <UnlinkIcon />}
+                      disabled={isBusy}
+                      // A guess is taken away at once; a link somebody stated asks first.
+                      onClick={() => (isProposed(link) ? void remove(link) : setRemoving(link))}
+                    />
                   </div>
                 }
               />
@@ -367,15 +363,17 @@ function LinkContactDialog({
       <p className="muted">{t('memoryLinks.linkContactHint')}</p>
       <label>
         {t('memoryLinks.contactSearch')}
-        <input
-          type="search"
+        <SearchField
           value={typed}
+          onChange={setTyped}
+          label={t('memoryLinks.contactSearch')}
           placeholder={t('memoryLinks.contactSearchPlaceholder')}
-          onChange={(event) => setTyped(event.target.value)}
         />
       </label>
       <div className="contact-picker" role="radiogroup" aria-label={t('memoryLinks.contactSearch')}>
-        {contacts.length === 0 && !choices.loading ? <p className="muted">{t('memoryLinks.noContacts')}</p> : null}
+        {contacts.length === 0 && !choices.loading ? (
+          <SettingsEmpty isCompact>{t('memoryLinks.noContacts')}</SettingsEmpty>
+        ) : null}
         {contacts.map((contact) => (
           <label key={contact.id} className="checkbox contact-picker-row">
             <input

@@ -28,6 +28,8 @@ import { useFitToContent } from '../hooks/useFitToContent'
 import { budgetNearness, formatClock, formatCount, formatMoney, formatTime } from './common'
 import { useResolvedTheme } from './theme'
 import { Tooltip } from './tooltip'
+import { IconButton } from './iconButton'
+import { SearchField } from './searchField'
 import { MenuButton } from './menuButton'
 import { Markdown } from './markdown'
 import { LinkedText } from './linkedText'
@@ -2048,7 +2050,7 @@ function ArtifactCard({ artifact }: { artifact: Artifact }) {
             rel="noreferrer"
             aria-label={t('agentDrawer.openArtifact')}
           >
-            <ExternalIcon size={14} />
+            <ExternalIcon />
           </a>
         </Tooltip>
       </div>
@@ -2145,17 +2147,13 @@ export function FileCard({ file }: { file: SharedFile }) {
         )}
         <span className="muted">{formatBytes(file.size)}</span>
         {canSaveToPhotos && (
-          <Tooltip label={t('agentDrawer.saveToPhotos')}>
-            <button
-              type="button"
-              className="icon-button agent-artifact-open"
-              aria-label={t('agentDrawer.saveToPhotos')}
-              disabled={isSaving}
-              onClick={() => void saveToPhotos()}
-            >
-              <PhotoSaveIcon size={14} />
-            </button>
-          </Tooltip>
+          <IconButton
+            className="agent-artifact-open"
+            label={t('agentDrawer.saveToPhotos')}
+            icon={<PhotoSaveIcon />}
+            disabled={isSaving}
+            onClick={() => void saveToPhotos()}
+          />
         )}
         <Tooltip label={t('agentDrawer.openArtifact')}>
           <a
@@ -2165,7 +2163,7 @@ export function FileCard({ file }: { file: SharedFile }) {
             rel="noreferrer"
             aria-label={t('agentDrawer.openArtifact')}
           >
-            <ExternalIcon size={14} />
+            <ExternalIcon />
           </a>
         </Tooltip>
       </div>
@@ -2358,19 +2356,7 @@ function HeadMark({
   onToggle: () => void
   children: React.ReactNode
 }) {
-  return (
-    <Tooltip label={label}>
-      <button
-        type="button"
-        className={['icon-button', className].filter(Boolean).join(' ')}
-        aria-label={label}
-        aria-expanded={isOpen}
-        onClick={onToggle}
-      >
-        {children}
-      </button>
-    </Tooltip>
-  )
+  return <IconButton className={className} label={label} icon={children} aria-expanded={isOpen} onClick={onToggle} />
 }
 
 // AttachedComputer is one of the person's computers as the drawer lists it.
@@ -2970,15 +2956,12 @@ function GoalChip({ conversation }: { conversation: Conversation }) {
   const state = goalStateOf(conversation)
   const label = `${t(goalStateKey(state))} · ${conversation.title || conversation.goal}`
   return (
-    <Tooltip label={label}>
-      <Link
-        className={`icon-button agent-drawer-goal ${state}`}
-        aria-label={label}
-        to={`/settings/agent/goals?goal=${conversation.id}`}
-      >
-        <TargetIcon size={16} />
-      </Link>
-    </Tooltip>
+    <IconButton
+      className={`agent-drawer-goal ${state}`}
+      label={label}
+      icon={<TargetIcon />}
+      to={`/settings/agent/goals?goal=${conversation.id}`}
+    />
   )
 }
 
@@ -3002,7 +2985,7 @@ function BackgroundMark({
       isOpen={isOpen}
       onToggle={onToggle}
     >
-      <TerminalIcon size={14} />
+      <TerminalIcon />
     </HeadMark>
   )
 }
@@ -5259,60 +5242,46 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
               of the actions only the one that puts it away is its own. */}
           {conversation.kind !== 'chat' && (
             <>
-              <Tooltip label={t('agentDrawer.makeMain')}>
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={t('agentDrawer.makeMain')}
-                  onClick={() => void makeMain(conversation.id)}
-                >
-                  <StarIcon size={14} />
-                </button>
-              </Tooltip>
-              <Tooltip label={t('agentDrawer.rename')}>
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={t('agentDrawer.rename')}
-                  onClick={() => setRenaming({ id: conversation.id, title: conversation.title })}
-                >
-                  <PencilIcon size={14} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('agentDrawer.makeMain')}
+                icon={<StarIcon />}
+                onClick={() => void makeMain(conversation.id)}
+              />
+              <IconButton
+                size="compact"
+                label={t('agentDrawer.rename')}
+                icon={<PencilIcon />}
+                onClick={() => setRenaming({ id: conversation.id, title: conversation.title })}
+              />
             </>
           )}
           {/* Not on the main conversation: the server refuses to archive
               it, and an action that is always refused is worse than none. */}
-          <Tooltip label={conversation.archivedAt ? t('agentDrawer.unarchive') : t('agentDrawer.archive')}>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={`${
-                conversation.chat
-                  ? chatTitleOf(
-                      conversation.chat,
-                      ownUserId,
-                      t('chat.deletedAccount'),
-                      conversation.title || untitledConversationName(conversation, t, language),
-                    )
-                  : conversation.title || untitledConversationName(conversation, t, language)
-              }: ${conversation.archivedAt ? t('agentDrawer.unarchive') : t('agentDrawer.archive')}`}
-              onClick={() => void archiveConversation(conversation, !conversation.archivedAt)}
-            >
-              {conversation.archivedAt ? <InboxIcon size={14} /> : <ArchiveIcon size={14} />}
-            </button>
-          </Tooltip>
+          <IconButton
+            size="compact"
+            label={conversation.archivedAt ? t('agentDrawer.unarchive') : t('agentDrawer.archive')}
+            accessibleLabel={`${
+              conversation.chat
+                ? chatTitleOf(
+                    conversation.chat,
+                    ownUserId,
+                    t('chat.deletedAccount'),
+                    conversation.title || untitledConversationName(conversation, t, language),
+                  )
+                : conversation.title || untitledConversationName(conversation, t, language)
+            }: ${conversation.archivedAt ? t('agentDrawer.unarchive') : t('agentDrawer.archive')}`}
+            icon={conversation.archivedAt ? <InboxIcon /> : <ArchiveIcon />}
+            onClick={() => void archiveConversation(conversation, !conversation.archivedAt)}
+          />
           {conversation.kind !== 'chat' && (
-            <Tooltip label={t('agentDrawer.delete')}>
-              <button
-                type="button"
-                className="icon-button danger"
-                aria-label={t('agentDrawer.delete')}
-                onClick={() => setDeleting(conversation)}
-              >
-                <TrashIcon size={14} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              tone="danger"
+              label={t('agentDrawer.delete')}
+              icon={<TrashIcon />}
+              onClick={() => setDeleting(conversation)}
+            />
           )}
         </span>
       )}
@@ -5692,26 +5661,21 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
               extraActions={
                 <>
                   {canEdit ? (
-                    <button
-                      type="button"
-                      className="icon-action"
-                      title={t('chat.editMessageFrom', { name: line.authorName })}
-                      aria-label={t('chat.editMessageFrom', { name: line.authorName })}
+                    <IconButton
+                      size="compact"
+                      label={t('chat.editMessageFrom', { name: line.authorName })}
+                      icon={<PencilIcon />}
                       onClick={() => setEditing({ messageId: line.messageId as string, text: line.text })}
-                    >
-                      <PencilIcon size={14} />
-                    </button>
+                    />
                   ) : null}
                   {canDelete ? (
-                    <button
-                      type="button"
-                      className="icon-action danger"
-                      title={t('chat.deleteMessageFrom', { name: line.authorName })}
-                      aria-label={t('chat.deleteMessageFrom', { name: line.authorName })}
+                    <IconButton
+                      size="compact"
+                      tone="danger"
+                      label={t('chat.deleteMessageFrom', { name: line.authorName })}
+                      icon={<TrashIcon />}
                       onClick={() => setDeletingMessage(line)}
-                    >
-                      <TrashIcon size={14} />
-                    </button>
+                    />
                   ) : null}
                 </>
               }
@@ -6148,15 +6112,13 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
           {pending.map((file, index) => (
             <span key={`${file.name}-${index}`} className="agent-attachment-chip">
               <PaperclipIcon size={12} /> {file.name} <span className="muted">{formatBytes(file.size)}</span>
-              <button
-                type="button"
-                className="icon-action"
-                title={t('agentDrawer.remove')}
-                aria-label={`${file.name}: ${t('agentDrawer.remove')}`}
+              <IconButton
+                size="compact"
+                label={t('agentDrawer.remove')}
+                accessibleLabel={`${file.name}: ${t('agentDrawer.remove')}`}
+                icon={<CloseIcon />}
                 onClick={() => setPending((previous) => previous.filter((_, at) => at !== index))}
-              >
-                <CloseIcon size={12} />
-              </button>
+              />
             </span>
           ))}
         </div>
@@ -6273,23 +6235,18 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
               !chat.isRemoved &&
               chatCalls.isAvailable &&
               chatCalls.activeCall?.conversationId !== conversationId && (
-                <Tooltip label={chatCalls.activeCall ? t('calls.alreadyOnCall') : t('calls.start')}>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={t('calls.start')}
-                    aria-expanded={headMenu === 'call'}
-                    disabled={chatCalls.isBusy || chatCalls.activeCall !== null}
-                    onClick={() => toggleHeadMenu('call')}
-                  >
-                    <PhoneIcon size={14} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={chatCalls.activeCall ? t('calls.alreadyOnCall') : t('calls.start')}
+                  icon={<PhoneIcon />}
+                  aria-expanded={headMenu === 'call'}
+                  disabled={chatCalls.isBusy || chatCalls.activeCall !== null}
+                  onClick={() => toggleHeadMenu('call')}
+                />
               )}
             {/* A chat's menu: who is in it, its name, its sound, leaving. */}
             {chat && (
               <HeadMark label={t('chat.menu')} isOpen={headMenu === 'chat'} onToggle={() => toggleHeadMenu('chat')}>
-                <MoreIcon size={14} />
+                <MoreIcon />
               </HeadMark>
             )}
             {/* What of the person's own is attached, as a mark with the
@@ -6302,7 +6259,7 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
                 isOpen={headMenu === 'tab'}
                 onToggle={() => toggleHeadMenu('tab')}
               >
-                <GlobeIcon size={14} />
+                <GlobeIcon />
               </HeadMark>
             )}
             {computers.length > 0 && (
@@ -6318,7 +6275,7 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
                 isOpen={headMenu === 'computers'}
                 onToggle={() => toggleHeadMenu('computers')}
               >
-                <ComputerIcon size={14} />
+                <ComputerIcon />
               </HeadMark>
             )}
             {/* What this conversation has running on a computer, while
@@ -6342,13 +6299,7 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
             )}
             {/* Framed by the extension, Chrome's side panel has a close mark
                 of its own; a second one inside it is one too many. */}
-            {!standalone && (
-              <Tooltip label={t('agentDrawer.close')}>
-                <button type="button" className="icon-button" aria-label={t('agentDrawer.close')} onClick={toggle}>
-                  ×
-                </button>
-              </Tooltip>
-            )}
+            {!standalone && <IconButton label={t('agentDrawer.close')} icon="×" onClick={toggle} />}
           </div>
           {/* What this chat left running, dropped down from the head the
               way the conversations are, so the head stays where the box is
@@ -6418,18 +6369,17 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
                     side menu has its button at the top: the list below is
                     only conversations. */}
                 <div className="agent-drawer-list-head">
-                  <input
+                  <SearchField
                     className="agent-drawer-search"
-                    type="search"
+                    size="compact"
                     value={search}
-                    placeholder={t('agentDrawer.search')}
-                    aria-label={t('agentDrawer.search')}
-                    onChange={(event) => setSearch(event.target.value)}
+                    label={t('agentDrawer.search')}
+                    onChange={setSearch}
                   />
                   <MenuButton
                     label={t('agentConversations.new')}
                     className="icon-button"
-                    icon={<ComposeIcon size={16} />}
+                    icon={<ComposeIcon />}
                     render={(closeMenu) => (
                       <>
                         {available && (
@@ -6867,38 +6817,21 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
                             : t('agentDrawer.voiceListening'))}
               </p>
               {running && (
-                <Tooltip label={t('agentDrawer.stop')}>
-                  <button
-                    type="button"
-                    className="icon-button agent-stop"
-                    aria-label={t('agentDrawer.stop')}
-                    onClick={() => void stop()}
-                  >
-                    ■
-                  </button>
-                </Tooltip>
+                <IconButton className="agent-stop" label={t('agentDrawer.stop')} icon="■" onClick={() => void stop()} />
               )}
-              <Tooltip label={isMicrophoneMuted ? t('agentDrawer.voiceUnmute') : t('agentDrawer.voiceMute')}>
-                <button
-                  type="button"
-                  className="icon-button agent-voice-mute"
-                  aria-label={t('agentDrawer.voiceMute')}
-                  aria-pressed={isMicrophoneMuted}
-                  onClick={toggleMicrophoneMuted}
-                >
-                  {isMicrophoneMuted ? <MicrophoneOffIcon size={16} /> : <MicrophoneIcon size={16} />}
-                </button>
-              </Tooltip>
-              <Tooltip label={t('agentDrawer.voiceEnd')}>
-                <button
-                  type="button"
-                  className="icon-button agent-drawer-voice-end"
-                  aria-label={t('agentDrawer.voiceEnd')}
-                  onClick={toggleVoice}
-                >
-                  <PhoneHangUpIcon size={18} />
-                </button>
-              </Tooltip>
+              <IconButton
+                className="agent-voice-mute"
+                label={t('agentDrawer.voiceMute')}
+                icon={isMicrophoneMuted ? <MicrophoneOffIcon /> : <MicrophoneIcon />}
+                isPressed={isMicrophoneMuted}
+                onClick={toggleMicrophoneMuted}
+              />
+              <IconButton
+                className="agent-drawer-voice-end"
+                label={t('agentDrawer.voiceEnd')}
+                icon={<PhoneHangUpIcon />}
+                onClick={toggleVoice}
+              />
             </div>
           ) : isVoiceComposerShown ? (
             <ChatVoiceComposer
@@ -6949,7 +6882,7 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
                   label={t('agentDrawer.add')}
                   className="icon-button agent-composer-add"
                   placement="above"
-                  icon={<PlusIcon size={18} />}
+                  icon={<PlusIcon />}
                   render={(close) => (
                     <>
                       <button
@@ -7056,43 +6989,32 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
                   {draft}
                 </span>
                 {running && (
-                  <Tooltip label={t('agentDrawer.stop')}>
-                    <button
-                      type="button"
-                      className="icon-button agent-stop"
-                      aria-label={t('agentDrawer.stop')}
-                      onClick={() => void stop()}
-                    >
-                      ■
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    className="agent-stop"
+                    label={t('agentDrawer.stop')}
+                    icon="■"
+                    onClick={() => void stop()}
+                  />
                 )}
                 {voiceAvailability.isDictationAvailable && (
-                  <Tooltip label={dictation.state === 'off' ? t('dictation.start') : t('dictation.stop')}>
-                    <button
-                      type="button"
-                      className={['icon-button', 'agent-dictate', dictation.state !== 'off' ? 'is-listening' : '']
-                        .filter(Boolean)
-                        .join(' ')}
-                      aria-label={dictation.state === 'off' ? t('dictation.start') : t('dictation.stop')}
-                      aria-pressed={dictation.state !== 'off'}
-                      disabled={isRun || Boolean(actingAs)}
-                      onClick={dictation.toggle}
-                    >
-                      <MicrophoneIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    className={['agent-dictate', dictation.state !== 'off' ? 'is-listening' : '']
+                      .filter(Boolean)
+                      .join(' ')}
+                    label={dictation.state === 'off' ? t('dictation.start') : t('dictation.stop')}
+                    icon={<MicrophoneIcon />}
+                    isPressed={dictation.state !== 'off'}
+                    disabled={isRun || Boolean(actingAs)}
+                    onClick={dictation.toggle}
+                  />
                 )}
-                <Tooltip label={t('agentDrawer.send')}>
-                  <button
-                    type="submit"
-                    className="icon-button agent-send"
-                    aria-label={t('agentDrawer.send')}
-                    disabled={!canSend || isReadingConversation}
-                  >
-                    {uploading ? <span className="agent-spinner" aria-hidden="true" /> : <ArrowUpIcon size={16} />}
-                  </button>
-                </Tooltip>
+                <IconButton
+                  type="submit"
+                  className="agent-send"
+                  label={t('agentDrawer.send')}
+                  icon={uploading ? <span className="agent-spinner" aria-hidden="true" /> : <ArrowUpIcon />}
+                  disabled={!canSend || isReadingConversation}
+                />
               </form>
             </>
           )}

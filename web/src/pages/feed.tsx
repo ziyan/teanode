@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Link, useNavigate } from 'react-router-dom'
 
 import { AgentReference, askAgentAbout, graphql, openAgentConversation, subscribe } from '../api'
+import { IconButton } from '../components/iconButton'
 import { ErrorMessage, Loading } from '../components/common'
 import { FormDialog } from '../components/dialog'
 import { AGENT_FEED_CHANGED, announceFeedUnread } from '../components/feedUnread'
@@ -48,11 +49,12 @@ import {
   type FeedMedia,
 } from '../components/feedMediaLayout'
 import { Markdown } from '../components/markdown'
+import { PageToolbar } from '../components/pageToolbar'
 import { ReferenceChips } from '../components/agentReferenceChips'
 import { RelativeTime } from '../components/relativeTime'
+import { SegmentedControl } from '../components/segmentedControl'
 import { SettingsEmpty } from '../components/settingsList'
 import { SWIPE_ACTION_PX, SWIPE_STARTS_PX, swipeOffset } from '../components/swipeableLine'
-import { Tooltip } from '../components/tooltip'
 import { useToast } from '../components/toast'
 import { useFreshness } from '../components/freshness'
 import { Key, Trans, useTranslation } from '../i18n/i18n'
@@ -700,26 +702,25 @@ export function FeedPage({ feedView = 'all' }: { feedView?: FeedView }) {
     : feedItems.map((item) => ({ item, entries: [item] }))
   return (
     <div className="feed-page">
-      <div className="feed-header">
-        <div className="segmented feed-views" role="group" aria-label={t('feed.views')}>
-          {(['all', 'unread', 'dismissed'] as FeedView[]).map((view) => (
-            <button
-              key={view}
-              type="button"
-              className={view === feedView ? 'active' : ''}
-              aria-pressed={view === feedView}
-              onClick={() => navigate(FEED_VIEW_PATHS[view])}
-            >
-              {t(`feed.view.${view}`)}
+      <PageToolbar
+        end={
+          !isDismissedView && feedItems.length > 0 ? (
+            <button type="button" onClick={() => void dismissItems({ isEveryReadCard: true })}>
+              {t('feed.dismissRead')}
             </button>
-          ))}
-        </div>
-        {!isDismissedView && feedItems.length > 0 && (
-          <button type="button" onClick={() => void dismissItems({ isEveryReadCard: true })}>
-            {t('feed.dismissRead')}
-          </button>
-        )}
-      </div>
+          ) : undefined
+        }
+      >
+        <SegmentedControl
+          label={t('feed.views')}
+          selectedKey={feedView}
+          onSelect={(view) => navigate(FEED_VIEW_PATHS[view])}
+          options={(['all', 'unread', 'dismissed'] as FeedView[]).map((view) => ({
+            key: view,
+            label: t(`feed.view.${view}`),
+          }))}
+        />
+      </PageToolbar>
       {!isDismissedView && staleBundle && !isUpdateSetAside && (
         <DashboardUpdateCard
           onReload={() => window.location.reload()}
@@ -1049,17 +1050,15 @@ function FeedCard({
     >
       {isFresh && <span className="feed-fresh-dot" role="img" aria-label={t('feed.unread')} />}
       {!onRestore && (
-        <Tooltip label={t('feed.dismiss')}>
-          <button
-            type="button"
-            className={`icon-action feed-dismiss${hasCardMedia && !isFolded ? ' is-over-media' : ''}`}
-            aria-label={`${item.title}: ${t('feed.dismiss')}`}
-            disabled={isBusy}
-            onClick={() => void dismiss()}
-          >
-            <CloseIcon size={16} />
-          </button>
-        </Tooltip>
+        <IconButton
+          size="compact"
+          className={`feed-dismiss${hasCardMedia && !isFolded ? ' is-over-media' : ''}`}
+          label={t('feed.dismiss')}
+          accessibleLabel={`${item.title}: ${t('feed.dismiss')}`}
+          icon={<CloseIcon />}
+          disabled={isBusy}
+          onClick={() => void dismiss()}
+        />
       )}
       {hasCardMedia && !isFolded && <FeedMediaGallery cardMedia={cardMedia} />}
       {/* With pictures on top the symbol moves into the header line. */}
@@ -1084,16 +1083,14 @@ function FeedCard({
           {/* An answered card folds to its title and the choice; a chevron
               beside the title opens it and folds it again. */}
           {isChosen && (
-            <button
-              type="button"
-              className={`icon-action feed-fold${hasCardMedia && !isFolded ? ' is-over-media' : ''}`}
-              title={t(isFolded ? 'feed.showCard' : 'feed.foldCard')}
-              aria-label={t(isFolded ? 'feed.showCard' : 'feed.foldCard')}
+            <IconButton
+              size="compact"
+              className={`feed-fold${hasCardMedia && !isFolded ? ' is-over-media' : ''}`}
+              label={t(isFolded ? 'feed.showCard' : 'feed.foldCard')}
+              icon={isFolded ? <ChevronDownIcon /> : <ChevronUpIcon />}
               aria-expanded={!isFolded}
               onClick={() => setIsUnfolded(isFolded)}
-            >
-              {isFolded ? <ChevronDownIcon size={16} /> : <ChevronUpIcon size={16} />}
-            </button>
+            />
           )}
         </div>
         {isFolded ? (
@@ -1171,17 +1168,14 @@ function FeedCard({
           </>
         )}
         <div className="feed-footer">
-          <Tooltip label={item.isLiked ? t('feed.unlike') : t('feed.like')}>
-            <button
-              type="button"
-              className={item.isLiked ? 'icon-action feed-like is-liked' : 'icon-action feed-like'}
-              aria-label={item.isLiked ? t('feed.unlike') : t('feed.like')}
-              aria-pressed={item.isLiked}
-              onClick={() => void toggleLike()}
-            >
-              <HeartIcon size={16} />
-            </button>
-          </Tooltip>
+          <IconButton
+            size="compact"
+            className={item.isLiked ? 'feed-like is-liked' : 'feed-like'}
+            label={item.isLiked ? t('feed.unlike') : t('feed.like')}
+            icon={<HeartIcon />}
+            isPressed={item.isLiked}
+            onClick={() => void toggleLike()}
+          />
           <button type="button" className="feed-discuss" disabled={isBusy} onClick={() => void discuss()}>
             <ChatIcon size={14} /> {t('feed.discuss')}
           </button>
@@ -1195,28 +1189,23 @@ function FeedCard({
               <RelativeTime value={item.updatedAt} />
             </span>
             {onRestore && (
-              <Tooltip label={t('feed.restore')}>
-                <button
-                  type="button"
-                  className="icon-action feed-restore"
-                  aria-label={`${item.title}: ${t('feed.restore')}`}
-                  disabled={isBusy}
-                  onClick={() => void restore()}
-                >
-                  <RestoreIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                className="feed-restore"
+                label={t('feed.restore')}
+                accessibleLabel={`${item.title}: ${t('feed.restore')}`}
+                icon={<RestoreIcon />}
+                disabled={isBusy}
+                onClick={() => void restore()}
+              />
             )}
-            <Tooltip label={t('feed.aboutCard')}>
-              <button
-                type="button"
-                className="icon-action"
-                aria-label={`${item.title}: ${t('feed.aboutCard')}`}
-                onClick={() => setIsInfoOpen(true)}
-              >
-                <InfoIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('feed.aboutCard')}
+              accessibleLabel={`${item.title}: ${t('feed.aboutCard')}`}
+              icon={<InfoIcon />}
+              onClick={() => setIsInfoOpen(true)}
+            />
           </span>
         </div>
       </div>

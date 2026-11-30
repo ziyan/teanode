@@ -2,7 +2,7 @@ import { MailboxRuleCondition } from '../api'
 import { Key, useTranslation } from '../i18n/i18n'
 import { TrashIcon } from './icons'
 import { Combobox, Select } from './select'
-import { Tooltip } from './tooltip'
+import { IconButton } from './iconButton'
 
 // The conditions a message has to meet, edited as a list of lines: a mailbox
 // rule is made of them, and so is a goal that takes a turn when mail arrives.
@@ -219,17 +219,14 @@ export function MailConditionsEditor({
               )}
             </>
           )}
-          <Tooltip label={t('common.remove')}>
-            <button
-              type="button"
-              className="icon-action danger"
-              aria-label={t('common.remove')}
-              disabled={conditions.length === 1}
-              onClick={() => onChange(conditions.filter((_, at) => at !== conditionIndex))}
-            >
-              <TrashIcon size={16} />
-            </button>
-          </Tooltip>
+          <IconButton
+            size="compact"
+            tone="danger"
+            label={t('common.remove')}
+            icon={<TrashIcon />}
+            disabled={conditions.length === 1}
+            onClick={() => onChange(conditions.filter((_, at) => at !== conditionIndex))}
+          />
         </div>
       ))}
       <button

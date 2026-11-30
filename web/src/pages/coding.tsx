@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { graphql } from '../api'
+import { IconButton } from '../components/iconButton'
 import { PageHeadingActions, useHeadingActionSlot } from '../components/breadcrumb'
 import { Loading } from '../components/common'
 import { announceHerdrAsking } from '../components/herdrPresence'
@@ -37,6 +38,7 @@ import {
   TerminalIcon,
 } from '../components/icons'
 import { MenuButton } from '../components/menuButton'
+import { SegmentedControl } from '../components/segmentedControl'
 import { SettingsEmpty } from '../components/settingsList'
 import { Tooltip } from '../components/tooltip'
 import { TerminalText } from '../components/terminalText'
@@ -413,7 +415,7 @@ export function CodingPage() {
             <MenuButton
               label={t('herdr.computerActions', { computer: group.computer })}
               className="icon-button"
-              icon={<MoreIcon size={16} />}
+              icon={<MoreIcon />}
               render={(closeMenu) => (
                 <button
                   type="button"
@@ -524,14 +526,12 @@ export function CodingPage() {
             />
           ) : isReading && list.data !== null ? (
             <div className="coding-gone">
-              <button
-                type="button"
-                className="coding-back icon-button"
-                aria-label={t('herdr.back')}
+              <IconButton
+                className="coding-back"
+                label={t('herdr.back')}
+                icon={<ChevronLeftIcon />}
                 onClick={() => select(null)}
-              >
-                <ChevronLeftIcon size={18} />
-              </button>
+              />
               <p className="muted">{t('herdr.sessionGone')}</p>
             </div>
           ) : isReading ? (
@@ -776,11 +776,7 @@ function CodingSession({
   return (
     <div className="coding-session">
       <header className="coding-header">
-        <Tooltip label={t('herdr.back')}>
-          <button type="button" className="coding-back icon-button" aria-label={t('herdr.back')} onClick={onBack}>
-            <ChevronLeftIcon size={18} />
-          </button>
-        </Tooltip>
+        <IconButton className="coding-back" label={t('herdr.back')} icon={<ChevronLeftIcon />} onClick={onBack} />
         <div className="coding-header-text">
           <h2>{latest.workspaceLabel || paneNameOf(latest)}</h2>
           {/* The state sits with where the session is, so the actions share
@@ -796,7 +792,7 @@ function CodingSession({
           <MenuButton
             label={t('herdr.moreActions')}
             className="icon-button"
-            icon={<MoreIcon size={18} />}
+            icon={<MoreIcon />}
             render={(closeMenu) => (
               <>
                 <button
@@ -862,7 +858,7 @@ function CodingSession({
           <MenuButton
             label={t('herdr.newTab')}
             className="icon-button"
-            icon={<PlusIcon size={18} />}
+            icon={<PlusIcon />}
             disabled={!latest.workspaceId}
             render={(closeMenu) =>
               agentKinds.map((kind) => (
@@ -885,21 +881,18 @@ function CodingSession({
       {/* Turns, agents or the screen, by one small switch floating over the
           top right of what is shown, rather than a row of its own. */}
       <div className="coding-body">
-        <div className="segmented coding-view-switch" role="group" aria-label={t('herdr.viewGroup')}>
-          {viewChoices.map((choice) => (
-            <Tooltip key={choice.view} label={choice.label}>
-              <button
-                type="button"
-                className={choice.view === view ? 'active' : ''}
-                aria-label={choice.label}
-                aria-pressed={choice.view === view}
-                onClick={() => setView(choice.view)}
-              >
-                {choice.icon}
-              </button>
-            </Tooltip>
-          ))}
-        </div>
+        <SegmentedControl
+          size="compact"
+          className="coding-view-switch"
+          label={t('herdr.viewGroup')}
+          selectedKey={view}
+          onSelect={setView}
+          options={viewChoices.map((choice) => ({
+            key: choice.view,
+            label: choice.icon,
+            accessibleLabel: choice.label,
+          }))}
+        />
         <div
           ref={scroller}
           className={

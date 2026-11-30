@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from '../i18n/i18n'
 import { ChevronRightIcon } from './icons'
 import { Select } from './select'
-import { Tooltip } from './tooltip'
+import { IconButton } from './iconButton'
 
 // Every list that is longer than a screen pages: a range said in words,
 // the way to the page before and the page after, and for a table the
@@ -137,30 +137,24 @@ export function Pager({
           : (summary ?? (isTotalCountLowerBound ? t('pager.rangeAtLeast', range) : t('table.range', range)))}
       </span>
 
-      <Tooltip label={t('table.previous')}>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t('table.previous')}
-          disabled={pageIndex === 0 || isLoading}
-          onClick={() => onPageIndex(pageIndex - 1)}
-        >
+      <IconButton
+        size="compact"
+        label={t('table.previous')}
+        icon={
           <span className="flip">
-            <ChevronRightIcon size={16} />
+            <ChevronRightIcon />
           </span>
-        </button>
-      </Tooltip>
-      <Tooltip label={t('table.next')}>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t('table.next')}
-          disabled={!canGoToNextPage || isLoading}
-          onClick={() => onPageIndex(pageIndex + 1)}
-        >
-          <ChevronRightIcon size={16} />
-        </button>
-      </Tooltip>
+        }
+        disabled={pageIndex === 0 || isLoading}
+        onClick={() => onPageIndex(pageIndex - 1)}
+      />
+      <IconButton
+        size="compact"
+        label={t('table.next')}
+        icon={<ChevronRightIcon />}
+        disabled={!canGoToNextPage || isLoading}
+        onClick={() => onPageIndex(pageIndex + 1)}
+      />
     </span>
   )
 }

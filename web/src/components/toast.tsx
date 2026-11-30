@@ -83,7 +83,10 @@ export function toastRoom(
   let edge = windowEdge
   for (const obstacle of obstacles) {
     const isBeside =
-      !band || obstacle.top === undefined || obstacle.bottom === undefined || (obstacle.top < band.bottom && obstacle.bottom > band.top)
+      !band ||
+      obstacle.top === undefined ||
+      obstacle.bottom === undefined ||
+      (obstacle.top < band.bottom && obstacle.bottom > band.top)
     if (obstacle.right > obstacle.left && isBeside && obstacle.left > contentLeft && obstacle.left < edge + GAP) {
       edge = Math.min(edge, obstacle.left - GAP)
     }

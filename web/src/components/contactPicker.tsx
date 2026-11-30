@@ -4,6 +4,8 @@ import { graphql } from '../api'
 import { useQuery } from './useQuery'
 import { useDebounced } from './preview'
 import { useTranslation } from '../i18n/i18n'
+import { SearchField } from './searchField'
+import { SettingsEmpty } from './settingsList'
 
 // ContactPicker is the search box and the list of the person's contacts under
 // it, one of which is chosen, for a dialog that ties something to a contact.
@@ -89,19 +91,16 @@ export function ContactPicker({
 
   return (
     <>
-      <label>
-        {t('memoryLinks.contactSearch')}
-        <input
-          type="search"
-          value={typed}
-          placeholder={t('memoryLinks.contactSearchPlaceholder')}
-          autoComplete="off"
-          onChange={(event) => setTyped(event.target.value)}
-        />
-      </label>
+      <SearchField
+        value={typed}
+        label={t('memoryLinks.contactSearch')}
+        placeholder={t('memoryLinks.contactSearchPlaceholder')}
+        onChange={setTyped}
+        inputProps={{ autoComplete: 'off' }}
+      />
       <div className="contact-picker" role="radiogroup" aria-label={t('memoryLinks.contactSearch')}>
         {contacts.length === 0 && !choices.loading ? (
-          <p className="muted contact-picker-empty">{t('memoryLinks.noContacts')}</p>
+          <SettingsEmpty isCompact>{t('memoryLinks.noContacts')}</SettingsEmpty>
         ) : null}
         {contacts.map((choice) => {
           const isChosen = chosen !== null && contactChoiceKey(chosen) === contactChoiceKey(choice)

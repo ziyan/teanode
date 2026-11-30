@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 
 import { ChevronDownIcon, ChevronRightIcon } from '../../components/icons'
-import { Tooltip } from '../../components/tooltip'
+import { IconButton } from '../../components/iconButton'
 import { useTranslation } from '../../i18n/i18n'
 import { LIST_ROW_LIMIT } from './journalApi'
 
@@ -60,18 +60,15 @@ export function CollapseButton({
   const { t } = useTranslation()
   const label = t(isCollapsed ? 'journal.expandSection' : 'journal.collapseSection', { title })
   return (
-    <Tooltip label={label}>
-      <button
-        type="button"
-        className="icon-action journal-collapse"
-        aria-expanded={!isCollapsed}
-        aria-controls={controls}
-        aria-label={label}
-        onClick={onToggle}
-      >
-        {isCollapsed ? <ChevronRightIcon size={16} /> : <ChevronDownIcon size={16} />}
-      </button>
-    </Tooltip>
+    <IconButton
+      size="compact"
+      className="journal-collapse"
+      label={label}
+      icon={isCollapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}
+      aria-expanded={!isCollapsed}
+      aria-controls={controls}
+      onClick={onToggle}
+    />
   )
 }
 

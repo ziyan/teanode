@@ -8,7 +8,6 @@ import { FormDialog } from '../components/dialog'
 import { PencilIcon, ToggleOffIcon, ToggleOnIcon } from '../components/icons'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../components/settingsList'
 import { Tabs } from '../components/tabs'
-import { Tooltip } from '../components/tooltip'
 import { OversightTab } from './agentOversight'
 import { AGENT_PARTS, AgentPart } from './settings/agentParts'
 import { IntegrationsSection } from './settings/integrations'
@@ -18,6 +17,7 @@ import { useTranslation } from '../i18n/i18n'
 import { AGENT_ADMIN_TABS, shownTabs } from '../pageTabs'
 import { Select } from '../components/select'
 import { hasPermission, useSession } from '../session'
+import { IconButton } from '../components/iconButton'
 
 // Everybody's agents, for an operator: who has one, what it may reach, what
 // it cost, and the two controls — a limit and a switch. Tokens and kinds,
@@ -323,42 +323,35 @@ export function AgentAdminPage() {
                   subtitle={detailOf(summary)}
                   actions={
                     <div className="row-actions">
-                      <Tooltip label={t('agentAdmin.setLimit')}>
-                        <button
-                          type="button"
-                          className="icon-action"
-                          aria-label={`${summary.username}: ${t('agentAdmin.setLimit')}`}
-                          onClick={() => {
-                            setLimit(summary.dailyTokens > 0 ? String(summary.dailyTokens) : '')
-                            setCost(summary.dailyCost > 0 ? String(summary.dailyCost) : '')
-                            setProblem(null)
-                            setLimiting(summary)
-                          }}
-                        >
-                          <PencilIcon size={16} />
-                        </button>
-                      </Tooltip>
-                      <Tooltip
+                      <IconButton
+                        size="compact"
+                        label={t('agentAdmin.setLimit')}
+                        accessibleLabel={`${summary.username}: ${t('agentAdmin.setLimit')}`}
+                        icon={<PencilIcon />}
+                        onClick={() => {
+                          setLimit(summary.dailyTokens > 0 ? String(summary.dailyTokens) : '')
+                          setCost(summary.dailyCost > 0 ? String(summary.dailyCost) : '')
+                          setProblem(null)
+                          setLimiting(summary)
+                        }}
+                      />
+                      <IconButton
+                        size="compact"
                         label={summary.operatorDisabledAt ? t('agentAdmin.switchOn') : t('agentAdmin.switchOff')}
-                      >
-                        <button
-                          type="button"
-                          className={summary.operatorDisabledAt ? 'icon-action' : 'icon-action danger'}
-                          aria-label={`${summary.username}: ${summary.operatorDisabledAt ? t('agentAdmin.switchOn') : t('agentAdmin.switchOff')}`}
-                          onClick={() =>
-                            void act(
-                              () =>
-                                graphql(SET_DISABLED, {
-                                  agentId: summary.agentId,
-                                  disabled: !summary.operatorDisabledAt,
-                                }),
-                              t('agentAdmin.switched'),
-                            )
-                          }
-                        >
-                          {summary.operatorDisabledAt ? <ToggleOffIcon size={16} /> : <ToggleOnIcon size={16} />}
-                        </button>
-                      </Tooltip>
+                        accessibleLabel={`${summary.username}: ${summary.operatorDisabledAt ? t('agentAdmin.switchOn') : t('agentAdmin.switchOff')}`}
+                        icon={summary.operatorDisabledAt ? <ToggleOffIcon /> : <ToggleOnIcon />}
+                        tone={summary.operatorDisabledAt ? undefined : 'danger'}
+                        onClick={() =>
+                          void act(
+                            () =>
+                              graphql(SET_DISABLED, {
+                                agentId: summary.agentId,
+                                disabled: !summary.operatorDisabledAt,
+                              }),
+                            t('agentAdmin.switched'),
+                          )
+                        }
+                      />
                     </div>
                   }
                 />

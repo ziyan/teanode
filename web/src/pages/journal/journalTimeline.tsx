@@ -2,26 +2,26 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { graphql } from '../../api'
-import { PageHeadingActions } from '../../components/breadcrumb'
 import { ErrorMessage, Loading } from '../../components/common'
 import {
   ActivityIcon,
   CalendarIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CloseIcon,
   CodeIcon,
   LocationIcon,
   MoonIcon,
-  SearchIcon,
   WalletIcon,
   WeatherIcon,
 } from '../../components/icons'
+import { IconButton } from '../../components/iconButton'
+import { PageToolbar } from '../../components/pageToolbar'
 import { Pager, usePageInAddress } from '../../components/pager'
+import { SearchField } from '../../components/searchField'
+import { SegmentedControl } from '../../components/segmentedControl'
 import { SettingsEmpty, SettingsSection } from '../../components/settingsList'
 import { Tabs } from '../../components/tabs'
 import { useQuery } from '../../components/useQuery'
-import { Tooltip } from '../../components/tooltip'
 import { Key, useTranslation } from '../../i18n/i18n'
 import { JOURNAL_TABS } from '../../pageTabs'
 import { photoSmallPreviewPath } from '../../photos/api'
@@ -142,51 +142,36 @@ function TimelineToolbar({ searched, onSearch }: { searched: string; onSearch: (
   const today = browserToday()
   const [typed, setTyped] = useState(searched)
   return (
-    <PageHeadingActions>
-      <div className="journal-toolbar">
-        <div className="segmented journal-zoom" role="group" aria-label={t('journal.zoomGroup')}>
-          <Link to={dayPath(today)}>{t('journal.zoomDay')}</Link>
-          <Link to={periodPath('week', today)}>{t('journal.zoomWeek')}</Link>
-          <Link to={periodPath('month', today)}>{t('journal.zoomMonth')}</Link>
-          <Link to={periodPath('year', today)}>{t('journal.zoomYear')}</Link>
-        </div>
-        <form
-          className="journal-search"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault()
-            onSearch(typed.trim())
-          }}
-        >
-          <SearchIcon size={16} />
-          <input
-            type="search"
-            aria-label={t('journal.searchLabel')}
-            placeholder={t('journal.searchPlaceholder')}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-          {searched !== '' && (
-            <Tooltip label={t('journal.searchClear')}>
-              <button
-                type="button"
-                className="icon-action"
-                aria-label={t('journal.searchClear')}
-                onClick={() => {
-                  setTyped('')
-                  onSearch('')
-                }}
-              >
-                <CloseIcon size={14} />
-              </button>
-            </Tooltip>
-          )}
-        </form>
+    <PageToolbar
+      end={
         <Link className="button primary" to={dayPath(today)}>
           {t('journal.writeToday')}
         </Link>
-      </div>
-    </PageHeadingActions>
+      }
+    >
+      <SearchField
+        value={typed}
+        onChange={setTyped}
+        label={t('journal.searchLabel')}
+        placeholder={t('journal.searchPlaceholder')}
+        onSubmit={onSearch}
+        onClear={() => {
+          setTyped('')
+          onSearch('')
+        }}
+      />
+      <SegmentedControl
+        className="journal-zoom"
+        label={t('journal.zoomGroup')}
+        selectedKey={null}
+        options={[
+          { key: 'day', label: t('journal.zoomDay'), to: dayPath(today) },
+          { key: 'week', label: t('journal.zoomWeek'), to: periodPath('week', today) },
+          { key: 'month', label: t('journal.zoomMonth'), to: periodPath('month', today) },
+          { key: 'year', label: t('journal.zoomYear'), to: periodPath('year', today) },
+        ]}
+      />
+    </PageToolbar>
   )
 }
 
@@ -547,27 +532,17 @@ function MonthCalendar({ month, weekStartsOn, today }: { month: string; weekStar
       title={<Link to={periodPath('month', `${month}-01`)}>{monthHeadingText(month, language)}</Link>}
       action={
         <span className="journal-month-steps">
-          <Tooltip label={monthNameText(previousMonth, language)}>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={monthNameText(previousMonth, language)}
-              onClick={() => goToMonth(previousMonth)}
-            >
-              <ChevronLeftIcon size={16} />
-            </button>
-          </Tooltip>
-          <Tooltip label={monthNameText(nextMonth, language)}>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={monthNameText(nextMonth, language)}
-              disabled={nextMonth > monthOf(today)}
-              onClick={() => goToMonth(nextMonth)}
-            >
-              <ChevronRightIcon size={16} />
-            </button>
-          </Tooltip>
+          <IconButton
+            label={monthNameText(previousMonth, language)}
+            icon={<ChevronLeftIcon />}
+            onClick={() => goToMonth(previousMonth)}
+          />
+          <IconButton
+            label={monthNameText(nextMonth, language)}
+            icon={<ChevronRightIcon />}
+            disabled={nextMonth > monthOf(today)}
+            onClick={() => goToMonth(nextMonth)}
+          />
         </span>
       }
     >

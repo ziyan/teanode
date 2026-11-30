@@ -50,6 +50,7 @@ import { ForecastDetail } from './forecastDetail'
 import { SpendingGroupBy, SummaryAmounts, spendingLines, spendingTotals } from './spendingLines'
 import { useSpendingCategoryDisplayName } from './spendingCategoryName'
 import { RING_SLICE_COUNT, SpendingRing, foldIntoOther, ringSliceClass } from './spendingRing'
+import { PageToolbar } from '../../components/pageToolbar'
 
 // The Spending section, a month or a year at a time. A month: a year of
 // spending a bar a month, and under it the month chosen there: its
@@ -80,15 +81,18 @@ export function FinanceSpendingSection() {
   const selectYear = (year: string) =>
     selectPeriod({ spendingPeriodKind: 'year', year, month: latestMonthOfYear(year, currentMonth) }, false)
   const picker = (
-    <div className="finance-period-bar">
-      <SpendingPeriodPicker
-        period={period}
-        currentMonth={currentMonth}
-        history={history}
-        onSelectPeriod={selectPeriod}
-        onWantHistory={() => setHistoryWanted(true)}
-      />
-    </div>
+    <PageToolbar
+      className="finance-period-bar"
+      end={
+        <SpendingPeriodPicker
+          period={period}
+          currentMonth={currentMonth}
+          history={history}
+          onSelectPeriod={selectPeriod}
+          onWantHistory={() => setHistoryWanted(true)}
+        />
+      }
+    />
   )
   if (period.spendingPeriodKind === 'year') {
     const today = personToday()

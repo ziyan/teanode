@@ -19,6 +19,7 @@ import {
   useWidth,
 } from './seriesChart'
 import { useTranslation } from '../i18n/i18n'
+import { SegmentedControl } from './segmentedControl'
 
 // The usage above its table: what the agents spent, drawn. By day it is a
 // column a day across the range, the tokens stacked by what they were --
@@ -172,19 +173,13 @@ export function UsageChart({
               : t('usageChart.largest', { count: String(Math.min(RANKED, rows.length)) })}
           </div>
         </div>
-        <div className="segmented" role="group" aria-label={t('usageChart.measure')}>
-          {metrics.map((choice) => (
-            <button
-              key={choice.id}
-              type="button"
-              className={metric === choice.id ? 'active' : ''}
-              aria-pressed={metric === choice.id}
-              onClick={() => setMetric(choice.id)}
-            >
-              {choice.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          size="compact"
+          label={t('usageChart.measure')}
+          options={metrics.map((choice) => ({ key: choice.id, label: choice.label }))}
+          selectedKey={metric}
+          onSelect={setMetric}
+        />
       </div>
       <div className="usage-chart-plot" ref={holder}>
         {width > 0 &&

@@ -4,8 +4,8 @@ import { ErrorMessage, Loading } from '../../components/common'
 import { AlbumIcon, CloseIcon, PlusIcon } from '../../components/icons'
 import { SettingsEmpty } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
+import { IconButton } from '../../components/iconButton'
 import { useTranslation } from '../../i18n/i18n'
 import {
   createPhotoAlbum,
@@ -194,16 +194,13 @@ function AccountAlbumsPage() {
                   <button type="button" onClick={() => setSuggestion(entry)}>
                     {t('photos.createAlbum')}
                   </button>
-                  <Tooltip label={t('photos.notNow')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`${entry.albumTitle}: ${t('photos.notNow')}`}
-                      onClick={() => dismissSuggestion(entry)}
-                    >
-                      <CloseIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('photos.notNow')}
+                    accessibleLabel={`${entry.albumTitle}: ${t('photos.notNow')}`}
+                    icon={<CloseIcon />}
+                    onClick={() => dismissSuggestion(entry)}
+                  />
                 </div>
               </li>
             ))}

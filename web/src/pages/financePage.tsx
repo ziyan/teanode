@@ -28,6 +28,7 @@ import {
 import { FinanceSpendingSection } from './finance/financeSpending'
 import { FinanceTaxesSection } from './finance/financeTaxes'
 import { FinanceTransactionsSection } from './finance/financeTransactions'
+import { PageToolbar } from '../components/pageToolbar'
 
 // Where the Finance page's setup is: linking an institution and choosing
 // the reporting currency are the agent page's Finance tab.
@@ -161,7 +162,7 @@ export function FinancePage() {
   ]
   const picker =
     sharers.length > 0 ? (
-      <div className="finance-toolbar">
+      <PageToolbar>
         <label>
           <span>{t('finance.person')}</span>
           <Select
@@ -171,7 +172,7 @@ export function FinancePage() {
             onChange={choosePerson}
           />
         </label>
-      </div>
+      </PageToolbar>
     ) : null
   // Somebody's shared accounts are not the person's own sections: they are
   // drawn instead of the tabs, with the picker to go back to one's own.

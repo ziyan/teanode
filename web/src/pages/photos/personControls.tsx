@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../../components/avatar'
+import { Loading } from '../../components/common'
 import { FormDialog } from '../../components/dialog'
 import { EyeIcon, EyeOffIcon, MergeIcon, PencilIcon, UnlinkIcon } from '../../components/icons'
 import { personName as circlePersonName } from '../../components/personLabel'
 import { useDebounced } from '../../components/preview'
+import { SearchField } from '../../components/searchField'
+import { SettingsEmpty } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
@@ -164,13 +167,12 @@ export function NamePersonDialog({
       <p className="muted">{t('photos.nameHint')}</p>
       <label>
         <span>{t('photos.contactSearch')}</span>
-        <input
-          type="search"
+        <SearchField
           value={typed}
-          maxLength={MOST_CONTACT_NAME_CHARACTERS}
+          onChange={setTyped}
+          label={t('photos.contactSearch')}
           placeholder={t('photos.contactSearchPlaceholder')}
-          autoComplete="off"
-          onChange={(event) => setTyped(event.target.value)}
+          inputProps={{ maxLength: MOST_CONTACT_NAME_CHARACTERS, autoComplete: 'off' }}
         />
       </label>
       <div className="contact-picker" role="radiogroup" aria-label={t('photos.contactSearch')}>
@@ -183,7 +185,7 @@ export function NamePersonDialog({
           </label>
         )}
         {contacts.length === 0 && !choices.loading && !canMakeContact ? (
-          <p className="muted contact-picker-empty">{t('photos.noContacts')}</p>
+          <SettingsEmpty isCompact>{t('photos.noContacts')}</SettingsEmpty>
         ) : null}
         {contacts.map((contact) => {
           const label = contactChoiceLabel(contact)
@@ -352,7 +354,11 @@ export function MergePersonDialog({
     >
       <p className="muted">{t('photos.mergeHint')}</p>
       {others.length === 0 ? (
-        <p className="muted">{isLoading ? t('common.loading') : t('photos.mergeNobody')}</p>
+        isLoading ? (
+          <Loading isInline />
+        ) : (
+          <SettingsEmpty isCompact>{t('photos.mergeNobody')}</SettingsEmpty>
+        )
       ) : (
         <div className="photo-person-choices" role="radiogroup" aria-label={t('photos.mergeChoose')}>
           {others.map((other) => (
@@ -402,16 +408,14 @@ export function PersonActions({
     <span className="photo-icon-actions">
       <PhotoIconAction
         label={isNamed ? t('photos.changeName') : t('photos.nameThisPerson')}
-        icon={<PencilIcon size={16} />}
+        icon={<PencilIcon />}
         onClick={onName}
       />
-      {isNamed && (
-        <PhotoIconAction label={t('photos.removeName')} icon={<UnlinkIcon size={16} />} onClick={onRemoveName} />
-      )}
-      <PhotoIconAction label={t('photos.mergeWith')} icon={<MergeIcon size={16} />} onClick={onMerge} />
+      {isNamed && <PhotoIconAction label={t('photos.removeName')} icon={<UnlinkIcon />} onClick={onRemoveName} />}
+      <PhotoIconAction label={t('photos.mergeWith')} icon={<MergeIcon />} onClick={onMerge} />
       <PhotoIconAction
         label={person.isHidden ? t('photos.showPerson') : t('photos.hidePerson')}
-        icon={person.isHidden ? <EyeIcon size={16} /> : <EyeOffIcon size={16} />}
+        icon={person.isHidden ? <EyeIcon /> : <EyeOffIcon />}
         onClick={onToggleHidden}
       />
     </span>

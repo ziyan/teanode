@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CheckIcon, CopyIcon, ReplyIcon, SmileIcon } from './icons'
+import { IconButton } from './iconButton'
 
 // How far a finger has to move sideways before it is a swipe rather than a
 // tap or the start of a scroll (as a mailbox row's), how far a message is
@@ -211,15 +212,13 @@ export function SwipeableLine({
       )}
       {offset > 0 &&
         (isCopyTapWaiting ? (
-          <button
-            type="button"
-            className="agent-swipe-action copy waiting icon-action"
-            title={copyLabel}
-            aria-label={copyLabel}
+          <IconButton
+            size="compact"
+            className="agent-swipe-action copy waiting"
+            label={copyLabel}
+            icon={<CopyIcon />}
             onClick={() => copy(false, true)}
-          >
-            <CopyIcon size={18} />
-          </button>
+          />
         ) : (
           <span
             className={['agent-swipe-action copy', isCopied ? 'copied' : ''].filter(Boolean).join(' ')}
@@ -231,23 +230,15 @@ export function SwipeableLine({
         ))}
       <span className="agent-line-actions">
         {actionsLabel ? <span className="agent-line-actions-label">{actionsLabel}</span> : null}
-        {onReact && (
-          <button type="button" className="icon-action" title={reactLabel} aria-label={reactLabel} onClick={onReact}>
-            <SmileIcon size={14} />
-          </button>
-        )}
-        <button
-          type="button"
-          className={['icon-action', isCopied ? 'copied' : ''].filter(Boolean).join(' ')}
-          title={copyLabel}
-          aria-label={copyLabel}
+        {onReact && <IconButton size="compact" label={reactLabel ?? ''} icon={<SmileIcon />} onClick={onReact} />}
+        <IconButton
+          size="compact"
+          className={isCopied ? 'copied' : undefined}
+          label={copyLabel}
+          icon={isCopied ? <CheckIcon /> : <CopyIcon />}
           onClick={() => copy(false, false)}
-        >
-          {isCopied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-        </button>
-        <button type="button" className="icon-action" title={replyLabel} aria-label={replyLabel} onClick={onReply}>
-          <ReplyActionIcon size={14} />
-        </button>
+        />
+        <IconButton size="compact" label={replyLabel} icon={<ReplyActionIcon />} onClick={onReply} />
         {extraActions}
       </span>
     </div>

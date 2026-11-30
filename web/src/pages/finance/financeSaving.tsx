@@ -132,7 +132,7 @@ export function SavingSummaryPanel({
       {summary && !hasBudgets && !year ? <SettingsEmpty>{t('finance.noSavingBudgets')}</SettingsEmpty> : null}
       {summary && !hasBudgets && year ? (
         <>
-          <p className="muted">{t('finance.noSavingBudgetsYear', { year })}</p>
+          <SettingsEmpty isCompact>{t('finance.noSavingBudgetsYear', { year })}</SettingsEmpty>
           <div className="table-wrap">
             <table className="numbers-table finance-table finance-saving-table">
               <thead>

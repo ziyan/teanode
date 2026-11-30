@@ -12,8 +12,8 @@ import { useToast } from './toast'
 import { useQuery } from './useQuery'
 import { useTranslation } from '../i18n/i18n'
 import { uploadFiles } from '../upload'
-import { Tooltip } from './tooltip'
 import { useDictation, useVoiceAvailability } from '../voice/useDictation'
+import { IconButton } from './iconButton'
 
 // The person's herdr sessions: the Claude Code and Codex sessions they keep
 // in herdr's panes, on each attached computer, which their agent works in
@@ -584,15 +584,13 @@ export function HerdrSendForm({
             {pending.map((file, index) => (
               <span key={`${file.name}-${index}`} className="agent-attachment-chip">
                 <PaperclipIcon size={12} /> {file.name} <span className="muted">{formatBytes(file.size)}</span>
-                <button
-                  type="button"
-                  className="icon-action"
-                  title={t('agentDrawer.remove')}
-                  aria-label={`${file.name}: ${t('agentDrawer.remove')}`}
+                <IconButton
+                  size="compact"
+                  label={t('agentDrawer.remove')}
+                  accessibleLabel={`${file.name}: ${t('agentDrawer.remove')}`}
+                  icon={<CloseIcon />}
                   onClick={() => setPending((previous) => previous.filter((_, at) => at !== index))}
-                >
-                  <CloseIcon size={12} />
-                </button>
+                />
               </span>
             ))}
           </div>
@@ -622,17 +620,12 @@ export function HerdrSendForm({
             event.target.value = ''
           }}
         />
-        <Tooltip label={t('herdr.attach')}>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t('herdr.attach')}
-            disabled={!isSendable || isSending}
-            onClick={() => filePicker.current?.click()}
-          >
-            <PaperclipIcon size={16} />
-          </button>
-        </Tooltip>
+        <IconButton
+          label={t('herdr.attach')}
+          icon={<PaperclipIcon />}
+          disabled={!isSendable || isSending}
+          onClick={() => filePicker.current?.click()}
+        />
         <textarea
           ref={box}
           rows={1}
@@ -674,31 +667,22 @@ export function HerdrSendForm({
           }}
         />
         {voice.isDictationAvailable && (
-          <Tooltip label={dictation.state === 'off' ? t('dictation.start') : t('dictation.stop')}>
-            <button
-              type="button"
-              className={['icon-button', 'agent-dictate', dictation.state !== 'off' ? 'is-listening' : '']
-                .filter(Boolean)
-                .join(' ')}
-              aria-label={dictation.state === 'off' ? t('dictation.start') : t('dictation.stop')}
-              aria-pressed={dictation.state !== 'off'}
-              disabled={!isSendable || isSending}
-              onClick={dictation.toggle}
-            >
-              <MicrophoneIcon size={16} />
-            </button>
-          </Tooltip>
+          <IconButton
+            className={['agent-dictate', dictation.state !== 'off' ? 'is-listening' : ''].filter(Boolean).join(' ')}
+            label={dictation.state === 'off' ? t('dictation.start') : t('dictation.stop')}
+            icon={<MicrophoneIcon />}
+            isPressed={dictation.state !== 'off'}
+            disabled={!isSendable || isSending}
+            onClick={dictation.toggle}
+          />
         )}
-        <Tooltip label={t('herdr.send')}>
-          <button
-            type="submit"
-            className="icon-button agent-send"
-            aria-label={t('herdr.send')}
-            disabled={!isSendable || isSending || !isSendReady}
-          >
-            <ArrowUpIcon size={16} />
-          </button>
-        </Tooltip>
+        <IconButton
+          type="submit"
+          className="agent-send"
+          label={t('herdr.send')}
+          icon={<ArrowUpIcon />}
+          disabled={!isSendable || isSending || !isSendReady}
+        />
       </form>
     </>
   )

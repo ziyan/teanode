@@ -4,10 +4,11 @@ import { graphql } from '../../api'
 import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { PencilIcon } from '../../components/icons'
 import { SelectOption } from '../../components/select'
-import { SettingsRow } from '../../components/settingsList'
+import { SettingsEmpty, SettingsRow } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { Key, useTranslation } from '../../i18n/i18n'
+import { IconButton } from '../../components/iconButton'
+import { Loading } from '../../components/common'
 
 // The models a provider offers, listed under its credential: each a row
 // with its name over its id, a dialog for one model's own settings, and
@@ -152,17 +153,14 @@ export function ProviderModels({
           badge={entry.isEnabled ? null : <span className="muted">{t('agentSettings.modelOff')}</span>}
           subtitle={<span className="mono">{entry.model}</span>}
           actions={
-            <Tooltip label={t('common.edit')}>
-              <button
-                type="button"
-                className="icon-action"
-                aria-label={`${modelLabel(entry)}: ${t('common.edit')}`}
-                disabled={busy}
-                onClick={() => setEditing(entry.model)}
-              >
-                <PencilIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('common.edit')}
+              accessibleLabel={`${modelLabel(entry)}: ${t('common.edit')}`}
+              icon={<PencilIcon />}
+              disabled={busy}
+              onClick={() => setEditing(entry.model)}
+            />
           }
         />
       ))}
@@ -269,8 +267,10 @@ function AddModelDialog({
         <span>{t('agentSettings.addModelFilter')}</span>
         <input value={typed} autoComplete="off" onChange={(event) => setTyped(event.target.value)} />
       </label>
-      {offered === null ? <p className="muted">{t('agentSettings.addModelLoading')}</p> : null}
-      {offered !== null && shown.length === 0 ? <p className="muted">{t('agentSettings.addModelNone')}</p> : null}
+      {offered === null ? <Loading isInline /> : null}
+      {offered !== null && shown.length === 0 ? (
+        <SettingsEmpty isCompact>{t('agentSettings.addModelNone')}</SettingsEmpty>
+      ) : null}
       {shown.length > 0 ? (
         <div className="model-choices" role="list">
           {shown.map((listed) => (
@@ -473,7 +473,7 @@ function ModelDialog({
           ))}
         </div>
       ) : (
-        <p className="muted">{t('agentSettings.modelUsedForNone')}</p>
+        <SettingsEmpty isCompact>{t('agentSettings.modelUsedForNone')}</SettingsEmpty>
       )}
     </FormDialog>
   )

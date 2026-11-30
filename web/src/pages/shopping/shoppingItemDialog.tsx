@@ -34,6 +34,7 @@ import {
   uploadAgentAttachment,
 } from './shoppingItems'
 import { ShoppingPicture } from './shoppingParts'
+import { SettingsEmpty } from '../../components/settingsList'
 
 // The dialog that makes an item or changes one: what it is, where to get it,
 // how many are needed and what one costs. Changing one also shows its picture
@@ -492,7 +493,7 @@ function PriceHistory({ shoppingItemId }: { shoppingItemId: string }) {
     <section className="shopping-prices" aria-label={t('shopping.priceOverTime')}>
       <ErrorMessage error={prices.error} />
       <h4>{t('shopping.priceOverTime')}</h4>
-      {prices.data && list.length === 0 ? <p className="muted">{t('shopping.noPrices')}</p> : null}
+      {prices.data && list.length === 0 ? <SettingsEmpty isCompact>{t('shopping.noPrices')}</SettingsEmpty> : null}
       <PriceChart prices={list} />
       <PriceRange prices={list} />
       {list.length > 0 ? (

@@ -3,17 +3,13 @@ import { cleanup, render } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 
 import { SettingsRow } from './settingsList'
-import { Tooltip } from './tooltip'
+import { IconButton } from './iconButton'
 import { TranslationProvider } from '../i18n/i18n'
 
 afterEach(cleanup)
 
 function iconButton(label: string) {
-  return (
-    <Tooltip label={label}>
-      <button type="button" className="icon-action" aria-label={label} />
-    </Tooltip>
-  )
+  return <IconButton size="compact" label={label} icon={null} />
 }
 
 function rowOf(actions: React.ReactNode) {

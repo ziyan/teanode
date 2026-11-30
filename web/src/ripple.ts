@@ -59,7 +59,7 @@ const ROWS = '.subscription-row, .mailbox-row, .access-pick-row, tr.linked'
 // The controls a row carries that are their own act rather than the row's.
 // Anything else inside a row is the row's label, however it is named — which
 // is the rule, so that a row added later needs nothing added here.
-const ROW_ACTIONS = '.icon-button, .icon-action, input, .row-actions, .mailbox-star'
+const ROW_ACTIONS = '.icon-button, input, .row-actions, .mailbox-star'
 
 function pressable(target: EventTarget | null): HTMLElement | null {
   const pressed = (target as HTMLElement | null)?.closest?.(PRESSABLE) as HTMLElement | null
@@ -84,9 +84,7 @@ function pressable(target: EventTarget | null): HTMLElement | null {
   // noticed it stood for a row.
   const row = pressed.closest(ROWS) as HTMLElement | null
   const element =
-    row && (pressed === row || !(pressed.matches(ROW_ACTIONS) || pressed.closest('.row-actions')))
-      ? row
-      : pressed
+    row && (pressed === row || !(pressed.matches(ROW_ACTIONS) || pressed.closest('.row-actions'))) ? row : pressed
 
   if (element.closest('.tabs')) {
     return null

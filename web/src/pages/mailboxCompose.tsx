@@ -19,7 +19,8 @@ import {
   AnotherMailboxSubmissionError,
   useMailboxSubmission,
 } from '../hooks/useMailboxSubmission'
-import { Tooltip } from '../components/tooltip'
+import { IconButton } from '../components/iconButton'
+import { SegmentedControl } from '../components/segmentedControl'
 
 // Writing from a mailbox: a new message, a reply, a forward, or a draft
 // picked up again. One page for the four, told apart by the address bar:
@@ -947,32 +948,25 @@ function MailboxComposerForAccount({
           />
         </label>
 
-        <div className="segmented compose-editor-switch" role="group">
-          <button
-            type="button"
-            className={editor === 'rich' ? 'active' : ''}
-            onClick={() => {
-              if (editor === 'plain') {
-                setHtml(textToHtml(text))
-              }
-              setEditor('rich')
-            }}
-          >
-            {t('compose.mailbox.richText')}
-          </button>
-          <button
-            type="button"
-            className={editor === 'plain' ? 'active' : ''}
-            onClick={() => {
-              if (editor === 'rich') {
-                setText(htmlToText(html))
-              }
-              setEditor('plain')
-            }}
-          >
-            {t('compose.mailbox.plainText')}
-          </button>
-        </div>
+        <SegmentedControl
+          size="compact"
+          className="compose-editor-switch"
+          label={t('compose.editorLabel')}
+          options={[
+            { key: 'rich', label: t('compose.mailbox.richText') },
+            { key: 'plain', label: t('compose.mailbox.plainText') },
+          ]}
+          selectedKey={editor}
+          onSelect={(key) => {
+            if (key === 'rich' && editor === 'plain') {
+              setHtml(textToHtml(text))
+            }
+            if (key === 'plain' && editor === 'rich') {
+              setText(htmlToText(html))
+            }
+            setEditor(key)
+          }}
+        />
         {replyItemId && view?.mailbox.agent?.granted && view.mailbox.agent.draftReplies && (
           <div className="compose-agent">
             <input
@@ -1020,7 +1014,11 @@ function MailboxComposerForAccount({
           fold them into. */}
         {quoted && editor === 'rich' && (
           <div className="compose-quoted">
-            <button /* link-button: show or hide toggle for the quoted text */ type="button" className="link" onClick={() => setShowQuoted((previous) => !previous)}>
+            <button
+              /* link-button: show or hide toggle for the quoted text */ type="button"
+              className="link"
+              onClick={() => setShowQuoted((previous) => !previous)}
+            >
               {t(showQuoted ? 'compose.mailbox.hideQuoted' : 'compose.mailbox.showQuoted')}
             </button>
           </div>
@@ -1034,37 +1032,31 @@ function MailboxComposerForAccount({
                 {carried.map((attachment) => (
                   <li key={`carried-${attachment.index}`}>
                     {attachment.filename} <span className="muted">{formatBytes(attachment.size)}</span>{' '}
-                    <Tooltip label={t('compose.mailbox.remove')}>
-                      <button
-                        type="button"
-                        className="icon-action"
-                        aria-label={`${attachment.filename}: ${t('compose.mailbox.remove')}`}
-                        onClick={() => {
-                          setCarried((previous) => previous.filter((each) => each.index !== attachment.index))
-                          touch()
-                        }}
-                      >
-                        <CloseIcon size={14} />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      size="compact"
+                      label={t('compose.mailbox.remove')}
+                      accessibleLabel={`${attachment.filename}: ${t('compose.mailbox.remove')}`}
+                      icon={<CloseIcon />}
+                      onClick={() => {
+                        setCarried((previous) => previous.filter((each) => each.index !== attachment.index))
+                        touch()
+                      }}
+                    />
                   </li>
                 ))}
                 {shownKept.map((attachment) => (
                   <li key={`kept-${attachment.index}`}>
                     {attachment.filename} <span className="muted">{formatBytes(attachment.size)}</span>{' '}
-                    <Tooltip label={t('compose.mailbox.remove')}>
-                      <button
-                        type="button"
-                        className="icon-action"
-                        aria-label={`${attachment.filename}: ${t('compose.mailbox.remove')}`}
-                        onClick={() => {
-                          setKept((previous) => previous.filter((each) => each.index !== attachment.index))
-                          touch()
-                        }}
-                      >
-                        <CloseIcon size={14} />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      size="compact"
+                      label={t('compose.mailbox.remove')}
+                      accessibleLabel={`${attachment.filename}: ${t('compose.mailbox.remove')}`}
+                      icon={<CloseIcon />}
+                      onClick={() => {
+                        setKept((previous) => previous.filter((each) => each.index !== attachment.index))
+                        touch()
+                      }}
+                    />
                   </li>
                 ))}
               </ul>
@@ -1094,30 +1086,22 @@ function MailboxComposerForAccount({
               {uploading.some((entry) => !entry.error) ? (
                 uploading.some((entry) => entry.progress < 1) && (
                   <li>
-                    <Tooltip label={t('compose.mailbox.cancelUpload')}>
-                      <button
-                        type="button"
-                        className="icon-action"
-                        aria-label={t('compose.mailbox.cancelUpload')}
-                        onClick={() => inFlight.current?.cancel()}
-                      >
-                        <CloseIcon size={14} />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      size="compact"
+                      label={t('compose.mailbox.cancelUpload')}
+                      icon={<CloseIcon />}
+                      onClick={() => inFlight.current?.cancel()}
+                    />
                   </li>
                 )
               ) : (
                 <li>
-                  <Tooltip label={t('compose.mailbox.dismissUpload')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={t('compose.mailbox.dismissUpload')}
-                      onClick={() => setUploading([])}
-                    >
-                      <CloseIcon size={14} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('compose.mailbox.dismissUpload')}
+                    icon={<CloseIcon />}
+                    onClick={() => setUploading([])}
+                  />
                 </li>
               )}
             </ul>

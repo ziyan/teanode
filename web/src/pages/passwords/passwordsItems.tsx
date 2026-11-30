@@ -23,6 +23,9 @@ import {
 } from './passwordsList'
 import { PasswordItem } from './passwordsProtocol'
 import { FinishSharingPlan, passwordsSession, usePasswordsSession } from './passwordsSession'
+import { SearchField } from '../../components/searchField'
+import { PageToolbar } from '../../components/pageToolbar'
+import { Loading } from '../../components/common'
 
 // The unlocked Items tab: the list with its search and filters, or one item,
 // with the editor over either. Which item, the editor, the kind and Recently
@@ -199,15 +202,26 @@ export function PasswordsItems({
               {snapshot.hasMoreWaiting && <p className="muted">{t('passwords.moreWaiting')}</p>}
             </div>
           )}
-          <div className="passwords-toolbar">
-            <input
-              type="search"
-              className="passwords-search"
-              aria-label={t('passwords.search')}
-              placeholder={t('passwords.search')}
-              value={filter.search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+          <PageToolbar
+            end={
+              <>
+                <button type="button" className="primary" onClick={() => setIsChoosingKind(true)}>
+                  {t('passwords.new')}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={filter.isDeleted}
+                  onClick={() => changeParameters({ deleted: filter.isDeleted ? null : '1', page: null })}
+                >
+                  {t('passwords.recentlyDeleted')}
+                </button>
+                <button type="button" onClick={lockNow}>
+                  <LockIcon size={16} /> {t('passwords.lock')}
+                </button>
+              </>
+            }
+          >
+            <SearchField value={filter.search} onChange={setSearch} label={t('passwords.search')} />
             <Select
               value={filter.itemKind}
               label={t('passwords.kindFilter')}
@@ -228,25 +242,10 @@ export function PasswordsItems({
                 onChange={setFolder}
               />
             )}
-          </div>
-          <div className="page-actions">
-            <button type="button" className="primary" onClick={() => setIsChoosingKind(true)}>
-              {t('passwords.new')}
-            </button>
-            <button
-              type="button"
-              aria-pressed={filter.isDeleted}
-              onClick={() => changeParameters({ deleted: filter.isDeleted ? null : '1', page: null })}
-            >
-              {t('passwords.recentlyDeleted')}
-            </button>
-            <button type="button" onClick={lockNow}>
-              <LockIcon size={16} /> {t('passwords.lock')}
-            </button>
-          </div>
+          </PageToolbar>
           {filter.isDeleted && <p className="muted">{t('passwords.deletedBody')}</p>}
           {!snapshot.hasLoadedItems ? (
-            <p className="muted">{t('common.loading')}</p>
+            <Loading />
           ) : (
             <PasswordsList
               items={shownItems}

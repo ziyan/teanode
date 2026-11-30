@@ -4,11 +4,11 @@ import { Tag } from '../../components/common'
 import { Column, DataTable } from '../../components/dataTable'
 import { RestoreIcon, TrashIcon } from '../../components/icons'
 import { RelativeTime } from '../../components/relativeTime'
-import { Tooltip } from '../../components/tooltip'
 import { Key, useTranslation } from '../../i18n/i18n'
 import { ItemKind } from '../../passwords/fields'
 import { isAgentAllowed, PasswordItem } from './passwordsProtocol'
 import { usePasswordsSession } from './passwordsSession'
+import { IconButton } from '../../components/iconButton'
 
 // The list of items: a DataTable, where the whole row opens the item. Search,
 // the kind and the folder narrow it before it gets here; the page, the search
@@ -134,26 +134,21 @@ export function PasswordsList({
         {filter.isDeleted ? (
           item.isOwnedByMe && (
             <>
-              <Tooltip label={t('passwords.restore')}>
-                <button
-                  type="button"
-                  className="icon-action"
-                  aria-label={`${item.fields.name}: ${t('passwords.restore')}`}
-                  onClick={() => onRestore(item)}
-                >
-                  <RestoreIcon size={16} />
-                </button>
-              </Tooltip>
-              <Tooltip label={t('passwords.deleteForever')}>
-                <button
-                  type="button"
-                  className="icon-action danger"
-                  aria-label={`${item.fields.name}: ${t('passwords.deleteForever')}`}
-                  onClick={() => onPurge(item)}
-                >
-                  <TrashIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('passwords.restore')}
+                accessibleLabel={`${item.fields.name}: ${t('passwords.restore')}`}
+                icon={<RestoreIcon />}
+                onClick={() => onRestore(item)}
+              />
+              <IconButton
+                size="compact"
+                label={t('passwords.deleteForever')}
+                accessibleLabel={`${item.fields.name}: ${t('passwords.deleteForever')}`}
+                icon={<TrashIcon />}
+                tone="danger"
+                onClick={() => onPurge(item)}
+              />
             </>
           )
         ) : (

@@ -13,6 +13,7 @@ import { RichTextEditor, quotableHtml } from './richText'
 import { SettingsEmpty } from './settingsList'
 import { useToast } from './toast'
 import { useQuery } from './useQuery'
+import { IconButton } from './iconButton'
 
 // The notes folder, shown as notes rather than as mail: what a phone's Notes
 // app keeps in the mailbox, listed by title and edited here. The same
@@ -284,15 +285,13 @@ function NoteEditor({
   return (
     <div className="notes-editor">
       <div className="notes-editor-actions">
-        <button
-          type="button"
-          className="icon-action notes-back"
-          title={t('mailbox.backToList')}
-          aria-label={t('mailbox.backToList')}
+        <IconButton
+          size="compact"
+          className="notes-back"
+          label={t('mailbox.backToList')}
+          icon={<ArrowLeftIcon />}
           onClick={onBack}
-        >
-          <ArrowLeftIcon size={16} />
-        </button>
+        />
         <span className="notes-editor-when muted">
           {modifiedAt ? (
             <>
@@ -303,16 +302,15 @@ function NoteEditor({
           )}
         </span>
         {!isNew && (
-          <button
-            type="button"
-            className="icon-action danger"
-            title={t('common.delete')}
-            aria-label={`${title}: ${t('common.delete')}`}
+          <IconButton
+            size="compact"
+            tone="danger"
+            label={t('common.delete')}
+            accessibleLabel={`${title}: ${t('common.delete')}`}
+            icon={<TrashIcon />}
             disabled={isBusy}
             onClick={() => setIsDeleting(true)}
-          >
-            <TrashIcon size={16} />
-          </button>
+          />
         )}
         {isEditable && (
           <button type="button" className="primary" disabled={isBusy || !isDirty} onClick={() => void save()}>

@@ -7,7 +7,6 @@ import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { CheckIcon, PencilIcon, RestartIcon } from '../../components/icons'
 import { Select } from '../../components/select'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../../components/settingsList'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
 import {
@@ -41,6 +40,7 @@ import {
   isCountedThroughAccount,
   savingsTargetChoices,
 } from './savingsTargetChoices'
+import { IconButton } from '../../components/iconButton'
 
 // The Savings targets section: an amount to save by a day, measured by
 // money not spent, by net worth, or by what chosen finance accounts and
@@ -120,45 +120,36 @@ export function FinanceSavingsTargetsSection() {
             }
             actions={
               target.closedOn ? (
-                <Tooltip label={t('finance.reopen')}>
-                  <button
-                    type="button"
-                    className="icon-action"
-                    disabled={busy}
-                    aria-label={`${target.savingsTargetName}: ${t('finance.reopen')}`}
-                    onClick={() =>
-                      void run(
-                        CLOSE_SAVINGS_TARGET,
-                        { savingsTargetId: target.id, shouldReopen: true },
-                        t('finance.savingsTargetReopened'),
-                      )
-                    }
-                  >
-                    <RestartIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  size="compact"
+                  label={t('finance.reopen')}
+                  accessibleLabel={`${target.savingsTargetName}: ${t('finance.reopen')}`}
+                  icon={<RestartIcon />}
+                  disabled={busy}
+                  onClick={() =>
+                    void run(
+                      CLOSE_SAVINGS_TARGET,
+                      { savingsTargetId: target.id, shouldReopen: true },
+                      t('finance.savingsTargetReopened'),
+                    )
+                  }
+                />
               ) : (
                 <div className="row-actions">
-                  <Tooltip label={t('common.edit')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`${target.savingsTargetName}: ${t('common.edit')}`}
-                      onClick={() => setEditing(target)}
-                    >
-                      <PencilIcon size={16} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={t('finance.closeSavingsTarget')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`${target.savingsTargetName}: ${t('finance.closeSavingsTarget')}`}
-                      onClick={() => setClosing(target)}
-                    >
-                      <CheckIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('common.edit')}
+                    accessibleLabel={`${target.savingsTargetName}: ${t('common.edit')}`}
+                    icon={<PencilIcon />}
+                    onClick={() => setEditing(target)}
+                  />
+                  <IconButton
+                    size="compact"
+                    label={t('finance.closeSavingsTarget')}
+                    accessibleLabel={`${target.savingsTargetName}: ${t('finance.closeSavingsTarget')}`}
+                    icon={<CheckIcon />}
+                    onClick={() => setClosing(target)}
+                  />
                 </div>
               )
             }
@@ -390,7 +381,7 @@ function SavingsTargetDialog({
             <legend>{t('finance.targetFinanceAccounts')}</legend>
             <p className="muted field-hint">{t('finance.targetFinanceAccountsHint')}</p>
             {financeAccounts.data && choices.financeAccountGroups.length === 0 ? (
-              <p className="muted">{t('finance.noAccountsYet')}</p>
+              <SettingsEmpty isCompact>{t('finance.noAccountsYet')}</SettingsEmpty>
             ) : null}
             {choices.financeAccountGroups.map((group) => (
               <div key={group.institutionName} className="finance-choice-group">
@@ -413,7 +404,7 @@ function SavingsTargetDialog({
           <fieldset className="finance-asset-choices">
             <legend>{t('finance.targetAssets')}</legend>
             {assets.data && choices.standaloneAssets.length === 0 ? (
-              <p className="muted">{t('finance.noOtherAssets')}</p>
+              <SettingsEmpty isCompact>{t('finance.noOtherAssets')}</SettingsEmpty>
             ) : null}
             {choices.standaloneAssets.map((asset) => (
               <label key={asset.id} className="checkbox">

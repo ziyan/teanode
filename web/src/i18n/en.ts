@@ -85,6 +85,7 @@ export const en = {
   'theme.light': 'Light',
   'theme.dark': 'Dark',
 
+  'common.clearSearch': 'Clear the search',
   'common.loading': 'loading…',
   'common.remove': 'Remove',
   'common.notFound': 'Not found.',

@@ -57,6 +57,7 @@ import {
 import { PaystubEntryDialog } from './financePaystubEntry'
 import { TaxFormEntryDialog } from './financeTaxFormEntry'
 import { RingSlice, SpendingRing, ringSliceClass } from './spendingRing'
+import { IconButton } from '../../components/iconButton'
 
 // The Taxes section: one tax year (in the address as ?year=), put
 // together from the paystubs paid in it and the W-2s for it, as teanode
@@ -473,17 +474,14 @@ function TaxDocumentAddressRow() {
             {data.taxDocumentAddress ? (
               <CopyIconButton value={data.taxDocumentAddress} label={t('finance.taxAddressCopy')} />
             ) : null}
-            <Tooltip label={t('finance.taxAddressRegenerate')}>
-              <button
-                type="button"
-                className="icon-action"
-                disabled={isBusy}
-                aria-label={`${t('finance.taxAddress')}: ${t('finance.taxAddressRegenerate')}`}
-                onClick={() => setIsRegenerating(true)}
-              >
-                <RefreshIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('finance.taxAddressRegenerate')}
+              accessibleLabel={`${t('finance.taxAddress')}: ${t('finance.taxAddressRegenerate')}`}
+              icon={<RefreshIcon />}
+              disabled={isBusy}
+              onClick={() => setIsRegenerating(true)}
+            />
           </div>
         }
       />
@@ -664,7 +662,11 @@ function TaxEstimatePanel({
               {figureLine({ key: 'pay', label: t('finance.taxPay'), amount: payAmount, isTotal: true })}
               {figureLine({
                 key: 'investment',
-                label: t(estimate.isInvestmentIncomePreviewed ? 'finance.taxEstimateInvestmentPreviewed' : 'finance.taxEstimateInvestmentIncome'),
+                label: t(
+                  estimate.isInvestmentIncomePreviewed
+                    ? 'finance.taxEstimateInvestmentPreviewed'
+                    : 'finance.taxEstimateInvestmentIncome',
+                ),
                 amount: amountOf(estimate.investmentIncomeAmount),
               })}
               {figureLine({ key: 'income', label: t('finance.taxIncome'), amount: incomeAmount, isTotal: true })}
@@ -720,8 +722,7 @@ function TaxEstimatePanel({
 // 31, until the 1099s come.
 function TaxInvestmentPreviewPanel({ preview }: { preview: TaxYearInvestmentPreview }) {
   const { t } = useTranslation()
-  const countedWords = (isCounted: boolean) =>
-    t(isCounted ? 'finance.taxPreviewCounted' : 'finance.taxPreviewReplaced')
+  const countedWords = (isCounted: boolean) => t(isCounted ? 'finance.taxPreviewCounted' : 'finance.taxPreviewReplaced')
   return (
     <SettingsSection card title={t('finance.taxPreviewTitle')} description={t('finance.taxPreviewHint')}>
       <div className="finance-receipt-lines-scroll">
@@ -794,8 +795,12 @@ function TaxYearSettingDialog({
     charitableContributionAmount: plain(setting?.charitableContributionAmount),
     propertyTaxAmount: plain(setting?.propertyTaxAmount),
     stateIncomeTaxPaidAmount: plain(setting?.stateIncomeTaxPaidAmount),
-    estimatedShortTermGainAmount: setting?.estimatedShortTermGainAmount ? String(amountOf(setting.estimatedShortTermGainAmount)) : '',
-    estimatedLongTermGainAmount: setting?.estimatedLongTermGainAmount ? String(amountOf(setting.estimatedLongTermGainAmount)) : '',
+    estimatedShortTermGainAmount: setting?.estimatedShortTermGainAmount
+      ? String(amountOf(setting.estimatedShortTermGainAmount))
+      : '',
+    estimatedLongTermGainAmount: setting?.estimatedLongTermGainAmount
+      ? String(amountOf(setting.estimatedLongTermGainAmount))
+      : '',
     estimatedGainNote: setting?.estimatedGainNote ?? '',
   }
   const [fields, setFields] = useState(initial)
@@ -815,7 +820,10 @@ function TaxYearSettingDialog({
     for (const key of Object.keys(initial) as (keyof typeof initial)[]) {
       if (fields[key] === initial[key]) continue
       if (key === 'childCount' || key === 'otherDependentCount') variables[key] = Number(fields[key] || 0)
-      else if ((key === 'estimatedShortTermGainAmount' || key === 'estimatedLongTermGainAmount') && fields[key].trim() === '')
+      else if (
+        (key === 'estimatedShortTermGainAmount' || key === 'estimatedLongTermGainAmount') &&
+        fields[key].trim() === ''
+      )
         variables.isEstimatedGainCleared = true
       else variables[key] = fields[key].trim() || (key === 'estimatedGainNote' ? '' : '0')
     }
@@ -881,15 +889,28 @@ const FINDING_KIND_LABELS: Record<string, Key> = {
 function TaxInvestmentPanel({ investment }: { investment: TaxYearInvestment }) {
   const { t } = useTranslation()
   const lines: { key: string; label: string; amount: string; isAlwaysShown?: boolean }[] = [
-    { key: 'interest', label: t('finance.taxInvestmentInterest'), amount: investment.interestAmount, isAlwaysShown: true },
-    { key: 'taxExempt', label: t('finance.taxInvestmentTaxExemptInterest'), amount: investment.taxExemptInterestAmount },
+    {
+      key: 'interest',
+      label: t('finance.taxInvestmentInterest'),
+      amount: investment.interestAmount,
+      isAlwaysShown: true,
+    },
+    {
+      key: 'taxExempt',
+      label: t('finance.taxInvestmentTaxExemptInterest'),
+      amount: investment.taxExemptInterestAmount,
+    },
     {
       key: 'ordinary',
       label: t('finance.taxInvestmentOrdinaryDividends'),
       amount: investment.ordinaryDividendsAmount,
       isAlwaysShown: true,
     },
-    { key: 'qualified', label: t('finance.taxInvestmentQualifiedDividends'), amount: investment.qualifiedDividendsAmount },
+    {
+      key: 'qualified',
+      label: t('finance.taxInvestmentQualifiedDividends'),
+      amount: investment.qualifiedDividendsAmount,
+    },
     {
       key: 'distributions',
       label: t('finance.taxInvestmentCapitalGainDistributions'),
@@ -927,13 +948,13 @@ function TaxDocumentSource({ agentAttachmentId, name }: { agentAttachmentId: str
   return (
     <Tooltip label={t('finance.openTaxDocumentFile')}>
       <a
-        className="icon-action"
+        className="icon-button is-compact"
         href={`${AGENT_ATTACHMENTS_PATH}/${encodeURIComponent(agentAttachmentId)}`}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`${name}: ${t('finance.openTaxDocumentFile')}`}
       >
-        <PictureIcon size={16} />
+        <PictureIcon />
       </a>
     </Tooltip>
   )
@@ -1230,8 +1251,7 @@ export function FinanceTaxesSection() {
   )
 
   const taxYearQuery = useQuery(
-    async () =>
-      (await graphql<{ TaxYear: TaxYearSummary }>(TAX_YEAR, { taxYear: year })).TaxYear,
+    async () => (await graphql<{ TaxYear: TaxYearSummary }>(TAX_YEAR, { taxYear: year })).TaxYear,
     [year],
     { refresh: false },
   )

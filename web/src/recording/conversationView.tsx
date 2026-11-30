@@ -2,7 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ErrorMessage, Loading } from '../components/common'
 import { LineActionPill, type LineAction } from '../components/agentReactions'
-import { CloseIcon, CopyIcon, GraphIcon, PencilIcon, PeopleIcon, PlayIcon, UnlinkIcon, UserIcon } from '../components/icons'
+import {
+  CloseIcon,
+  CopyIcon,
+  GraphIcon,
+  PencilIcon,
+  PeopleIcon,
+  PlayIcon,
+  UnlinkIcon,
+  UserIcon,
+} from '../components/icons'
+import { IconButton } from '../components/iconButton'
+import { SegmentedControl } from '../components/segmentedControl'
 import { SettingsEmpty } from '../components/settingsList'
 import { SwipeableLine } from '../components/swipeableLine'
 import { useToast } from '../components/toast'
@@ -451,16 +462,13 @@ export function RecordingConversation({
           onCopyFailed={() => toast.failed(t('common.copyFailed'))}
           onTap={() => setActingOnGroupKey((previous) => (previous === group.groupKey ? null : group.groupKey))}
           extraActions={cornerActions.map((action) => (
-            <button
+            <IconButton
               key={action.actionKey}
-              type="button"
-              className="icon-action"
-              title={action.label}
-              aria-label={action.label}
+              size="compact"
+              label={action.label}
+              icon={action.icon}
               onClick={action.onAct}
-            >
-              {action.icon}
-            </button>
+            />
           ))}
         >
           {group.segments.map((segment) => (
@@ -506,23 +514,20 @@ export function RecordingConversation({
       ) : null}
       {canFilterUnnamed && (isUnnamedOnly || segments.length > 0) ? (
         <div className="recording-conversation-filter">
-          <div className="segmented" role="group">
-            <button
-              type="button"
-              className={isUnnamedOnly ? 'active' : ''}
-              aria-pressed={isUnnamedOnly}
-              onClick={() =>
-                setParameters((previous) => {
-                  const next = new URLSearchParams(previous)
-                  if (isUnnamedOnly) next.delete('speakers')
-                  else next.set('speakers', 'unnamed')
-                  return next
-                })
-              }
-            >
-              {t('recordings.unnamedOnly')}
-            </button>
-          </div>
+          <SegmentedControl
+            size="compact"
+            label={t('recordings.unnamedOnly')}
+            options={[{ key: 'unnamed', label: t('recordings.unnamedOnly') }]}
+            selectedKey={isUnnamedOnly ? 'unnamed' : null}
+            onSelect={() =>
+              setParameters((previous) => {
+                const next = new URLSearchParams(previous)
+                if (isUnnamedOnly) next.delete('speakers')
+                else next.set('speakers', 'unnamed')
+                return next
+              })
+            }
+          />
           {isUnnamedOnly && timeline.data ? (
             <span className="muted">
               {timeline.data.segmentCount === 1

@@ -7,7 +7,6 @@ import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { KeyIcon, RefreshIcon, ToggleOffIcon, ToggleOnIcon, TrashIcon } from '../../components/icons'
 import { Select } from '../../components/select'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../../components/settingsList'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
 import {
@@ -23,6 +22,7 @@ import {
   SYNC_SOURCE,
 } from './financeApi'
 import { Money, accountLabel, useAct, useFinanceWords } from './financeCommon'
+import { IconButton } from '../../components/iconButton'
 
 // openFinanceLink opens Plaid's page in a window of its own, to link a new
 // institution or, with a finance source, to sign in to it again. A window
@@ -178,60 +178,49 @@ export function FinanceSourcesSection() {
             actions={
               <div className="row-actions">
                 {source.isSignInRequired && source.providerKind === 'plaid' ? (
-                  <Tooltip label={t('finance.signInAgain')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`${nameOf(source)}: ${t('finance.signInAgain')}`}
-                      onClick={() => linkThroughPlaid(source.id)}
-                    >
-                      <KeyIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('finance.signInAgain')}
+                    accessibleLabel={`${nameOf(source)}: ${t('finance.signInAgain')}`}
+                    icon={<KeyIcon />}
+                    onClick={() => linkThroughPlaid(source.id)}
+                  />
                 ) : null}
                 {/* Imported statements have nothing to sync: they change
                     when a statement arrives. */}
                 {source.providerKind !== 'statement' ? (
-                  <Tooltip label={t('finance.syncNow')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      disabled={busy}
-                      aria-label={`${nameOf(source)}: ${t('finance.syncNow')}`}
-                      onClick={() => void run(SYNC_SOURCE, { sourceId: source.id }, t('finance.syncing'))}
-                    >
-                      <RefreshIcon size={16} />
-                    </button>
-                  </Tooltip>
-                ) : null}
-                <Tooltip label={source.isEnabled ? t('finance.turnOff') : t('finance.turnOn')}>
-                  <button
-                    type="button"
-                    className="icon-action"
+                  <IconButton
+                    size="compact"
+                    label={t('finance.syncNow')}
+                    accessibleLabel={`${nameOf(source)}: ${t('finance.syncNow')}`}
+                    icon={<RefreshIcon />}
                     disabled={busy}
-                    aria-pressed={source.isEnabled}
-                    aria-label={`${nameOf(source)}: ${source.isEnabled ? t('finance.turnOff') : t('finance.turnOn')}`}
-                    onClick={() =>
-                      void run(
-                        SWITCH_SOURCE,
-                        { sourceId: source.id, enabled: !source.isEnabled },
-                        source.isEnabled ? t('finance.turnedOff') : t('finance.turnedOn'),
-                      )
-                    }
-                  >
-                    {source.isEnabled ? <ToggleOnIcon size={16} /> : <ToggleOffIcon size={16} />}
-                  </button>
-                </Tooltip>
-                <Tooltip label={t('finance.deleteSource')}>
-                  <button
-                    type="button"
-                    className="icon-action danger"
-                    aria-label={`${nameOf(source)}: ${t('finance.deleteSource')}`}
-                    onClick={() => setDeleting(source)}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </Tooltip>
+                    onClick={() => void run(SYNC_SOURCE, { sourceId: source.id }, t('finance.syncing'))}
+                  />
+                ) : null}
+                <IconButton
+                  size="compact"
+                  label={source.isEnabled ? t('finance.turnOff') : t('finance.turnOn')}
+                  accessibleLabel={`${nameOf(source)}: ${source.isEnabled ? t('finance.turnOff') : t('finance.turnOn')}`}
+                  icon={source.isEnabled ? <ToggleOnIcon /> : <ToggleOffIcon />}
+                  isPressed={source.isEnabled}
+                  disabled={busy}
+                  onClick={() =>
+                    void run(
+                      SWITCH_SOURCE,
+                      { sourceId: source.id, enabled: !source.isEnabled },
+                      source.isEnabled ? t('finance.turnedOff') : t('finance.turnedOn'),
+                    )
+                  }
+                />
+                <IconButton
+                  size="compact"
+                  label={t('finance.deleteSource')}
+                  accessibleLabel={`${nameOf(source)}: ${t('finance.deleteSource')}`}
+                  icon={<TrashIcon />}
+                  tone="danger"
+                  onClick={() => setDeleting(source)}
+                />
               </div>
             }
           />
@@ -241,7 +230,11 @@ export function FinanceSourcesSection() {
         <FormDialog
           title={t('finance.link')}
           submitLabel={
-            isImporting ? t('finance.importSubmit') : isBrowserRequired ? t('finance.openPlaid') : t('finance.linkSubmit')
+            isImporting
+              ? t('finance.importSubmit')
+              : isBrowserRequired
+                ? t('finance.openPlaid')
+                : t('finance.linkSubmit')
           }
           busy={busy}
           canSubmit={isImporting ? credential.trim() !== '' : isBrowserRequired || setupToken.trim() !== ''}
@@ -321,11 +314,7 @@ export function FinanceSourcesSection() {
             </>
           )}
           <p>
-            <button
-              type="button"
-              aria-expanded={isImporting}
-              onClick={() => setIsImporting((previous) => !previous)}
-            >
+            <button type="button" aria-expanded={isImporting} onClick={() => setIsImporting((previous) => !previous)}>
               {isImporting ? t('finance.linkNewInstead') : t('finance.bringExisting')}
             </button>
           </p>

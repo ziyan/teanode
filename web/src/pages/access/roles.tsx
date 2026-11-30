@@ -5,7 +5,6 @@ import { graphql } from '../../api'
 import { ErrorMessage, Loading } from '../../components/common'
 import { PencilIcon, PlusIcon, TrashIcon } from '../../components/icons'
 import { Select } from '../../components/select'
-import { Tooltip } from '../../components/tooltip'
 import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { SettingsEmpty, SettingsSection } from '../../components/settingsList'
 import { useQuery } from '../../components/useQuery'
@@ -21,6 +20,7 @@ import {
   listRoles,
   usePermissionLabel,
 } from './common'
+import { IconButton } from '../../components/iconButton'
 
 // permissions is required and a new role holds none: they are granted on the
 // page this opens, once the role exists. Leaving the argument out made every
@@ -136,11 +136,7 @@ export function RolesTab() {
     )
 
   const newRoleButton = manages ? (
-    <Tooltip label={t('access.roles.new')}>
-      <button className="icon-button" type="button" aria-label={t('access.roles.new')} onClick={startAdding}>
-        <PlusIcon size={16} />
-      </button>
-    </Tooltip>
+    <IconButton label={t('access.roles.new')} icon={<PlusIcon />} onClick={startAdding} />
   ) : undefined
 
   return (
@@ -165,35 +161,22 @@ export function RolesTab() {
             />
             {manages && chosen && (
               <>
-                <Tooltip label={t('access.roles.edit')}>
-                  <button
-                    className="icon-button"
-                    type="button"
-                    aria-label={`${chosen.name}: ${t('access.roles.edit')}`}
-                    onClick={() => startEditing(chosen)}
-                  >
-                    <PencilIcon size={16} />
-                  </button>
-                </Tooltip>
-                <Tooltip label={t('common.remove')}>
-                  <button
-                    className="icon-button danger"
-                    type="button"
-                    aria-label={`${chosen.name}: ${t('common.remove')}`}
-                    onClick={() => setDeleting(chosen)}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={t('access.roles.edit')}
+                  accessibleLabel={`${chosen.name}: ${t('access.roles.edit')}`}
+                  icon={<PencilIcon />}
+                  onClick={() => startEditing(chosen)}
+                />
+                <IconButton
+                  label={t('common.remove')}
+                  accessibleLabel={`${chosen.name}: ${t('common.remove')}`}
+                  icon={<TrashIcon />}
+                  tone="danger"
+                  onClick={() => setDeleting(chosen)}
+                />
               </>
             )}
-            {manages && (
-              <Tooltip label={t('access.roles.new')}>
-                <button className="icon-button" type="button" aria-label={t('access.roles.new')} onClick={startAdding}>
-                  <PlusIcon size={16} />
-                </button>
-              </Tooltip>
-            )}
+            {manages && <IconButton label={t('access.roles.new')} icon={<PlusIcon />} onClick={startAdding} />}
           </div>
 
           <SettingsSection card title={t('server.tabRoles')} action={newRoleButton}>
@@ -209,26 +192,21 @@ export function RolesTab() {
                 </button>
                 {manages && role.id === chosen?.id && (
                   <div className="row-actions">
-                    <Tooltip label={t('access.roles.edit')}>
-                      <button
-                        className="icon-action"
-                        type="button"
-                        aria-label={`${role.name}: ${t('access.roles.edit')}`}
-                        onClick={() => startEditing(role)}
-                      >
-                        <PencilIcon size={16} />
-                      </button>
-                    </Tooltip>
-                    <Tooltip label={t('common.remove')}>
-                      <button
-                        className="icon-action danger"
-                        type="button"
-                        aria-label={`${role.name}: ${t('common.remove')}`}
-                        onClick={() => setDeleting(role)}
-                      >
-                        <TrashIcon size={16} />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      size="compact"
+                      label={t('access.roles.edit')}
+                      accessibleLabel={`${role.name}: ${t('access.roles.edit')}`}
+                      icon={<PencilIcon />}
+                      onClick={() => startEditing(role)}
+                    />
+                    <IconButton
+                      size="compact"
+                      label={t('common.remove')}
+                      accessibleLabel={`${role.name}: ${t('common.remove')}`}
+                      icon={<TrashIcon />}
+                      tone="danger"
+                      onClick={() => setDeleting(role)}
+                    />
                   </div>
                 )}
               </div>

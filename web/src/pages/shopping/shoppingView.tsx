@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from '../../i18n/i18n'
 import { ShoppingItem } from './shoppingApi'
 import { ShoppingItemName, ShoppingPicture } from './shoppingParts'
+import { SegmentedControl } from '../../components/segmentedControl'
 
 // How the items of a list or a store are laid out: as the table, or as cards
 // with big pictures, which is easier to find a product on the shelf by. The
@@ -58,19 +59,16 @@ export function ShoppingViewSwitch({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="segmented shopping-view-switch" role="group" aria-label={t('shopping.viewSwitch')}>
-      {(['list', 'pictures'] as const).map((each) => (
-        <button
-          key={each}
-          type="button"
-          className={shoppingView === each ? 'active' : ''}
-          aria-pressed={shoppingView === each}
-          onClick={() => onChoose(each)}
-        >
-          {each === 'list' ? t('shopping.viewList') : t('shopping.viewPictures')}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      className="shopping-view-switch"
+      label={t('shopping.viewSwitch')}
+      options={[
+        { key: 'list', label: t('shopping.viewList') },
+        { key: 'pictures', label: t('shopping.viewPictures') },
+      ]}
+      selectedKey={shoppingView}
+      onSelect={onChoose}
+    />
   )
 }
 

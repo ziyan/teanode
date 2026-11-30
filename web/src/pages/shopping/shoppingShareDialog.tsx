@@ -6,7 +6,6 @@ import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { TrashIcon } from '../../components/icons'
 import { personLabel, personName } from '../../components/personLabel'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
 import { listCircleChoices, listCirclePeople } from '../../photos/sharing'
@@ -18,6 +17,8 @@ import {
   shareShoppingList,
   unshareShoppingList,
 } from './shoppingApi'
+import { IconButton } from '../../components/iconButton'
+import { SettingsEmpty } from '../../components/settingsList'
 
 // Sharing a list with a person in a circle the owner shares, or with a whole
 // circle. Everybody a list reaches does everything but share it further or
@@ -170,23 +171,22 @@ export function ShoppingShareDialog({
 
       <h4 className="shopping-share-heading">{t('shopping.shareCurrent')}</h4>
       <div className="shopping-shares" aria-label={t('shopping.shareCurrent')}>
-        {shares.data && current.length === 0 ? <p className="muted">{t('shopping.shareNobody')}</p> : null}
+        {shares.data && current.length === 0 ? (
+          <SettingsEmpty isCompact>{t('shopping.shareNobody')}</SettingsEmpty>
+        ) : null}
         {current.map((share) => {
           const name = nameOfShare(share)
           return (
             <div key={share.id} className="shopping-share-row">
               <span className="shopping-share-name">{name}</span>
-              <Tooltip label={t('sharing.stopFor', { name })}>
-                <button
-                  type="button"
-                  className="icon-action danger"
-                  aria-label={t('sharing.stopFor', { name })}
-                  disabled={isBusy}
-                  onClick={() => setStopping(share)}
-                >
-                  <TrashIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('sharing.stopFor', { name })}
+                icon={<TrashIcon />}
+                tone="danger"
+                disabled={isBusy}
+                onClick={() => setStopping(share)}
+              />
             </div>
           )
         })}
@@ -194,7 +194,7 @@ export function ShoppingShareDialog({
 
       {choices.data && people.length === 0 && circles.length === 0 ? (
         <>
-          <p className="muted">{t('shopping.shareNoPeople')}</p>
+          <SettingsEmpty isCompact>{t('shopping.shareNoPeople')}</SettingsEmpty>
           <p>
             <Link className="button" to="/circles" onClick={onClose}>
               {t('circles.open')}

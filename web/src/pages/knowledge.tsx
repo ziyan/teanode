@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useTranslation } from '../i18n/i18n'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
+import { IconButton } from '../components/iconButton'
+import { SearchField } from '../components/searchField'
 import { ConfirmDialog, FormDialog } from '../components/dialog'
 import { ErrorMessage, Loading, Tag } from '../components/common'
 import {
@@ -697,13 +699,7 @@ function OwnKnowledge() {
   const findLabel = hasSharedPages ? t('knowledge.findOwn') : t('knowledge.find')
   const lookup = (
     <div className="list-toolbar">
-      <input
-        type="search"
-        value={filter}
-        placeholder={findLabel}
-        aria-label={findLabel}
-        onChange={(event) => setFilter(event.target.value)}
-      />
+      <SearchField value={filter} onChange={setFilter} label={findLabel} />
       {/* The other three questions the column answers, and they are alike:
           not what a page is called, but what a question would carry into a
           turn, what the agent read to get there, and what a page sits
@@ -826,11 +822,7 @@ function OwnKnowledge() {
   const trail =
     !search && shownFolder ? (
       <div className="knowledge-trail list-toolbar">
-        <Tooltip label={t('knowledge.back')}>
-          <button type="button" className="icon-action" aria-label={t('knowledge.back')} onClick={goUp}>
-            <ChevronLeftIcon size={16} />
-          </button>
-        </Tooltip>
+        <IconButton size="compact" label={t('knowledge.back')} icon={<ChevronLeftIcon />} onClick={goUp} />
         {ancestors.length > 0 ? (
           <MenuButton
             label={t('knowledge.levels')}
@@ -1550,7 +1542,7 @@ function RecallDialog({ onSelect, onClose }: { onSelect: (path: string) => void;
       <p className="muted">{t('knowledge.recall.directoryHint')}</p>
       {asked !== null && asked === askedKey && codingText !== null ? (
         codingText === '' ? (
-          <p className="muted">{t('knowledge.recall.codingNothing')}</p>
+          <SettingsEmpty isCompact>{t('knowledge.recall.codingNothing')}</SettingsEmpty>
         ) : (
           <>
             <p className="muted document-section">{t('knowledge.recall.coding')}</p>
@@ -1562,7 +1554,7 @@ function RecallDialog({ onSelect, onClose }: { onSelect: (path: string) => void;
           // Carrying nothing is an ordinary answer -- a question about
           // something it has never been told -- so it is said quietly
           // here rather than raised as a failure.
-          <p className="muted">{t('knowledge.recall.nothing')}</p>
+          <SettingsEmpty isCompact>{t('knowledge.recall.nothing')}</SettingsEmpty>
         ) : (
           <ul className="recall-pages">
             {pages.map((page) => (
@@ -1808,7 +1800,7 @@ export function DocumentsDialog({ onClose, initialQuery = '' }: { onClose: () =>
         // Finding nothing is an ordinary answer -- a question about
         // something no source has read -- so it is said quietly here
         // rather than raised as a failure.
-        <p className="muted">{t('knowledge.documents.nothing')}</p>
+        <SettingsEmpty isCompact>{t('knowledge.documents.nothing')}</SettingsEmpty>
       ) : (
         <>
           {showing.definitions.length > 0 ? (
@@ -1903,7 +1895,7 @@ export function DocumentsDialog({ onClose, initialQuery = '' }: { onClose: () =>
       <div ref={toTheTop} className="document-read">
         {detail === '' ? null : <p className="muted document-hit-detail">{detail}</p>}
         {reading.total === 0 ? (
-          <p className="muted">{t('knowledge.documents.blank')}</p>
+          <SettingsEmpty isCompact>{t('knowledge.documents.blank')}</SettingsEmpty>
         ) : (
           <div className="document-read-text">{reading.text}</div>
         )}
@@ -2077,100 +2069,81 @@ function PageView({
             {node.pinned ? <Tag value={t('knowledge.pinned')} tone="good" /> : null}
           </div>
           <div className="row-actions">
-            <Tooltip label={t('knowledge.editPage')}>
-              <button
-                type="button"
-                className="icon-action"
-                aria-label={`${node.path}: ${t('knowledge.editPage')}`}
-                onClick={() => setEditing(true)}
-              >
-                <PencilIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('knowledge.editPage')}
+              accessibleLabel={`${node.path}: ${t('knowledge.editPage')}`}
+              icon={<PencilIcon />}
+              onClick={() => setEditing(true)}
+            />
             {/* A root is where things are filed rather than a page about
                 anything, so there is nowhere above it to move it to. */}
             {parentOf(node.path) ? (
-              <Tooltip label={t('knowledge.movePage')}>
-                <button
-                  type="button"
-                  className="icon-action"
-                  aria-label={`${node.path}: ${t('knowledge.movePage')}`}
-                  onClick={() => setMoving(true)}
-                >
-                  <MoveIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('knowledge.movePage')}
+                accessibleLabel={`${node.path}: ${t('knowledge.movePage')}`}
+                icon={<MoveIcon />}
+                onClick={() => setMoving(true)}
+              />
             ) : null}
             {/* Merging is refused on a root for the same reason moving
                 one is: a root is where things are filed rather than a
                 page about anything. */}
             {parentOf(node.path) ? (
-              <Tooltip label={t('knowledge.mergePage')}>
-                <button
-                  type="button"
-                  className="icon-action"
-                  aria-label={`${node.path}: ${t('knowledge.mergePage')}`}
-                  onClick={() => setMerging(true)}
-                >
-                  <MergeIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('knowledge.mergePage')}
+                accessibleLabel={`${node.path}: ${t('knowledge.mergePage')}`}
+                icon={<MergeIcon />}
+                onClick={() => setMerging(true)}
+              />
             ) : null}
             {/* Read only to whoever it is shared with, and shown to them
                 only as far as the dialog's preview says. */}
-            <Tooltip label={t('knowledge.share.action')}>
-              <button
-                type="button"
-                className="icon-action"
-                aria-label={`${node.path}: ${t('knowledge.share.action')}`}
-                onClick={() => setSharing(true)}
-              >
-                <AddPersonIcon size={16} />
-              </button>
-            </Tooltip>
-            <Tooltip label={node.pinned ? t('knowledge.unpin') : t('knowledge.pin')}>
-              <button
-                type="button"
-                className={node.pinned ? 'icon-action pinned' : 'icon-action'}
-                aria-label={`${node.path}: ${node.pinned ? t('knowledge.unpin') : t('knowledge.pin')}`}
-                onClick={() =>
-                  void run(
-                    SAVE_NODE,
-                    { path: node.path, summary: node.summary, pinned: !node.pinned },
-                    node.pinned ? t('knowledge.unpinned') : t('knowledge.pinnedIt'),
-                  )
-                }
-              >
-                {node.pinned ? <PinOffIcon size={16} /> : <PinIcon size={16} />}
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('knowledge.share.action')}
+              accessibleLabel={`${node.path}: ${t('knowledge.share.action')}`}
+              icon={<AddPersonIcon />}
+              onClick={() => setSharing(true)}
+            />
+            <IconButton
+              size="compact"
+              label={node.pinned ? t('knowledge.unpin') : t('knowledge.pin')}
+              accessibleLabel={`${node.path}: ${node.pinned ? t('knowledge.unpin') : t('knowledge.pin')}`}
+              icon={node.pinned ? <PinOffIcon /> : <PinIcon />}
+              isPressed={node.pinned}
+              onClick={() =>
+                void run(
+                  SAVE_NODE,
+                  { path: node.path, summary: node.summary, pinned: !node.pinned },
+                  node.pinned ? t('knowledge.unpinned') : t('knowledge.pinnedIt'),
+                )
+              }
+            />
             {/* The agent, pointed at this page, the way the reader points
                 it at a thread: the drawer opens with a chip for it, and
                 the person asks it to dig deeper, or to change what the
                 page says and links to. */}
-            <Tooltip label={t('knowledge.askAgent')}>
-              <button
-                type="button"
-                className="icon-action"
-                aria-label={`${node.path}: ${t('knowledge.askAgent')}`}
-                onClick={() => {
-                  if (!askAgentAbout({ path: node.path, name: nameOf(node, me) }))
-                    window.location.assign('/settings/agent')
-                }}
-              >
-                <SparkIcon size={16} />
-              </button>
-            </Tooltip>
-            <Tooltip label={t('knowledge.forgetPage')}>
-              <button
-                type="button"
-                className="icon-action danger"
-                aria-label={`${node.path}: ${t('knowledge.forgetPage')}`}
-                onClick={() => setRemovingPage(true)}
-              >
-                <TrashIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('knowledge.askAgent')}
+              accessibleLabel={`${node.path}: ${t('knowledge.askAgent')}`}
+              icon={<SparkIcon />}
+              onClick={() => {
+                if (!askAgentAbout({ path: node.path, name: nameOf(node, me) }))
+                  window.location.assign('/settings/agent')
+              }}
+            />
+            <IconButton
+              size="compact"
+              tone="danger"
+              label={t('knowledge.forgetPage')}
+              accessibleLabel={`${node.path}: ${t('knowledge.forgetPage')}`}
+              icon={<TrashIcon />}
+              onClick={() => setRemovingPage(true)}
+            />
           </div>
         </div>
       </header>
@@ -2302,36 +2275,28 @@ function PageView({
             }
             actions={
               <div className="row-actions">
-                <Tooltip label={t('knowledge.editFact')}>
-                  <button
-                    type="button"
-                    className="icon-action"
-                    aria-label={`#${fact.number}: ${t('knowledge.editFact')}`}
-                    onClick={() => setAdding(fact)}
-                  >
-                    <PencilIcon size={16} />
-                  </button>
-                </Tooltip>
-                <Tooltip label={t('knowledge.moveFact')}>
-                  <button
-                    type="button"
-                    className="icon-action"
-                    aria-label={`#${fact.number}: ${t('knowledge.moveFact')}`}
-                    onClick={() => setMovingFact(fact)}
-                  >
-                    <MoveIcon size={16} />
-                  </button>
-                </Tooltip>
-                <Tooltip label={t('knowledge.strike')}>
-                  <button
-                    type="button"
-                    className="icon-action danger"
-                    aria-label={`#${fact.number}: ${t('knowledge.strike')}`}
-                    onClick={() => setRemoving(fact)}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  size="compact"
+                  label={t('knowledge.editFact')}
+                  accessibleLabel={`#${fact.number}: ${t('knowledge.editFact')}`}
+                  icon={<PencilIcon />}
+                  onClick={() => setAdding(fact)}
+                />
+                <IconButton
+                  size="compact"
+                  label={t('knowledge.moveFact')}
+                  accessibleLabel={`#${fact.number}: ${t('knowledge.moveFact')}`}
+                  icon={<MoveIcon />}
+                  onClick={() => setMovingFact(fact)}
+                />
+                <IconButton
+                  size="compact"
+                  tone="danger"
+                  label={t('knowledge.strike')}
+                  accessibleLabel={`#${fact.number}: ${t('knowledge.strike')}`}
+                  icon={<TrashIcon />}
+                  onClick={() => setRemoving(fact)}
+                />
               </div>
             }
           />
@@ -2390,15 +2355,11 @@ function PageView({
         description={t('knowledge.connectionsHint')}
         action={
           <>
-            <Tooltip label={t('knowledge.explore.from')}>
-              <Link
-                className="icon-button"
-                aria-label={t('knowledge.explore.from')}
-                to={`/knowledge/explore?from=${encodeURIComponent(node.path)}`}
-              >
-                <GraphIcon />
-              </Link>
-            </Tooltip>
+            <IconButton
+              label={t('knowledge.explore.from')}
+              icon={<GraphIcon />}
+              to={`/knowledge/explore?from=${encodeURIComponent(node.path)}`}
+            />
             {/* Behind a button: the agent draws nearly every link, and a
                 form of three fields standing open under every page was
                 a page of controls nobody used. */}

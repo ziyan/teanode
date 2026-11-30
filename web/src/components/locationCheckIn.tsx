@@ -9,6 +9,8 @@ import { LocationAddressChooser } from './locationAddressChooser'
 import { FoundPlace, foundPlaceNamed, placeSubtitle, placeTitle, travelDistanceText } from './locationData'
 import { PlaceLabelIcon } from './placeLabelIcon'
 import { useToast } from './toast'
+import { SearchField } from './searchField'
+import { SettingsEmpty } from './settingsList'
 
 const LIST_NEARBY_PLACES = `query ($latitudeDegrees: Float!, $longitudeDegrees: Float!) {
   ListNearbyPlaces(latitudeDegrees: $latitudeDegrees, longitudeDegrees: $longitudeDegrees) {
@@ -198,13 +200,11 @@ export function LocationCheckInDialog({ onClose, onCheckedIn }: { onClose: () =>
               submitSearch()
             }}
           >
-            <input
-              type="search"
+            <SearchField
               value={searchText}
-              aria-label={t('location.findPlace')}
-              placeholder={t('location.findPlace')}
-              disabled={position === null}
-              onChange={(event) => setSearchText(event.target.value)}
+              label={t('location.findPlace')}
+              onChange={setSearchText}
+              inputProps={{ disabled: position === null }}
             />
             <button type="submit" disabled={isBusy || position === null}>
               {t('location.findPlaceButton')}
@@ -241,7 +241,9 @@ export function LocationCheckInDialog({ onClose, onCheckedIn }: { onClose: () =>
           )}
           {shownPlaces === null && <p className="muted">{t('location.checkInFinding')}</p>}
           {shownPlaces !== null && shownPlaces.length === 0 && (
-            <p className="muted">{t(searched ? 'location.placesNoMatch' : 'location.checkInNothing')}</p>
+            <SettingsEmpty isCompact>
+              {t(searched ? 'location.placesNoMatch' : 'location.checkInNothing')}
+            </SettingsEmpty>
           )}
           {shownPlaces !== null && shownPlaces.length > 0 && (
             <div className="location-nearby">

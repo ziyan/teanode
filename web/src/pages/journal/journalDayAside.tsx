@@ -2,11 +2,11 @@ import { useId, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 
 import { graphql } from '../../api'
+import { IconButton } from '../../components/iconButton'
 import { PinIcon } from '../../components/icons'
 import { LocationMap, MapPathPoint, MapPlace } from '../../components/locationMap'
 import { Key, useTranslation } from '../../i18n/i18n'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { workoutName } from '../health/healthApi'
 import { RecordKindIcon } from './journalNarrative'
 import {
@@ -202,16 +202,14 @@ export function MomentsCard({ day, onChanged }: { day: JournalDay; onChanged: ()
                 <div className="journal-moment">{content}</div>
               )}
               {canPin && (
-                <Tooltip label={t('journal.pinToDay')}>
-                  <button
-                    type="button"
-                    className="icon-action journal-moment-pin"
-                    aria-label={`${t('journal.pinToDay')}: ${moment.title}`}
-                    onClick={() => void pin(moment.recordKind, moment.recordId)}
-                  >
-                    <PinIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  size="compact"
+                  className="journal-moment-pin"
+                  label={t('journal.pinToDay')}
+                  accessibleLabel={`${t('journal.pinToDay')}: ${moment.title}`}
+                  icon={<PinIcon />}
+                  onClick={() => void pin(moment.recordKind, moment.recordId)}
+                />
               )}
             </li>
           )

@@ -8,6 +8,8 @@ import { PlusIcon } from './icons'
 import { SettingsEmpty } from './settingsList'
 import { useToast } from './toast'
 import { useQuery } from './useQuery'
+import { SegmentedControl } from './segmentedControl'
+import { Loading } from './common'
 
 // The reminders list beside the calendar: what a phone's Reminders app syncs,
 // kept here too. The same operations as teanode reminder and the agent's
@@ -175,29 +177,28 @@ export function RemindersView({
 
   return (
     <div className="reminders">
-      <div className="segmented reminders-lists" role="group" aria-label={t('reminders.lists')}>
-        <button
-          type="button"
-          className={isShowingDone ? '' : 'active'}
-          aria-pressed={!isShowingDone}
-          onClick={() => setShowingDone(false)}
-        >
-          {t('reminders.toDo')}
-          {openReminders.length > 0 ? <span className="count">{openReminders.length}</span> : null}
-        </button>
-        <button
-          type="button"
-          className={isShowingDone ? 'active' : ''}
-          aria-pressed={isShowingDone}
-          onClick={() => setShowingDone(true)}
-        >
-          {t('reminders.doneList')}
-        </button>
-      </div>
+      <SegmentedControl
+        className="reminders-lists"
+        label={t('reminders.lists')}
+        options={[
+          {
+            key: 'toDo',
+            label: (
+              <>
+                {t('reminders.toDo')}
+                {openReminders.length > 0 ? <span className="count">{openReminders.length}</span> : null}
+              </>
+            ),
+          },
+          { key: 'done', label: t('reminders.doneList') },
+        ]}
+        selectedKey={isShowingDone ? 'done' : 'toDo'}
+        onSelect={(key) => setShowingDone(key === 'done')}
+      />
 
       {isShowingDone ? (
         done.loading && !done.data ? (
-          <p className="muted">{t('common.loading')}</p>
+          <Loading />
         ) : doneReminders.length === 0 ? (
           <SettingsEmpty>{t('reminders.noneDone')}</SettingsEmpty>
         ) : (
@@ -215,7 +216,7 @@ export function RemindersView({
           </ul>
         )
       ) : open.loading && !open.data ? (
-        <p className="muted">{t('common.loading')}</p>
+        <Loading />
       ) : (
         <>
           <ul className="reminder-list">

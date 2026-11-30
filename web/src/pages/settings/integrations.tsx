@@ -20,7 +20,8 @@ import {
   StorageForm,
 } from './serverSettings'
 import { EraserIcon, TrashIcon } from '../../components/icons'
-import { Tooltip } from '../../components/tooltip'
+import { IconButton } from '../../components/iconButton'
+import { SettingsEmpty } from '../../components/settingsList'
 
 const SETTINGS = `
   {
@@ -401,16 +402,15 @@ function SecretField({
         {stored && <Tag value={t('integrations.secretStored')} />}
         {cleared && <Tag value={t('integrations.secretClearing')} tone="warn" />}
         {stored && value === '' && (
-          <Tooltip label={t('integrations.clearSecret')}>
-            <button
-              type="button"
-              className="icon-action danger secret-clear"
-              aria-label={`${label}: ${t('integrations.clearSecret')}`}
-              onClick={onClear}
-            >
-              <EraserIcon size={14} />
-            </button>
-          </Tooltip>
+          <IconButton
+            size="compact"
+            label={t('integrations.clearSecret')}
+            accessibleLabel={`${label}: ${t('integrations.clearSecret')}`}
+            icon={<EraserIcon />}
+            tone="danger"
+            className="secret-clear"
+            onClick={onClear}
+          />
         )}
       </span>
       <input
@@ -1195,7 +1195,7 @@ function SSOForm({ settings, onSaved }: { settings: SSOSettings; onSaved: () => 
     >
       <h3>{t('integrations.ssoTitle')}</h3>
       <p className="muted">{t('integrations.ssoHint')}</p>
-      {providers.length === 0 && <p className="muted">{t('integrations.ssoNone')}</p>}
+      {providers.length === 0 && <SettingsEmpty isCompact>{t('integrations.ssoNone')}</SettingsEmpty>}
       {providers.map((provider, index) => (
         <div className="card sso-provider" key={index}>
           <label>
@@ -1263,16 +1263,14 @@ function SSOForm({ settings, onSaved }: { settings: SSOSettings; onSaved: () => 
             {t('integrations.ssoRedirect')} <code>{`${origin}/api/v1/sso/${provider.id.trim() || 'id'}/callback`}</code>
           </p>
           <div className="row-actions">
-            <Tooltip label={t('common.remove')}>
-              <button
-                type="button"
-                className="icon-action danger"
-                aria-label={`${provider.name || provider.id}: ${t('common.remove')}`}
-                onClick={() => setProviders((previous) => previous.filter((_, at) => at !== index))}
-              >
-                <TrashIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('common.remove')}
+              accessibleLabel={`${provider.name || provider.id}: ${t('common.remove')}`}
+              icon={<TrashIcon />}
+              tone="danger"
+              onClick={() => setProviders((previous) => previous.filter((_, at) => at !== index))}
+            />
           </div>
         </div>
       ))}

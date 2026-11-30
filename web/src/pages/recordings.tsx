@@ -9,9 +9,10 @@ import { MoreIcon, RecordIcon, SparkIcon } from '../components/icons'
 import { MenuButton } from '../components/menuButton'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../components/settingsList'
 import { Pager } from '../components/pager'
-import { Tooltip } from '../components/tooltip'
 import { useToast } from '../components/toast'
 import { useQuery } from '../components/useQuery'
+import { IconButton } from '../components/iconButton'
+import { SearchField } from '../components/searchField'
 import { useTranslation } from '../i18n/i18n'
 import { useSession } from '../session'
 import { RecordingProcessingPanel } from '../recording/processingPanel'
@@ -273,7 +274,7 @@ function AccountRecordingsPage() {
     <MenuButton
       label={t('recordings.menu')}
       className="icon-button"
-      icon={<MoreIcon size={18} />}
+      icon={<MoreIcon />}
       render={(close) => (
         <>
           <button
@@ -347,22 +348,17 @@ function AccountRecordingsPage() {
   // it, or the agent page when there is no agent to open. The server reads
   // the title again from the stored row.
   const askAgentButton = view ? (
-    <Tooltip label={t('recordings.askAgent')}>
-      <button
-        type="button"
-        className="icon-button"
-        aria-label={t('recordings.askAgent')}
-        onClick={() => {
-          const isHandled = askAgentAbout({
-            recordingId: view.recording.id,
-            recordingTitle: view.recording.recordingTitle || t('recordings.untitled'),
-          })
-          if (!isHandled) navigate('/settings/agent')
-        }}
-      >
-        <SparkIcon size={18} />
-      </button>
-    </Tooltip>
+    <IconButton
+      label={t('recordings.askAgent')}
+      icon={<SparkIcon />}
+      onClick={() => {
+        const isHandled = askAgentAbout({
+          recordingId: view.recording.id,
+          recordingTitle: view.recording.recordingTitle || t('recordings.untitled'),
+        })
+        if (!isHandled) navigate('/settings/agent')
+      }}
+    />
   ) : null
   const recordingActions = (
     <>
@@ -401,15 +397,7 @@ function AccountRecordingsPage() {
             <RecordingLibraryTable
               recordings={shownRecordings}
               evidenceByRecordingId={evidence.data ?? {}}
-              search={
-                <input
-                  type="search"
-                  value={searchInput}
-                  placeholder={t('recordings.search')}
-                  aria-label={t('recordings.search')}
-                  onChange={(event) => setSearchInput(event.target.value)}
-                />
-              }
+              search={<SearchField value={searchInput} onChange={setSearchInput} label={t('recordings.search')} />}
             />
           )}
           {(pageCursors.length > 1 || recordings.length > 50) && (

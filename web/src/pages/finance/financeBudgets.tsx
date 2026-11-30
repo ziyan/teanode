@@ -6,7 +6,6 @@ import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { PencilIcon, TrashIcon } from '../../components/icons'
 import { Select } from '../../components/select'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../../components/settingsList'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
 import { budgetAmountSince, groupedCategoryOptions, splitByIncome } from './budgetGroups'
@@ -41,6 +40,7 @@ import {
 } from './financeCommon'
 import { SavingSummaryPanel } from './financeSaving'
 import { useSpendingCategoryDisplayName } from './spendingCategoryName'
+import { IconButton } from '../../components/iconButton'
 
 // The Budgets section: a monthly budget per spending category, the
 // person's own list of spending categories, and the spending rules that
@@ -135,7 +135,12 @@ function BudgetsPanel({ categories, onChanged }: { categories: SpendingCategory[
   const scheduledGroups = splitByIncome(scheduled, categories)
   const hasIncome = currentGroups.income.length > 0 || scheduledGroups.income.length > 0
   const groups = [
-    { id: 'spending', label: t('finance.spending'), current: currentGroups.spending, scheduled: scheduledGroups.spending },
+    {
+      id: 'spending',
+      label: t('finance.spending'),
+      current: currentGroups.spending,
+      scheduled: scheduledGroups.spending,
+    },
     { id: 'income', label: t('finance.income'), current: currentGroups.income, scheduled: scheduledGroups.income },
   ].filter((group) => group.current.length + group.scheduled.length > 0)
 
@@ -143,10 +148,18 @@ function BudgetsPanel({ categories, onChanged }: { categories: SpendingCategory[
   // after the rest: on those the amount is the income expected. Transfers
   // are neither, so the transfer category takes no budget.
   const budgetOptions = (chosen?: string) =>
-    groupedCategoryOptions(spendingCategoryOptions(categories.filter((category) => !category.isTransfer), categoryName, chosen), categories, {
-      spending: t('finance.spending'),
-      income: t('finance.income'),
-    })
+    groupedCategoryOptions(
+      spendingCategoryOptions(
+        categories.filter((category) => !category.isTransfer),
+        categoryName,
+        chosen,
+      ),
+      categories,
+      {
+        spending: t('finance.spending'),
+        income: t('finance.income'),
+      },
+    )
 
   const open = (budget?: Budget) => {
     setSpendingCategoryId(budget?.spendingCategoryId ?? budgetOptions()[0]?.value ?? '')
@@ -184,27 +197,22 @@ function BudgetsPanel({ categories, onChanged }: { categories: SpendingCategory[
               subtitle={amountFrom(budget, true)}
               actions={
                 <div className="row-actions">
-                  <Tooltip label={t('common.edit')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`${nameOf(budget.spendingCategoryId)}: ${t('common.edit')}`}
-                      onClick={() => open(budget)}
-                    >
-                      <PencilIcon size={16} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={t('finance.endBudget')}>
-                    <button
-                      type="button"
-                      className="icon-action danger"
-                      aria-label={`${nameOf(budget.spendingCategoryId)}: ${t('finance.endBudget')}`}
-                      disabled={busy}
-                      onClick={() => setEnding(budget)}
-                    >
-                      <TrashIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('common.edit')}
+                    accessibleLabel={`${nameOf(budget.spendingCategoryId)}: ${t('common.edit')}`}
+                    icon={<PencilIcon />}
+                    onClick={() => open(budget)}
+                  />
+                  <IconButton
+                    size="compact"
+                    label={t('finance.endBudget')}
+                    accessibleLabel={`${nameOf(budget.spendingCategoryId)}: ${t('finance.endBudget')}`}
+                    icon={<TrashIcon />}
+                    tone="danger"
+                    disabled={busy}
+                    onClick={() => setEnding(budget)}
+                  />
                 </div>
               }
             />
@@ -364,7 +372,9 @@ function SpendingCategoriesPanel({
   const sorted = [...categories].sort(
     (left, right) =>
       builtInOrder(left) - builtInOrder(right) ||
-      spendingCategoryLabel(left, categories, categoryName).localeCompare(spendingCategoryLabel(right, categories, categoryName)),
+      spendingCategoryLabel(left, categories, categoryName).localeCompare(
+        spendingCategoryLabel(right, categories, categoryName),
+      ),
   )
 
   return (
@@ -394,27 +404,22 @@ function SpendingCategoriesPanel({
           }
           actions={
             <div className="row-actions">
-              <Tooltip label={t('common.edit')}>
-                <button
-                  type="button"
-                  className="icon-action"
-                  aria-label={`${categoryName(category.spendingCategoryName, category)}: ${t('common.edit')}`}
-                  onClick={() => open(category)}
-                >
-                  <PencilIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('common.edit')}
+                accessibleLabel={`${categoryName(category.spendingCategoryName, category)}: ${t('common.edit')}`}
+                icon={<PencilIcon />}
+                onClick={() => open(category)}
+              />
               {category.isTransfer || category.isOther ? null : (
-                <Tooltip label={t('common.delete')}>
-                  <button
-                    type="button"
-                    className="icon-action danger"
-                    aria-label={`${categoryName(category.spendingCategoryName, category)}: ${t('common.delete')}`}
-                    onClick={() => setDeleting(category)}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  size="compact"
+                  label={t('common.delete')}
+                  accessibleLabel={`${categoryName(category.spendingCategoryName, category)}: ${t('common.delete')}`}
+                  icon={<TrashIcon />}
+                  tone="danger"
+                  onClick={() => setDeleting(category)}
+                />
               )}
             </div>
           }
@@ -486,7 +491,9 @@ function SpendingCategoriesPanel({
       {deleting ? (
         <ConfirmDialog
           title={t('finance.deleteSpendingCategory')}
-          body={t('finance.deleteSpendingCategoryBody', { name: categoryName(deleting.spendingCategoryName, deleting) })}
+          body={t('finance.deleteSpendingCategoryBody', {
+            name: categoryName(deleting.spendingCategoryName, deleting),
+          })}
           confirmLabel={t('common.delete')}
           busy={busy}
           onClose={() => setDeleting(null)}
@@ -529,7 +536,9 @@ function SpendingRulesPanel({ categories }: { categories: SpendingCategory[] }) 
     setFinanceAccountId(existing?.financeAccountId ?? '')
     setMinimumAmount(existing?.minimumAmount ?? '')
     setMaximumAmount(existing?.maximumAmount ?? '')
-    setSpendingCategoryId(existing?.spendingCategoryId ?? spendingCategoryOptions(categories, categoryName)[0]?.value ?? '')
+    setSpendingCategoryId(
+      existing?.spendingCategoryId ?? spendingCategoryOptions(categories, categoryName)[0]?.value ?? '',
+    )
     setRulePriority(existing ? String(existing.rulePriority) : '')
     setEditing(rule)
   }
@@ -541,7 +550,9 @@ function SpendingRulesPanel({ categories }: { categories: SpendingCategory[] }) 
       category?.isTransfer
         ? t('finance.ruleMarksTransfer')
         : t('finance.ruleFiles', {
-            name: category ? spendingCategoryLabel(category, categories, categoryName) : t('finance.deletedSpendingCategory'),
+            name: category
+              ? spendingCategoryLabel(category, categories, categoryName)
+              : t('finance.deletedSpendingCategory'),
           }),
     )
     const account = accountList.find((candidate) => candidate.id === rule.financeAccountId)
@@ -581,26 +592,21 @@ function SpendingRulesPanel({ categories }: { categories: SpendingCategory[] }) 
           subtitle={describe(rule)}
           actions={
             <div className="row-actions">
-              <Tooltip label={t('common.edit')}>
-                <button
-                  type="button"
-                  className="icon-action"
-                  aria-label={`${rule.matchText}: ${t('common.edit')}`}
-                  onClick={() => open(rule)}
-                >
-                  <PencilIcon size={16} />
-                </button>
-              </Tooltip>
-              <Tooltip label={t('common.delete')}>
-                <button
-                  type="button"
-                  className="icon-action danger"
-                  aria-label={`${rule.matchText}: ${t('common.delete')}`}
-                  onClick={() => setDeleting(rule)}
-                >
-                  <TrashIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('common.edit')}
+                accessibleLabel={`${rule.matchText}: ${t('common.edit')}`}
+                icon={<PencilIcon />}
+                onClick={() => open(rule)}
+              />
+              <IconButton
+                size="compact"
+                label={t('common.delete')}
+                accessibleLabel={`${rule.matchText}: ${t('common.delete')}`}
+                icon={<TrashIcon />}
+                tone="danger"
+                onClick={() => setDeleting(rule)}
+              />
             </div>
           }
         />
@@ -643,7 +649,12 @@ function SpendingRulesPanel({ categories }: { categories: SpendingCategory[] }) 
               block
               value={spendingCategoryId}
               label={t('finance.spendingCategory')}
-              options={spendingCategoryOptions(categories, categoryName, spendingCategoryId, t('finance.transferGroup'))}
+              options={spendingCategoryOptions(
+                categories,
+                categoryName,
+                spendingCategoryId,
+                t('finance.transferGroup'),
+              )}
               onChange={setSpendingCategoryId}
             />
           </label>

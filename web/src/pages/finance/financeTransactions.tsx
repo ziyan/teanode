@@ -40,6 +40,7 @@ import { FinanceTransactionDialog } from './financeTransactionDialog'
 import { FinanceSelectionToolbar, chunks, confirmedSpendingRules } from './financeTransactionSelection'
 import { useSpendingCategoryDisplayName } from './spendingCategoryName'
 import { TransactionFilters, searchFromTransactionFilters, transactionFiltersFromSearch } from './financeFilters'
+import { SearchField } from '../../components/searchField'
 
 // The most transactions Select all chooses: every one of them can then
 // be given a spending category with rules, which is proposed for at most
@@ -775,7 +776,7 @@ export function FinanceTransactionsSection() {
         </label>
         <label>
           <span>{t('finance.searchText')}</span>
-          <input type="search" value={typed} onChange={(event) => setTyped(event.target.value)} />
+          <SearchField label={t('finance.searchText')} placeholder="" value={typed} onChange={setTyped} />
         </label>
       </div>
       <div className="finance-filter-ticks">

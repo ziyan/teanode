@@ -10,7 +10,11 @@ import { FindATimeDialog } from '../components/calendarFindTime'
 import { CalendarRenameDialog } from '../components/calendarRename'
 import { CalendarShareDialog } from '../components/calendarShare'
 import { ChevronLeftIcon, ChevronRightIcon, EyeIcon, LockIcon, PencilIcon, TrashIcon } from '../components/icons'
+import { IconButton } from '../components/iconButton'
+import { PageToolbar } from '../components/pageToolbar'
+import { SettingsEmpty } from '../components/settingsList'
 import { Tooltip } from '../components/tooltip'
+import { Loading } from '../components/common'
 import { Tabs } from '../components/tabs'
 import { RemindersView } from '../components/reminders'
 import { useQuery } from '../components/useQuery'
@@ -1005,54 +1009,45 @@ function CalendarPageForAccount({ ownerId }: { ownerId: string }) {
       )}
 
       {view !== 'reminders' && (
-        <div className="calendar-bar">
-          <div className="calendar-move">
-            <Tooltip label={t('calendar.previous')}>
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => step(-1)}
-                aria-label={t('calendar.previous')}
-              >
-                <ChevronLeftIcon />
+        <PageToolbar
+          className="calendar-bar"
+          end={
+            <>
+              <button type="button" disabled={!calendarId} onClick={() => setFindingTime(true)}>
+                {t('calendar.findTime')}
               </button>
-            </Tooltip>
+              <button type="button" disabled={!calendarId} onClick={() => setSharing(true)}>
+                {t('calendar.share')}
+              </button>
+              <button type="button" disabled={!calendarId} onClick={() => setRenaming(true)}>
+                {t('common.rename')}
+              </button>
+              <button
+                className="primary"
+                type="button"
+                disabled={writable.length === 0 || !!submission.pending || submission.isWorking || busy}
+                onClick={() => {
+                  setProblem(null)
+                  setDraft(blank(on))
+                }}
+              >
+                {t('calendar.new')}
+              </button>
+            </>
+          }
+        >
+          <div className="calendar-move">
+            <IconButton label={t('calendar.previous')} icon={<ChevronLeftIcon />} onClick={() => step(-1)} />
             <button type="button" onClick={() => move({ on: new Date() })}>
               {t('calendar.today')}
             </button>
-            <Tooltip label={t('calendar.next')}>
-              <button type="button" className="icon-button" onClick={() => step(1)} aria-label={t('calendar.next')}>
-                <ChevronRightIcon />
-              </button>
-            </Tooltip>
+            <IconButton label={t('calendar.next')} icon={<ChevronRightIcon />} onClick={() => step(1)} />
             <span className="calendar-heading">{heading}</span>
           </div>
-          <div className="calendar-bar-actions">
-            <button type="button" disabled={!calendarId} onClick={() => setFindingTime(true)}>
-              {t('calendar.findTime')}
-            </button>
-            <button type="button" disabled={!calendarId} onClick={() => setSharing(true)}>
-              {t('calendar.share')}
-            </button>
-            <button type="button" disabled={!calendarId} onClick={() => setRenaming(true)}>
-              {t('common.rename')}
-            </button>
-            <button
-              className="primary"
-              type="button"
-              disabled={writable.length === 0 || !!submission.pending || submission.isWorking || busy}
-              onClick={() => {
-                setProblem(null)
-                setDraft(blank(on))
-              }}
-            >
-              {t('calendar.new')}
-            </button>
-          </div>
-        </div>
+        </PageToolbar>
       )}
 
-      {loading && view !== 'reminders' && <p className="calendar-notice muted">{t('common.loading')}</p>}
+      {loading && view !== 'reminders' && <Loading />}
 
       {!loading && view === 'month' && (
         <div className="calendar-month-scroll">
@@ -1273,7 +1268,7 @@ function CalendarPageForAccount({ ownerId }: { ownerId: string }) {
 
       {!loading && view === 'agenda' && (
         <div className="calendar-agenda">
-          {agenda.length === 0 && <p className="calendar-notice muted">{t('calendar.empty')}</p>}
+          {agenda.length === 0 && <SettingsEmpty>{t('calendar.empty')}</SettingsEmpty>}
           {agenda.map((event) => (
             <div key={event.calendarId + event.id + event.startsAt} className="calendar-agenda-row">
               <div className="calendar-agenda-when">
@@ -1298,30 +1293,23 @@ function CalendarPageForAccount({ ownerId }: { ownerId: string }) {
                 <div className="row-actions">
                   {/* An event of a calendar shared below edit is only read, so the
                       action says View, with an eye, rather than promising an edit. */}
-                  <Tooltip label={canEditEvent(event) ? t('common.edit') : t('common.view')}>
-                    <button
-                      type="button"
-                      className="icon-button"
-                      disabled={opening === event.id || !!submission.pending || submission.isWorking || busy}
-                      onClick={() => void edit(event)}
-                      aria-disabled={!!submission.pending || submission.isWorking || busy}
-                      aria-label={canEditEvent(event) ? t('common.edit') : t('common.view')}
-                    >
-                      {canEditEvent(event) ? <PencilIcon /> : <EyeIcon />}
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={canEditEvent(event) ? t('common.edit') : t('common.view')}
+                    icon={canEditEvent(event) ? <PencilIcon /> : <EyeIcon />}
+                    disabled={opening === event.id || !!submission.pending || submission.isWorking || busy}
+                    onClick={() => void edit(event)}
+                    aria-disabled={!!submission.pending || submission.isWorking || busy}
+                  />
                   {canEditEvent(event) && (
-                    <Tooltip label={t('common.delete')}>
-                      <button
-                        type="button"
-                        className="icon-button danger"
-                        disabled={!!submission.pending || submission.isWorking || busy}
-                        onClick={() => setDeleting(event)}
-                        aria-label={t('common.delete')}
-                      >
-                        <TrashIcon />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      size="compact"
+                      tone="danger"
+                      label={t('common.delete')}
+                      icon={<TrashIcon />}
+                      disabled={!!submission.pending || submission.isWorking || busy}
+                      onClick={() => setDeleting(event)}
+                    />
                   )}
                 </div>
               )}

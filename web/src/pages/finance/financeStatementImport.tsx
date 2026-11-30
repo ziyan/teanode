@@ -6,7 +6,6 @@ import { ConfirmDialog } from '../../components/dialog'
 import { RefreshIcon } from '../../components/icons'
 import { SettingsRow, SettingsSection } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
 import { uploadFiles } from '../../upload'
@@ -22,6 +21,7 @@ import {
 } from './financeApi'
 import { TransactionRowsDialog } from './financeImportPreview'
 import { statementImportSummary } from './statementImportSummary'
+import { IconButton } from '../../components/iconButton'
 
 // The statement import: for an account no provider reaches, such as a card
 // whose wallet only exports OFX files. Its address is the person's own
@@ -148,17 +148,14 @@ export function FinanceStatementImportSection({ onImported }: { onImported?: () 
                   {statementImport.importAddress ? (
                     <CopyIconButton value={statementImport.importAddress} label={t('finance.statementCopyAddress')} />
                   ) : null}
-                  <Tooltip label={t('finance.statementRegenerate')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      disabled={busy}
-                      aria-label={`${t('finance.statementAddress')}: ${t('finance.statementRegenerate')}`}
-                      onClick={() => setIsRegenerating(true)}
-                    >
-                      <RefreshIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('finance.statementRegenerate')}
+                    accessibleLabel={`${t('finance.statementAddress')}: ${t('finance.statementRegenerate')}`}
+                    icon={<RefreshIcon />}
+                    disabled={busy}
+                    onClick={() => setIsRegenerating(true)}
+                  />
                 </div>
               }
             />

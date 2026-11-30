@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { graphql } from '../api'
 import { ErrorMessage, Loading } from '../components/common'
 import { formatAbsolute, formatRelative, hasTime } from '../components/relativeTime'
+import { SearchField } from '../components/searchField'
 import { SettingsEmpty } from '../components/settingsList'
 import { useIsDesktop } from '../components/sidebar'
 import { useToast } from '../components/toast'
@@ -116,23 +117,16 @@ export function SearchPage() {
       {/* On a phone the rail's box is behind the menu button; the page has
           its own so the words can be changed where they are read. */}
       {!isDesktop && (
-        <form
+        <SearchField
           className="search-page-form"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault()
-            const next = typed.trim()
+          value={typed}
+          onChange={setTyped}
+          label={t('search.title')}
+          placeholder={t('search.placeholder')}
+          onSubmit={(next) => {
             if (next !== '' && next !== words) void navigate(searchPath(next))
           }}
-        >
-          <input
-            type="search"
-            value={typed}
-            placeholder={t('search.placeholder')}
-            aria-label={t('search.title')}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-        </form>
+        />
       )}
       {words === '' ? (
         <SettingsEmpty>{t('search.hint')}</SettingsEmpty>

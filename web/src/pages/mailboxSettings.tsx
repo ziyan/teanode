@@ -27,6 +27,8 @@ import {
   ToggleOnIcon,
   TrashIcon,
 } from '../components/icons'
+import { IconButton } from '../components/iconButton'
+import { SegmentedControl } from '../components/segmentedControl'
 
 // What a mailbox is set up to do, in four tabs: what it is called and how
 // it signs, its folders, the rules that sort what arrives, and the reply it
@@ -96,7 +98,7 @@ export function MailboxSettingsPage() {
   }
   const view = mailboxes.current
   if (!view) {
-    return <p className="muted">{t('mailbox.none')}</p>
+    return <SettingsEmpty>{t('mailbox.none')}</SettingsEmpty>
   }
   if (!MAILBOX_SETTINGS_TABS.some((candidate) => candidate.id === tab)) {
     return <Navigate to="/settings/mailbox/general" replace />
@@ -198,32 +200,25 @@ function GeneralTab({ view }: { view: MailboxView }) {
           <p className="muted field-hint">{t('mailboxSettings.nameHint')}</p>
 
           <div className="field-label">{t('mailboxSettings.signature')}</div>
-          <div className="segmented compose-editor-switch" role="group">
-            <button
-              type="button"
-              className={editor === 'rich' ? 'active' : ''}
-              onClick={() => {
-                if (editor === 'plain') {
-                  setSignatureHtml(textToHtml(signatureText))
-                }
-                setEditor('rich')
-              }}
-            >
-              {t('compose.mailbox.richText')}
-            </button>
-            <button
-              type="button"
-              className={editor === 'plain' ? 'active' : ''}
-              onClick={() => {
-                if (editor === 'rich') {
-                  setSignatureText(htmlToText(signatureHtml))
-                }
-                setEditor('plain')
-              }}
-            >
-              {t('compose.mailbox.plainText')}
-            </button>
-          </div>
+          <SegmentedControl
+            size="compact"
+            className="compose-editor-switch"
+            label={t('mailboxSettings.signature')}
+            options={[
+              { key: 'rich', label: t('compose.mailbox.richText') },
+              { key: 'plain', label: t('compose.mailbox.plainText') },
+            ]}
+            selectedKey={editor}
+            onSelect={(key) => {
+              if (key === 'rich' && editor === 'plain') {
+                setSignatureHtml(textToHtml(signatureText))
+              }
+              if (key === 'plain' && editor === 'rich') {
+                setSignatureText(htmlToText(signatureHtml))
+              }
+              setEditor(key)
+            }}
+          />
           <div className="signature-editor">
             {editor === 'rich' ? (
               <RichTextEditor
@@ -349,42 +344,34 @@ function FoldersTab({ view }: { view: MailboxView }) {
                       be pinned up there beside it. */}
                   {folder.kind !== 'inbox' && (
                     <div className="row-actions">
-                      <Tooltip label={t(folder.pinnedAt ? 'mailbox.unpin' : 'mailbox.pinToTop')}>
-                        <button
-                          type="button"
-                          className={folder.pinnedAt ? 'icon-action pinned' : 'icon-action'}
-                          aria-label={`${folderLabel(t, folder)}: ${t(folder.pinnedAt ? 'mailbox.unpin' : 'mailbox.pinToTop')}`}
-                          aria-pressed={Boolean(folder.pinnedAt)}
-                          disabled={busy}
-                          onClick={() => void save(PIN_FOLDER, { folderId: folder.id, pinned: !folder.pinnedAt })}
-                        >
-                          {folder.pinnedAt ? <PinOffIcon size={16} /> : <PinIcon size={16} />}
-                        </button>
-                      </Tooltip>
+                      <IconButton
+                        size="compact"
+                        label={t(folder.pinnedAt ? 'mailbox.unpin' : 'mailbox.pinToTop')}
+                        accessibleLabel={`${folderLabel(t, folder)}: ${t(folder.pinnedAt ? 'mailbox.unpin' : 'mailbox.pinToTop')}`}
+                        icon={folder.pinnedAt ? <PinOffIcon /> : <PinIcon />}
+                        isPressed={Boolean(folder.pinnedAt)}
+                        disabled={busy}
+                        onClick={() => void save(PIN_FOLDER, { folderId: folder.id, pinned: !folder.pinnedAt })}
+                      />
                       {!folder.kind && (
                         <>
-                          <Tooltip label={t('common.edit')}>
-                            <button
-                              type="button"
-                              className="icon-action"
-                              aria-label={`${folder.name}: ${t('common.edit')}`}
-                              disabled={busy}
-                              onClick={() => open(folder)}
-                            >
-                              <PencilIcon size={16} />
-                            </button>
-                          </Tooltip>
-                          <Tooltip label={t('common.delete')}>
-                            <button
-                              type="button"
-                              className="icon-action danger"
-                              aria-label={`${folder.name}: ${t('common.delete')}`}
-                              disabled={busy}
-                              onClick={() => setDeleting(folder)}
-                            >
-                              <TrashIcon size={16} />
-                            </button>
-                          </Tooltip>
+                          <IconButton
+                            size="compact"
+                            label={t('common.edit')}
+                            accessibleLabel={`${folder.name}: ${t('common.edit')}`}
+                            icon={<PencilIcon />}
+                            disabled={busy}
+                            onClick={() => open(folder)}
+                          />
+                          <IconButton
+                            size="compact"
+                            label={t('common.delete')}
+                            accessibleLabel={`${folder.name}: ${t('common.delete')}`}
+                            icon={<TrashIcon />}
+                            tone="danger"
+                            disabled={busy}
+                            onClick={() => setDeleting(folder)}
+                          />
                         </>
                       )}
                     </div>
@@ -623,68 +610,54 @@ function RulesTab({ view }: { view: MailboxView }) {
               }
               actions={
                 <div className="row-actions">
-                  <Tooltip label={t(entry.enabled ? 'mailboxSettings.ruleDisable' : 'mailboxSettings.ruleEnable')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`${entry.name || t('mailboxSettings.ruleUnnamed')}: ${t(
-                        entry.enabled ? 'mailboxSettings.ruleDisable' : 'mailboxSettings.ruleEnable',
-                      )}`}
-                      aria-pressed={entry.enabled}
-                      disabled={busy}
-                      onClick={() =>
-                        void commit(
-                          rules.map((item, index) => (index === at ? { ...item, enabled: !item.enabled } : item)),
-                        )
-                      }
-                    >
-                      {entry.enabled ? <ToggleOnIcon size={16} /> : <ToggleOffIcon size={16} />}
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={t('mailboxSettings.moveUp')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`${entry.name || t('mailboxSettings.ruleUnnamed')}: ${t('mailboxSettings.moveUp')}`}
-                      disabled={busy || at === 0}
-                      onClick={() => move(at, -1)}
-                    >
-                      <ArrowUpIcon size={16} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={t('mailboxSettings.moveDown')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`${entry.name || t('mailboxSettings.ruleUnnamed')}: ${t('mailboxSettings.moveDown')}`}
-                      disabled={busy || at === rules.length - 1}
-                      onClick={() => move(at, 1)}
-                    >
-                      <ArrowDownIcon size={16} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={t('common.edit')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`${entry.name || t('mailboxSettings.ruleUnnamed')}: ${t('common.edit')}`}
-                      disabled={busy}
-                      onClick={() => setEditing({ at, rule: entry })}
-                    >
-                      <PencilIcon size={16} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={t('common.remove')}>
-                    <button
-                      type="button"
-                      className="icon-action danger"
-                      aria-label={`${entry.name || t('mailboxSettings.ruleUnnamed')}: ${t('common.remove')}`}
-                      disabled={busy}
-                      onClick={() => setDeleting({ at, rule: entry })}
-                    >
-                      <TrashIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t(entry.enabled ? 'mailboxSettings.ruleDisable' : 'mailboxSettings.ruleEnable')}
+                    accessibleLabel={`${entry.name || t('mailboxSettings.ruleUnnamed')}: ${t(
+                      entry.enabled ? 'mailboxSettings.ruleDisable' : 'mailboxSettings.ruleEnable',
+                    )}`}
+                    icon={entry.enabled ? <ToggleOnIcon /> : <ToggleOffIcon />}
+                    isPressed={entry.enabled}
+                    disabled={busy}
+                    onClick={() =>
+                      void commit(
+                        rules.map((item, index) => (index === at ? { ...item, enabled: !item.enabled } : item)),
+                      )
+                    }
+                  />
+                  <IconButton
+                    size="compact"
+                    label={t('mailboxSettings.moveUp')}
+                    accessibleLabel={`${entry.name || t('mailboxSettings.ruleUnnamed')}: ${t('mailboxSettings.moveUp')}`}
+                    icon={<ArrowUpIcon />}
+                    disabled={busy || at === 0}
+                    onClick={() => move(at, -1)}
+                  />
+                  <IconButton
+                    size="compact"
+                    label={t('mailboxSettings.moveDown')}
+                    accessibleLabel={`${entry.name || t('mailboxSettings.ruleUnnamed')}: ${t('mailboxSettings.moveDown')}`}
+                    icon={<ArrowDownIcon />}
+                    disabled={busy || at === rules.length - 1}
+                    onClick={() => move(at, 1)}
+                  />
+                  <IconButton
+                    size="compact"
+                    label={t('common.edit')}
+                    accessibleLabel={`${entry.name || t('mailboxSettings.ruleUnnamed')}: ${t('common.edit')}`}
+                    icon={<PencilIcon />}
+                    disabled={busy}
+                    onClick={() => setEditing({ at, rule: entry })}
+                  />
+                  <IconButton
+                    size="compact"
+                    label={t('common.remove')}
+                    accessibleLabel={`${entry.name || t('mailboxSettings.ruleUnnamed')}: ${t('common.remove')}`}
+                    icon={<TrashIcon />}
+                    tone="danger"
+                    disabled={busy}
+                    onClick={() => setDeleting({ at, rule: entry })}
+                  />
                 </div>
               }
             />
@@ -814,22 +787,19 @@ function RulesTab({ view }: { view: MailboxView }) {
                   }
                 />
               )}
-              <Tooltip label={t('common.remove')}>
-                <button
-                  type="button"
-                  className="icon-action danger"
-                  aria-label={t('common.remove')}
-                  disabled={rule.actions.length === 1}
-                  onClick={() =>
-                    change((current) => ({
-                      ...current,
-                      actions: current.actions.filter((_, at) => at !== actionIndex),
-                    }))
-                  }
-                >
-                  <TrashIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('common.remove')}
+                icon={<TrashIcon />}
+                tone="danger"
+                disabled={rule.actions.length === 1}
+                onClick={() =>
+                  change((current) => ({
+                    ...current,
+                    actions: current.actions.filter((_, at) => at !== actionIndex),
+                  }))
+                }
+              />
             </div>
           ))}
           <button
@@ -959,34 +929,26 @@ function AutoReplyTab({ view }: { view: MailboxView }) {
           />
         </label>
         <div className="field-label">{t('mailboxSettings.autoReplyText')}</div>
-        <div className="segmented compose-editor-switch" role="group">
-          <button
-            type="button"
-            className={editor === 'rich' ? 'active' : ''}
-            onClick={() => {
-              if (editor === 'plain') {
-                setHtml(textToHtml(text))
-              }
-              setEditor('rich')
-              change(setDirty)(true)
-            }}
-          >
-            {t('compose.mailbox.richText')}
-          </button>
-          <button
-            type="button"
-            className={editor === 'plain' ? 'active' : ''}
-            onClick={() => {
-              if (editor === 'rich') {
-                setText(htmlToText(html))
-              }
-              setEditor('plain')
-              change(setDirty)(true)
-            }}
-          >
-            {t('compose.mailbox.plainText')}
-          </button>
-        </div>
+        <SegmentedControl
+          size="compact"
+          className="compose-editor-switch"
+          label={t('mailboxSettings.autoReplyText')}
+          options={[
+            { key: 'rich', label: t('compose.mailbox.richText') },
+            { key: 'plain', label: t('compose.mailbox.plainText') },
+          ]}
+          selectedKey={editor}
+          onSelect={(key) => {
+            if (key === 'rich' && editor === 'plain') {
+              setHtml(textToHtml(text))
+            }
+            if (key === 'plain' && editor === 'rich') {
+              setText(htmlToText(html))
+            }
+            setEditor(key)
+            change(setDirty)(true)
+          }}
+        />
         {editor === 'rich' ? (
           <RichTextEditor value={html} onChange={(next) => change(setHtml)(next)} />
         ) : (
@@ -1131,16 +1093,14 @@ function DevicesTab({ view }: { view: MailboxView }) {
               title={appPassword.name}
               subtitle={<PasswordUsage password={appPassword} />}
               actions={
-                <Tooltip label={t('mailboxSettings.revoke')}>
-                  <button
-                    type="button"
-                    className="icon-action danger"
-                    aria-label={`${appPassword.name}: ${t('mailboxSettings.revoke')}`}
-                    onClick={() => setDeleting(appPassword)}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  size="compact"
+                  label={t('mailboxSettings.revoke')}
+                  accessibleLabel={`${appPassword.name}: ${t('mailboxSettings.revoke')}`}
+                  icon={<TrashIcon />}
+                  tone="danger"
+                  onClick={() => setDeleting(appPassword)}
+                />
               }
             />
           ))
