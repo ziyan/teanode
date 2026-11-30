@@ -33,7 +33,9 @@ const statusLine = element('div', { className: 'status', role: 'status' })
 // first time the logins are shown (hasQueryStarted).
 let query = ''
 let hasQueryStarted = false
-let timer: ReturnType<typeof setInterval> | null = null
+// The countdowns of the one-time codes shown, one a login; all stop when the
+// dropdown is drawn again.
+const codeTimers = new Set<ReturnType<typeof setInterval>>()
 
 async function findTab() {
   try {
@@ -62,8 +64,8 @@ function say(text: string, tone: '' | 'good' | 'bad' = '') {
 }
 
 function stopTimer() {
-  if (timer !== null) clearInterval(timer)
-  timer = null
+  for (const codeTimer of codeTimers) clearInterval(codeTimer)
+  codeTimers.clear()
 }
 
 // openChat opens the chat with the agent in the side panel of this window and
@@ -261,14 +263,16 @@ async function showLogins(popupState: PopupState) {
       return
     }
     if (turn !== listTurn) return
+    // The codes of the rows drawn before stop counting with them.
+    stopTimer()
     clear(listArea)
     choices = []
     chosenIndex = 0
     const canFill = tabId !== undefined && popupState.frameHost !== ''
-    const addList = (logins: LoginSummary[]) => {
+    const addList = (logins: LoginSummary[], isCodeShownAtOnce: boolean) => {
       const list = element('div', { className: 'list', role: 'listbox' })
       for (const login of logins) {
-        const row = loginRow(login, popupState)
+        const row = loginRow(login, popupState, isCodeShownAtOnce)
         if (canFill) choices.push({ login, row })
         list.append(row)
       }
@@ -279,12 +283,15 @@ async function showLogins(popupState: PopupState) {
     const isThisSiteAsked =
       popupState.frameHost !== '' && query.trim().toLowerCase() === popupState.frameHost.toLowerCase()
     if (answer.forThisSite.length > 0) {
-      listArea.append(element('h2', {}, `For ${popupState.frameHost || 'this site'}`), addList(answer.forThisSite))
+      listArea.append(
+        element('h2', {}, `For ${popupState.frameHost || 'this site'}`),
+        addList(answer.forThisSite, true),
+      )
     }
     if (answer.others.length > 0) {
       listArea.append(
         element('h2', {}, answer.forThisSite.length > 0 ? 'Other logins' : query ? 'Logins' : 'All logins'),
-        addList(answer.others),
+        addList(answer.others, false),
       )
     }
     if (answer.forThisSite.length === 0 && answer.others.length === 0) {
@@ -424,29 +431,73 @@ async function guarded<Result>(work: () => Promise<Result>): Promise<Result | un
   }
 }
 
-function loginRow(login: LoginSummary, popupState: PopupState): HTMLElement {
-  const row = element(
+// loginRow is one login: its name with Fill beside it, then a line for each
+// thing it holds (the user name, the password, the one-time code) with what
+// can be done with it at the line's end. The code shows at once, ticking down.
+function loginRow(login: LoginSummary, popupState: PopupState, isCodeShownAtOnce: boolean): HTMLElement {
+  const canFill = tabId !== undefined && popupState.frameHost !== ''
+  const button = (text: string, work: () => Promise<unknown>, className = '') => {
+    const made = element('button', { type: 'button', className }, text)
+    made.addEventListener('click', () => void guarded(work))
+    return made
+  }
+  const title = element(
     'div',
-    { className: 'row', role: 'option' },
+    { className: 'login-title' },
     element('div', { className: 'name' }, login.name || login.siteAddress),
-    login.userName ? element('div', { className: 'detail' }, login.userName) : null,
     // A login somebody else owns says whose it is.
     login.sharedByText ? element('div', { className: 'detail' }, login.sharedByText) : null,
   )
-  const actions = element('div', { className: 'actions' })
-  const codeArea = element('div', {})
-  const add = (text: string, work: () => Promise<unknown>, className = '') => {
-    const button = element('button', { type: 'button', className }, text)
-    button.addEventListener('click', () => void guarded(work))
-    actions.append(button)
+  const head = element(
+    'div',
+    { className: 'login-head' },
+    title,
+    canFill ? button('Fill', () => fillInTab(login, 'login', false), 'primary') : null,
+  )
+  const row = element('div', { className: 'row', role: 'option' }, head)
+  const field = (label: string, value: HTMLElement, ...actions: (HTMLElement | null)[]) =>
+    element(
+      'div',
+      { className: 'login-field' },
+      element('span', { className: 'field-label' }, label),
+      value,
+      element('div', { className: 'field-actions' }, ...actions),
+    )
+  if (login.userName) {
+    row.append(
+      field(
+        'User name',
+        element('span', { className: 'field-value' }, login.userName),
+        button('Copy', () => copy(login.id, 'userName')),
+      ),
+    )
   }
-  if (tabId !== undefined && popupState.frameHost !== '') {
-    add('Fill', () => fillInTab(login, 'login', false), 'primary')
+  if (login.hasPassword) {
+    row.append(
+      field(
+        'Password',
+        element('span', { className: 'field-value muted' }, '••••••••'),
+        button('Copy', () => copy(login.id, 'password')),
+      ),
+    )
   }
-  if (login.hasPassword) add('Copy password', () => copy(login.id, 'password'))
-  if (login.userName) add('Copy user name', () => copy(login.id, 'userName'))
-  if (login.hasOneTimeCode) add('One-time code', () => showCode(login, codeArea, popupState))
-  row.append(actions, codeArea)
+  if (login.hasOneTimeCode) {
+    // The codes of this site's logins show at once; another login's code is
+    // read when asked for, so a list of every login does not read them all.
+    const codeArea = element('div', { className: 'login-field-holder' })
+    row.append(codeArea)
+    if (isCodeShownAtOnce) {
+      void guarded(() => showCode(login, codeArea, canFill, field, button))
+    } else {
+      codeArea.append(
+        field(
+          'Code',
+          element('span', { className: 'field-value muted' }, '······'),
+          button('Show', () => showCode(login, codeArea, canFill, field, button)),
+        ),
+      )
+    }
+  }
   return row
 }
 
@@ -538,34 +589,50 @@ async function copy(itemId: string, copiedField: 'password' | 'userName' | 'oneT
   say('Copied. The clipboard is cleared in 30 seconds if nothing else is copied.', 'good')
 }
 
-// showCode shows the one-time code with the seconds it holds for, and asks
-// for the next one when it runs out.
-async function showCode(login: LoginSummary, area: HTMLElement, popupState: PopupState) {
-  stopTimer()
+// showCode shows the one-time code, its digits together as they are typed,
+// with the seconds it holds for, and asks for the next one when it runs out.
+async function showCode(
+  login: LoginSummary,
+  area: HTMLElement,
+  canFill: boolean,
+  field: (label: string, value: HTMLElement, ...actions: (HTMLElement | null)[]) => HTMLElement,
+  button: (text: string, work: () => Promise<unknown>, className?: string) => HTMLElement,
+) {
+  let codeTimer: ReturnType<typeof setInterval> | null = null
   const draw = async () => {
     const answer = await ask<{ oneTimeCode: string; secondsLeft: number }>({
       type: 'passwords:one-time-code',
       itemId: login.id,
     })
+    // A list drawn again while the code was asked for has let this row go.
+    if (!area.isConnected) return
     let secondsLeft = answer.secondsLeft
     clear(area)
-    const digits = element('span', { className: 'code' }, answer.oneTimeCode.replace(/(\d{3})(\d+)/, '$1 $2'))
-    const countdown = element('span', { className: 'muted' }, ` ${secondsLeft}s left`)
-    const copyButton = element('button', { type: 'button' }, 'Copy code')
-    copyButton.addEventListener('click', () => void guarded(() => copy(login.id, 'oneTimeCode')))
-    const codeActions = element('div', { className: 'actions' }, digits, countdown, copyButton)
-    area.append(codeActions)
-    if (tabId !== undefined && popupState.frameHost !== '') {
-      const fill = element('button', { type: 'button' }, 'Fill code')
-      fill.addEventListener('click', () => void guarded(() => fillInTab(login, 'oneTimeCode', false)))
-      codeActions.append(fill)
+    const countdown = element('span', { className: 'muted code-seconds' }, `${secondsLeft}s`)
+    const value = element(
+      'span',
+      { className: 'field-value code-value' },
+      element('span', { className: 'code' }, answer.oneTimeCode),
+      countdown,
+    )
+    area.append(
+      field(
+        'Code',
+        value,
+        button('Copy', () => copy(login.id, 'oneTimeCode')),
+        canFill ? button('Fill', () => fillInTab(login, 'oneTimeCode', false)) : null,
+      ),
+    )
+    if (codeTimer !== null) {
+      clearInterval(codeTimer)
+      codeTimers.delete(codeTimer)
     }
-    stopTimer()
-    timer = setInterval(() => {
+    codeTimer = setInterval(() => {
       secondsLeft -= 1
-      countdown.textContent = ` ${Math.max(secondsLeft, 0)}s left`
+      countdown.textContent = `${Math.max(secondsLeft, 0)}s`
       if (secondsLeft <= 0) void guarded(draw)
     }, 1000)
+    codeTimers.add(codeTimer)
   }
   await draw()
 }
