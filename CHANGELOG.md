@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.249.2] - 2026-11-30
+
+### Security
+
+- The websocket library is updated past a published advisory (GO-2026-6278). (#835)
+
 ## [0.249.1] - 2026-11-30
 
 ### Fixed
