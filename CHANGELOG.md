@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.248.1] - 2026-11-30
+
+### Changed
+
+- A day's map in the location history is a map symbol, without the word, on the iPhone, Android and the dashboard. (#817)
+
 ## [0.248.0] - 2026-11-30
 
 ### Added
