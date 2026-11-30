@@ -26,7 +26,7 @@ func TestRuleRefusesAnAddressPatternThatNeedsABackslash(test *testing.T) {
 			{Field: "to", Operator: "matches", Value: pattern},
 			{Field: "header", Header: "Reply-To", Operator: "matches", Value: pattern},
 		} {
-			err := ruleWithCondition(condition).Validate()
+			err := ruleWithCondition(condition).ValidatePatterns()
 			if err == nil || !strings.Contains(err.Error(), "escaped twice") {
 				test.Fatalf("%+v: err=%v", condition, err)
 			}
@@ -45,7 +45,7 @@ func TestRuleAcceptsAnAddressPatternThatCanMatch(test *testing.T) {
 		`(?:\\)?news@example\.net`,
 	} {
 		condition := MailboxRuleCondition{Field: "from", Operator: "matches", Value: pattern}
-		if err := ruleWithCondition(condition).Validate(); err != nil {
+		if err := ruleWithCondition(condition).ValidatePatterns(); err != nil {
 			test.Fatalf("%q: %v", pattern, err)
 		}
 	}
@@ -61,8 +61,28 @@ func TestRuleAllowsABackslashWhereTextMayHaveOne(test *testing.T) {
 		{Field: "header", Header: "Reply-To", Operator: "matches", Value: `first\r\nsecond`},
 		{Field: "from", Operator: "contains", Value: `a\\b`},
 	} {
-		if err := ruleWithCondition(condition).Validate(); err != nil {
+		if err := ruleWithCondition(condition).ValidatePatterns(); err != nil {
 			test.Fatalf("%+v: %v", condition, err)
 		}
+	}
+}
+
+// A rule kept as it was is not checked again, so a mailbox holding an older
+// rule that can never match can still be saved; a new or changed one is.
+func TestOnlyNewOrChangedRulesHaveTheirPatternsChecked(test *testing.T) {
+	stale := *ruleWithCondition(MailboxRuleCondition{Field: "from", Operator: "matches", Value: `^alerts@service\\.example$`})
+	stale.Name = "stale"
+	good := *ruleWithCondition(MailboxRuleCondition{Field: "from", Operator: "matches", Value: `^alerts@service[.]example$`})
+	good.Name = "good"
+	if err := ValidateChangedRulePatterns([]MailboxRule{stale}, []MailboxRule{stale, good}); err != nil {
+		test.Errorf("a kept rule was checked: %s", err)
+	}
+	if err := ValidateChangedRulePatterns([]MailboxRule{good}, []MailboxRule{good, stale}); err == nil {
+		test.Error("a new rule that can never match was accepted")
+	}
+	changed := stale
+	changed.Name = "stale, renamed"
+	if err := ValidateChangedRulePatterns([]MailboxRule{stale}, []MailboxRule{changed}); err == nil {
+		test.Error("a changed rule that can never match was accepted")
 	}
 }

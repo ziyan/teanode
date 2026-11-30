@@ -533,6 +533,9 @@ func (self *transaction) CreateMailbox(mailbox *models.Mailbox) (*models.Mailbox
 	if err := mailbox.Validate(); err != nil {
 		return nil, err
 	}
+	if err := models.ValidateChangedRulePatterns(nil, mailbox.Rules); err != nil {
+		return nil, err
+	}
 	now := time.Now()
 	created := *mailbox
 	if created.ID == "" {
@@ -607,6 +610,9 @@ func (self *transaction) UpdateMailbox(mailboxId string, modify func(*models.Mai
 		return nil, err
 	}
 	if err := after.Validate(); err != nil {
+		return nil, err
+	}
+	if err := models.ValidateChangedRulePatterns(before.Rules, after.Rules); err != nil {
 		return nil, err
 	}
 	after.ID, after.UserID, after.CreatedAt = before.ID, before.UserID, before.CreatedAt

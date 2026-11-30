@@ -1,6 +1,7 @@
 package models
 
 import (
+	"encoding/json"
 	"regexp/syntax"
 	"strings"
 	"time"
@@ -395,9 +396,6 @@ func (self *MailboxRule) Validate() error {
 		default:
 			errors.add("conditions", "condition %d: %q is not an operator", index, condition.Operator)
 		}
-		if condition.Operator == "matches" && holdsAddresses(condition) && patternRequiresBackslash(condition.Value) {
-			errors.add("conditions", "condition %d: the pattern '%s' needs a backslash, which no address contains, so it can never match; it was probably escaped twice", index, condition.Value)
-		}
 	}
 	for index, action := range self.Actions {
 		switch action.Kind {
@@ -432,6 +430,45 @@ func holdsAddresses(condition MailboxRuleCondition) bool {
 		return addressHeaders[strings.ToLower(strings.TrimSpace(condition.Header))]
 	}
 	return false
+}
+
+// ValidatePatterns reports a pattern of the rule that can never match:
+// one over addresses that needs a backslash, which no address contains (it
+// was probably escaped twice, and the rule would let every message through
+// without a word).
+func (self *MailboxRule) ValidatePatterns() error {
+	var errors ValidationErrors
+	for index, condition := range self.Conditions {
+		if condition.Operator == "matches" && holdsAddresses(condition) && patternRequiresBackslash(condition.Value) {
+			errors.add("conditions", "rule %q condition %d: the pattern '%s' needs a backslash, which no address contains, so it can never match; it was probably escaped twice", self.Name, index, condition.Value)
+		}
+	}
+	if len(errors) > 0 {
+		return errors
+	}
+	return nil
+}
+
+// ValidateChangedRulePatterns checks the patterns of the rules that are new
+// or changed between two versions of a mailbox's rules. A rule kept as it
+// was is not checked, so a mailbox holding an older rule that can never match
+// can still be saved for anything else.
+func ValidateChangedRulePatterns(before, after []MailboxRule) error {
+	kept := map[string]bool{}
+	for _, rule := range before {
+		if encoded, err := json.Marshal(rule); err == nil {
+			kept[string(encoded)] = true
+		}
+	}
+	for _, rule := range after {
+		if encoded, err := json.Marshal(rule); err == nil && kept[string(encoded)] {
+			continue
+		}
+		if err := rule.ValidatePatterns(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // patternRequiresBackslash says every string the pattern matches contains a
