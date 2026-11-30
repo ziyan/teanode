@@ -10,6 +10,8 @@ import {
   BellIcon,
   CalendarIcon,
   ChatIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   RefreshIcon,
   CarIcon,
   CartIcon,
@@ -1079,6 +1081,20 @@ function FeedCard({
         )}
         <div className="feed-head">
           <h3 className="feed-title">{item.title}</h3>
+          {/* An answered card folds to its title and the choice; a chevron
+              beside the title opens it and folds it again. */}
+          {isChosen && (
+            <button
+              type="button"
+              className="icon-action feed-fold"
+              title={t(isFolded ? 'feed.showCard' : 'feed.foldCard')}
+              aria-label={t(isFolded ? 'feed.showCard' : 'feed.foldCard')}
+              aria-expanded={!isFolded}
+              onClick={() => setIsUnfolded(isFolded)}
+            >
+              {isFolded ? <ChevronDownIcon size={16} /> : <ChevronUpIcon size={16} />}
+            </button>
+          )}
         </div>
         {isFolded ? (
           <div className="feed-folded">
@@ -1094,9 +1110,6 @@ function FeedCard({
                 item.outcomeText && <span className="feed-folded-part">{item.outcomeText}</span>
               )}
             </p>
-            <button type="button" className="feed-unfold" onClick={() => setIsUnfolded(true)}>
-              {t('feed.showCard')}
-            </button>
           </div>
         ) : (
           <>
@@ -1137,9 +1150,6 @@ function FeedCard({
                 ) : (
                   item.outcomeText && <p className="muted">{item.outcomeText}</p>
                 )}
-                <button type="button" className="feed-unfold" onClick={() => setIsUnfolded(false)}>
-                  {t('feed.foldCard')}
-                </button>
               </div>
             ) : (
               item.choices.length > 0 && (

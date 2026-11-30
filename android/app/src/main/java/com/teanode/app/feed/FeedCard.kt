@@ -222,7 +222,7 @@ fun FeedCard(
                             for (still in item.cameraStills) FeedCameraStill(still, actions)
                             // The footer's buttons are 48 tall, room enough under the last line.
                             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                FeedCardContent(item, actions, isStackShown, isDeckOpen, isLargeText, onShowInfo) { onOpenStack?.invoke(item) }
+                                FeedCardContent(item, actions, isStackShown, isDeckOpen, isLargeText, onShowInfo, if (item.isAnswerFoldable) { { isFolded = true } } else null) { onOpenStack?.invoke(item) }
                             }
                         }
                     }
@@ -247,13 +247,13 @@ fun FeedCard(
 }
 
 @Composable
-private fun FeedCardContent(item: AgentFeedItemView, actions: FeedActions, isStackShown: Boolean, isDeckOpen: Boolean, isLargeText: Boolean, onShowInfo: () -> Unit, onOpenStack: () -> Unit) {
+private fun FeedCardContent(item: AgentFeedItemView, actions: FeedActions, isStackShown: Boolean, isDeckOpen: Boolean, isLargeText: Boolean, onShowInfo: () -> Unit, onFold: (() -> Unit)?, onOpenStack: () -> Unit) {
     // A stack with a name of its own says it above its top card.
     if (isStackShown && item.feedStackTitle.isNotEmpty()) {
         Text(item.feedStackTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     FeedCardHeader(item, isLargeText)
-    Text(item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    FeedCardTitle(item, isFolded = false, onToggleFold = onFold)
     FeedLayoutBody(item, actions)
     FeedResolutionNote(item)
     FeedCharts(item.drawableCharts)

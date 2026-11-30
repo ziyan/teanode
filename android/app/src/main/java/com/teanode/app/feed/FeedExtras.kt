@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,13 +21,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -84,13 +85,29 @@ fun FeedResolutionNote(item: AgentFeedItemView) {
     if (item.resolutionNote.isNotEmpty()) Text(item.resolutionNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** What an answered card shows instead of itself: its title, one muted line (the choice and what came of it) and "Show the card". */
+/** What an answered card shows instead of itself: its title, with the chevron that opens it, and one muted line (the choice and what came of it). */
 @Composable
 fun FeedFoldedAnswer(item: AgentFeedItemView, onShow: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        FeedCardTitle(item, isFolded = true, onToggleFold = onShow)
         if (item.foldedAnswerText.isNotEmpty()) Text(item.foldedAnswerText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = onShow, contentPadding = PaddingValues(start = 0.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)) { Text(stringResource(R.string.feed_show_card)) }
+    }
+}
+
+/** A card's title, with a chevron beside it on an answered card that opens it or folds it again; none when [onToggleFold] is null. */
+@Composable
+fun FeedCardTitle(item: AgentFeedItemView, isFolded: Boolean, onToggleFold: (() -> Unit)?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        if (onToggleFold != null) {
+            IconButton(onClick = onToggleFold) {
+                Icon(
+                    if (isFolded) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess,
+                    contentDescription = stringResource(if (isFolded) R.string.feed_show_card else R.string.feed_fold_card),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
     }
 }
 

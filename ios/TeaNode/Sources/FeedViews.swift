@@ -240,6 +240,11 @@ final class FeedModel {
         shownAnsweredFeedItemIds.insert(item.feedItemId)
     }
 
+    /// Folds an answered card that was opened back to its title and one line.
+    func foldAnsweredCard(_ item: AgentFeedItem) {
+        shownAnsweredFeedItemIds.remove(item.feedItemId)
+    }
+
     /// Marks a card resolved, with the person's line on how when they gave one.
     func resolve(_ item: AgentFeedItem, resolutionNote: String) async {
         do {
@@ -687,6 +692,7 @@ struct FeedList: View {
             isStackOpen: isStackOpen,
             isAnsweredCardShown: model.shownAnsweredFeedItemIds.contains(item.feedItemId),
             onShowAnsweredCard: { model.showAnsweredCard(item) },
+            onFoldAnsweredCard: { model.foldAnsweredCard(item) },
             onChoose: { choice in choose(item, choice) },
             onToggleLike: { Task { await model.toggleLike(item) } },
             onDiscuss: { discuss(item) },
@@ -904,6 +910,8 @@ struct FeedCard: View {
     var isAnsweredCardShown = true
     /// Opens a folded card; nil where cards are never folded.
     var onShowAnsweredCard: (() -> Void)?
+    /// Folds an answered card that was opened; nil where cards are never folded.
+    var onFoldAnsweredCard: (() -> Void)?
     let onChoose: (AgentFeedChoice) -> Void
     let onToggleLike: () -> Void
     let onDiscuss: () -> Void
@@ -1018,25 +1026,38 @@ struct FeedCard: View {
     private var foldedContent: some View {
         VStack(alignment: .leading, spacing: 10) {
             FeedCardHeader(item: item, stackTitle: "")
-            Text(item.title)
-                .font(.headline)
-                .fixedSize(horizontal: false, vertical: true)
+            titleRow
             Text(foldedLine)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button {
-                onShowAnsweredCard?()
-            } label: {
-                Text("Show the card")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The card's title, with a chevron beside it on an answered card that
+    /// opens it or folds it again.
+    private var titleRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(item.title)
+                .font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if item.isChosen, !item.isOutcomePending, let onShowAnsweredCard, let onFoldAnsweredCard {
+                Button {
+                    if isFolded { onShowAnsweredCard() } else { onFoldAnsweredCard() }
+                } label: {
+                    Image(systemName: isFolded ? "chevron.down" : "chevron.up")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.tint)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(.vertical, -12)
+                .accessibilityLabel(isFolded ? Text("Show the card") : Text("Fold the card"))
+            }
+        }
     }
 
     /// The choice, then what the agent made of it.
@@ -1053,9 +1074,7 @@ struct FeedCard: View {
             FeedCardHeader(item: item, stackTitle: isStackShown && item.isStack ? item.feedStackTitle : "")
             // A resolved card's words are drawn quieter; its header and footer are not.
             VStack(alignment: .leading, spacing: 10) {
-                Text(item.title)
-                    .font(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
+                titleRow
                 layoutBody
                 if !item.resolutionNote.isEmpty {
                     Text(item.resolutionNote)

@@ -82,6 +82,7 @@
     <string name="feed_resolve_done">Card marked resolved</string>
     <string name="feed_unresolve_done">Card marked unresolved</string>
     <string name="feed_show_card">Show the card</string>
+    <string name="feed_fold_card">Fold the card</string>
     <string name="feed_media_camera_still">Camera still</string>
     <string name="feed_still_opens_recording">Opens the recording</string>
     <string name="feed_watch_live">Watch live</string>
