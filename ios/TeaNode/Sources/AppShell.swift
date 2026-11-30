@@ -68,7 +68,10 @@ struct MainView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @State private var tab = MainTab.section(.agent)
+    /// The tab open, at launch the first the person keeps in the bar: the
+    /// app always opens there, not on Chats, unless a notification or a link
+    /// opens it somewhere else.
+    @State private var tab: MainTab
     /// The parts the person keeps in the iPhone's tab bar (TabBarChoice).
     @AppStorage(TabBarChoice.storageKey) private var tabBarText = TabBarChoice.defaultText
     /// How the person arranged the iPad's sidebar, kept on this device.
@@ -109,6 +112,13 @@ struct MainView: View {
 
     init(connection: Connection, username: String) {
         self.connection = connection
+        let keptText = UserDefaults.standard.string(forKey: TabBarChoice.storageKey) ?? TabBarChoice.defaultText
+        var firstTab = TabBarChoice.sections(from: keptText).first.map(MainTab.section) ?? .more
+        #if DEBUG
+            // The demo's screens are named from Chats, as they always were.
+            if DemoServer.isRequested { firstTab = .section(.agent) }
+        #endif
+        _tab = State(initialValue: firstTab)
         _mail = State(initialValue: MailModel(connection: connection, username: username))
         _feed = State(initialValue: FeedModel(connection: connection))
         _finance = State(initialValue: FinanceModel(connection: connection))
