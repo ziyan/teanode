@@ -420,7 +420,7 @@ export function MailboxSubscriptionsPage() {
                     look('')
                   }
                 }}
-                onSubmit={() => look(typed)}
+                onSubmit={look}
                 inputProps={{ onBlur: () => look(typed) }}
               />
             </div>
@@ -801,7 +801,7 @@ function SubscriptionReader({
         <IconAction
           label={t('mailbox.delete')}
           icon={<TrashIcon />}
-          className="danger"
+          tone="danger"
           disabled={busy || acting.length === 0}
           onClick={() => setEmptying(true)}
         />

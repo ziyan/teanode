@@ -624,18 +624,21 @@ export function MessageContent({
                 darkens while keeping its pictures the right way round. */}
               {dark && (
                 <div className="frame-mode">
-                  <Tooltip label={alreadyDark ? t('mailDetail.alreadyDark') : ''}>
-                    <SegmentedControl
-                      size="compact"
-                      label={t('mailDetail.frameMode')}
-                      options={[
-                        { key: 'asSent', label: t('mailDetail.asSent') },
-                        { key: 'darkened', label: t('mailDetail.darkened'), isDisabled: alreadyDark },
-                      ]}
-                      selectedKey={darkened && !alreadyDark ? 'darkened' : 'asSent'}
-                      onSelect={(key) => chooseDarkened(key === 'darkened')}
-                    />
-                  </Tooltip>
+                  <SegmentedControl
+                    size="compact"
+                    label={t('mailDetail.frameMode')}
+                    options={[
+                      { key: 'asSent', label: t('mailDetail.asSent') },
+                      {
+                        key: 'darkened',
+                        label: t('mailDetail.darkened'),
+                        isDisabled: alreadyDark,
+                        tooltip: alreadyDark ? t('mailDetail.alreadyDark') : undefined,
+                      },
+                    ]}
+                    selectedKey={darkened && !alreadyDark ? 'darkened' : 'asSent'}
+                    onSelect={(key) => chooseDarkened(key === 'darkened')}
+                  />
                 </div>
               )}
               {/* Rendered in a sandbox that permits no scripts, on top of

@@ -45,6 +45,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
     to,
     className,
     type = 'button',
+    disabled,
     ...rest
   },
   ref,
@@ -59,10 +60,16 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
     .filter(Boolean)
     .join(' ')
   // A disabled link is not a link: it is drawn as the button it would be,
-  // so it cannot be followed and says why it is grey.
+  // so it cannot be followed and says why it is grey. A link takes the same
+  // handlers and attributes a button would (onClick, aria-*, data-*).
   const control =
-    to !== undefined && !rest.disabled ? (
-      <Link to={to} className={classes} aria-label={accessibleLabel ?? label}>
+    to !== undefined && !disabled ? (
+      <Link
+        to={to}
+        className={classes}
+        aria-label={accessibleLabel ?? label}
+        {...(rest as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
+      >
         {icon}
       </Link>
     ) : (
@@ -72,6 +79,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
         className={classes}
         aria-label={accessibleLabel ?? label}
         aria-pressed={isPressed === undefined ? undefined : isPressed}
+        disabled={disabled}
         {...rest}
       >
         {icon}

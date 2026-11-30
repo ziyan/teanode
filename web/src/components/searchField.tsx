@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+
 import { useTranslation } from '../i18n/i18n'
 import { IconButton } from './iconButton'
 import { CloseIcon, SearchIcon } from './icons'
@@ -44,8 +46,12 @@ export function SearchField({
   inputProps,
 }: SearchFieldProps) {
   const { t } = useTranslation()
+  const box = useRef<HTMLInputElement | null>(null)
   const classes = ['search-field', size === 'compact' ? 'is-compact' : null, className].filter(Boolean).join(' ')
+  // Emptying the box puts the cursor back in it: the cross was pressed to
+  // type something else, and a list's arrow keys listen on the box.
   const clear = () => {
+    box.current?.focus()
     if (onClear) {
       onClear()
       return
@@ -53,11 +59,19 @@ export function SearchField({
     onChange('')
     onSubmit?.('')
   }
+  const attach = (element: HTMLInputElement | null) => {
+    box.current = element
+    if (typeof inputRef === 'function') {
+      inputRef(element)
+    } else if (inputRef) {
+      ;(inputRef as React.MutableRefObject<HTMLInputElement | null>).current = element
+    }
+  }
   const body = (
     <>
       <SearchIcon />
       <input
-        ref={inputRef}
+        ref={attach}
         type="search"
         aria-label={label}
         placeholder={placeholder ?? label}

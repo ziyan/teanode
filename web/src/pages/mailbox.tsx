@@ -273,6 +273,7 @@ export function IconAction({
   onClick,
   disabled,
   className,
+  tone,
   // The state the action would undo — a starred conversation, so the star is
   // drawn as set rather than as something to do.
   active,
@@ -283,6 +284,7 @@ export function IconAction({
   onClick: () => void
   disabled?: boolean
   className?: string
+  tone?: 'danger'
   active?: boolean
   // The key that does the same thing. Said in the tooltip — "Archive (E)" —
   // because a shortcut nobody is told about belongs to whoever wrote it, and
@@ -296,6 +298,7 @@ export function IconAction({
       <IconButton
         isTooltipShown={false}
         className={className}
+        tone={tone}
         // The label without the key: a screen reader announces the button, and
         // the keyboard hint is for somebody who can see the pointer.
         label={label}
@@ -1188,7 +1191,7 @@ function Folder({ folder, folders, itemId }: { folder: MailboxFolder; folders: M
                 <IconAction
                   label={inTrash ? t('mailbox.deleteForever') : t('mailbox.delete')}
                   icon={<TrashIcon />}
-                  className="danger"
+                  tone="danger"
                   disabled={busy}
                   onClick={() => deleteItems(chosenIds)}
                 />
@@ -2205,7 +2208,7 @@ function Reader({
         <IconAction
           label={inTrash ? t('mailbox.deleteForever') : t('mailbox.delete')}
           icon={<TrashIcon />}
-          className="danger"
+          tone="danger"
           shortcut="#"
           disabled={busy}
           onClick={() => onDelete(acting)}

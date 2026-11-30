@@ -187,6 +187,7 @@ export function SecretValue({
       <IconButton
         label={isShown ? t('passwords.hideField', { field: label }) : t('passwords.showField', { field: label })}
         icon={isShown ? <EyeOffIcon /> : <EyeIcon />}
+        size="compact"
         className="copy-button"
         isPressed={isShown}
         onClick={() => setShownValue(isShown ? null : value)}
@@ -334,6 +335,7 @@ export function PasswordGenerator({
         <IconButton
           label={t('passwords.generatorAnother')}
           icon={<RefreshIcon />}
+          size="compact"
           className="copy-button"
           onClick={() => setDrawCount((previous) => previous + 1)}
         />

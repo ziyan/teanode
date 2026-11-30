@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 
+import { Tooltip } from './tooltip'
+
 // SegmentedControl is a row of joined choices with one of them chosen: the
 // views of a list (All, Unread, Dismissed), the size of a period (Day, Week,
 // Month, Year), a chart's range.
@@ -22,6 +24,8 @@ export type SegmentedOption<Key extends string> = {
   // Said by a screen reader in place of the label, for a label that is a
   // picture or a count.
   accessibleLabel?: string
+  // Said on hover over this choice alone: why it cannot be chosen.
+  tooltip?: string
 }
 
 type SegmentedControlProps<Key extends string> = {
@@ -64,7 +68,7 @@ export function SegmentedControl<Key extends string>({
             </Link>
           )
         }
-        return (
+        const button = (
           <button
             key={option.key}
             type="button"
@@ -76,6 +80,13 @@ export function SegmentedControl<Key extends string>({
           >
             {option.label}
           </button>
+        )
+        return option.tooltip ? (
+          <Tooltip key={option.key} label={option.tooltip}>
+            {button}
+          </Tooltip>
+        ) : (
+          button
         )
       })}
     </div>

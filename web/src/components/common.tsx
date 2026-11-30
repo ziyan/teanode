@@ -161,6 +161,7 @@ export function CopyIconButton({
 
   return (
     <IconButton
+      size="compact"
       className="copy-button"
       label={said}
       icon={state === 'copied' ? <CheckIcon /> : <CopyIcon />}

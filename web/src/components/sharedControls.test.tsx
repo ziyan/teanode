@@ -55,6 +55,19 @@ it('is a link when it goes somewhere, and a button that cannot be pressed when t
   expect((screen.getByRole('button', { name: 'The week after' }) as HTMLButtonElement).disabled).toBe(true)
 })
 
+it('passes a handler and attributes to a link as it would to a button', () => {
+  const onClick = vi.fn()
+  render(
+    <MemoryRouter>
+      <IconButton label="Open the page" icon={<TrashIcon />} to="/journal" onClick={onClick} data-kind="pager" />
+    </MemoryRouter>,
+  )
+  const link = screen.getByRole('link', { name: 'Open the page' })
+  expect(link.getAttribute('data-kind')).toBe('pager')
+  fireEvent.click(link)
+  expect(onClick).toHaveBeenCalledTimes(1)
+})
+
 it('follows typing in a search field, and offers to clear it once something is in it', () => {
   const onChange = vi.fn()
   const { rerender } = render(<SearchField value="" onChange={onChange} label="Search the lists" />)
@@ -66,6 +79,7 @@ it('follows typing in a search field, and offers to clear it once something is i
   rerender(<SearchField value="milk" onChange={onChange} label="Search the lists" />)
   fireEvent.click(screen.getByRole('button', { name: 'Clear the search' }))
   expect(onChange).toHaveBeenLastCalledWith('')
+  expect(document.activeElement).toBe(box)
 })
 
 it('submits a search on Enter, and clearing a submitted one submits nothing', () => {
@@ -109,6 +123,22 @@ it('marks the chosen segment, as pressed for a button and as the page for a link
   expect(week.className).toBe('active')
   expect(screen.getByRole('link', { name: 'Day' }).hasAttribute('aria-current')).toBe(false)
   expect(screen.getByRole('group', { name: 'How long a period' }).className).toBe('segmented')
+})
+
+it('says why one segment cannot be chosen on that segment alone', () => {
+  const { container } = render(
+    <SegmentedControl
+      label="How to show it"
+      options={[
+        { key: 'plain', label: 'Plain' },
+        { key: 'dark', label: 'Dark', isDisabled: true, tooltip: 'It is dark already' },
+      ]}
+      selectedKey="plain"
+    />,
+  )
+  const anchors = container.querySelectorAll('.segmented > .tooltip-anchor')
+  expect(anchors).toHaveLength(1)
+  expect(anchors[0].textContent).toBe('Dark')
 })
 
 it('puts what goes at the far end of a toolbar in its own group', () => {
