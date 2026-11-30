@@ -6,6 +6,24 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.249.0] - 2026-11-30
+
+### Added
+
+- Clicking or tapping an import opens what it made: its receipt, its tax year or its account's transactions. (#825)
+- A goal sees how you responded to the cards it posted, and its page shows it. (#826)
+
+### Changed
+
+- The dashboard opens on the feed. (#824)
+
+### Fixed
+
+- Every Finance import that imported nothing says so the same way, on the dashboard, the iPhone and Android. (#825)
+- An import's buttons sit together at the end of its row, and its outcome stays on one line. (#825)
+- A link to a mail in a chat opens the message in its own folder, also after it was moved, instead of the Starred folder. (#827)
+- A mail rule whose sender pattern was escaped twice is refused when it is saved, instead of letting mail through. (#827)
+
 ## [0.248.4] - 2026-11-30
 
 ### Changed
