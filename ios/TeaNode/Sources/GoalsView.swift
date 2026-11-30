@@ -176,6 +176,7 @@ struct GoalDetail: View {
             if let goal {
                 aboutSection(goal)
                 whenSection(goal)
+                cardEngagementSection(goal)
                 activitySection(goal)
                 actionsSection(goal)
             } else {
@@ -246,6 +247,32 @@ struct GoalDetail: View {
             Button("Edit", systemImage: "clock") { isEditingWhen = true }
                 .actionColor()
         }
+    }
+
+    /// How the person responded to the cards it posted: a line saying how
+    /// many were useful, and the buckets beneath it. Hidden when it posted none.
+    @ViewBuilder
+    private func cardEngagementSection(_ goal: AgentGoal) -> some View {
+        if let engagement = goal.cardEngagement, engagement.postedCardCount > 0 {
+            Section("Cards it posted") {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(engagement.usefulCardCount) of \(engagement.postedCardCount) useful (liked, discussed or acted on)")
+                    Text(verbatim: cardEngagementBuckets(engagement)).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func cardEngagementBuckets(_ engagement: AgentGoal.CardEngagement) -> String {
+        [
+            String(localized: "\(engagement.likedCardCount) liked"),
+            String(localized: "\(engagement.discussedCardCount) discussed"),
+            String(localized: "\(engagement.actedOnCardCount) acted on"),
+            String(localized: "\(engagement.expectedCardCount) expected"),
+            String(localized: "\(engagement.dismissedCardCount) dismissed"),
+            String(localized: "\(engagement.readOnlyCardCount) read only"),
+            String(localized: "\(engagement.notReadCardCount) not read"),
+        ].joined(separator: " · ")
     }
 
     @ViewBuilder

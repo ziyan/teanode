@@ -276,3 +276,43 @@ it('lists the open ideas on the goals page, after the working goals and before t
   expect(ideasAt).toBeLessThan(headings.indexOf('Paused'))
   expect(row).toBeTruthy()
 })
+
+it('shows how the person responded to the cards a goal posted, and hides it when it posted none', async () => {
+  serve([{ ...waitingGoal, goalState: 'working' }], {
+    cardEngagement: {
+      postedCardCount: 85,
+      usefulCardCount: 4,
+      likedCardCount: 3,
+      discussedCardCount: 1,
+      actedOnCardCount: 0,
+      expectedCardCount: 0,
+      dismissedCardCount: 51,
+      readOnlyCardCount: 34,
+      notReadCardCount: 0,
+    },
+  })
+  show('/settings/agent/goals?goal=goal-boiler')
+  expect(await screen.findByText('Cards it posted')).toBeTruthy()
+  expect(screen.getByText('4 of 85 useful (liked, discussed or acted on)')).toBeTruthy()
+  expect(
+    screen.getByText('3 liked · 1 discussed · 0 acted on · 0 expected · 51 dismissed · 34 read only · 0 not read'),
+  ).toBeTruthy()
+  cleanup()
+
+  serve([{ ...waitingGoal, goalState: 'working' }], {
+    cardEngagement: {
+      postedCardCount: 0,
+      usefulCardCount: 0,
+      likedCardCount: 0,
+      discussedCardCount: 0,
+      actedOnCardCount: 0,
+      expectedCardCount: 0,
+      dismissedCardCount: 0,
+      readOnlyCardCount: 0,
+      notReadCardCount: 0,
+    },
+  })
+  show('/settings/agent/goals?goal=goal-boiler')
+  expect(await screen.findByText('Activity')).toBeTruthy()
+  expect(screen.queryByText('Cards it posted')).toBeNull()
+})

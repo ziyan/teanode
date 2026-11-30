@@ -661,3 +661,79 @@ func TestRestoringACardWhoseKeyWasTakenMeanwhileLeavesItOut(t *testing.T) {
 		}
 	})
 }
+
+// How the person responded to a goal's cards: liked, discussed (a message of
+// theirs points at the card), acted on, dismissed, read or not, and cards of
+// another source or another goal are not counted.
+func TestListGoalCardReactions(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		userId, agentId := feedTestAgent(t, tx, "feed-goal-reactions")
+		main, err := tx.CreateAgentConversation(&models.AgentConversation{AgentID: agentId, Kind: models.AgentConversationMain, LastAt: time.Now()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		now := time.Now()
+		post := func(title, sourceId string, choices []models.FeedChoice) *models.AgentFeedItem {
+			card := newTestCard(userId, agentId, title)
+			card.FeedSourceKind, card.FeedSourceID, card.Choices = models.FeedSourceGoal, sourceId, choices
+			stored, _, err := tx.UpsertAgentFeedItem(card, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return stored
+		}
+		approve := []models.FeedChoice{{ChoiceKey: "approve", ChoiceLabel: "Approve", ChoiceRole: models.FeedChoiceAction}, {ChoiceKey: "skip", ChoiceLabel: "Skip", ChoiceRole: models.FeedChoiceDismiss}}
+
+		liked := post("Liked", "goal-one", nil)
+		discussed := post("Discussed", "goal-one", nil)
+		acted := post("Acted on", "goal-one", approve)
+		skipped := post("Skipped", "goal-one", approve)
+		post("Waiting", "goal-one", approve)
+		dismissed := post("Dismissed", "goal-one", nil)
+		post("Never opened", "goal-one", nil)
+		readOnly := post("Read only", "goal-one", nil)
+		post("Another goal", "goal-two", nil)
+		other := newTestCard(userId, agentId, "Another source")
+		if _, _, err := tx.UpsertAgentFeedItem(other, now); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := tx.SetAgentFeedItemLiked(liked.ID, true, now); err != nil {
+			t.Fatal(err)
+		}
+		ids := []string{liked.ID, discussed.ID, acted.ID, skipped.ID, dismissed.ID, readOnly.ID}
+		if _, err := tx.MarkAgentFeedItemsRead(userId, ids, now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.SettleAgentFeedItem(acted.ID, &models.FeedSettlement{ChoiceKey: "approve"}, now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.SettleAgentFeedItem(skipped.ID, &models.FeedSettlement{ChoiceKey: "skip"}, now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.DismissAgentFeedItems(userId, &db.FeedDismissSelection{FeedItemIDs: []string{dismissed.ID}}, now); err != nil {
+			t.Fatal(err)
+		}
+		for _, reference := range []string{discussed.ID, acted.ID} {
+			if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: main.ID, Role: "user", Content: "about this card",
+				References: []models.AgentReference{{FeedItemID: reference}}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		reactions, err := tx.ListGoalCardReactions(agentId, "goal-one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := models.CountGoalCardEngagement(reactions)
+		want := models.GoalCardEngagement{
+			PostedCardCount: 8, UsefulCardCount: 3, LikedCardCount: 1, DiscussedCardCount: 1, ActedOnCardCount: 1,
+			ExpectedCardCount: 1, DismissedCardCount: 2, ReadOnlyCardCount: 1, NotReadCardCount: 2,
+		}
+		if *got != want {
+			t.Fatalf("got %+v, want %+v", *got, want)
+		}
+	})
+}

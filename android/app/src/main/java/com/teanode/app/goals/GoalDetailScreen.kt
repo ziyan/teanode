@@ -160,6 +160,24 @@ fun GoalDetailScreen(conversationId: String) {
                         )
                     }
                 }
+                found.cardEngagement?.takeIf { engagement -> engagement.postedCardCount > 0 }?.let { engagement ->
+                    item { TeaNodeSectionHeader(stringResource(R.string.goals_cards_posted)) }
+                    item {
+                        TeaNodeRow(
+                            headline = stringResource(R.string.goals_cards_useful, engagement.usefulCardCount, engagement.postedCardCount),
+                            supporting = listOf(
+                                stringResource(R.string.goals_cards_liked, engagement.likedCardCount),
+                                stringResource(R.string.goals_cards_discussed, engagement.discussedCardCount),
+                                stringResource(R.string.goals_cards_acted_on, engagement.actedOnCardCount),
+                                stringResource(R.string.goals_cards_expected, engagement.expectedCardCount),
+                                stringResource(R.string.goals_cards_dismissed, engagement.dismissedCardCount),
+                                stringResource(R.string.goals_cards_read_only, engagement.readOnlyCardCount),
+                                stringResource(R.string.goals_cards_not_read, engagement.notReadCardCount),
+                            ).joinToString(" · "),
+                            supportingMaxLines = 3,
+                        )
+                    }
+                }
                 val activity = found.activity.orEmpty().filterNotNull()
                 if (activity.isNotEmpty()) {
                     item { TeaNodeSectionHeader(stringResource(R.string.goals_what_it_did)) }

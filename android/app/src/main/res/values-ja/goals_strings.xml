@@ -12,6 +12,15 @@
     <string name="goals_next_check_in">次の確認</string>
     <string name="goals_open_conversation">会話を開く</string>
     <string name="goals_what_it_did">したこと</string>
+    <string name="goals_cards_posted">投稿したカード</string>
+    <string name="goals_cards_useful">%2$d 件中 %1$d 件が有用（いいね、相談、対応済み）</string>
+    <string name="goals_cards_liked">いいね %1$d 件</string>
+    <string name="goals_cards_discussed">相談 %1$d 件</string>
+    <string name="goals_cards_acted_on">対応済み %1$d 件</string>
+    <string name="goals_cards_expected">返答待ち %1$d 件</string>
+    <string name="goals_cards_dismissed">非表示 %1$d 件</string>
+    <string name="goals_cards_read_only">閲覧のみ %1$d 件</string>
+    <string name="goals_cards_not_read">未読 %1$d 件</string>
     <string name="goals_mark_met">完了</string>
     <string name="goals_drop">目標をやめる</string>
     <string name="goals_drop_title">この目標をやめますか？</string>

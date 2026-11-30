@@ -47,6 +47,20 @@ class GoalsTest {
     }
 
     @Test
+    fun aGoalReadOneAtATimeCarriesHowItsCardsLanded() {
+        val goal = TeaNodeJson.decodeFromString(
+            AgentGoal.serializer(),
+            """{"conversationId":"c","goalTitle":"T","goalDescription":"D","goalState":"working","goalStatus":"",
+                "cardEngagement":{"postedCardCount":85,"usefulCardCount":4,"likedCardCount":3,"discussedCardCount":1,"actedOnCardCount":0,
+                "expectedCardCount":0,"dismissedCardCount":51,"readOnlyCardCount":34,"notReadCardCount":0}}""",
+        )
+        assertEquals(85, goal.cardEngagement?.postedCardCount)
+        assertEquals(4, goal.cardEngagement?.usefulCardCount)
+        assertEquals(34, goal.cardEngagement?.readOnlyCardCount)
+        assertEquals(null, goal("working").cardEngagement)
+    }
+
+    @Test
     fun aGoalShowsItsEmojiOrTheTargetWhenNoneCame() {
         val marked = TeaNodeJson.decodeFromString(
             AgentGoal.serializer(),

@@ -12,6 +12,15 @@
     <string name="goals_next_check_in">下次检查</string>
     <string name="goals_open_conversation">打开它的对话</string>
     <string name="goals_what_it_did">做了什么</string>
+    <string name="goals_cards_posted">它发布的卡片</string>
+    <string name="goals_cards_useful">%2$d 张中有 %1$d 张有用（点赞、讨论或已处理）</string>
+    <string name="goals_cards_liked">%1$d 张点赞</string>
+    <string name="goals_cards_discussed">%1$d 张已讨论</string>
+    <string name="goals_cards_acted_on">%1$d 张已处理</string>
+    <string name="goals_cards_expected">%1$d 张待回复</string>
+    <string name="goals_cards_dismissed">%1$d 张已忽略</string>
+    <string name="goals_cards_read_only">%1$d 张仅阅读</string>
+    <string name="goals_cards_not_read">%1$d 张未读</string>
     <string name="goals_mark_met">完成</string>
     <string name="goals_drop">放弃目标</string>
     <string name="goals_drop_title">放弃这个目标？</string>

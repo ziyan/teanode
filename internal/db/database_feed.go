@@ -57,6 +57,12 @@ type FeedOperation interface {
 	// that are neither chosen nor dismissed.
 	ListUnsettledAgentFeedItemsBySource(agentId string, feedSourceKind models.FeedSourceKind, feedSourceId string) ([]*models.AgentFeedItem, error)
 
+	// ListGoalCardReactions is what the person did with each card a goal
+	// posted, the oldest card first: liked, discussed (a message of theirs
+	// points the agent at it), acted on, dismissed, read. Cards that have
+	// expired are gone and are not counted.
+	ListGoalCardReactions(agentId, goalId string) ([]*models.GoalCardReaction, error)
+
 	// ListAgentFeedStackItems is the cards of one stack from the offset: those
 	// with a position first, the lowest first, then the rest newest first. It
 	// says where the next page starts, or -1 on the last.
@@ -809,4 +815,59 @@ func (self *transaction) CountAgentFeedStacks(userId string, feedStackKeys []str
 		counts[row.FeedStackKey] = &models.FeedStackCounts{ItemCount: row.ItemCount, UnreadCount: row.UnreadCount, StackTitle: row.StackTitle}
 	}
 	return counts, nil
+}
+
+func (self *transaction) ListGoalCardReactions(agentId, goalId string) ([]*models.GoalCardReaction, error) {
+	var found []agentFeedItemModel
+	if err := self.tx.Select(`"id", "created_at", "is_liked", "read_at", "dismissed_at", "chosen_choice_key", "choices"`).
+		Where(`"agent_id" = ? AND "feed_source_kind" = ? AND "feed_source_id" = ?`, agentId, string(models.FeedSourceGoal), goalId).
+		Order(`"created_at" ASC`).Find(&found).Error; err != nil {
+		return nil, err
+	}
+	// A card is discussed when a message of the person's carries a
+	// reference to it. An action's own message does too, and that card is
+	// counted as acted on instead. Discuss opens the main conversation, so
+	// only its messages since the goal's first card are read, and of those
+	// only the ones whose references name a feed card at all.
+	var discussed []string
+	if len(found) > 0 {
+		if err := self.tx.Raw(`SELECT DISTINCT reference->>'feedItemId' FROM "agent_message" AS message,
+				jsonb_array_elements(message."references") AS reference
+			WHERE message."role" = 'user' AND message."created_at" >= ?
+				AND message."references"::text LIKE '%"feedItemId"%' AND jsonb_typeof(message."references") = 'array'
+				AND message."conversation_id" IN (SELECT "id" FROM "agent_conversation" WHERE "agent_id" = ? AND "kind" = ?)
+				AND reference->>'feedItemId' IN (SELECT "id" FROM "agent_feed_item" WHERE "agent_id" = ? AND "feed_source_kind" = ? AND "feed_source_id" = ?)`,
+			found[0].CreatedAt, agentId, string(models.AgentConversationMain), agentId, string(models.FeedSourceGoal), goalId).Scan(&discussed).Error; err != nil {
+			return nil, err
+		}
+	}
+	isDiscussed := make(map[string]bool, len(discussed))
+	for _, feedItemId := range discussed {
+		isDiscussed[feedItemId] = true
+	}
+	reactions := make([]*models.GoalCardReaction, 0, len(found))
+	for index := range found {
+		item, err := found[index].toModel()
+		if err != nil {
+			return nil, err
+		}
+		reaction := &models.GoalCardReaction{
+			FeedItemID: item.ID, PostedAt: item.CreatedAt,
+			IsLiked: item.IsLiked, IsDismissed: item.DismissedAt != nil, IsRead: item.ReadAt != nil,
+			IsAnswerExpected: len(item.Choices) > 0 && !item.IsChosen(),
+		}
+		reaction.IsDiscussed = isDiscussed[item.ID]
+		if choice := item.FindChoice(item.ChosenChoiceKey); choice != nil {
+			switch choice.ChoiceRole {
+			case models.FeedChoiceDismiss:
+				reaction.IsDismissed = true
+			case models.FeedChoiceAction:
+				reaction.IsActedOn, reaction.IsDiscussed = true, false
+			default:
+				reaction.IsDiscussed = true
+			}
+		}
+		reactions = append(reactions, reaction)
+	}
+	return reactions, nil
 }

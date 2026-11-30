@@ -163,6 +163,13 @@ type AgentGoalView struct {
 	GoalSurfacedAt *time.Time `json:"goalSurfacedAt" graphapi:"nullable"`
 	LastAt         time.Time  `json:"lastAt"`
 
+	// CardEngagement is how the person responded to the cards the goal
+	// posted to their feed, over all of them, and RecentCardEngagement over
+	// those posted in the last 30 days. All zero for a goal that posted none;
+	// filled only by GetAgentGoal.
+	CardEngagement       *models.GoalCardEngagement `json:"cardEngagement"`
+	RecentCardEngagement *models.GoalCardEngagement `json:"recentCardEngagement"`
+
 	Activity       []*models.AgentGoalActivity `json:"activity"`
 	BackgroundWork []*AgentBackgroundWorkView  `json:"backgroundWork"`
 	Artifacts      []*models.AgentGoalArtifact `json:"artifacts"`
@@ -352,6 +359,12 @@ func (self *graph) goalWithDetails(ctx context.Context, found *models.Agent, con
 			view.IsGoalOriginMain = origin.Kind == models.AgentConversationMain
 		}
 	}
+	reactions, err := tx.ListGoalCardReactions(found.ID, goal.ID)
+	if err != nil {
+		return nil, err
+	}
+	view.CardEngagement = models.CountGoalCardEngagement(reactions)
+	view.RecentCardEngagement = models.CountGoalCardEngagement(models.RecentGoalCardReactions(reactions, time.Now().AddDate(0, 0, -models.GoalCardEngagementRecentDays)))
 	if view.Activity, err = tx.ListAgentGoalActivity(found.ID, goal.ID, 100); err != nil {
 		return nil, err
 	}
@@ -390,6 +403,7 @@ func goalView(goal *models.AgentConversation) *AgentGoalView {
 		GoalTimes: goalTimes, GoalMailConditions: goalMailConditions,
 		GoalWrittenBy: models.KnownWriter(goal.GoalWrittenBy), IsGoalNotifiedWhenPosted: goal.IsGoalNotifiedWhenPosted,
 		GoalSetAt: goal.GoalSetAt, GoalNextAt: goal.GoalNextAt, GoalSurfacedAt: goal.GoalSurfacedAt, LastAt: goal.LastAt,
+		CardEngagement: &models.GoalCardEngagement{}, RecentCardEngagement: &models.GoalCardEngagement{},
 		Activity: []*models.AgentGoalActivity{}, BackgroundWork: []*AgentBackgroundWorkView{}, Artifacts: []*models.AgentGoalArtifact{},
 	}
 }

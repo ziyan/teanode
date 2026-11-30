@@ -151,8 +151,13 @@ func (self *Agent) runGoal(ctx context.Context, run *Run) error {
 	if err := self.clearHeldBackGoalNote(ctx, conversation.ID, conversation.GoalNote); err != nil {
 		return err
 	}
+	cardEngagement, err := self.goalCardEngagement(ctx, run.Agent.ID, conversation.ID)
+	if err != nil {
+		// The paragraph is a help to the turn, not a reason to skip it.
+		log.Warningf("cannot read how the cards of goal %s landed: %s", conversation.ID, err)
+	}
 	failure, err := self.goalTurn(ctx, run, operations, conversation,
-		goalCheckIn(conversation, run.Agent, run.Owner, now, int(today)+1), nil, 0)
+		goalCheckIn(conversation, run.Agent, run.Owner, now, int(today)+1, cardEngagement), nil, 0)
 	if errors.Is(err, errTurnRunning) {
 		return goalBehindTurn(now)
 	}
@@ -406,7 +411,7 @@ func (self *Agent) moveGoalOn(ctx context.Context, conversationId string, next t
 // the switch that started it), and fenced as a note to itself when the agent
 // did: an agent writes on the strength of what it has read, and what it has
 // read includes mail from strangers.
-func goalCheckIn(conversation *models.AgentConversation, agent *models.Agent, owner *models.User, now time.Time, turn int) string {
+func goalCheckIn(conversation *models.AgentConversation, agent *models.Agent, owner *models.User, now time.Time, turn int, cardEngagement *models.GoalCardEngagement) string {
 	lines := []string{
 		models.GoalCheckInMarker + fmt.Sprintf(" This is your own turn on a goal you keep at in the background for %s, the %s today. They are not here and do not read this conversation.", personName(owner), ordinal(turn)),
 		"",
@@ -421,6 +426,9 @@ func goalCheckIn(conversation *models.AgentConversation, agent *models.Agent, ow
 	}
 	if note := strings.TrimSpace(conversation.GoalNote); note != "" {
 		lines = append(lines, "Where you left it: "+note)
+	}
+	if words := cardEngagement.Words(); words != "" {
+		lines = append(lines, words)
 	}
 	lines = append(lines, "It is "+now.In(Location(owner)).Format("Monday 2 January, 15:04")+" where they are.")
 	feedLines := goalFeedLines
@@ -566,4 +574,16 @@ func (self *Agent) clearHeldBackGoalNote(ctx context.Context, conversationId, no
 		})
 		return err
 	})
+}
+
+// goalCardEngagement is how the person responded to all the cards a goal
+// posted, which its turn is told.
+func (self *Agent) goalCardEngagement(ctx context.Context, agentId, goalId string) (*models.GoalCardEngagement, error) {
+	var all *models.GoalCardEngagement
+	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+		reactions, err := tx.ListGoalCardReactions(agentId, goalId)
+		all = models.CountGoalCardEngagement(reactions)
+		return err
+	})
+	return all, err
 }

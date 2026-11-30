@@ -63,7 +63,13 @@ private val goalEntries: Map<String, String> = linkedMapOf(
 
 private fun detailOf(conversationId: String): String {
     val entry = goalEntries[conversationId] ?: goalEntries.getValue("goal-working")
-    return entry.removeSuffix("}") +
+    // One goal answers how its cards landed; the others posted none.
+    val cardEngagement = if (entry == goalEntries.getValue("goal-working")) {
+        ""","cardEngagement":{"postedCardCount":85,"usefulCardCount":4,"likedCardCount":3,"discussedCardCount":1,"actedOnCardCount":0,"expectedCardCount":0,"dismissedCardCount":51,"readOnlyCardCount":34,"notReadCardCount":0}"""
+    } else {
+        ""
+    }
+    return entry.removeSuffix("}") + cardEngagement +
         ""","goalOriginTitle":null,"activity":[
             {"id":"a1","createdAt":"${hoursFromNow(-30)}","goalActivityKind":"note","activityHeadline":"Read two sets of reviews","activityDetail":"The first desk has a wobble at full height; the second is quieter but costs more."},
             {"id":"a2","createdAt":"${hoursFromNow(-6)}","goalActivityKind":"note","activityHeadline":"Checked the prices","activityDetail":""}]}"""

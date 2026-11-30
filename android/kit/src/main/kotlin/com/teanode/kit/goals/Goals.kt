@@ -17,6 +17,7 @@ object GoalDocuments {
   GetAgentGoal(conversationId: ${'$'}conversationId) {
     $GOAL_FIELDS
     goalOriginTitle
+    cardEngagement { postedCardCount usefulCardCount likedCardCount discussedCardCount actedOnCardCount expectedCardCount dismissedCardCount readOnlyCardCount notReadCardCount }
     activity { id createdAt goalActivityKind activityHeadline activityDetail }
   }
 }"""
@@ -56,7 +57,23 @@ data class AgentGoal(
     val lastAt: String? = null,
     val goalOriginTitle: String? = null,
     val activity: List<Activity?>? = null,
+    /** How the person responded to the cards it posted; only a goal read one at a time has it. */
+    val cardEngagement: CardEngagement? = null,
 ) {
+    /** The buckets overlap, except [usefulCardCount], which counts each card once. */
+    @Serializable
+    data class CardEngagement(
+        val postedCardCount: Int = 0,
+        val usefulCardCount: Int = 0,
+        val likedCardCount: Int = 0,
+        val discussedCardCount: Int = 0,
+        val actedOnCardCount: Int = 0,
+        val expectedCardCount: Int = 0,
+        val dismissedCardCount: Int = 0,
+        val readOnlyCardCount: Int = 0,
+        val notReadCardCount: Int = 0,
+    )
+
     @Serializable
     data class Activity(
         val id: String,
