@@ -826,18 +826,18 @@ func (self *transaction) ListGoalCardReactions(agentId, goalId string) ([]*model
 	}
 	// A card is discussed when a message of the person's carries a
 	// reference to it. An action's own message does too, and that card is
-	// counted as acted on instead. Only messages since the goal's first card
-	// can, and only those whose references name a feed card at all are
-	// opened, so a long history is not read message by message.
+	// counted as acted on instead. Discuss opens the main conversation, so
+	// only its messages since the goal's first card are read, and of those
+	// only the ones whose references name a feed card at all.
 	var discussed []string
 	if len(found) > 0 {
 		if err := self.tx.Raw(`SELECT DISTINCT reference->>'feedItemId' FROM "agent_message" AS message,
 				jsonb_array_elements(message."references") AS reference
 			WHERE message."role" = 'user' AND message."created_at" >= ?
 				AND message."references"::text LIKE '%"feedItemId"%' AND jsonb_typeof(message."references") = 'array'
-				AND message."conversation_id" IN (SELECT "id" FROM "agent_conversation" WHERE "agent_id" = ?)
+				AND message."conversation_id" IN (SELECT "id" FROM "agent_conversation" WHERE "agent_id" = ? AND "kind" = ?)
 				AND reference->>'feedItemId' IN (SELECT "id" FROM "agent_feed_item" WHERE "agent_id" = ? AND "feed_source_kind" = ? AND "feed_source_id" = ?)`,
-			found[0].CreatedAt, agentId, agentId, string(models.FeedSourceGoal), goalId).Scan(&discussed).Error; err != nil {
+			found[0].CreatedAt, agentId, string(models.AgentConversationMain), agentId, string(models.FeedSourceGoal), goalId).Scan(&discussed).Error; err != nil {
 			return nil, err
 		}
 	}
