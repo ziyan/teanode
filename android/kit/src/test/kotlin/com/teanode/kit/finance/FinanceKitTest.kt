@@ -95,6 +95,20 @@ class FinanceStatementTest {
         assertEquals(2, variablesOf(fake.sent.last())["limit"]?.let { (it as JsonPrimitive).content.toInt() })
         assertEquals(4, variablesOf(fake.sent.last())["offset"]?.let { (it as JsonPrimitive).content.toInt() })
     }
+
+    @Test
+    fun anImportSaysWhatItCreated() = runBlocking {
+        val (connection, _) = connectionAnswering(
+            """{"data":{"FinanceImports":{"financeImports":[{"agentJobId":"job-1","financeImportKind":"receipt","agentJobStatus":"done","outcomeText":"Read a receipt","importedRecordCount":2,"financeReceiptIds":["receipt-1","receipt-2"],"financeTaxFormIds":[],"financeAccountIds":[],"taxYear":0,"isNothingImported":false,"outcomeReason":"Read a receipt"},{"agentJobId":"job-2","financeImportKind":"receipt","agentJobStatus":"done","outcomeText":"Read a receipt: not a purchase, so nothing was recorded","importedRecordCount":0,"financeReceiptIds":[],"financeTaxFormIds":[],"financeAccountIds":[],"taxYear":0,"isNothingImported":true,"outcomeReason":"Not a purchase, so nothing was recorded"},{"agentJobId":"job-3","agentJobStatus":"done"}],"hasMore":false,"totalCount":3}}}""",
+        )
+        val imports = connection.financeImports().financeImports.filterNotNull()
+        assertEquals(listOf("receipt-1", "receipt-2"), imports[0].financeReceiptIds)
+        assertEquals(2, imports[0].importedRecordCount)
+        assertEquals(true, imports[1].isNothingImported)
+        assertEquals("Not a purchase, so nothing was recorded", imports[1].outcomeReason)
+        assertEquals(false, imports[2].isNothingImported)
+        assertEquals(emptyList<String>(), imports[2].financeReceiptIds)
+    }
 }
 
 class FinanceTaxTest {

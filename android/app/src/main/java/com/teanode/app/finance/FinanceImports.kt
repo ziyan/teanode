@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +67,7 @@ import com.teanode.app.ui.components.rememberLoad
 import com.teanode.app.ui.components.rememberServerPicture
 import com.teanode.kit.finance.FinanceImport
 import com.teanode.kit.finance.FinanceImportPage
+import com.teanode.kit.finance.FinanceTransactionFilter
 import com.teanode.kit.finance.financeImports
 import com.teanode.kit.finance.readStatement
 import com.teanode.kit.finance.readTaxDocumentOfAttachment
@@ -84,12 +86,27 @@ private const val IMPORTS_POLL_MILLISECONDS = 5_000L
 /** What the person sees of one import: the job's status read together with its outcome sentence. */
 private val FinanceImport.isActive: Boolean get() = agentJobStatus == "queued" || agentJobStatus == "running"
 
-/** A finished job whose sentence says it brought nothing in: it worked, but the person has something to do. */
-private val FinanceImport.isNothingImported: Boolean
-    get() = agentJobStatus == "done" && outcomeText.orEmpty().trim().let { text -> text.startsWith("Imported nothing") || text.startsWith("Not read") }
+/** Whether the row is a problem the person has to act on: the job died, or it finished and the server says it imported nothing. */
+private val FinanceImport.isProblem: Boolean get() = agentJobStatus == "dead" || (agentJobStatus == "done" && isNothingImported)
 
-/** Whether the row is a problem the person has to act on: the job died, or it finished and imported nothing. */
-private val FinanceImport.isProblem: Boolean get() = agentJobStatus == "dead" || isNothingImported
+/** What the server says came of it without the file's name, or the outcome itself when it sends none. */
+private val FinanceImport.reasonText: String get() = outcomeReason.orEmpty().trim().ifEmpty { outcomeText.orEmpty().trim() }
+
+/**
+ * The places that open what it created, in the order they are opened, each on top of the one before: one receipt, or
+ * the list of receipts and the first of them; a tax form; the transactions of the account it imported into. Empty
+ * when it created none of those, and the row opens its details.
+ */
+private fun FinanceImport.createdRoutes(): List<String> {
+    val receiptId = financeReceiptIds.firstOrNull()
+    return when {
+        receiptId != null && financeReceiptIds.size > 1 -> listOf(FinanceRoutes.receipts, FinanceRoutes.receipt(receiptId))
+        receiptId != null -> listOf(FinanceRoutes.receipt(receiptId))
+        financeTaxFormIds.isNotEmpty() -> listOf(FinanceRoutes.taxForm(financeTaxFormIds.first()))
+        financeAccountIds.isNotEmpty() -> listOf(FinanceRoutes.transactions(FinanceTransactionFilter(financeAccountId = financeAccountIds.first())))
+        else -> emptyList()
+    }
+}
 
 private val FinanceImport.isPicture: Boolean
     get() = !agentAttachmentId.isNullOrEmpty() && attachmentContentType.orEmpty().startsWith("image/")
@@ -123,13 +140,15 @@ private fun kindText(financeImport: FinanceImport): String = when (financeImport
 /** What the row says it came to: the sentence when finished, else the stage it is at. */
 @Composable
 private fun headlineText(financeImport: FinanceImport): String {
-    val outcomeText = financeImport.outcomeText.orEmpty().trim()
-    return when (financeImport.agentJobStatus) {
-        "queued" -> stringResource(R.string.finance_import_waiting)
-        "running" -> stringResource(R.string.finance_import_reading)
-        "cancelled" -> stringResource(R.string.finance_import_status_cancelled)
-        "dead" -> outcomeText.ifEmpty { stringResource(R.string.finance_import_status_dead) }
-        else -> outcomeText.ifEmpty { stringResource(R.string.finance_import_status_done) }
+    val reasonText = financeImport.reasonText
+    return when {
+        financeImport.agentJobStatus == "queued" -> stringResource(R.string.finance_import_waiting)
+        financeImport.agentJobStatus == "running" -> stringResource(R.string.finance_import_reading)
+        financeImport.agentJobStatus == "cancelled" -> stringResource(R.string.finance_import_status_cancelled)
+        financeImport.agentJobStatus == "dead" -> reasonText.ifEmpty { stringResource(R.string.finance_import_status_dead) }
+        // Every import that made nothing says so the same way, then why.
+        financeImport.isNothingImported -> stringResource(R.string.finance_import_status_nothing_imported).let { status -> if (reasonText.isEmpty()) status else "$status: $reasonText" }
+        else -> reasonText.ifEmpty { stringResource(R.string.finance_import_status_done) }
     }
 }
 
@@ -187,7 +206,14 @@ fun FinanceImportsScreen() {
                     }
                     items(dayImports.size, key = { index -> dayImports[index].agentJobId }) { index ->
                         val financeImport = dayImports[index]
-                        FinanceImportRow(financeImport) { navigator.navigate(FinanceRoutes.financeImport(financeImport.agentJobId)) }
+                        // A row that made records opens them, and its details are a long press away; any other opens its details.
+                        val createdRoutes = financeImport.createdRoutes()
+                        FinanceImportRow(
+                            financeImport,
+                            onLongClick = if (createdRoutes.isEmpty()) null else { { navigator.navigate(FinanceRoutes.financeImport(financeImport.agentJobId)) } },
+                        ) {
+                            if (createdRoutes.isEmpty()) navigator.navigate(FinanceRoutes.financeImport(financeImport.agentJobId)) else createdRoutes.forEach { route -> navigator.navigate(route) }
+                        }
                         // The last row on screen reads the next page, if there is one.
                         if (financeImport.agentJobId == imports.last().agentJobId && !isLastPageRead) {
                             LaunchedEffect(imports.size) {
@@ -244,12 +270,13 @@ private fun ImportTile(financeImport: FinanceImport, size: androidx.compose.ui.u
 }
 
 /** One import: what came of it as the headline, then what it was read as and when it was shared. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun FinanceImportRow(financeImport: FinanceImport, onClick: () -> Unit) {
+internal fun FinanceImportRow(financeImport: FinanceImport, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val isProblem = financeImport.isProblem
     val supportingText = listOf(kindText(financeImport), timeText(instantOf(financeImport.queuedAt))).filter { text -> text.isNotEmpty() }.joinToString(" · ")
     ListItem(
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+        modifier = Modifier.combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = { ImportTile(financeImport, 40.dp) },
         headlineContent = {
@@ -298,13 +325,12 @@ fun FinanceImportDetailScreen(agentJobId: String) {
             val mailboxItemId = financeImport.mailboxItemId.orEmpty()
             val fileName = financeImport.fileName.orEmpty().ifEmpty { stringResource(R.string.finance_import_unnamed) }
             val isPicture = financeImport.isPicture
-            val outcomeText = financeImport.outcomeText.orEmpty().trim()
             val canReadAgain = attachmentId.isNotEmpty() && financeImport.isProblem && (financeImport.financeImportKind == "statement" || financeImport.financeImportKind == "tax_document")
             val statusText: String
             val statusIcon: ImageVector
             val isStatusProblem = financeImport.isProblem
             when {
-                financeImport.isNothingImported -> { statusText = stringResource(R.string.finance_import_status_nothing_imported); statusIcon = Icons.Outlined.Error }
+                financeImport.agentJobStatus == "done" && financeImport.isNothingImported -> { statusText = stringResource(R.string.finance_import_status_nothing_imported); statusIcon = Icons.Outlined.Error }
                 financeImport.agentJobStatus == "dead" -> { statusText = stringResource(R.string.finance_import_status_dead); statusIcon = Icons.Outlined.Error }
                 financeImport.agentJobStatus == "queued" -> { statusText = stringResource(R.string.finance_import_status_queued); statusIcon = Icons.Outlined.Schedule }
                 financeImport.agentJobStatus == "running" -> { statusText = stringResource(R.string.finance_import_status_running); statusIcon = Icons.Outlined.Sync }
@@ -347,7 +373,7 @@ fun FinanceImportDetailScreen(agentJobId: String) {
                             Icon(statusIcon, contentDescription = null, tint = if (isStatusProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(statusText, style = MaterialTheme.typography.titleMedium, color = statusColor)
                         }
-                        val reasonText = financeImportReason(outcomeText)
+                        val reasonText = financeImport.reasonText
                         if (reasonText.isNotEmpty()) Text(reasonText, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
@@ -391,12 +417,4 @@ fun FinanceImportDetailScreen(agentJobId: String) {
             }
         }
     }
-}
-
-/** The outcome without the words its status already says: "Imported nothing: it shows no account number" reads "It shows no account number" under a status of Imported nothing. */
-internal fun financeImportReason(outcomeText: String): String {
-    for (prefix in listOf("Imported nothing: ", "Not read: ")) {
-        if (outcomeText.startsWith(prefix)) return outcomeText.removePrefix(prefix).replaceFirstChar { letter -> letter.uppercaseChar() }
-    }
-    return outcomeText
 }
