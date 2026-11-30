@@ -12,6 +12,15 @@
     <string name="goals_next_check_in">Next check-in</string>
     <string name="goals_open_conversation">Open its conversation</string>
     <string name="goals_what_it_did">What it did</string>
+    <string name="goals_cards_posted">Cards it posted</string>
+    <string name="goals_cards_useful">%1$d of %2$d useful (liked, discussed or acted on)</string>
+    <string name="goals_cards_liked">%1$d liked</string>
+    <string name="goals_cards_discussed">%1$d discussed</string>
+    <string name="goals_cards_acted_on">%1$d acted on</string>
+    <string name="goals_cards_expected">%1$d expected</string>
+    <string name="goals_cards_dismissed">%1$d dismissed</string>
+    <string name="goals_cards_read_only">%1$d read only</string>
+    <string name="goals_cards_not_read">%1$d not read</string>
     <string name="goals_mark_met">Done</string>
     <string name="goals_drop">Drop goal</string>
     <string name="goals_drop_title">Drop this goal?</string>
