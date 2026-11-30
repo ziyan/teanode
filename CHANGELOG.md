@@ -6,6 +6,16 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.247.0] - 2026-11-30
+
+### Changed
+
+- Ideas are now a section of Goals on the dashboard, the iPhone and Android, instead of a page of their own. (#815)
+
+### Removed
+
+- The box for telling a goal something on its page; open the goal's conversation and talk to it there. (#815)
+
 ## [0.246.1] - 2026-11-29
 
 ### Fixed
