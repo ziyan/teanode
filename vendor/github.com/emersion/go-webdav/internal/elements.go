@@ -159,10 +159,16 @@ func (resp *Response) Err() error {
 		}
 	}
 
-	return &HTTPError{
-		Code: resp.Status.Code,
-		Err:  err,
+	err = &HTTPError{Code: resp.Status.Code, Err: err}
+	if len(resp.Hrefs) == 0 {
+		return err
 	}
+
+	hrefErrs := make([]error, len(resp.Hrefs))
+	for i, href := range resp.Hrefs {
+		hrefErrs[i] = &HrefError{Href: url.URL(href), Err: err}
+	}
+	return errors.Join(hrefErrs...)
 }
 
 func (resp *Response) Path() (string, error) {
@@ -455,8 +461,8 @@ type Limit struct {
 
 // https://tools.ietf.org/html/rfc3744#section-5.4
 type CurrentUserPrivilegeSet struct {
-	XMLName   xml.Name `xml:"DAV: current-user-privilege-set"`
-	Privilege []Privilege
+	XMLName   xml.Name    `xml:"DAV: current-user-privilege-set"`
+	Privilege []Privilege `xml:"DAV: privilege"`
 }
 
 // https://tools.ietf.org/html/rfc3744#section-5.4
@@ -464,4 +470,26 @@ type Privilege struct {
 	XMLName xml.Name  `xml:"DAV: privilege"`
 	Read    *struct{} `xml:"DAV: read,omitempty"`
 	Write   *struct{} `xml:"DAV: write,omitempty"`
+}
+
+// NewCurrentUserPrivilegeSet returns a privilege set granting DAV:read, plus
+// DAV:write unless readOnly is set.
+func NewCurrentUserPrivilegeSet(readOnly bool) *CurrentUserPrivilegeSet {
+	priv := Privilege{Read: &struct{}{}}
+	if !readOnly {
+		priv.Write = &struct{}{}
+	}
+	return &CurrentUserPrivilegeSet{Privilege: []Privilege{priv}}
+}
+
+// ReadOnly reports whether the set doesn't grant DAV:write. The set lists
+// aggregate privileges together with the ones they contain (RFC 3744 section
+// 5.4), so DAV:write is listed whenever it is granted, also through DAV:all.
+func (set *CurrentUserPrivilegeSet) ReadOnly() bool {
+	for _, priv := range set.Privilege {
+		if priv.Write != nil {
+			return false
+		}
+	}
+	return true
 }

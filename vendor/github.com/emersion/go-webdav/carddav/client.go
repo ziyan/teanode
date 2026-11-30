@@ -3,6 +3,7 @@ package carddav
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"mime"
 	"net/http"
@@ -83,6 +84,7 @@ func (c *Client) FindAddressBooks(ctx context.Context, addressBookHomeSet string
 		addressBookDescriptionName,
 		maxResourceSizeName,
 		supportedAddressDataName,
+		internal.CurrentUserPrivilegeSetName,
 	)
 	ms, err := c.ic.PropFind(ctx, addressBookHomeSet, internal.DepthOne, propfind)
 	if err != nil {
@@ -90,10 +92,12 @@ func (c *Client) FindAddressBooks(ctx context.Context, addressBookHomeSet string
 	}
 
 	l := make([]AddressBook, 0, len(ms.Responses))
+	errs := make([]error, 0, len(ms.Responses))
 	for _, resp := range ms.Responses {
 		path, err := resp.Path()
 		if err != nil {
-			return nil, err
+			errs = append(errs, err)
+			continue
 		}
 
 		var resType internal.ResourceType
@@ -127,16 +131,25 @@ func (c *Client) FindAddressBooks(ctx context.Context, addressBookHomeSet string
 			return nil, err
 		}
 
+		var privSet internal.CurrentUserPrivilegeSet
+		readOnly := false
+		if err := resp.DecodeProp(&privSet); err == nil {
+			readOnly = privSet.ReadOnly()
+		} else if !internal.IsNotFound(err) {
+			return nil, err
+		}
+
 		l = append(l, AddressBook{
 			Path:                 path,
 			Name:                 dispName.Name,
 			Description:          desc.Description,
 			MaxResourceSize:      maxResSize.Size,
 			SupportedAddressData: decodeSupportedAddressData(&supported),
+			ReadOnly:             readOnly,
 		})
 	}
 
-	return l, nil
+	return l, errors.Join(errs...)
 }
 
 func encodeAddressPropReq(req *AddressDataRequest) (*internal.Prop, error) {
@@ -199,10 +212,12 @@ func encodeTextMatch(tm *TextMatch) *textMatch {
 
 func decodeAddressList(ms *internal.MultiStatus) ([]AddressObject, error) {
 	addrs := make([]AddressObject, 0, len(ms.Responses))
+	errs := make([]error, 0, len(ms.Responses))
 	for _, resp := range ms.Responses {
 		path, err := resp.Path()
 		if err != nil {
-			return nil, err
+			errs = append(errs, err)
+			continue
 		}
 
 		var addrData addressDataResp
@@ -228,7 +243,8 @@ func decodeAddressList(ms *internal.MultiStatus) ([]AddressObject, error) {
 		r := bytes.NewReader(addrData.Data)
 		card, err := vcard.NewDecoder(r).Decode()
 		if err != nil {
-			return nil, err
+			errs = append(errs, &internal.HrefError{Href: url.URL(resp.Hrefs[0])})
+			continue
 		}
 
 		addrs = append(addrs, AddressObject{
@@ -240,7 +256,7 @@ func decodeAddressList(ms *internal.MultiStatus) ([]AddressObject, error) {
 		})
 	}
 
-	return addrs, nil
+	return addrs, errors.Join(errs...)
 }
 
 func (c *Client) QueryAddressBook(ctx context.Context, addressBook string, query *AddressBookQuery) ([]AddressObject, error) {
@@ -379,8 +395,11 @@ func (c *Client) GetAddressObject(ctx context.Context, path string) (*AddressObj
 	return ao, nil
 }
 
-func (c *Client) PutAddressObject(ctx context.Context, path string, card vcard.Card) (*AddressObject, error) {
-	// TODO: add support for If-None-Match and If-Match
+// PutAddressObject stores card as the address object resource at path.
+func (c *Client) PutAddressObject(ctx context.Context, path string, card vcard.Card, opts *PutAddressObjectOptions) (*AddressObject, error) {
+	if opts == nil {
+		opts = new(PutAddressObjectOptions)
+	}
 
 	// TODO: some servers want a Content-Length header, so we can't stream the
 	// request body here. See the Radicale issue:
@@ -403,6 +422,12 @@ func (c *Client) PutAddressObject(ctx context.Context, path string, card vcard.C
 		return nil, err
 	}
 	req.Header.Set("Content-Type", vcard.MIMEType)
+	if opts.IfMatch.IsSet() {
+		req.Header.Set("If-Match", string(opts.IfMatch))
+	}
+	if opts.IfNoneMatch.IsSet() {
+		req.Header.Set("If-None-Match", string(opts.IfNoneMatch))
+	}
 
 	resp, err := c.ic.Do(req.WithContext(ctx))
 	if err != nil {
@@ -436,14 +461,16 @@ func (c *Client) SyncCollection(ctx context.Context, path string, query *SyncQue
 	}
 
 	ret := &SyncResponse{SyncToken: ms.SyncToken}
+	var errs []error
 	for _, resp := range ms.Responses {
 		p, err := resp.Path()
 		if err != nil {
 			if err, ok := err.(*internal.HTTPError); ok && err.Code == http.StatusNotFound {
 				ret.Deleted = append(ret.Deleted, p)
-				continue
+			} else {
+				errs = append(errs, err)
 			}
-			return nil, err
+			continue
 		}
 
 		if p == path || path == fmt.Sprintf("%s/", p) {
@@ -468,5 +495,5 @@ func (c *Client) SyncCollection(ctx context.Context, path string, query *SyncQue
 		ret.Updated = append(ret.Updated, o)
 	}
 
-	return ret, nil
+	return ret, errors.Join(errs...)
 }

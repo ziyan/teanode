@@ -546,13 +546,7 @@ func (b *backend) propFindCalendar(ctx context.Context, propfind *internal.PropF
 				Comp: components,
 			}, nil
 		},
-		// TODO: Gather UserPrivilege from backend to control read-and-write
-		internal.CurrentUserPrivilegeSetName: internal.PropFindValue(&internal.CurrentUserPrivilegeSet{
-			Privilege: []internal.Privilege{{
-				Read:  &struct{}{},
-				Write: &struct{}{},
-			}},
-		}),
+		internal.CurrentUserPrivilegeSetName: internal.PropFindValue(internal.NewCurrentUserPrivilegeSet(cal.ReadOnly)),
 	}
 
 	if cal.Name != "" {
@@ -563,6 +557,11 @@ func (b *backend) propFindCalendar(ctx context.Context, propfind *internal.PropF
 	if cal.Description != "" {
 		props[calendarDescriptionName] = internal.PropFindValue(&calendarDescription{
 			Description: cal.Description,
+		})
+	}
+	if cal.Color != "" {
+		props[calendarColorName] = internal.PropFindValue(&calendarColor{
+			Color: cal.Color,
 		})
 	}
 	if cal.MaxResourceSize > 0 {

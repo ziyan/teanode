@@ -198,7 +198,7 @@ github.com/emersion/go-sasl
 # github.com/emersion/go-vcard v0.1.0
 ## explicit; go 1.13
 github.com/emersion/go-vcard
-# github.com/emersion/go-webdav v0.7.0
+# github.com/emersion/go-webdav v0.8.0
 ## explicit; go 1.13
 github.com/emersion/go-webdav
 github.com/emersion/go-webdav/caldav
