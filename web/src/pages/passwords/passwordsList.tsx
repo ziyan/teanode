@@ -18,6 +18,8 @@ export type ItemFilter = {
   search: string
   itemKind: ItemKind | ''
   folder: string
+  // isAgentOnly keeps the items the person let the agent use.
+  isAgentOnly: boolean
   // isDeleted lists the items in Recently deleted instead of the others.
   isDeleted: boolean
 }
@@ -63,6 +65,7 @@ export function filterItems(items: PasswordItem[], filter: ItemFilter): Password
   return items.filter((item) => {
     if ((item.deletedAt !== null) !== filter.isDeleted) return false
     if (filter.itemKind !== '' && item.itemKind !== filter.itemKind) return false
+    if (filter.isAgentOnly && !isAgentAllowed(item)) return false
     if (filter.folder === NO_FOLDER && item.fields.folder !== '') return false
     if (filter.folder !== '' && filter.folder !== NO_FOLDER && item.fields.folder !== filter.folder) return false
     const text = searchableText(item).toLowerCase()

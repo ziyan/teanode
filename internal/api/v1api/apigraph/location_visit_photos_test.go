@@ -123,7 +123,10 @@ func TestOpenVisitThePersonLeftEndsAtTheirLatestPosition(t *testing.T) {
 	arrival := time.Now().Add(-5 * 24 * time.Hour).UTC().Truncate(time.Second)
 	latest := arrival.Add(2 * time.Hour)
 	world.report(t, world.ada, pointInput(40, -75, arrival.Format(time.RFC3339)), visitInput("never-ended", 40, -75, arrival.Format(time.RFC3339), ""))
-	world.report(t, world.ada, pointInput(45, -70, latest.Format(time.RFC3339)), "")
+	world.report(t, world.ada, pointInput(40, -75, latest.Format(time.RFC3339)), "")
+	// The person is gone by the next position, which ends the visit at the
+	// last one inside the place.
+	world.report(t, world.ada, pointInput(45, -70, latest.Add(10*time.Minute).Format(time.RFC3339)), "")
 	world.takePhoto(t, world.ada, "while-there", arrival.Add(time.Hour))
 	world.takePhoto(t, world.ada, "days-later", latest.Add(48*time.Hour))
 	visit := firstVisitOf(t, world.call(t, world.ada, fmt.Sprintf(visitPhotosQuery, "")))

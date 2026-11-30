@@ -836,6 +836,19 @@ func describePlaceForViewer(found *models.Place) *PlaceView {
 	}
 }
 
+// describeListedPlaceForViewer is a place in the list of somebody's places, as
+// a viewer sees it: the same as describePlaceForViewer, with how often and
+// when last the person was there, which the list shows beside each place and
+// which a viewer at history level can count from their visits anyway. A place
+// inside a visit stays without it.
+func describeListedPlaceForViewer(found *models.Place) *PlaceView {
+	view := describePlaceForViewer(found)
+	if view != nil {
+		view.VisitCount, view.LastVisitAt = found.VisitCount, found.LastVisitAt
+	}
+	return view
+}
+
 // describePlaceVisit is a visit as the caller sees it: whole for the person's
 // own, with the reduced place for anybody a location is shared with.
 func describePlaceVisit(visit *models.PlaceVisit, isOwner bool) *PlaceVisitView {
@@ -1169,7 +1182,7 @@ func (self *graph) ListPlaces(ctx context.Context, arguments ListPlacesArguments
 		if reach.ShareLevel == models.LocationShareLevelOwner {
 			page.Places = append(page.Places, describePlace(each))
 		} else {
-			page.Places = append(page.Places, describePlaceForViewer(each))
+			page.Places = append(page.Places, describeListedPlaceForViewer(each))
 		}
 	}
 	return page, nil
@@ -1195,7 +1208,7 @@ func (self *graph) ReadPlace(ctx context.Context, arguments ReadPlaceArguments) 
 	if reach.ShareLevel == models.LocationShareLevelOwner {
 		return describePlace(found), nil
 	}
-	return describePlaceForViewer(found), nil
+	return describeListedPlaceForViewer(found), nil
 }
 
 // ListNearbyPlaces waits on the place provider, so it reads in two short
@@ -1805,11 +1818,31 @@ func (self *graph) ReportLocation(ctx context.Context, arguments ReportLocationA
 	if notices, err = tellDeparturesWhenTheyEnded(tx, user.ID, notices, now); err != nil {
 		return nil, err
 	}
+	// A visit the phone never sent the departure of ends where the positions
+	// say the person left it. Told like a reported departure, so that the
+	// window of NotifyPlaceVisitAt keeps an old one quiet.
+	var leftVisit *models.PlaceVisit
+	if len(arguments.Points) > 0 {
+		if leftVisit, err = endOpenVisitLeftByPositions(tx, user.ID); err != nil {
+			return nil, locationFailure(err)
+		}
+		if leftVisit != nil {
+			isChanged = true
+			notices = append(notices, visitNotice{Visit: leftVisit, IsArrival: false, HappenedAt: *leftVisit.DepartedAt})
+		}
+	}
 	// The trips around each run of the times the report touched, from the
 	// arrival of a visit it completed, are built again from what is stored
 	// now. A run is times with no gap of over two days: a report holding two
 	// distant days does not rebuild the days between.
-	if times := reportTimes(arguments, storedArrivedAt); len(times) > 0 && isChanged {
+	times := reportTimes(arguments, storedArrivedAt)
+	if leftVisit != nil {
+		times = append(times, *leftVisit.DepartedAt)
+		if leftVisit.ArrivedAt != nil {
+			times = append(times, *leftVisit.ArrivedAt)
+		}
+	}
+	if len(times) > 0 && isChanged {
 		if err := rebuild.AroundTimes(tx, user.ID, times); err != nil {
 			return nil, locationFailure(err)
 		}

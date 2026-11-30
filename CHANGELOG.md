@@ -6,6 +6,17 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.248.0] - 2026-11-30
+
+### Added
+
+- Passwords on the dashboard can be narrowed to the items the agent may use. (#823)
+
+### Fixed
+
+- A visit whose departure the phone never sent (a flight, the app closed) ends once the person's positions show they left, instead of staying open for days. (#818)
+- People you share your history with see how many times you visited each place, instead of 0. (#818)
+
 ## [0.247.0] - 2026-11-30
 
 ### Changed

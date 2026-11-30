@@ -47,3 +47,21 @@ func IsStillThere(visit *models.PlaceVisit, latestPoint *models.LocationPoint) b
 	}
 	return DistanceMeters(latestPoint.LatitudeDegrees, latestPoint.LongitudeDegrees, visit.Place.LatitudeDegrees, visit.Place.LongitudeDegrees) <= visit.Place.RadiusMeters+latestPoint.AccuracyMeters
 }
+
+// IsClearlyOutside reports whether a position says the person is not at the
+// place of a visit: farther from it than its radius, the error the phone gave
+// with the position, and the small margin a distance to a place is allowed
+// elsewhere (naming). It is stricter than IsStillThere, which a surface uses to
+// decide at once and may flip back with the next position; this one decides
+// that a visit is over for good. A visit with no place is measured from where
+// it was reported, with the radius a new place gets.
+func IsClearlyOutside(visit *models.PlaceVisit, point *models.LocationPoint) bool {
+	if visit == nil || point == nil {
+		return false
+	}
+	latitudeDegrees, longitudeDegrees, radiusMeters := visit.LatitudeDegrees, visit.LongitudeDegrees, float64(models.PlaceRadiusDefaultMeters)
+	if visit.Place != nil {
+		latitudeDegrees, longitudeDegrees, radiusMeters = visit.Place.LatitudeDegrees, visit.Place.LongitudeDegrees, visit.Place.RadiusMeters
+	}
+	return DistanceMeters(point.LatitudeDegrees, point.LongitudeDegrees, latitudeDegrees, longitudeDegrees) > radiusMeters+point.AccuracyMeters+namingDistanceMarginMeters
+}
