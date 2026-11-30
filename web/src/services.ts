@@ -57,9 +57,11 @@ export function homePath(session: Session): string {
     return !session.services?.hasModelProvider && !session.services?.isMailRoutingEnabled
       ? '/welcome'
       : '/manage/server/setup'
+  // The feed first: what the agent has for the person today, the mail among
+  // it. Without the assistant there is no feed, and the inbox comes first.
+  if (session.services?.isAssistantEnabled && hasPermission(session.permissions, 'agent:use')) return '/feed'
   if (session.services?.isMailboxEnabled !== false && session.userId && hasPermission(session.permissions, 'mail:read'))
     return '/mailbox'
-  if (session.services?.isAssistantEnabled && hasPermission(session.permissions, 'agent:use')) return '/chat'
   if (session.services?.isCalendarEnabled && hasPermission(session.permissions, 'calendar:use')) return '/calendar'
   if (session.services?.isRemindersEnabled && hasPermission(session.permissions, 'calendar:use')) return '/reminders'
   if (session.services?.isContactsEnabled && hasPermission(session.permissions, 'contacts:use')) return '/contacts'

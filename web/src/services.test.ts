@@ -35,10 +35,17 @@ describe('homePath', () => {
   it('sends an operator with a model but setup unfinished to setup', () => {
     expect(homePath(operator({ hasModelProvider: true }))).toBe('/manage/server/setup')
   })
-  it('sends a finished assistant server to the chats', () => {
+  it('sends a finished assistant server to the feed', () => {
     expect(homePath(operator({ hasCompletedSetup: true, hasModelProvider: true, isAssistantEnabled: true }))).toBe(
-      '/chat',
+      '/feed',
     )
+  })
+  it('opens the feed before the inbox, and the inbox when there is no assistant', () => {
+    const session = operator({ hasCompletedSetup: true, isMailboxEnabled: true, isAssistantEnabled: true })
+    session.permissions = { everywhere: ['agent:use', 'mail:read'], byDomain: [] }
+    expect(homePath(session)).toBe('/feed')
+    session.services = { ...session.services!, isAssistantEnabled: false }
+    expect(homePath(session)).toBe('/mailbox')
   })
   // Photos is on by default, so a brand-new server has it running too, and
   // its first operator still has to be asked for a model key.
