@@ -143,7 +143,7 @@
             } else if query.contains("SpendingCategories") {
                 answer = Self.spendingCategories
             } else if query.contains("FinanceAccounts") {
-                answer = Self.screen == "finance-accounts" ? Self.demoFinanceAccounts : #"{"data":{"FinanceAccounts":[]}}"#
+                answer = #"{"data":{"FinanceAccounts":[]}}"#
             } else if Self.screen == "finance-accounts", query.contains("CreditUsage") {
                 answer = Self.demoCreditUsage
             } else if query.contains("ReportingCurrency") {
@@ -688,16 +688,6 @@
                 {"id":"archive","mailboxId":"box","parentId":"","name":"Archive","kind":"archive","pinnedAt":null,"unread":0,"total":40,"noteCount":0},
                 {"id":"trash","mailboxId":"box","parentId":"","name":"Trash","kind":"trash","pinnedAt":null,"unread":0,"total":0,"noteCount":0}],
               "unread":2,"starredUnread":0,"priorityUnread":1,"maxMessageSize":26214400}]}}
-            """#
-
-        /// `finance-accounts`: a checking account and two cards, one with a
-        /// name long enough to wrap beside its amount.
-        static let demoFinanceAccounts = #"""
-            {"data":{"FinanceAccounts":[
-              {"id":"fa1","sourceId":"s1","providerKind":"demo","institutionName":"Riverside Bank","accountName":"Everyday Checking","accountMask":"0101","accountKind":"depository","currencyCode":"USD","currentBalance":"2480.15","availableBalance":"2480.15","balanceAt":null,"isSignInRequired":false,"reportingCurrencyCode":"USD","convertedCurrentBalance":"2480.15"},
-              {"id":"fa2","sourceId":"s1","providerKind":"demo","institutionName":"Riverside Bank","accountName":"Cashback Card","accountMask":"0202","accountKind":"credit","currencyCode":"USD","currentBalance":"412.30","availableBalance":"4587.70","balanceAt":null,"isSignInRequired":false,"reportingCurrencyCode":"USD","convertedCurrentBalance":"412.30"},
-              {"id":"fa3","sourceId":"s2","providerKind":"demo","institutionName":"Harbor Card Services","accountName":"Harbor Skyways Premier Travel Rewards Card","accountMask":"0303","accountKind":"credit","currencyCode":"USD","currentBalance":"1208.65","availableBalance":"23791.35","balanceAt":null,"isSignInRequired":false,"reportingCurrencyCode":"USD","convertedCurrentBalance":"1208.65"}
-            ]}}
             """#
 
         static let demoCreditUsage = #"""
