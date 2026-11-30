@@ -6,6 +6,16 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.248.4] - 2026-11-30
+
+### Changed
+
+- The extension's dropdown shows a login's user name, password and one-time code on lines of their own, the code at once and without a space, each with Copy. (#822)
+
+### Fixed
+
+- The browser extension fills the user name on sign-in pages that turn autocomplete off for it. (#822)
+
 ## [0.248.3] - 2026-11-30
 
 ### Changed
