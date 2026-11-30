@@ -715,11 +715,7 @@ export function FeedPage({ feedView = 'all' }: { feedView?: FeedView }) {
           ))}
         </div>
         {!isDismissedView && feedItems.length > 0 && (
-          <button
-            type="button"
-            className="feed-header-action"
-            onClick={() => void dismissItems({ isEveryReadCard: true })}
-          >
+          <button type="button" onClick={() => void dismissItems({ isEveryReadCard: true })}>
             {t('feed.dismissRead')}
           </button>
         )}

@@ -23277,8 +23277,13 @@ a.journal-chip:hover {
 .journal-toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  /* The day, week, month and year switch as tall as the search box and the
+     button beside it, as on Chats. */
+  align-items: stretch;
   gap: var(--space-2) var(--space-3);
+}
+.journal-toolbar .journal-zoom > a {
+  height: 100%;
 }
 
 .journal-toolbar-nav {
@@ -25832,13 +25837,10 @@ button.voice-bubble-transcribe {
   flex: none;
   margin-top: -4px;
 }
-
-/* The header's action is the size of the switch of views beside it. */
-.feed-header-action {
-  padding: 3px 10px;
-  font-size: 12px;
-  font-weight: 550;
-  line-height: 1.5;
+/* The chevron sits right beside the card's dismiss cross: the head then
+   keeps room only for the cross. */
+.feed-card.has-dismiss .feed-head:has(.feed-fold) {
+  padding-right: 38px;
 }
 .feed-card.has-dismiss .feed-kicker,
 .feed-card.has-dismiss .feed-head {
@@ -25866,11 +25868,15 @@ button.voice-bubble-transcribe {
 /* The views at the column's start, Dismiss read at its end. */
 .feed-header {
   display: flex;
-  align-items: center;
+  /* The views and the button the same height, as on Chats. */
+  align-items: stretch;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
+}
+.feed-header .segmented button {
+  height: 100%;
 }
 /* A newer dashboard, offered as the first card of the feed. */
 .feed-update-card {
