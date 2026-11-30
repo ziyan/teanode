@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.249.4] - 2026-11-30
+
+### Changed
+
+- The dashboard's search boxes, icon buttons, view switches and toolbars look the same on every page, and the chosen view is always marked. (#839)
+
 ## [0.249.3] - 2026-11-30
 
 ### Fixed
