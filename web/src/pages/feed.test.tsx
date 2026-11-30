@@ -437,11 +437,12 @@ it('marks unread cards read once they have been on screen, in one request', asyn
       expect(execute).toHaveBeenCalledWith(expect.stringContaining('MarkAgentFeedRead'), {
         feedItemIds: ['card-one', 'card-two'],
       }),
-    { timeout: 4000 },
+    // The batch waits 1.2 seconds; a busy machine took longer than four.
+    { timeout: 10000 },
   )
   // They keep their mark while the page is open, so what was new can still be told.
   expect(screen.getAllByRole('img', { name: 'Unread' })).toHaveLength(2)
-})
+}, 15000)
 
 function stackListing(feedItems: FeedItem[], nextCursor: string | null = null) {
   return { ListAgentFeedStack: listing(feedItems, nextCursor).ListAgentFeed }
