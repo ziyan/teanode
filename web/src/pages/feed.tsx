@@ -1086,7 +1086,7 @@ function FeedCard({
           {isChosen && (
             <button
               type="button"
-              className="icon-action feed-fold"
+              className={`icon-action feed-fold${hasCardMedia && !isFolded ? ' is-over-media' : ''}`}
               title={t(isFolded ? 'feed.showCard' : 'feed.foldCard')}
               aria-label={t(isFolded ? 'feed.showCard' : 'feed.foldCard')}
               aria-expanded={!isFolded}
