@@ -4403,6 +4403,7 @@ export const ja: Catalog = {
   'finance.importPhase.cancelled': 'キャンセル',
   'finance.importOpenRun': '実行を開く',
   'finance.importOpenRunOf': '{name} を読み取った実行を開く',
+  'finance.importOpenRecordsOf': '{name} から作られた記録を開く',
   'finance.importOpenFile': 'ファイルを開く',
   'finance.importOpenFileOf': 'ファイル {name} を開く',
   'finance.importOpenMessage': 'メッセージを開く',

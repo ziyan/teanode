@@ -26660,7 +26660,7 @@ a.feed-agenda-body:hover .feed-agenda-title {
 }
 .finance-imports-table .table-surface th:nth-child(1),
 .finance-imports-table .table-surface td:nth-child(1) {
-  width: 260px;
+  width: 300px;
 }
 
 .finance-import-file {
