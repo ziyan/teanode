@@ -344,6 +344,16 @@ final class AgentUpkeepTests: XCTestCase {
         XCTAssertFalse(goal.canRunNow)
     }
 
+    func testReadsHowAGoalsCardsLanded() throws {
+        let json = #"{"conversationId":"goal-1","goalTitle":"Learn","goalState":"working","cardEngagement":{"postedCardCount":85,"usefulCardCount":4,"likedCardCount":3,"discussedCardCount":1,"actedOnCardCount":0,"expectedCardCount":0,"dismissedCardCount":51,"readOnlyCardCount":34,"notReadCardCount":0}}"#
+        let goal = try JSONDecoder().decode(AgentGoal.self, from: Data(json.utf8))
+        XCTAssertEqual(goal.cardEngagement?.postedCardCount, 85)
+        XCTAssertEqual(goal.cardEngagement?.usefulCardCount, 4)
+        XCTAssertEqual(goal.cardEngagement?.readOnlyCardCount, 34)
+        let listed = try JSONDecoder().decode(AgentGoal.self, from: Data(#"{"conversationId":"goal-2","goalTitle":"Learn","goalState":"working"}"#.utf8))
+        XCTAssertNil(listed.cardEngagement)
+    }
+
     func testReadsAGoalsEmojiAndFallsBackToTheTargetWhenThereIsNone() throws {
         let marked = try JSONDecoder().decode(
             AgentGoal.self, from: Data(#"{"conversationId":"goal-1","goalTitle":"Plan the trip","goalEmoji":"✈️","goalState":"working"}"#.utf8))

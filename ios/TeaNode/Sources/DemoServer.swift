@@ -414,7 +414,7 @@
                 let conversationId = requestVariables(body)["conversationId"] as? String ?? ""
                 let found = demoGoalObjects.first { $0.id == conversationId } ?? demoGoalObjects[1]
                 let activity =
-                    #","goalOriginTitle":null,"activity":[{"id":"a1","createdAt":"2026-10-10T07:00:00Z","goalActivityKind":"turn","activityHeadline":"Dropped four articles","activityDetail":"Four pieces had sat unread for a month."},{"id":"a2","createdAt":"2026-10-03T07:00:00Z","goalActivityKind":"turn","activityHeadline":"Checked the list","activityDetail":""}]}"#
+                    #","goalOriginTitle":null,"cardEngagement":{"postedCardCount":85,"usefulCardCount":4,"likedCardCount":3,"discussedCardCount":1,"actedOnCardCount":0,"expectedCardCount":0,"dismissedCardCount":51,"readOnlyCardCount":34,"notReadCardCount":0},"activity":[{"id":"a1","createdAt":"2026-10-10T07:00:00Z","goalActivityKind":"turn","activityHeadline":"Dropped four articles","activityDetail":"Four pieces had sat unread for a month."},{"id":"a2","createdAt":"2026-10-03T07:00:00Z","goalActivityKind":"turn","activityHeadline":"Checked the list","activityDetail":""}]}"#
                 return #"{"data":{"GetAgentGoal":"# + String(found.json.dropLast()) + activity + "}}"
             }
             for operation in ["StartAgentGoal", "UpdateAgentGoal", "RunAgentGoal", "SetAgentGoalState"] where query.contains(operation) {

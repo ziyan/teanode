@@ -11,6 +11,35 @@ public struct AgentGoal: Codable, Hashable, Sendable, Identifiable {
         public let activityDetail: String
     }
 
+    /// How the person responded to the cards the goal posted to their feed.
+    /// The buckets overlap, except `usefulCardCount`, which counts each card once.
+    public struct CardEngagement: Codable, Hashable, Sendable {
+        public let postedCardCount: Int
+        public let usefulCardCount: Int
+        public let likedCardCount: Int
+        public let discussedCardCount: Int
+        public let actedOnCardCount: Int
+        public let expectedCardCount: Int
+        public let dismissedCardCount: Int
+        public let readOnlyCardCount: Int
+        public let notReadCardCount: Int
+
+        public init(
+            postedCardCount: Int, usefulCardCount: Int, likedCardCount: Int, discussedCardCount: Int, actedOnCardCount: Int,
+            expectedCardCount: Int, dismissedCardCount: Int, readOnlyCardCount: Int, notReadCardCount: Int
+        ) {
+            self.postedCardCount = postedCardCount
+            self.usefulCardCount = usefulCardCount
+            self.likedCardCount = likedCardCount
+            self.discussedCardCount = discussedCardCount
+            self.actedOnCardCount = actedOnCardCount
+            self.expectedCardCount = expectedCardCount
+            self.dismissedCardCount = dismissedCardCount
+            self.readOnlyCardCount = readOnlyCardCount
+            self.notReadCardCount = notReadCardCount
+        }
+    }
+
     public let conversationId: String
     public let goalTitle: String
     public let goalDescription: String
@@ -36,17 +65,19 @@ public struct AgentGoal: Codable, Hashable, Sendable, Identifiable {
     public let lastAt: String?
     public let goalOriginTitle: String?
     public let activity: [Activity?]?
+    /// Only a goal read one at a time has it; nil for one in the list.
+    public let cardEngagement: CardEngagement?
 
     enum CodingKeys: String, CodingKey {
         case conversationId, goalTitle, goalDescription, goalEmoji, goalState, goalStatus, goalTimes, goalMailConditions, goalWrittenBy
-        case isGoalNotifiedWhenPosted, goalSetAt, goalNextAt, lastAt, goalOriginTitle, activity
+        case isGoalNotifiedWhenPosted, goalSetAt, goalNextAt, lastAt, goalOriginTitle, activity, cardEngagement
     }
 
     public init(
         conversationId: String, goalTitle: String, goalDescription: String = "", goalEmoji: String = "", goalState: String = "working", goalStatus: String = "",
         goalTimes: [String] = [], goalMailConditions: [MailRule.Condition] = [], goalWrittenBy: String = "person",
         isGoalNotifiedWhenPosted: Bool = false, goalSetAt: String? = nil, goalNextAt: String? = nil, lastAt: String? = nil,
-        goalOriginTitle: String? = nil, activity: [Activity?]? = nil
+        goalOriginTitle: String? = nil, activity: [Activity?]? = nil, cardEngagement: CardEngagement? = nil
     ) {
         self.conversationId = conversationId
         self.goalTitle = goalTitle
@@ -63,6 +94,7 @@ public struct AgentGoal: Codable, Hashable, Sendable, Identifiable {
         self.lastAt = lastAt
         self.goalOriginTitle = goalOriginTitle
         self.activity = activity
+        self.cardEngagement = cardEngagement
     }
 
     public init(from decoder: Decoder) throws {
@@ -82,6 +114,7 @@ public struct AgentGoal: Codable, Hashable, Sendable, Identifiable {
         lastAt = try container.decodeIfPresent(String.self, forKey: .lastAt)
         goalOriginTitle = try container.decodeIfPresent(String.self, forKey: .goalOriginTitle)
         activity = try container.decodeIfPresent([Activity?].self, forKey: .activity)
+        cardEngagement = try container.decodeIfPresent(CardEngagement.self, forKey: .cardEngagement)
     }
 
     public var id: String { conversationId }
@@ -245,6 +278,7 @@ extension Documents {
           GetAgentGoal(conversationId: $conversationId) {
             \(goalFields)
             goalOriginTitle
+            cardEngagement { postedCardCount usefulCardCount likedCardCount discussedCardCount actedOnCardCount expectedCardCount dismissedCardCount readOnlyCardCount notReadCardCount }
             activity { id createdAt goalActivityKind activityHeadline activityDetail }
           }
         }
