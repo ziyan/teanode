@@ -4586,13 +4586,15 @@ a.button.primary:hover {
   background: var(--sidebar-hover);
 }
 
-.segmented button.active.bad {
+.segmented button.active.bad,
+.segmented a.active.bad {
   color: var(--bad);
   background: color-mix(in srgb, var(--bad) 10%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 35%, transparent);
 }
 
-.segmented button.active.good {
+.segmented button.active.good,
+.segmented a.active.good {
   color: var(--good);
   background: color-mix(in srgb, var(--good) 10%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 35%, transparent);
@@ -4616,7 +4618,10 @@ a.button.primary:hover {
   margin-bottom: var(--space-2);
 }
 
-.segmented button.active {
+/* The chosen segment, a button or a link (a link marks the page it opens
+   when that page is the one showing). */
+.segmented button.active,
+.segmented a.active {
   color: var(--text);
   background: var(--sidebar-hover);
 }
