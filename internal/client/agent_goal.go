@@ -33,9 +33,29 @@ type AgentGoal struct {
 	GoalSurfacedAt *time.Time `json:"goalSurfacedAt"`
 	LastAt         time.Time  `json:"lastAt"`
 
+	// CardEngagement is how its cards landed, over all of them and over
+	// the last 30 days; filled only when it was read one at a time.
+	CardEngagement       *GoalCardEngagement `json:"cardEngagement,omitempty"`
+	RecentCardEngagement *GoalCardEngagement `json:"recentCardEngagement,omitempty"`
+
 	Activity       []*AgentGoalActivity   `json:"activity,omitempty"`
 	BackgroundWork []*AgentBackgroundWork `json:"backgroundWork,omitempty"`
 	Artifacts      []*AgentGoalArtifact   `json:"artifacts,omitempty"`
+}
+
+// GoalCardEngagement counts how the person responded to the cards a goal
+// posted. The buckets overlap, except UsefulCardCount, which counts each card
+// once.
+type GoalCardEngagement struct {
+	PostedCardCount    int `json:"postedCardCount"`
+	UsefulCardCount    int `json:"usefulCardCount"`
+	LikedCardCount     int `json:"likedCardCount"`
+	DiscussedCardCount int `json:"discussedCardCount"`
+	ActedOnCardCount   int `json:"actedOnCardCount"`
+	ExpectedCardCount  int `json:"expectedCardCount"`
+	DismissedCardCount int `json:"dismissedCardCount"`
+	ReadOnlyCardCount  int `json:"readOnlyCardCount"`
+	NotReadCardCount   int `json:"notReadCardCount"`
 }
 
 // AgentGoalActivity is one row of a goal's log.
@@ -57,6 +77,8 @@ type AgentGoalArtifact struct {
 	ArtifactTitle     string    `json:"artifactTitle"`
 }
 
+const goalCardEngagementFields = `postedCardCount usefulCardCount likedCardCount discussedCardCount actedOnCardCount expectedCardCount dismissedCardCount readOnlyCardCount notReadCardCount`
+
 const goalFields = `conversationId goalTitle goalDescription goalEmoji goalState goalStatus goalTimes goalMailConditions { field header operator value } goalWrittenBy isGoalNotifiedWhenPosted goalSetAt goalNextAt goalSurfacedAt lastAt`
 
 // The documents the command line and the goal tool send, exported so a
@@ -68,6 +90,8 @@ const (
 	DocumentGetAgentGoal = `query ($conversationId: String!) {
 		GetAgentGoal(conversationId: $conversationId) {
 			` + goalFields + `
+			cardEngagement { ` + goalCardEngagementFields + ` }
+			recentCardEngagement { ` + goalCardEngagementFields + ` }
 			activity { id createdAt goalActivityKind activityHeadline activityDetail }
 			backgroundWork { ` + backgroundWorkFields + ` }
 			artifacts { id createdAt goalArtifactKind artifactReference artifactTitle }

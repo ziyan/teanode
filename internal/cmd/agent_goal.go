@@ -226,6 +226,9 @@ func runAgentGoalShow(ctx context.Context, command *cli.Command) error {
 	if goal.GoalNextAt != nil && goal.GoalState == "working" {
 		_, _ = fmt.Fprintf(writer, "Next turn: %s\n", goal.GoalNextAt.Local().Format("2006-01-02 15:04"))
 	}
+	if line := goalCardEngagementLine(goal.CardEngagement); line != "" {
+		_, _ = fmt.Fprintf(writer, "\n%s\n", line)
+	}
 	if len(goal.BackgroundWork)+len(goal.Artifacts) > 0 {
 		_, _ = fmt.Fprintln(writer, "\nWhat it made:")
 		for _, work := range goal.BackgroundWork {
@@ -246,6 +249,17 @@ func runAgentGoalShow(ctx context.Context, command *cli.Command) error {
 	}
 	_, _ = fmt.Fprintf(command.ErrWriter, "Its own conversation: teanode agent conversation show %s\n", goal.ConversationID)
 	return nil
+}
+
+// goalCardEngagementLine is how a goal's cards landed in one line, empty for
+// a goal that posted none.
+func goalCardEngagementLine(cardEngagement *client.GoalCardEngagement) string {
+	if cardEngagement == nil || cardEngagement.PostedCardCount == 0 {
+		return ""
+	}
+	return fmt.Sprintf("Cards it posted: %d of %d useful (liked, discussed or acted on). %d liked · %d discussed · %d acted on · %d expected · %d dismissed · %d read only · %d not read",
+		cardEngagement.UsefulCardCount, cardEngagement.PostedCardCount, cardEngagement.LikedCardCount, cardEngagement.DiscussedCardCount,
+		cardEngagement.ActedOnCardCount, cardEngagement.ExpectedCardCount, cardEngagement.DismissedCardCount, cardEngagement.ReadOnlyCardCount, cardEngagement.NotReadCardCount)
 }
 
 func runAgentGoalStart(ctx context.Context, command *cli.Command) error {

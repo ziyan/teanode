@@ -211,6 +211,18 @@ each morning's brief is a stack of its own; with `is_goal_notified_when_posted`
 the first card of a turn sends one quiet notification. A `wait` and a `met` are
 said in the person's main conversation by `surfaceGoals`.
 
+How the person responded to those cards is counted from the goal's rows in
+`agent_feed_item` (`feed_source_kind` goal, `feed_source_id` the goal's
+conversation) by `ListGoalCardReactions`, and `GoalCardEngagement` says how
+many were liked, discussed (a message of theirs points the agent at the card),
+acted on (a choice with the `action` role was made), expected (buttons still
+unanswered), dismissed, read and left, or not read; `usefulCardCount` counts a
+card once however many of the first three it is. The check-in tells the goal
+the totals in one paragraph once it has posted a card, `GetAgentGoal` returns
+them as `cardEngagement` (all cards) and `recentCardEngagement` (the last 30
+days), and the goal's page and `teanode agent goal show` print them. Cards
+that expired are gone from the rows and are not counted.
+
 ### Mail a goal waits for
 
 The delivery hook (`noteMailForGoals` in `internal/agent/goal_times.go`) runs

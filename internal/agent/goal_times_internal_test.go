@@ -71,7 +71,7 @@ func TestAGoalsCheckInSaysWhoWroteItAndWhenItRuns(t *testing.T) {
 
 	builtIn := &models.AgentConversation{Kind: models.AgentConversationGoal, GoalTitle: BriefGoalTitle, Goal: "Tell me about today",
 		GoalWrittenBy: models.WrittenByBuiltIn, GoalTimes: []string{"0 9 * * 1-5", "0 18 * * 5"}}
-	message := goalCheckIn(builtIn, found, owner, now, 1)
+	message := goalCheckIn(builtIn, found, owner, now, 1, nil)
 	if !strings.Contains(message, "in their words: Tell me about today") {
 		t.Errorf("a built-in goal's description is not handed over as their words: %s", message)
 	}
@@ -84,7 +84,7 @@ func TestAGoalsCheckInSaysWhoWroteItAndWhenItRuns(t *testing.T) {
 
 	agents := &models.AgentConversation{Kind: models.AgentConversationGoal, GoalTitle: "Refund", Goal: "Watch for the refund",
 		GoalWrittenBy: models.WrittenByAgent}
-	message = goalCheckIn(agents, found, owner, now, 1)
+	message = goalCheckIn(agents, found, owner, now, 1, nil)
 	if strings.Contains(message, "in their words") || !strings.Contains(message, "as you wrote it for yourself") {
 		t.Errorf("the agent's own goal is handed over as the person's words: %s", message)
 	}

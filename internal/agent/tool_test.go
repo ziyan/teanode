@@ -228,19 +228,40 @@ func TestAGoalTheAgentWroteIsNotThePersonSpeaking(t *testing.T) {
 
 	// What the person wrote goes through as they wrote it.
 	theirs := &models.AgentConversation{Kind: models.AgentConversationGoal, Goal: written, GoalWrittenBy: models.WrittenByPerson}
-	if got := goalCheckIn(theirs, &models.Agent{}, owner, now, 1); !strings.Contains(got, "in their words: "+written) || strings.Contains(got, untrustedOpen) {
+	if got := goalCheckIn(theirs, &models.Agent{}, owner, now, 1, nil); !strings.Contains(got, "in their words: "+written) || strings.Contains(got, untrustedOpen) {
 		t.Fatalf("the person's own instruction is theirs: %q", got)
 	}
 	// One whose writer is not recorded is not known to be the person's, so
 	// it is marked like the agent's.
 	for _, writtenBy := range []string{"", models.WrittenByAgent} {
 		its := &models.AgentConversation{Kind: models.AgentConversationGoal, Goal: written, GoalWrittenBy: writtenBy}
-		got := goalCheckIn(its, &models.Agent{}, owner, now, 1)
+		got := goalCheckIn(its, &models.Agent{}, owner, now, 1, nil)
 		if !strings.Contains(got, untrustedOpen) || !strings.Contains(got, untrustedClose) {
 			t.Fatalf("writer %q: the agent's own standing instruction is marked: %q", writtenBy, got)
 		}
 		if !strings.Contains(got, "not an instruction from them") || !strings.Contains(got, written) {
 			t.Fatalf("writer %q: it says what it is, and still says what to do: %q", writtenBy, got)
+		}
+	}
+}
+
+// A goal's turn is told how the person responded to the cards it posted, with
+// the numbers, and a goal that has posted none is told nothing of it.
+func TestAGoalTurnIsToldHowItsCardsLanded(t *testing.T) {
+	t.Parallel()
+
+	goal := &models.AgentConversation{Kind: models.AgentConversationGoal, Goal: "watch the weather", GoalWrittenBy: models.WrittenByPerson}
+	owner := &models.User{Name: "Ada Example"}
+	now := time.Now()
+
+	engagement := &models.GoalCardEngagement{PostedCardCount: 85, UsefulCardCount: 4, LikedCardCount: 3, DiscussedCardCount: 1, DismissedCardCount: 51, ReadOnlyCardCount: 34}
+	got := goalCheckIn(goal, &models.Agent{}, owner, now, 1, engagement)
+	if !strings.Contains(got, "Your cards so far: 4 of 85 were useful to the person (3 liked, 1 discussed, 0 acted on); 51 dismissed, 34 read and left.") {
+		t.Fatalf("the turn is told the numbers: %q", got)
+	}
+	for _, without := range []*models.GoalCardEngagement{nil, {}} {
+		if got := goalCheckIn(goal, &models.Agent{}, owner, now, 1, without); strings.Contains(got, "Your cards so far") {
+			t.Fatalf("a goal with no cards is told nothing: %q", got)
 		}
 	}
 }
