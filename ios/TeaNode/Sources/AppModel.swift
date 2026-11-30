@@ -107,6 +107,11 @@ final class AppModel {
     /// A mail a link asks to open.
     var openedMailItemId: String?
 
+    /// The conversation of the mail a reference asks to open, when it has
+    /// one: a message moved to another folder has a new item id, and this is
+    /// what still finds it. Set with `openedMailItemId` and cleared with it.
+    var openedMailThreadId: String?
+
     /// A web page a link asks to open in the app's own browser. Every http or
     /// https link in the app comes here through the environment's openURL;
     /// InAppBrowserPresenter shows the page and clears it.
@@ -278,6 +283,7 @@ final class AppModel {
         } else if let path = reference.path {
             openedKnowledgePath = path
         } else if let itemId = reference.itemId {
+            openedMailThreadId = reference.threadId
             openedMailItemId = itemId
         }
     }

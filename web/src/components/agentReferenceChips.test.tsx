@@ -78,7 +78,11 @@ it('draws a sent chip without a remove button', () => {
 // Sent, each chip opens what it names, and says so as it goes, so that the
 // drawer on a phone puts itself away; a thread with no item opens nothing.
 it('opens what a sent chip names', () => {
-  expect(referencePath({ itemId: 'item1', subject: 'Thursday?' })).toBe('/mailbox/starred/item1')
+  expect(referencePath({ itemId: 'item1', subject: 'Thursday?' })).toBe('/mailbox/item/item1')
+  // The conversation's id finds the message again if it has been moved.
+  expect(referencePath({ itemId: 'item1', threadId: 'thread1', subject: 'Thursday?' })).toBe(
+    '/mailbox/item/item1?thread=thread1',
+  )
   expect(referencePath({ path: 'people/a-neighbor', name: 'A neighbor' })).toBe('/knowledge/people/a-neighbor')
   expect(referencePath({ financeTransactionId: 'transaction-1' })).toBe(
     '/finance/transactions?transaction=transaction-1',

@@ -181,23 +181,42 @@ type ThreadView struct {
 	} `json:"items"`
 }
 
-const DocumentGetThread = `query ($itemId: String!) { GetMailboxThread(itemId: $itemId) {
+const DocumentGetThread = `query ($itemId: String, $threadId: String) { GetMailboxThread(itemId: $itemId, threadId: $threadId) {
 	threadId subject summary { summary }
 	items { folderId folderName item { id mailId seen flagged draft mail { id from fromName recipients subject receivedAt messageId } } }
 } }`
 
+// GetThread reads the conversation of a message by its item id.
 func GetThread(ctx context.Context, operations tools.Operations, itemId string) (*ThreadView, error) {
+	return GetThreadOrByID(ctx, operations, itemId, "")
+}
+
+// GetThreadOrByID reads the conversation of a message by its item id, or by
+// the conversation's id when the item id is empty or is gone: a message that
+// was moved to another folder has a new item id and the same thread id.
+func GetThreadOrByID(ctx context.Context, operations tools.Operations, itemId, threadId string) (*ThreadView, error) {
+	variables := map[string]any{}
+	if itemId != "" {
+		variables["itemId"] = itemId
+	}
+	if threadId != "" {
+		variables["threadId"] = threadId
+	}
+	name := itemId
+	if name == "" {
+		name = threadId
+	}
 	var result struct {
 		GetMailboxThread *ThreadView `json:"GetMailboxThread"`
 	}
-	if err := operations.Execute(ctx, DocumentGetThread, map[string]any{"itemId": itemId}, &result); err != nil {
+	if err := operations.Execute(ctx, DocumentGetThread, variables, &result); err != nil {
 		if strings.Contains(err.Error(), "not found") {
-			return nil, fmt.Errorf("there is no message %q; item ids change when a message is moved, so search again", itemId)
+			return nil, fmt.Errorf("there is no message %q; item ids change when a message is moved, so search again", name)
 		}
 		return nil, err
 	}
 	if result.GetMailboxThread == nil {
-		return nil, fmt.Errorf("there is no message %q; item ids change when a message is moved, so search again", itemId)
+		return nil, fmt.Errorf("there is no message %q; item ids change when a message is moved, so search again", name)
 	}
 	return result.GetMailboxThread, nil
 }
@@ -293,7 +312,13 @@ func AnswerInvitation(ctx context.Context, operations tools.Operations, requestI
 
 // MailboxOfItem is the granted mailbox an item is in, and its thread.
 func MailboxOfItem(ctx context.Context, operations tools.Operations, views []*MailboxView, itemId string) (*MailboxView, *ThreadView, error) {
-	thread, err := GetThread(ctx, operations, itemId)
+	return MailboxOfItemOrThread(ctx, operations, views, itemId, "")
+}
+
+// MailboxOfItemOrThread is MailboxOfItem that falls back to the thread id
+// when the item id is empty or is gone.
+func MailboxOfItemOrThread(ctx context.Context, operations tools.Operations, views []*MailboxView, itemId, threadId string) (*MailboxView, *ThreadView, error) {
+	thread, err := GetThreadOrByID(ctx, operations, itemId, threadId)
 	if err != nil {
 		return nil, nil, err
 	}

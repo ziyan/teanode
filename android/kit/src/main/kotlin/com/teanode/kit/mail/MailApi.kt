@@ -136,8 +136,18 @@ suspend fun Connection.mailThreads(
     return execute<MailThreadsAnswer>(MailDocuments.MAIL_THREADS, variables).page
 }
 
-suspend fun Connection.mailThread(itemId: String): MailThreadView =
-    execute<MailThreadAnswer>(MailDocuments.MAIL_THREAD, mapOf("itemId" to JsonPrimitive(itemId))).view
+/**
+ * The conversation a message belongs to. A message moved to another folder has a new item id and keeps its conversation's id, so a
+ * reference that carries both still opens it: the server reads the conversation by [threadId] when the item is gone.
+ */
+suspend fun Connection.mailThread(itemId: String, threadId: String? = null): MailThreadView =
+    execute<MailThreadAnswer>(
+        MailDocuments.MAIL_THREAD,
+        buildMap {
+            put("itemId", JsonPrimitive(itemId))
+            if (!threadId.isNullOrEmpty()) put("threadId", JsonPrimitive(threadId))
+        },
+    ).view
 
 suspend fun Connection.mailItem(itemId: String): MailItem =
     execute<MailItemAnswer>(MailDocuments.MAIL_ITEM, mapOf("itemId" to JsonPrimitive(itemId))).item

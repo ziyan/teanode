@@ -37,8 +37,8 @@ mail {
   }
 }"""
 
-    const val MAIL_THREAD = """query (${D}itemId: String!) {
-  GetMailboxThread(itemId: ${D}itemId) {
+    const val MAIL_THREAD = """query (${D}itemId: String!, ${D}threadId: String) {
+  GetMailboxThread(itemId: ${D}itemId, threadId: ${D}threadId) {
     threadId subject truncated
     summary { summary messageCount stale pending }
     heldReply { id status subject to text sendAfter draftItemId }

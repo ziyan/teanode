@@ -78,7 +78,7 @@ export function referencePath(reference: AgentReference): string | null {
   if (reference.recordingId) return `/recordings/${encodeURIComponent(reference.recordingId)}`
   if (reference.photoId) return `/photos/${encodeURIComponent(reference.photoId)}`
   if (reference.path) return memoryPath(reference.path)
-  if (reference.itemId) return mailPath(reference.itemId)
+  if (reference.itemId) return mailPath(reference.itemId, reference.threadId)
   return null
 }
 

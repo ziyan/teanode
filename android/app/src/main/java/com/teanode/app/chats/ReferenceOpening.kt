@@ -34,6 +34,6 @@ fun openReference(navigator: AppNavigator, reference: AgentReference) {
             navigator.openSection(AppSection.Photos)
         }
         path != null -> navigator.openInSection(AppSection.Knowledge, KnowledgeRoutes.page(path))
-        itemId != null -> navigator.openInSection(AppSection.Mail, MailRoutes.thread(itemId, null))
+        itemId != null -> navigator.openInSection(AppSection.Mail, MailRoutes.thread(itemId, null, reference.threadId))
     }
 }
