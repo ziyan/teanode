@@ -174,9 +174,126 @@ td a:hover {
   -webkit-tap-highlight-color: transparent;
 }
 
-.icon-button:hover {
+.icon-button:hover:not(:disabled) {
   background: var(--border);
   color: var(--text);
+}
+
+/* IconButton (components/iconButton.tsx) has two sizes and the glyph comes
+   with the size, whatever the icon was drawn at: 34 with an 18 glyph in a
+   toolbar or a page's head, 28 with a 16 glyph inside a row, a card or a
+   field. Two buttons side by side therefore always match. */
+.icon-button svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.icon-button.is-compact {
+  width: 28px;
+  height: 28px;
+}
+.icon-button.is-compact svg {
+  width: 16px;
+  height: 16px;
+}
+a.icon-button {
+  text-decoration: none;
+}
+.icon-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.icon-button.is-pressed {
+  color: var(--accent);
+  background: var(--border);
+}
+.icon-button.is-danger {
+  color: var(--bad);
+}
+.icon-button.is-danger:hover:not(:disabled) {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+}
+
+/* SearchField (components/searchField.tsx): every box that searches or
+   filters a list. Drawn as the other fields are (the same edge, ground and
+   corner), with the magnifier inside it and a cross once something is in
+   it. In a toolbar it is as tall as the row's other controls and stops at
+   420 pixels; elsewhere it takes the width it is given. */
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--toolbar-control, 35.5px);
+  padding: 0 3px 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+  color: var(--muted);
+}
+.search-field:hover {
+  border-color: var(--border-strong);
+}
+.search-field:focus-within {
+  border-color: var(--text);
+}
+.search-field > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.search-field input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+}
+.search-field input:focus-visible {
+  outline: none;
+}
+.search-field input::-webkit-search-cancel-button {
+  display: none;
+  appearance: none;
+}
+.search-field.is-compact {
+  min-height: 30px;
+  padding-left: var(--space-2);
+}
+.page-toolbar .search-field {
+  flex: 1 1 220px;
+  width: auto;
+  max-width: 420px;
+}
+
+/* PageToolbar (components/pageToolbar.tsx): the row under a page's heading
+   with its search, its views and its filters, and the button that adds at
+   the end. Every control in it is the same height, and on a narrow window
+   that height is the 42 a thumb needs. */
+.page-toolbar {
+  --toolbar-control: 35.5px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.page-toolbar-end {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+@media (max-width: 760px) {
+  .page-toolbar {
+    --toolbar-control: 42px;
+  }
 }
 
 /* --- where you are --------------------------------------------------------
@@ -584,15 +701,6 @@ td a:hover {
   flex: 0 0 auto;
 }
 
-.icon-button.active {
-  color: var(--accent);
-  background: var(--border);
-}
-
-button.destructive {
-  border-color: var(--bad);
-  color: var(--bad);
-}
 
 /* --- overview bands -------------------------------------------------------
    A band is a small heading and a row of tiles under it, after the reference:
@@ -3618,6 +3726,16 @@ body,
   line-height: 1.6;
 }
 
+/* The one line said inside a smaller thing: a menu, a card's section, a
+   picker. No box, no room held: there is no row there to stand in for. */
+.settings-empty.is-compact {
+  display: block;
+  min-height: 0;
+  padding: var(--space-2) 0;
+  border: 0;
+  text-align: start;
+}
+
 /* The secret and its copy button as one object.
 
    The button is inside the box at the right end, centred against it, and the
@@ -4623,7 +4741,25 @@ a.button.primary:hover {
 .segmented button.active,
 .segmented a.active {
   color: var(--text);
-  background: var(--sidebar-hover);
+  /* A tint of the text rather than the hover ground: the hover ground is
+     two shades off the page in the dark, and the chosen one has to read at
+     a glance in both. */
+  background: color-mix(in srgb, var(--text) 11%, transparent);
+}
+
+/* SegmentedControl's regular size, in a toolbar: as tall as the search box
+   beside it. The compact one keeps the small segments above, for a card or
+   a chart. */
+.segmented:not(.is-compact) {
+  align-items: stretch;
+  min-height: var(--toolbar-control, 35.5px);
+}
+.segmented:not(.is-compact) > button,
+.segmented:not(.is-compact) > a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 13px;
 }
 
 /* How a delivery is handed on, under its head line. */
@@ -11405,6 +11541,12 @@ main.content:has(> .knowledge-frame) {
 .loading {
   padding: var(--space-4);
   text-align: center;
+}
+/* Inside a menu, a row or a picker, where it is a line among lines. */
+.loading.is-inline {
+  margin: 0;
+  padding: var(--space-2) 0;
+  text-align: start;
 }
 
 .knowledge-list-rows {

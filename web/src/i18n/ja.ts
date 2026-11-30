@@ -86,6 +86,7 @@ export const ja: Catalog = {
   'theme.light': 'ライト',
   'theme.dark': 'ダーク',
 
+  'common.clearSearch': '検索をクリア',
   'common.loading': '読み込み中…',
   'common.remove': '削除',
   'common.notFound': '見つかりません。',

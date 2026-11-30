@@ -223,7 +223,10 @@ export function toneFor(value?: string): 'good' | 'bad' | 'warn' | undefined {
 // enough that a slow one does not look like a page that failed to load.
 const PATIENCE = 250
 
-export function Loading() {
+// Loading is said while a page or a part of it waits, after a moment so a
+// quick answer does not flash it. isInline is the one inside a menu, a row
+// or a picker, drawn where it stands rather than centered in a space.
+export function Loading({ isInline }: { isInline?: boolean } = {}) {
   const { t } = useTranslation()
   const [visible, setVisible] = useState(false)
 
@@ -235,7 +238,7 @@ export function Loading() {
   if (!visible) {
     return null
   }
-  return <p className="loading muted">{t('common.loading')}</p>
+  return <p className={isInline ? 'loading is-inline muted' : 'loading muted'}>{t('common.loading')}</p>
 }
 
 // Whatever went wrong, said in the one place the eye already looks for it.

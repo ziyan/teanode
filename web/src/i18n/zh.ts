@@ -85,6 +85,7 @@ export const zh: Catalog = {
   'theme.light': '浅色',
   'theme.dark': '深色',
 
+  'common.clearSearch': '清除搜索',
   'common.loading': '加载中…',
   'common.remove': '删除',
   'common.notFound': '未找到。',

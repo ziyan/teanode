@@ -126,8 +126,11 @@ export function SettingsRow({
 }
 
 // Said rather than shown as an error: having none of something is ordinary.
-export function SettingsEmpty({ children }: { children: React.ReactNode }) {
-  return <p className="settings-empty muted">{children}</p>
+// SettingsEmpty is what a list says when it has nothing in it. The boxed
+// one stands where a panel's rows would be; isCompact is the one line said
+// inside a smaller thing (a menu, a card's section, a picker).
+export function SettingsEmpty({ children, isCompact }: { children: React.ReactNode; isCompact?: boolean }) {
+  return <p className={isCompact ? 'settings-empty is-compact muted' : 'settings-empty muted'}>{children}</p>
 }
 
 // The secret behind a token, shown once. A dialog rather than a banner among
