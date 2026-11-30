@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.249.3] - 2026-11-30
+
+### Fixed
+
+- On the feed, an answered card's chevron sits right beside the dismiss cross. (#837)
+
 ## [0.249.2] - 2026-11-30
 
 ### Security
