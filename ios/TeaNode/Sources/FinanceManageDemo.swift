@@ -44,6 +44,9 @@
             if query.contains("FinanceImports") {
                 return demoFinanceImportsJSON
             }
+            if query.contains("FinanceReceipt(") {
+                return #"{"data":{"FinanceReceipt":{"id":"receipt-demo-1","receiptSourceKind":"attachment","merchantName":"Corner Market","purchasedOn":"2026-10-12","currencyCode":"USD","totalAmount":"42.17","receiptCheckState":"balanced","checkDifferenceAmount":"0","receiptLines":[],"receiptMatches":[]}}}"#
+            }
             if query.contains("StatementImport") {
                 return #"{"data":{"StatementImport":{"sourceId":"source-statements","importAddress":"robin+statements-demo0token01@example.com","isEnabled":true,"lastStatementImport":{"importedAt":"2026-10-12T09:30:00Z","statementImportOrigin":"mail","addedTransactionCount":3,"updatedTransactionCount":0,"unchangedTransactionCount":1,"financeAccountNames":["Everyday card ··4321"],"importErrorMessage":""}}}}"#
             }
@@ -104,13 +107,18 @@
             }
             func row(
                 id: String, kind: String, source: String, status: String, fileName: String, queuedAt: String, finishedAt: String,
-                outcome: String, attachmentId: String, contentType: String, mailboxItemId: String
+                outcome: String, attachmentId: String, contentType: String, mailboxItemId: String,
+                outcomeReason: String? = nil, isNothingImported: Bool = false, receiptIds: [String] = [],
+                taxFormIds: [String] = [], accountIds: [String] = [], taxYear: Int = 0, recordCount: Int = 0
             ) -> [String: Any] {
                 [
                     "agentJobId": id, "financeImportKind": kind, "financeImportSource": source, "agentJobStatus": status,
                     "fileName": fileName, "queuedAt": queuedAt, "finishedAt": finishedAt, "outcomeText": outcome,
                     "runConversationId": "", "agentAttachmentId": attachmentId, "attachmentContentType": contentType,
                     "mailboxItemId": mailboxItemId,
+                    "importedRecordCount": recordCount, "financeReceiptIds": receiptIds, "financeTaxFormIds": taxFormIds,
+                    "financeAccountIds": accountIds, "taxYear": taxYear, "isNothingImported": isNothingImported,
+                    "outcomeReason": outcomeReason ?? outcome,
                 ]
             }
             let imports: [[String: Any]] = [
@@ -123,11 +131,30 @@
                 row(id: "job-added", kind: "statement", source: "upload", status: "done", fileName: "picture-1.jpg",
                     queuedAt: time(startOfToday, hour: 8, minute: 5), finishedAt: time(startOfToday, hour: 8, minute: 6),
                     outcome: "2 transactions added to Example Bank ··4821",
-                    attachmentId: "demo-import-picture", contentType: "image/jpeg", mailboxItemId: ""),
+                    attachmentId: "demo-import-picture", contentType: "image/jpeg", mailboxItemId: "",
+                    accountIds: ["account-statement"], recordCount: 2),
+                row(id: "job-receipt", kind: "receipt", source: "mail", status: "done", fileName: "Your invented order",
+                    queuedAt: time(startOfToday, hour: 7, minute: 30), finishedAt: time(startOfToday, hour: 7, minute: 31),
+                    outcome: #"Read "Your invented order": a receipt from Corner Market for 42.17 USD: matched to the charge of 42.17"#,
+                    attachmentId: "", contentType: "", mailboxItemId: "demo-mail-1",
+                    outcomeReason: "A receipt from Corner Market for 42.17 USD: matched to the charge of 42.17",
+                    receiptIds: ["receipt-demo-1"], recordCount: 1),
+                row(id: "job-not-purchase", kind: "receipt", source: "mail", status: "done", fileName: "Your invented newsletter",
+                    queuedAt: time(startOfToday, hour: 7, minute: 10), finishedAt: time(startOfToday, hour: 7, minute: 11),
+                    outcome: #"Read "Your invented newsletter": not a purchase, so nothing was recorded"#,
+                    attachmentId: "", contentType: "", mailboxItemId: "demo-mail-1",
+                    outcomeReason: "Not a purchase, so nothing was recorded", isNothingImported: true),
+                row(id: "job-zero", kind: "statement", source: "upload", status: "done", fileName: "picture-1.jpg",
+                    queuedAt: time(startOfToday, hour: 6, minute: 50), finishedAt: time(startOfToday, hour: 6, minute: 51),
+                    outcome: "0 transactions added to Example Bank ··4821",
+                    attachmentId: "demo-import-picture", contentType: "image/jpeg", mailboxItemId: "",
+                    isNothingImported: true),
                 row(id: "job-nothing", kind: "statement", source: "upload", status: "done", fileName: "picture-1.jpg",
                     queuedAt: time(startOfYesterday, hour: 21, minute: 15), finishedAt: time(startOfYesterday, hour: 21, minute: 16),
                     outcome: "Imported nothing: it shows no account number, and no account at Example Bank was imported before, so it is not clear which account it is. Share a screenshot that shows the account's number or its last digits",
-                    attachmentId: "demo-import-picture", contentType: "image/jpeg", mailboxItemId: ""),
+                    attachmentId: "demo-import-picture", contentType: "image/jpeg", mailboxItemId: "",
+                    outcomeReason: "It shows no account number, and no account at Example Bank was imported before, so it is not clear which account it is. Share a screenshot that shows the account's number or its last digits",
+                    isNothingImported: true),
                 row(id: "job-known", kind: "statement", source: "upload", status: "done", fileName: "picture-1.jpg",
                     queuedAt: time(startOfYesterday, hour: 18, minute: 40), finishedAt: time(startOfYesterday, hour: 18, minute: 41),
                     outcome: "Nothing new: Example Bank ··4821 has every transaction already",
@@ -135,11 +162,13 @@
                 row(id: "job-mailed", kind: "tax_document", source: "mail", status: "done", fileName: "form-1099.pdf",
                     queuedAt: time(startOfYesterday, hour: 14, minute: 5), finishedAt: time(startOfYesterday, hour: 14, minute: 7),
                     outcome: "Tax form 1099-INT from Example Bank read: 41.20 of interest",
-                    attachmentId: "", contentType: "", mailboxItemId: "demo-mail-1"),
+                    attachmentId: "", contentType: "", mailboxItemId: "demo-mail-1",
+                    taxFormIds: ["form-demo-1"], taxYear: 2025, recordCount: 1),
                 row(id: "job-document", kind: "statement", source: "upload", status: "done", fileName: "statement-october.pdf",
                     queuedAt: time(startOfYesterday, hour: 9, minute: 12), finishedAt: time(startOfYesterday, hour: 9, minute: 14),
                     outcome: "14 transactions added to Example Bank ··4821",
-                    attachmentId: "demo-import-document", contentType: "application/pdf", mailboxItemId: ""),
+                    attachmentId: "demo-import-document", contentType: "application/pdf", mailboxItemId: "",
+                    accountIds: ["account-statement"], recordCount: 14),
             ]
             let body: [String: Any] = ["data": ["FinanceImports": ["financeImports": imports, "hasMore": false, "totalCount": imports.count]]]
             guard let data = try? JSONSerialization.data(withJSONObject: body), let text = String(data: data, encoding: .utf8) else { return "{}" }

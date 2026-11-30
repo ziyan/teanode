@@ -567,6 +567,11 @@ extension Documents {
           }
         }
         """
+    public static let financeReceipt = """
+        query ($receiptId: String!) {
+          FinanceReceipt(receiptId: $receiptId) { \(financeReceiptFields) }
+        }
+        """
     public static let proposeReceiptMatches = """
         query ($receiptId: String!) {
           ProposeReceiptMatches(receiptId: $receiptId) {
@@ -894,6 +899,12 @@ extension Connection {
         _ = try await execute(Documents.annotateTransaction, variables: [
             "financeTransactionId": .string(transactionId), "annotation": .string(annotation),
         ], as: Answer.self)
+    }
+
+    /// One receipt by its id, nil when it is gone.
+    public func financeReceipt(id: String) async throws -> FinanceReceipt? {
+        struct Answer: Decodable, Sendable { let FinanceReceipt: FinanceReceipt? }
+        return try await execute(Documents.financeReceipt, variables: ["receiptId": .string(id)], as: Answer.self).FinanceReceipt
     }
 
     public func financeReceipts(
