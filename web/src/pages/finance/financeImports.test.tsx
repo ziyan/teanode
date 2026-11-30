@@ -138,7 +138,7 @@ describe('the Imports section', () => {
     expect(await screen.findByText('finance.importPhase.waiting')).toBeTruthy()
   })
 
-  it('keeps each action in the same place on every row', async () => {
+  it('puts the actions of a row together at the end, in the same order on every row', async () => {
     answerWith([
       { ...finished, agentJobId: 'job-mail', financeImportSource: 'mail', mailboxItemId: 'item-1' },
       finished,
@@ -147,15 +147,14 @@ describe('the Imports section', () => {
     await screen.findAllByText('picture-1.jpg')
     const rows = Array.from(document.querySelectorAll('.finance-import-actions'))
     expect(rows).toHaveLength(2)
-    // The page has a message button and a run button; the row without a
-    // message keeps its place empty, so the run button is last on both.
-    for (const row of rows) {
-      const places = Array.from(row.querySelectorAll('.finance-import-action'))
-      expect(places).toHaveLength(2)
-      expect(places[1].querySelector('[aria-label*="finance.importOpenRunOf"]')).toBeTruthy()
-    }
-    expect(rows[0].querySelectorAll('.finance-import-action')[0].children).toHaveLength(1)
-    expect(rows[1].querySelectorAll('.finance-import-action')[0].children).toHaveLength(0)
+    // The row with a message has the message button, then the run button;
+    // the row without one has only the run button, with no empty place kept.
+    const first = Array.from(rows[0].querySelectorAll('.finance-import-action'))
+    expect(first).toHaveLength(2)
+    expect(first[1].querySelector('[aria-label*="finance.importOpenRunOf"]')).toBeTruthy()
+    const second = Array.from(rows[1].querySelectorAll('.finance-import-action'))
+    expect(second).toHaveLength(1)
+    expect(second[0].querySelector('[aria-label*="finance.importOpenRunOf"]')).toBeTruthy()
   })
 
   it('opens the run of a file that has been read, and only of one', async () => {

@@ -318,12 +318,23 @@ export function FinanceImportsSection() {
         // A file read into Finance says what came of it and needs no status
         // beside it; any other says its status first.
         if (phase === 'imported') {
-          return <div className="finance-import-outcome">{reason || t(PHASE_WORDS.imported)}</div>
+          const words = reason || t(PHASE_WORDS.imported)
+          return (
+            <div className="finance-import-outcome">
+              <span className="finance-import-reason" title={words}>
+                {words}
+              </span>
+            </div>
+          )
         }
         return (
           <div className="finance-import-outcome">
             <Tag value={t(PHASE_WORDS[phase])} tone={PHASE_TONES[phase]} />
-            {reason ? <span className="finance-import-reason">{reason}</span> : null}
+            {reason ? (
+              <span className="finance-import-reason" title={reason}>
+                {reason}
+              </span>
+            ) : null}
           </div>
         )
       },
@@ -333,19 +344,19 @@ export function FinanceImportsSection() {
     columns.push({
       key: 'actions',
       header: '',
-      // Each place is a 28px button with 4px between them; the cell's
-      // padding is added to that.
+      // Room for the most buttons a row of this page has, 28px each with 4px
+      // between them; the cell's padding is added to that.
       width: `${shownActions.length * 28 + (shownActions.length - 1) * 4}px`,
       render: (financeImport) => {
         const actions = actionsOf(financeImport)
+        // A row's own buttons, together at the end of the cell and evenly
+        // spaced, in the same order on every row. Empty places kept for a
+        // button another row has left gaps that read as uneven spacing.
         return (
-          <div
-            className="finance-import-actions"
-            style={{ gridTemplateColumns: `repeat(${shownActions.length}, 28px)` }}
-          >
-            {shownActions.map((action) => (
+          <div className="finance-import-actions">
+            {IMPORT_ACTIONS.filter((action) => actions.has(action)).map((action) => (
               <span key={action} className="finance-import-action">
-                {actions.has(action) ? actionButton(financeImport, action) : null}
+                {actionButton(financeImport, action)}
               </span>
             ))}
           </div>
