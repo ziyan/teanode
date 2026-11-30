@@ -263,14 +263,16 @@ async function showLogins(popupState: PopupState) {
       return
     }
     if (turn !== listTurn) return
+    // The codes of the rows drawn before stop counting with them.
+    stopTimer()
     clear(listArea)
     choices = []
     chosenIndex = 0
     const canFill = tabId !== undefined && popupState.frameHost !== ''
-    const addList = (logins: LoginSummary[]) => {
+    const addList = (logins: LoginSummary[], isCodeShownAtOnce: boolean) => {
       const list = element('div', { className: 'list', role: 'listbox' })
       for (const login of logins) {
-        const row = loginRow(login, popupState)
+        const row = loginRow(login, popupState, isCodeShownAtOnce)
         if (canFill) choices.push({ login, row })
         list.append(row)
       }
@@ -281,12 +283,15 @@ async function showLogins(popupState: PopupState) {
     const isThisSiteAsked =
       popupState.frameHost !== '' && query.trim().toLowerCase() === popupState.frameHost.toLowerCase()
     if (answer.forThisSite.length > 0) {
-      listArea.append(element('h2', {}, `For ${popupState.frameHost || 'this site'}`), addList(answer.forThisSite))
+      listArea.append(
+        element('h2', {}, `For ${popupState.frameHost || 'this site'}`),
+        addList(answer.forThisSite, true),
+      )
     }
     if (answer.others.length > 0) {
       listArea.append(
         element('h2', {}, answer.forThisSite.length > 0 ? 'Other logins' : query ? 'Logins' : 'All logins'),
-        addList(answer.others),
+        addList(answer.others, false),
       )
     }
     if (answer.forThisSite.length === 0 && answer.others.length === 0) {
@@ -429,7 +434,7 @@ async function guarded<Result>(work: () => Promise<Result>): Promise<Result | un
 // loginRow is one login: its name with Fill beside it, then a line for each
 // thing it holds (the user name, the password, the one-time code) with what
 // can be done with it at the line's end. The code shows at once, ticking down.
-function loginRow(login: LoginSummary, popupState: PopupState): HTMLElement {
+function loginRow(login: LoginSummary, popupState: PopupState, isCodeShownAtOnce: boolean): HTMLElement {
   const canFill = tabId !== undefined && popupState.frameHost !== ''
   const button = (text: string, work: () => Promise<unknown>, className = '') => {
     const made = element('button', { type: 'button', className }, text)
@@ -477,9 +482,21 @@ function loginRow(login: LoginSummary, popupState: PopupState): HTMLElement {
     )
   }
   if (login.hasOneTimeCode) {
+    // The codes of this site's logins show at once; another login's code is
+    // read when asked for, so a list of every login does not read them all.
     const codeArea = element('div', { className: 'login-field-holder' })
     row.append(codeArea)
-    void guarded(() => showCode(login, codeArea, canFill, field, button))
+    if (isCodeShownAtOnce) {
+      void guarded(() => showCode(login, codeArea, canFill, field, button))
+    } else {
+      codeArea.append(
+        field(
+          'Code',
+          element('span', { className: 'field-value muted' }, '······'),
+          button('Show', () => showCode(login, codeArea, canFill, field, button)),
+        ),
+      )
+    }
   }
   return row
 }
@@ -587,6 +604,8 @@ async function showCode(
       type: 'passwords:one-time-code',
       itemId: login.id,
     })
+    // A list drawn again while the code was asked for has let this row go.
+    if (!area.isConnected) return
     let secondsLeft = answer.secondsLeft
     clear(area)
     const countdown = element('span', { className: 'muted code-seconds' }, `${secondsLeft}s`)

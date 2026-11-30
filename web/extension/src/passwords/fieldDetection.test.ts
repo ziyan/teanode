@@ -67,6 +67,14 @@ describe('classifyField', () => {
     expect(findLoginScope(field('#a')).userNameField?.id).toBe('a')
   })
 
+  it('reads a code field named after the email or login as a code, not a user name', () => {
+    page(
+      `<form><input id="a" type="text" name="email_otp" maxlength="6"><input id="b" type="text" name="login_otp" autocomplete="off"><input type="password"></form>`,
+    )
+    expect(classifyField(field('#a'), true)).toBe('oneTimeCode')
+    expect(classifyField(field('#b'), true)).toBeNull()
+  })
+
   it('leaves out search boxes, card fields, disabled and read-only fields', () => {
     page(`<input id="a" type="text" name="search_user">
       <input id="b" type="text" autocomplete="cc-number">
