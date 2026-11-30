@@ -153,8 +153,7 @@ fun LocationVisitsList(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(text.dayTitle(day.day), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Icon(Icons.Outlined.Map, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(R.string.location_map), modifier = Modifier.padding(start = 6.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                    Icon(Icons.Outlined.Map, contentDescription = stringResource(R.string.location_map), tint = MaterialTheme.colorScheme.primary)
                 }
             }
             items(day.entries, key = { entry -> entry.id }) { entry ->
