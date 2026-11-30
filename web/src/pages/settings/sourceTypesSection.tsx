@@ -212,7 +212,6 @@ export function SourceTypesSection() {
         description={t('sourceTypes.registryDescription')}
         action={
           <SearchField
-            size="compact"
             value={filter}
             onChange={setFilter}
             label={t('agentSettings.skillRegistryFilter')}

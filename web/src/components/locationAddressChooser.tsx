@@ -96,7 +96,6 @@ export function LocationAddressChooser({
             }}
           >
             <SearchField
-              size="compact"
               value={queryText}
               label={t('location.addressQuery')}
               onChange={setQueryText}

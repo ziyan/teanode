@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { graphql } from '../api'
 import { Avatar } from '../components/avatar'
-import { PageHeadingActions } from '../components/breadcrumb'
 import { Select } from '../components/select'
 import { contactPhotoAddress, SET_CONTACT_ACCOUNT, useContactEditor } from '../components/contactEditor'
 import { Column, DataTable } from '../components/dataTable'
@@ -451,46 +450,50 @@ export function AddressBookPage() {
   }))
   return (
     <>
-      <PageHeadingActions>
-        {isCircleBook && book?.canManage ? (
+      {/* The book shown, and at the end what is done to it: as on every
+          page's toolbar, the button that adds is the last thing in the row. */}
+      <PageToolbar
+        end={
           <>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setProblem(null)
-                setBookNameDraft(book.name)
-                setRenamingBook(true)
-              }}
-            >
-              {t('addressBook.renameBook')}
-            </button>
-            <button
-              type="button"
-              className="danger"
-              disabled={busy}
-              onClick={() => {
-                setProblem(null)
-                setDeletingBook(true)
-              }}
-            >
-              {t('addressBook.deleteBook')}
+            {isCircleBook && book?.canManage ? (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setProblem(null)
+                    setBookNameDraft(book.name)
+                    setRenamingBook(true)
+                  }}
+                >
+                  {t('addressBook.renameBook')}
+                </button>
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={busy}
+                  onClick={() => {
+                    setProblem(null)
+                    setDeletingBook(true)
+                  }}
+                >
+                  {t('addressBook.deleteBook')}
+                </button>
+              </>
+            ) : null}
+            <button className="primary" type="button" disabled={!bookId} onClick={editor.openNew}>
+              {t('addressBook.new')}
             </button>
           </>
-        ) : null}
-        <button className="primary" type="button" disabled={!bookId} onClick={editor.openNew}>
-          {t('addressBook.new')}
-        </button>
-      </PageHeadingActions>
-
-      {bookList.length > 1 && (
-        <PageToolbar>
+        }
+      >
+        {bookList.length > 1 && (
           <label>
             <span>{t('addressBook.showing')}</span>
             <Select value={bookId} label={t('addressBook.showing')} options={bookOptions} onChange={chooseBook} />
           </label>
-        </PageToolbar>
-      )}
+        )}
+      </PageToolbar>
       {isCircleBook && book && (
         <p className="muted">{t('addressBook.circleBookIntro', { circle: book.circleName ?? '' })}</p>
       )}

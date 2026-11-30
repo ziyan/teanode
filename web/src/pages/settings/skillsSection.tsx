@@ -283,7 +283,6 @@ export function SkillsSection() {
         description={t('agentSettings.skillRegistryDescription')}
         action={
           <SearchField
-            size="compact"
             value={filter}
             onChange={setFilter}
             label={t('agentSettings.skillRegistryFilter')}

@@ -262,6 +262,15 @@ a.icon-button {
   display: none;
   appearance: none;
 }
+/* Inside a field's label, the caption rule (label span) would reach the
+   tooltip around the clear button and draw it as a muted block under the
+   box. */
+label .search-field span {
+  display: inline-flex;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+}
 .search-field.is-compact {
   min-height: 30px;
   padding-left: var(--space-2);
@@ -286,9 +295,28 @@ a.icon-button {
 }
 .page-toolbar-end {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: var(--space-2);
   margin-left: auto;
+}
+/* A captioned field in the row (a picker of whose finances, which address
+   book) has its caption beside it rather than over it, so it is the row's
+   height like everything else in it. */
+.page-toolbar > label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+.page-toolbar > label > span {
+  margin: 0;
+  white-space: nowrap;
+}
+/* A button's words stay on one line; the row wraps instead. */
+.page-toolbar button,
+.page-toolbar .button {
+  white-space: nowrap;
 }
 @media (max-width: 760px) {
   .page-toolbar {

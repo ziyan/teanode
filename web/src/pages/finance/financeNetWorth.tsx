@@ -387,13 +387,10 @@ function AssetsPanel({
   const filterControls = (
     <>
       <div className="row finance-filters">
-        <SearchField
-          className="finance-asset-search"
-          size="compact"
-          label={t('finance.searchAssets')}
-          value={typed}
-          onChange={setTyped}
-        />
+        <label className="finance-asset-search">
+          <span>{t('finance.searchAssets')}</span>
+          <SearchField label={t('finance.searchAssets')} placeholder="" value={typed} onChange={setTyped} />
+        </label>
       </div>
       {all.some((asset) => asset.closedOn) ? (
         <label className="checkbox">

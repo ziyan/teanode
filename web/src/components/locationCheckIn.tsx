@@ -201,7 +201,6 @@ export function LocationCheckInDialog({ onClose, onCheckedIn }: { onClose: () =>
             }}
           >
             <SearchField
-              size="compact"
               value={searchText}
               label={t('location.findPlace')}
               onChange={setSearchText}

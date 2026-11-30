@@ -594,7 +594,10 @@ export function FinanceReceiptListSection() {
             onChange={(event) => setFilters({ to: event.target.value })}
           />
         </label>
-        <SearchField size="compact" label={t('finance.receiptSearchText')} value={typed} onChange={setTyped} />
+        <label>
+          <span>{t('finance.receiptSearchText')}</span>
+          <SearchField label={t('finance.receiptSearchText')} placeholder="" value={typed} onChange={setTyped} />
+        </label>
       </div>
       <div className="finance-filter-ticks">
         <label className="checkbox">

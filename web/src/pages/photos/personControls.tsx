@@ -168,7 +168,6 @@ export function NamePersonDialog({
       <label>
         <span>{t('photos.contactSearch')}</span>
         <SearchField
-          size="compact"
           value={typed}
           onChange={setTyped}
           label={t('photos.contactSearch')}

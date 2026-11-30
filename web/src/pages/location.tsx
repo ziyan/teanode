@@ -1775,7 +1775,6 @@ function LocationContent({ userId }: { userId: string }) {
         >
           <div className="location-day-picker">
             <SearchField
-              size="compact"
               value={placesSearchText}
               onChange={setPlacesSearchText}
               label={t('location.searchPlaces')}

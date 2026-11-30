@@ -368,7 +368,6 @@ function LinkContactDialog({
           onChange={setTyped}
           label={t('memoryLinks.contactSearch')}
           placeholder={t('memoryLinks.contactSearchPlaceholder')}
-          size="compact"
         />
       </label>
       <div className="contact-picker" role="radiogroup" aria-label={t('memoryLinks.contactSearch')}>

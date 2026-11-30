@@ -92,7 +92,6 @@ export function ContactPicker({
   return (
     <>
       <SearchField
-        size="compact"
         value={typed}
         label={t('memoryLinks.contactSearch')}
         placeholder={t('memoryLinks.contactSearchPlaceholder')}

@@ -774,7 +774,10 @@ export function FinanceTransactionsSection() {
             }
           />
         </label>
-        <SearchField size="compact" label={t('finance.searchText')} value={typed} onChange={setTyped} />
+        <label>
+          <span>{t('finance.searchText')}</span>
+          <SearchField label={t('finance.searchText')} placeholder="" value={typed} onChange={setTyped} />
+        </label>
       </div>
       <div className="finance-filter-ticks">
         <label className="checkbox">

@@ -135,7 +135,6 @@ export function ChangeLocationDialog({
       body={
         <>
           <SearchField
-            size="compact"
             value={searchText}
             onChange={typeSearch}
             label={t('photos.searchPlaces')}
