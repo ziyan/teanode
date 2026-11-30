@@ -1207,3 +1207,18 @@ func TestAPhoneThatCannotRecordVisitsSeesNobodysVisits(t *testing.T) {
 	world.call(t, world.ben, `mutation { ReportLocationPermission(phonePermission: "always", isRecordingOn: true) { shareLevelLimit } }`)
 	world.call(t, world.ada, fmt.Sprintf(`query { ListLocationVisits(userId: %q) { nextOffset } }`, world.ben.ID))
 }
+
+// The places of somebody who shares their history carry how often and when
+// last they were there, as the owner's own list does.
+func TestAViewerSeesTheVisitCountOfASharedPlace(t *testing.T) {
+	world := newLocationWorld(t)
+	world.sharesBack(t, world.ben, world.ada)
+	world.report(t, world.ada, "", visitInput("k1", 40, -75, ago(5*time.Hour), ago(4*time.Hour))+","+visitInput("k2", 40, -75, ago(3*time.Hour), ago(2*time.Hour)))
+	world.call(t, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: "history") { id } }`, world.ben.ID))
+	for _, caller := range []*models.User{world.ada, world.ben} {
+		listed := world.call(t, caller, fmt.Sprintf(`query { ListPlaces(userId: %q) { places { id visitCount lastVisitAt } } }`, world.ada.ID))["ListPlaces"].(map[string]any)["places"].([]any)
+		if len(listed) != 1 || listed[0].(map[string]any)["visitCount"] != float64(2) || listed[0].(map[string]any)["lastVisitAt"] == nil {
+			t.Errorf("%s sees: %v", caller.Username, listed)
+		}
+	}
+}
