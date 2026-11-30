@@ -50,6 +50,6 @@
   "dependencies": {
     "echarts": "6.1.0",
     "maplibre-gl": "6.19.0",
-    "tldts": "7.5.5"
+    "tldts": "7.6.1"
   }
 }
