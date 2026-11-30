@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.249.1] - 2026-11-30
+
+### Fixed
+
+- iPhone: in Finance, an account or card with a long name keeps its amount on the right, beside the name, instead of under it. (#820)
+
 ## [0.249.0] - 2026-11-30
 
 ### Added
