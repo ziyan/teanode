@@ -6,6 +6,16 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.248.3] - 2026-11-30
+
+### Changed
+
+- An answered feed card opens and folds with a chevron beside its title, on the dashboard, the iPhone and Android. (#821)
+
+### Fixed
+
+- The feed's and the journal's view switches are as tall as the controls beside them, as on Chats. (#821)
+
 ## [0.248.2] - 2026-11-30
 
 ### Changed
