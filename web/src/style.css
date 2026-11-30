@@ -25818,10 +25818,27 @@ button.voice-bubble-transcribe {
    whatever it says. A card with that button keeps the room for it free on
    the right of its source line and its headline. */
 .feed-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
   margin: 0 0 var(--space-1);
 }
 .feed-head .feed-title {
+  flex: 1;
+  min-width: 0;
   margin: 0;
+}
+.feed-head .feed-fold {
+  flex: none;
+  margin-top: -4px;
+}
+
+/* The header's action is the size of the switch of views beside it. */
+.feed-header-action {
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.5;
 }
 .feed-card.has-dismiss .feed-kicker,
 .feed-card.has-dismiss .feed-head {

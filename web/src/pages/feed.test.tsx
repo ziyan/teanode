@@ -170,6 +170,24 @@ it('shows a spinner while the turn after a choice is still running', async () =>
   expect(container.querySelector('.agent-spinner')).not.toBeNull()
 })
 
+it('opens an answered card with the chevron beside its title and folds it again', async () => {
+  execute.mockResolvedValue(
+    listing([{ ...choiceCard, chosenChoiceKey: 'secure', outcomeText: 'Signed out the other session.' }]),
+  )
+  const { container } = drawFeed()
+  const open = await screen.findByRole('button', { name: 'Show the card' })
+  expect(open.closest('.feed-head')).not.toBeNull()
+  expect(open.getAttribute('aria-expanded')).toBe('false')
+  expect(container.querySelector('.feed-body')).toBeNull()
+  fireEvent.click(open)
+  const fold = await screen.findByRole('button', { name: 'Fold the card' })
+  expect(fold.getAttribute('aria-expanded')).toBe('true')
+  expect(container.querySelector('.feed-body')).not.toBeNull()
+  fireEvent.click(fold)
+  expect(await screen.findByRole('button', { name: 'Show the card' })).toBeTruthy()
+  expect(container.querySelector('.feed-body')).toBeNull()
+})
+
 it('toggles the heart', async () => {
   execute.mockImplementation(async (document: string, variables?: Record<string, unknown>) => {
     if (document.includes('LikeAgentFeedItem'))
