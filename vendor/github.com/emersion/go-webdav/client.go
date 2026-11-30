@@ -2,6 +2,7 @@ package webdav
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -165,15 +166,17 @@ func (c *Client) ReadDir(ctx context.Context, name string, recursive bool) ([]Fi
 	}
 
 	l := make([]FileInfo, 0, len(ms.Responses))
+	errs := make([]error, 0, len(ms.Responses))
 	for _, resp := range ms.Responses {
 		fi, err := fileInfoFromResponse(&resp)
 		if err != nil {
-			return l, err
+			errs = append(errs, err)
+		} else {
+			l = append(l, *fi)
 		}
-		l = append(l, *fi)
 	}
 
-	return l, nil
+	return l, errors.Join(errs...)
 }
 
 type fileWriter struct {
@@ -218,10 +221,21 @@ func (c *Client) Create(ctx context.Context, name string) (io.WriteCloser, error
 
 // RemoveAll deletes a file. If the file is a directory, all of its descendants
 // are recursively deleted as well.
-func (c *Client) RemoveAll(ctx context.Context, name string) error {
+func (c *Client) RemoveAll(ctx context.Context, name string, opts *RemoveAllOptions) error {
+	if opts == nil {
+		opts = new(RemoveAllOptions)
+	}
+
 	req, err := c.ic.NewRequest(http.MethodDelete, name, nil)
 	if err != nil {
 		return err
+	}
+
+	if opts.IfMatch.IsSet() {
+		req.Header.Set("If-Match", string(opts.IfMatch))
+	}
+	if opts.IfNoneMatch.IsSet() {
+		req.Header.Set("If-None-Match", string(opts.IfNoneMatch))
 	}
 
 	resp, err := c.ic.Do(req.WithContext(ctx))

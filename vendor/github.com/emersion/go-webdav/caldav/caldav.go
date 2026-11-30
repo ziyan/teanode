@@ -69,6 +69,16 @@ type Calendar struct {
 	Description           string
 	MaxResourceSize       int64
 	SupportedComponentSet []string
+	// Color is the value of the calendar-color property in the
+	// http://apple.com/ns/ical/ namespace. That property is not defined by
+	// CalDAV. The value is a hexadecimal string following the #rrggbb syntax,
+	// or #rrggbbaa with an alpha channel, as Apple Calendar writes it.
+	Color string
+	// ReadOnly reports that the current user may only read this calendar. It
+	// controls the DAV:current-user-privilege-set reported by the server. The
+	// client sets it when the server reports a DAV:current-user-privilege-set
+	// that doesn't grant DAV:write.
+	ReadOnly bool
 }
 
 type CalendarCompRequest struct {
@@ -130,4 +140,18 @@ type CalendarObject struct {
 	ContentLength int64
 	ETag          string
 	Data          *ical.Calendar
+}
+
+// SyncQuery is the query struct represents a sync-collection request
+type SyncQuery struct {
+	CompRequest CalendarCompRequest
+	SyncToken   string
+	Limit       int // <= 0 means unlimited
+}
+
+// SyncResponse contains the returned sync-token for next time
+type SyncResponse struct {
+	SyncToken string
+	Updated   []CalendarObject
+	Deleted   []string
 }
