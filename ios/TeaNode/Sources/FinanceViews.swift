@@ -281,6 +281,12 @@ struct FinanceScreen: View {
                 finance.selectedOwnerUserId = screen == "finance-person" ? FinanceSharingDemo.sharerId : FinanceSharingDemo.wholeSharerId
             }
             .task {
+                // `-TeaNodeScreen finance-accounts`: Accounts, with a card whose
+                // long name wraps beside its amount.
+                guard DemoServer.screen == "finance-accounts" else { return }
+                part = .accounts
+            }
+            .task {
                 // `-TeaNodeScreen finance-part-switch`: a transaction list is
                 // opened on Accounts, then Net worth is chosen in the title menu.
                 guard DemoServer.screen == "finance-part-switch" else { return }
@@ -1315,6 +1321,44 @@ struct SpendingLineRow: View {
     }
 }
 
+/// AmountRow is a name, with what is under it, at the leading edge and an
+/// amount, with what is under it, at the trailing edge, their first lines
+/// level. Not LabeledContent: a long name, such as a card's full name with
+/// its last digits, made it stack the amounts under the name, the amount at
+/// the leading edge and the line under it indented to the amount's end. The
+/// name wraps instead and the amounts keep to the trailing edge; only at the
+/// largest text sizes does everything stack at the leading edge.
+struct AmountRow<Amount: View, Label: View>: View {
+    let amount: (HorizontalAlignment) -> Amount
+    let label: Label
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    init(@ViewBuilder amount: @escaping (HorizontalAlignment) -> Amount, @ViewBuilder label: () -> Label) {
+        self.amount = amount
+        self.label = label()
+    }
+
+    var body: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    label
+                    amount(.leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    label
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    amount(.trailing)
+                        .fixedSize()
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// MoneyRow is an amount so far, and what was expected, side by side.
 struct MoneyRow: View {
     let title: String
@@ -1323,13 +1367,15 @@ struct MoneyRow: View {
     let currency: String?
 
     var body: some View {
-        LabeledContent(title) {
-            VStack(alignment: .trailing) {
+        AmountRow { amountAlignment in
+            VStack(alignment: amountAlignment) {
                 Text(FinanceMoney.shown(amount, currencyCode: currency)).monospacedDigit()
                 if let of, !of.isEmpty {
                     Text("of \(FinanceMoney.shown(of, currencyCode: currency))").font(.caption).foregroundStyle(.secondary)
                 }
             }
+        } label: {
+            Text(title)
         }
     }
 }
@@ -1866,8 +1912,8 @@ struct AccountsView: View {
                         }
                     }
                     ForEach(cards, id: \.financeAccountId) { card in
-                        LabeledContent {
-                            VStack(alignment: .trailing) {
+                        AmountRow { amountAlignment in
+                            VStack(alignment: amountAlignment) {
                                 Text(FinanceMoney.shown(card.owedAmount, currencyCode: card.currencyCode)).monospacedDigit()
                                 Text(card.usageShare.map { FinanceMoney.percent($0) } ?? String(localized: "limit unknown"))
                                     .font(.caption)
@@ -1887,8 +1933,8 @@ struct AccountsView: View {
                 Section(institution.isEmpty ? String(localized: "Accounts") : institution) {
                     ForEach(byInstitution[institution] ?? []) { account in
                         NavigationLink(value: TransactionLink(filter: { var filter = FinanceTransactionFilter(); filter.financeAccountId = account.id; return filter }())) {
-                            LabeledContent {
-                                VStack(alignment: .trailing) {
+                            AmountRow { amountAlignment in
+                                VStack(alignment: amountAlignment) {
                                     Text(FinanceMoney.shown(account.currentBalance, currencyCode: account.currencyCode)).monospacedDigit()
                                     if let available = account.availableBalance, !available.isEmpty {
                                         Text("\(FinanceMoney.shown(available, currencyCode: account.currencyCode)) available").font(.caption).foregroundStyle(.secondary)

@@ -144,6 +144,8 @@
                 answer = Self.spendingCategories
             } else if query.contains("FinanceAccounts") {
                 answer = #"{"data":{"FinanceAccounts":[]}}"#
+            } else if Self.screen == "finance-accounts", query.contains("CreditUsage") {
+                answer = Self.demoCreditUsage
             } else if query.contains("ReportingCurrency") {
                 answer = #"{"data":{"ReportingCurrency":{"reportingCurrencyCode":"USD","isChosen":true}}}"#
             } else if query.contains("ReadAgentVoice") {
@@ -686,6 +688,14 @@
                 {"id":"archive","mailboxId":"box","parentId":"","name":"Archive","kind":"archive","pinnedAt":null,"unread":0,"total":40,"noteCount":0},
                 {"id":"trash","mailboxId":"box","parentId":"","name":"Trash","kind":"trash","pinnedAt":null,"unread":0,"total":0,"noteCount":0}],
               "unread":2,"starredUnread":0,"priorityUnread":1,"maxMessageSize":26214400}]}}
+            """#
+
+        static let demoCreditUsage = #"""
+            {"data":{"CreditUsage":{"reportingCurrencyCode":"USD","unconvertedCurrencyCodes":[],"totalOwedAmount":"1620.95","totalCreditLimitAmount":"30000.00","usageShare":0.054,"leftOutCardCount":0,"leftOutOwedAmount":"0",
+              "creditCards":[
+                {"financeAccountId":"fa2","accountName":"Cashback Card","accountMask":"0202","institutionName":"Riverside Bank","currencyCode":"USD","owedAmount":"412.30","creditLimitAmount":"5000.00","creditLimitSource":"provider","usageShare":0.082},
+                {"financeAccountId":"fa3","accountName":"Harbor Skyways Premier Travel Rewards Card","accountMask":"0303","institutionName":"Harbor Card Services","currencyCode":"USD","owedAmount":"1208.65","creditLimitAmount":"25000.00","creditLimitSource":"provider","usageShare":0.048}
+              ]}}}
             """#
 
         static var threads: String {

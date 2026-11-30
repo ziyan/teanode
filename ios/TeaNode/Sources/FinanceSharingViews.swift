@@ -236,8 +236,8 @@ struct SharedFinanceAccountRow: View {
     let account: SharedFinanceAccount
 
     var body: some View {
-        LabeledContent {
-            VStack(alignment: .trailing, spacing: 2) {
+        AmountRow { amountAlignment in
+            VStack(alignment: amountAlignment, spacing: 2) {
                 Text(FinanceMoney.shown(account.currentBalance, currencyCode: account.currencyCode)).monospacedDigit()
                 if let usageShare = account.creditUsage?.usageShare {
                     Text("\(FinanceMoney.percent(usageShare)) used")
@@ -341,8 +341,8 @@ struct SharedSpendingRow: View {
     let row: SharedFinanceSpendingRow
 
     var body: some View {
-        LabeledContent {
-            VStack(alignment: .trailing, spacing: 2) {
+        AmountRow { amountAlignment in
+            VStack(alignment: amountAlignment, spacing: 2) {
                 Text(FinanceMoney.shown(row.moneyOut, currencyCode: row.currencyCode)).monospacedDigit()
                 if (FinanceMoney.decimal(row.moneyIn) ?? 0) > 0 {
                     Text("\(FinanceMoney.shown(row.moneyIn, currencyCode: row.currencyCode)) in")

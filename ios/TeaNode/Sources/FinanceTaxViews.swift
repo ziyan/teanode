@@ -623,8 +623,8 @@ struct TaxEstimateSection: View {
     /// One figure: its name, with the slice's swatch when it is one, and
     /// its amount over its share of pay.
     private func figureRow(_ label: String, _ amount: String?, color: Color? = nil, isTotal: Bool = false) -> some View {
-        LabeledContent {
-            VStack(alignment: .trailing, spacing: 0) {
+        AmountRow { amountAlignment in
+            VStack(alignment: amountAlignment, spacing: 0) {
                 Text(verbatim: money(amount))
                     .monospacedDigit()
                     .fontWeight(isTotal ? .semibold : .regular)
@@ -857,13 +857,8 @@ struct TaxFigureRow: View {
     let row: TaxYearFigureRow
 
     var body: some View {
-        // Not LabeledContent: a long name such as the federal tax withheld
-        // makes it stack the amounts under the name, centered. The name
-        // wraps instead, and the amounts keep to the trailing edge.
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(TaxWords.figureTitle(row.figureKind))
-                .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing) {
+        AmountRow { amountAlignment in
+            VStack(alignment: amountAlignment) {
                 Text(FinanceMoney.shown(row.amount, currencyCode: TaxWords.currencyCode))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -873,9 +868,9 @@ struct TaxFigureRow: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .fixedSize()
+        } label: {
+            Text(TaxWords.figureTitle(row.figureKind))
         }
-        .accessibilityElement(children: .combine)
     }
 }
 

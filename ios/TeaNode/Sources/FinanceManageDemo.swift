@@ -56,7 +56,7 @@
                 return #"{"data":{"FinanceTransactions":{"financeTransactions":[\#(demoTransactionJSON(id: "transaction-1", description: "Corner Market 0412")),\#(demoTransactionJSON(id: "transaction-2", description: "Corner Market 0977"))],"totalCount":2,"leftOutDuplicateCount":0}}}"#
             }
             if isManageScreen, query.contains("FinanceAccounts") {
-                return #"{"data":{"FinanceAccounts":[\#(demoAccountJSON(id: "account-checking", institution: "Sample Bank", name: "Checking", mask: "1111", kind: "depository", provider: "simplefin", balance: "2450.10")),\#(demoAccountJSON(id: "account-brokerage", institution: "Sample Brokerage", name: "Brokerage", mask: "2222", kind: "investment", provider: "simplefin", balance: "18200.00")),\#(demoAccountJSON(id: "account-statement", institution: "Sample Card", name: "Everyday card", mask: "4321", kind: "credit", provider: "statement", balance: "-312.40"))]}}"#
+                return #"{"data":{"FinanceAccounts":[\#(demoAccountJSON(id: "account-checking", institution: "Sample Bank", name: "Checking", mask: "1111", kind: "depository", provider: "simplefin", balance: "2450.10")),\#(demoAccountJSON(id: "account-brokerage", institution: "Sample Brokerage", name: "Brokerage", mask: "2222", kind: "investment", provider: "simplefin", balance: "18200.00")),\#(demoAccountJSON(id: "account-statement", institution: "Sample Card", name: "Everyday card", mask: "4321", kind: "credit", provider: "statement", balance: "-312.40"))\#(longNamedDemoAccount)]}}"#
             }
             return nil
         }
@@ -173,6 +173,12 @@
             let body: [String: Any] = ["data": ["FinanceImports": ["financeImports": imports, "hasMore": false, "totalCount": imports.count]]]
             guard let data = try? JSONSerialization.data(withJSONObject: body), let text = String(data: data, encoding: .utf8) else { return "{}" }
             return text
+        }
+
+        /// `finance-accounts`: a card whose long name wraps beside its amount.
+        private static var longNamedDemoAccount: String {
+            guard DemoServer.screen == "finance-accounts" else { return "" }
+            return "," + demoAccountJSON(id: "account-long", institution: "Harbor Card Services", name: "Harbor Skyways Premier Travel Rewards Card", mask: "0303", kind: "credit", provider: "simplefin", balance: "-1208.65")
         }
 
         private static func demoAccountJSON(id: String, institution: String, name: String, mask: String, kind: String, provider: String, balance: String) -> String {

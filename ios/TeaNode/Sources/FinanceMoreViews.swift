@@ -30,8 +30,8 @@ struct BudgetsView: View {
                     Button {
                         editingBudget = BudgetDraft(budget: budget, month: finance.month(Date()))
                     } label: {
-                        LabeledContent {
-                            VStack(alignment: .trailing) {
+                        AmountRow { amountAlignment in
+                            VStack(alignment: amountAlignment) {
                                 Text(FinanceMoney.shown(budget.monthlyAmount, currencyCode: budget.currencyCode)).monospacedDigit()
                                 Text(budget.effectiveFrom > finance.month(Date()) ? String(localized: "from \(budget.effectiveFrom), scheduled") : String(localized: "from \(budget.effectiveFrom)"))
                                     .font(.caption)
