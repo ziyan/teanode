@@ -25,6 +25,10 @@ one of them gets the fix.
 | A row of a key/value table | `Field` in `components/common.tsx` |
 | Waiting, and failing | `Loading`, `ErrorMessage` in `components/common.tsx` |
 | A word about state | `Tag` in `components/common.tsx` |
+| A button that is a picture and no words | `IconButton` in `components/iconButton.tsx` |
+| A box that searches or filters a list | `SearchField` in `components/searchField.tsx` |
+| One of a few joined choices: a list's views, a period's size | `SegmentedControl` in `components/segmentedControl.tsx` |
+| The row under a heading: search, views, filters, the button that adds | `PageToolbar` in `components/pageToolbar.tsx` |
 | The days of the week as toggle buttons | `WeekdayButtons` in `components/weekdayButtons.tsx` |
 | Row action icons | `components/icons.tsx` |
 | Tabs within a page | `Tabs` in `components/tabs.tsx` |
@@ -111,17 +115,20 @@ has no address, so a list inside one keeps its page itself.
 
 ## Row actions
 
-A row's actions are icon buttons, however many there are: `className="icon-action"`,
-`icon-action danger` for the one that destroys or ends something, inside a
-`<div className="row-actions">` when there is more than one. The common pair
-is a pencil that opens the dialog to change the thing and a trash can that
-removes it (or ends it, for something that is ended rather than deleted, such
-as a budget), after a `ConfirmDialog`. A cross (`CloseIcon`) takes something
-off what is being put together, such as an attachment from a message being
-written, where nothing stored is lost. Icons in a row line up from one row to
-the next where words of different lengths did not, and four of them fit
-beside a name on a phone where four words did not. `icon-button` is the
-larger toolbar icon and is not a row action.
+A row's actions are icon buttons, however many there are:
+`<IconButton size="compact">`, with `tone="danger"` for the one that destroys
+or ends something, inside a `<div className="row-actions">` when there is more
+than one. The common pair is a pencil that opens the dialog to change the
+thing and a trash can that removes it (or ends it, for something that is ended
+rather than deleted, such as a budget), after a `ConfirmDialog`. A cross
+(`CloseIcon`) takes something off what is being put together, such as an
+attachment from a message being written, where nothing stored is lost. Icons
+in a row line up from one row to the next where words of different lengths
+did not, and four of them fit beside a name on a phone where four words did
+not. The regular size (34 pixels) is for a toolbar or a page's head, the
+compact one (28) for inside a row, a card or a field; there is no third, and
+the glyph's size comes from the button, so an icon passed to it has no
+`size`.
 
 A text-link button (`className="link"`) is not used for an action. A link is
 for going somewhere: a router link, an anchor, a page named in a list, or a
@@ -157,22 +164,28 @@ circle, is a `className="danger"` button in `page-actions page-actions-end`
 at the foot of the page, after every panel, with a confirmation that says what
 will happen.
 
-Every icon button needs its name shown on hover and an `aria-label` that names
-the thing it acts on, because the icon alone says nothing to a screen reader
-and nothing to a person who has not met it before. The name on hover is a
-`Tooltip` around the button, or a `title` where the button already sits inside
-one (a chip with its own tooltip):
+Every icon button needs its name shown on hover and a name a screen reader
+says, because the icon alone says nothing to a person who has not met it
+before. `IconButton` draws both from `label`; in a row, `accessibleLabel`
+adds the thing it acts on, since a screen reader hears the button without the
+row around it:
 
-    <Tooltip label={t('common.delete')}>
-      <button
-        type="button"
-        className="icon-action danger"
-        aria-label={`${folder.name}: ${t('common.delete')}`}
-        onClick={() => setDeleting(folder)}
-      >
-        <TrashIcon size={16} />
-      </button>
-    </Tooltip>
+    <IconButton
+      size="compact"
+      tone="danger"
+      label={t('common.delete')}
+      accessibleLabel={`${folder.name}: ${t('common.delete')}`}
+      icon={<TrashIcon />}
+      onClick={() => setDeleting(folder)}
+    />
+
+A page's search box is a `SearchField`, its views a `SegmentedControl`, and
+both sit with its filters in the `PageToolbar` under the heading, the button
+that adds at its `end`, as on the chats page. The heading's own slot
+(`PageHeadingActions`) is for actions that are not about the list. A list
+that has nothing in it says so with `SettingsEmpty` (`isCompact` inside a
+menu, a card's section or a picker), and one that waits says so with
+`Loading` (`isInline` in the same places).
 
 An affordance that only appears on hover must sit behind `@media (hover:
 hover)`. On a phone the first tap reveals it and the second one acts, which
