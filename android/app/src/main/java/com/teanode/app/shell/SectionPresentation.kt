@@ -10,7 +10,6 @@ import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.FiberManualRecord
 import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MonitorHeart
@@ -35,7 +34,6 @@ val AppSection.titleResource: Int
         AppSection.Agent -> R.string.section_agent
         AppSection.Journal -> R.string.section_journal
         AppSection.Goals -> R.string.section_goals
-        AppSection.Ideas -> R.string.section_ideas
         AppSection.Mail -> R.string.section_mail
         AppSection.Calendar -> R.string.section_calendar
         AppSection.Contacts -> R.string.section_contacts
@@ -58,7 +56,6 @@ val AppSection.icon: ImageVector
         AppSection.Agent -> Icons.Outlined.ChatBubbleOutline
         AppSection.Journal -> Icons.AutoMirrored.Outlined.MenuBook
         AppSection.Goals -> Icons.Outlined.AdsClick
-        AppSection.Ideas -> Icons.Outlined.Lightbulb
         AppSection.Mail -> Icons.Outlined.Email
         AppSection.Calendar -> Icons.Outlined.CalendarMonth
         AppSection.Contacts -> Icons.Outlined.Person

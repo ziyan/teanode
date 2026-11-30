@@ -14,6 +14,7 @@ import { SetupAccountPage } from './pages/setupAccount'
 import { SETTINGS_LANDING } from './pages/settings/nav'
 import { Loading } from './components/common'
 import { FINANCE_LINK_PATH } from './components/dashboardPath'
+import { IdeasRedirect } from './components/goalIdeas'
 import { lazyPage } from './lazyPage'
 import { lockPasswords } from './pages/passwords/passwordsLock'
 import { ThemeToggle } from './components/theme'
@@ -715,6 +716,7 @@ export function App() {
                       {/* The person's own agent, in tabs of its own: a link that
                       names no tab is answered by the page with the first. */}
                       <Route path="/settings/agent" element={<AgentPage />} />
+                      <Route path="/settings/agent/ideas" element={<IdeasRedirect />} />
                       <Route path="/settings/agent/:tab" element={<AgentPage />} />
                       {/* The mailbox's own settings, in tabs: the person's, so
                       in the account's rail with the rest of what is theirs. */}

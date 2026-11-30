@@ -22,7 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Photographs of Goals in demo mode: the list, one goal open and one met, a goal on set times, one waiting for mail and a paused one, the When editor and the form that starts a goal. */
+/** Photographs of Goals in demo mode: the list with the ideas section and its past ideas, one goal open and one met, a goal on set times, one waiting for mail and a paused one, the When editor and the form that starts a goal. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = PHONE_QUALIFIERS)
@@ -40,6 +40,21 @@ class GoalsScreenshotTest {
     @Test fun `list dark`() { draw(Look.Dark) { GoalsSection() }; composeRule.photograph("goals-list-dark") }
 
     @Test fun `list at the largest text`() { draw(Look.Light, 2f) { GoalsSection() }; composeRule.photograph("goals-list-largest-text-light") }
+
+    @Test fun `list with the ideas dark`() {
+        draw(Look.Dark) { GoalsSection() }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Past ideas (4)"))
+        composeRule.waitForIdle()
+        composeRule.photograph("goals-list-ideas-dark")
+    }
+
+    @Test fun `list with the past ideas open light`() {
+        draw(Look.Light) { GoalsSection() }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Past ideas (4)"))
+        composeRule.onNodeWithText("Past ideas (4)").performClick()
+        composeRule.waitForIdle()
+        composeRule.photograph("goals-list-past-ideas-light")
+    }
 
     @Test fun `open goal light`() { draw(Look.Light) { GoalDetailScreen("goal-working") }; composeRule.photograph("goals-detail-light") }
 

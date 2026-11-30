@@ -97,7 +97,7 @@ public enum JournalRecordOpening: Hashable, Sendable {
     /// A path the app follows as it follows the agent's open_page: a day on
     /// the map, a kind of Health data, a Finance part, a page of knowledge.
     case path(String)
-    /// A part of the app by its raw name ("calendar", "ideas"), when the app
+    /// A part of the app by its raw name ("calendar", "goals"), when the app
     /// has no screen for the one record.
     case part(String)
     /// The app has no screen for it.
@@ -114,7 +114,7 @@ public enum JournalRecordOpening: Hashable, Sendable {
         case "recording", "recording_passage": return .path("/recordings/\(recordId)")
         case "calendar_event", "calendar_occurrence", "reminder": return .part("calendar")
         case "finance_transaction", "finance_receipt": return .part("finance")
-        case "idea": return .part("ideas")
+        case "idea": return .part("goals")
         case "goal": return .part("goals")
         case "shopping_trip": return .part("shopping")
         default: break

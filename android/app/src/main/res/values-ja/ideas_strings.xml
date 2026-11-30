@@ -1,16 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ideas_title">アイデア</string>
-    <string name="ideas_for_you">あなた向け</string>
-    <string name="ideas_for_you_empty">まだありません。エージェントは毎晩、あなたのメールと記憶からアイデアを探します。</string>
-    <string name="ideas_for_you_footer">あなたのメール、記憶、カレンダーから見つけたものです。最初の依頼を送るまで何も始まりません。</string>
-    <string name="ideas_history">履歴</string>
+    <string name="ideas_hint">エージェントがあなたに代わって引き受けられること。</string>
+    <string name="ideas_past">過去のアイデア（%1$d）</string>
+    <string name="ideas_past_hide">過去のアイデアを隠す</string>
     <string name="ideas_try_it">試す</string>
     <string name="ideas_dismiss">閉じる</string>
     <string name="ideas_done">完了</string>
     <string name="ideas_restore">戻す</string>
     <string name="ideas_more_actions">その他の操作</string>
-    <string name="ideas_said_dismissed">却下しました。戻したいときは履歴にあります。</string>
+    <string name="ideas_said_dismissed">却下しました。戻したいときは過去のアイデアにあります。</string>
     <string name="ideas_said_done">完了にしました。</string>
     <string name="ideas_said_restored">開いているアイデアに戻しました。</string>
     <string name="ideas_category_assistant">エージェントをもっと活用する</string>

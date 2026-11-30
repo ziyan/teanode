@@ -203,7 +203,7 @@ final class AppModel {
     weak var currentCall: VoiceCall?
 
     /// A conversation opened to send its first message: an idea tried from
-    /// the Ideas page.
+    /// the Ideas section of the Goals screen.
     var openingRequest: OpeningRequest?
 
     /// The agent took the app to the mailbox's mail programs, where the
@@ -1441,7 +1441,7 @@ extension AppModel {
         // The agent's screen also holds the person's chats, which need no
         // agent.
         case .agent: return services.isAssistantEnabled || canChat
-        case .feed, .goals, .ideas, .knowledge, .finance: return services.isAssistantEnabled
+        case .feed, .goals, .knowledge, .finance: return services.isAssistantEnabled
         case .location: return canUseLocation
         case .health: return canUseHealth
         case .journal: return canUseJournal

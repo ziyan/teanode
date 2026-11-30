@@ -291,8 +291,9 @@ their own; a goal left on another conversation from before is ignored.
 
 How the turns are queued, bounded and delivered is in `jobs-and-schedules.md`.
 The operations are `ListAgentGoals`, `GetAgentGoal`, `StartAgentGoal`,
-`TellAgentGoal` and `SetAgentGoalState`; `teanode agent goal` and the Goals tab
-of the agent's page use them. The design is
+`TellAgentGoal` and `SetAgentGoalState`; `teanode agent goal` uses them. The
+Goals screens do not use `TellAgentGoal`: the person talks to a goal in its own
+conversation, and the agent calls it to pass on an answer given in the main chat. The design is
 `docs/planning/background-goals-execplan.md`.
 
 ## Chats

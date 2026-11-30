@@ -27,9 +27,6 @@ object GoalDocuments {
   UpdateAgentGoal(conversationId: ${'$'}conversationId, goalTitle: ${'$'}goalTitle, goalDescription: ${'$'}goalDescription, goalEmoji: ${'$'}goalEmoji, goalTimes: ${'$'}goalTimes, goalMailConditions: ${'$'}goalMailConditions, isGoalNotifiedWhenPosted: ${'$'}isGoalNotifiedWhenPosted) { $GOAL_FIELDS }
 }"""
     const val RUN_GOAL = """mutation (${'$'}conversationId: String!) { RunAgentGoal(conversationId: ${'$'}conversationId) { $GOAL_FIELDS } }"""
-    const val TELL_GOAL = """mutation (${'$'}conversationId: String!, ${'$'}text: String!) {
-  TellAgentGoal(conversationId: ${'$'}conversationId, text: ${'$'}text) { $GOAL_FIELDS }
-}"""
     const val SET_GOAL_STATE = """mutation (${'$'}conversationId: String!, ${'$'}goalState: String!) {
   SetAgentGoalState(conversationId: ${'$'}conversationId, goalState: ${'$'}goalState) { $GOAL_FIELDS }
 }"""
@@ -122,9 +119,6 @@ private class UpdateGoalAnswer(val UpdateAgentGoal: AgentGoal? = null)
 private class RunGoalAnswer(val RunAgentGoal: AgentGoal? = null)
 
 @Serializable
-private class TellGoalAnswer(val TellAgentGoal: AgentGoal? = null)
-
-@Serializable
 private class SetGoalStateAnswer(val SetAgentGoalState: AgentGoal? = null)
 
 suspend fun Connection.goals(): List<AgentGoal> = execute<GoalsAnswer>(GoalDocuments.GOALS).ListAgentGoals.filterNotNull()
@@ -150,10 +144,6 @@ suspend fun Connection.updateGoal(conversationId: String, change: GoalChange): A
 /** Gives a working goal a turn now. */
 suspend fun Connection.runGoal(conversationId: String) {
     execute<RunGoalAnswer>(GoalDocuments.RUN_GOAL, mapOf("conversationId" to JsonPrimitive(conversationId)))
-}
-
-suspend fun Connection.tellGoal(conversationId: String, text: String) {
-    execute<TellGoalAnswer>(GoalDocuments.TELL_GOAL, mapOf("conversationId" to JsonPrimitive(conversationId), "text" to JsonPrimitive(text)))
 }
 
 /** Marks a goal met, dropped or paused, or opens it again as working. */

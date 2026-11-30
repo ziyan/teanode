@@ -49,6 +49,8 @@ class SectionFactsTest {
             listOf(AppSection.Mail, AppSection.Finance, AppSection.Photos),
             TabBarChoice.sections("mail,mail,settings,nonsense,finance,photos,agent"),
         )
+        // A bar saved when Ideas was a part of its own loses it and keeps the rest.
+        assertEquals(listOf(AppSection.Feed, AppSection.Goals), TabBarChoice.sections("feed,ideas,goals"))
         assertEquals("agent,mail", TabBarChoice.text(listOf(AppSection.Agent, AppSection.Mail)))
     }
 

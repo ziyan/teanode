@@ -101,7 +101,7 @@ sealed class JournalRecordOpening {
     /** A path the app follows as it follows the agent's open_page: a day on the map, a kind of Health data, a Finance part, a page of knowledge. */
     data class Path(val path: String) : JournalRecordOpening()
 
-    /** A part of the app by its raw name ("calendar", "ideas"), when the app has no screen for the one record. */
+    /** A part of the app by its raw name ("calendar", "goals"), when the app has no screen for the one record. */
     data class Part(val rawName: String) : JournalRecordOpening()
 
     /** The app has no screen for it. */
@@ -123,7 +123,7 @@ sealed class JournalRecordOpening {
                 "recording", "recording_passage" -> return Path("/recordings/$recordId")
                 "calendar_event", "calendar_occurrence", "reminder" -> return Part("calendar")
                 "finance_transaction", "finance_receipt" -> return Part("finance")
-                "idea" -> return Part("ideas")
+                "idea" -> return Part("goals")
                 "goal" -> return Part("goals")
                 "shopping_trip" -> return Part("shopping")
             }

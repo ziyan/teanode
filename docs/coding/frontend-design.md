@@ -145,8 +145,8 @@ border and no background. An anchor
 with an `href` is not checked, since it goes somewhere; an anchor without one,
 and a router `Link` carrying the class, always fail.
 
-The exception is a row that is itself a button, such as an idea on the
-agent's Ideas tab: its one other action is an icon in the row's corner.
+The exception is a row that is itself a button, such as an idea in the
+Ideas section of the agent's Goals tab: its one other action is an icon in the row's corner.
 
 A page that is one thing, a circle, puts the icons that change that thing
 (rename, delete) in its first panel's head, in

@@ -4,8 +4,11 @@ import TeaNodeKit
 /// GoalsScreen is the dashboard's Goals tab: what the agent works toward
 /// on its own, those waiting for the person first, and starting a new one.
 struct GoalsScreen: View {
+    /// The Ideas section's place in the list, for scrolling to it.
+    static let ideasSectionId = "ideas"
     let connection: Connection
     @State private var goals: [AgentGoal] = []
+    @State private var ideaList: IdeaList?
     @State private var isLoaded = false
     @State private var isStarting = false
     @State private var doneText: String?
@@ -13,18 +16,30 @@ struct GoalsScreen: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                section(String(localized: "Waiting for you"), goals.filter { $0.goalState == "waiting" })
-                section(String(localized: "Working"), goals.filter { $0.goalState == "working" })
-                section(String(localized: "Paused"), goals.filter { $0.isPaused })
-                section(String(localized: "Done"), goals.filter { !$0.isOpen && !$0.isPaused })
+            ScrollViewReader { proxy in
+                List {
+                    section(String(localized: "Waiting for you"), goals.filter { $0.goalState == "waiting" })
+                    section(String(localized: "Working"), goals.filter { $0.goalState == "working" })
+                    IdeasSection(connection: connection, list: ideaList, doneText: $doneText, problemText: $problemText, reload: loadIdeas)
+                        .id(GoalsScreen.ideasSectionId)
+                    section(String(localized: "Paused"), goals.filter { $0.isPaused })
+                    section(String(localized: "Done"), goals.filter { !$0.isOpen && !$0.isPaused })
+                }
+                #if DEBUG
+                    // `-TeaNodeScreen goals-ideas`: the list scrolled to its Ideas section.
+                    .task(id: ideaList?.isShownInGoals) {
+                        guard DemoServer.isRequested, DemoServer.screen == "goals-ideas", ideaList?.isShownInGoals == true else { return }
+                        try? await Task.sleep(for: .milliseconds(500))
+                        proxy.scrollTo(GoalsScreen.ideasSectionId, anchor: .top)
+                    }
+                #endif
             }
             .navigationTitle("Goals")
             .navigationDestination(for: AgentGoal.self) { goal in
                 GoalDetail(connection: connection, conversationId: goal.conversationId, doneText: $doneText, problemText: $problemText)
             }
             .overlay {
-                if isLoaded, goals.isEmpty {
+                if isLoaded, goals.isEmpty, ideaList?.isShownInGoals != true {
                     ContentUnavailableView("No goals yet", systemImage: "target", description: Text("Give your agent something to work toward on its own, and it checks in when it needs you."))
                 } else if !isLoaded {
                     ProgressView()
@@ -41,12 +56,16 @@ struct GoalsScreen: View {
                 }
             }
             .task {
+                await loadIdeas()
                 while !Task.isCancelled {
                     await load()
                     try? await Task.sleep(for: .seconds(10))
                 }
             }
-            .refreshable { await load() }
+            .refreshable {
+                await load()
+                await loadIdeas()
+            }
             .sheet(isPresented: $isStarting) {
                 GoalStarter(connection: connection) { Task { await load() } }
             }
@@ -74,6 +93,12 @@ struct GoalsScreen: View {
         } catch {
             problemText = error.localizedDescription
         }
+    }
+
+    /// The ideas are a side of the page: when they cannot be read, the goals
+    /// are still shown.
+    private func loadIdeas() async {
+        if let loaded = try? await connection.allIdeas(language: DisplayLanguage.languageCode) { ideaList = loaded }
     }
 }
 
@@ -134,8 +159,7 @@ struct GoalRow: View {
 }
 
 /// GoalDetail is one goal: what it is for, what it did, when it runs,
-/// telling it something, and running it now, pausing, finishing or
-/// dropping it.
+/// and running it now, pausing, finishing or dropping it.
 struct GoalDetail: View {
     let connection: Connection
     let conversationId: String
@@ -143,7 +167,6 @@ struct GoalDetail: View {
     @Binding var problemText: String?
     @Environment(AppModel.self) private var app
     @State private var goal: AgentGoal?
-    @State private var told = ""
     @State private var isConfirmingDrop = false
     @State private var isEditingWhen = false
     @State private var isEditingWords = false
@@ -152,9 +175,6 @@ struct GoalDetail: View {
         List {
             if let goal {
                 aboutSection(goal)
-                if goal.isOpen {
-                    tellSection
-                }
                 whenSection(goal)
                 activitySection(goal)
                 actionsSection(goal)
@@ -207,16 +227,6 @@ struct GoalDetail: View {
                 app.openedConversationId = goal.conversationId
             }
             .actionColor()
-        }
-    }
-
-    private var tellSection: some View {
-        Section {
-            TextField("Tell it something", text: $told, axis: .vertical)
-            Button("Send") { Task { await tell() } }
-                .disabled(told.trimmed.isEmpty)
-        } footer: {
-            Text("It reads this at its next turn.")
         }
     }
 
@@ -294,18 +304,6 @@ struct GoalDetail: View {
     private func load() async {
         do {
             goal = try await connection.goal(conversationId)
-        } catch {
-            problemText = error.localizedDescription
-        }
-    }
-
-    private func tell() async {
-        let text = told.trimmed
-        do {
-            try await connection.tellGoal(conversationId, text: text)
-            told = ""
-            doneText = String(localized: "Told")
-            await load()
         } catch {
             problemText = error.localizedDescription
         }

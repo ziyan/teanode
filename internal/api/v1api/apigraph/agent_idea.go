@@ -12,7 +12,7 @@ import (
 )
 
 // The agent's ideas: offers of work it can do for the caller, and what
-// became of each. The dashboard's Ideas tab, the command line's agent idea
+// became of each. The dashboard's Ideas section, the command line's agent idea
 // and the agent's own idea tool all call these, so the three cannot drift.
 
 // AgentIdeaQuery reads the caller's ideas.

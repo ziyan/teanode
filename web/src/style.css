@@ -13874,16 +13874,15 @@ button.idea-history-title {
   min-width: 0;
 }
 
-/* Starting a goal, and answering one: a title, then what it is for. */
-.goal-start,
-.goal-tell {
+/* Starting a goal: a title, then what it is for. */
+.goal-start {
   display: grid;
   gap: var(--space-2);
   max-width: 720px;
 }
 
-/* One goal: where it stands, its status in its own words, what it is for,
-   the box to answer it and what to do with it. */
+/* One goal: where it stands, its status in its own words, what it is for
+   and what to do with it. */
 .goal-page {
   display: grid;
   gap: var(--space-3);

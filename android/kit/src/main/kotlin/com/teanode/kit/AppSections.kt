@@ -10,7 +10,6 @@ enum class AppSection(val routeName: String) {
     Agent("agent"),
     Journal("journal"),
     Goals("goals"),
-    Ideas("ideas"),
     Mail("mail"),
     Calendar("calendar"),
     Contacts("contacts"),
@@ -40,7 +39,7 @@ enum class AppSectionGroup(val sections: List<AppSection>) {
         ),
     ),
     Work(listOf(AppSection.Coding, AppSection.Knowledge, AppSection.Recordings)),
-    Plans(listOf(AppSection.Goals, AppSection.Ideas)),
+    Plans(listOf(AppSection.Goals)),
     Money(listOf(AppSection.Finance)),
 }
 
@@ -94,7 +93,7 @@ data class SectionFacts(
             AppSection.Recordings -> hasRecordingOwner
             // The agent's screen also holds the person's chats, which need no agent.
             AppSection.Agent -> offered.isAssistantEnabled || holds("circle:use")
-            AppSection.Feed, AppSection.Goals, AppSection.Ideas, AppSection.Knowledge, AppSection.Finance -> offered.isAssistantEnabled
+            AppSection.Feed, AppSection.Goals, AppSection.Knowledge, AppSection.Finance -> offered.isAssistantEnabled
             AppSection.Location -> holds("location:use")
             AppSection.Health -> holds("health:use")
             AppSection.Journal -> holds("journal:use")

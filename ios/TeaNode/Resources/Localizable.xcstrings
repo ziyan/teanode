@@ -1,6 +1,70 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "What your agent could take on for you.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントがあなたに代わって引き受けられること。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的助手可以替你接手的事。"
+          }
+        }
+      }
+    },
+    "Past ideas (%lld)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去のアイデア（%lld）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "过往想法（%lld）"
+          }
+        }
+      }
+    },
+    "Past ideas": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去のアイデア"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "过往想法"
+          }
+        }
+      }
+    },
+    "Dismissed. It is under Past ideas if you want it back.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "却下しました。戻したいときは過去のアイデアにあります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已忽略。想找回时在过往想法中。"
+          }
+        }
+      }
+    },
     "Emoji": {
       "localizations": {
         "ja": {
@@ -16237,22 +16301,6 @@
         }
       }
     },
-    "Dismissed. It is under History if you want it back.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "却下しました。戻したいときは履歴にあります。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已忽略。想找回时在历史中。"
-          }
-        }
-      }
-    },
     "Display": {
       "localizations": {
         "ja": {
@@ -19815,22 +19863,6 @@
         }
       }
     },
-    "For you": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "あなた向け"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "为你"
-          }
-        }
-      }
-    },
     "Forget": {
       "localizations": {
         "ja": {
@@ -20115,22 +20147,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "仅按字词匹配，而非按含义。"
-          }
-        }
-      }
-    },
-    "Found in your own mail, memory and calendar. Nothing starts until you send the request it opens with.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "あなたのメール、記憶、カレンダーから見つけたものです。最初の依頼を送るまで何も始まりません。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从你的邮件、记忆和日历中发现。在你发出它打开的请求之前，什么都不会开始。"
           }
         }
       }
@@ -22845,22 +22861,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此服务器已关闭此功能。管理你的 TeaNode 服务器的人可以将其开启。"
-          }
-        }
-      }
-    },
-    "It reads this at its next turn.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "次のターンで読みます。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "它会在下一次运行时读到。"
           }
         }
       }
@@ -29527,22 +29527,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "还没有。在邮箱里允许助手替你回复后，会显示在这里。"
-          }
-        }
-      }
-    },
-    "Nothing yet. Your agent looks for ideas in your own mail and memory each night.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "まだありません。エージェントは毎晩、あなたのメールと記憶からアイデアを探します。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有。你的助手每晚会从你的邮件和记忆中寻找想法。"
           }
         }
       }
@@ -41484,22 +41468,6 @@
         }
       }
     },
-    "Tell it something": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "伝えたいこと"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "告诉它一些事"
-          }
-        }
-      }
-    },
     "Tell me about what arrives here that I should know now": {
       "localizations": {
         "ja": {
@@ -45184,22 +45152,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已用 token"
-          }
-        }
-      }
-    },
-    "Told": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "伝えました"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已告知"
           }
         }
       }

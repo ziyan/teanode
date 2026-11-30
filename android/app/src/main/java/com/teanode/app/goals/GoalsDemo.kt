@@ -79,6 +79,5 @@ val goalsDemoAnswerers: List<DemoAnswerer> = listOf(
     graphQLField("StartAgentGoal", goalEntries.getValue("goal-working")),
     graphQLField("UpdateAgentGoal", goalEntries.getValue("goal-working")),
     graphQLField("RunAgentGoal", goalEntries.getValue("goal-working")),
-    graphQLField("TellAgentGoal", goalEntries.getValue("goal-working")),
     graphQLField("SetAgentGoalState", goalEntries.getValue("goal-working")),
 )

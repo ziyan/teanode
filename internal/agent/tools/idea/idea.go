@@ -1,7 +1,7 @@
 // Package idea is the agent's list of ideas for the person, as the agent
 // manages it in conversation: what is on offer, one it found for them, one
 // they took up, finished or do not want. Every action calls the operation
-// the dashboard's Ideas tab and the command line's agent idea call, so the
+// the dashboard's Ideas section and the command line's agent idea call, so the
 // three agree.
 package idea
 
@@ -143,7 +143,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		answer.Note = "kept the idea; it is on their Ideas tab"
+		answer.Note = "kept the idea; it is in the Ideas section of their Goals tab"
 		return answer, nil
 	case "start":
 		if ideaId == "" {

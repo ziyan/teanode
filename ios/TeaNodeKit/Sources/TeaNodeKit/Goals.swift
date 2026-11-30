@@ -264,11 +264,6 @@ extension Documents {
           RunAgentGoal(conversationId: $conversationId) { conversationId }
         }
         """
-    public static let tellGoal = """
-        mutation ($conversationId: String!, $text: String!) {
-          TellAgentGoal(conversationId: $conversationId, text: $text) { conversationId }
-        }
-        """
     public static let setGoalState = """
         mutation ($conversationId: String!, $goalState: String!) {
           SetAgentGoalState(conversationId: $conversationId, goalState: $goalState) { conversationId }
@@ -319,14 +314,6 @@ extension Connection {
             let RunAgentGoal: Ran?
         }
         _ = try await execute(Documents.runGoal, variables: ["conversationId": .string(conversationId)], as: Answer.self)
-    }
-
-    public func tellGoal(_ conversationId: String, text: String) async throws {
-        struct Answer: Decodable, Sendable {
-            struct Told: Decodable, Sendable { let conversationId: String }
-            let TellAgentGoal: Told?
-        }
-        _ = try await execute(Documents.tellGoal, variables: ["conversationId": .string(conversationId), "text": .string(text)], as: Answer.self)
     }
 
     /// Marks a goal met, dropped or paused, or opens it again as working.

@@ -11,7 +11,7 @@ import (
 )
 
 // Ideas: offers of work the agent can do for you, and what became of each.
-// The same operations as the dashboard's Ideas tab and the agent's own idea
+// The same operations as the dashboard's Ideas section and the agent's own idea
 // tool.
 
 func newAgentIdeaCommand() *cli.Command {

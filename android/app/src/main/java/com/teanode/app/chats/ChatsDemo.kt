@@ -11,6 +11,7 @@ import com.teanode.app.demo.DemoRequest
 import com.teanode.app.demo.DemoResponse
 import com.teanode.app.demo.graphQLField
 import com.teanode.app.demo.text
+import com.teanode.app.demo.unlessAsking
 import com.teanode.kit.TeaNodeJson
 import com.teanode.kit.chats.AgentAttachment
 import com.teanode.kit.chats.AgentBackgroundCommand
@@ -364,7 +365,7 @@ val chatsDemoAnswerers: List<DemoAnswerer> = listOf(
     DemoAnswerer { request -> linkPreviewAnswer(request) },
     graphQLField("ReadAgentWaiting", TeaNodeJson.encodeToString(AgentWaiting.serializer(), AgentWaiting(2, listOf(AgentWaitingInteraction("w1", "demo-cards", "approval", "Send the booking confirmation?", hoursAgo(0.1)), AgentWaitingInteraction("w2", "demo-goal", "question", "Which month?", hoursAgo(8.0)))))),
     graphQLField("ReadAgentVoice", """{"isVoiceAvailable":true,"sampleRate":24000,"isVoiceMessageAvailable":true}"""),
-    graphQLField("ListAgentIdeas", """{"ideas":${TeaNodeJson.encodeToString(ListSerializer(AgentIdea.serializer()), listOf(AgentIdea("i1", "🧳", "Plan a weekend away", "Find a place, check the weather and list what to pack.", "Plan a weekend away"), AgentIdea("i2", "📬", "Catch up on mail", "Summarize what arrived since yesterday morning.", "Catch me up on my mail"), AgentIdea("i3", "🛒", "Make this week's shopping list", null, "Make this week's shopping list")))}}"""),
+    graphQLField("ListAgentIdeas", """{"ideas":${TeaNodeJson.encodeToString(ListSerializer(AgentIdea.serializer()), listOf(AgentIdea("i1", "🧳", "Plan a weekend away", "Find a place, check the weather and list what to pack.", "Plan a weekend away"), AgentIdea("i2", "📬", "Catch up on mail", "Summarize what arrived since yesterday morning.", "Catch me up on my mail"), AgentIdea("i3", "🛒", "Make this week's shopping list", null, "Make this week's shopping list")))}}""").unlessAsking("ideaKind"),
     graphQLField("MarkAgentIdeasShown", "true"),
     graphQLField("StartAgentIdea", """{"conversation":{"id":"demo-empty"},"openingRequest":"Plan a weekend away"}"""),
     graphQLField("ListAgentBackgroundCommands", TeaNodeJson.encodeToString(ListSerializer(AgentBackgroundCommand.serializer()), demoCommands)),

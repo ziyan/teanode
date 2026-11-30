@@ -1,55 +1,47 @@
 import SwiftUI
 import TeaNodeKit
 
-/// IdeasScreen is the dashboard's Ideas tab: ideas found for the person in
-/// their own mail and memory, the catalog's ideas by category, and what
-/// became of the rest. Trying one starts a conversation of its own and sends
-/// the request it opens with; nothing starts before that.
-struct IdeasScreen: View {
+extension IdeaList {
+    /// Whether the Ideas section of the Goals screen has anything to show:
+    /// an idea on offer, or one that was dismissed, finished or went stale.
+    var isShownInGoals: Bool { !ideas.isEmpty }
+}
+
+/// IdeasSection is the Ideas section of the Goals screen: ideas found for the
+/// person in their own mail and memory first, then the catalog's by category,
+/// and a row at the end for what became of the rest. Trying one starts a
+/// conversation of its own and sends the request it opens with; nothing starts
+/// before that. It draws nothing when there is no idea at all.
+struct IdeasSection: View {
     let connection: Connection
+    let list: IdeaList?
+    @Binding var doneText: String?
+    @Binding var problemText: String?
+    /// Reloads the ideas after one was dismissed.
+    let reload: () async -> Void
     @Environment(AppModel.self) private var app
-    @State private var list: IdeaList?
     @State private var isBusy = false
-    @State private var doneText: String?
-    @State private var problemText: String?
 
     private var language: String { DisplayLanguage.languageCode }
 
     var body: some View {
-        NavigationStack {
-            List {
-                if let list {
-                    Section {
-                        if list.forYou.isEmpty {
-                            Text("Nothing yet. Your agent looks for ideas in your own mail and memory each night.")
-                                .foregroundStyle(.secondary)
-                        }
-                        ForEach(list.forYou) { idea in row(idea) }
-                    } header: {
-                        Text("For you")
-                    } footer: {
-                        Text("Found in your own mail, memory and calendar. Nothing starts until you send the request it opens with.")
-                    }
-                    ForEach(list.byCategory, id: \.category) { section in
-                        Section(IdeaWords.category(section.category)) {
-                            ForEach(section.ideas) { idea in row(idea) }
-                        }
-                    }
-                    if !list.history.isEmpty {
-                        Section("History") {
-                            ForEach(list.history) { idea in historyRow(idea) }
-                        }
+        if let list, list.isShownInGoals {
+            Section {
+                ForEach(list.forYou + list.byCategory.flatMap { $0.ideas }) { idea in row(idea) }
+                if !list.history.isEmpty {
+                    NavigationLink {
+                        IdeaHistoryScreen(connection: connection, onChange: reload)
+                    } label: {
+                        Text("Past ideas (\(list.history.count))")
                     }
                 }
+            } header: {
+                Text("Ideas")
+            } footer: {
+                Text("What your agent could take on for you.")
             }
-            .navigationTitle("Ideas")
-            .toolbar { MoreBackButton() }
-            .overlay { if list == nil { ProgressView() } }
-            .refreshable { await load() }
-            .task { await load() }
             .disabled(isBusy)
         }
-        .toast(done: $doneText, problem: $problemText)
     }
 
     private func row(_ idea: IdeaEntry) -> some View {
@@ -76,10 +68,65 @@ struct IdeasScreen: View {
         }
         .swipeActions {
             Button("Dismiss", systemImage: "xmark") {
-                Task { await setStatus(idea, "dismissed", saying: String(localized: "Dismissed. It is under History if you want it back.")) }
+                Task { await dismiss(idea) }
             }
             .tint(.gray)
         }
+    }
+
+    private func dismiss(_ idea: IdeaEntry) async {
+        do {
+            try await connection.setIdeaStatus(idea.id, to: "dismissed")
+            doneText = String(localized: "Dismissed. It is under Past ideas if you want it back.")
+            await reload()
+        } catch {
+            problemText = error.localizedDescription
+        }
+    }
+
+    /// Starts the idea in a conversation of its own and opens it, which
+    /// sends the request the idea opens with.
+    private func start(_ idea: IdeaEntry) async {
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let started = try await connection.startIdea(idea.id, in: nil, language: language)
+            guard let conversationId = started.conversationId else { return }
+            app.openingRequest = OpeningRequest(conversationId: conversationId, text: started.openingRequest)
+            app.openedConversationId = conversationId
+        } catch {
+            problemText = error.localizedDescription
+        }
+    }
+}
+
+/// IdeaHistoryScreen is every idea that is no longer only on offer: started,
+/// finished, dismissed or out of date, the latest first, reached from the
+/// last row of the Ideas section. Any of them can be restored to the open
+/// ideas.
+struct IdeaHistoryScreen: View {
+    let connection: Connection
+    /// Tells the Goals screen that an idea came back or was finished.
+    let onChange: () async -> Void
+    @Environment(AppModel.self) private var app
+    @State private var list: IdeaList?
+    @State private var doneText: String?
+    @State private var problemText: String?
+
+    private var language: String { DisplayLanguage.languageCode }
+
+    var body: some View {
+        List {
+            if let list {
+                ForEach(list.history) { idea in historyRow(idea) }
+            }
+        }
+        .navigationTitle("Past ideas")
+        .navigationBarTitleDisplayMode(.inline)
+        .overlay { if list == nil { ProgressView() } }
+        .refreshable { await load() }
+        .task { await load() }
+        .toast(done: $doneText, problem: $problemText)
     }
 
     /// What became of an idea; a tap opens the conversation that carried it
@@ -137,26 +184,12 @@ struct IdeasScreen: View {
         }
     }
 
-    /// Starts the idea in a conversation of its own and opens it, which
-    /// sends the request the idea opens with.
-    private func start(_ idea: IdeaEntry) async {
-        isBusy = true
-        defer { isBusy = false }
-        do {
-            let started = try await connection.startIdea(idea.id, in: nil, language: language)
-            guard let conversationId = started.conversationId else { return }
-            app.openingRequest = OpeningRequest(conversationId: conversationId, text: started.openingRequest)
-            app.openedConversationId = conversationId
-        } catch {
-            problemText = error.localizedDescription
-        }
-    }
-
     private func setStatus(_ idea: IdeaEntry, _ status: String, saying said: String) async {
         do {
             try await connection.setIdeaStatus(idea.id, to: status)
             doneText = said
             await load()
+            await onChange()
         } catch {
             problemText = error.localizedDescription
         }

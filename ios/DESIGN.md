@@ -215,7 +215,7 @@ its pull request is opened.
   shows the small one only after scrolling, so a page with nothing to scroll
   would have no way to its other pages (`make check-title-menus`).
 - More is a grouped list: Every day (Calendar, Contacts, Location, Health, Passwords, Shopping), Work (Coding,
-  Knowledge, Recordings), Plans (Goals, Ideas), Money (Finance), then Settings. A part
+  Knowledge, Recordings), Plans (Goals, which also holds the ideas), Money (Finance), then Settings. A part
   the server does not offer is left out. A part opened from it shows a button at
   the top left that goes back to the list (`MoreBackButton`).
 - A screen with a bar of its own at the bottom, such as a conversation with its
