@@ -81,6 +81,7 @@
     <string name="feed_resolve_done">カードを解決済みにしました</string>
     <string name="feed_unresolve_done">カードの解決済みを取り消しました</string>
     <string name="feed_show_card">カードを表示</string>
+    <string name="feed_fold_card">カードを閉じる</string>
     <string name="feed_media_camera_still">カメラの静止画</string>
     <string name="feed_still_opens_recording">録画を開きます</string>
     <string name="feed_watch_live">ライブを見る</string>

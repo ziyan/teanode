@@ -1,6 +1,7 @@
 package com.teanode.app.feed
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.teanode.app.demo.DemoHost
@@ -60,7 +61,7 @@ class FeedCardsScreenshotTest {
 
     @Test fun `folded answered card opens`() {
         drawCard(FeedDemoIDs.ANSWERED_FOLDED, Look.Light)
-        composeRule.onNodeWithText("Show the card").performClick()
+        composeRule.onNodeWithContentDescription("Show the card").performClick()
         composeRule.waitForIdle()
         composeRule.photograph("feed-cards-answered-opened-light")
     }
