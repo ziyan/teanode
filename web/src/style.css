@@ -159,7 +159,7 @@ td a:hover {
    square and moved what was in it. The row has one thing in it that is meant
    to give way, and this is not it. */
 .icon-button {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
@@ -701,7 +701,6 @@ a.icon-button {
   flex: 0 0 auto;
 }
 
-
 /* --- overview bands -------------------------------------------------------
    A band is a small heading and a row of tiles under it, after the reference:
    the heading names what the row is about so the tiles do not have to repeat
@@ -852,40 +851,6 @@ a.tile:hover strong {
 }
 
 /* --- the agent's conversations, a tile each ------------------------------ */
-/* One row above the tiles: which kind, the search box taking the rest of
-   it, and starting a new conversation at its end. */
-.conversation-toolbar {
-  display: flex;
-  /* The tabs, the search box and the button the same height: the row's. */
-  align-items: stretch;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-
-/* As tall as the box beside it, as the mailbox's list toolbar does. */
-.conversation-toolbar .segmented {
-  flex: 0 0 auto;
-  align-self: stretch;
-}
-
-.conversation-toolbar .segmented button {
-  height: 100%;
-}
-
-.conversation-toolbar input[type='search'] {
-  flex: 1 1 0;
-  min-width: 0;
-  max-width: 420px;
-  /* The size of the search box on every other page's list. */
-  padding-block: 5px;
-  font-size: var(--text-label);
-}
-
-/* At the row's end even when there is no search box to push it there. */
-.conversation-toolbar .conversation-new {
-  flex: 0 0 auto;
-  margin-left: auto;
-}
 
 /* auto-fill rather than the band's auto-fit: one conversation is one tile's
    width, not a banner across the page. min() so a phone's single column is
@@ -1504,14 +1469,6 @@ tr:has(.icon-button) > td {
   overflow: hidden;
 }
 
-/* Quieter than a trash icon, and smaller: it sits inside a line of text
-   rather than at the end of a row. */
-.icon-button.copy-button {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 auto;
-}
-
 /* --- the shared table -----------------------------------------------------
    An outlined surface holding the table, so the header, the rows and the
    empty state share one edge. Following the reference: small uppercase
@@ -1631,24 +1588,6 @@ tr:has(.icon-button) > td {
   padding: 3px 6px;
   min-height: 28px;
   font-size: var(--text-label);
-}
-
-.table-pagination .icon-button {
-  width: 28px;
-  height: 28px;
-  /* Kept square. As flex items in a crowded row they were squeezed to
-     seventeen pixels wide on a phone, which is a target nobody can press. */
-  flex: 0 0 auto;
-}
-
-.table-pagination .icon-button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.table-pagination .icon-button:disabled:hover {
-  background: none;
-  color: var(--muted);
 }
 
 /* The same chevron, pointing the other way. */
@@ -2675,14 +2614,6 @@ label span {
   background: none;
 }
 
-.column-filter {
-  width: 100%;
-  min-width: 0;
-  padding: 4px 8px;
-  font-size: var(--text-label);
-  min-height: 28px;
-}
-
 /* The trigger for a multiselect: reads as the current answer, not as a
    control shouting for attention. */
 .column-filter-button {
@@ -2726,14 +2657,6 @@ label span {
 .column-filter-button svg {
   flex: 0 0 auto;
   transform: rotate(90deg);
-}
-
-.menu-search {
-  width: 100%;
-  margin-bottom: 4px;
-  padding: 6px 8px;
-  font-size: var(--text-label);
-  min-height: 30px;
 }
 
 /* A row of the menu like its options, in the menu's own text color: accent
@@ -3062,7 +2985,8 @@ pre.message-text {
      prevent it without disabling zoom altogether, which would be worse. */
   input,
   select,
-  textarea {
+  textarea,
+  .search-field input {
     font-size: 16px;
   }
 
@@ -3787,19 +3711,6 @@ button.link.danger {
   color: var(--bad);
 }
 
-/* The same action as an icon. A word at the end of every row competes with
-   the row's own words for the reader's attention, and "Remove" is not what
-   the row is about; a small red icon says the same thing without being read.
-   It keeps its name for anybody not looking at it, in aria-label and title. */
-.icon-button.danger {
-  color: var(--bad);
-}
-
-.icon-button.danger:hover {
-  background: var(--bad-surface, var(--border));
-  color: var(--bad);
-}
-
 /* A checkbox and its label on one line, which is how a checkbox reads. The
    form styles put labels in a column, which is right for a field and wrong
    for this. */
@@ -3980,11 +3891,9 @@ label.checkbox input {
 
 /* A page's own search box takes the row's free width, with the table's
    buttons after it, at their height. */
-.table-tools input[type='search'] {
+.table-tools .search-field {
   flex: 1 1 160px;
-  min-width: 0;
-  padding-block: 5px;
-  font-size: var(--text-label);
+  width: auto;
 }
 
 /* The box that chooses a row takes the width of the box and no more. */
@@ -4019,8 +3928,6 @@ label.checkbox input {
    found without being in the way of the field. */
 .secret-clear {
   margin-left: auto;
-  padding: 0;
-  font-size: var(--text-label);
 }
 
 /* The generic label rule makes a label's span a block with a gap under it,
@@ -5088,11 +4995,11 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
      7 of padding, a pixel of border each side. */
   --toolbar-control: 35.5px;
 }
-.list-toolbar input[type='search'] {
+.list-toolbar .search-field {
   flex: 1 1 140px;
+  width: auto;
   min-width: 0;
   min-height: var(--toolbar-control);
-  font-size: 13px;
   /* Growing into the whole row is a change of basis, and a basis animates.
      Without this the box arrives at full width in one frame, which reads as
      the toolbar having been replaced rather than having opened. */
@@ -5109,8 +5016,8 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
    :placeholder-shown is the filled half of this: it holds only while the
    box is empty, so a box with something typed in it stays open after the
    focus has gone elsewhere. */
-.list-toolbar input[type='search']:focus,
-.list-toolbar input[type='search']:not(:placeholder-shown) {
+.list-toolbar .search-field:focus-within,
+.list-toolbar .search-field:has(input:not(:placeholder-shown)) {
   flex-basis: 100%;
 }
 
@@ -5122,8 +5029,8 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
    come back the moment the box is empty and let go. What is being done
    while the box has focus is searching by name, and these three are the
    ways in that are not that. */
-.list-toolbar input[type='search']:focus + .segmented,
-.list-toolbar input[type='search']:not(:placeholder-shown) + .segmented {
+.list-toolbar .search-field:focus-within + .segmented,
+.list-toolbar .search-field:has(input:not(:placeholder-shown)) + .segmented {
   display: none;
 }
 
@@ -5445,9 +5352,7 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
 }
 
 .select-search {
-  width: 100%;
   margin: 0 0 4px;
-  font-size: 14px;
 }
 
 .select-empty {
@@ -7308,11 +7213,6 @@ label .select-value.placeholder {
   opacity: 1;
 }
 
-.agent-drawer-list-actions .icon-button {
-  width: 28px;
-  height: 28px;
-}
-
 .agent-drawer-rename {
   flex: 1;
   min-width: 0;
@@ -7837,7 +7737,7 @@ label .select-value.placeholder {
 
 /* Copied: the mark, and the button, turn to a green tick for a moment. */
 .agent-swipe-action.copied,
-.agent-line-actions .icon-action.copied {
+.agent-line-actions .icon-button.is-compact.copied {
   color: var(--good);
 }
 
@@ -7864,7 +7764,7 @@ label .select-value.placeholder {
   pointer-events: none;
 }
 
-.agent-line-actions .icon-action {
+.agent-line-actions .icon-button.is-compact {
   padding: 2px;
 }
 
@@ -7904,7 +7804,7 @@ label .select-value.placeholder {
   }
 }
 
-.agent-line-actions .icon-action:hover {
+.agent-line-actions .icon-button.is-compact:hover {
   color: var(--text);
 }
 
@@ -8255,17 +8155,17 @@ a.agent-reference-chip:hover {
   white-space: nowrap;
 }
 .agent-reference-chip > svg,
-.agent-reference-chip .icon-action {
+.agent-reference-chip .icon-button.is-compact {
   flex: none;
 }
 
 /* The cross that takes a chip off: an icon action, at the chip's size
    rather than a row's. */
-.agent-attachment-chip .icon-action,
-.agent-reference-chip .icon-action,
-.attachments-kept li .icon-action,
-.attachments ul li .icon-action,
-.uploads li .icon-action {
+.agent-attachment-chip .icon-button.is-compact,
+.agent-reference-chip .icon-button.is-compact,
+.attachments-kept li .icon-button.is-compact,
+.attachments ul li .icon-button.is-compact,
+.uploads li .icon-button.is-compact {
   width: 20px;
   height: 20px;
   padding: 0;
@@ -8883,40 +8783,6 @@ a.agent-reference-chip:hover {
   }
 }
 
-/* A row's actions as icons with their names in the tooltip: four of them fit
-   beside a folder's name on a phone, where four words did not. */
-.icon-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-/* A pinned folder's button is drawn at full strength rather than as an
-   affordance waiting to be noticed, and it carries the pin with a line
-   through it: the button undoes the pin, and should not be the same picture
-   as the one that puts it there. */
-.icon-action:hover:not(:disabled),
-.icon-action.pinned {
-  color: var(--text);
-}
-.icon-action:hover:not(:disabled) {
-  background: rgba(127, 127, 127, 0.16);
-}
-.icon-action.danger {
-  color: var(--bad);
-}
-.icon-action:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 .folders-table td {
   vertical-align: middle;
 }
@@ -9784,8 +9650,8 @@ td.truncate:has(.contact-postal) {
 
 .agent-drawer-search {
   flex: 1 1 0;
+  width: auto;
   min-width: 0;
-  font-size: 13px;
 }
 
 .agent-drawer-list-summary {
@@ -9800,10 +9666,6 @@ td.truncate:has(.contact-postal) {
 .agent-drawer-list-waiting {
   color: var(--warn);
   font-weight: 600;
-}
-
-.agent-drawer-list-actions .icon-button.danger:hover {
-  color: var(--bad);
 }
 
 /* What the agent made: a frame of its own under the line that made it. */
@@ -9954,12 +9816,12 @@ td.truncate:has(.contact-postal) {
 /* A quiet red for a button that takes something back — revoke, cancel a
    held reply — outlined like the default, so that the one filled red
    button on a page stays the confirming one. */
-button.danger:not(.primary):not(.icon-action):not(.icon-button):not(.link) {
+button.danger:not(.primary):not(.icon-button):not(.link) {
   color: var(--bad);
   border-color: color-mix(in srgb, var(--bad) 40%, var(--border));
 }
 
-button.danger:not(.primary):not(.icon-action):not(.icon-button):not(.link):hover:not(:disabled) {
+button.danger:not(.primary):not(.icon-button):not(.link):hover:not(:disabled) {
   background: var(--bad-surface, var(--sidebar-hover));
 }
 
@@ -10437,20 +10299,6 @@ button.with-icon {
   }
 }
 
-/* The calendar.
-   Every colour here comes from a token, so the month grid reads in both
-   themes without a second palette. The grid is the only place that draws its
-   own lines: a table would carry a header and a sort, and a month is neither
-   a list nor sorted. */
-.calendar-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin: 0.75rem 0;
-}
-
 .calendar-move {
   display: flex;
   align-items: center;
@@ -10685,12 +10533,6 @@ button.with-icon {
 
 .calendar-chip-level {
   font-size: 0.75rem;
-}
-
-.calendar-bar-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 .calendar-tone-0 {
@@ -11104,21 +10946,6 @@ button.with-icon {
   min-height: 0;
 }
 
-/* A line of text where a list would be: an empty agenda, or the wait before
-   one arrives. Centred in the space the list would have filled, because the
-   agenda fills the page and a sentence pinned to the top-left corner of a
-   tall empty box reads as something that failed to load. */
-.calendar-notice {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  min-height: 120px;
-  margin: 0;
-  padding: var(--space-6) var(--space-5);
-  text-align: center;
-}
-
 .calendar-agenda-row {
   display: flex;
   align-items: center;
@@ -11258,12 +11085,6 @@ button.with-icon {
 
   .calendar-agenda-when {
     width: 7rem;
-  }
-
-  /* A row of five tabs and a button does not fit; the tab strip already
-     scrolls sideways, so the action goes under it rather than squeezing it. */
-  .calendar-bar {
-    gap: 0.5rem;
   }
 }
 
@@ -11425,9 +11246,7 @@ button.with-icon {
   select,
   textarea,
   .select,
-  .select-search,
   .agent-drawer-input textarea,
-  .list-toolbar input[type='search'],
   .mailbox-actions select,
   .mailbox-pane-actions select,
   .mailbox-narrowing select,
@@ -11728,8 +11547,8 @@ main.content:has(> .knowledge-frame) {
 
 /* The two controls keep their place beside a name that has wrapped, rather
    than stretching down the side of it. */
-.knowledge-trail.list-toolbar > .icon-action,
-.knowledge-trail.list-toolbar > .tooltip-anchor > .icon-action,
+.knowledge-trail.list-toolbar > .icon-button.is-compact,
+.knowledge-trail.list-toolbar > .tooltip-anchor > .icon-button.is-compact,
 .knowledge-trail-levels {
   flex: none;
   align-self: flex-start;
@@ -11737,7 +11556,7 @@ main.content:has(> .knowledge-frame) {
 
 /* The back button is where the chevron on the row that led here was, so
    the two read as the same door from both sides. */
-.knowledge-trail .icon-action {
+.knowledge-trail .icon-button.is-compact {
   margin-left: calc(var(--space-2) * -1);
 }
 
@@ -12416,15 +12235,6 @@ main.content:has(> .knowledge-frame) {
   line-height: 1.4;
 }
 
-/* The address book page's picker for which book is shown: the person's own,
-   or a circle's. */
-.book-toolbar {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-
 /* The suggestions at the top of Contacts: one line for each contact, the
    person's picture, what is suggested and the two answers. On a phone the
    answers drop under the words. */
@@ -12794,11 +12604,6 @@ label.checkbox.is-plain input {
 .contact-picker-text > .contact-picker-detail {
   color: var(--muted);
   font-size: var(--text-label);
-}
-
-.contact-picker-empty {
-  margin: 0;
-  padding: var(--space-3);
 }
 
 /* The dialog that holds the list is never taller than the window: the list
@@ -13224,11 +13029,6 @@ label.checkbox.is-plain input {
   width: min(280px, calc(100% - var(--space-6)));
 }
 
-.graph-explore-lookup input {
-  width: 100%;
-  background: var(--surface);
-}
-
 .graph-explore-found {
   list-style: none;
   margin: var(--space-1) 0 0;
@@ -13297,15 +13097,9 @@ label.checkbox.is-plain input {
 }
 
 .graph-explore-zoom .icon-button {
+  /* Over the graph, so on a ground of its own to be seen against it. */
   background: var(--surface);
   border: 1px solid var(--border);
-  font: inherit;
-  font-size: 17px;
-  line-height: 1;
-  /* The same height as the Fit and Fullscreen pair beside them. */
-  width: 36px;
-  height: 36px;
-  padding: 0;
 }
 
 /* The agent's button floats over the bottom right of every page and covered
@@ -13494,7 +13288,8 @@ label.checkbox.is-plain input {
 .settings-section-head {
   flex-wrap: wrap;
 }
-.settings-section-head > input[type='search'] {
+.settings-section-head > .search-field {
+  width: auto;
   flex: 0 1 16rem;
   min-width: 10rem;
 }
@@ -14244,11 +14039,6 @@ button.idea-history-title {
   justify-self: start;
 }
 
-.reminders-lists button {
-  padding: 5px 14px;
-  font-size: 13px;
-}
-
 .reminders-lists .count {
   margin-left: var(--space-1);
   color: var(--muted);
@@ -14557,15 +14347,6 @@ button.idea-history-title {
   margin-bottom: 0;
 }
 
-/* The choice of whose finance the Finance page shows, above its tabs or
-   above somebody's shared accounts: like the Health page's. */
-.finance-toolbar {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-
 /* An amount column in the shared table reads down by its decimal places,
    as the plain numbers tables do. */
 .table-surface .numeric {
@@ -14710,7 +14491,7 @@ button.idea-history-title {
   gap: 0 var(--space-1);
 }
 
-.finance-forecast-explain.icon-action {
+.finance-forecast-explain.icon-button.is-compact {
   width: 22px;
   height: 22px;
 }
@@ -15218,16 +14999,6 @@ button.idea-history-title {
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-}
-
-.finance-period .segmented {
-  flex: 0 0 auto;
-}
-
-/* As tall as the menu beside it, so the row reads as one line of controls. */
-.finance-period .segmented button {
-  padding: 7px 12px;
-  font-size: var(--text-body);
 }
 
 .finance-period-step {
@@ -17309,14 +17080,6 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
 }
 
-.coding-view-switch button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 40px;
-  min-height: 36px;
-}
-
 .coding-scroll {
   flex: 1 1 auto;
   min-height: 0;
@@ -17735,9 +17498,9 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   display: none;
 }
 
-.photo-toolbar-tools input[type='search'] {
+.photo-toolbar-tools .search-field {
   flex: 1 1 160px;
-  max-width: 440px;
+  max-width: 420px;
   min-width: 0;
   width: auto;
 }
@@ -17757,7 +17520,6 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 
 /* Every control of the row is one height, whatever it is: the search, the
    filter, the words and the icons. */
-.photo-toolbar input[type='search'],
 .photo-toolbar .photo-filter-button,
 .photo-toolbar-actions > button {
   min-height: 40px;
@@ -17768,24 +17530,6 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-}
-
-/* An icon in the row is a button of the row's height with the border the
-   others have, not the bare 28px a table row's icon is. */
-.photo-toolbar-actions .icon-action {
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-}
-
-.photo-toolbar-actions .icon-action.danger {
-  color: var(--bad);
-}
-
-.photo-toolbar-actions .icon-action:hover:not(:disabled) {
-  background: var(--sidebar-hover);
 }
 
 /* The actions of a page that are behind the More button on a phone: rows of a
@@ -18707,7 +18451,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   color: var(--bad);
 }
 
-.photo-tray-item .icon-action {
+.photo-tray-item .icon-button.is-compact {
   grid-column: 3;
   grid-row: 1;
   margin: -4px -6px -4px 0;
@@ -20277,12 +20021,13 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   margin-bottom: var(--space-3);
 }
 
-.location-find input {
+.location-find .search-field {
   flex: 1 1 auto;
+  width: auto;
   min-width: 0;
 }
 
-.location-find button {
+.location-find > button {
   flex: 0 0 auto;
   white-space: nowrap;
 }
@@ -20651,13 +20396,12 @@ label.checkbox.is-plain > span > .muted {
   }
 
   /* Whatever is touched is at least 44px each way. */
-  .photos-page input[type='search'],
   .photos-page .photo-toolbar button,
   .photo-filter-button {
     min-height: 44px;
   }
 
-  .photo-toolbar-actions .icon-action {
+  .photo-toolbar-actions .icon-button {
     width: 44px;
     height: 44px;
   }
@@ -20704,7 +20448,7 @@ label.checkbox.is-plain > span > .muted {
   }
 
   .photo-viewer-person-not,
-  .photo-viewer-details .icon-action {
+  .photo-viewer-details .icon-button.is-compact {
     width: 44px;
     height: 44px;
   }
@@ -20740,8 +20484,8 @@ label.checkbox.is-plain > span > .muted {
     min-height: 48px;
   }
 
-  .photo-suggestion-actions .icon-action,
-  .photo-share-row .icon-action {
+  .photo-suggestion-actions .icon-button.is-compact,
+  .photo-share-row .icon-button.is-compact {
     width: 44px;
     height: 44px;
   }
@@ -20797,7 +20541,7 @@ label.checkbox.is-plain > span > .muted {
     flex-wrap: wrap;
   }
 
-  .photo-toolbar-tools input[type='search'] {
+  .photo-toolbar-tools .search-field {
     min-width: 160px;
   }
 
@@ -20843,7 +20587,7 @@ label.checkbox.is-plain > span > .muted {
     min-height: 44px;
   }
 
-  .photo-tray-item .icon-action {
+  .photo-tray-item .icon-button.is-compact {
     width: 44px;
     height: 44px;
   }
@@ -20960,24 +20704,12 @@ label.checkbox.is-plain > span > .muted {
    buttons beside it, the chosen one filled. */
 .photo-scale-switch {
   align-self: stretch;
-  min-height: 40px;
-  border-radius: var(--radius-2);
 }
 
 .photo-scale-switch button {
   min-width: 56px;
   padding: 0 var(--space-3);
   font-size: var(--text-body);
-}
-
-.photo-scale-switch button.active {
-  background: var(--accent);
-  color: var(--accent-text);
-}
-
-.photo-scale-switch button.active:hover {
-  background: var(--accent);
-  color: var(--accent-text);
 }
 
 /* The overview: one big picture for each month (under its year), or for each
@@ -21103,17 +20835,6 @@ label.checkbox.is-plain > span > .muted {
   .photos-page:has(.photo-scale-switch) {
     padding-bottom: 72px;
   }
-}
-
-/* The Health page: the kinds of data in a column beside the chosen one's
-   chart, readings and route, or above it on a narrower window. On a phone the
-   list is the page until a type is chosen (it is in the address), and then
-   the type is, with a way back to the list. */
-.health-toolbar {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
 }
 
 .health-layout {
@@ -21928,23 +21649,6 @@ button.person-row:focus-visible {
   }
 }
 
-/* --- Passwords ---------------------------------------------------------------
-   The toolbar over the list, the table (a table-surface, so it scrolls
-   sideways on a phone and stays a table), one item's fields, and the parts the
-   dialogs share. */
-.passwords-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-
-.passwords-search {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-
 .passwords-marks {
   display: inline-flex;
   flex-wrap: nowrap;
@@ -22118,7 +21822,7 @@ button.person-row:focus-visible {
    coarse, as the other buttons on a phone are. Only here, since the 28px
    icon-action is shared with rows that are not about passwords. */
 @media (pointer: coarse) {
-  .passwords-page .icon-action,
+  .passwords-page .icon-button.is-compact,
   .passwords-share-remove {
     width: 44px;
     height: 44px;
@@ -22388,10 +22092,6 @@ button.person-row:focus-visible {
   margin-bottom: var(--space-2);
 }
 
-.shopping-search-row input {
-  width: 100%;
-}
-
 /* The tabs of a list and the layout switch on one line, the switch at the
    end; the line under the tabs runs under both. */
 .shopping-tabs-row {
@@ -22432,23 +22132,8 @@ button.person-row:focus-visible {
   }
 }
 
-/* The store's list buttons and the layout switch share a line, the switch
-   at the end. */
-.shopping-view-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-
 .shopping-view-bar .shopping-list-toggles {
   margin-bottom: 0;
-}
-
-.shopping-view-bar .shopping-view-switch {
-  margin-left: auto;
 }
 
 .shopping-view-switch {
@@ -23420,58 +23105,10 @@ a.journal-chip:hover {
   flex: 0 1 280px;
 }
 
-/* --- the controls at the top of a page ------------------------------------ */
-.journal-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  /* The day, week, month and year switch as tall as the search box and the
-     button beside it, as on Chats. */
-  align-items: stretch;
-  gap: var(--space-2) var(--space-3);
-}
-.journal-toolbar .journal-zoom > a {
-  height: 100%;
-}
-
-.journal-toolbar-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-
 .journal-stepper {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-}
-
-.journal-stepper .icon-button {
-  text-decoration: none;
-}
-
-.journal-stepper .icon-button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.journal-search {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 220px;
-  padding: 0 var(--space-2) 0 var(--space-3);
-  border-radius: var(--radius-2);
-  background: var(--field);
-  color: var(--muted);
-}
-
-.journal-search input {
-  flex: 1;
-  min-width: 0;
-  padding-left: 0;
-  border: 0;
-  background: transparent;
 }
 
 /* --- mood and weather ----------------------------------------------------- */
@@ -24867,14 +24504,6 @@ a.journal-year-month:hover {
    seven columns and drops what no longer fits in them, and the controls at
    the top wrap. */
 @media (max-width: 600px) {
-  /* The zoom control is one line of four equal parts; under it the steps and
-     the way out to the timeline share a line, one at each end. */
-  .journal-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-2);
-  }
-
   .journal-zoom {
     display: flex;
   }
@@ -24884,11 +24513,6 @@ a.journal-year-month:hover {
     justify-content: center;
     padding: 7px 4px;
     font-size: 13px;
-  }
-
-  .journal-toolbar-nav {
-    flex-wrap: nowrap;
-    justify-content: space-between;
   }
 
   /* Two tiles to a row, and an odd one out takes the whole row, so five
@@ -24971,10 +24595,6 @@ a.journal-year-month:hover {
 
   .journal-moment-time {
     flex-basis: 52px;
-  }
-
-  .journal-search {
-    flex: 1 1 100%;
   }
 }
 
@@ -25940,7 +25560,7 @@ button.voice-bubble-transcribe {
 .feed-fresh-dot {
   position: absolute;
   top: calc(var(--space-2) + 12px);
-  right: calc(var(--space-2) + 32px + var(--space-1));
+  right: calc(var(--space-2) + 28px + var(--space-1));
   width: 8px;
   height: 8px;
   border-radius: var(--radius-round);
@@ -25988,20 +25608,18 @@ button.voice-bubble-transcribe {
   top: var(--space-2);
   right: var(--space-2);
   z-index: 1;
-  width: 32px;
-  height: 32px;
 }
 .feed-card.has-dismiss .feed-head .feed-fold {
-  right: calc(var(--space-2) + 32px + 2px);
+  right: calc(var(--space-2) + 28px + 2px);
 }
 .feed-card.has-dismiss .feed-kicker,
 .feed-card.has-dismiss .feed-head {
-  /* Clear of the 32px button, set 8px in from the card's edge, and of the
+  /* Clear of the 28px button, set 8px in from the card's edge, and of the
      unread dot 6px left of it, with room to spare on a phone, whose card has
      the narrower padding. */
   padding-right: 56px;
 }
-/* One place on every card: a 32px target whose cross is centered on the
+/* One place on every card: a 28px target whose cross is centered on the
    source line, 8px in from the top and right edges. Its place does not depend
    on anything inside the card. */
 /* A card with the chevron and the cross keeps both clear of its source line
@@ -26015,15 +25633,13 @@ button.voice-bubble-transcribe {
   padding-right: 68px;
 }
 .feed-card:has(.feed-fold) .feed-fresh-dot {
-  right: calc(var(--space-2) + 66px + var(--space-1));
+  right: calc(var(--space-2) + 58px + var(--space-1));
 }
 .feed-dismiss {
   position: absolute;
   top: var(--space-2);
   right: var(--space-2);
   z-index: 1;
-  width: 32px;
-  height: 32px;
 }
 /* Over a picture the cross needs a ground of its own. */
 .feed-dismiss.is-over-media,
@@ -26031,19 +25647,7 @@ button.voice-bubble-transcribe {
   background: color-mix(in srgb, var(--surface) 80%, transparent);
 }
 /* Dismissed and Dismiss read, above the first card, at the column's end. */
-/* The views at the column's start, Dismiss read at its end. */
-.feed-header {
-  display: flex;
-  /* The views and the button the same height, as on Chats. */
-  align-items: stretch;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-.feed-header .segmented button {
-  height: 100%;
-}
+
 /* A newer dashboard, offered as the first card of the feed. */
 .feed-update-card {
   margin-bottom: var(--space-3);
@@ -26520,7 +26124,7 @@ a.feed-agenda-body:hover .feed-agenda-title {
   color: #fff;
 }
 .feed-card.is-weather button,
-.feed-card.is-weather .icon-action {
+.feed-card.is-weather .icon-button.is-compact {
   color: #fff;
   background: rgba(255, 255, 255, 0.16);
   border-color: rgba(255, 255, 255, 0.35);

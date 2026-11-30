@@ -12,7 +12,7 @@ import { MediaButton, imageTag } from '../components/media'
 import { useTranslation } from '../i18n/i18n'
 import { describeLayout } from './templates'
 import { TrashIcon } from '../components/icons'
-import { Tooltip } from '../components/tooltip'
+import { IconButton } from '../components/iconButton'
 
 const LAYOUT = `
   query ($domainId: String!, $layoutId: String!) {
@@ -251,19 +251,16 @@ export function LayoutEditorPage() {
           <p className="muted field-hint">{t('editor.layoutHint')}</p>
           {active && (
             <p>
-              <Tooltip label={t('editor.removeTranslation', { locale: active })}>
-                <button
-                  className="icon-action danger"
-                  type="button"
-                  aria-label={t('editor.removeTranslation', { locale: active })}
-                  onClick={() => {
-                    setForm({ ...form, translations: form.translations.filter((each) => each.locale !== active) })
-                    setActive('')
-                  }}
-                >
-                  <TrashIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('editor.removeTranslation', { locale: active })}
+                icon={<TrashIcon />}
+                tone="danger"
+                onClick={() => {
+                  setForm({ ...form, translations: form.translations.filter((each) => each.locale !== active) })
+                  setActive('')
+                }}
+              />
             </p>
           )}
 

@@ -35,7 +35,9 @@ export function FinanceSettingsSection() {
     try {
       await graphql(SET_REPORTING_CURRENCY, { currencyCode: chosen })
       await settings.reload()
-      toast.done(chosen ? t('finance.reportingCurrencySaved', { currency: chosen }) : t('finance.reportingCurrencyCleared'))
+      toast.done(
+        chosen ? t('finance.reportingCurrencySaved', { currency: chosen }) : t('finance.reportingCurrencyCleared'),
+      )
     } catch (caught) {
       toast.failure(caught, t('finance.failed'))
     } finally {
@@ -69,7 +71,11 @@ export function FinanceSettingsSection() {
             <div className="form-narrow">
               <label>
                 <span>{t('finance.reportingCurrency')}</span>
-                <CurrencyPicker value={currencyCode} label={t('finance.reportingCurrency')} onChange={setCurrencyCode} />
+                <CurrencyPicker
+                  value={currencyCode}
+                  label={t('finance.reportingCurrency')}
+                  onChange={setCurrencyCode}
+                />
               </label>
             </div>
             <div className="page-actions page-actions-end">
@@ -142,12 +148,7 @@ function ConverterPanel({ reportingCurrencyCode }: { reportingCurrencyCode: stri
           </label>
           <label>
             <span>{t('finance.rateOn')}</span>
-            <input
-              type="date"
-              value={rateOn}
-              max={personToday()}
-              onChange={(event) => setRateOn(event.target.value)}
-            />
+            <input type="date" value={rateOn} max={personToday()} onChange={(event) => setRateOn(event.target.value)} />
           </label>
         </div>
         <div className="page-actions">

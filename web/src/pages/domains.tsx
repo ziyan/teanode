@@ -7,8 +7,8 @@ import { Column, DataTable } from '../components/dataTable'
 import { useQuery } from '../components/useQuery'
 import { FormDialog } from '../components/dialog'
 import { MailIcon } from '../components/icons'
-import { Tooltip } from '../components/tooltip'
 import { useTranslation } from '../i18n/i18n'
+import { IconButton } from '../components/iconButton'
 
 const DOMAINS = `
   {
@@ -123,15 +123,13 @@ export function DomainsPage() {
         // Straight to the mail this domain received, which is the question
         // most often asked next.
         render: (entry) => (
-          <Tooltip label={t('domains.viewMail')}>
-            <Link
-              className="icon-action"
-              to={`/manage/mail?domain=${encodeURIComponent(entry.domain)}`}
-              aria-label={`${entry.domain}: ${t('domains.viewMail')}`}
-            >
-              <MailIcon size={16} />
-            </Link>
-          </Tooltip>
+          <IconButton
+            size="compact"
+            label={t('domains.viewMail')}
+            accessibleLabel={`${entry.domain}: ${t('domains.viewMail')}`}
+            icon={<MailIcon />}
+            to={`/manage/mail?domain=${encodeURIComponent(entry.domain)}`}
+          />
         ),
       },
     ]

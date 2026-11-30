@@ -19,6 +19,8 @@ import {
 } from '../components/icons'
 import { Pager, useKeepPageInRange, usePageInAddress } from '../components/pager'
 import { RelativeTime, formatRelative, hasTime } from '../components/relativeTime'
+import { SearchField } from '../components/searchField'
+import { SegmentedControl } from '../components/segmentedControl'
 import { SenderLogo } from '../components/senderLogo'
 import { Tooltip } from '../components/tooltip'
 import { useQuery } from '../components/useQuery'
@@ -406,29 +408,22 @@ export function MailboxSubscriptionsPage() {
           <div className="mailbox-list">
             {/* Before the switch, because it narrows both sides of it: the
                 counts on the switch are counts of what was asked for. */}
-            <form
-              className="list-toolbar"
-              onSubmit={(event) => {
-                event.preventDefault()
-                look(typed)
-              }}
-            >
-              <input
-                type="search"
+            <div className="list-toolbar">
+              <SearchField
                 value={typed}
-                placeholder={t('subscriptions.search')}
-                aria-label={t('subscriptions.search')}
-                onChange={(event) => {
-                  setTyped(event.target.value)
+                label={t('subscriptions.search')}
+                onChange={(value) => {
+                  setTyped(value)
                   // Emptying the box is asking for all of them again, and
                   // nobody presses Enter to say "never mind".
-                  if (event.target.value === '') {
+                  if (value === '') {
                     look('')
                   }
                 }}
-                onBlur={() => look(typed)}
+                onSubmit={() => look(typed)}
+                inputProps={{ onBlur: () => look(typed) }}
               />
-            </form>
+            </div>
 
             <div className="mailbox-actions">
               {/* The name and the count, until the switch says both — "
@@ -449,24 +444,15 @@ export function MailboxSubscriptionsPage() {
                   "Unsubscribed · 0" answers "is it over there?", and a switch
                   that disappears mid-search leaves that question open. */}
               {(showingLeft || counts.left > 0 || matching !== '') && (
-                <div className="segmented" role="group" aria-label={t('subscriptions.sides')}>
-                  <button
-                    type="button"
-                    className={showingLeft ? undefined : 'active'}
-                    aria-pressed={!showingLeft}
-                    onClick={() => showSide(false)}
-                  >
-                    {t('subscriptions.sideSubscribed', { count: counts.subscribed })}
-                  </button>
-                  <button
-                    type="button"
-                    className={showingLeft ? 'active' : undefined}
-                    aria-pressed={showingLeft}
-                    onClick={() => showSide(true)}
-                  >
-                    {t('subscriptions.sideLeft', { count: counts.left })}
-                  </button>
-                </div>
+                <SegmentedControl
+                  label={t('subscriptions.sides')}
+                  options={[
+                    { key: 'subscribed', label: t('subscriptions.sideSubscribed', { count: counts.subscribed }) },
+                    { key: 'left', label: t('subscriptions.sideLeft', { count: counts.left }) },
+                  ]}
+                  selectedKey={showingLeft ? 'left' : 'subscribed'}
+                  onSelect={(key) => showSide(key === 'left')}
+                />
               )}
             </div>
 
@@ -762,10 +748,10 @@ function SubscriptionReader({
           once — archive the lot, move the lot, or throw the lot away. */}
       <div className="mailbox-pane-actions">
         {/* Back is for the width where the list is not beside this one. */}
-        <IconAction label={t('subscriptions.back')} icon={<ArrowLeftIcon size={16} />} onClick={onBack} />
+        <IconAction label={t('subscriptions.back')} icon={<ArrowLeftIcon />} onClick={onBack} />
         <IconAction
           label={anyUnread ? t('mailbox.markRead') : t('mailbox.markUnread')}
-          icon={anyUnread ? <MailOpenIcon size={16} /> : <MailIcon size={16} />}
+          icon={anyUnread ? <MailOpenIcon /> : <MailIcon />}
           disabled={busy || acting.length === 0}
           onClick={() =>
             void run(
@@ -779,7 +765,7 @@ function SubscriptionReader({
         {archive && (
           <IconAction
             label={t('mailbox.archive')}
-            icon={<ArchiveIcon size={16} />}
+            icon={<ArchiveIcon />}
             disabled={busy || acting.length === 0}
             onClick={() =>
               void run(
@@ -791,7 +777,7 @@ function SubscriptionReader({
         )}
         <IconAction
           label={inJunk ? t('mailbox.notJunk') : t('mailbox.reportJunk')}
-          icon={<JunkIcon size={16} />}
+          icon={<JunkIcon />}
           disabled={busy || acting.length === 0}
           onClick={() =>
             void run(
@@ -814,26 +800,26 @@ function SubscriptionReader({
         />
         <IconAction
           label={t('mailbox.delete')}
-          icon={<TrashIcon size={16} />}
+          icon={<TrashIcon />}
           className="danger"
           disabled={busy || acting.length === 0}
           onClick={() => setEmptying(true)}
         />
         <IconAction
           label={subscription.imagesAt ? t('subscriptions.imagesAsk') : t('subscriptions.imagesAlways')}
-          icon={<PictureIcon size={16} />}
+          icon={<PictureIcon />}
           className={subscription.imagesAt ? 'active' : undefined}
           disabled={busy}
           onClick={() => void onImages(!subscription.imagesAt)}
         />
         <IconAction
           label={subscription.mutedAt ? t('subscriptions.unmute') : t('subscriptions.mute')}
-          icon={<InboxOffIcon size={16} />}
+          icon={<InboxOffIcon />}
           className={subscription.mutedAt ? 'active' : undefined}
           disabled={busy}
           onClick={() => void onMute(!subscription.mutedAt)}
         />
-        <IconAction label={t('subscriptions.leave')} icon={<BellOffIcon size={16} />} onClick={onLeave} />
+        <IconAction label={t('subscriptions.leave')} icon={<BellOffIcon />} onClick={onLeave} />
       </div>
 
       <ErrorMessage error={problem} />

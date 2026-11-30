@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { graphql } from '../api'
+import { IconButton } from '../components/iconButton'
 import { Loading } from '../components/common'
 import { CloseIcon, KeyboardIcon } from '../components/icons'
 import { SettingsEmpty } from '../components/settingsList'
 import { useToast } from '../components/toast'
-import { Tooltip } from '../components/tooltip'
 import { useTranslation } from '../i18n/i18n'
 import {
   buttonOf,
@@ -290,7 +290,9 @@ export function BrowserPage() {
         const response = await graphql<{
           ReadAgentWaiting: { interactions: { interactionKind: string; interactionText: string }[] }
         }>(READ_REQUESTS)
-        const asked = response.ReadAgentWaiting.interactions.find((interaction) => interaction.interactionKind === 'take_over')
+        const asked = response.ReadAgentWaiting.interactions.find(
+          (interaction) => interaction.interactionKind === 'take_over',
+        )
         if (!isStopped) setRequest(asked?.interactionText ?? '')
       } catch {
         // The picture is what matters here; a request not read is shown
@@ -406,7 +408,11 @@ export function BrowserPage() {
     const sendViewport = () => {
       const box = viewportRef.current
       if (isControlling && phoneQuery?.matches && box && viewerState?.watching) {
-        send({ type: 'viewport', width: Math.round(box.clientWidth), height: Math.round(window.innerHeight * VIEWPORT_HEIGHT_SHARE) })
+        send({
+          type: 'viewport',
+          width: Math.round(box.clientWidth),
+          height: Math.round(window.innerHeight * VIEWPORT_HEIGHT_SHARE),
+        })
         isViewportSent.current = true
       } else if (isViewportSent.current) {
         send({ type: 'viewport', width: 0, height: 0 })
@@ -714,16 +720,12 @@ export function BrowserPage() {
           <div className="browser-control">
             <p>{isControlling ? t('browser.youControl') : t('browser.agentControls')}</p>
             {isControlling ? (
-              <Tooltip label={t('browser.keyboard')}>
-                <button
-                  type="button"
-                  className="icon-button browser-keyboard"
-                  aria-label={t('browser.keyboard')}
-                  onClick={() => keyboardRef.current?.focus()}
-                >
-                  <KeyboardIcon size={18} />
-                </button>
-              </Tooltip>
+              <IconButton
+                className="browser-keyboard"
+                label={t('browser.keyboard')}
+                icon={<KeyboardIcon />}
+                onClick={() => keyboardRef.current?.focus()}
+              />
             ) : null}
             {isControlling && isHandingBack ? (
               <form
@@ -741,16 +743,11 @@ export function BrowserPage() {
                   onChange={(event) => setHandBackNote(event.target.value)}
                 />
                 <button type="submit">{t('browser.handBack')}</button>
-                <Tooltip label={t('browser.keepControl')}>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={t('browser.keepControl')}
-                    onClick={() => setHandingBack(false)}
-                  >
-                    <CloseIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={t('browser.keepControl')}
+                  icon={<CloseIcon />}
+                  onClick={() => setHandingBack(false)}
+                />
               </form>
             ) : isControlling ? (
               <button type="button" onClick={() => setHandingBack(true)}>

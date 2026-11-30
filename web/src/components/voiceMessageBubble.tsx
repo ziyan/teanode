@@ -4,7 +4,7 @@ import { useTranslation } from '../i18n/i18n'
 import { clockOf } from '../voice/voiceMessageRecorder'
 import { PauseIcon, PlayIcon } from './icons'
 import { useToast } from './toast'
-import { Tooltip } from './tooltip'
+import { IconButton } from './iconButton'
 
 // A voice message in a chat: a play button, the shape of the recording, the
 // time left and, under them, the words the server heard in it.
@@ -117,17 +117,13 @@ export function VoiceMessageBubble({
   return (
     <div className="voice-bubble">
       <div className="voice-bubble-player">
-        <Tooltip label={label}>
-          <button
-            type="button"
-            className="icon-button voice-bubble-play"
-            aria-label={label}
-            disabled={!source}
-            onClick={toggle}
-          >
-            {isPlaying ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
-          </button>
-        </Tooltip>
+        <IconButton
+          className="voice-bubble-play"
+          label={label}
+          icon={isPlaying ? <PauseIcon /> : <PlayIcon />}
+          disabled={!source}
+          onClick={toggle}
+        />
         <div
           className="voice-bubble-wave"
           role="slider"

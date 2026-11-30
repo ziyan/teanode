@@ -4,7 +4,6 @@ import { graphql } from '../../api'
 import { FormDialog } from '../../components/dialog'
 import { CloseIcon } from '../../components/icons'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { Key, useTranslation } from '../../i18n/i18n'
 import { TAX_DOCUMENT_UPLOAD_PATH, formatDay, isDecimal } from './financeApi'
 import { CurrencyPicker, useReportingCurrency } from './financeCommon'
@@ -25,6 +24,7 @@ import {
   isDay,
   isOptionalDecimal,
 } from './financeEntryCommon'
+import { IconButton } from '../../components/iconButton'
 
 // The dialog that records a paystub by hand: the Add paystub button on the
 // Taxes page opens it. It asks for the paystub as RecordPaystub takes it
@@ -398,17 +398,16 @@ export function PaystubEntryDialog({ onRecorded, onClose }: { onRecorded: () => 
                 )}
               </>
             ) : null}
-            <Tooltip label={t('common.remove')}>
-              <button
-                type="button"
-                className="icon-action danger finance-entry-line-remove"
-                disabled={lines.length === 1}
-                aria-label={`${t('finance.entryLineNumber', { number: index + 1 })}: ${t('common.remove')}`}
-                onClick={() => removeLine(line.key)}
-              >
-                <CloseIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('common.remove')}
+              accessibleLabel={`${t('finance.entryLineNumber', { number: index + 1 })}: ${t('common.remove')}`}
+              icon={<CloseIcon />}
+              tone="danger"
+              className="finance-entry-line-remove"
+              disabled={lines.length === 1}
+              onClick={() => removeLine(line.key)}
+            />
           </div>
         ))}
         <button type="button" onClick={addLine}>

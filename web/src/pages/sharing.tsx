@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 
 import { graphql } from '../api'
+import { IconButton } from '../components/iconButton'
 import { PageHeadingActions } from '../components/breadcrumb'
 import { ErrorMessage, Loading, formatTime } from '../components/common'
 import { Column, DataTable } from '../components/dataTable'
@@ -10,7 +11,6 @@ import { TrashIcon } from '../components/icons'
 import { SettingsEmpty, SettingsSection } from '../components/settingsList'
 import { Tabs } from '../components/tabs'
 import { useToast } from '../components/toast'
-import { Tooltip } from '../components/tooltip'
 import { useQuery } from '../components/useQuery'
 import { Key, useTranslation } from '../i18n/i18n'
 import { SHARING_TABS } from '../pageTabs'
@@ -466,20 +466,18 @@ function SharedByYou({ shares, reload }: { shares: SharingMade[]; reload: () => 
       render: (share) =>
         share.shareKind === 'passwords' ? null : (
           <div className="row-actions">
-            <Tooltip label={t('sharing.stop')}>
-              <button
-                type="button"
-                className="icon-action danger"
-                aria-label={`${words.what(share)}: ${t('sharing.stopFor', { name: granteeName(share) })}`}
-                disabled={stop.isBusy}
-                onClick={() => {
-                  stop.clearProblem()
-                  setStopping(share)
-                }}
-              >
-                <TrashIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              tone="danger"
+              label={t('sharing.stopFor', { name: granteeName(share) })}
+              accessibleLabel={`${words.what(share)}: ${t('sharing.stopFor', { name: granteeName(share) })}`}
+              icon={<TrashIcon />}
+              disabled={stop.isBusy}
+              onClick={() => {
+                stop.clearProblem()
+                setStopping(share)
+              }}
+            />
           </div>
         ),
     },
@@ -597,20 +595,18 @@ function SharedWithYou({ shares, reload }: { shares: SharingReceived[]; reload: 
       render: (share) =>
         share.canDecline ? (
           <div className="row-actions">
-            <Tooltip label={t('sharing.remove')}>
-              <button
-                type="button"
-                className="icon-action danger"
-                aria-label={`${words.what(share)}: ${t('sharing.removeFor', { name: ownerName(share) })}`}
-                disabled={decline.isBusy}
-                onClick={() => {
-                  decline.clearProblem()
-                  setRemoving(share)
-                }}
-              >
-                <TrashIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              tone="danger"
+              label={t('sharing.removeFor', { name: ownerName(share) })}
+              accessibleLabel={`${words.what(share)}: ${t('sharing.removeFor', { name: ownerName(share) })}`}
+              icon={<TrashIcon />}
+              disabled={decline.isBusy}
+              onClick={() => {
+                decline.clearProblem()
+                setRemoving(share)
+              }}
+            />
           </div>
         ) : null,
     },

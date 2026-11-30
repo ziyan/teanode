@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef } from 'react'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 
-import { PageHeadingActions } from '../../components/breadcrumb'
+import { IconButton } from '../../components/iconButton'
 import { ChevronLeftIcon, ChevronRightIcon, MoodIcon } from '../../components/icons'
-import { Tooltip } from '../../components/tooltip'
+import { PageToolbar } from '../../components/pageToolbar'
+import { SegmentedControl } from '../../components/segmentedControl'
 import { useTranslation } from '../../i18n/i18n'
 import {
   JournalSettings,
@@ -283,48 +284,27 @@ export function PeriodToolbar({
     { id: 'year', label: t('journal.zoomYear'), path: periodPath('year', referenceDay) },
   ]
   return (
-    <PageHeadingActions>
-      <div className="journal-toolbar">
-        <div className="segmented journal-zoom" role="group" aria-label={t('journal.zoomGroup')}>
-          {sizes.map((size) => (
-            <Link
-              key={size.id}
-              to={size.path}
-              className={size.id === periodKind ? 'active' : undefined}
-              aria-current={size.id === periodKind ? 'page' : undefined}
-            >
-              {size.label}
-            </Link>
-          ))}
-        </div>
-        <div className="journal-toolbar-nav">
-          <div className="journal-stepper">
-            <Tooltip label={previousLabel}>
-              <Link className="icon-button" to={previousPath} aria-label={previousLabel}>
-                <ChevronLeftIcon size={18} />
-              </Link>
-            </Tooltip>
-            <Link className="button-quiet" to={currentPath}>
-              {currentLabel}
-            </Link>
-            <Tooltip label={nextLabel}>
-              {isNextDisabled ? (
-                <button type="button" className="icon-button" aria-label={nextLabel} disabled>
-                  <ChevronRightIcon size={18} />
-                </button>
-              ) : (
-                <Link className="icon-button" to={nextPath} aria-label={nextLabel}>
-                  <ChevronRightIcon size={18} />
-                </Link>
-              )}
-            </Tooltip>
-          </div>
-          <Link className="button-quiet" to="/journal">
-            {t('journal.timeline')}
-          </Link>
-        </div>
+    <PageToolbar
+      end={
+        <Link className="button-quiet" to="/journal">
+          {t('journal.timeline')}
+        </Link>
+      }
+    >
+      <SegmentedControl
+        className="journal-zoom"
+        label={t('journal.zoomGroup')}
+        selectedKey={periodKind}
+        options={sizes.map((size) => ({ key: size.id, label: size.label, to: size.path }))}
+      />
+      <div className="journal-stepper">
+        <IconButton to={previousPath} label={previousLabel} icon={<ChevronLeftIcon />} />
+        <Link className="button-quiet" to={currentPath}>
+          {currentLabel}
+        </Link>
+        <IconButton to={nextPath} label={nextLabel} icon={<ChevronRightIcon />} disabled={isNextDisabled} />
       </div>
-    </PageHeadingActions>
+    </PageToolbar>
   )
 }
 

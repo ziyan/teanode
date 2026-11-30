@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { FormDialog } from '../components/dialog'
 import { CalendarIcon } from '../components/icons'
-import { Tooltip } from '../components/tooltip'
+import { IconButton } from '../components/iconButton'
 import { useTranslation } from '../i18n/i18n'
 import { recordingOperation } from './processing'
 
@@ -44,16 +44,13 @@ export function RecordingSourceSchedule({
   return (
     <>
       {isIconOnly ? (
-        <Tooltip label={t('recordingProcessing.sourceSchedule')}>
-          <button
-            type="button"
-            className="icon-action"
-            aria-label={`${sourceTitle}: ${t('recordingProcessing.sourceSchedule')}`}
-            onClick={open}
-          >
-            <CalendarIcon size={16} />
-          </button>
-        </Tooltip>
+        <IconButton
+          size="compact"
+          label={t('recordingProcessing.sourceSchedule')}
+          accessibleLabel={`${sourceTitle}: ${t('recordingProcessing.sourceSchedule')}`}
+          icon={<CalendarIcon />}
+          onClick={open}
+        />
       ) : (
         <button type="button" onClick={open}>
           {t('recordingProcessing.sourceSchedule')}

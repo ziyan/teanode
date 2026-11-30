@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Loading } from '../../components/common'
 import { FormDialog } from '../../components/dialog'
 import { AlbumAddIcon } from '../../components/icons'
 import { MenuButton } from '../../components/menuButton'
@@ -204,7 +205,7 @@ export function AddToAlbumMenu({
       <MenuButton
         label={t('photos.addToAlbum')}
         className={isRound ? 'icon-button photo-round-button' : 'icon-button'}
-        icon={<AlbumAddIcon size={isRound ? 20 : 18} />}
+        icon={<AlbumAddIcon />}
         placement={placement}
         render={(close) => (
           <AlbumChoices
@@ -245,7 +246,7 @@ function AlbumChoices({
         {t('photos.newAlbumMenu')}
       </button>
       {albums.loading && !albums.data ? (
-        <div className="menu-header">{t('common.loading')}</div>
+        <Loading isInline />
       ) : (
         choices.length > 0 && (
           <>

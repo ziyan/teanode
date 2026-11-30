@@ -5,7 +5,6 @@ import { graphql, startImpersonation } from '../../api'
 import { ErrorMessage, Loading, Tag } from '../../components/common'
 import { CheckIcon, KeyIcon, PencilIcon, PeopleIcon, TrashIcon, UserIcon } from '../../components/icons'
 import { MenuButton } from '../../components/menuButton'
-import { Tooltip } from '../../components/tooltip'
 import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../../components/settingsList'
 import { useQuery } from '../../components/useQuery'
@@ -13,6 +12,7 @@ import { useToast } from '../../components/toast'
 import { useTranslation } from '../../i18n/i18n'
 import { hasPermission, useSession } from '../../session'
 import { Group, USER_FIELDS, User, listGroups, listUsers } from './common'
+import { IconButton } from '../../components/iconButton'
 
 const CREATE_USER = `
   mutation ($username: String!, $password: String, $name: String, $email: String) {
@@ -173,47 +173,41 @@ export function UsersTab() {
             actions={
               managesUsers ? (
                 <div className="row-actions">
-                  <Tooltip label={t('access.users.edit')}>
-                    <button
-                      className="icon-action"
-                      type="button"
-                      aria-label={`${user.username}: ${t('access.users.edit')}`}
-                      onClick={() =>
-                        open(() => {
-                          setPersonDraft({
-                            username: user.username,
-                            password: '',
-                            name: user.name ?? '',
-                            email: user.email ?? '',
-                          })
-                          setEditingPerson(user)
+                  <IconButton
+                    size="compact"
+                    label={t('access.users.edit')}
+                    accessibleLabel={`${user.username}: ${t('access.users.edit')}`}
+                    icon={<PencilIcon />}
+                    onClick={() =>
+                      open(() => {
+                        setPersonDraft({
+                          username: user.username,
+                          password: '',
+                          name: user.name ?? '',
+                          email: user.email ?? '',
                         })
-                      }
-                    >
-                      <PencilIcon size={16} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={t('access.users.setPassword')}>
-                    <button
-                      className="icon-action"
-                      type="button"
-                      aria-label={`${user.username}: ${t('access.users.setPassword')}`}
-                      onClick={() =>
-                        open(() => {
-                          setNewPassword('')
-                          setPasswordFor(user)
-                        })
-                      }
-                    >
-                      <KeyIcon size={16} />
-                    </button>
-                  </Tooltip>
+                        setEditingPerson(user)
+                      })
+                    }
+                  />
+                  <IconButton
+                    size="compact"
+                    label={t('access.users.setPassword')}
+                    accessibleLabel={`${user.username}: ${t('access.users.setPassword')}`}
+                    icon={<KeyIcon />}
+                    onClick={() =>
+                      open(() => {
+                        setNewPassword('')
+                        setPasswordFor(user)
+                      })
+                    }
+                  />
                   {/* The other order of making somebody's way into a circle:
                       the account is there already, so no invitation. */}
                   <MenuButton
-                    className="icon-action"
+                    className="icon-button is-compact"
                     label={`${user.username}: ${t('access.users.addToCircle')}`}
-                    icon={<PeopleIcon size={16} />}
+                    icon={<PeopleIcon />}
                     render={(close) =>
                       circles.length === 0 ? (
                         <Link to="/circles" role="menuitem" onClick={close}>
@@ -267,28 +261,23 @@ export function UsersTab() {
                   {/* Not as oneself, not as somebody who may not sign in,
                       and not from inside somebody else's account already. */}
                   {user.id !== session.userId && !user.disabledAt && !session.impersonatorUsername && (
-                    <Tooltip label={t('access.users.signInAs')}>
-                      <button
-                        className="icon-action"
-                        type="button"
-                        aria-label={`${user.username}: ${t('access.users.signInAs')}`}
-                        onClick={() => open(() => setSigningInAs(user))}
-                      >
-                        <UserIcon size={16} />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      size="compact"
+                      label={t('access.users.signInAs')}
+                      accessibleLabel={`${user.username}: ${t('access.users.signInAs')}`}
+                      icon={<UserIcon />}
+                      onClick={() => open(() => setSigningInAs(user))}
+                    />
                   )}
                   {user.id !== session.userId && (
-                    <Tooltip label={t('common.remove')}>
-                      <button
-                        className="icon-action danger"
-                        type="button"
-                        aria-label={`${user.username}: ${t('common.remove')}`}
-                        onClick={() => open(() => setDeletingPerson(user))}
-                      >
-                        <TrashIcon size={16} />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      size="compact"
+                      label={t('common.remove')}
+                      accessibleLabel={`${user.username}: ${t('common.remove')}`}
+                      icon={<TrashIcon />}
+                      tone="danger"
+                      onClick={() => open(() => setDeletingPerson(user))}
+                    />
                   )}
                 </div>
               ) : undefined

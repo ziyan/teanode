@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CopyIconButton } from '../../components/common'
 import { EyeIcon, EyeOffIcon, RefreshIcon } from '../../components/icons'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useTranslation } from '../../i18n/i18n'
 import { decodeBase64, safetyCode } from '../../passwords/crypto'
 import {
@@ -18,6 +17,7 @@ import {
   OneTimeCodeSettings,
   parseOneTimeCodeUri,
 } from '../../passwords/oneTimeCode'
+import { IconButton } from '../../components/iconButton'
 
 // The small parts the Passwords screens share: a value with its copy button, a
 // hidden value with Show, the running one-time code, the recovery key with
@@ -184,19 +184,13 @@ export function SecretValue({
       >
         {isShown ? value : '••••••••••'}
       </span>
-      <Tooltip
+      <IconButton
         label={isShown ? t('passwords.hideField', { field: label }) : t('passwords.showField', { field: label })}
-      >
-        <button
-          type="button"
-          className="icon-button copy-button"
-          aria-label={isShown ? t('passwords.hideField', { field: label }) : t('passwords.showField', { field: label })}
-          aria-pressed={isShown}
-          onClick={() => setShownValue(isShown ? null : value)}
-        >
-          {isShown ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
-        </button>
-      </Tooltip>
+        icon={isShown ? <EyeOffIcon /> : <EyeIcon />}
+        className="copy-button"
+        isPressed={isShown}
+        onClick={() => setShownValue(isShown ? null : value)}
+      />
       <SecretCopyButton value={value} label={t('passwords.copyField', { field: label })} />
     </div>
   )
@@ -337,16 +331,12 @@ export function PasswordGenerator({
         <pre className="secret" aria-label={t('passwords.generatorPreview')}>
           {generated}
         </pre>
-        <Tooltip label={t('passwords.generatorAnother')}>
-          <button
-            type="button"
-            className="icon-button copy-button"
-            aria-label={t('passwords.generatorAnother')}
-            onClick={() => setDrawCount((previous) => previous + 1)}
-          >
-            <RefreshIcon size={15} />
-          </button>
-        </Tooltip>
+        <IconButton
+          label={t('passwords.generatorAnother')}
+          icon={<RefreshIcon />}
+          className="copy-button"
+          onClick={() => setDrawCount((previous) => previous + 1)}
+        />
       </div>
       <label>
         <span>{t('passwords.generatorLength')}</span>

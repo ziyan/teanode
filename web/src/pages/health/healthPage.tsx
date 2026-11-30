@@ -28,6 +28,7 @@ import {
 import { HealthSamples } from './healthSamples'
 import { HealthSettings } from './healthSettings'
 import { HealthTypeList, groupByCategory } from './healthTypes'
+import { PageToolbar } from '../../components/pageToolbar'
 
 // The person's Apple Health data, copied to their server by the iPhone app:
 // the kinds of data they have, grouped as the Health app groups them, a chart
@@ -195,7 +196,7 @@ function HealthContent({ userId }: { userId: string }) {
     <>
       <ErrorMessage error={shares.error} />
       {sharers.length > 0 && tab !== 'settings' && (
-        <div className="health-toolbar">
+        <PageToolbar>
           <label>
             <span>{t('health.person')}</span>
             <Select
@@ -205,7 +206,7 @@ function HealthContent({ userId }: { userId: string }) {
               onChange={choosePerson}
             />
           </label>
-        </div>
+        </PageToolbar>
       )}
 
       {ownerUserId === null && (

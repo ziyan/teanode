@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
+import { IconButton } from '../components/iconButton'
+import { SearchField } from '../components/searchField'
 import { Tag } from '../components/common'
 import { SettingsEmpty } from '../components/settingsList'
 import { askAgentAbout, graphql } from '../api'
@@ -11,7 +13,6 @@ import { useToast } from '../components/toast'
 import { useTranslation } from '../i18n/i18n'
 import { FormDialog } from '../components/dialog'
 import { MinusIcon, PlusIcon, SparkIcon } from '../components/icons'
-import { Tooltip } from '../components/tooltip'
 import {
   LIST_RECORD_LINKS,
   RecordKindIcon,
@@ -1362,7 +1363,10 @@ export function KnowledgeGraph({
                     {/* A square with the kind of record's own mark, so that
                         a record is never taken for a page. */}
                     <rect x={-radius} y={-radius} width={radius * 2} height={radius * 2} rx={4} />
-                    <g className="graph-explore-record-icon" transform={`translate(${-radius * 0.65},${-radius * 0.65})`}>
+                    <g
+                      className="graph-explore-record-icon"
+                      transform={`translate(${-radius * 0.65},${-radius * 0.65})`}
+                    >
                       <RecordKindIcon recordKind={node.recordKind} size={radius * 1.3} />
                     </g>
                   </>
@@ -1389,13 +1393,7 @@ export function KnowledgeGraph({
       {isEmbedded ? null : (
         <>
           <div className="graph-explore-lookup">
-            <input
-              type="search"
-              value={query}
-              placeholder={t('knowledge.explore.find')}
-              aria-label={t('knowledge.explore.find')}
-              onChange={(event) => setQuery(event.target.value)}
-            />
+            <SearchField value={query} onChange={setQuery} label={t('knowledge.explore.find')} />
             {found ? (
               <ul className="graph-explore-found">
                 {found.length === 0 ? <li className="muted">{t('knowledge.nothingFound')}</li> : null}
@@ -1414,26 +1412,8 @@ export function KnowledgeGraph({
       )}
 
       <div className="graph-explore-zoom">
-        <Tooltip label={t('knowledge.explore.zoomIn')}>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t('knowledge.explore.zoomIn')}
-            onClick={() => zoomBy(ZOOM_STEP)}
-          >
-            +
-          </button>
-        </Tooltip>
-        <Tooltip label={t('knowledge.explore.zoomOut')}>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t('knowledge.explore.zoomOut')}
-            onClick={() => zoomBy(1 / ZOOM_STEP)}
-          >
-            −
-          </button>
-        </Tooltip>
+        <IconButton label={t('knowledge.explore.zoomIn')} icon={<PlusIcon />} onClick={() => zoomBy(ZOOM_STEP)} />
+        <IconButton label={t('knowledge.explore.zoomOut')} icon={<MinusIcon />} onClick={() => zoomBy(1 / ZOOM_STEP)} />
         {/* Fitting the drawing and filling the screen are two ways of framing
             the same picture, so they are one set, drawn as the dashboard
             draws a set of related buttons everywhere else. */}
@@ -1505,48 +1485,39 @@ export function KnowledgeGraph({
             // Icons, with the words as their titles: four worded buttons
             // did not fit a phone's width and broke their own words.
             <>
-              <Tooltip label={t('knowledge.explore.expand')}>
-                <button
-                  type="button"
-                  className="icon-action graph-explore-dialog-action"
-                  aria-label={t('knowledge.explore.expand')}
-                  onClick={() => {
-                    void expand(chosen.path)
-                    setSelected('')
-                  }}
-                >
-                  <PlusIcon size={18} />
-                </button>
-              </Tooltip>
-              <Tooltip label={t('knowledge.explore.collapse')}>
-                <button
-                  type="button"
-                  className="icon-action graph-explore-dialog-action"
-                  aria-label={t('knowledge.explore.collapse')}
-                  onClick={() => {
-                    collapse(chosen.path)
-                    setSelected('')
-                  }}
-                >
-                  <MinusIcon size={18} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                className="graph-explore-dialog-action"
+                label={t('knowledge.explore.expand')}
+                icon={<PlusIcon />}
+                onClick={() => {
+                  void expand(chosen.path)
+                  setSelected('')
+                }}
+              />
+              <IconButton
+                size="compact"
+                className="graph-explore-dialog-action"
+                label={t('knowledge.explore.collapse')}
+                icon={<MinusIcon />}
+                onClick={() => {
+                  collapse(chosen.path)
+                  setSelected('')
+                }}
+              />
               {/* The agent, pointed at this page: the drawer opens with a
                   chip for it, and the person asks it to dig deeper, or to
                   change what the page says and links to. */}
-              <Tooltip label={t('knowledge.askAgent')}>
-                <button
-                  type="button"
-                  className="icon-action graph-explore-dialog-action"
-                  aria-label={t('knowledge.askAgent')}
-                  onClick={() => {
-                    setSelected('')
-                    if (!askAgentAbout({ path: chosen.path, name: chosen.name })) navigate('/settings/agent')
-                  }}
-                >
-                  <SparkIcon size={18} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                className="graph-explore-dialog-action"
+                label={t('knowledge.askAgent')}
+                icon={<SparkIcon />}
+                onClick={() => {
+                  setSelected('')
+                  if (!askAgentAbout({ path: chosen.path, name: chosen.name })) navigate('/settings/agent')
+                }}
+              />
             </>
           }
         >

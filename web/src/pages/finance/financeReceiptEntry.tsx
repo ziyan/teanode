@@ -5,7 +5,6 @@ import { formatMoney } from '../../components/common'
 import { FormDialog } from '../../components/dialog'
 import { CloseIcon } from '../../components/icons'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { Key, useTranslation } from '../../i18n/i18n'
 import { AGENT_ATTACHMENTS_PATH, amountOf, formatDay, isDecimal } from './financeApi'
 import { CurrencyPicker, useReportingCurrency } from './financeCommon'
@@ -27,6 +26,8 @@ import {
   isOptionalDecimal,
 } from './financeEntryCommon'
 import { useCandidateAgreement } from './financeReceipts'
+import { IconButton } from '../../components/iconButton'
+import { SettingsEmpty } from '../../components/settingsList'
 
 // The dialog that records a receipt by hand: the Add receipt button on the
 // Receipts page opens it. It asks for the receipt as RecordReceipt takes it
@@ -348,17 +349,16 @@ export function ReceiptEntryDialog({
                 />
               </label>
             ) : null}
-            <Tooltip label={t('common.remove')}>
-              <button
-                type="button"
-                className="icon-action danger finance-entry-line-remove"
-                disabled={lines.length === 1}
-                aria-label={`${t('finance.entryLineNumber', { number: index + 1 })}: ${t('common.remove')}`}
-                onClick={() => removeLine(line.key)}
-              >
-                <CloseIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('common.remove')}
+              accessibleLabel={`${t('finance.entryLineNumber', { number: index + 1 })}: ${t('common.remove')}`}
+              icon={<CloseIcon />}
+              tone="danger"
+              className="finance-entry-line-remove"
+              disabled={lines.length === 1}
+              onClick={() => removeLine(line.key)}
+            />
           </div>
         ))}
         <button type="button" onClick={addLine}>
@@ -394,7 +394,7 @@ export function ReceiptEntryDialog({
           <p>{shownPreview.receiptCheckSummary}</p>
           {shownPreview.isReplacing ? <p className="muted">{t('finance.entryReceiptReplacing')}</p> : null}
           {candidates.length === 0 ? (
-            <p className="muted">{t('finance.entryNoCandidates')}</p>
+            <SettingsEmpty isCompact>{t('finance.entryNoCandidates')}</SettingsEmpty>
           ) : (
             <>
               <p className="muted">{t('finance.entryCandidates')}</p>

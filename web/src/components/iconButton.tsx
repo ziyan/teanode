@@ -12,12 +12,15 @@ import { Tooltip } from './tooltip'
 // glyph's size comes from the button, so a caller never passes one: two
 // buttons side by side always match.
 //
-// Its name is the label a screen reader says and the tooltip shows; a
+// Its name is the label the tooltip shows and a screen reader says; a
 // picture alone tells a sighted person what it does only after they have
-// learned it. Set isTooltipShown to false only where the name is already in
-// words beside it.
+// learned it. In a row, the tooltip says what it does ("Delete") and
+// accessibleLabel says what to as well ("Groceries: Delete"), since a screen
+// reader hears the button without the row around it. Set isTooltipShown to
+// false only where the name is already in words beside it.
 type IconButtonProps = {
   label: string
+  accessibleLabel?: string
   icon: React.ReactNode
   size?: 'regular' | 'compact'
   tone?: 'danger'
@@ -31,7 +34,19 @@ type IconButtonProps = {
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label' | 'aria-pressed'>
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { label, icon, size = 'regular', tone, isPressed, isTooltipShown = true, to, className, type = 'button', ...rest },
+  {
+    label,
+    accessibleLabel,
+    icon,
+    size = 'regular',
+    tone,
+    isPressed,
+    isTooltipShown = true,
+    to,
+    className,
+    type = 'button',
+    ...rest
+  },
   ref,
 ) {
   const classes = [
@@ -47,7 +62,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   // so it cannot be followed and says why it is grey.
   const control =
     to !== undefined && !rest.disabled ? (
-      <Link to={to} className={classes} aria-label={label}>
+      <Link to={to} className={classes} aria-label={accessibleLabel ?? label}>
         {icon}
       </Link>
     ) : (
@@ -55,7 +70,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
         ref={ref}
         type={type}
         className={classes}
-        aria-label={label}
+        aria-label={accessibleLabel ?? label}
         aria-pressed={isPressed === undefined ? undefined : isPressed}
         {...rest}
       >

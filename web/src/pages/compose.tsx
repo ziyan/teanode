@@ -3,14 +3,15 @@ import { Link, useSearchParams } from 'react-router-dom'
 
 import { Domain, Rendered, Template, graphql } from '../api'
 import { ErrorMessage, Loading, formatBytes } from '../components/common'
+import { IconButton } from '../components/iconButton'
 import { CloseIcon, PaperclipIcon } from '../components/icons'
+import { SettingsEmpty } from '../components/settingsList'
 import { RenderedPreview, useDebounced } from '../components/preview'
 import { RichTextEditor, htmlToText, textToHtml } from '../components/richText'
 import { Tabs } from '../components/tabs'
 import { useQuery } from '../components/useQuery'
 import { Trans, useTranslation } from '../i18n/i18n'
 import { Select } from '../components/select'
-import { Tooltip } from '../components/tooltip'
 
 const DOMAINS = `{ ListDomains { id domain } }`
 
@@ -428,7 +429,7 @@ export function ComposePage() {
                 ))}
               </div>
             ) : (
-              <p className="muted">{t('compose.noVariables')}</p>
+              <SettingsEmpty isCompact>{t('compose.noVariables')}</SettingsEmpty>
             )}
           </>
         )}
@@ -498,16 +499,13 @@ export function ComposePage() {
               <PaperclipIcon size={14} />
               <span className="attachment-name">{file.name}</span>
               <span className="muted">{formatBytes(file.size)}</span>
-              <Tooltip label={t('common.remove')}>
-                <button
-                  className="icon-action"
-                  type="button"
-                  aria-label={`${file.name}: ${t('common.remove')}`}
-                  onClick={() => setFiles(files.filter((_, position) => position !== index))}
-                >
-                  <CloseIcon size={14} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('common.remove')}
+                accessibleLabel={`${file.name}: ${t('common.remove')}`}
+                icon={<CloseIcon />}
+                onClick={() => setFiles(files.filter((_, position) => position !== index))}
+              />
             </div>
           ))}
           <div className="attachment-actions">

@@ -6,6 +6,7 @@ import { useTranslation } from '../i18n/i18n'
 import { CloseIcon, GraphIcon, MailIcon, SparkIcon } from './icons'
 import { useToast } from './toast'
 import { useQuery } from './useQuery'
+import { IconButton } from './iconButton'
 
 // An idea is an offer of work the agent can do for the person, with what
 // became of it. The Ideas section of the Goals tab lists them all; the drawer shows the first
@@ -189,16 +190,15 @@ export function IdeaRow({
         </span>
       </button>
       {onDismiss ? (
-        <button
-          type="button"
-          className="icon-action idea-dismiss"
+        <IconButton
+          size="compact"
+          className="idea-dismiss"
           disabled={busy}
-          title={t('ideas.notInterested')}
-          aria-label={`${idea.headline}: ${t('ideas.notInterested')}`}
+          label={t('ideas.notInterested')}
+          accessibleLabel={`${idea.headline}: ${t('ideas.notInterested')}`}
+          icon={<CloseIcon />}
           onClick={() => onDismiss(idea)}
-        >
-          <CloseIcon size={14} />
-        </button>
+        />
       ) : null}
       {idea.suggestionReason || idea.evidence.length > 0 ? (
         <div className="idea-foot">

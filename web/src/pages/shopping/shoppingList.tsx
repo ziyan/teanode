@@ -9,7 +9,6 @@ import { Pager, useKeepPageInRange, usePageInAddress } from '../../components/pa
 import { SettingsEmpty } from '../../components/settingsList'
 import { TabItem, Tabs } from '../../components/tabs'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { Key, useTranslation } from '../../i18n/i18n'
 import { useSession } from '../../session'
@@ -49,6 +48,8 @@ import { ShoppingPaneBack, useShoppingLayout } from './shoppingLayout'
 import { ShoppingViewSwitch, useShoppingView } from './shoppingView'
 import { ShoppingShareDialog } from './shoppingShareDialog'
 import { useShoppingEvents } from './useShoppingEvents'
+import { IconButton } from '../../components/iconButton'
+import { SearchField } from '../../components/searchField'
 
 // One list: who it is shared with, who is shopping it now, the buttons that
 // act on it, and its items in four tabs (the tab is in the address, as is the
@@ -286,27 +287,22 @@ export function ShoppingListPage() {
             ))}
           </div>
           <div className="row-actions head-icons">
-            <Tooltip label={t('common.rename')}>
-              <button
-                type="button"
-                className="icon-action"
-                aria-label={`${shoppingList.listName}: ${t('common.rename')}`}
-                onClick={() => setOpened({ dialogKind: 'rename' })}
-              >
-                <PencilIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('common.rename')}
+              accessibleLabel={`${shoppingList.listName}: ${t('common.rename')}`}
+              icon={<PencilIcon />}
+              onClick={() => setOpened({ dialogKind: 'rename' })}
+            />
             {shoppingList.isOwner ? (
-              <Tooltip label={t('shopping.deleteList')}>
-                <button
-                  type="button"
-                  className="icon-action danger"
-                  aria-label={`${shoppingList.listName}: ${t('shopping.deleteList')}`}
-                  onClick={() => setOpened({ dialogKind: 'deleteList' })}
-                >
-                  <TrashIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('shopping.deleteList')}
+                accessibleLabel={`${shoppingList.listName}: ${t('shopping.deleteList')}`}
+                icon={<TrashIcon />}
+                tone="danger"
+                onClick={() => setOpened({ dialogKind: 'deleteList' })}
+              />
             ) : null}
           </div>
         </div>
@@ -368,18 +364,17 @@ export function ShoppingListPage() {
 
         {resumeHere ? <ShoppingResumeRow shoppingTrip={resumeHere} onResumed={() => void reloadAll()} /> : null}
 
-        <div className="shopping-search-row">
-          <input
-            type="search"
-            value={searchText}
-            placeholder={t('shopping.searchPlaceholder')}
-            aria-label={t('shopping.searchPlaceholder')}
-            onChange={(event) => changeSearch(event.target.value)}
-            onKeyDown={(event) => {
+        <SearchField
+          className="shopping-search-row"
+          label={t('shopping.searchPlaceholder')}
+          value={searchText}
+          onChange={changeSearch}
+          inputProps={{
+            onKeyDown: (event) => {
               if (event.key === 'Escape') changeSearch('')
-            }}
-          />
-        </div>
+            },
+          }}
+        />
 
         <div className="shopping-tabs-row">
           <Tabs items={tabs} active={tab} onSelect={selectTab} />

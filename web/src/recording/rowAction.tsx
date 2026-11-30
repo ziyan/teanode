@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Tooltip } from '../components/tooltip'
+import { IconButton } from '../components/iconButton'
 
 export function RecordingRowAction({
   label,
@@ -15,16 +15,13 @@ export function RecordingRowAction({
   onClick: () => void
 }) {
   return (
-    <Tooltip label={label}>
-      <button
-        type="button"
-        className={isDestructive ? 'icon-action danger' : 'icon-action'}
-        aria-label={label}
-        disabled={disabled}
-        onClick={onClick}
-      >
-        {icon}
-      </button>
-    </Tooltip>
+    <IconButton
+      size="compact"
+      tone={isDestructive ? 'danger' : undefined}
+      label={label}
+      icon={icon}
+      disabled={disabled}
+      onClick={onClick}
+    />
   )
 }

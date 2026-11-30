@@ -6,7 +6,6 @@ import { FormDialog } from '../../components/dialog'
 import { ArrowLeftIcon, PlusIcon } from '../../components/icons'
 import { SettingsEmpty, SettingsSection } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
 import { hasPermission, useSession } from '../../session'
@@ -29,6 +28,7 @@ import {
   shoppingListAddress,
   shoppingStoreAddress,
 } from './shoppingItems'
+import { IconButton } from '../../components/iconButton'
 
 // The Shopping page, drawn as the mailbox is: the person's lists (their own
 // first, then the ones shared with them) and the stores their items are for
@@ -247,16 +247,12 @@ export function ShoppingPaneBack() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   return (
-    <Tooltip label={t('shopping.backToLists')}>
-      <button
-        type="button"
-        className="icon-button shopping-pane-back"
-        aria-label={t('shopping.backToLists')}
-        onClick={() => navigate(SHOPPING_PATH)}
-      >
-        <ArrowLeftIcon size={16} />
-      </button>
-    </Tooltip>
+    <IconButton
+      label={t('shopping.backToLists')}
+      icon={<ArrowLeftIcon />}
+      className="shopping-pane-back"
+      onClick={() => navigate(SHOPPING_PATH)}
+    />
   )
 }
 

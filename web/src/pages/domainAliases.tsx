@@ -3,7 +3,6 @@ import { useParams } from 'react-router-dom'
 
 import { Alias, graphql } from '../api'
 import { Tag } from '../components/common'
-import { Tooltip } from '../components/tooltip'
 import { ConfirmDialog, FormDialog } from '../components/dialog'
 import { PencilIcon, TrashIcon } from '../components/icons'
 import { SettingsEmpty, SettingsSection } from '../components/settingsList'
@@ -12,6 +11,7 @@ import { useQuery } from '../components/useQuery'
 import { useTranslation } from '../i18n/i18n'
 import { DomainTabProps } from './domainTabs'
 import { Select } from '../components/select'
+import { IconButton } from '../components/iconButton'
 
 const MAILBOXES = `{ ListAllMailboxes { id name userId username userName } }`
 
@@ -172,26 +172,21 @@ export function DomainAliasesTab({ domain, run }: DomainTabProps) {
                   </td>
                   <td className="shrink">
                     <div className="row-actions">
-                      <Tooltip label={t('common.edit')}>
-                        <button
-                          type="button"
-                          className="icon-action"
-                          aria-label={`${aliasName(alias)}: ${t('common.edit')}`}
-                          onClick={() => edit(alias)}
-                        >
-                          <PencilIcon size={16} />
-                        </button>
-                      </Tooltip>
-                      <Tooltip label={t('common.remove')}>
-                        <button
-                          type="button"
-                          className="icon-action danger"
-                          aria-label={`${aliasName(alias)}: ${t('common.remove')}`}
-                          onClick={() => setDeleting(alias)}
-                        >
-                          <TrashIcon size={16} />
-                        </button>
-                      </Tooltip>
+                      <IconButton
+                        size="compact"
+                        label={t('common.edit')}
+                        accessibleLabel={`${aliasName(alias)}: ${t('common.edit')}`}
+                        icon={<PencilIcon />}
+                        onClick={() => edit(alias)}
+                      />
+                      <IconButton
+                        size="compact"
+                        label={t('common.remove')}
+                        accessibleLabel={`${aliasName(alias)}: ${t('common.remove')}`}
+                        icon={<TrashIcon />}
+                        tone="danger"
+                        onClick={() => setDeleting(alias)}
+                      />
                     </div>
                   </td>
                 </tr>

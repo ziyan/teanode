@@ -10,6 +10,7 @@ import { hasPermission, useSession } from '../session'
 import { PasswordUsage, sortNewestFirst } from '../components/passwordUsage'
 import { useTranslation } from '../i18n/i18n'
 import { DeviceSetupDialog, DEVICE_SETUP_CAPABILITIES, type DeviceSetupCapabilities } from '../components/deviceSetup'
+import { IconButton } from '../components/iconButton'
 
 type Credential = {
   id: string
@@ -193,18 +194,16 @@ function AccountDeviceSetupPage() {
                 </>
               }
               actions={
-                <button
-                  type="button"
-                  className="icon-action danger"
-                  title={t('services.revoke')}
-                  aria-label={credential.credentialName + ': ' + t('services.revoke')}
+                <IconButton
+                  size="compact"
+                  label={credential.credentialName + ': ' + t('services.revoke')}
+                  icon={<TrashIcon />}
+                  tone="danger"
                   onClick={() => {
                     setProblem(null)
                     setRevoking(credential)
                   }}
-                >
-                  <TrashIcon size={16} />
-                </button>
+                />
               }
             />
           )

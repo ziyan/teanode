@@ -7,7 +7,6 @@ import { CloseIcon, LocationIcon } from '../../components/icons'
 import { LocationMap } from '../../components/locationMap'
 import { SettingsSection } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
 import {
@@ -26,6 +25,7 @@ import {
   wholeNumberText,
   workoutName,
 } from './healthApi'
+import { IconButton } from '../../components/iconButton'
 
 // The readings behind a type, newest first, a page at a time with the page in
 // the address, and a workout's route on the same map the Location page draws
@@ -135,16 +135,13 @@ export function HealthSamples({
             width: '5rem',
             render: (row: HealthSample) =>
               row.hasRoute ? (
-                <Tooltip label={t('health.showRoute')}>
-                  <button
-                    type="button"
-                    className="icon-action"
-                    aria-label={`${readingOf(row)}: ${t('health.showRoute')}`}
-                    onClick={() => onRoute(row.healthSampleId)}
-                  >
-                    <LocationIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  size="compact"
+                  label={t('health.showRoute')}
+                  accessibleLabel={`${readingOf(row)}: ${t('health.showRoute')}`}
+                  icon={<LocationIcon />}
+                  onClick={() => onRoute(row.healthSampleId)}
+                />
               ) : null,
           },
         ]
@@ -262,17 +259,7 @@ function WorkoutRoute({
     <SettingsSection card>
       <div className="health-route-head">
         <h3>{title}</h3>
-        <Tooltip label={t('common.close')}>
-          <button
-            ref={closeButton}
-            type="button"
-            className="icon-action"
-            aria-label={t('common.close')}
-            onClick={onClose}
-          >
-            <CloseIcon size={16} />
-          </button>
-        </Tooltip>
+        <IconButton size="compact" label={t('common.close')} icon={<CloseIcon />} ref={closeButton} onClick={onClose} />
       </div>
       <ErrorMessage error={route.error} />
       {route.loading && !route.data ? <Loading /> : null}

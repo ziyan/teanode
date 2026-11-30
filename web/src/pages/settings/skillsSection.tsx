@@ -2,14 +2,15 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 
 import { graphql } from '../../api'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../../components/settingsList'
-import { Tag } from '../../components/common'
+import { Loading, Tag } from '../../components/common'
 import { Select } from '../../components/select'
-import { Tooltip } from '../../components/tooltip'
 import { TrashIcon } from '../../components/icons'
 import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { useToast } from '../../components/toast'
 import { useTranslation } from '../../i18n/i18n'
 import { UPDATE } from './integrations'
+import { IconButton } from '../../components/iconButton'
+import { SearchField } from '../../components/searchField'
 
 // Skills: tools that arrive without a release. The operator installs one
 // from the registry and everybody's agent is offered what it declares,
@@ -259,17 +260,15 @@ export function SkillsSection() {
                   >
                     {skill.enabled ? t('agentSettings.skillDisable') : t('agentSettings.skillEnable')}
                   </button>
-                  <Tooltip label={t('agentSettings.remove')}>
-                    <button
-                      type="button"
-                      className="icon-action danger"
-                      aria-label={`${skill.name}: ${t('agentSettings.remove')}`}
-                      disabled={busy === skill.name}
-                      onClick={() => setRemoving(skill)}
-                    >
-                      <TrashIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('agentSettings.remove')}
+                    accessibleLabel={`${skill.name}: ${t('agentSettings.remove')}`}
+                    icon={<TrashIcon />}
+                    tone="danger"
+                    disabled={busy === skill.name}
+                    onClick={() => setRemoving(skill)}
+                  />
                 </>
               }
             />
@@ -283,16 +282,15 @@ export function SkillsSection() {
         title={t('agentSettings.skillRegistry')}
         description={t('agentSettings.skillRegistryDescription')}
         action={
-          <input
-            type="search"
+          <SearchField
+            size="compact"
             value={filter}
-            placeholder={t('agentSettings.skillRegistryFilter')}
-            aria-label={t('agentSettings.skillRegistryFilter')}
-            onChange={(event) => setFilter(event.target.value)}
+            onChange={setFilter}
+            label={t('agentSettings.skillRegistryFilter')}
           />
         }
       >
-        {offers === null ? <p className="muted">{t('agentSettings.skillRegistryLoading')}</p> : null}
+        {offers === null ? <Loading /> : null}
         {offers !== null && offers.length === 0 ? <SettingsEmpty>{t('agentSettings.noOffers')}</SettingsEmpty> : null}
         {(offers ?? [])
           .filter((offer) => {

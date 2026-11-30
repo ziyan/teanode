@@ -11,8 +11,9 @@ import {
   newMailConditions,
 } from './mailConditions'
 import { Select } from './select'
-import { Tooltip } from './tooltip'
 import { WeekdayButtons, languageWeekStart, weekdayName } from './weekdayButtons'
+import { IconButton } from './iconButton'
+import { SegmentedControl } from './segmentedControl'
 
 // When a goal runs, in words and as a form. A goal's times are each a cron
 // line in the person's zone ("30 7 * * 1-5" is weekdays at 7:30) or one
@@ -212,20 +213,13 @@ export function GoalWhenEditor({
   return (
     <>
       <div className="field-label">{t('goals.when')}</div>
-      <div className="segmented" role="group" aria-label={t('goals.when')}>
-        {MODES.map((mode) => (
-          <button
-            key={mode.whenMode}
-            type="button"
-            className={draft.whenMode === mode.whenMode ? 'active' : undefined}
-            aria-pressed={draft.whenMode === mode.whenMode}
-            disabled={isDisabled}
-            onClick={() => onChange({ ...draft, whenMode: mode.whenMode })}
-          >
-            {t(mode.label)}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        size="compact"
+        label={t('goals.when')}
+        options={MODES.map((mode) => ({ key: mode.whenMode, label: t(mode.label), isDisabled }))}
+        selectedKey={draft.whenMode}
+        onSelect={(whenMode) => onChange({ ...draft, whenMode })}
+      />
       {draft.whenMode === 'ownPace' ? <p className="muted">{t('goals.whenOwnPaceHint')}</p> : null}
       {draft.whenMode === 'setTimes' ? (
         <>
@@ -276,17 +270,14 @@ export function GoalWhenEditor({
                   onChange={(event) => changeTime(index, { time: event.target.value })}
                 />
               )}
-              <Tooltip label={t('common.remove')}>
-                <button
-                  type="button"
-                  className="icon-action danger"
-                  aria-label={t('common.remove')}
-                  disabled={isDisabled || draft.timeDrafts.length === 1}
-                  onClick={() => onChange({ ...draft, timeDrafts: draft.timeDrafts.filter((_, at) => at !== index) })}
-                >
-                  <TrashIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                tone="danger"
+                label={t('common.remove')}
+                icon={<TrashIcon />}
+                disabled={isDisabled || draft.timeDrafts.length === 1}
+                onClick={() => onChange({ ...draft, timeDrafts: draft.timeDrafts.filter((_, at) => at !== index) })}
+              />
             </div>
           ))}
           <div>

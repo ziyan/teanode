@@ -9,8 +9,8 @@ import { personLabel, personName } from './personLabel'
 import { Select } from './select'
 import { SettingsEmpty, SettingsRow, SettingsSection } from './settingsList'
 import { useToast } from './toast'
-import { Tooltip } from './tooltip'
 import { useQuery } from './useQuery'
+import { IconButton } from './iconButton'
 
 // Sharing where the person is: with one person in a circle they share, or with
 // a whole circle, at "where I am now" or "where I am and where I have been".
@@ -129,19 +129,16 @@ export function LocationSharing() {
             title={name}
             badge={<Tag value={t(`location.shareLevelName.${share.shareLevel}` as Key)} />}
             actions={
-              <Tooltip label={t('location.shareStop', { name })}>
-                <button
-                  type="button"
-                  className="icon-action danger"
-                  aria-label={t('location.shareStop', { name })}
-                  disabled={isBusy}
-                  onClick={() =>
-                    void run(() => graphql(UNSHARE, { shareId: share.id }), t('location.shareStopped', { name }))
-                  }
-                >
-                  <CloseIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                tone="danger"
+                label={t('location.shareStop', { name })}
+                icon={<CloseIcon />}
+                disabled={isBusy}
+                onClick={() =>
+                  void run(() => graphql(UNSHARE, { shareId: share.id }), t('location.shareStopped', { name }))
+                }
+              />
             }
           />
         )
@@ -149,7 +146,7 @@ export function LocationSharing() {
 
       {choices.data && people.length === 0 && circles.length === 0 ? (
         <>
-          <p className="muted">{t('location.shareNoPeople')}</p>
+          <SettingsEmpty isCompact>{t('location.shareNoPeople')}</SettingsEmpty>
           <p>
             <button type="button" onClick={() => navigate('/circles')}>
               {t('circles.open')}

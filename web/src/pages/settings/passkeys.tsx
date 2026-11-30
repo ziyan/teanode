@@ -4,13 +4,13 @@ import { Passkey, PasskeyCeremony, PasskeyPolicy, graphql } from '../../api'
 import { ErrorMessage, Loading, Tag, formatTime } from '../../components/common'
 import { PencilIcon, TrashIcon } from '../../components/icons'
 import { RelativeTime, hasTime } from '../../components/relativeTime'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../../components/settingsList'
 import { canceled, createCredential, isPasskeySupported } from '../../passkeys'
 import { useToast } from '../../components/toast'
 import { useTranslation } from '../../i18n/i18n'
+import { IconButton } from '../../components/iconButton'
 
 const PASSKEYS = `
   {
@@ -167,29 +167,24 @@ export function PasskeysPage() {
               }
               actions={
                 <div className="row-actions">
-                  <Tooltip label={t('passkeys.rename')}>
-                    <button
-                      className="icon-action"
-                      type="button"
-                      aria-label={`${passkey.name}: ${t('passkeys.rename')}`}
-                      onClick={() => {
-                        setName(passkey.name)
-                        setRenaming(passkey)
-                      }}
-                    >
-                      <PencilIcon size={16} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={t('passkeys.remove')}>
-                    <button
-                      className="icon-action danger"
-                      type="button"
-                      aria-label={`${passkey.name}: ${t('passkeys.remove')}`}
-                      onClick={() => setRemoving(passkey)}
-                    >
-                      <TrashIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('passkeys.rename')}
+                    accessibleLabel={`${passkey.name}: ${t('passkeys.rename')}`}
+                    icon={<PencilIcon />}
+                    onClick={() => {
+                      setName(passkey.name)
+                      setRenaming(passkey)
+                    }}
+                  />
+                  <IconButton
+                    size="compact"
+                    label={t('passkeys.remove')}
+                    accessibleLabel={`${passkey.name}: ${t('passkeys.remove')}`}
+                    icon={<TrashIcon />}
+                    tone="danger"
+                    onClick={() => setRemoving(passkey)}
+                  />
                 </div>
               }
             />

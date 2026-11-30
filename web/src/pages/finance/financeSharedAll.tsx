@@ -8,7 +8,6 @@ import { Select } from '../../components/select'
 import { SeriesChart } from '../../components/seriesChart'
 import { SettingsEmpty, SettingsSection } from '../../components/settingsList'
 import { Tabs } from '../../components/tabs'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
 import { FINANCE_TABS } from '../../pageTabs'
@@ -22,6 +21,8 @@ import {
   SharedFinanceSpendingRow,
 } from './financeShareApi'
 import { RING_SLICE_COUNT, SpendingRing, foldIntoOther, ringSliceClass } from './spendingRing'
+import { IconButton } from '../../components/iconButton'
+import { PageToolbar } from '../../components/pageToolbar'
 
 // What somebody who shares all of their finance shows the person, under
 // Showing on the Finance page: one combined view across every account they
@@ -155,52 +156,45 @@ function SharedAllSpending({ ownerUserId, ownerName }: { ownerUserId: string; ow
   const hasMoney = (rows ?? []).length > 0
 
   const picker = hasMoney ? (
-    <div className="finance-period-bar">
-      <div className="finance-period">
-        {currencies.length > 1 ? (
-          <label className="shrink">
-            <span className="visually-hidden">{t('finance.sharedCurrency')}</span>
-            <Select
-              value={currency}
-              label={t('finance.sharedCurrency')}
-              options={currencies.map((code) => ({ value: code, label: code }))}
-              onChange={(code) => select({ currency: code === currencies[0] ? '' : code })}
-            />
-          </label>
-        ) : null}
-        <div className="finance-period-step">
-          <Tooltip label={t('finance.previousMonth')}>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t('finance.previousMonth')}
+    <PageToolbar
+      className="finance-period-bar"
+      end={
+        <div className="finance-period">
+          {currencies.length > 1 ? (
+            <label className="shrink">
+              <span className="visually-hidden">{t('finance.sharedCurrency')}</span>
+              <Select
+                value={currency}
+                label={t('finance.sharedCurrency')}
+                options={currencies.map((code) => ({ value: code, label: code }))}
+                onChange={(code) => select({ currency: code === currencies[0] ? '' : code })}
+              />
+            </label>
+          ) : null}
+          <div className="finance-period-step">
+            <IconButton
+              label={t('finance.previousMonth')}
+              icon={<ChevronLeftIcon />}
               disabled={earlier === null}
               onClick={() => earlier && selectMonth(earlier)}
-            >
-              <ChevronLeftIcon size={16} />
-            </button>
-          </Tooltip>
-          <Select
-            className="finance-period-select"
-            value={month}
-            label={t('finance.month')}
-            options={monthOptions.map((option) => ({ value: option, label: monthLabel(option, 'long') }))}
-            onChange={selectMonth}
-          />
-          <Tooltip label={t('finance.nextMonth')}>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t('finance.nextMonth')}
+            />
+            <Select
+              className="finance-period-select"
+              value={month}
+              label={t('finance.month')}
+              options={monthOptions.map((option) => ({ value: option, label: monthLabel(option, 'long') }))}
+              onChange={selectMonth}
+            />
+            <IconButton
+              label={t('finance.nextMonth')}
+              icon={<ChevronRightIcon />}
               disabled={later === null}
               onClick={() => later && selectMonth(later)}
-            >
-              <ChevronRightIcon size={16} />
-            </button>
-          </Tooltip>
+            />
+          </div>
         </div>
-      </div>
-    </div>
+      }
+    />
   ) : null
 
   return (

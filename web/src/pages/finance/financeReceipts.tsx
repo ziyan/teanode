@@ -30,6 +30,8 @@ import {
   formatDay,
   hasAmount,
 } from './financeApi'
+import { IconButton } from '../../components/iconButton'
+import { SettingsEmpty } from '../../components/settingsList'
 
 // Receipts and the annotation in a finance transaction's details. The
 // dialog keeps the state (useTransactionReceipts) and draws the section
@@ -466,16 +468,13 @@ function OpenMessageButton({ mailboxItemId, name }: { mailboxItemId: string; nam
     }
   }
   return (
-    <Tooltip label={t('finance.openReceiptMessage')}>
-      <button
-        type="button"
-        className="icon-action"
-        aria-label={`${name}: ${t('finance.openReceiptMessage')}`}
-        onClick={() => void openMessage()}
-      >
-        <MailIcon size={16} />
-      </button>
-    </Tooltip>
+    <IconButton
+      size="compact"
+      label={t('finance.openReceiptMessage')}
+      accessibleLabel={`${name}: ${t('finance.openReceiptMessage')}`}
+      icon={<MailIcon />}
+      onClick={() => void openMessage()}
+    />
   )
 }
 
@@ -521,13 +520,13 @@ export function ReceiptSource({ receipt, name }: { receipt: FinanceReceipt; name
     return (
       <Tooltip label={t('finance.openReceiptFile')}>
         <a
-          className="icon-action"
+          className="icon-button is-compact"
           href={`${AGENT_ATTACHMENTS_PATH}/${encodeURIComponent(receipt.agentAttachmentId)}`}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`${name}: ${t('finance.openReceiptFile')}`}
         >
-          <PictureIcon size={16} />
+          <PictureIcon />
         </a>
       </Tooltip>
     )
@@ -633,7 +632,9 @@ export function FinanceReceiptsSection({
       </div>
       <p className="muted field-hint">{t('finance.receiptsHint')}</p>
       {isLoading ? <Loading /> : null}
-      {!isLoading && !hasError && receipts.length === 0 ? <p className="muted">{t('finance.noReceipts')}</p> : null}
+      {!isLoading && !hasError && receipts.length === 0 ? (
+        <SettingsEmpty isCompact>{t('finance.noReceipts')}</SettingsEmpty>
+      ) : null}
       {receipts.map((receipt) => {
         const name = receiptName(receipt, fallbackName)
         const matchedAmount = matchedAmountFor(receipt, financeTransaction.id)
@@ -658,28 +659,23 @@ export function FinanceReceiptsSection({
               </div>
               <div className="row-actions">
                 <ReceiptSource receipt={receipt} name={name} />
-                <Tooltip label={t('finance.unmatchReceipt')}>
-                  <button
-                    type="button"
-                    className="icon-action"
-                    disabled={isBusy}
-                    aria-label={`${name}: ${t('finance.unmatchReceipt')}`}
-                    onClick={() => onUnmatch(receipt)}
-                  >
-                    <UnlinkIcon size={16} />
-                  </button>
-                </Tooltip>
-                <Tooltip label={t('finance.deleteReceipt')}>
-                  <button
-                    type="button"
-                    className="icon-action danger"
-                    disabled={isBusy}
-                    aria-label={`${name}: ${t('finance.deleteReceipt')}`}
-                    onClick={() => onDelete(receipt)}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  size="compact"
+                  label={t('finance.unmatchReceipt')}
+                  accessibleLabel={`${name}: ${t('finance.unmatchReceipt')}`}
+                  icon={<UnlinkIcon />}
+                  disabled={isBusy}
+                  onClick={() => onUnmatch(receipt)}
+                />
+                <IconButton
+                  size="compact"
+                  label={t('finance.deleteReceipt')}
+                  accessibleLabel={`${name}: ${t('finance.deleteReceipt')}`}
+                  icon={<TrashIcon />}
+                  tone="danger"
+                  disabled={isBusy}
+                  onClick={() => onDelete(receipt)}
+                />
               </div>
             </div>
             <p className="muted finance-receipt-detail">
@@ -819,7 +815,7 @@ export function ReceiptMatchChooser({
           <p className="muted">{t('finance.matchReceiptHint')}</p>
           {proposals === null ? <Loading /> : null}
           {proposals !== null && proposals.length === 0 ? (
-            <p className="muted">{t('finance.noReceiptCandidates')}</p>
+            <SettingsEmpty isCompact>{t('finance.noReceiptCandidates')}</SettingsEmpty>
           ) : null}
           {proposals && proposals.length > 0 ? (
             <ul className="finance-receipt-candidates">
@@ -844,17 +840,14 @@ export function ReceiptMatchChooser({
                           .join(' · ')}
                       </span>
                     </div>
-                    <Tooltip label={t('finance.matchThisReceipt')}>
-                      <button
-                        type="button"
-                        className="icon-action"
-                        disabled={isBusy}
-                        aria-label={`${name}: ${t('finance.matchThisReceipt')}`}
-                        onClick={() => onMatch(receipt, candidate.matchedAmount)}
-                      >
-                        <LinkIcon size={16} />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      size="compact"
+                      label={t('finance.matchThisReceipt')}
+                      accessibleLabel={`${name}: ${t('finance.matchThisReceipt')}`}
+                      icon={<LinkIcon />}
+                      disabled={isBusy}
+                      onClick={() => onMatch(receipt, candidate.matchedAmount)}
+                    />
                   </li>
                 )
               })}

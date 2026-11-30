@@ -62,7 +62,11 @@ export function QueuePage() {
         value: (delivery) => delivery.recipient,
         sort: (first, second) => (first.recipient ?? '').localeCompare(second.recipient ?? ''),
         render: (delivery) =>
-          delivery.mailId ? <Link to={`/manage/mail/${delivery.mailId}`}>{delivery.recipient}</Link> : delivery.recipient,
+          delivery.mailId ? (
+            <Link to={`/manage/mail/${delivery.mailId}`}>{delivery.recipient}</Link>
+          ) : (
+            delivery.recipient
+          ),
       },
       {
         key: 'kind',

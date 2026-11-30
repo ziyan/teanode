@@ -17,6 +17,7 @@ import {
   useEnumLabel,
 } from '../components/common'
 import { useQuery } from '../components/useQuery'
+import { SegmentedControl } from '../components/segmentedControl'
 import { SettingsEmpty } from '../components/settingsList'
 import { MessageFrame } from '../components/messageFrame'
 import { HighlightedHtml } from '../components/highlightHtml'
@@ -134,7 +135,7 @@ export function MailDetailPage() {
   const label = useEnumLabel()
   const { mailId } = useParams()
   const { data, error, loading } = useQuery(() => graphql<Response>(MAIL, { mailId }), [mailId])
-  const [marked, setMarked] = useState<string | null>(null)
+  const [marked, setMarked] = useState<'spam' | 'ham' | null>(null)
   const [marking, setMarking] = useState(false)
   const [markError, setMarkError] = useState<string | null>(null)
   const [learned, setLearned] = useState<{ spam: number; ham: number } | null>(null)
@@ -143,7 +144,8 @@ export function MailDetailPage() {
   // far the classifier has got. Local state only ever knew about a marking
   // made on this visit, so a reload offered to teach a message again.
   useEffect(() => {
-    setMarked(data?.GetSpamTraining?.label ?? null)
+    const label = data?.GetSpamTraining?.label
+    setMarked(label === 'spam' || label === 'ham' ? label : null)
     const antispam = data?.GetSettings?.antispam
     setLearned(antispam ? { spam: antispam.bayesLearnedSpam, ham: antispam.bayesLearnedHam } : null)
   }, [data])
@@ -204,26 +206,16 @@ export function MailDetailPage() {
           the message's current label, and pressing it again clears it. */}
       {data.GetSettings?.antispam?.effectiveEngine === 'builtin' && data.GetSettings.antispam.bayesEnabled ? (
         <div className="mark-spam">
-          <div className="segmented" role="group" aria-label={t('mailDetail.markPrompt')}>
-            <button
-              type="button"
-              className={marked === 'spam' ? 'active bad' : ''}
-              aria-pressed={marked === 'spam'}
-              disabled={marking}
-              onClick={() => mark(marked === 'spam' ? null : 'spam')}
-            >
-              {t('mailDetail.markSpam')}
-            </button>
-            <button
-              type="button"
-              className={marked === 'ham' ? 'active good' : ''}
-              aria-pressed={marked === 'ham'}
-              disabled={marking}
-              onClick={() => mark(marked === 'ham' ? null : 'ham')}
-            >
-              {t('mailDetail.markHam')}
-            </button>
-          </div>
+          <SegmentedControl
+            size="compact"
+            label={t('mailDetail.markPrompt')}
+            options={[
+              { key: 'spam', label: t('mailDetail.markSpam'), tone: 'bad', isDisabled: marking },
+              { key: 'ham', label: t('mailDetail.markHam'), tone: 'good', isDisabled: marking },
+            ]}
+            selectedKey={marked}
+            onSelect={(key) => mark(marked === key ? null : key)}
+          />
           <span className="muted">
             {markError
               ? markError
@@ -553,7 +545,10 @@ export function MessageContent({
               {content.hasRemoteContent && !allowed && (
                 <div className="banner">
                   {t('mailDetail.remoteBlocked')}{' '}
-                  <button /* link-button: words inside the banner sentence */ className="link" onClick={() => void showImages()}>
+                  <button
+                    /* link-button: words inside the banner sentence */ className="link"
+                    onClick={() => void showImages()}
+                  >
                     {t('mailDetail.loadRemote')}
                   </button>
                 </div>
@@ -614,7 +609,10 @@ export function MessageContent({
               {content.hasRemoteContent && !allowed && (
                 <div className="banner">
                   {t('mailDetail.remoteBlocked')}{' '}
-                  <button /* link-button: words inside the banner sentence */ className="link" onClick={() => void showImages()}>
+                  <button
+                    /* link-button: words inside the banner sentence */ className="link"
+                    onClick={() => void showImages()}
+                  >
                     {t('mailDetail.loadRemote')}
                   </button>
                 </div>
@@ -626,27 +624,18 @@ export function MessageContent({
                 darkens while keeping its pictures the right way round. */}
               {dark && (
                 <div className="frame-mode">
-                  <div className="segmented" role="group" aria-label={t('mailDetail.frameMode')}>
-                    <button
-                      type="button"
-                      className={darkened ? '' : 'active'}
-                      aria-pressed={!darkened}
-                      onClick={() => chooseDarkened(false)}
-                    >
-                      {t('mailDetail.asSent')}
-                    </button>
-                    <Tooltip label={alreadyDark ? t('mailDetail.alreadyDark') : ''}>
-                      <button
-                        type="button"
-                        className={darkened && !alreadyDark ? 'active' : ''}
-                        aria-pressed={darkened && !alreadyDark}
-                        disabled={alreadyDark}
-                        onClick={() => chooseDarkened(true)}
-                      >
-                        {t('mailDetail.darkened')}
-                      </button>
-                    </Tooltip>
-                  </div>
+                  <Tooltip label={alreadyDark ? t('mailDetail.alreadyDark') : ''}>
+                    <SegmentedControl
+                      size="compact"
+                      label={t('mailDetail.frameMode')}
+                      options={[
+                        { key: 'asSent', label: t('mailDetail.asSent') },
+                        { key: 'darkened', label: t('mailDetail.darkened'), isDisabled: alreadyDark },
+                      ]}
+                      selectedKey={darkened && !alreadyDark ? 'darkened' : 'asSent'}
+                      onSelect={(key) => chooseDarkened(key === 'darkened')}
+                    />
+                  </Tooltip>
                 </div>
               )}
               {/* Rendered in a sandbox that permits no scripts, on top of

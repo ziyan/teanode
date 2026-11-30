@@ -4,7 +4,6 @@ import { Tag } from '../../components/common'
 import { FormDialog } from '../../components/dialog'
 import { CloseIcon, PaperclipIcon } from '../../components/icons'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useTranslation } from '../../i18n/i18n'
 import {
   addShoppingItems,
@@ -15,6 +14,7 @@ import {
   ShoppingList,
 } from './shoppingApi'
 import { MAXIMUM_UPLOAD_BYTES, plainNumber, quantityText, uploadAgentAttachment } from './shoppingItems'
+import { IconButton } from '../../components/iconButton'
 
 // Importing a list: paste it or add pictures of it, say where it goes, and
 // read what the model made of it before anything is added. The preview shows
@@ -224,17 +224,13 @@ export function ShoppingImportDialog({
         {files.map((file, index) => (
           <span key={`${file.name}-${index}`} className="shopping-import-file">
             {file.name}
-            <Tooltip label={t('shopping.importRemovePicture', { name: file.name })}>
-              <button
-                type="button"
-                className="icon-action"
-                aria-label={t('shopping.importRemovePicture', { name: file.name })}
-                disabled={isBusy}
-                onClick={() => setFiles((previous) => previous.filter((_file, position) => position !== index))}
-              >
-                <CloseIcon size={14} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('shopping.importRemovePicture', { name: file.name })}
+              icon={<CloseIcon />}
+              disabled={isBusy}
+              onClick={() => setFiles((previous) => previous.filter((_file, position) => position !== index))}
+            />
           </span>
         ))}
       </div>

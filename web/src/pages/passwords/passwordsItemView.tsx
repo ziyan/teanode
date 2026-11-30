@@ -6,7 +6,6 @@ import { AddPersonIcon, ArrowLeftIcon, PencilIcon, RestoreIcon, TrashIcon } from
 import { RelativeTime } from '../../components/relativeTime'
 import { SettingsEmpty, SettingsSection } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { Translation, useTranslation } from '../../i18n/i18n'
 import { useFailureToast } from './passwordsErrors'
 import { FinishSharingDialog } from './passwordsFinishSharing'
@@ -18,6 +17,7 @@ import { useRekeyFailedToast } from './passwordsRekey'
 import { FinishSharingPlan, passwordsSession, usePasswordsSession } from './passwordsSession'
 import { PasswordsShareDialog } from './passwordsShare'
 import { PasswordsVersionsDialog } from './passwordsVersions'
+import { IconButton } from '../../components/iconButton'
 
 export { sitesToShow } from './passwordsFieldList'
 
@@ -141,53 +141,42 @@ export function PasswordsItemView({
   const actions = item.isOwnedByMe ? (
     <div className="row-actions head-icons">
       {isDeleted ? (
-        <Tooltip label={t('passwords.restore')}>
-          <button
-            type="button"
-            className="icon-action"
-            aria-label={`${name}: ${t('passwords.restore')}`}
-            disabled={isBusy}
-            onClick={() => void restore()}
-          >
-            <RestoreIcon size={16} />
-          </button>
-        </Tooltip>
+        <IconButton
+          size="compact"
+          label={t('passwords.restore')}
+          accessibleLabel={`${name}: ${t('passwords.restore')}`}
+          icon={<RestoreIcon />}
+          disabled={isBusy}
+          onClick={() => void restore()}
+        />
       ) : (
         <>
           {!item.isUnreadable && (
             <>
-              <Tooltip label={t('common.edit')}>
-                <button
-                  type="button"
-                  className="icon-action"
-                  aria-label={`${name}: ${t('common.edit')}`}
-                  onClick={onEdit}
-                >
-                  <PencilIcon size={16} />
-                </button>
-              </Tooltip>
-              <Tooltip label={t('passwords.share')}>
-                <button
-                  type="button"
-                  className="icon-action"
-                  aria-label={`${name}: ${t('passwords.share')}`}
-                  onClick={() => setIsSharing(true)}
-                >
-                  <AddPersonIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('common.edit')}
+                accessibleLabel={`${name}: ${t('common.edit')}`}
+                icon={<PencilIcon />}
+                onClick={onEdit}
+              />
+              <IconButton
+                size="compact"
+                label={t('passwords.share')}
+                accessibleLabel={`${name}: ${t('passwords.share')}`}
+                icon={<AddPersonIcon />}
+                onClick={() => setIsSharing(true)}
+              />
             </>
           )}
-          <Tooltip label={t('common.delete')}>
-            <button
-              type="button"
-              className="icon-action danger"
-              aria-label={`${name}: ${t('common.delete')}`}
-              onClick={() => setIsConfirmingDelete(true)}
-            >
-              <TrashIcon size={16} />
-            </button>
-          </Tooltip>
+          <IconButton
+            size="compact"
+            label={t('common.delete')}
+            accessibleLabel={`${name}: ${t('common.delete')}`}
+            icon={<TrashIcon />}
+            tone="danger"
+            onClick={() => setIsConfirmingDelete(true)}
+          />
         </>
       )}
     </div>

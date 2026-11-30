@@ -4,6 +4,7 @@ import { graphql } from '../api'
 import { Avatar } from './avatar'
 import { ConfirmDialog, FormDialog } from './dialog'
 import { SenderLogo } from './senderLogo'
+import { SettingsEmpty } from './settingsList'
 import { useQuery } from './useQuery'
 import { useToast } from './toast'
 import { personLabel, personName } from './personLabel'
@@ -536,7 +537,7 @@ function AccountPickerDialog({
       <p className="muted">{t('addressBook.accountPickerHint')}</p>
       <div className="contact-picker" role="radiogroup" aria-label={t('addressBook.accountPickerLabel')}>
         {people.data && choices.length === 0 ? (
-          <p className="muted contact-picker-empty">{t('addressBook.accountPickerEmpty')}</p>
+          <SettingsEmpty isCompact>{t('addressBook.accountPickerEmpty')}</SettingsEmpty>
         ) : null}
         {choices.map((person) => (
           <label

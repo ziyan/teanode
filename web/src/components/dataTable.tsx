@@ -6,6 +6,7 @@ import { CloseIcon, FilterIcon, SortIcon } from './icons'
 import { MultiSelectFilter, Option, TextFilter, matchesSelection, matchesText } from './filters'
 import { PAGE_SIZES, Pager, usePageInAddress } from './pager'
 import { Tooltip } from './tooltip'
+import { IconButton } from './iconButton'
 
 // One table, used by every list. The mail list and the queue had the same
 // header row, the same filter row, the same "nothing matches" and the same
@@ -343,9 +344,7 @@ export function DataTable<Row>({
           {pinnedFilters.map((filter) => (
             <span key={filter.key} className="table-pinned">
               {filter.label}
-              <button type="button" className="icon-button" aria-label={t('filter.clearAll')} onClick={filter.onClear}>
-                <CloseIcon size={12} />
-              </button>
+              <IconButton size="compact" label={t('filter.clearAll')} icon={<CloseIcon />} onClick={filter.onClear} />
             </span>
           ))}
           {filterable && (

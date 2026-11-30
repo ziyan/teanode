@@ -21,6 +21,7 @@ import {
   isAtLeast,
 } from './financeShareApi'
 import { levelName } from './financeSharing'
+import { PageToolbar } from '../../components/pageToolbar'
 
 // What somebody shares with the person, which the Finance page shows when
 // they are chosen under Showing: their accounts at the level each was shared
@@ -44,7 +45,7 @@ export function FinanceShared({ ownerName, accounts }: { ownerName: string; acco
       {chosen ? (
         <>
           {detailed.length > 1 ? (
-            <div className="finance-toolbar">
+            <PageToolbar>
               <label>
                 <span>{t('finance.sharedAccount')}</span>
                 <Select
@@ -64,7 +65,7 @@ export function FinanceShared({ ownerName, accounts }: { ownerName: string; acco
                   }
                 />
               </label>
-            </div>
+            </PageToolbar>
           ) : null}
           <SharedSpending key={`spending:${chosen.financeAccountId}`} account={chosen} />
           {isAtLeast(chosen.financeShareLevel, 'transactions') ? (

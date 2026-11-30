@@ -5,7 +5,6 @@ import { graphql } from '../../api'
 import { ErrorMessage, Loading } from '../../components/common'
 import { CloseIcon, PencilIcon, PlusIcon, TrashIcon } from '../../components/icons'
 import { Select } from '../../components/select'
-import { Tooltip } from '../../components/tooltip'
 import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../../components/settingsList'
 import { useQuery } from '../../components/useQuery'
@@ -24,6 +23,7 @@ import {
   listRoles,
   listUsers,
 } from './common'
+import { IconButton } from '../../components/iconButton'
 
 const CREATE_GROUP = `
   mutation ($name: String!, $description: String, $idpGroup: String) {
@@ -137,21 +137,16 @@ export function GroupsTab() {
           description={t('access.groups.intro')}
           action={
             managesGroups ? (
-              <Tooltip label={t('access.groups.new')}>
-                <button
-                  className="icon-button"
-                  type="button"
-                  aria-label={t('access.groups.new')}
-                  onClick={() =>
-                    open(() => {
-                      setGroupDraft(EMPTY_GROUP)
-                      setAddingGroup(true)
-                    })
-                  }
-                >
-                  <PlusIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                label={t('access.groups.new')}
+                icon={<PlusIcon />}
+                onClick={() =>
+                  open(() => {
+                    setGroupDraft(EMPTY_GROUP)
+                    setAddingGroup(true)
+                  })
+                }
+              />
             ) : undefined
           }
         >
@@ -170,53 +165,41 @@ export function GroupsTab() {
             />
             {managesGroups && chosen && (
               <>
-                <Tooltip label={t('access.groups.edit')}>
-                  <button
-                    className="icon-button"
-                    type="button"
-                    aria-label={`${chosen.name}: ${t('access.groups.edit')}`}
-                    onClick={() =>
-                      open(() => {
-                        setGroupDraft({
-                          name: chosen.name,
-                          description: chosen.description ?? '',
-                          idpGroup: chosen.idpGroup ?? '',
-                        })
-                        setEditingGroup(chosen)
+                <IconButton
+                  label={t('access.groups.edit')}
+                  accessibleLabel={`${chosen.name}: ${t('access.groups.edit')}`}
+                  icon={<PencilIcon />}
+                  onClick={() =>
+                    open(() => {
+                      setGroupDraft({
+                        name: chosen.name,
+                        description: chosen.description ?? '',
+                        idpGroup: chosen.idpGroup ?? '',
                       })
-                    }
-                  >
-                    <PencilIcon size={16} />
-                  </button>
-                </Tooltip>
-                <Tooltip label={t('common.remove')}>
-                  <button
-                    className="icon-button danger"
-                    type="button"
-                    aria-label={`${chosen.name}: ${t('common.remove')}`}
-                    onClick={() => open(() => setDeletingGroup(chosen))}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </Tooltip>
+                      setEditingGroup(chosen)
+                    })
+                  }
+                />
+                <IconButton
+                  label={t('common.remove')}
+                  accessibleLabel={`${chosen.name}: ${t('common.remove')}`}
+                  icon={<TrashIcon />}
+                  tone="danger"
+                  onClick={() => open(() => setDeletingGroup(chosen))}
+                />
               </>
             )}
             {managesGroups && (
-              <Tooltip label={t('access.groups.new')}>
-                <button
-                  className="icon-button"
-                  type="button"
-                  aria-label={t('access.groups.new')}
-                  onClick={() =>
-                    open(() => {
-                      setGroupDraft(EMPTY_GROUP)
-                      setAddingGroup(true)
-                    })
-                  }
-                >
-                  <PlusIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                label={t('access.groups.new')}
+                icon={<PlusIcon />}
+                onClick={() =>
+                  open(() => {
+                    setGroupDraft(EMPTY_GROUP)
+                    setAddingGroup(true)
+                  })
+                }
+              />
             )}
           </div>
 
@@ -225,21 +208,16 @@ export function GroupsTab() {
             title={t('access.people.groups')}
             action={
               managesGroups ? (
-                <Tooltip label={t('access.groups.new')}>
-                  <button
-                    className="icon-button"
-                    type="button"
-                    aria-label={t('access.groups.new')}
-                    onClick={() =>
-                      open(() => {
-                        setGroupDraft(EMPTY_GROUP)
-                        setAddingGroup(true)
-                      })
-                    }
-                  >
-                    <PlusIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={t('access.groups.new')}
+                  icon={<PlusIcon />}
+                  onClick={() =>
+                    open(() => {
+                      setGroupDraft(EMPTY_GROUP)
+                      setAddingGroup(true)
+                    })
+                  }
+                />
               ) : undefined
             }
           >
@@ -255,35 +233,30 @@ export function GroupsTab() {
                 </button>
                 {managesGroups && group.id === chosen?.id && (
                   <div className="row-actions">
-                    <Tooltip label={t('access.groups.edit')}>
-                      <button
-                        className="icon-action"
-                        type="button"
-                        aria-label={`${group.name}: ${t('access.groups.edit')}`}
-                        onClick={() =>
-                          open(() => {
-                            setGroupDraft({
-                              name: group.name,
-                              description: group.description ?? '',
-                              idpGroup: group.idpGroup ?? '',
-                            })
-                            setEditingGroup(group)
+                    <IconButton
+                      size="compact"
+                      label={t('access.groups.edit')}
+                      accessibleLabel={`${group.name}: ${t('access.groups.edit')}`}
+                      icon={<PencilIcon />}
+                      onClick={() =>
+                        open(() => {
+                          setGroupDraft({
+                            name: group.name,
+                            description: group.description ?? '',
+                            idpGroup: group.idpGroup ?? '',
                           })
-                        }
-                      >
-                        <PencilIcon size={16} />
-                      </button>
-                    </Tooltip>
-                    <Tooltip label={t('common.remove')}>
-                      <button
-                        className="icon-action danger"
-                        type="button"
-                        aria-label={`${group.name}: ${t('common.remove')}`}
-                        onClick={() => open(() => setDeletingGroup(group))}
-                      >
-                        <TrashIcon size={16} />
-                      </button>
-                    </Tooltip>
+                          setEditingGroup(group)
+                        })
+                      }
+                    />
+                    <IconButton
+                      size="compact"
+                      label={t('common.remove')}
+                      accessibleLabel={`${group.name}: ${t('common.remove')}`}
+                      icon={<TrashIcon />}
+                      tone="danger"
+                      onClick={() => open(() => setDeletingGroup(group))}
+                    />
                   </div>
                 )}
               </div>
@@ -297,21 +270,16 @@ export function GroupsTab() {
               description={chosen.description || undefined}
               action={
                 managesUsers || managesGroups ? (
-                  <Tooltip label={t('access.groups.addMembers')}>
-                    <button
-                      className="icon-button"
-                      type="button"
-                      aria-label={t('access.groups.addMembers')}
-                      onClick={() =>
-                        open(() => {
-                          setMemberDraft(chosen.userIds)
-                          setAddingMembers(true)
-                        })
-                      }
-                    >
-                      <PlusIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    label={t('access.groups.addMembers')}
+                    icon={<PlusIcon />}
+                    onClick={() =>
+                      open(() => {
+                        setMemberDraft(chosen.userIds)
+                        setAddingMembers(true)
+                      })
+                    }
+                  />
                 ) : undefined
               }
             >
@@ -329,21 +297,18 @@ export function GroupsTab() {
                   actions={
                     managesUsers || managesGroups ? (
                       <div className="row-actions">
-                        <Tooltip label={t('access.groups.removeMember')}>
-                          <button
-                            className="icon-action"
-                            type="button"
-                            disabled={busy}
-                            aria-label={`${user.username}: ${t('access.groups.removeMember')}`}
-                            onClick={() =>
-                              void save(chosen, {
-                                userIds: chosen.userIds.filter((userId) => userId !== user.id),
-                              })
-                            }
-                          >
-                            <CloseIcon size={16} />
-                          </button>
-                        </Tooltip>
+                        <IconButton
+                          size="compact"
+                          label={t('access.groups.removeMember')}
+                          accessibleLabel={`${user.username}: ${t('access.groups.removeMember')}`}
+                          icon={<CloseIcon />}
+                          disabled={busy}
+                          onClick={() =>
+                            void save(chosen, {
+                              userIds: chosen.userIds.filter((userId) => userId !== user.id),
+                            })
+                          }
+                        />
                       </div>
                     ) : undefined
                   }

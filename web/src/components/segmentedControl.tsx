@@ -49,8 +49,7 @@ export function SegmentedControl<Key extends string>({
     <div className={classes} role="group" aria-label={label}>
       {options.map((option) => {
         const isSelected = option.key === selectedKey
-        const optionClasses =
-          [isSelected ? 'active' : null, option.tone ?? null].filter(Boolean).join(' ') || undefined
+        const optionClasses = [isSelected ? 'active' : null, option.tone ?? null].filter(Boolean).join(' ') || undefined
         if (option.to !== undefined && !option.isDisabled) {
           return (
             <Link

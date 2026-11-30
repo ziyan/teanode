@@ -2,9 +2,9 @@ import { useState } from 'react'
 
 import { CloseIcon } from '../../components/icons'
 import { Select, SelectOption } from '../../components/select'
-import { Tooltip } from '../../components/tooltip'
 import { useTranslation } from '../../i18n/i18n'
 import { ConfirmedSpendingRule, SpendingRuleProposal } from './financeApi'
+import { IconButton } from '../../components/iconButton'
 
 // chunks cuts a list into pieces of at most size, in order: the server
 // takes a few pages of transactions at a time.
@@ -57,7 +57,9 @@ export function FinanceSelectionToolbar({
   const [shouldSaveSpendingRules, setShouldSaveSpendingRules] = useState(false)
   return (
     <div className="finance-selection-toolbar" role="group" aria-label={t('finance.selectionActions')}>
-      <span className="muted">{t('finance.selectedTransactions', { count: selectedTransactionCount.toLocaleString(language) })}</span>
+      <span className="muted">
+        {t('finance.selectedTransactions', { count: selectedTransactionCount.toLocaleString(language) })}
+      </span>
       {selectedTransactionCount < matchingTransactionCount ? (
         <button type="button" disabled={isApplying} onClick={onSelectAll}>
           {t('finance.selectAllMatching', { count: matchingTransactionCount.toLocaleString(language) })}
@@ -86,17 +88,7 @@ export function FinanceSelectionToolbar({
       >
         {t('finance.applySpendingCategory')}
       </button>
-      <Tooltip label={t('finance.clearSelection')}>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t('finance.clearSelection')}
-          disabled={isApplying}
-          onClick={onClear}
-        >
-          <CloseIcon size={16} />
-        </button>
-      </Tooltip>
+      <IconButton label={t('finance.clearSelection')} icon={<CloseIcon />} disabled={isApplying} onClick={onClear} />
     </div>
   )
 }

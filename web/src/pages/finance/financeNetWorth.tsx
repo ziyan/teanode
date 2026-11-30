@@ -10,7 +10,6 @@ import { SeriesChart, dayLabel } from '../../components/seriesChart'
 import { Select } from '../../components/select'
 import { SettingsEmpty, SettingsSection } from '../../components/settingsList'
 import { useIsDesktop } from '../../components/sidebar'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { Key, useTranslation } from '../../i18n/i18n'
 import {
@@ -63,6 +62,9 @@ import {
   writeAssetFilters,
 } from './assetFilters'
 import { RING_SLICE_COUNT, SpendingRing, foldIntoOther, ringSliceClass } from './spendingRing'
+import { IconButton } from '../../components/iconButton'
+import { SearchField } from '../../components/searchField'
+import { SegmentedControl } from '../../components/segmentedControl'
 
 // The valuation sources a person gives an asset they add or change: their
 // own values, or values their agent reads (from a connected server, say).
@@ -188,19 +190,13 @@ function NetWorthChart() {
       card
       title={t('finance.netWorthTitle')}
       action={
-        <div className="segmented" role="group" aria-label={t('finance.range')}>
-          {RANGES.map((candidate) => (
-            <button
-              key={candidate.id}
-              type="button"
-              className={range === candidate.id ? 'active' : ''}
-              aria-pressed={range === candidate.id}
-              onClick={() => setRange(candidate.id)}
-            >
-              {t(candidate.label)}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          size="compact"
+          label={t('finance.range')}
+          options={RANGES.map((candidate) => ({ key: candidate.id, label: t(candidate.label) }))}
+          selectedKey={range}
+          onSelect={setRange}
+        />
       }
     >
       <ErrorMessage error={error} />
@@ -391,10 +387,13 @@ function AssetsPanel({
   const filterControls = (
     <>
       <div className="row finance-filters">
-        <label className="finance-asset-search">
-          <span>{t('finance.searchAssets')}</span>
-          <input type="search" value={typed} onChange={(event) => setTyped(event.target.value)} />
-        </label>
+        <SearchField
+          className="finance-asset-search"
+          size="compact"
+          label={t('finance.searchAssets')}
+          value={typed}
+          onChange={setTyped}
+        />
       </div>
       {all.some((asset) => asset.closedOn) ? (
         <label className="checkbox">
@@ -1010,16 +1009,14 @@ function AssetPage({
                       ))}
                     </td>
                     <td>
-                      <Tooltip label={t('finance.deleteValuation')}>
-                        <button
-                          type="button"
-                          className="icon-action danger"
-                          aria-label={`${formatDay(valuation.valuedOn)}: ${t('finance.deleteValuation')}`}
-                          onClick={() => setDeletingValuation(valuation)}
-                        >
-                          <TrashIcon size={16} />
-                        </button>
-                      </Tooltip>
+                      <IconButton
+                        size="compact"
+                        label={t('finance.deleteValuation')}
+                        accessibleLabel={`${formatDay(valuation.valuedOn)}: ${t('finance.deleteValuation')}`}
+                        icon={<TrashIcon />}
+                        tone="danger"
+                        onClick={() => setDeletingValuation(valuation)}
+                      />
                     </td>
                   </tr>
                 ))}

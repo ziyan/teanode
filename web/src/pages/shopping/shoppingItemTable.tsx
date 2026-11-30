@@ -1,6 +1,5 @@
 import { formatMoney } from '../../components/common'
 import { PencilIcon, PlusIcon, RestoreIcon, TrashIcon } from '../../components/icons'
-import { Tooltip } from '../../components/tooltip'
 import { useTranslation } from '../../i18n/i18n'
 import { useSession } from '../../session'
 import { formatDay } from '../finance/financeApi'
@@ -8,6 +7,7 @@ import { ShoppingItem } from './shoppingApi'
 import { groupShoppingItems, isInOtherCart, priceNumber, quantityText, ShoppingTab } from './shoppingItems'
 import { ShoppingCheck, ShoppingItemName, ShoppingPicture } from './shoppingParts'
 import { ShoppingItemCard } from './shoppingView'
+import { IconButton } from '../../components/iconButton'
 
 // The items of one tab of a list, as a table grouped under a heading for each
 // store and aisle ("Example Market · Frozen"), the items that can be got
@@ -64,17 +64,14 @@ export function ShoppingItemTable({
                 <span className="shopping-group-heading">
                   {groupHeading(group.storeName, group.aisleName, t)}
                   {onAddAt ? (
-                    <Tooltip label={t('shopping.addItemHere')}>
-                      <button
-                        type="button"
-                        className="icon-action"
-                        aria-label={`${groupHeading(group.storeName, group.aisleName, t)}: ${t('shopping.addItemHere')}`}
-                        disabled={isBusy}
-                        onClick={() => onAddAt(group.storeName, group.aisleName)}
-                      >
-                        <PlusIcon size={16} />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      size="compact"
+                      label={t('shopping.addItemHere')}
+                      accessibleLabel={`${groupHeading(group.storeName, group.aisleName, t)}: ${t('shopping.addItemHere')}`}
+                      icon={<PlusIcon />}
+                      disabled={isBusy}
+                      onClick={() => onAddAt(group.storeName, group.aisleName)}
+                    />
                   ) : null}
                 </span>
               </th>
@@ -243,44 +240,36 @@ function ListItemActions({
   return (
     <>
       {tab === 'not-needed' && isCompact ? (
-        <Tooltip label={t('shopping.needAgain')}>
-          <button
-            type="button"
-            className="icon-action"
-            aria-label={`${shoppingItem.itemDescription}: ${t('shopping.needAgain')}`}
-            disabled={isBusy}
-            onClick={() => onNeedAgain(shoppingItem)}
-          >
-            <RestoreIcon size={16} />
-          </button>
-        </Tooltip>
+        <IconButton
+          size="compact"
+          label={t('shopping.needAgain')}
+          accessibleLabel={`${shoppingItem.itemDescription}: ${t('shopping.needAgain')}`}
+          icon={<RestoreIcon />}
+          disabled={isBusy}
+          onClick={() => onNeedAgain(shoppingItem)}
+        />
       ) : null}
       {tab === 'not-needed' && !isCompact ? (
         <button type="button" className="button-quiet" disabled={isBusy} onClick={() => onNeedAgain(shoppingItem)}>
           {t('shopping.needAgain')}
         </button>
       ) : null}
-      <Tooltip label={t('shopping.editItem')}>
-        <button
-          type="button"
-          className="icon-action"
-          aria-label={`${shoppingItem.itemDescription}: ${t('shopping.editItem')}`}
-          onClick={() => onEdit(shoppingItem)}
-        >
-          <PencilIcon size={16} />
-        </button>
-      </Tooltip>
-      <Tooltip label={t('common.remove')}>
-        <button
-          type="button"
-          className="icon-action danger"
-          aria-label={`${shoppingItem.itemDescription}: ${t('common.remove')}`}
-          disabled={isBusy}
-          onClick={() => onRemove(shoppingItem)}
-        >
-          <TrashIcon size={16} />
-        </button>
-      </Tooltip>
+      <IconButton
+        size="compact"
+        label={t('shopping.editItem')}
+        accessibleLabel={`${shoppingItem.itemDescription}: ${t('shopping.editItem')}`}
+        icon={<PencilIcon />}
+        onClick={() => onEdit(shoppingItem)}
+      />
+      <IconButton
+        size="compact"
+        label={t('common.remove')}
+        accessibleLabel={`${shoppingItem.itemDescription}: ${t('common.remove')}`}
+        icon={<TrashIcon />}
+        tone="danger"
+        disabled={isBusy}
+        onClick={() => onRemove(shoppingItem)}
+      />
     </>
   )
 }

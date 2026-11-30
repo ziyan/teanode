@@ -5,6 +5,7 @@ import { FormDialog } from '../../components/dialog'
 import { formatRelative, hasTime } from '../../components/relativeTime'
 import { useToast } from '../../components/toast'
 import { Key, useTranslation } from '../../i18n/i18n'
+import { SettingsEmpty } from '../../components/settingsList'
 
 // The model prices of a provider with a billing key, checked against what
 // the provider billed: the line a provider's row shows, the button that
@@ -136,7 +137,7 @@ export function PriceCheckDialog({
         <PriceCheckLine check={check} />
       </p>
       {check.compared.length === 0 ? (
-        <p className="muted">{t('agentSettings.priceCheckEmpty')}</p>
+        <SettingsEmpty isCompact>{t('agentSettings.priceCheckEmpty')}</SettingsEmpty>
       ) : (
         <div className="table-wrap">
           <table className="numbers-table price-check-table">

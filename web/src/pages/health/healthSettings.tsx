@@ -10,7 +10,6 @@ import { RelativeTime } from '../../components/relativeTime'
 import { Select } from '../../components/select'
 import { SettingsSection } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
 import { hasPermission, useSession } from '../../session'
@@ -29,6 +28,8 @@ import {
   typeName,
   wholeNumberText,
 } from './healthApi'
+import { IconButton } from '../../components/iconButton'
+import { SettingsEmpty } from '../../components/settingsList'
 
 // The Settings tab of the Health page: what is kept, whether the agent may
 // read it, the facts about the person that Health holds, who it is shared
@@ -104,7 +105,7 @@ function HealthStatus({ settings }: { settings: HealthSettingsResult | null }) {
           </>
         )}
       </p>
-      {settings.sampleCount === 0 && <p className="muted">{t('health.settingsNoData')}</p>}
+      {settings.sampleCount === 0 && <SettingsEmpty isCompact>{t('health.settingsNoData')}</SettingsEmpty>}
     </>
   )
 }
@@ -346,7 +347,7 @@ function HealthSharing({
   return (
     <SettingsSection card title={t('health.shareTitle')} description={t('health.shareIntro')}>
       <ErrorMessage error={choices.error} />
-      {granteeRows.length === 0 && <p className="muted">{t('health.shareNobody')}</p>}
+      {granteeRows.length === 0 && <SettingsEmpty isCompact>{t('health.shareNobody')}</SettingsEmpty>}
       {granteeRows.map((grantee) => {
         const granteeName = nameOf(grantee)
         const categories = categoriesOf(grantee)
@@ -359,21 +360,16 @@ function HealthSharing({
               <span className="muted" id={`health-share-${granteeKey(grantee)}`}>
                 {t('health.shareCategories', { name: granteeName })}
               </span>
-              <Tooltip label={t('health.shareStop', { name: granteeName })}>
-                <button
-                  type="button"
-                  className="icon-action danger"
-                  aria-label={t('health.shareStop', { name: granteeName })}
-                  onClick={() => {
-                    setAddedGrantees((previous) =>
-                      previous.filter((added) => granteeKey(added) !== granteeKey(grantee)),
-                    )
-                    if (categories.length > 0) change(grantee, [])
-                  }}
-                >
-                  <CloseIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('health.shareStop', { name: granteeName })}
+                icon={<CloseIcon />}
+                tone="danger"
+                onClick={() => {
+                  setAddedGrantees((previous) => previous.filter((added) => granteeKey(added) !== granteeKey(grantee)))
+                  if (categories.length > 0) change(grantee, [])
+                }}
+              />
             </div>
             <div
               className="health-share-categories"
@@ -399,7 +395,7 @@ function HealthSharing({
         <p className="muted">{t('health.shareNeedsCircles')}</p>
       ) : choices.data && people.length === 0 && circles.length === 0 ? (
         <>
-          <p className="muted">{t('health.shareNoPeople')}</p>
+          <SettingsEmpty isCompact>{t('health.shareNoPeople')}</SettingsEmpty>
           <div className="page-actions">
             <button type="button" onClick={() => navigate('/circles')}>
               {t('circles.open')}

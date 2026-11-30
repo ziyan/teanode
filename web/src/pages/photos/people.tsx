@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ErrorMessage, Loading, Tag } from '../../components/common'
 import { ConfirmDialog } from '../../components/dialog'
+import { PageToolbar } from '../../components/pageToolbar'
 import { SettingsEmpty, SettingsSection } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
 import { useQuery } from '../../components/useQuery'
@@ -84,7 +85,7 @@ function AccountPeoplePage() {
           arrive. Until then the row's height is kept, so the grid does not
           move down when the switch appears. */}
       {isWaitingForGroups ? (
-        <div className="photo-toolbar" aria-hidden="true" />
+        <PageToolbar className="photo-toolbar" />
       ) : (
         <PhotoToolbar
           tools={

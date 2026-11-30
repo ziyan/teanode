@@ -25,8 +25,9 @@ import {
 import { Pager, useKeepPageInRange, usePageInAddress } from '../../components/pager'
 import { SettingsEmpty, SettingsSection } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
+import { IconButton } from '../../components/iconButton'
+import { SearchField } from '../../components/searchField'
 import { useTranslation, type Translation } from '../../i18n/i18n'
 import {
   PHOTOS_PER_PAGE,
@@ -1301,57 +1302,34 @@ function AccountPhotosPage() {
           role="toolbar"
           aria-label={plural(selectedPhotos.length, { one: 'photos.selectedOne', other: 'photos.selectedOther' })}
         >
-          <Tooltip label={t('photos.clearSelection')}>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t('photos.clearSelection')}
-              onClick={() => clearSelection()}
-            >
-              <CloseIcon size={18} />
-            </button>
-          </Tooltip>
+          <IconButton label={t('photos.clearSelection')} icon={<CloseIcon />} onClick={() => clearSelection()} />
           <strong>{t('photos.selectedCount', { count: selectedPhotos.length })}</strong>
           <span className="photo-viewer-spacer" />
           {isTrash ? (
             <>
-              <Tooltip label={t('photos.restore')}>
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={t('photos.restore')}
-                  disabled={isBusy}
-                  onClick={() => void restore(selectedPhotos)}
-                >
-                  <RestoreIcon size={18} />
-                </button>
-              </Tooltip>
-              <Tooltip label={t('photos.deleteForever')}>
-                <button
-                  type="button"
-                  className="icon-button danger"
-                  aria-label={t('photos.deleteForever')}
-                  disabled={isBusy}
-                  onClick={() => setConfirmation({ kind: 'delete', photos: selectedPhotos })}
-                >
-                  <TrashIcon size={18} />
-                </button>
-              </Tooltip>
+              <IconButton
+                label={t('photos.restore')}
+                icon={<RestoreIcon />}
+                disabled={isBusy}
+                onClick={() => void restore(selectedPhotos)}
+              />
+              <IconButton
+                label={t('photos.deleteForever')}
+                icon={<TrashIcon />}
+                tone="danger"
+                disabled={isBusy}
+                onClick={() => setConfirmation({ kind: 'delete', photos: selectedPhotos })}
+              />
             </>
           ) : (
             <>
               {areAllSelectedMine ? (
                 <>
-                  <Tooltip label={areAllSelectedFavorites ? t('photos.unfavorite') : t('photos.favorite')}>
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label={areAllSelectedFavorites ? t('photos.unfavorite') : t('photos.favorite')}
-                      onClick={() => void setFavorites(selectedPhotos, !areAllSelectedFavorites)}
-                    >
-                      <HeartIcon size={18} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    label={areAllSelectedFavorites ? t('photos.unfavorite') : t('photos.favorite')}
+                    icon={<HeartIcon />}
+                    onClick={() => void setFavorites(selectedPhotos, !areAllSelectedFavorites)}
+                  />
                   <AddToAlbumMenu
                     hiddenAlbumId={photoAlbumId}
                     onChooseAlbum={(target) => void addToAlbum(selectedPhotos, target)}
@@ -1359,76 +1337,46 @@ function AccountPhotosPage() {
                   />
                 </>
               ) : (
-                <Tooltip label={t('photos.saveToLibrary')}>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={t('photos.saveToLibrary')}
-                    onClick={() => void saveToLibrary(othersSelected)}
-                  >
-                    <PhotoSaveIcon size={18} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={t('photos.saveToLibrary')}
+                  icon={<PhotoSaveIcon />}
+                  onClick={() => void saveToLibrary(othersSelected)}
+                />
               )}
               {canRemoveSelectedFromAlbum && (
-                <Tooltip label={t('photos.removeFromAlbum')}>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={t('photos.removeFromAlbum')}
-                    onClick={() => void removeFromAlbum(selectedPhotos)}
-                  >
-                    <AlbumRemoveIcon size={18} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={t('photos.removeFromAlbum')}
+                  icon={<AlbumRemoveIcon />}
+                  onClick={() => void removeFromAlbum(selectedPhotos)}
+                />
               )}
               {areAllSelectedMine && (
-                <Tooltip label={t('photos.changeLocation')}>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={t('photos.changeLocation')}
-                    onClick={() => setLocationPhotos(selectedPhotos)}
-                  >
-                    <LocationIcon size={18} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={t('photos.changeLocation')}
+                  icon={<LocationIcon />}
+                  onClick={() => setLocationPhotos(selectedPhotos)}
+                />
               )}
-              <Tooltip label={t('photos.download')}>
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={t('photos.download')}
-                  onClick={() => void downloadOriginals(selectedPhotos)}
-                >
-                  <DownloadIcon size={18} />
-                </button>
-              </Tooltip>
+              <IconButton
+                label={t('photos.download')}
+                icon={<DownloadIcon />}
+                onClick={() => void downloadOriginals(selectedPhotos)}
+              />
               {haveAllSelectedFailed && areAllSelectedMine && (
-                <Tooltip label={t('photos.tryAgain')}>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={t('photos.tryAgain')}
-                    disabled={isBusy}
-                    onClick={() => void retryProcessing(selectedPhotos)}
-                  >
-                    <RefreshIcon size={18} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={t('photos.tryAgain')}
+                  icon={<RefreshIcon />}
+                  disabled={isBusy}
+                  onClick={() => void retryProcessing(selectedPhotos)}
+                />
               )}
               {areAllSelectedMine && (
-                <Tooltip label={t('photos.trash')}>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={t('photos.trash')}
-                    disabled={isBusy}
-                    onClick={() => setConfirmation({ kind: 'trash', photos: selectedPhotos })}
-                  >
-                    <TrashIcon size={18} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={t('photos.trash')}
+                  icon={<TrashIcon />}
+                  disabled={isBusy}
+                  onClick={() => setConfirmation({ kind: 'trash', photos: selectedPhotos })}
+                />
               )}
             </>
           )}
@@ -1442,12 +1390,11 @@ function AccountPhotosPage() {
             // A list with nothing in it has nothing to search or narrow.
             isListEmpty ? null : (
               <>
-                <input
-                  type="search"
+                <SearchField
                   value={searchInput}
+                  onChange={typeSearch}
+                  label={t('photos.searchLabel')}
                   placeholder={t('photos.search')}
-                  aria-label={t('photos.searchLabel')}
-                  onChange={(event) => typeSearch(event.target.value)}
                 />
                 <PhotoFilterMenu
                   photoKind={photoKind}
@@ -1461,29 +1408,23 @@ function AccountPhotosPage() {
                     <span className="photo-near-label">
                       {t('photos.accountPhotosOf', { name: personName(circlePerson) })}
                     </span>
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label={t('photos.removeFilter', {
+                    <IconButton
+                      label={t('photos.removeFilter', {
                         filter: t('photos.accountPhotosOf', { name: personName(circlePerson) }),
                       })}
+                      icon={<CloseIcon />}
                       onClick={clearCirclePerson}
-                    >
-                      <CloseIcon size={12} />
-                    </button>
+                    />
                   </span>
                 )}
                 {hasWindow && (
                   <span className="table-pinned photo-near-filter">
                     <span className="photo-near-label">{windowLabel}</span>
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label={t('photos.removeFilter', { filter: windowLabel })}
+                    <IconButton
+                      label={t('photos.removeFilter', { filter: windowLabel })}
+                      icon={<CloseIcon />}
                       onClick={clearWindow}
-                    >
-                      <CloseIcon size={12} />
-                    </button>
+                    />
                   </span>
                 )}
                 {near && (
@@ -1491,16 +1432,13 @@ function AccountPhotosPage() {
                     <span className="photo-near-label">
                       {nearPlace ? t('photos.nearPlace', { place: nearPlace }) : t('photos.nearHere')}
                     </span>
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label={t('photos.removeFilter', {
+                    <IconButton
+                      label={t('photos.removeFilter', {
                         filter: nearPlace ? t('photos.nearPlace', { place: nearPlace }) : t('photos.nearHere'),
                       })}
+                      icon={<CloseIcon />}
                       onClick={clearNear}
-                    >
-                      <CloseIcon size={12} />
-                    </button>
+                    />
                   </span>
                 )}
               </>
@@ -1541,12 +1479,12 @@ function AccountPhotosPage() {
             <span className="photo-icon-actions">
               <PhotoIconAction
                 label={t('photos.renameAlbum')}
-                icon={<PencilIcon size={16} />}
+                icon={<PencilIcon />}
                 onClick={() => setIsRenamingAlbum(true)}
               />
               <PhotoIconAction
                 label={t('photos.deleteAlbum')}
-                icon={<TrashIcon size={16} />}
+                icon={<TrashIcon />}
                 isDangerous
                 onClick={() => setConfirmation({ kind: 'deleteAlbum' })}
               />
@@ -1567,7 +1505,7 @@ function AccountPhotosPage() {
           {isTrash && trashedCount > 0 && (
             <PhotoIconAction
               label={t('photos.emptyTrashButton')}
-              icon={<TrashIcon size={16} />}
+              icon={<TrashIcon />}
               isDangerous
               onClick={() => setConfirmation({ kind: 'emptyTrash' })}
             />

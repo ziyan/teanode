@@ -6,7 +6,6 @@ import { ErrorMessage, Loading } from '../../components/common'
 import { InboxOffIcon, PencilIcon, RestoreIcon } from '../../components/icons'
 import { SettingsEmpty } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
 import { useSession } from '../../session'
@@ -24,6 +23,8 @@ import { ShoppingPaneBack, useShoppingLayout } from './shoppingLayout'
 import { ShoppingItemCard, ShoppingViewSwitch, useShoppingView } from './shoppingView'
 import { ShoppingCheck, ShoppingItemName, ShoppingPicture } from './shoppingParts'
 import { useShoppingEvents } from './useShoppingEvents'
+import { IconButton } from '../../components/iconButton'
+import { PageToolbar } from '../../components/pageToolbar'
 
 // The store screen: what is needed at one store across the lists the person
 // reaches, by aisle, as it is walked. The lists are buttons; the ones switched
@@ -211,7 +212,14 @@ export function ShoppingStorePage() {
         ) : null}
 
         {shoppingLists.length > 0 || shoppingItems.length > 0 ? (
-          <div className="shopping-view-bar">
+          <PageToolbar
+            className="shopping-view-bar"
+            end={
+              shoppingItems.length > 0 ? (
+                <ShoppingViewSwitch shoppingView={shoppingView} onChoose={chooseShoppingView} />
+              ) : undefined
+            }
+          >
             {shoppingLists.length > 0 ? (
               <div className="shopping-list-toggles" role="group" aria-label={t('shopping.listsHeading')}>
                 {shoppingLists.map((each) => (
@@ -229,10 +237,7 @@ export function ShoppingStorePage() {
                 ))}
               </div>
             ) : null}
-            {shoppingItems.length > 0 ? (
-              <ShoppingViewSwitch shoppingView={shoppingView} onChoose={chooseShoppingView} />
-            ) : null}
-          </div>
+          </PageToolbar>
         ) : null}
 
         {shoppingItems.length === 0 ? (
@@ -432,27 +437,20 @@ function StoreItemActions({
   const outOfStockLabel = shoppingItem.outOfStockAt ? t('shopping.backInStock') : t('shopping.markOutOfStock')
   return (
     <>
-      <Tooltip label={outOfStockLabel}>
-        <button
-          type="button"
-          className="icon-action"
-          aria-label={`${shoppingItem.itemDescription}: ${outOfStockLabel}`}
-          disabled={isBusy}
-          onClick={onOutOfStock}
-        >
-          {shoppingItem.outOfStockAt ? <RestoreIcon size={16} /> : <InboxOffIcon size={16} />}
-        </button>
-      </Tooltip>
-      <Tooltip label={t('shopping.editItem')}>
-        <button
-          type="button"
-          className="icon-action"
-          aria-label={`${shoppingItem.itemDescription}: ${t('shopping.editItem')}`}
-          onClick={onEdit}
-        >
-          <PencilIcon size={16} />
-        </button>
-      </Tooltip>
+      <IconButton
+        size="compact"
+        label={`${shoppingItem.itemDescription}: ${outOfStockLabel}`}
+        icon={shoppingItem.outOfStockAt ? <RestoreIcon /> : <InboxOffIcon />}
+        disabled={isBusy}
+        onClick={onOutOfStock}
+      />
+      <IconButton
+        size="compact"
+        label={t('shopping.editItem')}
+        accessibleLabel={`${shoppingItem.itemDescription}: ${t('shopping.editItem')}`}
+        icon={<PencilIcon />}
+        onClick={onEdit}
+      />
     </>
   )
 }

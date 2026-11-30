@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, CloseIcon, WarningIcon } from '../../components/icons'
-import { Tooltip } from '../../components/tooltip'
+import { IconButton } from '../../components/iconButton'
 import { Key, useTranslation } from '../../i18n/i18n'
 import { photoUploads, useUploadItems, type UploadItem, type UploadItemState } from '../../photos/uploadQueue'
 
@@ -89,28 +89,14 @@ export function UploadTray() {
       <header className="photo-tray-head">
         <strong role="status">{title}</strong>
         <span className="photo-viewer-spacer" />
-        <Tooltip label={isCollapsed ? t('photos.trayExpand') : t('photos.trayCollapse')}>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={isCollapsed ? t('photos.trayExpand') : t('photos.trayCollapse')}
-            aria-expanded={!isCollapsed}
-            onClick={() => setIsCollapsed((previous) => !previous)}
-          >
-            {isCollapsed ? <ChevronUpIcon size={16} /> : <ChevronDownIcon size={16} />}
-          </button>
-        </Tooltip>
+        <IconButton
+          label={isCollapsed ? t('photos.trayExpand') : t('photos.trayCollapse')}
+          icon={isCollapsed ? <ChevronUpIcon /> : <ChevronDownIcon />}
+          aria-expanded={!isCollapsed}
+          onClick={() => setIsCollapsed((previous) => !previous)}
+        />
         {activeCount === 0 && (
-          <Tooltip label={t('photos.trayClear')}>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t('photos.trayClear')}
-              onClick={() => photoUploads.clearFinished()}
-            >
-              <CloseIcon size={16} />
-            </button>
-          </Tooltip>
+          <IconButton label={t('photos.trayClear')} icon={<CloseIcon />} onClick={() => photoUploads.clearFinished()} />
         )}
       </header>
       {!isCollapsed && (
@@ -138,16 +124,12 @@ export function UploadTray() {
                     value={fractionOf(item) > 0 ? fractionOf(item) : undefined}
                     aria-label={item.name}
                   />
-                  <Tooltip label={t('photos.trayCancel', { name: item.name })}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={t('photos.trayCancel', { name: item.name })}
-                      onClick={() => photoUploads.cancel(item.id)}
-                    >
-                      <CloseIcon size={14} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('photos.trayCancel', { name: item.name })}
+                    icon={<CloseIcon />}
+                    onClick={() => photoUploads.cancel(item.id)}
+                  />
                 </>
               )}
             </li>

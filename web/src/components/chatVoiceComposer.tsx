@@ -13,7 +13,7 @@ import {
 import { VoiceMeter } from '../voice/voiceMeter'
 import { KeyboardIcon, MicrophoneIcon } from './icons'
 import { useToast } from './toast'
-import { Tooltip } from './tooltip'
+import { IconButton } from './iconButton'
 
 // The composer of a people chat has two modes, like a messaging app's: the
 // keyboard, with the text box, and voice, where the box is replaced by one
@@ -259,17 +259,12 @@ export function ChatVoiceComposer({
   const remainingSeconds = Math.max(0, Math.ceil(remainingMS / 1000))
   return (
     <div className="agent-drawer-input agent-composer chat-voice-composer">
-      <Tooltip label={t('chat.useKeyboard')}>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t('chat.useKeyboard')}
-          disabled={phase === 'sending'}
-          onClick={onKeyboard}
-        >
-          <KeyboardIcon size={18} />
-        </button>
-      </Tooltip>
+      <IconButton
+        label={t('chat.useKeyboard')}
+        icon={<KeyboardIcon />}
+        disabled={phase === 'sending'}
+        onClick={onKeyboard}
+      />
       <span className="chat-voice-separator" aria-hidden="true" />
       <button
         type="button"

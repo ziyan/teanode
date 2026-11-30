@@ -12,6 +12,7 @@ import { useToast } from './toast'
 import { Tooltip } from './tooltip'
 import { useQuery } from './useQuery'
 import { Key, useTranslation } from '../i18n/i18n'
+import { IconButton } from './iconButton'
 
 // The memory check on the agent's Memory tab: the questions the person has
 // answered about themselves, how the agent scored against them, and what it
@@ -550,27 +551,22 @@ export function MemoryCheckSection() {
       width: '5rem',
       render: (question) => (
         <div className="row-actions">
-          <Tooltip label={t('common.edit')}>
-            <button
-              type="button"
-              className="icon-action"
-              aria-label={`${question.questionText}: ${t('common.edit')}`}
-              onClick={() => openEditor(question)}
-            >
-              <PencilIcon size={16} />
-            </button>
-          </Tooltip>
+          <IconButton
+            size="compact"
+            label={t('common.edit')}
+            accessibleLabel={`${question.questionText}: ${t('common.edit')}`}
+            icon={<PencilIcon />}
+            onClick={() => openEditor(question)}
+          />
           {question.questionState !== 'dropped' ? (
-            <Tooltip label={t('memoryCheck.drop')}>
-              <button
-                type="button"
-                className="icon-action danger"
-                aria-label={`${question.questionText}: ${t('memoryCheck.drop')}`}
-                onClick={() => void drop(question)}
-              >
-                <TrashIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              tone="danger"
+              label={t('memoryCheck.drop')}
+              accessibleLabel={`${question.questionText}: ${t('memoryCheck.drop')}`}
+              icon={<TrashIcon />}
+              onClick={() => void drop(question)}
+            />
           ) : null}
         </div>
       ),

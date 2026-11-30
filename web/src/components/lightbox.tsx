@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExternalIcon, MinusIcon, PlusIcon } from './icons'
 import { Tooltip } from './tooltip'
 import { useTranslation } from '../i18n/i18n'
+import { IconButton } from './iconButton'
 
 // A picture in the dashboard used to be a link to its own bytes: clicking
 // it left the page for a tab showing the raw file, and on a phone that is
@@ -352,24 +353,14 @@ export function Lightbox({
       <div className="lightbox" role="dialog" aria-modal="true" aria-label={name}>
         <div className="lightbox-head">
           {onPrevious ? (
-            <Tooltip label={t('lightbox.previous')}>
-              <button type="button" className="icon-button" onClick={onPrevious} aria-label={t('lightbox.previous')}>
-                <ChevronLeftIcon size={18} />
-              </button>
-            </Tooltip>
+            <IconButton label={t('lightbox.previous')} icon={<ChevronLeftIcon />} onClick={onPrevious} />
           ) : null}
           <div className="lightbox-name">
             <strong>{name}</strong>
             {said ? <span className="muted">{said}</span> : null}
           </div>
           {position ? <span className="muted lightbox-position">{position}</span> : null}
-          {onNext ? (
-            <Tooltip label={t('lightbox.next')}>
-              <button type="button" className="icon-button" onClick={onNext} aria-label={t('lightbox.next')}>
-                <ChevronRightIcon size={18} />
-              </button>
-            </Tooltip>
-          ) : null}
+          {onNext ? <IconButton label={t('lightbox.next')} icon={<ChevronRightIcon />} onClick={onNext} /> : null}
           <Tooltip label={openLabel ?? t('lightbox.openRaw')}>
             <a
               className="icon-button"
@@ -378,20 +369,10 @@ export function Lightbox({
               rel="noreferrer"
               aria-label={openLabel ?? t('lightbox.openRaw')}
             >
-              <ExternalIcon size={16} />
+              <ExternalIcon />
             </a>
           </Tooltip>
-          <Tooltip label={t('common.close')}>
-            <button
-              ref={closeButton}
-              type="button"
-              className="icon-button"
-              onClick={onClose}
-              aria-label={t('common.close')}
-            >
-              <CloseIcon size={18} />
-            </button>
-          </Tooltip>
+          <IconButton ref={closeButton} label={t('common.close')} icon={<CloseIcon />} onClick={onClose} />
         </div>
         <div
           ref={stage}
@@ -419,29 +400,19 @@ export function Lightbox({
           />
         </div>
         <div className="lightbox-foot">
-          <Tooltip label={t('lightbox.zoomOut')}>
-            <button
-              type="button"
-              className="icon-button"
-              onClick={() => zoomBy(1 / STEP)}
-              disabled={view.scale <= SMALLEST_SCALE}
-              aria-label={t('lightbox.zoomOut')}
-            >
-              <MinusIcon size={16} />
-            </button>
-          </Tooltip>
+          <IconButton
+            label={t('lightbox.zoomOut')}
+            icon={<MinusIcon />}
+            onClick={() => zoomBy(1 / STEP)}
+            disabled={view.scale <= SMALLEST_SCALE}
+          />
           <span className="lightbox-scale">{t('lightbox.scale', { percent: Math.round(view.scale * 100) })}</span>
-          <Tooltip label={t('lightbox.zoomIn')}>
-            <button
-              type="button"
-              className="icon-button"
-              onClick={() => zoomBy(STEP)}
-              disabled={view.scale >= LARGEST_SCALE}
-              aria-label={t('lightbox.zoomIn')}
-            >
-              <PlusIcon size={16} />
-            </button>
-          </Tooltip>
+          <IconButton
+            label={t('lightbox.zoomIn')}
+            icon={<PlusIcon />}
+            onClick={() => zoomBy(STEP)}
+            disabled={view.scale >= LARGEST_SCALE}
+          />
           <button
             type="button"
             className="lightbox-fit"

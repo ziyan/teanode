@@ -24,6 +24,7 @@ import { LocationMap } from '../../components/locationMap'
 import { MenuButton } from '../../components/menuButton'
 import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
+import { IconButton } from '../../components/iconButton'
 import { useTranslation } from '../../i18n/i18n'
 import {
   photoFilePath,
@@ -583,17 +584,13 @@ export function PhotoViewer({
           <div className="photo-viewer-main">
             <div className="photo-viewer-bar">
               <div className="photo-viewer-bar-start">
-                <Tooltip label={t('common.close')}>
-                  <button
-                    type="button"
-                    className="icon-button photo-round-button"
-                    aria-label={t('common.close')}
-                    ref={closeButton}
-                    onClick={onClose}
-                  >
-                    <ChevronLeftIcon size={20} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={t('common.close')}
+                  icon={<ChevronLeftIcon />}
+                  className="photo-round-button"
+                  ref={closeButton}
+                  onClick={onClose}
+                />
               </div>
               <h2 className="photo-viewer-title">
                 {title.dateText && (
@@ -623,24 +620,20 @@ export function PhotoViewer({
                   </Tooltip>
                 )}
                 {!isVideo && fittedSource && (
-                  <Tooltip label={isZoomed ? t('photos.zoomOut') : t('photos.zoomIn')}>
-                    <button
-                      type="button"
-                      className={isZoomed ? 'icon-button photo-round-button is-on' : 'icon-button photo-round-button'}
-                      aria-label={isZoomed ? t('photos.zoomOut') : t('photos.zoomIn')}
-                      aria-pressed={isZoomed}
-                      onClick={toggleZoom}
-                    >
-                      <ZoomInIcon size={18} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    label={isZoomed ? t('photos.zoomOut') : t('photos.zoomIn')}
+                    icon={<ZoomInIcon />}
+                    className={isZoomed ? 'photo-round-button is-on' : 'photo-round-button'}
+                    isPressed={isZoomed}
+                    onClick={toggleZoom}
+                  />
                 )}
                 {!isTrashed && hasMoreActions && (
                   <Tooltip label={t('photos.more')}>
                     <MenuButton
                       label={t('photos.more')}
                       className="icon-button photo-round-button"
-                      icon={<MoreIcon size={18} />}
+                      icon={<MoreIcon />}
                       render={(close) => (
                         <>
                           {onSetCover && (
@@ -841,7 +834,7 @@ export function PhotoViewer({
                       <MenuButton
                         label={t('photos.download')}
                         className="icon-button photo-round-button"
-                        icon={<DownloadIcon size={20} />}
+                        icon={<DownloadIcon />}
                         placement="above"
                         render={(close) =>
                           downloadChoices.map((choice) => (
@@ -866,40 +859,30 @@ export function PhotoViewer({
                         download
                         aria-label={t('photos.downloadOriginal')}
                       >
-                        <DownloadIcon size={20} />
+                        <DownloadIcon />
                       </a>
                     </Tooltip>
                   ))}
               </div>
               <div className="photo-action-group" role="group" aria-label={t('photos.photoActions')}>
                 {isTrashed ? (
-                  <Tooltip label={t('photos.restore')}>
-                    <button
-                      type="button"
-                      className="icon-button photo-round-button"
-                      aria-label={t('photos.restore')}
-                      disabled={isBusy}
-                      onClick={() => onRestore(photo)}
-                    >
-                      <RestoreIcon size={20} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    label={t('photos.restore')}
+                    icon={<RestoreIcon />}
+                    className="photo-round-button"
+                    disabled={isBusy}
+                    onClick={() => onRestore(photo)}
+                  />
                 ) : isOwn ? (
-                  <Tooltip label={photo.isFavorite ? t('photos.unfavorite') : t('photos.favorite')}>
-                    <button
-                      type="button"
-                      className={
-                        photo.isFavorite
-                          ? 'icon-button photo-round-button photo-favorite is-on'
-                          : 'icon-button photo-round-button photo-favorite'
-                      }
-                      aria-label={photo.isFavorite ? t('photos.unfavorite') : t('photos.favorite')}
-                      aria-pressed={photo.isFavorite}
-                      onClick={() => onToggleFavorite(photo)}
-                    >
-                      <HeartIcon size={20} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    label={photo.isFavorite ? t('photos.unfavorite') : t('photos.favorite')}
+                    icon={<HeartIcon />}
+                    className={
+                      photo.isFavorite ? 'photo-round-button photo-favorite is-on' : 'photo-round-button photo-favorite'
+                    }
+                    isPressed={photo.isFavorite}
+                    onClick={() => onToggleFavorite(photo)}
+                  />
                 ) : (
                   onSaveToLibrary && (
                     <button
@@ -912,19 +895,13 @@ export function PhotoViewer({
                     </button>
                   )
                 )}
-                <Tooltip label={t('photos.details')}>
-                  <button
-                    type="button"
-                    className={
-                      isShowingDetails ? 'icon-button photo-round-button is-on' : 'icon-button photo-round-button'
-                    }
-                    aria-label={t('photos.details')}
-                    aria-pressed={isShowingDetails}
-                    onClick={() => setIsShowingDetails((previous) => !previous)}
-                  >
-                    <InfoIcon size={20} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={t('photos.details')}
+                  icon={<InfoIcon />}
+                  className={isShowingDetails ? 'photo-round-button is-on' : 'photo-round-button'}
+                  isPressed={isShowingDetails}
+                  onClick={() => setIsShowingDetails((previous) => !previous)}
+                />
                 {!isTrashed && isOwn && (
                   <AddToAlbumMenu
                     hiddenAlbumId={photoAlbumId}
@@ -937,30 +914,23 @@ export function PhotoViewer({
               </div>
               <div className="photo-viewer-actions-end">
                 {isTrashed ? (
-                  <Tooltip label={t('photos.deleteForever')}>
-                    <button
-                      type="button"
-                      className="icon-button photo-round-button danger"
-                      aria-label={t('photos.deleteForever')}
-                      disabled={isBusy}
-                      onClick={() => onDeleteForever(photo)}
-                    >
-                      <TrashIcon size={20} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    label={t('photos.deleteForever')}
+                    icon={<TrashIcon />}
+                    tone="danger"
+                    className="photo-round-button danger"
+                    disabled={isBusy}
+                    onClick={() => onDeleteForever(photo)}
+                  />
                 ) : (
                   isOwn && (
-                    <Tooltip label={t('photos.trash')}>
-                      <button
-                        type="button"
-                        className="icon-button photo-round-button"
-                        aria-label={t('photos.trash')}
-                        disabled={isBusy}
-                        onClick={() => onTrash(photo)}
-                      >
-                        <TrashIcon size={20} />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      label={t('photos.trash')}
+                      icon={<TrashIcon />}
+                      className="photo-round-button"
+                      disabled={isBusy}
+                      onClick={() => onTrash(photo)}
+                    />
                   )
                 )}
               </div>
@@ -1006,16 +976,13 @@ export function PhotoViewer({
                           value
                         )}
                         {canChangeLocation && label === t('photos.detailPlace') && (
-                          <Tooltip label={t('photos.changeLocation')}>
-                            <button
-                              type="button"
-                              className="icon-action photo-change-location"
-                              aria-label={t('photos.changeLocation')}
-                              onClick={() => onChangeLocation(photo)}
-                            >
-                              <PencilIcon size={14} />
-                            </button>
-                          </Tooltip>
+                          <IconButton
+                            size="compact"
+                            label={t('photos.changeLocation')}
+                            icon={<PencilIcon />}
+                            className="photo-change-location"
+                            onClick={() => onChangeLocation(photo)}
+                          />
                         )}
                         {label === t('photos.detailPlace') &&
                           onShowNearby &&
@@ -1047,19 +1014,16 @@ export function PhotoViewer({
                           </div>
                         )}
                         {canChangeDate && label === t('photos.detailDate') && (
-                          <Tooltip label={t('photos.changeDate')}>
-                            <button
-                              type="button"
-                              className="icon-action photo-change-date"
-                              aria-label={t('photos.changeDate')}
-                              onClick={() => {
-                                setDateError(null)
-                                setIsChangingDate(true)
-                              }}
-                            >
-                              <PencilIcon size={14} />
-                            </button>
-                          </Tooltip>
+                          <IconButton
+                            size="compact"
+                            label={t('photos.changeDate')}
+                            icon={<PencilIcon />}
+                            className="photo-change-date"
+                            onClick={() => {
+                              setDateError(null)
+                              setIsChangingDate(true)
+                            }}
+                          />
                         )}
                       </dd>
                     </div>
@@ -1113,17 +1077,13 @@ export function PhotoViewer({
                     <div className="photo-viewer-section-head">
                       <h3 id="photo-viewer-description-heading">{t('photos.description')}</h3>
                       {detail?.describedAt && isOwn && onDescribe && photoLibrary?.isDescriptionAvailable && (
-                        <Tooltip label={t('photos.describeAgain')}>
-                          <button
-                            type="button"
-                            className="icon-action"
-                            aria-label={t('photos.describeAgain')}
-                            disabled={isAskingToDescribe || isDescribing}
-                            onClick={() => void describe(true)}
-                          >
-                            <RefreshIcon size={16} />
-                          </button>
-                        </Tooltip>
+                        <IconButton
+                          size="compact"
+                          label={t('photos.describeAgain')}
+                          icon={<RefreshIcon />}
+                          disabled={isAskingToDescribe || isDescribing}
+                          onClick={() => void describe(true)}
+                        />
                       )}
                     </div>
                   )}
@@ -1255,20 +1215,17 @@ function ViewerPerson({
         </span>
       )}
       {onNotThem && (
-        <Tooltip label={notLabel}>
-          <button
-            type="button"
-            className="icon-action photo-viewer-person-not"
-            aria-label={notLabel}
-            disabled={isBusy}
-            onClick={() => {
-              setIsBusy(true)
-              void onNotThem().finally(() => setIsBusy(false))
-            }}
-          >
-            <CloseIcon size={14} />
-          </button>
-        </Tooltip>
+        <IconButton
+          size="compact"
+          label={notLabel}
+          icon={<CloseIcon />}
+          className="photo-viewer-person-not"
+          disabled={isBusy}
+          onClick={() => {
+            setIsBusy(true)
+            void onNotThem().finally(() => setIsBusy(false))
+          }}
+        />
       )}
       {isNaming && (
         <NamePersonFlow

@@ -4,6 +4,7 @@ import { CopyIconButton } from './common'
 import { Tooltip } from './tooltip'
 import { useToast } from './toast'
 import { useTranslation } from '../i18n/i18n'
+import { IconButton } from './iconButton'
 
 // The shape every list of account things takes: a heading with the one action
 // that adds to it, then a row per thing — what it is, what is true of it, and
@@ -50,7 +51,7 @@ export function SettingsSection({
   )
 }
 
-// How many icon buttons (className "icon-action") a row's actions are, or -1
+// How many icon buttons (an IconButton) a row's actions are, or -1
 // when there is anything else among them: a word button, a menu, a component
 // this cannot see into. Wrappers that only group (a fragment, a row-actions
 // div, a tooltip) are looked through.
@@ -63,7 +64,7 @@ function iconActionCount(node: React.ReactNode): number {
     }
     const classNames = (child.props.className ?? '').split(/\s+/)
     // A copy button is an icon button inside a tooltip of its own.
-    if ((child.type === 'button' && classNames.includes('icon-action')) || child.type === CopyIconButton) {
+    if (child.type === IconButton || child.type === CopyIconButton) {
       count += 1
     } else if (
       child.type === Fragment ||

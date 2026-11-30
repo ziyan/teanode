@@ -12,7 +12,6 @@ import { SourceTypesSection } from './sourceTypesSection'
 import { Tag } from '../../components/common'
 import { useToast } from '../../components/toast'
 import { ToolPolicyAccordion } from '../../components/toolPolicy'
-import { Tooltip } from '../../components/tooltip'
 import { ProviderSignIn } from './providerSignIn'
 import { AgentModelEntry, MODEL_ENTRY_FIELDS, ModelOption, ProviderModels, modelOptions } from './providerModels'
 import { BillingCheck, PriceCheckDialog, PriceCheckLine, runPriceCheck, useBillingChecks } from './providerPriceCheck'
@@ -272,6 +271,7 @@ function useSectionSave(onSaved: () => Promise<unknown> | unknown) {
 type Props = { settings: Agent; onSaved: () => Promise<unknown> | unknown }
 
 import { AgentPart } from './agentParts'
+import { IconButton } from '../../components/iconButton'
 export type { AgentPart } from './agentParts'
 
 export function AgentForm({ settings, onSaved, part }: Props & { part?: AgentPart }) {
@@ -624,28 +624,23 @@ export function ProvidersSection({ settings, onSaved }: Props) {
                   >
                     {testing === provider.name ? t('agentSettings.testing') : t('agentSettings.test')}
                   </button>
-                  <Tooltip label={t('common.edit')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`${provider.name}: ${t('common.edit')}`}
-                      disabled={busy}
-                      onClick={() => setEditing({ index, draft: providerDraft(provider) })}
-                    >
-                      <PencilIcon size={16} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={t('agentSettings.remove')}>
-                    <button
-                      type="button"
-                      className="icon-action danger"
-                      aria-label={`${provider.name}: ${t('agentSettings.remove')}`}
-                      disabled={busy}
-                      onClick={() => setRemoving(index)}
-                    >
-                      <TrashIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('common.edit')}
+                    accessibleLabel={`${provider.name}: ${t('common.edit')}`}
+                    icon={<PencilIcon />}
+                    disabled={busy}
+                    onClick={() => setEditing({ index, draft: providerDraft(provider) })}
+                  />
+                  <IconButton
+                    size="compact"
+                    label={t('agentSettings.remove')}
+                    accessibleLabel={`${provider.name}: ${t('agentSettings.remove')}`}
+                    icon={<TrashIcon />}
+                    tone="danger"
+                    disabled={busy}
+                    onClick={() => setRemoving(index)}
+                  />
                 </>
               }
             />
@@ -1877,28 +1872,23 @@ function ServersSection({ settings, onSaved }: Props) {
             subtitle={detail.join(' · ')}
             actions={
               <>
-                <Tooltip label={t('common.edit')}>
-                  <button
-                    type="button"
-                    className="icon-action"
-                    aria-label={`${server.name}: ${t('common.edit')}`}
-                    disabled={busy}
-                    onClick={() => setEditing({ index, draft: serverDraft(server) })}
-                  >
-                    <PencilIcon size={16} />
-                  </button>
-                </Tooltip>
-                <Tooltip label={t('agentSettings.remove')}>
-                  <button
-                    type="button"
-                    className="icon-action danger"
-                    aria-label={`${server.name}: ${t('agentSettings.remove')}`}
-                    disabled={busy}
-                    onClick={() => setRemoving(index)}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  size="compact"
+                  label={t('common.edit')}
+                  accessibleLabel={`${server.name}: ${t('common.edit')}`}
+                  icon={<PencilIcon />}
+                  disabled={busy}
+                  onClick={() => setEditing({ index, draft: serverDraft(server) })}
+                />
+                <IconButton
+                  size="compact"
+                  label={t('agentSettings.remove')}
+                  accessibleLabel={`${server.name}: ${t('agentSettings.remove')}`}
+                  icon={<TrashIcon />}
+                  tone="danger"
+                  disabled={busy}
+                  onClick={() => setRemoving(index)}
+                />
               </>
             }
           />

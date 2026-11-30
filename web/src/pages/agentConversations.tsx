@@ -8,7 +8,10 @@ import { useBreadcrumbDetail } from '../components/breadcrumb'
 import { Loading } from '../components/common'
 import { HighlightText } from '../components/highlightText'
 import { PlusIcon, StarIcon } from '../components/icons'
+import { PageToolbar } from '../components/pageToolbar'
 import { RelativeTime } from '../components/relativeTime'
+import { SearchField } from '../components/searchField'
+import { SegmentedControl } from '../components/segmentedControl'
 import { SettingsEmpty } from '../components/settingsList'
 import { useToast } from '../components/toast'
 import { useQuery } from '../components/useQuery'
@@ -145,41 +148,29 @@ export function AgentConversationsPage() {
       {/* Which kind, then the search box taking the rest of the row, then
           starting one at its end. On a phone the button keeps only its
           plus. */}
-      <div className="conversation-toolbar">
+      <PageToolbar
+        end={
+          <button
+            type="button"
+            className="primary with-icon conversation-new"
+            aria-label={t('agentConversations.new')}
+            onClick={startNew}
+          >
+            <PlusIcon size={16} />
+            <span className="hide-narrow">{t('agentConversations.new')}</span>
+          </button>
+        }
+      >
+        {hasConversations && <SearchField value={filter} onChange={setFilter} label={t('agentConversations.search')} />}
         {hasChats && (
-          <div className="segmented" role="group" aria-label={t('agentConversations.kindLabel')}>
-            {KIND_FILTERS.map((choice) => (
-              <button
-                key={choice.kindFilter}
-                type="button"
-                className={kindFilter === choice.kindFilter ? 'active' : undefined}
-                aria-pressed={kindFilter === choice.kindFilter}
-                onClick={() => setKindFilter(choice.kindFilter)}
-              >
-                {t(choice.labelKey)}
-              </button>
-            ))}
-          </div>
-        )}
-        {hasConversations && (
-          <input
-            type="search"
-            value={filter}
-            placeholder={t('agentConversations.search')}
-            aria-label={t('agentConversations.search')}
-            onChange={(event) => setFilter(event.target.value)}
+          <SegmentedControl
+            label={t('agentConversations.kindLabel')}
+            options={KIND_FILTERS.map((choice) => ({ key: choice.kindFilter, label: t(choice.labelKey) }))}
+            selectedKey={kindFilter}
+            onSelect={setKindFilter}
           />
         )}
-        <button
-          type="button"
-          className="primary with-icon conversation-new"
-          aria-label={t('agentConversations.new')}
-          onClick={startNew}
-        >
-          <PlusIcon size={16} />
-          <span className="hide-narrow">{t('agentConversations.new')}</span>
-        </button>
-      </div>
+      </PageToolbar>
       {loading && !data ? (
         <Loading />
       ) : !data ? null : !hasConversations ? (

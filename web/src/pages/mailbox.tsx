@@ -41,6 +41,8 @@ import {
 } from '../components/icons'
 import { MenuButton } from '../components/menuButton'
 import { Pager, useKeepPageInRange, usePageInAddress } from '../components/pager'
+import { IconButton } from '../components/iconButton'
+import { SearchField } from '../components/searchField'
 import { Tooltip } from '../components/tooltip'
 import { ConfirmDialog, FormDialog } from '../components/dialog'
 import { useToast } from '../components/toast'
@@ -291,19 +293,18 @@ export function IconAction({
   const described = shortcut ? `${label} (${shortcut.toUpperCase()})` : label
   return (
     <Tooltip label={described}>
-      <button
-        type="button"
-        className={['icon-button', className, active ? 'active' : ''].filter(Boolean).join(' ')}
+      <IconButton
+        isTooltipShown={false}
+        className={className}
         // The label without the key: a screen reader announces the button, and
         // the keyboard hint is for somebody who can see the pointer.
-        aria-label={label}
+        label={label}
+        icon={icon}
         aria-keyshortcuts={shortcut}
-        aria-pressed={active}
+        isPressed={active}
         disabled={disabled}
         onClick={onClick}
-      >
-        {icon}
-      </button>
+      />
     </Tooltip>
   )
 }
@@ -327,7 +328,7 @@ export function MoveToMenu({
     <MenuButton
       label={t('mailbox.moveTo')}
       className="icon-button"
-      icon={<MoveIcon size={16} />}
+      icon={<MoveIcon />}
       render={(close) =>
         targets.map(({ folder: candidate, depth }) => (
           <button
@@ -991,13 +992,16 @@ function Folder({ folder, folders, itemId }: { folder: MailboxFolder; folders: M
               applyFilters({ q: search.trim(), narrowing })
             }}
           >
-            <input
-              type="search"
-              placeholder={narrowing.everywhere ? t('mailbox.searchEverywhere') : t('mailbox.search')}
-              aria-label={t('mailbox.search')}
+            <SearchField
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onBlur={() => applyFilters({ q: search.trim() })}
+              onChange={setSearch}
+              onClear={() => {
+                setSearch('')
+                applyFilters({ q: '' })
+              }}
+              label={t('mailbox.search')}
+              placeholder={narrowing.everywhere ? t('mailbox.searchEverywhere') : t('mailbox.search')}
+              inputProps={{ onBlur: () => applyFilters({ q: search.trim() }) }}
             />
             <div className="segmented" role="group">
               <button
@@ -1130,14 +1134,14 @@ function Folder({ folder, folders, itemId }: { folder: MailboxFolder; folders: M
                 {chosen.some((thread) => thread.unread > 0) ? (
                   <IconAction
                     label={t('mailbox.markRead')}
-                    icon={<MailOpenIcon size={16} />}
+                    icon={<MailOpenIcon />}
                     disabled={busy}
                     onClick={() => setFlags(chosenIds, { seen: true })}
                   />
                 ) : (
                   <IconAction
                     label={t('mailbox.markUnread')}
-                    icon={<MailIcon size={16} />}
+                    icon={<MailIcon />}
                     disabled={busy}
                     onClick={() => setFlags(chosenIds, { seen: false })}
                   />
@@ -1145,14 +1149,14 @@ function Folder({ folder, folders, itemId }: { folder: MailboxFolder; folders: M
                 {chosen.some((item) => !item.flagged) ? (
                   <IconAction
                     label={t('mailbox.flag')}
-                    icon={<StarIcon size={16} />}
+                    icon={<StarIcon />}
                     disabled={busy}
                     onClick={() => setFlags(chosenIds, { flagged: true })}
                   />
                 ) : (
                   <IconAction
                     label={t('mailbox.unflag')}
-                    icon={<StarIcon size={16} />}
+                    icon={<StarIcon />}
                     active
                     disabled={busy}
                     onClick={() => setFlags(chosenIds, { flagged: false })}
@@ -1161,7 +1165,7 @@ function Folder({ folder, folders, itemId }: { folder: MailboxFolder; folders: M
                 {sortable && (
                   <IconAction
                     label={t('mailbox.sortAs')}
-                    icon={<PriorityIcon size={16} />}
+                    icon={<PriorityIcon />}
                     disabled={busy}
                     onClick={() => setSorting(chosenIds)}
                   />
@@ -1169,21 +1173,21 @@ function Folder({ folder, folders, itemId }: { folder: MailboxFolder; folders: M
                 {archive && folder.id !== archive.id && (
                   <IconAction
                     label={t('mailbox.archive')}
-                    icon={<ArchiveIcon size={16} />}
+                    icon={<ArchiveIcon />}
                     disabled={busy}
                     onClick={() => moveTo(chosenIds, archive.id)}
                   />
                 )}
                 <IconAction
                   label={inJunk ? t('mailbox.notJunk') : t('mailbox.reportJunk')}
-                  icon={<JunkIcon size={16} />}
+                  icon={<JunkIcon />}
                   disabled={busy}
                   onClick={() => reportJunk(chosenIds, inJunk)}
                 />
                 <MoveToMenu targets={targets} disabled={busy} onMove={(folderId) => moveTo(chosenIds, folderId)} />
                 <IconAction
                   label={inTrash ? t('mailbox.deleteForever') : t('mailbox.delete')}
-                  icon={<TrashIcon size={16} />}
+                  icon={<TrashIcon />}
                   className="danger"
                   disabled={busy}
                   onClick={() => deleteItems(chosenIds)}
@@ -1747,7 +1751,11 @@ function HeldReplyBanner({ reply, onChanged }: { reply: AgentReply; onChanged: (
             ? t('mailbox.heldReplyAt', { to: reply.to, time: formatTime(reply.sendAfter) })
             : t('mailbox.heldReply', { to: reply.to })}
         </span>
-        <button /* link-button: show or hide toggle beside its text */ type="button" className="link" onClick={() => setOpen((previous) => !previous)}>
+        <button
+          /* link-button: show or hide toggle beside its text */ type="button"
+          className="link"
+          onClick={() => setOpen((previous) => !previous)}
+        >
           {open ? t('mailbox.heldReplyHide') : t('mailbox.heldReplyShow')}
         </button>
         <span className="mailbox-held-reply-actions">
@@ -2064,17 +2072,17 @@ function Reader({
   return (
     <>
       <div className="mailbox-pane-actions">
-        <IconAction label={t('mailbox.backToList')} icon={<ArrowLeftIcon size={16} />} onClick={onBack} />
+        <IconAction label={t('mailbox.backToList')} icon={<ArrowLeftIcon />} onClick={onBack} />
         {/* Closing is not discarding: what was typed is saved as a draft on
             the way out, and picking Reply again continues it. In the toolbar
             rather than a row of its own, so the editor starts higher. */}
         {writing && (
-          <IconAction label={t('mailbox.closeReply')} icon={<CloseIcon size={16} />} onClick={() => setWriting(null)} />
+          <IconAction label={t('mailbox.closeReply')} icon={<CloseIcon />} onClick={() => setWriting(null)} />
         )}
         {draft && !writing && (
           <IconAction
             label={t('mailbox.editDraft')}
-            icon={<PencilIcon size={16} />}
+            icon={<PencilIcon />}
             onClick={() => setWriting({ kind: 'draft', itemId: draft.item.id })}
           />
         )}
@@ -2086,21 +2094,21 @@ function Reader({
                 meant: close it, and the draft is kept. */}
             <IconAction
               label={t('mailbox.reply')}
-              icon={<ReplyIcon size={16} />}
+              icon={<ReplyIcon />}
               shortcut="r"
               disabled={Boolean(writing)}
               onClick={() => setWriting({ kind: 'reply', itemId: newest.item.id })}
             />
             <IconAction
               label={t('mailbox.replyAll')}
-              icon={<ReplyAllIcon size={16} />}
+              icon={<ReplyAllIcon />}
               shortcut="a"
               disabled={Boolean(writing)}
               onClick={() => setWriting({ kind: 'replyAll', itemId: newest.item.id })}
             />
             <IconAction
               label={t('mailbox.forward')}
-              icon={<ForwardIcon size={16} />}
+              icon={<ForwardIcon />}
               shortcut="f"
               disabled={Boolean(writing)}
               onClick={() => setWriting({ kind: 'forward', itemId: newest.item.id })}
@@ -2110,7 +2118,7 @@ function Reader({
                 agent to open. */}
             <IconAction
               label={t('mailbox.askAgent')}
-              icon={<SparkIcon size={16} />}
+              icon={<SparkIcon />}
               onClick={() => {
                 const handled = askAgentAbout({
                   itemId: newest.item.id,
@@ -2125,7 +2133,7 @@ function Reader({
         )}
         <IconAction
           label={anyUnread ? t('mailbox.markRead') : t('mailbox.markUnread')}
-          icon={anyUnread ? <MailOpenIcon size={16} /> : <MailIcon size={16} />}
+          icon={anyUnread ? <MailOpenIcon /> : <MailIcon />}
           shortcut="m"
           disabled={busy}
           onClick={() => {
@@ -2138,7 +2146,7 @@ function Reader({
         />
         <IconAction
           label={anyFlagged ? t('mailbox.unflag') : t('mailbox.flag')}
-          icon={<StarIcon size={16} />}
+          icon={<StarIcon />}
           shortcut="s"
           active={anyFlagged}
           disabled={busy}
@@ -2153,7 +2161,7 @@ function Reader({
         {onSort && (
           <IconAction
             label={t('mailbox.sortAs')}
-            icon={<PriorityIcon size={16} />}
+            icon={<PriorityIcon />}
             disabled={busy}
             onClick={() => onSort(acting)}
           />
@@ -2161,7 +2169,7 @@ function Reader({
         {archive && folder.id !== archive.id && (
           <IconAction
             label={t('mailbox.archive')}
-            icon={<ArchiveIcon size={16} />}
+            icon={<ArchiveIcon />}
             shortcut="e"
             disabled={busy}
             onClick={() => onMove(acting, archive.id)}
@@ -2169,7 +2177,7 @@ function Reader({
         )}
         <IconAction
           label={folder.kind === 'junk' ? t('mailbox.notJunk') : t('mailbox.reportJunk')}
-          icon={<JunkIcon size={16} />}
+          icon={<JunkIcon />}
           shortcut="!"
           disabled={busy}
           onClick={() => onJunk(acting, folder.kind === 'junk')}
@@ -2180,7 +2188,7 @@ function Reader({
         {newest.item.mail?.listKey && (
           <IconAction
             label={t('subscriptions.openList')}
-            icon={<ListIcon size={16} />}
+            icon={<ListIcon />}
             disabled={busy}
             onClick={() =>
               // The item knows which list it came from, so this is the list
@@ -2196,7 +2204,7 @@ function Reader({
         <MoveToMenu targets={targets} disabled={busy} onMove={(folderId) => onMove(acting, folderId)} />
         <IconAction
           label={inTrash ? t('mailbox.deleteForever') : t('mailbox.delete')}
-          icon={<TrashIcon size={16} />}
+          icon={<TrashIcon />}
           className="danger"
           shortcut="#"
           disabled={busy}

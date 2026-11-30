@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { IconButton } from '../components/iconButton'
 import { CloseIcon, PauseIcon, PlayIcon } from '../components/icons'
 import { useToast } from '../components/toast'
 import { useTranslation } from '../i18n/i18n'
@@ -49,22 +50,22 @@ export function RecordingFloatingPlayer({
       {/* Room under the last bubble, so the player never covers it. */}
       <div className="recording-floating-player-room" aria-hidden="true" />
       <div className="recording-floating-player" role="group" aria-label={t('recordings.floatingPlayer')}>
-        <button type="button" className="icon-action" title={label} aria-label={label} onClick={toggle}>
-          {state.isPlaying ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
-        </button>
+        <IconButton
+          size="compact"
+          label={label}
+          icon={state.isPlaying ? <PauseIcon /> : <PlayIcon />}
+          onClick={toggle}
+        />
         <span className="muted recording-player-time">{formatRecordingLength(state.positionMS)}</span>
-        <button
-          type="button"
-          className="icon-action"
-          title={t('recordings.stopPlayback')}
-          aria-label={t('recordings.stopPlayback')}
+        <IconButton
+          size="compact"
+          label={t('recordings.stopPlayback')}
+          icon={<CloseIcon />}
           onClick={() => {
             passagePlayback.end()
             setIsOpen(false)
           }}
-        >
-          <CloseIcon size={18} />
-        </button>
+        />
       </div>
     </>
   )

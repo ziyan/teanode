@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { graphql, isNotFound, openAgentConversation } from '../api'
+import { IconButton } from '../components/iconButton'
 import { OPEN_DIRECT_CHAT } from '../components/agentChat'
 import { Avatar } from '../components/avatar'
 import { useBreadcrumbDetail } from '../components/breadcrumb'
@@ -15,7 +16,6 @@ import { personName } from '../components/personLabel'
 import { formatAbsolute, formatRelative, hasTime, RelativeTime } from '../components/relativeTime'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../components/settingsList'
 import { useToast } from '../components/toast'
-import { Tooltip } from '../components/tooltip'
 import { useQuery } from '../components/useQuery'
 import { Key, useTranslation } from '../i18n/i18n'
 import { personPhotosAddress } from '../lib/circlePeople'
@@ -697,19 +697,16 @@ function PersonCardView({
                 : t('person.relationshipUnset')
             }
             actions={
-              <Tooltip label={t('circles.relationship.action')}>
-                <button
-                  type="button"
-                  className="icon-action"
-                  aria-label={`${displayName}: ${t('circles.relationship.action')}`}
-                  onClick={() => {
-                    clearProblem()
-                    setRelating(true)
-                  }}
-                >
-                  <PencilIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('circles.relationship.action')}
+                accessibleLabel={`${displayName}: ${t('circles.relationship.action')}`}
+                icon={<PencilIcon />}
+                onClick={() => {
+                  clearProblem()
+                  setRelating(true)
+                }}
+              />
             }
           />
         </SettingsSection>

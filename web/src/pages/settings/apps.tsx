@@ -4,12 +4,12 @@ import { graphql } from '../../api'
 import { ErrorMessage, Loading, Tag, formatTime } from '../../components/common'
 import { PencilIcon, UnlinkIcon } from '../../components/icons'
 import { RelativeTime } from '../../components/relativeTime'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
 import { useTranslation } from '../../i18n/i18n'
+import { IconButton } from '../../components/iconButton'
 
 const APPS = `
   query {
@@ -101,29 +101,24 @@ export function AppsPage() {
             }
             actions={
               <>
-                <Tooltip label={t('apps.rename')}>
-                  <button
-                    className="icon-action"
-                    type="button"
-                    aria-label={`${app.name}: ${t('apps.rename')}`}
-                    onClick={() => {
-                      setRenaming(app)
-                      setNewName(app.name)
-                    }}
-                  >
-                    <PencilIcon size={16} />
-                  </button>
-                </Tooltip>
-                <Tooltip label={t('apps.disconnect')}>
-                  <button
-                    className="icon-action danger"
-                    type="button"
-                    aria-label={`${app.name}: ${t('apps.disconnect')}`}
-                    onClick={() => setDisconnecting(app)}
-                  >
-                    <UnlinkIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  size="compact"
+                  label={t('apps.rename')}
+                  accessibleLabel={`${app.name}: ${t('apps.rename')}`}
+                  icon={<PencilIcon />}
+                  onClick={() => {
+                    setRenaming(app)
+                    setNewName(app.name)
+                  }}
+                />
+                <IconButton
+                  size="compact"
+                  label={t('apps.disconnect')}
+                  accessibleLabel={`${app.name}: ${t('apps.disconnect')}`}
+                  icon={<UnlinkIcon />}
+                  tone="danger"
+                  onClick={() => setDisconnecting(app)}
+                />
               </>
             }
           />

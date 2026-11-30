@@ -22,6 +22,7 @@ import {
   READ_TAX_DOCUMENT,
 } from './financeApi'
 import { transactionsPath } from './financeFilters'
+import { IconButton } from '../../components/iconButton'
 
 // FinanceImportPhase is how an import stands, as the iPhone and Android apps
 // say it: a job that finished but imported nothing is a problem to look
@@ -235,58 +236,46 @@ export function FinanceImportsSection() {
     switch (action) {
       case 'readAgain':
         return (
-          <Tooltip label={t('finance.importReadAgain')}>
-            <button
-              type="button"
-              className="icon-action"
-              aria-label={t('finance.importReadAgainOf', { name })}
-              disabled={readingAgainIds.has(financeImport.agentJobId)}
-              onClick={() => void readAgain(financeImport)}
-            >
-              <RefreshIcon size={16} />
-            </button>
-          </Tooltip>
+          <IconButton
+            size="compact"
+            label={t('finance.importReadAgainOf', { name })}
+            icon={<RefreshIcon />}
+            disabled={readingAgainIds.has(financeImport.agentJobId)}
+            onClick={() => void readAgain(financeImport)}
+          />
         )
       case 'openSource':
         if (financeImport.mailboxItemId) {
           return (
-            <Tooltip label={t('finance.importOpenMessage')}>
-              <button
-                type="button"
-                className="icon-action"
-                aria-label={t('finance.importOpenMessageOf', { name })}
-                onClick={() => void openMessage(financeImport)}
-              >
-                <MailIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('finance.importOpenMessageOf', { name })}
+              icon={<MailIcon />}
+              onClick={() => void openMessage(financeImport)}
+            />
           )
         }
         return (
           <Tooltip label={t('finance.importOpenFile')}>
             <a
-              className="icon-action"
+              className="icon-button is-compact"
               href={attachmentSource(financeImport)}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={t('finance.importOpenFileOf', { name })}
             >
-              <ExternalIcon size={16} />
+              <ExternalIcon />
             </a>
           </Tooltip>
         )
       case 'openRun':
         return (
-          <Tooltip label={t('finance.importOpenRun')}>
-            <button
-              type="button"
-              className="icon-action"
-              aria-label={t('finance.importOpenRunOf', { name })}
-              onClick={() => openAgentConversation(financeImport.runConversationId)}
-            >
-              <ChatIcon size={16} />
-            </button>
-          </Tooltip>
+          <IconButton
+            size="compact"
+            label={t('finance.importOpenRunOf', { name })}
+            icon={<ChatIcon />}
+            onClick={() => openAgentConversation(financeImport.runConversationId)}
+          />
         )
     }
   }

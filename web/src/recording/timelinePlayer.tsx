@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ErrorMessage } from '../components/common'
+import { IconButton } from '../components/iconButton'
 import { PauseIcon, PlayIcon } from '../components/icons'
 import { useTranslation } from '../i18n/i18n'
 import { recordingMediaPath, type RecordingMedia } from './api'
@@ -66,19 +67,16 @@ function RecordingTimelineControls({
   return (
     <>
       <div className="recording-player-controls">
-        <button
-          type="button"
-          className="icon-action"
-          title={state.isPlaying ? t('recordings.pause') : t('recordings.playFromHere')}
-          aria-label={state.isPlaying ? t('recordings.pause') : t('recordings.playFromHere')}
+        <IconButton
+          size="compact"
+          label={state.isPlaying ? t('recordings.pause') : t('recordings.playFromHere')}
+          icon={state.isPlaying ? <PauseIcon /> : <PlayIcon />}
           disabled={pieces.length === 0}
           onClick={() => {
             setSeekError(null)
             passagePlayback.toggle(lengthMS).catch(report)
           }}
-        >
-          {state.isPlaying ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
-        </button>
+        />
         <span className="muted recording-player-time">{formatRecordingLength(state.positionMS)}</span>
         <div className="recording-scrubber">
           <div className="recording-scrubber-track">

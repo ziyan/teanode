@@ -10,6 +10,7 @@ import { Select } from '../../components/select'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../../components/settingsList'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
+import { IconButton } from '../../components/iconButton'
 
 const EVENTS = `
   query ($resourceType: String, $first: Int, $offset: Int) {
@@ -230,21 +231,17 @@ export function AuditTab() {
           }
           actions={
             <div className="row-actions">
-              <Tooltip label={open === event.id ? t('access.audit.hide') : t('access.audit.show')}>
-                <button
-                  className="icon-action"
-                  type="button"
-                  aria-expanded={open === event.id}
-                  aria-label={open === event.id ? t('access.audit.hide') : t('access.audit.show')}
-                  onClick={() => setOpen(open === event.id ? null : event.id)}
-                >
-                  {/* One arrow, turned. Swapping it for a different arrow
-                      redraws the button at the moment it is pressed, which
-                      reads as a flicker; turning the one that is there shows
-                      the same thing happening, and shows it happening. */}
-                  <ChevronDownIcon size={16} className="chevron" />
-                </button>
-              </Tooltip>
+              {/* One arrow, turned. Swapping it for a different arrow
+                  redraws the button at the moment it is pressed, which
+                  reads as a flicker; turning the one that is there shows
+                  the same thing happening, and shows it happening. */}
+              <IconButton
+                size="compact"
+                label={open === event.id ? t('access.audit.hide') : t('access.audit.show')}
+                icon={<ChevronDownIcon className="chevron" />}
+                aria-expanded={open === event.id}
+                onClick={() => setOpen(open === event.id ? null : event.id)}
+              />
             </div>
           }
         />

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { CloseIcon, PauseIcon, PlayIcon, StopIcon } from '../components/icons'
-import { Tooltip } from '../components/tooltip'
+import { IconButton } from '../components/iconButton'
 import { useToast } from '../components/toast'
 import { useTranslation } from '../i18n/i18n'
 import { useSession } from '../session'
@@ -66,29 +66,23 @@ export function RecordingBarView({
       )}
       {snapshot.phase === 'recording' || isPaused ? (
         <div className="row-actions">
-          <Tooltip label={isPaused ? t('recordingBar.resume') : t('recordingBar.pause')}>
-            <button
-              type="button"
-              className="icon-action"
-              aria-label={isPaused ? t('recordingBar.resume') : t('recordingBar.pause')}
-              onClick={isPaused ? onResume : onPause}
-            >
-              {isPaused ? <PlayIcon size={16} /> : <PauseIcon size={16} />}
-            </button>
-          </Tooltip>
-          <Tooltip label={t('recordingBar.stop')}>
-            <button type="button" className="icon-action danger" aria-label={t('recordingBar.stop')} onClick={onStop}>
-              <StopIcon size={16} />
-            </button>
-          </Tooltip>
+          <IconButton
+            size="compact"
+            label={isPaused ? t('recordingBar.resume') : t('recordingBar.pause')}
+            icon={isPaused ? <PlayIcon /> : <PauseIcon />}
+            onClick={isPaused ? onResume : onPause}
+          />
+          <IconButton
+            size="compact"
+            tone="danger"
+            label={t('recordingBar.stop')}
+            icon={<StopIcon />}
+            onClick={onStop}
+          />
         </div>
       ) : null}
       {!isCapturing && snapshot.pendingPieceCount === 0 && snapshot.errorMessage ? (
-        <Tooltip label={t('common.close')}>
-          <button type="button" className="icon-action" aria-label={t('common.close')} onClick={onDismissError}>
-            <CloseIcon size={16} />
-          </button>
-        </Tooltip>
+        <IconButton size="compact" label={t('common.close')} icon={<CloseIcon />} onClick={onDismissError} />
       ) : null}
       {snapshot.pendingPieceCount > 0 && !snapshot.isStorageDurable ? (
         <p className="recording-bar-note muted">{t('recordingBar.notKept')}</p>

@@ -6,6 +6,7 @@ import { Tooltip } from './tooltip'
 import { useToast } from './toast'
 import { AuthenticationResults, Mail, graphql } from '../api'
 import { Key, useTranslation } from '../i18n/i18n'
+import { IconButton } from './iconButton'
 
 // A tag with nothing to say draws nothing, rather than an empty pill.
 export function Tag({ value, tone }: { value: string; tone?: 'good' | 'bad' | 'warn' }) {
@@ -159,31 +160,27 @@ export function CopyIconButton({
   const said = state === 'failed' ? t('common.copyFailed') : state === 'copied' ? t('common.copied') : name
 
   return (
-    <Tooltip label={said}>
-      <button
-        type="button"
-        className="icon-button copy-button"
-        aria-label={state === 'copied' ? t('common.copied') : name}
-        onClick={() => {
-          // The clipboard API is absent on an insecure origin, which a
-          // deployment behind plain HTTP is. Say so rather than doing nothing:
-          // the value is on the screen either way.
-          if (!navigator.clipboard) {
-            setState('failed')
-            return
-          }
-          void navigator.clipboard.writeText(value).then(
-            () => {
-              setState('copied')
-              onCopied?.(value)
-            },
-            () => setState('failed'),
-          )
-        }}
-      >
-        {state === 'copied' ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
-      </button>
-    </Tooltip>
+    <IconButton
+      className="copy-button"
+      label={said}
+      icon={state === 'copied' ? <CheckIcon /> : <CopyIcon />}
+      onClick={() => {
+        // The clipboard API is absent on an insecure origin, which a
+        // deployment behind plain HTTP is. Say so rather than doing nothing:
+        // the value is on the screen either way.
+        if (!navigator.clipboard) {
+          setState('failed')
+          return
+        }
+        void navigator.clipboard.writeText(value).then(
+          () => {
+            setState('copied')
+            onCopied?.(value)
+          },
+          () => setState('failed'),
+        )
+      }}
+    />
   )
 }
 

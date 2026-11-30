@@ -6,7 +6,6 @@ import { FormDialog } from '../../components/dialog'
 import { CloseIcon } from '../../components/icons'
 import { Select } from '../../components/select'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { Key, useTranslation } from '../../i18n/i18n'
 import { FINANCE_ACCOUNTS, FinanceAccount, FinanceStatementImport, amountOf, formatDay, isDecimal } from './financeApi'
@@ -20,6 +19,7 @@ import {
 } from './financeEntryApi'
 import { ExchangeRateHint, blankToUndefined, isDay } from './financeEntryCommon'
 import { statementImportSummary } from './statementImportSummary'
+import { IconButton } from '../../components/iconButton'
 
 // The dialog that adds the transactions of an account that no provider
 // reaches from rows typed by hand: the Add transactions button of the
@@ -316,17 +316,16 @@ export function TransactionRowsDialog({ onImported, onClose }: { onImported: () 
                 onChange={(event) => changeRow(row.key, { amount: event.target.value })}
               />
             </label>
-            <Tooltip label={t('common.remove')}>
-              <button
-                type="button"
-                className="icon-action danger finance-entry-line-remove"
-                disabled={rows.length === 1}
-                aria-label={`${t('finance.entryRowNumber', { number: index + 1 })}: ${t('common.remove')}`}
-                onClick={() => removeRow(row.key)}
-              >
-                <CloseIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('common.remove')}
+              accessibleLabel={`${t('finance.entryRowNumber', { number: index + 1 })}: ${t('common.remove')}`}
+              icon={<CloseIcon />}
+              tone="danger"
+              className="finance-entry-line-remove"
+              disabled={rows.length === 1}
+              onClick={() => removeRow(row.key)}
+            />
           </div>
         ))}
         <button type="button" onClick={addRow}>

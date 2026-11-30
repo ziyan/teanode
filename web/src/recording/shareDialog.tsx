@@ -7,7 +7,7 @@ import { ConfirmDialog, FormDialog } from '../components/dialog'
 import { TrashIcon } from '../components/icons'
 import { personLabel, personName } from '../components/personLabel'
 import { useToast } from '../components/toast'
-import { Tooltip } from '../components/tooltip'
+import { IconButton } from '../components/iconButton'
 import { useQuery } from '../components/useQuery'
 import { useTranslation } from '../i18n/i18n'
 import {
@@ -145,20 +145,17 @@ export function RecordingShareDialog({ recordingId, onClose }: { recordingId: st
               <div key={share.id} className="recording-share-row">
                 <span className="recording-share-name">{name}</span>
                 <Tag value={t(`recordings.shareLevelName.${share.recordingShareLevel}` as Parameters<typeof t>[0])} />
-                <Tooltip label={t('recordings.shareStop', { name })}>
-                  <button
-                    type="button"
-                    className="icon-action danger"
-                    aria-label={t('recordings.shareStop', { name })}
-                    disabled={isBusy}
-                    onClick={() => {
-                      setProblem(null)
-                      setStopping(share)
-                    }}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  size="compact"
+                  tone="danger"
+                  label={t('recordings.shareStop', { name })}
+                  icon={<TrashIcon />}
+                  disabled={isBusy}
+                  onClick={() => {
+                    setProblem(null)
+                    setStopping(share)
+                  }}
+                />
               </div>
             )
           })}

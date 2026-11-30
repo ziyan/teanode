@@ -10,6 +10,7 @@ import { TrashIcon } from '../../components/icons'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
 import { useTranslation } from '../../i18n/i18n'
+import { IconButton } from '../../components/iconButton'
 
 const SESSIONS = `
   query ($includeRevoked: Boolean) {
@@ -190,17 +191,15 @@ function SessionRow({ session, busy, onRevoke }: { session: Session; busy: boole
       actions={
         onRevoke && (
           <div className="row-actions">
-            <Tooltip label={t('sessions.revokeOne')}>
-              <button
-                type="button"
-                className="icon-action danger"
-                aria-label={`${name}: ${t('sessions.revokeOne')}`}
-                disabled={busy}
-                onClick={onRevoke}
-              >
-                <TrashIcon size={16} />
-              </button>
-            </Tooltip>
+            <IconButton
+              size="compact"
+              label={t('sessions.revokeOne')}
+              accessibleLabel={`${name}: ${t('sessions.revokeOne')}`}
+              icon={<TrashIcon />}
+              tone="danger"
+              disabled={busy}
+              onClick={onRevoke}
+            />
           </div>
         )
       }

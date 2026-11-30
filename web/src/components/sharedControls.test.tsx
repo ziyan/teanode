@@ -16,7 +16,15 @@ afterEach(cleanup)
 
 it('names an icon button by its label, and draws it at one of two sizes', () => {
   const onClick = vi.fn()
-  render(<IconButton label="Delete the list" icon={<TrashIcon size={12} />} size="compact" tone="danger" onClick={onClick} />)
+  render(
+    <IconButton
+      label="Delete the list"
+      icon={<TrashIcon size={12} />}
+      size="compact"
+      tone="danger"
+      onClick={onClick}
+    />,
+  )
   const button = screen.getByRole('button', { name: 'Delete the list' })
   expect(button.className).toBe('icon-button is-compact is-danger')
   fireEvent.click(button)

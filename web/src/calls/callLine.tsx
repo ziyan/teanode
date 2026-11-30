@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 
 import { graphql } from '../api'
+import { Loading } from '../components/common'
 import { ConfirmDialog } from '../components/dialog'
 import { PhoneIcon } from '../components/icons'
 import { useTranslation } from '../i18n/i18n'
@@ -137,7 +138,7 @@ function CallTranscriptDialog({ callId, onClose }: { callId: string; onClose: ()
       body={
         transcript === null ? (
           errorMessage ? null : (
-            <p className="muted">{t('common.loading')}</p>
+            <Loading isInline />
           )
         ) : transcript.length === 0 ? (
           <p className="muted">{t('calls.transcriptEmpty')}</p>

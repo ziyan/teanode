@@ -6,9 +6,10 @@ import { ConfirmDialog, FormDialog } from './dialog'
 import { TrashIcon } from './icons'
 import { personLabel, personName } from './personLabel'
 import { useToast } from './toast'
-import { Tooltip } from './tooltip'
 import { useQuery } from './useQuery'
 import { useTranslation } from '../i18n/i18n'
+import { IconButton } from './iconButton'
+import { SettingsEmpty } from './settingsList'
 
 // Sharing the person's own calendar: with one person in a circle they share, or
 // with a whole circle, at a level. The levels, and why there are four, are in
@@ -168,7 +169,7 @@ export function CalendarShareDialog({
 
         <h4 className="calendar-shares-heading">{t('calendar.shareCurrent')}</h4>
         <div className="calendar-shares" aria-label={t('calendar.shareCurrent')}>
-          {shares.data && current.length === 0 && <p className="muted">{t('calendar.shareNobody')}</p>}
+          {shares.data && current.length === 0 && <SettingsEmpty isCompact>{t('calendar.shareNobody')}</SettingsEmpty>}
           {current.map((share) => {
             const name = shareName(share, everyoneIn)
             return (
@@ -191,20 +192,17 @@ export function CalendarShareDialog({
                     </option>
                   ))}
                 </select>
-                <Tooltip label={t('calendar.shareStop', { name })}>
-                  <button
-                    type="button"
-                    className="icon-action danger"
-                    aria-label={t('calendar.shareStop', { name })}
-                    disabled={isBusy}
-                    onClick={() => {
-                      setProblem(null)
-                      setStopping(share)
-                    }}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  size="compact"
+                  tone="danger"
+                  label={t('calendar.shareStop', { name })}
+                  icon={<TrashIcon />}
+                  disabled={isBusy}
+                  onClick={() => {
+                    setProblem(null)
+                    setStopping(share)
+                  }}
+                />
               </div>
             )
           })}
@@ -212,7 +210,7 @@ export function CalendarShareDialog({
 
         {choices.data && people.length === 0 && circles.length === 0 ? (
           <>
-            <p className="muted">{t('calendar.shareNoPeople')}</p>
+            <SettingsEmpty isCompact>{t('calendar.shareNoPeople')}</SettingsEmpty>
             <p>
               <Link className="button" to="/circles" onClick={onClose}>
                 {t('circles.open')}

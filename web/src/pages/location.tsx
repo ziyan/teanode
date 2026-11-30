@@ -61,6 +61,9 @@ import { Tabs } from '../components/tabs'
 import { useToast } from '../components/toast'
 import { TravelModeIcon } from '../components/travelModeIcon'
 import { useQuery } from '../components/useQuery'
+import { IconButton } from '../components/iconButton'
+import { SearchField } from '../components/searchField'
+import { SegmentedControl } from '../components/segmentedControl'
 import { Key, useTranslation } from '../i18n/i18n'
 import { personPath } from '../lib/circlePeople'
 import { LOCATION_TABS } from '../pageTabs'
@@ -1532,9 +1535,9 @@ function LocationContent({ userId }: { userId: string }) {
           action={
             isReadOnly ? undefined : (
               <MenuButton
-                className="icon-action"
+                className="icon-button is-compact"
                 label={t('location.moreMenu')}
-                icon={<MoreIcon size={16} />}
+                icon={<MoreIcon />}
                 render={(close) => (
                   <>
                     {range && (
@@ -1603,15 +1606,13 @@ function LocationContent({ userId }: { userId: string }) {
                   <div className="location-day-head">
                     <h4>{dayFormat.format(parseDayKey(key) ?? new Date())}</h4>
                     {dayKey !== key && (
-                      <button
-                        type="button"
-                        className="icon-action"
+                      <IconButton
+                        size="compact"
+                        label={t('location.showDay', { day: dayFormat.format(parseDayKey(key) ?? new Date()) })}
+                        icon={<MapIcon />}
                         title={t('location.dayMap')}
-                        aria-label={t('location.showDay', { day: dayFormat.format(parseDayKey(key) ?? new Date()) })}
                         onClick={() => selectDay(key)}
-                      >
-                        <MapIcon size={16} />
-                      </button>
+                      />
                     )}
                   </div>
                 )}
@@ -1639,9 +1640,9 @@ function LocationContent({ userId }: { userId: string }) {
                         </span>
                         {!isReadOnly && (
                           <MenuButton
-                            className="icon-action"
+                            className="icon-button is-compact"
                             label={t('location.tripLegMenu', { mode: travelModeName(leg.travelMode) })}
-                            icon={<MoreIcon size={16} />}
+                            icon={<MoreIcon />}
                             disabled={changingTripLegId === leg.id}
                             render={(close) => (
                               <>
@@ -1721,12 +1722,12 @@ function LocationContent({ userId }: { userId: string }) {
                       )}
                       {!isReadOnly && row.visit.departedAt && (
                         <MenuButton
-                          className="icon-action"
+                          className="icon-button is-compact"
                           label={t('location.visitMenu', {
                             place: placeTitle(row.visit.place, t),
                             time: rangeText(row.visit),
                           })}
-                          icon={<MoreIcon size={16} />}
+                          icon={<MoreIcon />}
                           render={(close) => (
                             <button
                               type="button"
@@ -1773,15 +1774,12 @@ function LocationContent({ userId }: { userId: string }) {
           title={viewedPerson ? t('location.personPlaces', { name: viewedName }) : t('location.places')}
         >
           <div className="location-day-picker">
-            <label>
-              <span>{t('location.searchPlaces')}</span>
-              <input
-                type="search"
-                value={placesSearchText}
-                placeholder={t('location.searchPlaces')}
-                onChange={(event) => setPlacesSearchText(event.target.value)}
-              />
-            </label>
+            <SearchField
+              size="compact"
+              value={placesSearchText}
+              onChange={setPlacesSearchText}
+              label={t('location.searchPlaces')}
+            />
             <LabelFilter
               value={placesLabel}
               onChange={(placeLabel) => changeParameters({ placesLabel: placeLabel || null, placesPage: null })}
@@ -1862,19 +1860,13 @@ function LocationContent({ userId }: { userId: string }) {
           title={viewedPerson ? t('location.personTravel', { name: viewedName }) : t('location.travel')}
           description={t('location.travelHint')}
           action={
-            <div className="segmented" role="group" aria-label={t('location.travelPeriods')}>
-              {TRAVEL_PERIODS.map((candidate) => (
-                <button
-                  key={candidate}
-                  type="button"
-                  className={travelPeriod === candidate ? 'active' : ''}
-                  aria-pressed={travelPeriod === candidate}
-                  onClick={() => selectTravelPeriod(candidate)}
-                >
-                  {t(TRAVEL_PERIOD_KEYS[candidate])}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              size="compact"
+              label={t('location.travelPeriods')}
+              options={TRAVEL_PERIODS.map((candidate) => ({ key: candidate, label: t(TRAVEL_PERIOD_KEYS[candidate]) }))}
+              selectedKey={travelPeriod}
+              onSelect={selectTravelPeriod}
+            />
           }
         >
           <ErrorMessage error={travelTotals.error} />
@@ -2189,16 +2181,12 @@ function PlaceEditor({
           <span>{t('location.address')}</span>
           <div className="location-address-row">
             <span className="location-address-text">{place.addressText.trim() || t('location.noAddress')}</span>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t('location.changeAddress')}
-              title={t('location.changeAddress')}
+            <IconButton
+              label={t('location.changeAddress')}
+              icon={<PencilIcon />}
               disabled={isBusy || hasPendingChanges}
               onClick={onChangeAddress}
-            >
-              <PencilIcon size={16} />
-            </button>
+            />
           </div>
           {place.isAddressTyped && (
             <div>
@@ -2279,7 +2267,9 @@ function PlaceVisits({ placeId }: { placeId: string }) {
     <section>
       <ErrorMessage error={visits.error} />
       <h4>{t('location.placeVisits')}</h4>
-      {visits.data && visitRows.length === 0 && <p className="muted">{t('location.personVisitsEmpty')}</p>}
+      {visits.data && visitRows.length === 0 && (
+        <SettingsEmpty isCompact>{t('location.personVisitsEmpty')}</SettingsEmpty>
+      )}
       {visitRows.length > 0 && (
         <ul className="location-place-visits">
           {visitRows.map((visit) => {

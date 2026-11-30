@@ -4,13 +4,13 @@ import { graphql } from '../../api'
 import { ErrorMessage, Loading, Tag, formatTime } from '../../components/common'
 import { PencilIcon, TrashIcon } from '../../components/icons'
 import { RelativeTime } from '../../components/relativeTime'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { SecretDialog, SettingsEmpty, SettingsRow, SettingsSection } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
 import { useTranslation } from '../../i18n/i18n'
 import { Select } from '../../components/select'
+import { IconButton } from '../../components/iconButton'
 
 const TOKENS = `
   query ($includeRevoked: Boolean) {
@@ -157,30 +157,25 @@ export function TokensPage() {
             actions={
               token.revoked ? undefined : (
                 <>
-                  <Tooltip label={t('common.edit')}>
-                    <button
-                      className="icon-action"
-                      type="button"
-                      aria-label={`${token.name || t('tokens.unnamed')}: ${t('common.edit')}`}
-                      onClick={() => {
-                        setEditing(token)
-                        setNewName(token.name)
-                        setNewLifetime(KEEP_LIFETIME)
-                      }}
-                    >
-                      <PencilIcon size={16} />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={t('tokens.revoke')}>
-                    <button
-                      className="icon-action danger"
-                      type="button"
-                      aria-label={`${token.name || t('tokens.unnamed')}: ${t('tokens.revoke')}`}
-                      onClick={() => setRevoking(token)}
-                    >
-                      <TrashIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('common.edit')}
+                    accessibleLabel={`${token.name || t('tokens.unnamed')}: ${t('common.edit')}`}
+                    icon={<PencilIcon />}
+                    onClick={() => {
+                      setEditing(token)
+                      setNewName(token.name)
+                      setNewLifetime(KEEP_LIFETIME)
+                    }}
+                  />
+                  <IconButton
+                    size="compact"
+                    label={t('tokens.revoke')}
+                    accessibleLabel={`${token.name || t('tokens.unnamed')}: ${t('tokens.revoke')}`}
+                    icon={<TrashIcon />}
+                    tone="danger"
+                    onClick={() => setRevoking(token)}
+                  />
                 </>
               )
             }

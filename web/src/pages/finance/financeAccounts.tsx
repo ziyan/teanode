@@ -6,7 +6,6 @@ import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { PencilIcon, TrashIcon } from '../../components/icons'
 import { SettingsEmpty, SettingsSection } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
 import {
@@ -19,6 +18,7 @@ import {
 import { Money, accountLabel, useFinanceWords } from './financeCommon'
 import { FinanceCreditUsageSection } from './financeCreditUsage'
 import { FinanceStatementImportSection } from './financeStatementImport'
+import { IconButton } from '../../components/iconButton'
 
 // The finance accounts every finance source reports, with their balances
 // in their own currency and, where there is an exchange rate, in the
@@ -172,32 +172,27 @@ export function FinanceAccountsSection() {
                       <td className="shrink">
                         {account.providerKind === 'statement' ? (
                           <div className="row-actions">
-                            <Tooltip label={t('common.rename')}>
-                              <button
-                                type="button"
-                                className="icon-action"
-                                aria-label={`${accountLabel(account)}: ${t('common.rename')}`}
-                                disabled={busy}
-                                onClick={() => {
-                                  setAccountName(account.accountName)
-                                  setAccountMask(account.accountMask ?? '')
-                                  setRenaming(account)
-                                }}
-                              >
-                                <PencilIcon size={16} />
-                              </button>
-                            </Tooltip>
-                            <Tooltip label={t('common.delete')}>
-                              <button
-                                type="button"
-                                className="icon-action danger"
-                                aria-label={`${accountLabel(account)}: ${t('common.delete')}`}
-                                disabled={busy}
-                                onClick={() => setDeleting(account)}
-                              >
-                                <TrashIcon size={16} />
-                              </button>
-                            </Tooltip>
+                            <IconButton
+                              size="compact"
+                              label={t('common.rename')}
+                              accessibleLabel={`${accountLabel(account)}: ${t('common.rename')}`}
+                              icon={<PencilIcon />}
+                              disabled={busy}
+                              onClick={() => {
+                                setAccountName(account.accountName)
+                                setAccountMask(account.accountMask ?? '')
+                                setRenaming(account)
+                              }}
+                            />
+                            <IconButton
+                              size="compact"
+                              label={t('common.delete')}
+                              accessibleLabel={`${accountLabel(account)}: ${t('common.delete')}`}
+                              icon={<TrashIcon />}
+                              tone="danger"
+                              disabled={busy}
+                              onClick={() => setDeleting(account)}
+                            />
                           </div>
                         ) : null}
                       </td>

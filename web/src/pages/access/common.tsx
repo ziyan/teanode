@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 
 import { graphql } from '../../api'
 import { Key, useTranslation } from '../../i18n/i18n'
+import { SearchField } from '../../components/searchField'
+import { SettingsEmpty } from '../../components/settingsList'
 
 // What the four access pages share: the shapes the API returns, the queries
 // that list them, and the one control they all use — a list of things to
@@ -136,20 +138,24 @@ export function CheckList<T extends { id: string }>({
       </legend>
       {hint && <p className="muted">{hint}</p>}
       {searchable && (
-        <input
-          type="search"
+        <SearchField
+          size="compact"
           className="check-list-search"
+          label={`${label}: ${t('access.checkList.search')}`}
           placeholder={t('access.checkList.search')}
-          aria-label={`${label}: ${t('access.checkList.search')}`}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          // The list sits inside a form whose button saves. Enter here means
-          // "I have finished typing the search", not "save".
-          onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}
+          onChange={setQuery}
+          inputProps={{
+            // The list sits inside a form whose button saves. Enter here means
+            // "I have finished typing the search", not "save".
+            onKeyDown: (event) => event.key === 'Enter' && event.preventDefault(),
+          }}
         />
       )}
-      {items.length === 0 && empty && <p className="muted">{t(empty)}</p>}
-      {items.length > 0 && ordered.length === 0 && <p className="muted">{t('access.checkList.noMatches')}</p>}
+      {items.length === 0 && empty && <SettingsEmpty isCompact>{t(empty)}</SettingsEmpty>}
+      {items.length > 0 && ordered.length === 0 && (
+        <SettingsEmpty isCompact>{t('access.checkList.noMatches')}</SettingsEmpty>
+      )}
       <div className="check-list-items">
         {ordered.map((item) => {
           const checked = selected.includes(item.id)

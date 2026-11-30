@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from '../i18n/i18n'
 import { ChevronRightIcon } from './icons'
 import { MenuButton } from './menuButton'
+import { SearchField } from './searchField'
 
 // Column filters. Two kinds, because columns come in two kinds: those whose
 // values are a short known set — a domain, a status — where the useful
@@ -18,16 +19,7 @@ export function TextFilter({
   placeholder: string
   onChange: (value: string) => void
 }) {
-  return (
-    <input
-      className="column-filter"
-      type="search"
-      value={value}
-      placeholder={placeholder}
-      aria-label={placeholder}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  )
+  return <SearchField size="compact" value={value} label={placeholder} onChange={onChange} />
 }
 
 // A filter option, and how many rows carry it. The count is what makes a
@@ -79,14 +71,7 @@ export function MultiSelectFilter({
       }
       render={() => (
         <>
-          <input
-            className="menu-search"
-            type="search"
-            value={search}
-            placeholder={t('filter.search')}
-            aria-label={t('filter.search')}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+          <SearchField size="compact" value={search} label={t('filter.search')} onChange={setSearch} />
 
           {selected.length > 0 && (
             <button type="button" className="menu-clear" onClick={() => onChange([])}>

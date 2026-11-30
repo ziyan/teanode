@@ -4,7 +4,6 @@ import { askAgentAbout, graphql } from '../../api'
 import { CopyIconButton, formatMoney, formatTime } from '../../components/common'
 import { ConfirmDialog } from '../../components/dialog'
 import { SparkIcon } from '../../components/icons'
-import { Tooltip } from '../../components/tooltip'
 import { Select } from '../../components/select'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
@@ -27,6 +26,7 @@ import {
   ReceiptMatchChooser,
   useTransactionReceipts,
 } from './financeReceipts'
+import { IconButton } from '../../components/iconButton'
 
 // providerMetadataText is the provider's object for a transaction laid out
 // to be read: indented JSON, or nothing when the provider sent none.
@@ -218,16 +218,14 @@ export function FinanceTransactionDialog({
       title={title}
       onClose={onClose}
       otherAction={
-        <Tooltip label={t('finance.askAgent')}>
-          <button
-            type="button"
-            className="icon-action dialog-icon-action"
-            aria-label={`${title}, ${formatDay(financeTransaction.postedOn)}: ${t('finance.askAgent')}`}
-            onClick={askAgent}
-          >
-            <SparkIcon size={18} />
-          </button>
-        </Tooltip>
+        <IconButton
+          size="compact"
+          label={t('finance.askAgent')}
+          accessibleLabel={`${title}, ${formatDay(financeTransaction.postedOn)}: ${t('finance.askAgent')}`}
+          icon={<SparkIcon />}
+          className="dialog-icon-action"
+          onClick={askAgent}
+        />
       }
       body={
         <div className="finance-transaction-details">

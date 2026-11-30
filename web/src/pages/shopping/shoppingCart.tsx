@@ -27,6 +27,7 @@ import {
   shoppingStoreAddress,
 } from './shoppingItems'
 import { ShoppingCheck, ShoppingPicture } from './shoppingParts'
+import { SettingsEmpty } from '../../components/settingsList'
 
 // The parts of the shopping flow that more than one screen draws: the cart
 // that Done shopping opens, the row that offers to resume a trip finished by
@@ -154,7 +155,9 @@ export function ShoppingCartDialog({
             <p className="muted">{cart.data ? summary : ''}</p>
             <ErrorMessage error={cart.error} />
             {cart.loading && !cart.data ? <Loading /> : null}
-            {cart.data && cartItems.length === 0 ? <p className="muted">{t('shopping.cartEmpty')}</p> : null}
+            {cart.data && cartItems.length === 0 ? (
+              <SettingsEmpty isCompact>{t('shopping.cartEmpty')}</SettingsEmpty>
+            ) : null}
             <ul className="shopping-cart-items">
               {cartItems.map((item) => {
                 const amount = lineAmount(item)

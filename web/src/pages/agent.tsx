@@ -64,6 +64,7 @@ import {
 
 import { recordingSourceTitle } from '../recording/processing'
 import { RecordingSourceSchedule } from '../recording/sourceSchedule'
+import { IconButton } from '../components/iconButton'
 
 // A person's agent: the page where they turn it on, name it, tell it about
 // themselves, choose what it may reach and what it does there, and see what
@@ -717,28 +718,23 @@ function CategoriesSection({ agent, view, busy, onSave }: SaveProps & { view: Ag
           subtitle={category.description}
           actions={
             <>
-              <Tooltip label={t('common.edit')}>
-                <button
-                  type="button"
-                  className="icon-action"
-                  aria-label={`${category.name}: ${t('common.edit')}`}
-                  disabled={busy}
-                  onClick={() => setEditing({ index, category: { ...category } })}
-                >
-                  <PencilIcon size={16} />
-                </button>
-              </Tooltip>
-              <Tooltip label={t('common.remove')}>
-                <button
-                  type="button"
-                  className="icon-action danger"
-                  aria-label={`${category.name}: ${t('common.remove')}`}
-                  disabled={busy}
-                  onClick={() => setRemoving(index)}
-                >
-                  <TrashIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('common.edit')}
+                accessibleLabel={`${category.name}: ${t('common.edit')}`}
+                icon={<PencilIcon />}
+                disabled={busy}
+                onClick={() => setEditing({ index, category: { ...category } })}
+              />
+              <IconButton
+                size="compact"
+                label={t('common.remove')}
+                accessibleLabel={`${category.name}: ${t('common.remove')}`}
+                icon={<TrashIcon />}
+                tone="danger"
+                disabled={busy}
+                onClick={() => setRemoving(index)}
+              />
             </>
           }
         />
@@ -2318,55 +2314,42 @@ function KnowledgeSourcesCard() {
                     onSaved={reload}
                   />
                 ) : (
-                  <Tooltip label={t('agent.editKnowledgeSource')}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`${sourceDisplayName(source)}: ${t('agent.editKnowledgeSource')}`}
-                      onClick={() => openEdit(source)}
-                    >
-                      <PencilIcon size={16} />
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    size="compact"
+                    label={t('agent.editKnowledgeSource')}
+                    accessibleLabel={`${sourceDisplayName(source)}: ${t('agent.editKnowledgeSource')}`}
+                    icon={<PencilIcon />}
+                    onClick={() => openEdit(source)}
+                  />
                 )}
-                <Tooltip label={t('agent.knowledgeSync')}>
-                  <button
-                    type="button"
-                    className="icon-action"
-                    aria-label={`${sourceDisplayName(source)}: ${t('agent.knowledgeSync')}`}
-                    onClick={() =>
-                      void run(SYNC_KNOWLEDGE_SOURCE, { sourceId: source.id }, t('agent.knowledgeSyncing'))
-                    }
-                  >
-                    <RefreshIcon size={16} />
-                  </button>
-                </Tooltip>
-                <Tooltip label={source.enabled ? t('agent.knowledgePause') : t('agent.knowledgeResume')}>
-                  <button
-                    type="button"
-                    className="icon-action"
-                    aria-label={`${sourceDisplayName(source)}: ${source.enabled ? t('agent.knowledgePause') : t('agent.knowledgeResume')}`}
-                    onClick={() =>
-                      void run(
-                        SAVE_KNOWLEDGE_SOURCE,
-                        { sourceId: source.id, enabled: !source.enabled },
-                        source.enabled ? t('agent.knowledgePaused') : t('agent.knowledgeResumed'),
-                      )
-                    }
-                  >
-                    {source.enabled ? <ToggleOnIcon size={16} /> : <ToggleOffIcon size={16} />}
-                  </button>
-                </Tooltip>
-                <Tooltip label={t('agent.knowledgeRemove')}>
-                  <button
-                    type="button"
-                    className="icon-action danger"
-                    aria-label={`${sourceDisplayName(source)}: ${t('agent.knowledgeRemove')}`}
-                    onClick={() => setRemoving(source)}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  size="compact"
+                  label={t('agent.knowledgeSync')}
+                  accessibleLabel={`${sourceDisplayName(source)}: ${t('agent.knowledgeSync')}`}
+                  icon={<RefreshIcon />}
+                  onClick={() => void run(SYNC_KNOWLEDGE_SOURCE, { sourceId: source.id }, t('agent.knowledgeSyncing'))}
+                />
+                <IconButton
+                  size="compact"
+                  label={source.enabled ? t('agent.knowledgePause') : t('agent.knowledgeResume')}
+                  accessibleLabel={`${sourceDisplayName(source)}: ${source.enabled ? t('agent.knowledgePause') : t('agent.knowledgeResume')}`}
+                  icon={source.enabled ? <ToggleOnIcon /> : <ToggleOffIcon />}
+                  onClick={() =>
+                    void run(
+                      SAVE_KNOWLEDGE_SOURCE,
+                      { sourceId: source.id, enabled: !source.enabled },
+                      source.enabled ? t('agent.knowledgePaused') : t('agent.knowledgeResumed'),
+                    )
+                  }
+                />
+                <IconButton
+                  size="compact"
+                  label={t('agent.knowledgeRemove')}
+                  accessibleLabel={`${sourceDisplayName(source)}: ${t('agent.knowledgeRemove')}`}
+                  icon={<TrashIcon />}
+                  tone="danger"
+                  onClick={() => setRemoving(source)}
+                />
               </div>
             }
           />

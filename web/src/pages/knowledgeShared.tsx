@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { failureText, graphql, isNotFound } from '../api'
+import { IconButton } from '../components/iconButton'
+import { SearchField } from '../components/searchField'
 import { Avatar } from '../components/avatar'
 import { ErrorMessage, Loading, Tag } from '../components/common'
 import { ConfirmDialog, FormDialog } from '../components/dialog'
@@ -10,7 +12,6 @@ import { Markdown } from '../components/markdown'
 import { personLabel, personName } from '../components/personLabel'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../components/settingsList'
 import { useToast } from '../components/toast'
-import { Tooltip } from '../components/tooltip'
 import { useDebounced } from '../components/preview'
 import { useQuery } from '../components/useQuery'
 import { useBreadcrumbDetail } from '../components/breadcrumb'
@@ -208,13 +209,7 @@ export function SharedWithYou({
     <section className="knowledge-shared" aria-label={t('knowledge.shared.title')}>
       {isHeadingShown ? <div className="knowledge-list-heading">{t('knowledge.shared.title')}</div> : null}
       <div className="list-toolbar">
-        <input
-          type="search"
-          value={typed}
-          placeholder={t('knowledge.shared.find')}
-          aria-label={t('knowledge.shared.find')}
-          onChange={(event) => setTyped(event.target.value)}
-        />
+        <SearchField value={typed} onChange={setTyped} label={t('knowledge.shared.find')} />
       </div>
       {words ? (
         found.error ? (
@@ -463,16 +458,12 @@ export function SharedKnowledge({ owner: ownerAsked, isAgentOff = false }: { own
             <p className="muted knowledge-agent-off">{t('knowledge.shared.agentOff')}</p>
           ) : (
             <div className="knowledge-trail list-toolbar">
-              <Tooltip label={t('knowledge.shared.back')}>
-                <button
-                  type="button"
-                  className="icon-action"
-                  aria-label={t('knowledge.shared.back')}
-                  onClick={() => navigate('/knowledge')}
-                >
-                  <ChevronLeftIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                label={t('knowledge.shared.back')}
+                icon={<ChevronLeftIcon />}
+                onClick={() => navigate('/knowledge')}
+              />
               <span className="knowledge-trail-name">{t('knowledge.shared.title')}</span>
             </div>
           )}
@@ -602,20 +593,17 @@ export function PageShares({ path, refreshKey }: { path: string; refreshKey: num
             badge={share.isQuoteShared ? <Tag value={t('knowledge.shared.quotesShown')} /> : null}
             subtitle={share.path === path ? null : t('knowledge.share.via', { path: share.path })}
             actions={
-              <Tooltip label={t('knowledge.share.stop', { name })}>
-                <button
-                  type="button"
-                  className="icon-action danger"
-                  aria-label={t('knowledge.share.stop', { name })}
-                  disabled={busy}
-                  onClick={() => {
-                    setProblem(null)
-                    setStopping(share)
-                  }}
-                >
-                  <TrashIcon size={16} />
-                </button>
-              </Tooltip>
+              <IconButton
+                size="compact"
+                tone="danger"
+                label={t('knowledge.share.stop', { name })}
+                icon={<TrashIcon />}
+                disabled={busy}
+                onClick={() => {
+                  setProblem(null)
+                  setStopping(share)
+                }}
+              />
             }
           />
         )
@@ -745,7 +733,7 @@ export function SharePageDialog({
     >
       {choices.data && people.length === 0 && circles.length === 0 ? (
         <>
-          <p className="muted">{t('knowledge.share.noPeople')}</p>
+          <SettingsEmpty isCompact>{t('knowledge.share.noPeople')}</SettingsEmpty>
           <p>
             <Link className="button" to="/circles" onClick={onClose}>
               {t('circles.open')}

@@ -8,7 +8,6 @@ import { personName } from '../../components/personLabel'
 import { Select } from '../../components/select'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../../components/settingsList'
 import { useToast } from '../../components/toast'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { Key, useTranslation } from '../../i18n/i18n'
 import {
@@ -20,6 +19,7 @@ import {
   UNSHARE_FINANCE,
 } from './financeShareApi'
 import { ShareChoices, useGranteeOptions } from './financeShareChoices'
+import { IconButton } from '../../components/iconButton'
 
 // The "Share all your finance" panel of the Sharing section: a share that
 // covers every account the person holds now and links later, at the spending
@@ -106,32 +106,25 @@ export function FinanceShareAllSection({
             actions={
               <div className="row-actions">
                 {canUseCircles ? (
-                  <Tooltip label={t('finance.shareAllChange', { name })}>
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={t('finance.shareAllChange', { name })}
-                      disabled={isBusy}
-                      onClick={() => setDialog({ share })}
-                    >
-                      <PencilIcon size={16} />
-                    </button>
-                  </Tooltip>
-                ) : null}
-                <Tooltip label={t('finance.shareAllStop', { name })}>
-                  <button
-                    type="button"
-                    className="icon-action danger"
-                    aria-label={t('finance.shareAllStop', { name })}
+                  <IconButton
+                    size="compact"
+                    label={t('finance.shareAllChange', { name })}
+                    icon={<PencilIcon />}
                     disabled={isBusy}
-                    onClick={() => {
-                      setStopProblem(null)
-                      setStopping(share)
-                    }}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </Tooltip>
+                    onClick={() => setDialog({ share })}
+                  />
+                ) : null}
+                <IconButton
+                  size="compact"
+                  label={t('finance.shareAllStop', { name })}
+                  icon={<TrashIcon />}
+                  tone="danger"
+                  disabled={isBusy}
+                  onClick={() => {
+                    setStopProblem(null)
+                    setStopping(share)
+                  }}
+                />
               </div>
             }
           />

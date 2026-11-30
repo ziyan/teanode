@@ -6,7 +6,6 @@ import { ChevronLeftIcon, ChevronRightIcon } from '../../components/icons'
 import { SeriesChart } from '../../components/seriesChart'
 import { Select } from '../../components/select'
 import { SettingsEmpty, SettingsSection } from '../../components/settingsList'
-import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
 import { useTranslation } from '../../i18n/i18n'
 import { CASH_FLOW, CashFlow, monthBefore, monthLabel } from './financeApi'
@@ -26,6 +25,8 @@ import {
   yearOptions,
   yearStartLabel,
 } from './spendingYear'
+import { IconButton } from '../../components/iconButton'
+import { SegmentedControl } from '../../components/segmentedControl'
 
 // SpendingHistory is the cash flow of every month there is to choose from,
 // read once for the section: the years the chart of years draws and the
@@ -130,31 +131,19 @@ export function SpendingPeriodPicker({
   const kinds: SpendingPeriodKind[] = ['month', 'year']
   return (
     <div className="finance-period" onPointerEnter={onWantHistory} onFocus={onWantHistory}>
-      <div className="segmented" role="group" aria-label={t('finance.periodKind')}>
-        {kinds.map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            className={period.spendingPeriodKind === kind ? 'active' : ''}
-            aria-pressed={period.spendingPeriodKind === kind}
-            onClick={() => selectKind(kind)}
-          >
-            {kind === 'month' ? t('finance.month') : t('finance.year')}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        label={t('finance.periodKind')}
+        options={kinds.map((kind) => ({ key: kind, label: kind === 'month' ? t('finance.month') : t('finance.year') }))}
+        selectedKey={period.spendingPeriodKind}
+        onSelect={selectKind}
+      />
       <div className="finance-period-step">
-        <Tooltip label={isYear ? t('finance.previousYear') : t('finance.previousMonth')}>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={isYear ? t('finance.previousYear') : t('finance.previousMonth')}
-            disabled={earlier === null}
-            onClick={() => earlier && select(earlier)}
-          >
-            <ChevronLeftIcon size={16} />
-          </button>
-        </Tooltip>
+        <IconButton
+          label={isYear ? t('finance.previousYear') : t('finance.previousMonth')}
+          icon={<ChevronLeftIcon />}
+          disabled={earlier === null}
+          onClick={() => earlier && select(earlier)}
+        />
         <Select
           className="finance-period-select"
           value={chosen}
@@ -162,17 +151,12 @@ export function SpendingPeriodPicker({
           options={options.map((option) => ({ value: option, label: isYear ? option : monthLabel(option, 'long') }))}
           onChange={select}
         />
-        <Tooltip label={isYear ? t('finance.nextYear') : t('finance.nextMonth')}>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={isYear ? t('finance.nextYear') : t('finance.nextMonth')}
-            disabled={later === null}
-            onClick={() => later && select(later)}
-          >
-            <ChevronRightIcon size={16} />
-          </button>
-        </Tooltip>
+        <IconButton
+          label={isYear ? t('finance.nextYear') : t('finance.nextMonth')}
+          icon={<ChevronRightIcon />}
+          disabled={later === null}
+          onClick={() => later && select(later)}
+        />
       </div>
     </div>
   )
