@@ -1818,11 +1818,31 @@ func (self *graph) ReportLocation(ctx context.Context, arguments ReportLocationA
 	if notices, err = tellDeparturesWhenTheyEnded(tx, user.ID, notices, now); err != nil {
 		return nil, err
 	}
+	// A visit the phone never sent the departure of ends where the positions
+	// say the person left it. Told like a reported departure, so that the
+	// window of NotifyPlaceVisitAt keeps an old one quiet.
+	var leftVisit *models.PlaceVisit
+	if len(arguments.Points) > 0 {
+		if leftVisit, err = endOpenVisitLeftByPositions(tx, user.ID); err != nil {
+			return nil, locationFailure(err)
+		}
+		if leftVisit != nil {
+			isChanged = true
+			notices = append(notices, visitNotice{Visit: leftVisit, IsArrival: false, HappenedAt: *leftVisit.DepartedAt})
+		}
+	}
 	// The trips around each run of the times the report touched, from the
 	// arrival of a visit it completed, are built again from what is stored
 	// now. A run is times with no gap of over two days: a report holding two
 	// distant days does not rebuild the days between.
-	if times := reportTimes(arguments, storedArrivedAt); len(times) > 0 && isChanged {
+	times := reportTimes(arguments, storedArrivedAt)
+	if leftVisit != nil {
+		times = append(times, *leftVisit.DepartedAt)
+		if leftVisit.ArrivedAt != nil {
+			times = append(times, *leftVisit.ArrivedAt)
+		}
+	}
+	if len(times) > 0 && isChanged {
 		if err := rebuild.AroundTimes(tx, user.ID, times); err != nil {
 			return nil, locationFailure(err)
 		}

@@ -145,6 +145,22 @@ person is already at changes nothing and tells nobody they left and arrived.
 "Where the person is now" is the newest visit with no departure, unless the
 latest position since is outside the place.
 
+A phone that never sends a departure (a flight, the app killed) would leave
+that visit open, so `ReportLocation` ends the newest open visit once its
+positions are stored, when positions measured since the arrival show the person
+left (`endOpenVisitLeftByPositions`). A position counts when its accuracy is at
+most `travel.MaximumAccuracyMeters` and it is farther from the place than its
+radius plus its accuracy plus the 25 meters naming allows
+(`place.IsClearlyOutside`; a visit with no place is measured from its own
+coordinates with the radius a new place gets). The visit ends at the measured
+time of the last counted position inside before the first one outside, or at
+the first outside when none is inside. Only the report's own positions are
+needed to trigger it, so a visit left open before this existed is ended by the
+next position the person sends. A position that arrives later than the visit
+was ended, and was measured before the departure, does not move it. The ended
+visit is told as a departure at that time, so the notice window (15 minutes)
+keeps an old one from reaching anybody.
+
 ## Where names come from, and what leaves the server
 
 Two things leave the server because of Location, both to a host the operator
