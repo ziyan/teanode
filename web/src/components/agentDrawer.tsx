@@ -5260,7 +5260,8 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
               it, and an action that is always refused is worse than none. */}
           <IconButton
             size="compact"
-            label={`${
+            label={conversation.archivedAt ? t('agentDrawer.unarchive') : t('agentDrawer.archive')}
+            accessibleLabel={`${
               conversation.chat
                 ? chatTitleOf(
                     conversation.chat,

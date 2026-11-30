@@ -81,7 +81,8 @@ function HideChoiceButton({
   return (
     <IconButton
       size="compact"
-      label={`${t('journal.hideChoice')}: ${name}`}
+      label={t('journal.hideChoice')}
+      accessibleLabel={`${t('journal.hideChoice')}: ${name}`}
       icon={<EyeOffIcon />}
       onClick={async () => {
         try {
@@ -171,7 +172,8 @@ export function PinsSection({ day, onChanged }: Section) {
             <IconButton
               size="compact"
               tone="danger"
-              label={`${t('common.remove')}: ${pin.record.title || t('journal.pinned')}`}
+              label={t('common.remove')}
+              accessibleLabel={`${t('common.remove')}: ${pin.record.title || t('journal.pinned')}`}
               icon={<TrashIcon />}
               onClick={async () => {
                 try {

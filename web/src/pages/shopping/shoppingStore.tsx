@@ -439,7 +439,8 @@ function StoreItemActions({
     <>
       <IconButton
         size="compact"
-        label={`${shoppingItem.itemDescription}: ${outOfStockLabel}`}
+        label={outOfStockLabel}
+        accessibleLabel={`${shoppingItem.itemDescription}: ${outOfStockLabel}`}
         icon={shoppingItem.outOfStockAt ? <RestoreIcon /> : <InboxOffIcon />}
         disabled={isBusy}
         onClick={onOutOfStock}

@@ -318,7 +318,8 @@ function Corrections({
           <IconButton
             size="compact"
             tone="danger"
-            label={`${t('common.remove')}: ${correction.correctionText}`}
+            label={t('common.remove')}
+            accessibleLabel={`${t('common.remove')}: ${correction.correctionText}`}
             icon={<TrashIcon />}
             disabled={isBusy}
             onClick={() => onRemove(correctionIndex)}

@@ -205,7 +205,8 @@ export function MomentsCard({ day, onChanged }: { day: JournalDay; onChanged: ()
                 <IconButton
                   size="compact"
                   className="journal-moment-pin"
-                  label={`${t('journal.pinToDay')}: ${moment.title}`}
+                  label={t('journal.pinToDay')}
+                  accessibleLabel={`${t('journal.pinToDay')}: ${moment.title}`}
                   icon={<PinIcon />}
                   onClick={() => void pin(moment.recordKind, moment.recordId)}
                 />
