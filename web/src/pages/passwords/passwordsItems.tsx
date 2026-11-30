@@ -64,6 +64,7 @@ export function PasswordsItems({
     search,
     itemKind: isItemKind(parameters.get('kind')) ? (parameters.get('kind') as ItemKind) : '',
     folder,
+    isAgentOnly: parameters.get('agent') === '1',
     isDeleted: parameters.get('deleted') === '1',
   }
   const itemId = parameters.get('item')
@@ -95,7 +96,7 @@ export function PasswordsItems({
     () => filterItems(snapshot.items, filter),
     // The filter is built from the address and the state each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [snapshot.items, filter.search, filter.itemKind, filter.folder, filter.isDeleted],
+    [snapshot.items, filter.search, filter.itemKind, filter.folder, filter.isAgentOnly, filter.isDeleted],
   )
 
   function addressOf(openedItemId: string): string {
@@ -160,6 +161,10 @@ export function PasswordsItems({
     { value: '', label: t('passwords.kindAll') },
     ...ITEM_KINDS.map((itemKind) => ({ value: itemKind, label: t(KIND_PLURAL_WORDS[itemKind]) })),
   ]
+  const agentOptions = [
+    { value: '', label: t('passwords.agentFilterAll') },
+    { value: '1', label: t('passwords.agentFilterAgent') },
+  ]
   const folderOptions = [
     { value: '', label: t('passwords.folderAll') },
     { value: NO_FOLDER, label: t('passwords.folderNone') },
@@ -208,6 +213,12 @@ export function PasswordsItems({
               label={t('passwords.kindFilter')}
               options={kindOptions}
               onChange={(value) => changeParameters({ kind: value || null, page: null })}
+            />
+            <Select
+              value={filter.isAgentOnly ? '1' : ''}
+              label={t('passwords.agentFilter')}
+              options={agentOptions}
+              onChange={(value) => changeParameters({ agent: value || null, page: null })}
             />
             {folders.length > 0 && (
               <Select

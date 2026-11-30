@@ -910,12 +910,17 @@ it('filters in plain code', async () => {
   serve({ records: await recordsToList() })
   await openSession()
   const items = passwordsSession.getSnapshot().items
-  const base: ItemFilter = { search: '', itemKind: '', folder: '', isDeleted: false }
+  const base: ItemFilter = { search: '', itemKind: '', folder: '', isAgentOnly: false, isDeleted: false }
   expect(filterItems(items, base)).toHaveLength(6)
   expect(filterItems(items, { ...base, isDeleted: true }).map((item) => item.fields.name)).toEqual(['Old login'])
   expect(filterItems(items, { ...base, itemKind: 'note' }).map((item) => item.fields.name)).toEqual(['Router note'])
   expect(filterItems(items, { ...base, folder: NO_FOLDER })).toHaveLength(5)
   expect(filterItems(items, { ...base, search: 'EXAMPLE.test bank' }).map((item) => item.fields.name)).toEqual(['Bank'])
+  // The items the agent may use, and no other.
+  const agentNames = items
+    .filter((item) => item.deletedAt === null && isAgentAllowed(item))
+    .map((item) => item.fields.name)
+  expect(filterItems(items, { ...base, isAgentOnly: true }).map((item) => item.fields.name)).toEqual(agentNames)
 })
 
 it('lists what was deleted lately with a way to restore it', async () => {
