@@ -1093,6 +1093,11 @@ func (self *graph) MarkChatRead(ctx context.Context, arguments MarkChatReadArgum
 	if err != nil {
 		return false, err
 	}
+	// An operator looking at the chat has not read it for the person: the
+	// others would see it read, and the person's count would clear.
+	if api.ContextPrincipal(ctx).IsImpersonation() {
+		return false, nil
+	}
 	tx := self.transaction(ctx)
 	through, err := tx.GetChatMessage(strings.TrimSpace(arguments.ThroughMessageID))
 	if err != nil {
@@ -1132,6 +1137,10 @@ func (self *graph) SetChatTyping(ctx context.Context, arguments SetChatTypingArg
 	session, err := self.requireChatMember(ctx, arguments.ConversationID)
 	if err != nil {
 		return false, err
+	}
+	// The others would see the person typing.
+	if api.ContextPrincipal(ctx).IsImpersonation() {
+		return true, nil
 	}
 	if session.Member.IsRemoved || !self.chatLimits().typing.Allow(session.User.ID+"/"+session.Chat.ID) {
 		return true, nil

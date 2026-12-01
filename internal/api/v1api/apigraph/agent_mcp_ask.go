@@ -111,13 +111,17 @@ func (self *mcpCatalog) ask(ctx context.Context, arguments json.RawMessage) (str
 		}
 	} else {
 		var err error
+		// An operator signed in as the person is not the person's own
+		// program, as the direct tools already know.
+		acting, isKnown := self.operations.(interface{ IsOperatorActingAsPerson() bool })
 		run, err = self.worker.Ask(&agent.AskSettings{
-			Agent:        self.person,
-			Owner:        self.owner,
-			Operations:   self.operations,
-			Conversation: conversation,
-			Message:      question,
-			Surface:      mcpSurface,
+			Agent:                    self.person,
+			Owner:                    self.owner,
+			Operations:               self.operations,
+			Conversation:             conversation,
+			Message:                  question,
+			Surface:                  mcpSurface,
+			IsOperatorActingAsPerson: isKnown && acting.IsOperatorActingAsPerson(),
 		})
 		if err != nil {
 			return "", err

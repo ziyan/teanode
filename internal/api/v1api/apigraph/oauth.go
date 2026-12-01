@@ -209,9 +209,10 @@ func (self *graph) ApproveOAuthAuthorization(ctx context.Context, arguments Appr
 		return nil, err
 	}
 	// An operator signed in as somebody is not that somebody: an app they
-	// signed in would go on as the whole account after the impersonation
-	// ended, as a phone connected with a code would.
-	if isWholeAccount && principal.IsImpersonation() {
+	// signed in would go on as the person after the impersonation ended, as
+	// a phone connected with a code would, whether it holds the whole
+	// account or only the agent's tools.
+	if principal.IsImpersonation() {
 		return nil, fmt.Errorf("%w: an app is signed in by the person themselves, not while signed in as them", api.ErrPermissionDenied)
 	}
 

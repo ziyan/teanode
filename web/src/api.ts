@@ -24,7 +24,11 @@ export class APIError extends Error {
 // terms when nobody is looking: a scheduled brief, a held reply's
 // notification. The language is the one chosen here, which the browser's
 // own Accept-Language knows nothing about.
+//
+// Not while an operator is signed in as the person: the zone and language
+// would be the operator's browser's. The server ignores them then too.
 function locationHeaders(): Record<string, string> {
+  if (isImpersonating) return {}
   const headers: Record<string, string> = { 'X-Language': detectLanguage() }
   try {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -323,12 +327,14 @@ export async function startImpersonation(userId: string): Promise<Session> {
     `mutation ($userId: String!) { StartImpersonation(userId: $userId) ${SESSION_FIELDS} }`,
     { userId },
   )
+  isImpersonating = Boolean(data.StartImpersonation.impersonatorUsername)
   return data.StartImpersonation
 }
 
 // Coming back to one's own account.
 export async function endImpersonation(): Promise<Session> {
   const data = await graphql<{ EndImpersonation: Session }>(`mutation { EndImpersonation ${SESSION_FIELDS} }`)
+  isImpersonating = Boolean(data.EndImpersonation.impersonatorUsername)
   return data.EndImpersonation
 }
 

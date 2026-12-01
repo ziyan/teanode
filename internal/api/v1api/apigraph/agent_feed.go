@@ -1012,9 +1012,13 @@ func (self *graph) UnresolveAgentFeedItem(ctx context.Context, arguments Unresol
 }
 
 func (self *graph) MarkAgentFeedRead(ctx context.Context, arguments MarkAgentFeedReadArguments) (int, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+	principal, found, err := self.requireAgentPerson(ctx)
 	if err != nil {
 		return 0, err
+	}
+	// Cards an operator scrolled past are still unread for the person.
+	if principal.IsImpersonation() {
+		return 0, nil
 	}
 	return self.transaction(ctx).MarkAgentFeedItemsRead(found.UserID, arguments.FeedItemIDs, time.Now())
 }

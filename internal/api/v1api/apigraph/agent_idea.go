@@ -240,9 +240,13 @@ func (self *graph) SetAgentIdeaStatus(ctx context.Context, arguments SetAgentIde
 }
 
 func (self *graph) MarkAgentIdeasShown(ctx context.Context, arguments MarkAgentIdeasShownArguments) (bool, error) {
-	_, found, err := self.requireAgentPerson(ctx)
+	principal, found, err := self.requireAgentPerson(ctx)
 	if err != nil {
 		return false, err
+	}
+	// Ideas an operator scrolled past have not been shown to the person.
+	if principal.IsImpersonation() {
+		return false, nil
 	}
 	worker, err := self.ideaWorker()
 	if err != nil {

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 
-import { graphql } from '../../api'
+import { graphql, signedInAsSomebodyElse } from '../../api'
 import { Avatar } from '../../components/avatar'
 import { pictureToJpegBase64 } from '../../components/avatarPicture'
 import { ErrorMessage, Loading } from '../../components/common'
@@ -302,7 +302,8 @@ export function ProfilePage({ onSaved }: { onSaved: () => void }) {
               onChange={(value) => {
                 setEditedMode(value)
                 if (value === 'fixed' && !timezone) {
-                  setEditedTimezone(user.timezone || browserZone)
+                  // Not the operator's own zone when signed in as somebody else.
+                  setEditedTimezone(user.timezone || (signedInAsSomebodyElse() ? '' : browserZone))
                 }
               }}
             />
