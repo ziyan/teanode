@@ -16,11 +16,13 @@ To see it working: over MCP call `share_file` with `source: upload`, `to: feed`,
 - [ ] iPhone: the file on a card.
 - [ ] Android: the file on a card.
 - [ ] Docs: `docs/reference/command-line.md`, the feed subsystem page.
+- [x] (2026-12-01) Server, CLI, dashboard, iPhone and Android file cards; the iPhone built and shot on the Mac, Android compiled on station.
+- [ ] Every file the person can look at opens in place, never as a download: one rule on the server (`internal/api/file_view.go`), a preview on the dashboard, a PDF and text viewer on Android.
 - [ ] Used for real on the server: a file sent over MCP, opened on each surface, discussed.
 
 ## Surprises & Discoveries
 
-(None yet.)
+- Observation: most files could not be looked at without a download. The agent file route served a PDF in place only when it had been sent to the main chat, text never; the mail route put every attachment, PDFs included, under a `sandbox` policy, which stops Chrome's PDF viewer; the archive route showed only pictures. Evidence: a read-only audit of every file link and route, 2026-12-01.
 
 ## Decision Log
 
@@ -29,6 +31,9 @@ To see it working: over MCP call `share_file` with `source: upload`, `to: feed`,
 - Decision: an upload for the feed is kept with the marker `upload_feed` until its bytes arrive, and is posted when they do; one never uploaded is an orphan like an upload for the main chat. Rationale: the two destinations differ only in what happens when the bytes arrive. Date: 2026-12-01.
 - Decision: the card is a `now` card, so the phone is told, posted by the agent (`agent` source), titled with the caption or else the file's name, and its body says who sent it. Rationale: the person asked for the file, as with the main chat, which also tells the phone. Date: 2026-12-01.
 - Decision: Discuss needs no change in the apps: they already put the card in the composer as a reference. When the person sends a message pointing at a card that holds a file, the server moves the file onto that message, so it shows under the message, is read for the model like any attached file, and outlives the card. The card keeps showing it. Date: 2026-12-01.
+
+- Decision: one rule for how a file is served to be looked at, `api.ViewOfFile`, used by the agent file, mail attachment and archive routes: pictures, video and sound as themselves; a PDF inline with only `frame-ancestors 'self' chrome-extension:` (a sandbox would stop the browser's viewer, which runs nothing of this origin's); text, pages included, as plain text in a sandbox; anything else a download. Rationale: the person asked never to download a file to see it, and three routes had three different answers. Date: 2026-12-01.
+- Decision: a video or a sound sent to the feed plays on its card; a picture opens in the lightbox; a PDF or text opens in a preview over the page on the dashboard, in Quick Look on the iPhone, and in an in-app viewer on Android. Date: 2026-12-01.
 
 ## Outcomes & Retrospective
 
