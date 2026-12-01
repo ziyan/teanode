@@ -346,7 +346,8 @@ func TestALinkInALayoutsTextBecomesWhatTheRowOpens(t *testing.T) {
 			`{"rowTitle":"A sign-in notice","rowDetail":"[Read it](mail:01exampleitem). Check the account."},` +
 			`{"rowTitle":"A story","rowDetail":"[The story](https://news.example.com/story) in short"},` +
 			`{"rowTitle":"A page","rowMeta":"[Notes](memory:projects/example#3)"},` +
-			`{"rowTitle":"Its own link","rowDetail":"[Read it](mail:01otheritem)","rowUrl":"https://example.com/kept"}]}`,
+			`{"rowTitle":"Its own link","rowDetail":"[Read it](mail:01otheritem)","rowUrl":"https://example.com/kept"},` +
+			`{"rowTitle":"A topic","rowDetail":"[The topic](https://wiki.example.com/Topic_(subject)) explained"}]}`,
 	})
 	var layout struct {
 		ListRows []struct {
@@ -370,6 +371,9 @@ func TestALinkInALayoutsTextBecomesWhatTheRowOpens(t *testing.T) {
 	}
 	if rows[3].RowDetail != "Read it" || rows[3].RowURL != "https://example.com/kept" || rows[3].RowRecordReference != nil {
 		t.Errorf("a row with its own link took another: %+v", rows[3])
+	}
+	if rows[4].RowDetail != "The topic explained" || rows[4].RowURL != "https://wiki.example.com/Topic_(subject)" {
+		t.Errorf("a link with parentheses is %+v", rows[4])
 	}
 
 	agenda := world.post(t, &models.AgentFeedItem{

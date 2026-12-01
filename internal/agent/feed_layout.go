@@ -99,8 +99,9 @@ func isWebAddress(text string) bool {
 	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
 }
 
-// feedTextLinkPattern is a Markdown link in a layout's text.
-var feedTextLinkPattern = regexp.MustCompile(`\[([^\]\n]+)\]\(([^)\s]+)\)`)
+// feedTextLinkPattern is a Markdown link in a layout's text. Its address
+// may hold one level of parentheses, as an encyclopedia's page names do.
+var feedTextLinkPattern = regexp.MustCompile(`\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)`)
 
 // unlinkFeedText leaves each Markdown link in a layout's text as its words,
 // because every app draws that text plain, and returns where the first link
@@ -241,6 +242,8 @@ func normalizeFeedLayout(item *models.AgentFeedItem) error {
 			entryPath := fmt.Sprintf("layoutContent.agendaEntries[%d]", index)
 			for _, text := range []*string{&entry.AgendaTitle, &entry.AgendaDetail} {
 				var reference *models.AgentReference
+				// An entry opens a record, never a page: a web address is
+				// left as its words.
 				*text, reference, _ = unlinkFeedText(*text)
 				if entry.AgendaRecordReference == nil {
 					entry.AgendaRecordReference = reference
