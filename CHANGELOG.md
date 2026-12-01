@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.249.6] - 2026-12-01
+
+### Security
+
+- Updated the JSON Web Token library used to check single sign-on, fixing three published advisories. (#846)
+
 ## [0.249.5] - 2026-12-01
 
 ### Fixed
