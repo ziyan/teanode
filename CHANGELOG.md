@@ -6,6 +6,13 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.249.5] - 2026-12-01
+
+### Fixed
+
+- An operator signed in as somebody else no longer gives them the operator's location, time zone or language, and does not mark their chats, cards or ideas read. (#840)
+- An agent turn an operator started while signed in as somebody else can no longer make a token or app password, and an app cannot be approved during the visit. (#840)
+
 ## [0.249.4] - 2026-11-30
 
 ### Changed
