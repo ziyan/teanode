@@ -99946,6 +99946,22 @@
           }
         }
       }
+    },
+    "Opens the file": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルを開きます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开该文件"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

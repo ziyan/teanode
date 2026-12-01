@@ -8047,6 +8047,8 @@ export const zh: Catalog = {
   'feed.playVideo': '播放视频',
   'feed.openPage': '打开 {title}',
   'feed.mediaGroup': '图片和视频',
+  'feed.fileTypeUnknown': '文件',
+  'feed.openFile': '打开 {name}',
   'feed.resolved': '已解决',
   'feed.resolvedAt': '已解决 {time}',
   'feed.resolve': '标为已解决',

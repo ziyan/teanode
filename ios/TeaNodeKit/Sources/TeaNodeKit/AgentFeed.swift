@@ -104,6 +104,9 @@ public enum AgentFeedMediaKind: String, Sendable {
     case picture
     /// A still from one of the person's cameras.
     case cameraStill = "camera_still"
+    /// A file the agent handed over: a picture is drawn like any picture, any
+    /// other file as a row that opens it.
+    case file
 }
 
 /// AgentFeedMedia is one picture or video of a card, or, when `listRowIndex`
@@ -135,13 +138,24 @@ public struct AgentFeedMedia: Codable, Hashable, Sendable, Identifiable {
     public let playbackUrl: String
     /// Where the camera's live view plays; optional.
     public let liveUrl: String
+    /// The agent attachment a file is; for a file only.
+    public let fileAttachmentId: String
+    /// The file's own name; for a file only.
+    public let fileName: String
+    public let fileContentType: String
+    /// The file's size in bytes, when the server says it.
+    public let fileSize: Int?
+    /// Where the file is read, a server path that works for the signed-in
+    /// person only; for a file only.
+    public let fileUrl: String
 
     public var id: String { mediaKey }
 
     public init(
         mediaKey: String, feedMediaKind: String = "picture", imageUrl: String = "", videoUrl: String = "", linkUrl: String = "",
         siteName: String = "", mediaCaption: String = "", widthPixels: Int = 0, heightPixels: Int = 0, listRowIndex: Int? = nil,
-        cameraName: String = "", capturedAt: String = "", stillReason: String = "", playbackUrl: String = "", liveUrl: String = ""
+        cameraName: String = "", capturedAt: String = "", stillReason: String = "", playbackUrl: String = "", liveUrl: String = "",
+        fileAttachmentId: String = "", fileName: String = "", fileContentType: String = "", fileSize: Int? = nil, fileUrl: String = ""
     ) {
         self.mediaKey = mediaKey
         self.feedMediaKind = feedMediaKind
@@ -158,6 +172,11 @@ public struct AgentFeedMedia: Codable, Hashable, Sendable, Identifiable {
         self.stillReason = stillReason
         self.playbackUrl = playbackUrl
         self.liveUrl = liveUrl
+        self.fileAttachmentId = fileAttachmentId
+        self.fileName = fileName
+        self.fileContentType = fileContentType
+        self.fileSize = fileSize
+        self.fileUrl = fileUrl
     }
 
     /// Every field but the key may be missing or null.
@@ -178,11 +197,42 @@ public struct AgentFeedMedia: Codable, Hashable, Sendable, Identifiable {
         stillReason = (try? container.decodeIfPresent(String.self, forKey: .stillReason)) ?? ""
         playbackUrl = (try? container.decodeIfPresent(String.self, forKey: .playbackUrl)) ?? ""
         liveUrl = (try? container.decodeIfPresent(String.self, forKey: .liveUrl)) ?? ""
+        fileAttachmentId = (try? container.decodeIfPresent(String.self, forKey: .fileAttachmentId)) ?? ""
+        fileName = (try? container.decodeIfPresent(String.self, forKey: .fileName)) ?? ""
+        fileContentType = (try? container.decodeIfPresent(String.self, forKey: .fileContentType)) ?? ""
+        fileSize = (try? container.decodeIfPresent(Int.self, forKey: .fileSize)) ?? nil
+        fileUrl = (try? container.decodeIfPresent(String.self, forKey: .fileUrl)) ?? ""
     }
 
     private enum CodingKeys: String, CodingKey {
         case mediaKey, feedMediaKind, imageUrl, videoUrl, linkUrl, siteName, mediaCaption, widthPixels, heightPixels, listRowIndex
         case cameraName, capturedAt, stillReason, playbackUrl, liveUrl
+        case fileAttachmentId, fileName, fileContentType, fileSize, fileUrl
+    }
+
+    /// Whether this is a file that is not a picture, which a card draws as a
+    /// row that opens it.
+    public var isFileRow: Bool { mediaKind == .file && imageUrl.isEmpty }
+
+    /// The SF Symbol for the kind of file: a document with text for a PDF or
+    /// an office document, a film, a note for sound, a plain document for
+    /// anything else.
+    public var fileSymbolName: String {
+        let contentType = fileContentType.lowercased()
+        if contentType.hasPrefix("video/") { return "film" }
+        if contentType.hasPrefix("audio/") { return "music.note" }
+        if contentType == "application/pdf" || contentType.contains("officedocument") || contentType == "application/msword" || contentType == "application/rtf" {
+            return "doc.richtext"
+        }
+        return "doc"
+    }
+
+    /// A short name for the kind of file, "PDF" or "CSV": the name's
+    /// extension in capitals, else PDF for a PDF; empty when there is none.
+    public var fileKindText: String {
+        let fileExtension = URL(fileURLWithPath: fileName).pathExtension
+        if !fileExtension.isEmpty { return fileExtension.uppercased() }
+        return fileContentType.lowercased() == "application/pdf" ? "PDF" : ""
     }
 
     /// A kind this app does not know is drawn as a picture.
@@ -467,15 +517,18 @@ public struct AgentFeedItem: Codable, Hashable, Sendable, Identifiable {
         return (computer, paneId)
     }
 
-    /// The card's own pictures and videos, in order; what has no picture to
-    /// draw is left out.
-    public var cardMedia: [AgentFeedMedia] { feedMedia.filter { $0.listRowIndex == nil && !$0.imageUrl.isEmpty } }
+    /// The card's own pictures, videos and files, in order; what has no picture
+    /// to draw and is not a file is left out.
+    public var cardMedia: [AgentFeedMedia] { feedMedia.filter { $0.listRowIndex == nil && (!$0.imageUrl.isEmpty || $0.isFileRow) } }
 
     /// The card's camera stills, which are drawn apart from its other pictures.
     public var cameraStills: [AgentFeedMedia] { cardMedia.filter { $0.mediaKind == .cameraStill } }
 
     /// The card's pictures and videos but its camera stills.
-    public var pictureMedia: [AgentFeedMedia] { cardMedia.filter { $0.mediaKind != .cameraStill } }
+    public var pictureMedia: [AgentFeedMedia] { cardMedia.filter { $0.mediaKind != .cameraStill && !$0.isFileRow } }
+
+    /// The card's files that are not pictures, each drawn as a row.
+    public var fileRows: [AgentFeedMedia] { cardMedia.filter { $0.isFileRow } }
 
     /// The charts there is something to draw for.
     public var drawableCharts: [AgentFeedChart] { chartBlocks.filter(\.isDrawable) }
@@ -587,6 +640,7 @@ extension Documents {
         feedMedia {
           mediaKey feedMediaKind imageUrl videoUrl linkUrl siteName mediaCaption widthPixels heightPixels listRowIndex
           cameraName capturedAt stillReason playbackUrl liveUrl
+          fileAttachmentId fileName fileContentType fileSize fileUrl
         }
         isResolved resolvedAt resolutionNote resolvedByKind
         chartBlocks {

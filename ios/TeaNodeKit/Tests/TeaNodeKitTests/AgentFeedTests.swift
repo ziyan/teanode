@@ -293,6 +293,31 @@ final class AgentFeedTests: XCTestCase {
         XCTAssertTrue(notAList.feedMedia.isEmpty)
     }
 
+    func testAFileDecodesAndIsDrawnAsARowOrAPicture() throws {
+        let card = try mediaCard(
+            #"[{"mediaKey":"f1","feedMediaKind":"file","imageUrl":"","fileAttachmentId":"attachment-1","fileName":"Quarterly summary.pdf","fileContentType":"application/pdf","fileSize":1258291,"fileUrl":"/api/v1/agent/attachments/attachment-1"},{"mediaKey":"f2","feedMediaKind":"file","imageUrl":"/api/v1/agent/attachments/attachment-2","fileAttachmentId":"attachment-2","fileName":"plan.png","fileContentType":"image/png","fileSize":null,"fileUrl":"/api/v1/agent/attachments/attachment-2"},{"mediaKey":"f3","feedMediaKind":"file","fileName":"notes","fileContentType":"text/plain"}]"#)
+        XCTAssertEqual(card.cardMedia.map(\.mediaKey), ["f1", "f2", "f3"])
+        XCTAssertEqual(card.fileRows.map(\.mediaKey), ["f1", "f3"])
+        XCTAssertEqual(card.pictureMedia.map(\.mediaKey), ["f2"])
+        let pdf = card.feedMedia[0]
+        XCTAssertEqual(pdf.mediaKind, .file)
+        XCTAssertEqual(pdf.fileAttachmentId, "attachment-1")
+        XCTAssertEqual(pdf.fileName, "Quarterly summary.pdf")
+        XCTAssertEqual(pdf.fileContentType, "application/pdf")
+        XCTAssertEqual(pdf.fileSize, 1_258_291)
+        XCTAssertEqual(pdf.fileUrl, "/api/v1/agent/attachments/attachment-1")
+        XCTAssertEqual(pdf.fileSymbolName, "doc.richtext")
+        XCTAssertEqual(pdf.fileKindText, "PDF")
+        XCTAssertNil(card.feedMedia[1].fileSize)
+        let plain = card.feedMedia[2]
+        XCTAssertNil(plain.fileSize)
+        XCTAssertEqual(plain.fileUrl, "")
+        XCTAssertEqual(plain.fileSymbolName, "doc")
+        XCTAssertEqual(plain.fileKindText, "")
+        XCTAssertEqual(AgentFeedMedia(mediaKey: "m", feedMediaKind: "file", fileName: "clip.mov", fileContentType: "video/quicktime").fileSymbolName, "film")
+        XCTAssertEqual(AgentFeedMedia(mediaKey: "m", feedMediaKind: "file", fileName: "song.m4a", fileContentType: "audio/mp4").fileSymbolName, "music.note")
+    }
+
     func testTheCardsMediaIsToldApartFromItsRowThumbnails() throws {
         let card = try mediaCard(
             #"[{"mediaKey":"a","imageUrl":"/a"},{"mediaKey":"r1","imageUrl":"/r1","listRowIndex":1},{"mediaKey":"b","imageUrl":"/b"},{"mediaKey":"r0","imageUrl":"/r0","listRowIndex":0},{"mediaKey":"r1b","imageUrl":"/r1b","listRowIndex":1},{"mediaKey":"empty","imageUrl":""}]"#)
@@ -314,7 +339,7 @@ final class AgentFeedTests: XCTestCase {
     }
 
     func testTheDocumentAsksForTheMedia() {
-        for field in ["mediaKey", "feedMediaKind", "imageUrl", "videoUrl", "linkUrl", "siteName", "mediaCaption", "widthPixels", "heightPixels", "listRowIndex", "cameraName", "capturedAt", "stillReason", "playbackUrl", "liveUrl"] {
+        for field in ["mediaKey", "feedMediaKind", "imageUrl", "videoUrl", "linkUrl", "siteName", "mediaCaption", "widthPixels", "heightPixels", "listRowIndex", "cameraName", "capturedAt", "stillReason", "playbackUrl", "liveUrl", "fileAttachmentId", "fileName", "fileContentType", "fileSize", "fileUrl"] {
             XCTAssertTrue(Documents.agentFeed.contains(field), field)
         }
         XCTAssertTrue(Documents.agentFeedStack.contains("feedMedia {"))

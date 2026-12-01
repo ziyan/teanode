@@ -46,15 +46,32 @@
         private static func feedMedia(
             _ feedItemId: String, _ mediaKey: String, kind: String = "picture", photoId: String = "", linkUrl: String = "", siteName: String = "",
             caption: String = "", widthPixels: Int = 1200, heightPixels: Int = 630, row: Int? = nil, cameraName: String = "",
-            capturedAt: String = "", stillReason: String = "", playbackUrl: String = "", liveUrl: String = ""
+            capturedAt: String = "", stillReason: String = "", playbackUrl: String = "", liveUrl: String = "", fileName: String = "",
+            fileContentType: String = "", fileSize: Int? = nil, fileUrl: String = ""
         ) -> [String: Any] {
-            let imageUrl = photoId.isEmpty ? "/api/v1/feed/items/\(feedItemId)/media/\(mediaKey)" : "/api/v1/photos/\(photoId)/previews/large"
+            let imageUrl =
+                kind == "file" ? "" : (photoId.isEmpty ? "/api/v1/feed/items/\(feedItemId)/media/\(mediaKey)" : "/api/v1/photos/\(photoId)/previews/large")
             return [
                 "mediaKey": mediaKey, "feedMediaKind": kind, "imageUrl": imageUrl,
                 "videoUrl": kind == "video" ? "/api/v1/photos/\(photoId)/previews/video" : "", "linkUrl": linkUrl, "siteName": siteName,
                 "mediaCaption": caption, "widthPixels": widthPixels, "heightPixels": heightPixels, "listRowIndex": row.map { $0 as Any } ?? NSNull(),
                 "cameraName": cameraName, "capturedAt": capturedAt, "stillReason": stillReason, "playbackUrl": playbackUrl, "liveUrl": liveUrl,
+                "fileAttachmentId": fileUrl.isEmpty ? "" : demoFileAttachmentId, "fileName": fileName, "fileContentType": fileContentType,
+                "fileSize": fileSize.map { $0 as Any } ?? NSNull(), "fileUrl": fileUrl,
             ]
+        }
+
+        /// The attachment the demo's file card names, and the bytes served at its address: a PDF of one blank page.
+        static let demoFileAttachmentId = "demo-file-attachment"
+        static let demoFileUrl = "/api/v1/agent/attachments/\(demoFileAttachmentId)"
+        static func feedFileBytes(for request: URLRequest) -> Data? {
+            guard request.url?.path == demoFileUrl else { return nil }
+            let lines = [
+                "%PDF-1.1", "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj", "2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj",
+                "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj", "trailer<</Root 1 0 R>>", "%%EOF",
+            ]
+            let text = lines.joined(separator: "\n") + "\n"
+            return Data(text.utf8)
         }
 
         /// The card the media screenshots scroll to, and the top card of the
@@ -67,10 +84,11 @@
         static let demoSeriesId = "feed-series"
         static let demoBarsId = "feed-bars"
         static let demoCameraId = "feed-camera"
+        static let demoFileId = "feed-file"
         /// The screen names that scroll the feed to one of those cards.
         static let cardRuleScreenTargets: [String: String] = [
             "feed-resolved": demoResolvedId, "feed-answered": demoAnsweredId, "feed-series": demoSeriesId, "feed-bars": demoBarsId,
-            "feed-camera": demoCameraId,
+            "feed-camera": demoCameraId, "feed-file": demoFileId,
         ]
         static let demoBriefTopId = "brief-0"
 
@@ -241,6 +259,15 @@
                             capturedAt: String(DemoServer.demoTime(daysAgo: 3, hour: 14, minute: 2).prefix(10)) + "T14:02:11+02:00",
                             stillReason: "The camera at the front door, where the parcel was left",
                             playbackUrl: "https://cameras.example.com/play/front-door", liveUrl: "https://cameras.example.com/live/front-door")
+                    ]),
+                feedCard(
+                    DemoServer.demoFileId, kind: "report", sourceKind: "agent", sourceId: "agent-files", sourceTitle: "Sent by your agent",
+                    title: "The summary you asked for", body: "Here is the quarterly summary as a PDF.",
+                    pictureSymbol: "doc.richtext", isRead: true, daysAgo: 3, hour: 12, minute: 20,
+                    media: [
+                        feedMedia(
+                            DemoServer.demoFileId, "m1", kind: "file", fileName: "Quarterly summary.pdf", fileContentType: "application/pdf",
+                            fileSize: 1_258_291, fileUrl: DemoServer.demoFileUrl)
                     ]),
             ]
         }

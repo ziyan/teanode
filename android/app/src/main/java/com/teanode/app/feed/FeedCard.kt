@@ -220,6 +220,7 @@ fun FeedCard(
                             // The pictures sit at the card's top edge, edge to edge; the card's own shape rounds their corners.
                             if (item.plainCardMedia.isNotEmpty()) FeedMediaBlock(item.plainCardMedia, actions)
                             for (still in item.cameraStills) FeedCameraStill(still, actions)
+                            if (item.fileRows.isNotEmpty()) FeedFileRows(item.fileRows, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
                             // The footer's buttons are 48 tall, room enough under the last line.
                             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 FeedCardContent(item, actions, isStackShown, isDeckOpen, isLargeText, onShowInfo, if (item.isAnswerFoldable) { { isFolded = true } } else null) { onOpenStack?.invoke(item) }

@@ -82,6 +82,9 @@ const (
 	toFeed     = "feed"
 )
 
+// feedSentByAgent is who sent a file to the feed from the main chat.
+const feedSentByAgent = "your agent"
+
 // The bounds of a hand-over.
 const (
 	// shareBytes is the largest file handed over: what a chat app takes
@@ -151,11 +154,12 @@ func runShare(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	if to == toFeed {
 		sending, _ := run.(tools.MainChatSending)
-		// From the main chat the card is simply the agent's: no other
-		// conversation sent it.
+		// From the main chat no other conversation sent it: the agent did.
+		// A sender is always named, which is also what opens a page or a
+		// PDF in place rather than downloading it.
 		sentBy := sentByOf(ctx, run)
 		if conversation := run.Conversation(); conversation != nil && conversation.Kind == models.AgentConversationMain {
-			sentBy = ""
+			sentBy = feedSentByAgent
 		}
 		feedItemId, err := sending.SendToFeed(ctx, attachment.ID, strings.TrimSpace(arguments.Caption), sentBy)
 		if err != nil {

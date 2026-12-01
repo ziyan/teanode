@@ -38,7 +38,8 @@ struct FeedMediaImage: View {
 
 /// FeedMediaTile is one picture or video of a card, with its caption under it
 /// in secondary text. A video shows a play button and plays in place; a
-/// picture of a web page opens the page; a photo has nothing to open.
+/// picture of a web page opens the page; a picture file opens the file the
+/// way a conversation opens one; a photo has nothing to open.
 struct FeedMediaTile: View {
     let media: AgentFeedMedia
     /// Width over height the picture is cropped to.
@@ -48,6 +49,7 @@ struct FeedMediaTile: View {
     /// the card's edges.
     var captionInset: CGFloat = 0
     @Environment(\.openURL) private var openURL
+    @Environment(AppModel.self) private var app
     @State private var isPlaying = false
 
     var body: some View {
@@ -69,6 +71,7 @@ struct FeedMediaTile: View {
         switch media.mediaKind {
         case .video: media.videoPhotoId != nil
         case .picture: media.linkAddress != nil
+        case .file: !media.fileUrl.isEmpty
         case .photo, .cameraStill: false
         }
     }
@@ -116,16 +119,23 @@ struct FeedMediaTile: View {
         case .photo: return String(localized: "Photo")
         case .picture: return String(localized: "Picture from the page")
         case .cameraStill: return String(localized: "Camera still")
+        case .file: return media.fileName.isEmpty ? String(localized: "Photo") : media.fileName
         }
     }
 
     private var pressHint: Text {
-        media.mediaKind == .video ? Text("Plays the video") : Text("Opens the page")
+        switch media.mediaKind {
+        case .video: return Text("Plays the video")
+        case .file: return Text("Opens the file")
+        case .photo, .picture, .cameraStill: return Text("Opens the page")
+        }
     }
 
     private func press() {
         if media.mediaKind == .video {
             isPlaying = true
+        } else if media.mediaKind == .file {
+            Task { await app.preview(media.fileUrl, name: media.fileName) }
         } else if let address = media.linkAddress {
             openURL(address)
         }
@@ -335,5 +345,90 @@ struct FeedCameraStill: View {
     private var stillLabel: String {
         let words = [media.mediaCaption, cameraLine].filter { !$0.isEmpty }.joined(separator: ", ")
         return words.isEmpty ? String(localized: "Camera still") : words
+    }
+}
+
+// MARK: A file
+
+/// FeedFileRows are a card's files that are not pictures, one row each under
+/// the card's pictures.
+struct FeedFileRows: View {
+    let fileItems: [AgentFeedMedia]
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(fileItems) { media in
+                FeedFileRow(media: media)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+    }
+}
+
+/// FeedFileRow is one file on a card, in the system's row style: a symbol for
+/// the kind of file, its name on one line cut in the middle so the extension
+/// stays visible, its type and size under it, and a chevron. The whole row is
+/// a button that opens the file as a conversation opens one it was sent
+/// (Quick Look, after the app has read it).
+struct FeedFileRow: View {
+    let media: AgentFeedMedia
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Button {
+            Task { await app.preview(media.fileUrl, name: media.fileName) }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: media.fileSymbolName)
+                    .font(.title2)
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.primary)
+                    .frame(minWidth: 28)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: media.fileName)
+                        .font(.body)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if !detailText.isEmpty {
+                        Text(verbatim: detailText)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 12, style: .continuous))
+            .contentShape(.rect(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(media.fileUrl.isEmpty)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: accessibilityText))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(Text("Opens the file"))
+    }
+
+    /// "PDF, 1.2 MB": the kind of file and its size, whichever the server gave.
+    private var detailText: String {
+        var parts: [String] = []
+        if !media.fileKindText.isEmpty { parts.append(media.fileKindText) }
+        if let fileSize = media.fileSize, fileSize > 0 { parts.append(fileSize.formatted(.byteCount(style: .file))) }
+        return parts.joined(separator: ", ")
+    }
+
+    /// What VoiceOver says: the name, then the kind and size.
+    private var accessibilityText: String {
+        detailText.isEmpty ? media.fileName : "\(media.fileName), \(detailText)"
     }
 }

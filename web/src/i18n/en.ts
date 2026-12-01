@@ -8416,6 +8416,8 @@ export const en = {
   'feed.playVideo': 'Play video',
   'feed.openPage': 'Open {title}',
   'feed.mediaGroup': 'Pictures and videos',
+  'feed.fileTypeUnknown': 'File',
+  'feed.openFile': 'Open {name}',
   'feed.resolved': 'Resolved',
   'feed.resolvedAt': 'Resolved {time}',
   'feed.resolve': 'Resolve',

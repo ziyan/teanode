@@ -471,7 +471,7 @@ func TestShareFileSendsToTheFeed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("share_file: %s", err)
 	}
-	if len(inMain.posted) != 1 || inMain.posted[0] != answer["attachment_id"] || inMain.captions[0] != "The cat" || answer["feed_item_id"] != "card-"+inMain.posted[0] || len(inMain.sent) != 0 || inMain.senders[0] != "" {
+	if len(inMain.posted) != 1 || inMain.posted[0] != answer["attachment_id"] || inMain.captions[0] != "The cat" || answer["feed_item_id"] != "card-"+inMain.posted[0] || len(inMain.sent) != 0 || inMain.senders[0] != "your agent" {
 		t.Fatalf("the file was not posted to the feed: %+v %v", inMain, answer)
 	}
 

@@ -86,5 +86,9 @@
     <string name="feed_still_opens_recording">録画を開きます</string>
     <string name="feed_watch_live">ライブを見る</string>
     <string name="feed_camera_line">%1$s · %2$s</string>
+    <string name="feed_media_file">ファイル</string>
+    <string name="feed_file_opens">ファイルを開きます</string>
+    <string name="feed_file_type_unknown">ファイル</string>
+    <string name="feed_file_type_and_size">%1$s、%2$s</string>
     <string name="feed_chart_unit_value">%1$s %2$s</string>
 </resources>

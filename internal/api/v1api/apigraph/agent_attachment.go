@@ -368,7 +368,7 @@ func isSentPage(attachment *models.AgentAttachment, contentType string) bool {
 	return attachment.SentBy != "" && (mediaTypeOf(contentType) == "text/html" || mediaTypeOf(contentType) == "image/svg+xml")
 }
 
-// isSentPDF says the file is a PDF sent to the person's main chat.
+// isSentPDF says the file is a PDF sent to the person's main chat or feed.
 func isSentPDF(attachment *models.AgentAttachment, contentType string) bool {
 	return attachment.SentBy != "" && mediaTypeOf(contentType) == "application/pdf"
 }

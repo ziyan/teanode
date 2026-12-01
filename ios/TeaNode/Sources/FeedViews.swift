@@ -928,6 +928,9 @@ struct FeedCard: View {
                 ForEach(item.cameraStills) { still in
                     FeedCameraStill(media: still)
                 }
+                if !item.fileRows.isEmpty {
+                    FeedFileRows(fileItems: item.fileRows)
+                }
             }
             content
                 .padding(.horizontal, 16)

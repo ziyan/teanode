@@ -101,6 +101,11 @@ it('asks for the new fields in the feed documents', async () => {
     'stillReason',
     'playbackUrl',
     'liveUrl',
+    'fileAttachmentId',
+    'fileName',
+    'fileContentType',
+    'fileSize',
+    'fileUrl',
   ])
     expect(document).toContain(field)
 })
@@ -252,6 +257,74 @@ it('draws a camera still with its caption, camera time, reason, playback and a W
   const live = screen.getByRole('link', { name: 'Watch live' })
   expect(live.getAttribute('href')).toBe('https://cameras.example.test/live/1')
   expect(live.className).toContain('button')
+})
+
+const fileMedia = {
+  mediaKey: 'file-1',
+  feedMediaKind: 'file' as const,
+  imageUrl: '',
+  videoUrl: '',
+  linkUrl: '',
+  siteName: '',
+  mediaCaption: '',
+  widthPixels: null,
+  heightPixels: null,
+  listRowIndex: null,
+}
+
+it('draws a PDF file as a row with its name, type and size, linking to the file', async () => {
+  execute.mockResolvedValue(
+    listing([
+      card({
+        feedMedia: [
+          {
+            ...fileMedia,
+            fileAttachmentId: 'attachment-pdf',
+            fileName: 'Quarterly plan.pdf',
+            fileContentType: 'application/pdf',
+            fileSize: 1258291,
+            fileUrl: '/api/v1/agent/attachments/attachment-pdf',
+          },
+        ],
+      }),
+    ]),
+  )
+  const { container } = draw()
+  await screen.findByText('Quarterly plan.pdf')
+  expect(screen.getByText('PDF, 1.2 MB')).toBeTruthy()
+  const row = screen.getByRole('link', { name: 'Open Quarterly plan.pdf' })
+  expect(row.getAttribute('href')).toBe('/api/v1/agent/attachments/attachment-pdf')
+  expect(row.getAttribute('target')).toBe('_blank')
+  expect(container.querySelector('.feed-media img')).toBeNull()
+})
+
+it('draws a picture file as a picture that opens the file', async () => {
+  execute.mockResolvedValue(
+    listing([
+      card({
+        feedMedia: [
+          {
+            ...fileMedia,
+            mediaKey: 'file-2',
+            imageUrl: '/api/v1/agent/attachments/attachment-photo',
+            fileAttachmentId: 'attachment-photo',
+            fileName: 'Garden.png',
+            fileContentType: 'image/png',
+            fileSize: 2048,
+            fileUrl: '/api/v1/agent/attachments/attachment-photo',
+          },
+        ],
+      }),
+    ]),
+  )
+  const { container } = draw()
+  await screen.findByText('Greenhouse door open')
+  const image = container.querySelector('.feed-media img')
+  expect(image?.getAttribute('src')).toBe('/api/v1/agent/attachments/attachment-photo')
+  expect(image?.getAttribute('alt')).toBe('Garden.png')
+  expect(container.querySelector('.feed-file-row')).toBeNull()
+  fireEvent.click(image as Element)
+  expect(container.ownerDocument.querySelector('.lightbox')).toBeTruthy()
 })
 
 it('leaves out Watch live and the link when the camera gave no address, and refuses other schemes', async () => {

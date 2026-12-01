@@ -65,6 +65,7 @@ object FeedDemoIDs {
     const val CHART_SERIES = "demo-chart-series"
     const val CHART_BARS = "demo-chart-bars"
     const val CAMERA_STILL = "demo-camera-still"
+    const val FILE_PDF = "demo-file-pdf"
     const val ANSWERED_FOLDED = "demo-answered-folded"
     const val BRIEF_STACK_KEY = "schedule:brief:run-1"
     const val ROBOTS_STACK_KEY = "goal:robots"
@@ -234,6 +235,16 @@ private val demoPlainCards: List<AgentFeedItemView> = listOf(
             ),
         ),
         isRead = true, postedAt = minutesAgo(40), updatedAt = minutesAgo(40),
+    ),
+    AgentFeedItemView(
+        feedItemId = FeedDemoIDs.FILE_PDF, feedItemKind = "update", feedSourceKind = "agent", title = "The quarterly report", body = "Sam sent this one at noon.", pictureSymbol = "doc.text",
+        feedMedia = listOf(
+            AgentFeedMediaView(
+                mediaKey = "file-pdf", feedMediaKind = "file", fileAttachmentId = "demo-attachment-report", fileName = "quarterly-report-with-a-rather-long-name.pdf",
+                fileContentType = "application/pdf", fileSize = 1_258_291, fileUrl = "/api/v1/agent/attachments/demo-attachment-report",
+            ),
+        ),
+        isRead = true, postedAt = minutesAgo(35), updatedAt = minutesAgo(35),
     ),
     AgentFeedItemView(
         feedItemId = FeedDemoIDs.ANSWERED_FOLDED, feedItemKind = "decision", feedSourceKind = "agent", title = "Move the dentist visit to Friday",

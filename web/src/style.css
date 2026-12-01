@@ -26062,6 +26062,43 @@ a.feed-agenda-body:hover .feed-agenda-title {
 .feed-media-video {
   background: #000;
 }
+.feed-media-frame .picture-opener {
+  width: 100%;
+  height: 100%;
+}
+/* A file that is not a picture: a row of the card's media, the way a file
+   chip of the drawer is a bordered line with an icon and a name. */
+.feed-file-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--card-padding-inline);
+  background: var(--field);
+  color: var(--text);
+  text-decoration: none;
+}
+a.feed-file-row:hover {
+  background: var(--border);
+}
+.feed-file-icon {
+  display: flex;
+  flex: none;
+}
+.feed-file-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.feed-file-name,
+.feed-file-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.feed-file-detail {
+  font-size: 12px;
+}
 .feed-media-link,
 .feed-media-play-button {
   display: block;

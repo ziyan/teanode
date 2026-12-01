@@ -8356,6 +8356,8 @@ export const ja: Catalog = {
   'feed.playVideo': '動画を再生',
   'feed.openPage': '{title} を開く',
   'feed.mediaGroup': '写真と動画',
+  'feed.fileTypeUnknown': 'ファイル',
+  'feed.openFile': '{name} を開く',
   'feed.resolved': '解決済み',
   'feed.resolvedAt': '解決済み {time}',
   'feed.resolve': '解決済みにする',
