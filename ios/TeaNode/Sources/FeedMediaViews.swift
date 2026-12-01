@@ -374,6 +374,7 @@ struct FeedFileRows: View {
 struct FeedFileRow: View {
     let media: AgentFeedMedia
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Button {
@@ -387,16 +388,19 @@ struct FeedFileRow: View {
                     .frame(minWidth: 28)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
+                    // One line cut in the middle, so the extension stays in
+                    // sight; at the accessibility sizes the name wraps
+                    // instead, since one line holds only a few letters.
                     Text(verbatim: media.fileName)
                         .font(.body)
                         .foregroundStyle(.primary)
-                        .lineLimit(1)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 1)
                         .truncationMode(.middle)
                     if !detailText.isEmpty {
                         Text(verbatim: detailText)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 0)
