@@ -607,20 +607,13 @@ struct ConversationFollowing: ViewModifier {
 }
 
 /// ConversationAlerts are what a conversation says when something goes
-/// wrong, the haptics of sending, and files opened in Quick Look.
+/// wrong, and the haptics of sending. Files it opens are shown by
+/// FilePreviewPresenter, at the root.
 struct ConversationAlerts: ViewModifier {
     @Bindable var model: ConversationModel
-    @Environment(AppModel.self) private var app
 
     func body(content: Content) -> some View {
-        @Bindable var app = app
-        return content
-            .quickLookPreview($app.previewAddress)
-            .alert("Cannot open the file", isPresented: $app.isShowingPreviewProblem, presenting: app.previewProblemText) { _ in
-                Button("OK", role: .cancel) {}
-            } message: { text in
-                Text(text)
-            }
+        content
             .sensoryFeedback(.success, trigger: model.sentCount)
             .toast(done: .constant(nil), problem: $model.voiceProblemText, buttons: $model.voiceToastButtons)
             .alert("Something went wrong", isPresented: $model.isShowingSendProblem, presenting: model.sendProblemText) { _ in

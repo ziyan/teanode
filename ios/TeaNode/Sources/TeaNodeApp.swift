@@ -54,6 +54,8 @@ struct TeaNodeApp: App {
             // own browser, from the bottom. After the model is in the
             // environment's reach, which the line below gives it.
             .modifier(InAppBrowserPresenter())
+            // A file opened anywhere in the app, in Quick Look over it.
+            .modifier(FilePreviewPresenter())
             // A call in a chat, over the whole app while the phone is on one.
             .modifier(ChatCallPresenter())
             .environment(app)

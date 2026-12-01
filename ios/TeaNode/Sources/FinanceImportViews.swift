@@ -620,7 +620,9 @@ struct FinanceImportDetailView: View {
             if let address = await app.downloadedFile(financeImport.attachmentPath, name: name) {
                 previewAddress = address
             } else {
+                // Said here, in the toast, rather than by the app's own alert.
                 problemText = app.previewProblemText
+                app.previewProblemText = nil
             }
         }
     }
