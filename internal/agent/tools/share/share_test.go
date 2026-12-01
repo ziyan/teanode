@@ -295,11 +295,12 @@ func TestShareFileLinkIsRefusedWhenNobodyIsPresent(t *testing.T) {
 	}
 }
 
-// sendingRun is a run that sends files to the main chat, and remembers what
-// it sent.
+// sendingRun is a run that sends files to the main chat and the feed, and
+// remembers what it sent.
 type sendingRun struct {
 	*fakeRun
 	sent       []string
+	posted     []string
 	captions   []string
 	senders    []string
 	isProgram  bool
@@ -311,6 +312,12 @@ func (self *sendingRun) SendToMainChat(_ context.Context, attachmentId, caption,
 	self.captions = append(self.captions, caption)
 	self.senders = append(self.senders, sentBy)
 	return nil
+}
+func (self *sendingRun) SendToFeed(_ context.Context, attachmentId, caption, sentBy string) (string, error) {
+	self.posted = append(self.posted, attachmentId)
+	self.captions = append(self.captions, caption)
+	self.senders = append(self.senders, sentBy)
+	return "card-" + attachmentId, nil
 }
 func (self *sendingRun) UploadLink(attachmentId string) string {
 	if self.uploadLink == "" {
@@ -421,5 +428,69 @@ func TestShareFileSendsToTheMainChat(t *testing.T) {
 	}
 	if _, err := share(context.Background(), &sendingRun{fakeRun: base}, `{"source":"upload","name":"screen.mp4","to":"main_chat"}`); err == nil {
 		t.Error("an upload was taken with no address to send its bytes to")
+	}
+}
+
+// A file sent to the feed is a copy of its own, posted as a card with its
+// caption and who sent it, from the main chat too; a program's upload for the
+// feed waits for its bytes and is not posted until they arrive.
+func TestShareFileSendsToTheFeed(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+	store, err := storage.Open(&storage.Settings{Directory: t.TempDir()})
+	if err != nil {
+		t.Fatalf("storage.Open: %s", err)
+	}
+	base := &fakeRun{database: database, store: store, computer: &fakeComputer{}}
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		owner, err := tx.CreateUser(&models.User{Username: "alice", Name: "Alice Example"})
+		if err != nil {
+			t.Fatalf("CreateUser: %s", err)
+		}
+		if base.agent, err = tx.CreateAgent(&models.Agent{UserID: owner.ID, Enabled: true, Name: "Bertie"}); err != nil {
+			t.Fatalf("CreateAgent: %s", err)
+		}
+		if base.conversation, err = tx.CreateAgentConversation(&models.AgentConversation{AgentID: base.agent.ID, Kind: models.AgentConversationMain, LastAt: time.Now()}); err != nil {
+			t.Fatalf("CreateAgentConversation: %s", err)
+		}
+	})
+	tool := find(t, "share_file")
+	share := func(ctx context.Context, run tools.Run, arguments string) (map[string]any, error) {
+		t.Helper()
+		result, err := tool.Run(tools.WithRun(ctx, run), &tools.Call{ID: "c1", Arguments: json.RawMessage(arguments)})
+		if err != nil {
+			return nil, err
+		}
+		var answer map[string]any
+		_ = json.Unmarshal([]byte(result.Content), &answer)
+		return answer, nil
+	}
+
+	inMain := &sendingRun{fakeRun: base}
+	answer, err := share(context.Background(), inMain, `{"source":"computer","path":"~/Pictures/cat.png","to":"feed","caption":"The cat"}`)
+	if err != nil {
+		t.Fatalf("share_file: %s", err)
+	}
+	if len(inMain.posted) != 1 || inMain.posted[0] != answer["attachment_id"] || inMain.captions[0] != "The cat" || answer["feed_item_id"] != "card-"+inMain.posted[0] || len(inMain.sent) != 0 {
+		t.Fatalf("the file was not posted to the feed: %+v %v", inMain, answer)
+	}
+
+	base.conversation = nil
+	program := &sendingRun{fakeRun: base, isProgram: true, uploadLink: "https://mail.example.org/upload/"}
+	answer, err = share(tools.WithSenderName(context.Background(), "Example Coder"), program, `{"source":"upload","name":"report.pdf","to":"feed","caption":"The report"}`)
+	if err != nil {
+		t.Fatalf("share_file: %s", err)
+	}
+	if len(program.posted) != 0 || len(program.sent) != 0 || answer["upload_url"] == nil {
+		t.Fatalf("an upload for the feed was posted before its bytes: %v %+v", answer, program)
+	}
+	var waiting *models.AgentAttachment
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		if waiting, err = tx.GetAgentAttachment(answer["attachment_id"].(string)); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if waiting.MessageID != models.AttachmentMessageUploadFeed || waiting.Caption != "The report" || waiting.SentBy != "Example Coder" {
+		t.Errorf("the file waiting for its bytes is %+v", waiting)
 	}
 }

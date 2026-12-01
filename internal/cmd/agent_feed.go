@@ -296,6 +296,14 @@ func printFeedItem(command *cli.Command, item *client.AgentFeedItem) error {
 		printFeedChart(writer, &chart)
 	}
 	for _, entry := range item.FeedMedia {
+		if entry.FeedMediaKind == "file" {
+			size := int64(0)
+			if entry.FileSize != nil {
+				size = *entry.FileSize
+			}
+			_, _ = fmt.Fprintf(writer, "  file: %s (%s, %d bytes): %s\n", forTerminal(entry.FileName), entry.FileContentType, size, entry.FileURL)
+			continue
+		}
 		if entry.FeedMediaKind == "camera_still" {
 			_, _ = fmt.Fprintf(writer, "  camera still: %s, %s at %s: %s\n", entry.ImageURL, forTerminal(entry.CameraName), entry.CapturedAt, forTerminal(entry.StillReason))
 			continue

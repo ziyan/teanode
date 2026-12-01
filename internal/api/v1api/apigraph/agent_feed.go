@@ -335,18 +335,28 @@ type AgentFeedCameraStill struct {
 	// PlaybackURL and LiveURL are https addresses or the app's own scheme.
 	PlaybackURL string `json:"playbackUrl" graphapi:"nullable"`
 	LiveURL     string `json:"liveUrl" graphapi:"nullable"`
+
+	// For a file sent to the feed: the agent's file, its name, type and
+	// size in bytes, and FileURL, the server path that hands it to the
+	// signed-in person, opened as a file of the main chat is.
+	FileAttachmentID string `json:"fileAttachmentId" graphapi:"nullable"`
+	FileName         string `json:"fileName" graphapi:"nullable"`
+	FileContentType  string `json:"fileContentType" graphapi:"nullable"`
+	FileSize         *int64 `json:"fileSize" graphapi:"nullable"`
+	FileURL          string `json:"fileUrl" graphapi:"nullable"`
 }
 
 // AgentFeedMediaView is a picture or video on a card, ready to draw.
 type AgentFeedMediaView struct {
 	MediaKey string `json:"mediaKey"`
 
-	// FeedMediaKind is photo, video, picture (a web page's picture) or
-	// camera_still.
+	// FeedMediaKind is photo, video, picture (a web page's picture),
+	// camera_still or file.
 	FeedMediaKind string `json:"feedMediaKind"`
 
 	// ImageURL is the picture, or a video's poster, and VideoURL the video
-	// to play; server paths that work for the signed-in person only.
+	// to play; server paths that work for the signed-in person only. A
+	// file's ImageURL is the file when it is a picture, else empty.
 	ImageURL string `json:"imageUrl"`
 	VideoURL string `json:"videoUrl" graphapi:"nullable"`
 
@@ -369,6 +379,15 @@ type AgentFeedMediaView struct {
 	StillReason string `json:"stillReason" graphapi:"nullable"`
 	PlaybackURL string `json:"playbackUrl" graphapi:"nullable"`
 	LiveURL     string `json:"liveUrl" graphapi:"nullable"`
+
+	// For a file sent to the feed: the agent's file, its name, type and
+	// size in bytes, and FileURL, the server path that hands it to the
+	// signed-in person, opened as a file of the main chat is.
+	FileAttachmentID string `json:"fileAttachmentId" graphapi:"nullable"`
+	FileName         string `json:"fileName" graphapi:"nullable"`
+	FileContentType  string `json:"fileContentType" graphapi:"nullable"`
+	FileSize         *int64 `json:"fileSize" graphapi:"nullable"`
+	FileURL          string `json:"fileUrl" graphapi:"nullable"`
 }
 
 // AgentFeedPageView is a page of the feed.
@@ -561,6 +580,13 @@ func feedMediaViews(item *models.AgentFeedItem) []*AgentFeedMediaView {
 			}
 		case models.FeedMediaPicture:
 			view.ImageURL, view.LinkURL = api.FeedMediaPath(item.ID, entry.MediaKey), entry.PageURL
+		case models.FeedMediaFile:
+			fileSize := entry.FileSize
+			view.FileAttachmentID, view.FileName, view.FileContentType, view.FileSize = entry.FileAttachmentID, entry.FileName, entry.FileContentType, &fileSize
+			view.FileURL = api.AgentAttachmentPath(entry.FileAttachmentID)
+			if strings.HasPrefix(entry.FileContentType, "image/") {
+				view.ImageURL = view.FileURL
+			}
 		case models.FeedMediaVideo:
 			view.ImageURL = api.PhotoPreviewPath(entry.PhotoID, string(models.PhotoPreviewLarge))
 			view.VideoURL = api.PhotoPreviewPath(entry.PhotoID, string(models.PhotoPreviewVideo))

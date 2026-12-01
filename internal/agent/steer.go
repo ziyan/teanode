@@ -204,6 +204,14 @@ func keepPersonTurn(tx db.Transaction, settings *AskSettings) (*models.AgentMess
 			return nil, err
 		}
 		settings.References = references
+		// A card that shows a file sent to the feed brings the file with the
+		// message that discusses it: read for the model like a file the
+		// person attached, shown under the message, and kept with it.
+		cardFiles, err := feedReferenceFiles(tx, settings.Agent.ID, settings.References, settings.Attachments)
+		if err != nil {
+			return nil, err
+		}
+		settings.Attachments = append(settings.Attachments, cardFiles...)
 	}
 	stored := &models.AgentMessage{ConversationID: settings.Conversation.ID, Role: string(llm.RoleUser), Content: settings.Message, References: settings.References}
 	attachmentIds := make([]string, 0, len(settings.Attachments))

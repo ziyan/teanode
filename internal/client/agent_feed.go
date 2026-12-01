@@ -133,6 +133,12 @@ type AgentFeedMedia struct {
 	StillReason   string `json:"stillReason"`
 	PlaybackURL   string `json:"playbackUrl"`
 	LiveURL       string `json:"liveUrl"`
+
+	FileAttachmentID string `json:"fileAttachmentId"`
+	FileName         string `json:"fileName"`
+	FileContentType  string `json:"fileContentType"`
+	FileSize         *int64 `json:"fileSize"`
+	FileURL          string `json:"fileUrl"`
 }
 
 // AgentFeedPage is a page of the feed.
@@ -149,7 +155,7 @@ const (
 		chartBlocks { chartKind chartTitle unit provenance xLabels series { seriesName seriesRole values } markers { markerAt markerLabel } bars { barLabel barValue } }
 		choices { choiceKey choiceLabel choiceRole } isResolved resolvedAt resolutionNote resolvedByKind postNotes chosenChoiceKey chosenAt outcomeText isOutcomePending
 		feedUrgency isLiked isRead isDismissed dismissedAt feedStackKey stackItemCount stackUnreadCount feedStackTitle stackPosition feedCardLayout layoutContent postedAt updatedAt
-		feedMedia { mediaKey feedMediaKind imageUrl videoUrl linkUrl siteName mediaCaption widthPixels heightPixels listRowIndex cameraName capturedAt stillReason playbackUrl liveUrl }`
+		feedMedia { mediaKey feedMediaKind imageUrl videoUrl linkUrl siteName mediaCaption widthPixels heightPixels listRowIndex cameraName capturedAt stillReason playbackUrl liveUrl fileAttachmentId fileName fileContentType fileSize fileUrl }`
 
 	// DocumentPostAgentFeedItem is also what the feed tool sends.
 	postFields = `$feedItemId: String, $feedItemKind: String, $feedSourceKind: String, $feedSourceId: String, $runConversationId: String,

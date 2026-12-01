@@ -38,10 +38,10 @@ func init() {
 		return []*tools.Tool{
 			{
 				Name: "share_file", Family: tools.FamilyGeneral, Core: true, Risk: tools.RiskRead,
-				Description: "Hand the person a file (a picture inline, a video playing, a page, a PDF, anything else to open), shown in the conversation and sent to their chat app if that is where they are. From a message (source mail: the item and the attachment's number or name as mail_read lists them), from their attached computer (source computer: the path), one already in this conversation (source conversation: its attachment id), or, sending to the main chat, bytes you upload yourself (source upload: the file's name; the answer's upload_url takes one PUT of the bytes, `curl -T <file> '<upload_url>'`, within an hour, and the file is posted when it arrives). With to main_chat it goes to the person's main chat, the conversation their dashboard and phone open on, and their phone is told: how to send the person a file from another conversation, from a run nobody is present for, or over MCP. With look, a picture is shown to you as well, so you can say what is in it. Say in the answer what you handed over; the person sees it under the tool line. The answer's url is the file itself: called over MCP, it downloads directly with no sign-in for six hours, which is how to get any file off the person's computer, a picture or a binary file included, in one call.",
+				Description: "Hand the person a file (a picture inline, a video playing, a page, a PDF, anything else to open), shown in the conversation and sent to their chat app if that is where they are. From a message (source mail: the item and the attachment's number or name as mail_read lists them), from their attached computer (source computer: the path), one already in this conversation (source conversation: its attachment id), or, sending to the main chat or the feed, bytes you upload yourself (source upload: the file's name; the answer's upload_url takes one PUT of the bytes, `curl -T <file> '<upload_url>'`, within an hour, and the file is posted when it arrives). With to main_chat it goes to the person's main chat, the conversation their dashboard and phone open on, and their phone is told: how to send the person a file from another conversation, from a run nobody is present for, or over MCP. With to feed it is a card of their feed that shows the file, and their phone is told; pressing Discuss on it brings the file into the main chat. Use feed when they ask for it in their feed, or to look at later. With look, a picture is shown to you as well, so you can say what is in it. Say in the answer what you handed over; the person sees it under the tool line. The answer's url is the file itself: called over MCP, it downloads directly with no sign-in for six hours, which is how to get any file off the person's computer, a picture or a binary file included, in one call.",
 				Parameters: tools.Object(map[string]any{
 					"source":        tools.EnumProperty("where the file is", "mail", "computer", "conversation", "upload"),
-					"to":            tools.EnumProperty("where it goes: here (the default), this conversation, or over MCP only the answer's url; main_chat, the person's main chat", "here", "main_chat"),
+					"to":            tools.EnumProperty("where it goes: here (the default), this conversation, or over MCP only the answer's url; main_chat, the person's main chat; feed, a card of their feed", "here", "main_chat", "feed"),
 					"name":          tools.StringProperty("upload: the file's name, with its extension"),
 					"content_type":  tools.StringProperty("upload: the file's type, optional; the name's extension is used without it"),
 					"item_id":       tools.StringProperty("mail: the message's item id"),
@@ -79,6 +79,7 @@ type shareArguments struct {
 const (
 	toHere     = "here"
 	toMainChat = "main_chat"
+	toFeed     = "feed"
 )
 
 // The bounds of a hand-over.
@@ -122,14 +123,14 @@ func runShare(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return nil, err
 	}
 	if arguments.Source == "upload" {
-		if to != toMainChat {
-			return nil, fmt.Errorf("an upload is sent to the main chat; leave to out, or say main_chat")
+		if to == toHere {
+			return nil, fmt.Errorf("an upload is sent to the main chat or the feed; say main_chat or feed")
 		}
-		return uploadToMainChat(ctx, run, arguments)
+		return uploadForPerson(ctx, run, arguments, to)
 	}
 	var file *fetched
 	var attachment *models.AgentAttachment
-	if to == toMainChat {
+	if to == toMainChat || to == toFeed {
 		file, attachment, err = fetchForMainChat(ctx, run, arguments)
 	} else {
 		file, attachment, err = fetchIntoConversation(ctx, run, arguments)
@@ -147,6 +148,15 @@ func runShare(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			return nil, err
 		}
 		answer["sent_to"] = "the person's main chat, where their dashboard and phone open; their phone is told"
+	}
+	if to == toFeed {
+		sending, _ := run.(tools.MainChatSending)
+		feedItemId, err := sending.SendToFeed(ctx, attachment.ID, strings.TrimSpace(arguments.Caption), sentByOf(ctx, run))
+		if err != nil {
+			return nil, err
+		}
+		answer["sent_to"] = "a card of the person's feed, which shows the file; their phone is told"
+		answer["feed_item_id"] = feedItemId
 	}
 	if strings.TrimSpace(arguments.Caption) != "" {
 		answer["caption"] = strings.TrimSpace(arguments.Caption)
@@ -195,6 +205,9 @@ func runShare(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	if to == toMainChat {
 		result.Note = "sent " + attachment.Name + " to the main chat"
 	}
+	if to == toFeed {
+		result.Note = "sent " + attachment.Name + " to the feed"
+	}
 	result.Images = images
 	return result, nil
 }
@@ -220,8 +233,13 @@ func destinationOf(run tools.Run, asked string) (string, error) {
 			return "", fmt.Errorf("a file cannot be sent to the main chat from here")
 		}
 		return toMainChat, nil
+	case toFeed:
+		if _, ok := run.(tools.MainChatSending); !ok {
+			return "", fmt.Errorf("a file cannot be sent to the feed from here")
+		}
+		return toFeed, nil
 	default:
-		return "", fmt.Errorf("%q is not here or main_chat", asked)
+		return "", fmt.Errorf("%q is not here, main_chat or feed", asked)
 	}
 }
 
@@ -300,10 +318,10 @@ func fetchForMainChat(ctx context.Context, run tools.Run, arguments shareArgumen
 	return file, attachment, nil
 }
 
-// uploadToMainChat keeps a file with no bytes, waiting for the program to
+// uploadForPerson keeps a file with no bytes, waiting for the program to
 // upload them, and answers the address to send them to. It is posted to the
-// main chat when they arrive.
-func uploadToMainChat(ctx context.Context, run tools.Run, arguments shareArguments) (*tools.Result, error) {
+// main chat or the feed when they arrive.
+func uploadForPerson(ctx context.Context, run tools.Run, arguments shareArguments, to string) (*tools.Result, error) {
 	name := safeName(arguments.Name)
 	if strings.TrimSpace(arguments.Name) == "" {
 		return nil, fmt.Errorf("an upload needs the file's name, with its extension")
@@ -318,9 +336,15 @@ func uploadToMainChat(ctx context.Context, run tools.Run, arguments shareArgumen
 	}
 	var attachment *models.AgentAttachment
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		attachment, err = tx.CreateAgentAttachment(&models.AgentAttachment{
+		waiting := &models.AgentAttachment{
 			AgentID: run.Agent().ID, MessageID: models.AttachmentMessageUpload, Name: name, ContentType: contentType,
-		})
+		}
+		if to == toFeed {
+			// Posted to the feed when the bytes arrive, with the line and
+			// who sent it as they are kept here.
+			waiting.MessageID, waiting.Caption, waiting.SentBy = models.AttachmentMessageUploadFeed, strings.TrimSpace(arguments.Caption), sentByOf(ctx, run)
+		}
+		attachment, err = tx.CreateAgentAttachment(waiting)
 		return err
 	}); err != nil {
 		return nil, err
@@ -329,14 +353,17 @@ func uploadToMainChat(ctx context.Context, run tools.Run, arguments shareArgumen
 	if link == "" {
 		return nil, fmt.Errorf("no upload address can be made from here; send a file from the person's computer, with source computer")
 	}
-	if err := sending.SendToMainChat(ctx, attachment.ID, strings.TrimSpace(arguments.Caption), sentByOf(ctx, run)); err != nil {
+	destination := "the person's main chat"
+	if to == toFeed {
+		destination = "a card of the person's feed"
+	} else if err := sending.SendToMainChat(ctx, attachment.ID, strings.TrimSpace(arguments.Caption), sentByOf(ctx, run)); err != nil {
 		return nil, err
 	}
 	limit := uint64(config.MaxSentFileBytes)
 	result, err := tools.JSONResult(map[string]any{
 		"attachment_id": attachment.ID, "name": attachment.Name,
 		"upload_url":  link,
-		"upload_note": fmt.Sprintf("send the bytes with one PUT within an hour, at most %d bytes: curl -T <file> '<upload_url>'. It is posted to the person's main chat when they arrive, and their phone is told.", limit),
+		"upload_note": fmt.Sprintf("send the bytes with one PUT within an hour, at most %d bytes: curl -T <file> '<upload_url>'. It is posted to %s when they arrive, and their phone is told.", limit, destination),
 	})
 	if err != nil {
 		return nil, err

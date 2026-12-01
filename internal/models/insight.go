@@ -475,6 +475,12 @@ const (
 	// AttachmentMessageUpload is a file a program is to upload to the main
 	// chat, kept with no bytes until it does.
 	AttachmentMessageUpload = "upload"
+	// AttachmentMessageFeed is a file a card of the feed shows, kept while
+	// the card holds it.
+	AttachmentMessageFeed = "feed"
+	// AttachmentMessageUploadFeed is a file a program is to upload to the
+	// feed, kept with no bytes until it does.
+	AttachmentMessageUploadFeed = "upload_feed"
 )
 
 // IsOwnTurn says whether a turn's opening message is one of the agent's own

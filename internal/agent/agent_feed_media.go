@@ -57,6 +57,13 @@ func normalizeFeedMedia(item *models.AgentFeedItem) error {
 		entry.PhotoID, entry.PageURL = strings.TrimSpace(entry.PhotoID), strings.TrimSpace(entry.PageURL)
 		entry.MediaCaption = feedLine(item, fmt.Sprintf("media[%d].mediaCaption", index), entry.MediaCaption, feedCaptionCharacters)
 		switch {
+		case entry.FeedMediaKind == models.FeedMediaFile:
+			// Only the server makes a file entry, from a file sent to the
+			// feed (SendFileToFeed); a post carries one over from the card
+			// it changes.
+			if entry.FileAttachmentID == "" || entry.PhotoID != "" || entry.PageURL != "" || entry.ListRowIndex != nil {
+				return feedRefusal("media[%d]: a file is shown only as it was sent to the feed", index)
+			}
 		case entry.FeedMediaKind == models.FeedMediaCameraStill:
 			if entry.PageURL != "" || entry.ListRowIndex != nil {
 				return feedRefusal("media[%d]: a camera still is a picture of the whole card; it takes no page_url and no list_row_index", index)
