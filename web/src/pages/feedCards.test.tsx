@@ -294,8 +294,43 @@ it('draws a PDF file as a row with its name, type and size, linking to the file'
   expect(screen.getByText('PDF, 1.2 MB')).toBeTruthy()
   const row = screen.getByRole('link', { name: 'Open Quarterly plan.pdf' })
   expect(row.getAttribute('href')).toBe('/api/v1/agent/attachments/attachment-pdf')
-  expect(row.getAttribute('target')).toBe('_blank')
   expect(container.querySelector('.feed-media img')).toBeNull()
+  // A PDF opens in the preview over the page, not in a tab of its own.
+  fireEvent.click(row)
+  expect(screen.getByRole('dialog', { name: 'Quarterly plan.pdf' }).querySelector('iframe')).toBeTruthy()
+})
+
+it('draws a video file and a sound file as players on the card, not as rows', async () => {
+  execute.mockResolvedValue(
+    listing([
+      card({
+        feedMedia: [
+          {
+            ...fileMedia,
+            mediaKey: 'file-video',
+            fileName: 'Walkthrough.mp4',
+            fileContentType: 'video/mp4',
+            fileUrl: '/api/v1/agent/attachments/attachment-video',
+          },
+          {
+            ...fileMedia,
+            mediaKey: 'file-audio',
+            fileName: 'Memo.mp3',
+            fileContentType: 'audio/mpeg',
+            fileUrl: '/api/v1/agent/attachments/attachment-audio',
+          },
+        ],
+      }),
+    ]),
+  )
+  const { container } = draw()
+  await screen.findByText('Walkthrough.mp4')
+  const video = container.querySelector('video.feed-file-video')
+  expect(video?.getAttribute('src')).toBe('/api/v1/agent/attachments/attachment-video')
+  expect(video?.hasAttribute('controls')).toBe(true)
+  expect(video?.getAttribute('preload')).toBe('metadata')
+  expect(container.querySelector('audio.feed-file-audio')?.hasAttribute('controls')).toBe(true)
+  expect(container.querySelector('.feed-file-row')).toBeNull()
 })
 
 it('draws a picture file as a picture that opens the file', async () => {

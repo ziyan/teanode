@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { graphql } from '../../api'
 import { Loading, Tag, formatMoney } from '../../components/common'
+import { DocumentInPlace, FilePreviewLink } from '../../components/filePreview'
 import { ZoomablePicture } from '../../components/lightbox'
 import { ConfirmDialog } from '../../components/dialog'
 import { LinkIcon, MailIcon, PictureIcon, TrashIcon, UnlinkIcon } from '../../components/icons'
@@ -519,15 +520,14 @@ export function ReceiptSource({ receipt, name }: { receipt: FinanceReceipt; name
   if (receipt.receiptSourceKind === 'attachment' && receipt.agentAttachmentId) {
     return (
       <Tooltip label={t('finance.openReceiptFile')}>
-        <a
+        <FilePreviewLink
           className="icon-button is-compact"
-          href={`${AGENT_ATTACHMENTS_PATH}/${encodeURIComponent(receipt.agentAttachmentId)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`${name}: ${t('finance.openReceiptFile')}`}
+          address={`${AGENT_ATTACHMENTS_PATH}/${encodeURIComponent(receipt.agentAttachmentId)}`}
+          name={name}
+          ariaLabel={`${name}: ${t('finance.openReceiptFile')}`}
         >
           <PictureIcon />
-        </a>
+        </FilePreviewLink>
       </Tooltip>
     )
   }
@@ -540,16 +540,19 @@ export function ReceiptSource({ receipt, name }: { receipt: FinanceReceipt; name
 // ReceiptPhoto is the photo a receipt was read from, shown above its lines
 // so the two can be compared, and opened over the page to zoom and pan on a
 // tap. A receipt does not say whether its file is a photo or a PDF, so the
-// picture is tried and, when it does not load, nothing is shown here: the
-// file is still a click away in ReceiptSource.
+// picture is tried and, when it does not load, a PDF is shown in its place and
+// anything else is left to ReceiptSource.
 export function ReceiptPhoto({ receipt, name }: { receipt: FinanceReceipt; name: string }) {
   const { t } = useTranslation()
   const [isUnreadable, setIsUnreadable] = useState(false)
-  if (receipt.receiptSourceKind !== 'attachment' || !receipt.agentAttachmentId || isUnreadable) return null
+  if (receipt.receiptSourceKind !== 'attachment' || !receipt.agentAttachmentId) return null
+  const source = `${AGENT_ATTACHMENTS_PATH}/${encodeURIComponent(receipt.agentAttachmentId)}`
+  // A PDF does not load as a picture and is shown in place of one.
+  if (isUnreadable) return <DocumentInPlace address={source} name={name} className="finance-receipt-document" />
   return (
     <div className="finance-receipt-photo">
       <ZoomablePicture
-        source={`${AGENT_ATTACHMENTS_PATH}/${encodeURIComponent(receipt.agentAttachmentId)}`}
+        source={source}
         name={name}
         imageClassName="finance-receipt-photo-image"
         openTitle={t('finance.zoomReceiptPhoto')}

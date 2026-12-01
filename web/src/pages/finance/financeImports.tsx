@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { FilePreviewLink } from '../../components/filePreview'
 import { useNavigate } from 'react-router-dom'
 
 import { graphql, openAgentConversation } from '../../api'
@@ -257,15 +258,15 @@ export function FinanceImportsSection() {
         }
         return (
           <Tooltip label={t('finance.importOpenFile')}>
-            <a
+            <FilePreviewLink
               className="icon-button is-compact"
-              href={attachmentSource(financeImport)}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t('finance.importOpenFileOf', { name })}
+              address={attachmentSource(financeImport)}
+              name={name}
+              contentType={financeImport.attachmentContentType}
+              ariaLabel={t('finance.importOpenFileOf', { name })}
             >
               <ExternalIcon />
-            </a>
+            </FilePreviewLink>
           </Tooltip>
         )
       case 'openRun':

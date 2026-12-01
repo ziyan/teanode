@@ -28,6 +28,7 @@ import { hasAnywhere, useSession } from '../session'
 import { MenuButton } from '../components/menuButton'
 import { CloseIcon, PaperclipIcon } from '../components/icons'
 import { Tooltip } from '../components/tooltip'
+import { FilePreviewLink } from '../components/filePreview'
 
 // Teaching the built-in filter. The classifier is the part that does most of
 // the work and it learns nothing on its own, so marking a message has to be
@@ -294,8 +295,9 @@ export function MailDetailPage() {
 // One component, so that what a message looks like does not depend on which
 // page it is read from.
 // What is attached, in one line: a paperclip, the name, and the size. Each is
-// a real link with a download attribute, so saving one works the way saving
-// anything else in a browser works — right click, middle click, keyboard.
+// a real link: one that can be shown opens in place, and the rest carry a
+// download attribute, so saving one works the way saving anything else in a
+// browser works: right click, middle click, keyboard.
 function Attachments({ mailId, attachments }: { mailId: string; attachments?: MailContent['attachments'] }) {
   const { t } = useTranslation()
   if (!attachments?.length) {
@@ -305,11 +307,16 @@ function Attachments({ mailId, attachments }: { mailId: string; attachments?: Ma
     <ul className="attachment-strip" aria-label={t('mailDetail.attachments')}>
       {attachments.map((attachment, index) => (
         <li key={index}>
-          <a href={`/api/v1/mail/${mailId}/attachment/${attachment.index}`} download={attachment.filename}>
+          <FilePreviewLink
+            address={`/api/v1/mail/${mailId}/attachment/${attachment.index}`}
+            name={attachment.filename}
+            contentType={attachment.contentType}
+            isDownloadedOtherwise
+          >
             <PaperclipIcon size={14} />
             <span className="attachment-name">{attachment.filename}</span>
             <span className="muted">{formatBytes(attachment.size)}</span>
-          </a>
+          </FilePreviewLink>
         </li>
       ))}
     </ul>
@@ -683,14 +690,17 @@ export function MessageContent({
                   {content.attachments.map((attachment, index) => (
                     <tr key={index}>
                       <td>
-                        {/* A real link, so saving it works the way saving
+                        {/* A real link: a file that can be shown opens in
+                          place, and saving the rest works the way saving
                           anything else does. */}
-                        <a
-                          href={`/api/v1/mail/${mailId}/attachment/${attachment.index}`}
-                          download={attachment.filename}
+                        <FilePreviewLink
+                          address={`/api/v1/mail/${mailId}/attachment/${attachment.index}`}
+                          name={attachment.filename}
+                          contentType={attachment.contentType}
+                          isDownloadedOtherwise
                         >
                           {attachment.filename}
-                        </a>
+                        </FilePreviewLink>
                       </td>
                       <td className="shrink muted">{attachment.contentType}</td>
                       <td className="shrink muted">{formatBytes(attachment.size)}</td>

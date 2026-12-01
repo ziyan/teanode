@@ -13,6 +13,7 @@ import {
   type FeedMedia,
 } from './feedMediaLayout'
 import { DocumentIcon, GlobeIcon, PlayIcon } from './icons'
+import { fileKindOf, isFilePreviewable, useFilePreview } from './filePreview'
 import { ZoomablePicture } from './lightbox'
 
 // Pictures and videos of a feed card. The server sends paths that work for the
@@ -130,16 +131,42 @@ function MediaTile({ media, isSingle }: { media: FeedMedia; isSingle: boolean })
   )
 }
 
-// FeedFileRow is a file sent to the feed that is not a picture: a document
-// icon, its name on one line, and under it its type and size in words. It is a
-// link to the file, which the browser opens in place when it can (a page, a
-// PDF) and otherwise downloads, as a file of the main chat does.
+// FeedFileRow is a file sent to the feed that is not a picture. A video or a
+// sound is its own player on the card. Any other file is a document icon, its
+// name on one line, and under it its type and size in words: a link to the file
+// that opens in the preview where the dashboard can show it (a PDF, text) and
+// otherwise downloads, as a file of the main chat does.
 export function FeedFileRow({ media }: { media: FeedMedia }) {
   const { t } = useTranslation()
+  const { openPreview, previewElement } = useFilePreview()
   const fileName = media.fileName ?? ''
   const address = fileAddressOf(media.fileUrl)
+  const kind = fileKindOf(media.fileContentType ?? '', fileName)
   const typeLabel = fileTypeLabelOf(fileName, media.fileContentType) || t('feed.fileTypeUnknown')
   const sizeText = media.fileSize ? formatBytes(media.fileSize) : ''
+  if (address && kind === 'video') {
+    return (
+      <figure className="feed-file-player">
+        <video
+          className="feed-file-video"
+          src={address}
+          controls
+          preload="metadata"
+          playsInline
+          aria-label={fileName}
+        />
+        <figcaption className="muted feed-file-detail">{fileName}</figcaption>
+      </figure>
+    )
+  }
+  if (address && kind === 'audio') {
+    return (
+      <figure className="feed-file-player">
+        <audio className="feed-file-audio" src={address} controls preload="metadata" aria-label={fileName} />
+        <figcaption className="muted feed-file-detail">{fileName}</figcaption>
+      </figure>
+    )
+  }
   const content = (
     <>
       <span className="feed-file-icon" aria-hidden="true">
@@ -152,16 +179,21 @@ export function FeedFileRow({ media }: { media: FeedMedia }) {
     </>
   )
   if (!address) return <div className="feed-file-row">{content}</div>
+  const isShown = isFilePreviewable(kind)
   return (
-    <a
-      className="feed-file-row"
-      href={address}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={t('feed.openFile', { name: fileName })}
-    >
-      {content}
-    </a>
+    <>
+      <a
+        className="feed-file-row"
+        href={address}
+        target={isShown ? undefined : '_blank'}
+        rel={isShown ? undefined : 'noopener noreferrer'}
+        aria-label={t('feed.openFile', { name: fileName })}
+        onClick={(event) => openPreview(event, { address, name: fileName, kind })}
+      >
+        {content}
+      </a>
+      {previewElement}
+    </>
   )
 }
 
