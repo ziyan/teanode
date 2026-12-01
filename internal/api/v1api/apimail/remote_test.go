@@ -18,7 +18,7 @@ func TestOnlyImagesAreRelayed(t *testing.T) {
 		"application/octet-stream": false,
 		"":                         false,
 	} {
-		if got := displayable[contentType] && len(contentType) > 6 && contentType[:6] == "image/"; got != want {
+		if got := remoteImageTypes[contentType]; got != want {
 			t.Errorf("%q: relayed=%v, want %v", contentType, got, want)
 		}
 	}

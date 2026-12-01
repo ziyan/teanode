@@ -89,16 +89,18 @@ func TestAnIndexedFileIsServedToItsOwnerAndToNobodyElse(test *testing.T) {
 		test.Errorf("the type served is the type meant: %q", shown.Header().Get("X-Content-Type-Options"))
 	}
 
-	// Anything else is handed over as a file, so a browser never runs
-	// what somebody's archive happened to contain.
-	saved := fetch("file-owner", report.ID)
+	// A PDF opens in the browser's viewer rather than downloading, framed
+	// by nothing but the dashboard.
+	opened := fetch("file-owner", report.ID)
 	switch {
-	case saved.Code != http.StatusOK:
-		test.Fatalf("a file that is not a picture answered %d", saved.Code)
-	case saved.Header().Get("Content-Type") != "application/octet-stream":
-		test.Errorf("a file that is not a picture is served as %q", saved.Header().Get("Content-Type"))
-	case saved.Header().Get("Content-Disposition") != `attachment; filename="shift-report.pdf"`:
-		test.Errorf("a file that is not a picture is saved rather than shown: %q", saved.Header().Get("Content-Disposition"))
+	case opened.Code != http.StatusOK:
+		test.Fatalf("a PDF answered %d", opened.Code)
+	case opened.Header().Get("Content-Type") != "application/pdf":
+		test.Errorf("a PDF is served as %q", opened.Header().Get("Content-Type"))
+	case opened.Header().Get("Content-Disposition") != `inline; filename="shift-report.pdf"`:
+		test.Errorf("a PDF is saved rather than shown: %q", opened.Header().Get("Content-Disposition"))
+	case opened.Header().Get("Content-Security-Policy") != "frame-ancestors 'self' chrome-extension:":
+		test.Errorf("a PDF is served under %q", opened.Header().Get("Content-Security-Policy"))
 	}
 
 	// Somebody else's archive is somebody else's, and a caller who is

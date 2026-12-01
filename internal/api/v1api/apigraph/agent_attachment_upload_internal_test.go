@@ -80,8 +80,8 @@ func TestAFileUploadedForTheMainChatIsPostedOnce(test *testing.T) {
 }
 
 // A page or a PDF sent to the main chat opens in place: the page in the
-// sandbox an artifact is shown in. One handed over in a conversation still
-// downloads.
+// sandbox an artifact is shown in. A PDF handed over in a conversation opens
+// in place too.
 func TestAPageSentToTheMainChatOpensInItsSandbox(test *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/agent/attachments/attachment-3", nil)
 	recorder := httptest.NewRecorder()
@@ -102,8 +102,8 @@ func TestAPageSentToTheMainChatOpensInItsSandbox(test *testing.T) {
 	recorder = httptest.NewRecorder()
 	handed := &models.AgentAttachment{ID: "attachment-5", Name: "report.pdf", ContentType: "application/pdf", MessageID: models.AttachmentMessageShared}
 	writeAgentAttachment(recorder, request, handed, []byte("%PDF-1.4"))
-	if recorder.Header().Get("Content-Type") != "application/octet-stream" {
-		test.Errorf("a PDF handed over in a conversation: %v", recorder.Header())
+	if recorder.Header().Get("Content-Type") != "application/pdf" || !strings.HasPrefix(recorder.Header().Get("Content-Disposition"), "inline") {
+		test.Errorf("a PDF handed over in a conversation does not open in place: %v", recorder.Header())
 	}
 }
 

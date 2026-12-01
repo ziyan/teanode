@@ -2,6 +2,7 @@ package apigraph
 
 import (
 	"net/http"
+	"strings"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -37,14 +38,24 @@ func TestAnAttachmentIsServedByTheByteRangeAskedFor(test *testing.T) {
 	}
 }
 
-// A file that is not a picture, a sound, a video or an artifact is handed
-// over as a download, whatever type it was uploaded as.
+// A text file, a page handed over in a conversation included, is shown as
+// its words, in a sandbox; a file that is not a picture, a sound, a video, a
+// PDF, text or an artifact is handed over as a download, whatever type it
+// was uploaded as.
 func TestAnUnknownAttachmentIsADownload(test *testing.T) {
 	attachment := &models.AgentAttachment{ID: "attachment-2", Name: "page.html", ContentType: "text/html"}
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/agent/attachments/attachment-2", nil)
 	recorder := httptest.NewRecorder()
 	writeAgentAttachment(recorder, request, attachment, []byte("<p>hello</p>"))
-	if recorder.Header().Get("Content-Type") != "application/octet-stream" || recorder.Header().Get("Content-Disposition") != `attachment; filename="page.html"` || recorder.Body.String() != "<p>hello</p>" {
-		test.Fatalf("download: %v %q", recorder.Header(), recorder.Body.String())
+	if recorder.Header().Get("Content-Type") != "text/plain; charset=utf-8" || recorder.Header().Get("Content-Disposition") != `inline; filename="page.html"` ||
+		!strings.Contains(recorder.Header().Get("Content-Security-Policy"), "sandbox") || recorder.Body.String() != "<p>hello</p>" {
+		test.Fatalf("a page as its words: %v %q", recorder.Header(), recorder.Body.String())
+	}
+
+	sheet := &models.AgentAttachment{ID: "attachment-6", Name: "budget.xlsx", ContentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+	recorder = httptest.NewRecorder()
+	writeAgentAttachment(recorder, request, sheet, []byte("PK"))
+	if recorder.Header().Get("Content-Type") != "application/octet-stream" || recorder.Header().Get("Content-Disposition") != `attachment; filename="budget.xlsx"` {
+		test.Fatalf("download: %v", recorder.Header())
 	}
 }

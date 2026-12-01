@@ -39,25 +39,37 @@ const sendFileUploadTimeout = 10 * time.Minute
 // line to go with it: the file is named, then its bytes go to the address the
 // server answered. It is posted when they arrive.
 func SendAgentFileToMainChat(ctx context.Context, connection *Client, name, contentType, caption string, content []byte) (*AgentFileUpload, error) {
-	return sendAgentFile(ctx, connection, DocumentSendAgentFileToMainChat, "SendAgentFileToMainChat", name, contentType, caption, content)
+	return sendAgentFile(ctx, connection, false, name, contentType, caption, content)
 }
 
 // SendAgentFileToFeed sends the person a file as a card of their feed, as
 // SendAgentFileToMainChat sends it to the main chat.
 func SendAgentFileToFeed(ctx context.Context, connection *Client, name, contentType, caption string, content []byte) (*AgentFileUpload, error) {
-	return sendAgentFile(ctx, connection, DocumentSendAgentFileToFeed, "SendAgentFileToFeed", name, contentType, caption, content)
+	return sendAgentFile(ctx, connection, true, name, contentType, caption, content)
 }
 
-func sendAgentFile(ctx context.Context, connection *Client, document, operationName, name, contentType, caption string, content []byte) (*AgentFileUpload, error) {
+func sendAgentFile(ctx context.Context, connection *Client, isForFeed bool, name, contentType, caption string, content []byte) (*AgentFileUpload, error) {
 	if connection.readOnly {
 		return nil, &ReadOnlyError{URL: connection.url}
 	}
-	var result map[string]*AgentFileUpload
+	var result struct {
+		SendAgentFileToMainChat *AgentFileUpload `json:"SendAgentFileToMainChat"`
+		SendAgentFileToFeed     *AgentFileUpload `json:"SendAgentFileToFeed"`
+	}
 	variables := map[string]any{"name": name, "contentType": contentType, "caption": caption}
-	if err := connection.Execute(ctx, document, variables, &result); err != nil {
+	var err error
+	if isForFeed {
+		err = connection.Execute(ctx, DocumentSendAgentFileToFeed, variables, &result)
+	} else {
+		err = connection.Execute(ctx, DocumentSendAgentFileToMainChat, variables, &result)
+	}
+	if err != nil {
 		return nil, err
 	}
-	upload := result[operationName]
+	upload := result.SendAgentFileToMainChat
+	if isForFeed {
+		upload = result.SendAgentFileToFeed
+	}
 	if upload == nil {
 		return nil, errors.New("the server answered no upload address")
 	}
