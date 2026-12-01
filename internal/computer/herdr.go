@@ -309,8 +309,8 @@ type Herdr struct {
 	// sessions' histories may not hold yet, by pane (herdr_turn_files.go).
 	sentPrompts map[string][]*herdrSentPrompt
 	events      []*HerdrEvent
-	notify        func(*HerdrEvent)
-	listener      int64
+	notify      func(*HerdrEvent)
+	listener    int64
 
 	cancel context.CancelFunc
 	done   chan struct{}

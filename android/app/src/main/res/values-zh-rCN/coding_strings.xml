@@ -43,6 +43,7 @@
     <string name="coding_closed">已关闭 %1$s</string>
     <string name="coding_tool_input">输入</string>
     <string name="coding_tool_result">结果</string>
+    <string name="coding_queued">排队中</string>
     <string name="coding_details">详情</string>
     <string name="coding_hide_details">隐藏详情</string>
     <string name="coding_answer_with_these">用这些回答</string>

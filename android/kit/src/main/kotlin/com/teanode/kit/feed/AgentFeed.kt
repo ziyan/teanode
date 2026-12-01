@@ -143,19 +143,7 @@ data class AgentFeedMediaView(
     val fileLabel: String get() = fileName.orEmpty()
 
     /** The file's type in a word or two for a row, such as `PDF`; empty when the type is not known. */
-    val fileTypeText: String
-        get() {
-            val contentType = fileContentType.orEmpty().substringBefore(';').trim().lowercase()
-            return when (contentType) {
-                "", "application/octet-stream" -> ""
-                "application/pdf" -> "PDF"
-                "text/plain" -> "TXT"
-                "text/csv" -> "CSV"
-                "application/zip" -> "ZIP"
-                "application/json" -> "JSON"
-                else -> contentType.substringAfter('/').substringAfterLast('.').substringAfterLast('+').uppercase()
-            }
-        }
+    val fileTypeText: String get() = fileTypeTextOf(fileContentType.orEmpty())
 
     val cameraLabel: String get() = cameraName.orEmpty()
 
@@ -759,5 +747,19 @@ object AgentFeedEvents {
         val element = (data as? JsonObject)?.get(AgentFeedDocuments.FEED_CHANGED_FIELD) ?: return null
         if (element is JsonNull) return null
         return TeaNodeJson.decodeFromJsonElement(AgentFeedChanged.serializer(), element)
+    }
+}
+
+/** A file's type in a word or two for a row, such as `PDF`; empty when the type is not known. */
+fun fileTypeTextOf(fileContentType: String): String {
+    val contentType = fileContentType.substringBefore(';').trim().lowercase()
+    return when (contentType) {
+        "", "application/octet-stream" -> ""
+        "application/pdf" -> "PDF"
+        "text/plain" -> "TXT"
+        "text/csv" -> "CSV"
+        "application/zip" -> "ZIP"
+        "application/json" -> "JSON"
+        else -> contentType.substringAfter('/').substringAfterLast('.').substringAfterLast('+').uppercase()
     }
 }

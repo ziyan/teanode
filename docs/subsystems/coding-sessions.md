@@ -73,6 +73,33 @@ they had. The answer is pressed only after the screen is read again.
 The decision is
 `docs/decisions/20261008-the-agent-works-in-the-persons-herdr-sessions.md`.
 
+A turn shows the pictures it holds and the files it named
+(`internal/computer/herdr_turn_files.go`). A picture is one a tool answered
+with or the person pasted, kept in the history file itself (Claude Code's
+`image` blocks, Codex's `input_image`). A file is one on the computer that a
+tool was given by path, or a PDF, picture, video or sound named in a command,
+a tool's answer or the agent's words; it is listed only while it is there,
+under 64 MB, and outside the folders that hold keys (`.ssh`, `.gnupg`, `.aws`,
+`.secrets`, `.password-store`). A read carries each one's name, type, size and
+an opaque reference, never its bytes. The reference names the history line
+(where it begins, and a hash of it), so reading it back reads that one line
+again and serves only what the session itself named. The bytes leave the
+computer only when one is looked at: `herdr_file`, behind the route
+`/api/v1/agent/herdr/file` (whole, or with `thumbnail=1` a JPEG of at most 480
+pixels a side), `ReadAgentHerdrFile`, `teanode computer herdr file` and the
+tool's `file` action. The server keeps a file it served for a few minutes in
+memory, so a video's ranges are not each read from the computer again, and
+nowhere else. The Coding page, the iPhone and Android show the previews as
+they scroll into view, open a picture in the lightbox (Quick Look on the
+iPhone) and a file in place.
+
+A prompt typed through TeaNode shows at once as a queued turn of the person's:
+a session at work writes a prompt to its history only when it takes it, at its
+next step. The program remembers what it typed, by pane, and a read of the
+newest turns adds each one the history does not hold yet. It goes when a turn
+of the person's holds its words, when the session has sat idle two minutes
+after it, or after half an hour.
+
 A Claude Code session also hands parts of a request to agents of its own, and
 an agent can start agents under it. The `subagents` action (the herdr tool's,
 `ReadAgentHerdrSubagents`, `teanode computer herdr subagents`) shows them as a
