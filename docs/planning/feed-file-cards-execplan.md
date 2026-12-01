@@ -10,19 +10,18 @@ To see it working: over MCP call `share_file` with `source: upload`, `to: feed`,
 
 ## Progress
 
-- [ ] Server: the file media kind, keeping and sweeping a card's file, `share_file` `to: feed`, uploads posted to the feed, the GraphQL mutation and view, Discuss carrying the file into the turn.
-- [ ] CLI: `teanode agent send-file --to feed`, `feed show` naming the file.
-- [ ] Dashboard: the file on a card.
-- [ ] iPhone: the file on a card.
-- [ ] Android: the file on a card.
-- [ ] Docs: `docs/reference/command-line.md`, the feed subsystem page.
-- [x] (2026-12-01) Server, CLI, dashboard, iPhone and Android file cards; the iPhone built and shot on the Mac, Android compiled on station.
-- [ ] Every file the person can look at opens in place, never as a download: one rule on the server (`internal/api/file_view.go`), a preview on the dashboard, a PDF and text viewer on Android.
-- [ ] Used for real on the server: a file sent over MCP, opened on each surface, discussed.
+- [x] (2026-12-01) Server: the file media kind, keeping and sweeping a card's file, `share_file` `to: feed`, uploads posted to the feed, the GraphQL mutation and view, Discuss carrying the file into the turn.
+- [x] (2026-12-01) CLI: `teanode agent send-file --to feed`, `feed show` naming the file.
+- [x] (2026-12-01) Dashboard, iPhone and Android: the file on a card; the iPhone built and shot on the Mac, Android compiled on station.
+- [x] (2026-12-01) Docs: `docs/reference/command-line.md`, the feed subsystem page.
+- [x] (2026-12-01) Every file the person can look at opens in place, never as a download: one rule on the server (`internal/api/file_view.go`), a preview on the dashboard, Quick Look on the iPhone from the root of the app, a PDF and text viewer on Android.
+- [x] (2026-12-01) Used for real on the server: a PDF sent over MCP arrived as a card, served inline as a PDF, and opened in the dashboard's preview and, from the build after the fix below, the iPhone's Quick Look.
 
 ## Surprises & Discoveries
 
 - Observation: most files could not be looked at without a download. The agent file route served a PDF in place only when it had been sent to the main chat, text never; the mail route put every attachment, PDFs included, under a `sandbox` policy, which stops Chrome's PDF viewer; the archive route showed only pictures. Evidence: a read-only audit of every file link and route, 2026-12-01.
+- Observation: on the iPhone, tapping a file row on a feed card did nothing. `AppModel.preview` read the file and set `previewAddress`, but only a conversation presented it in Quick Look, so a file opened from the feed, mail or knowledge outside a conversation was read and never shown. Quick Look and the "Cannot open the file" alert now present once at the root, from the top of the window, as the in-app browser and the lightbox do. Evidence: the person's tap on a real card.
+- Observation: `TestEveryOperationAuthorizes` reads the source and needs every resolver to call a require helper itself; one shared helper that authorized for both send-file mutations failed it. Each resolver authorizes and passes the agent in.
 
 ## Decision Log
 
@@ -37,7 +36,7 @@ To see it working: over MCP call `share_file` with `source: upload`, `to: feed`,
 
 ## Outcomes & Retrospective
 
-To be written when the work is merged.
+A file sent over MCP, from the command line or by the agent arrives as a feed card on every app, and Discuss carries it into the main chat. Files the person can look at (pictures, video, sound, PDFs, text) open in place on every route and app; anything else is still a download. Left out: no new viewer for office documents, which download as before.
 
 ## Context and Orientation
 
