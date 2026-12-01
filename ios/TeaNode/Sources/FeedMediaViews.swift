@@ -433,7 +433,13 @@ struct FeedFileRow: View {
         Button {
             Task { await app.preview(media.fileUrl, name: media.fileName) }
         } label: {
-            HStack(spacing: 12) {
+            // At the accessibility sizes the symbol goes above the words, so
+            // the name has the row's whole width rather than a column a few
+            // letters wide beside it.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 Image(systemName: media.fileSymbolName)
                     .font(.title2)
                     .symbolRenderingMode(.hierarchical)
@@ -443,7 +449,7 @@ struct FeedFileRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     // One line cut in the middle, so the extension stays in
                     // sight; at the accessibility sizes the name wraps
-                    // instead, since one line holds only a few letters.
+                    // instead, since one line holds only a few words.
                     Text(verbatim: media.fileName)
                         .font(.body)
                         .foregroundStyle(.primary)
@@ -456,11 +462,13 @@ struct FeedFileRow: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
