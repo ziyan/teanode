@@ -389,7 +389,7 @@ fun FinanceImportDetailScreen(agentJobId: String) {
                             if (attachmentId.isNotEmpty() && !isPicture) {
                                 TextButton(onClick = {
                                     scope.launch {
-                                        try { openServerFile(context, connection, attachmentId) } catch (failure: CancellationException) { throw failure } catch (failure: Throwable) { snackbar.showError(failure) }
+                                        try { openServerFile(context, connection, attachmentId, financeImport.fileName.orEmpty(), financeImport.attachmentContentType.orEmpty()) } catch (failure: CancellationException) { throw failure } catch (failure: Throwable) { snackbar.showError(failure) }
                                     }
                                 }) { Text(stringResource(R.string.finance_import_open_file)) }
                             }

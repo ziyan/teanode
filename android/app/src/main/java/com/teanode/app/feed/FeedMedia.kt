@@ -64,6 +64,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.teanode.app.R
+import com.teanode.app.chats.AttachmentMediaPlayer
 import com.teanode.app.chats.PictureLightbox
 import com.teanode.app.chats.byteCountText
 import com.teanode.app.chats.openServerFile
@@ -200,13 +201,22 @@ fun FeedFileRows(files: List<AgentFeedMediaView>, modifier: Modifier = Modifier)
         for ((index, file) in files.withIndex()) {
             if (index > 0) HorizontalDivider()
             val attachmentId = file.fileAttachmentId.orEmpty()
+            val contentType = file.fileContentType.orEmpty()
+            if (connection != null && (contentType.startsWith("video/") || contentType.startsWith("audio/"))) {
+                // A video or a sound plays on the card, with the player the conversation's files use.
+                Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(file.fileLabel, style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                    AttachmentMediaPlayer(attachmentId, isVideo = contentType.startsWith("video/"))
+                }
+                continue
+            }
             val typeText = file.fileTypeText.ifEmpty { stringResource(R.string.feed_file_type_unknown) }
             val detailText = if (file.fileSize != null) stringResource(R.string.feed_file_type_and_size, typeText, byteCountText(file.fileSize ?: 0)) else typeText
             val opensFile = stringResource(R.string.feed_file_opens)
             Row(
                 Modifier.fillMaxWidth()
                     .clickable(role = Role.Button, onClickLabel = opensFile) {
-                        if (connection != null) scope.launch { runCatching { openServerFile(context, connection, attachmentId) }.onFailure { failure -> snackbar.showError(failure) } }
+                        if (connection != null) scope.launch { runCatching { openServerFile(context, connection, attachmentId, file.fileLabel, file.fileContentType.orEmpty()) }.onFailure { failure -> snackbar.showError(failure) } }
                     }
                     .padding(vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

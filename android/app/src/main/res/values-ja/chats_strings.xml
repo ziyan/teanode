@@ -289,4 +289,8 @@
     <string name="chats_save_to_library">自分のライブラリに保存</string>
     <string name="chats_saved_to_library">ライブラリに保存しました</string>
     <string name="chats_cannot_show_photo">この写真を表示できません</string>
+    <string name="chats_open_in_another_app">他のアプリで開く</string>
+    <string name="chats_cannot_show_file">このファイルを表示できません</string>
+    <string name="chats_file_rest_not_shown">残りは表示されません。</string>
+    <string name="chats_file_page">%1$d ページ</string>
 </resources>

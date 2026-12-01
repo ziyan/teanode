@@ -289,4 +289,8 @@
     <string name="chats_save_to_library">Save to my library</string>
     <string name="chats_saved_to_library">Saved to your library</string>
     <string name="chats_cannot_show_photo">Cannot show this photo</string>
+    <string name="chats_open_in_another_app">Open in another app</string>
+    <string name="chats_cannot_show_file">Cannot show this file</string>
+    <string name="chats_file_rest_not_shown">The rest of the file is not shown.</string>
+    <string name="chats_file_page">Page %1$d</string>
 </resources>

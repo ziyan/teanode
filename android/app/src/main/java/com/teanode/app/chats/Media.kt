@@ -139,7 +139,17 @@ suspend fun shareServerFile(context: Context, connection: Connection, path: Stri
 }
 
 /** Opens a file the server keeps in whatever shows it: the address the server signs for a few hours opens without a sign-in. */
-suspend fun openServerFile(context: Context, connection: Connection, attachmentId: String) {
+suspend fun openServerFile(context: Context, connection: Connection, attachmentId: String, name: String = "", contentType: String = "") {
+    val path = "/api/v1/agent/attachments/$attachmentId"
+    if (ServerFileViewer.showIfViewable(path, name, contentType)) return
+    // A file with neither a type nor a name is read to see whether it is a PDF, which the viewer shows.
+    if (contentType.isEmpty() && name.isEmpty()) {
+        val bytes = connection.download(path)
+        if (FileViewing.isPdfBytes(bytes)) {
+            ServerFileViewer.show(ServerFileRequest(path, "file.pdf", "application/pdf", FileViewKind.Pdf, preloadedBytes = bytes))
+            return
+        }
+    }
     openWebPage(context, connection.shareAddress(attachmentId))
 }
 
@@ -283,7 +293,7 @@ fun AttachmentView(attachment: AgentAttachment, modifier: Modifier = Modifier) {
         val navigator = LocalAppNavigator.current
         val canSave = canBeSavedAsRecording(attachment.contentType)
         var isMenuOpen by remember { mutableStateOf(false) }
-        val open = { if (connection != null) scope.launch { runCatching { openServerFile(context, connection, attachment.id) }.onFailure { failure -> snackbar.showError(failure) } } }
+        val open = { if (connection != null) scope.launch { runCatching { openServerFile(context, connection, attachment.id, attachment.name, attachment.contentType) }.onFailure { failure -> snackbar.showError(failure) } } }
         Box {
             Chip(Icons.Outlined.AttachFile, "${attachment.name} · ${byteCountText(attachment.size)}", modifier.clickable(role = Role.Button) { if (canSave) isMenuOpen = true else open() })
             DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
@@ -335,7 +345,7 @@ fun FileCard(file: AgentFile, modifier: Modifier = Modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.weight(1f).clickable(role = Role.Button, enabled = isCardOpenedByTap) { scope.launch { runCatching { openServerFile(context, connection, file.attachmentId) }.onFailure { failure -> snackbar.showError(failure) } } },
+                    Modifier.weight(1f).clickable(role = Role.Button, enabled = isCardOpenedByTap) { scope.launch { runCatching { openServerFile(context, connection, file.attachmentId, file.name, file.contentType) }.onFailure { failure -> snackbar.showError(failure) } } },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(Icons.Outlined.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -353,7 +363,7 @@ fun FileCard(file: AgentFile, modifier: Modifier = Modifier) {
                                 isMenuOpen = false
                                 // A photo the agent showed opens in the app's photo viewer, where it can be favorited, saved or shared.
                                 if (photoId != null) isPhotoOpen = true
-                                else scope.launch { runCatching { openServerFile(context, connection, file.attachmentId) }.onFailure { failure -> snackbar.showError(failure) } }
+                                else scope.launch { runCatching { openServerFile(context, connection, file.attachmentId, file.name, file.contentType) }.onFailure { failure -> snackbar.showError(failure) } }
                             },
                         )
                         if (canBeKept) {
