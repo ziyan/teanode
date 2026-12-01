@@ -335,6 +335,62 @@ func TestDashesAreRewrittenInEveryText(t *testing.T) {
 	}
 }
 
+// A Markdown link written into a row's or an entry's text, which every app
+// draws plain, leaves its words, and a row or entry with no link of its own
+// opens what the first one pointed at.
+func TestALinkInALayoutsTextBecomesWhatTheRowOpens(t *testing.T) {
+	world := newSpeakFirstWorld(t)
+	list := world.post(t, &models.AgentFeedItem{
+		Title: "Mail worth reading", Body: "Two messages.",
+		FeedCardLayout: models.FeedLayoutList, LayoutContent: `{"listRows":[` +
+			`{"rowTitle":"A sign-in notice","rowDetail":"[Read it](mail:01exampleitem). Check the account."},` +
+			`{"rowTitle":"A story","rowDetail":"[The story](https://news.example.com/story) in short"},` +
+			`{"rowTitle":"A page","rowMeta":"[Notes](memory:projects/example#3)"},` +
+			`{"rowTitle":"Its own link","rowDetail":"[Read it](mail:01otheritem)","rowUrl":"https://example.com/kept"}]}`,
+	})
+	var layout struct {
+		ListRows []struct {
+			RowTitle, RowDetail, RowMeta string
+			RowURL                       string                 `json:"rowUrl"`
+			RowRecordReference           *models.AgentReference `json:"rowRecordReference"`
+		} `json:"listRows"`
+	}
+	if err := json.Unmarshal([]byte(readFeedItem(t, world, list.ID).LayoutContent), &layout); err != nil {
+		t.Fatal(err)
+	}
+	rows := layout.ListRows
+	if rows[0].RowDetail != "Read it. Check the account." || rows[0].RowRecordReference == nil || rows[0].RowRecordReference.ItemID != "01exampleitem" {
+		t.Errorf("the mail row is %+v %+v", rows[0], rows[0].RowRecordReference)
+	}
+	if rows[1].RowDetail != "The story in short" || rows[1].RowURL != "https://news.example.com/story" || rows[1].RowRecordReference != nil {
+		t.Errorf("the story row is %+v", rows[1])
+	}
+	if rows[2].RowMeta != "Notes" || rows[2].RowRecordReference == nil || rows[2].RowRecordReference.Path != "projects/example" {
+		t.Errorf("the page row is %+v %+v", rows[2], rows[2].RowRecordReference)
+	}
+	if rows[3].RowDetail != "Read it" || rows[3].RowURL != "https://example.com/kept" || rows[3].RowRecordReference != nil {
+		t.Errorf("a row with its own link took another: %+v", rows[3])
+	}
+
+	agenda := world.post(t, &models.AgentFeedItem{
+		Title: "The day", Body: "One meeting.",
+		FeedCardLayout: models.FeedLayoutAgenda, LayoutContent: `{"agendaEntries":[` +
+			`{"startsAt":"2026-11-19T09:00","agendaTitle":"Planning","agendaDetail":"[The invitation](mail:01inviteitem)"}]}`,
+	})
+	var day struct {
+		AgendaEntries []struct {
+			AgendaDetail          string
+			AgendaRecordReference *models.AgentReference `json:"agendaRecordReference"`
+		} `json:"agendaEntries"`
+	}
+	if err := json.Unmarshal([]byte(readFeedItem(t, world, agenda.ID).LayoutContent), &day); err != nil {
+		t.Fatal(err)
+	}
+	if entry := day.AgendaEntries[0]; entry.AgendaDetail != "The invitation" || entry.AgendaRecordReference == nil || entry.AgendaRecordReference.ItemID != "01inviteitem" {
+		t.Errorf("the entry is %+v %+v", entry, entry.AgendaRecordReference)
+	}
+}
+
 // A card's title is kept whole however long; a label or caption a little too
 // long is cut with an ellipsis and listed in the post's notes instead of
 // refusing the card; a card that is changed does not list again what an

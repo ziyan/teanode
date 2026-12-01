@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -98,6 +99,53 @@ func isWebAddress(text string) bool {
 	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
 }
 
+// feedTextLinkPattern is a Markdown link in a layout's text.
+var feedTextLinkPattern = regexp.MustCompile(`\[([^\]\n]+)\]\(([^)\s]+)\)`)
+
+// unlinkFeedText leaves each Markdown link in a layout's text as its words,
+// because every app draws that text plain, and returns where the first link
+// pointed: a mail or a page of memory as a record, or a web address. A row
+// or entry that has no link of its own takes it, so the words "Read the mail"
+// open the mail instead of showing its id.
+func unlinkFeedText(text string) (string, *models.AgentReference, string) {
+	var reference *models.AgentReference
+	var address string
+	unlinked := feedTextLinkPattern.ReplaceAllStringFunc(text, func(link string) string {
+		parts := feedTextLinkPattern.FindStringSubmatch(link)
+		if reference == nil && address == "" {
+			reference, address = feedLinkTarget(parts[2])
+		}
+		return parts[1]
+	})
+	return unlinked, reference, address
+}
+
+// feedLinkTarget is what a link's target opens: a record for the
+// dashboard's own mail: and memory: schemes, an http or https address, or
+// nothing.
+func feedLinkTarget(target string) (*models.AgentReference, string) {
+	if isWebAddress(target) {
+		return nil, target
+	}
+	scheme, rest, _ := strings.Cut(target, ":")
+	if models.DashboardPath(scheme, rest) == "" {
+		return nil, ""
+	}
+	switch scheme {
+	case "mail":
+		return &models.AgentReference{ItemID: rest}, ""
+	case "memory":
+		// A page shared by somebody else names its owner, which a record
+		// cannot carry; its words stay without a link.
+		if strings.Contains(rest, "@") {
+			return nil, ""
+		}
+		path, _, _ := strings.Cut(rest, "#")
+		return &models.AgentReference{Path: path}, ""
+	}
+	return nil, ""
+}
+
 // normalizeFeedLayout checks the layout and its content and writes the content
 // back in its one canonical form. Text has none.
 func normalizeFeedLayout(item *models.AgentFeedItem) error {
@@ -131,6 +179,14 @@ func normalizeFeedLayout(item *models.AgentFeedItem) error {
 		for index := range list.ListRows {
 			row := &list.ListRows[index]
 			rowPath := fmt.Sprintf("layoutContent.listRows[%d]", index)
+			for _, text := range []*string{&row.RowTitle, &row.RowDetail, &row.RowMeta} {
+				var reference *models.AgentReference
+				var address string
+				*text, reference, address = unlinkFeedText(*text)
+				if row.RowURL == "" && row.RowRecordReference == nil {
+					row.RowURL, row.RowRecordReference = address, reference
+				}
+			}
 			row.RowTitle = feedLine(item, rowPath+".rowTitle", row.RowTitle, feedLayoutTextMost)
 			row.RowDetail, row.RowMeta = feedText(item, rowPath+".rowDetail", row.RowDetail, feedLayoutTextMost*2), feedLine(item, rowPath+".rowMeta", row.RowMeta, feedLayoutTextMost)
 			if row.RowTitle == "" {
@@ -183,6 +239,13 @@ func normalizeFeedLayout(item *models.AgentFeedItem) error {
 		for index := range agenda.AgendaEntries {
 			entry := &agenda.AgendaEntries[index]
 			entryPath := fmt.Sprintf("layoutContent.agendaEntries[%d]", index)
+			for _, text := range []*string{&entry.AgendaTitle, &entry.AgendaDetail} {
+				var reference *models.AgentReference
+				*text, reference, _ = unlinkFeedText(*text)
+				if entry.AgendaRecordReference == nil {
+					entry.AgendaRecordReference = reference
+				}
+			}
 			entry.AgendaTitle, entry.AgendaDetail = feedLine(item, entryPath+".agendaTitle", entry.AgendaTitle, feedLayoutTextMost), feedText(item, entryPath+".agendaDetail", entry.AgendaDetail, feedLayoutTextMost*2)
 			switch {
 			case entry.AgendaTitle == "":
