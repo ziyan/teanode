@@ -56,6 +56,11 @@ func (self *graph) ReportAgentPresence(ctx context.Context, arguments ReportAgen
 	if err != nil {
 		return false, err
 	}
+	// An operator's page open is not the person here: the agent would wait
+	// to speak first, and the person's phone would not be told.
+	if principal.IsImpersonation() {
+		return false, nil
+	}
 	// The chat hub and the agent share what is reported; a server with no
 	// agent has only the hub, and a chat is notified to a phone only while
 	// nobody is looking at it.

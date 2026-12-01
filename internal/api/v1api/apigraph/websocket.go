@@ -333,6 +333,15 @@ func (self *webSocketConnection) subscribe(ctx context.Context, data *graphReque
 	}); err != nil {
 		return nil, err
 	}
+	// A stream an operator opened while signed in as the person says so, as
+	// a query does, for any resolver that refuses one.
+	if principal != nil && principal.User != nil {
+		impersonator, err := self.graph.impersonatorOf(self.request, principal.User)
+		if err != nil {
+			return nil, err
+		}
+		principal.Impersonator = impersonator
+	}
 	// Subscription resolvers perform their own short lookups. Start them only
 	// after principal resolution commits, and never retain that transaction
 	// in the context of a long-lived stream.

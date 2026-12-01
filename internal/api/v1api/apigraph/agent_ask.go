@@ -431,6 +431,9 @@ func (self *agentOperations) Execute(ctx context.Context, document string, varia
 		if principal == nil {
 			return api.ErrNotLoggedIn
 		}
+		// A turn an operator started while signed in as the person is still
+		// theirs: every refusal of a lasting credential reads this.
+		principal.Impersonator = self.impersonator
 		if self.permissionLimit != nil {
 			principal.Permissions = principal.Permissions.Within(self.permissionLimit)
 		}
@@ -1452,6 +1455,10 @@ func (self *graph) commandAgentRun(ctx context.Context, found *models.Agent, wor
 	return true, nil
 }
 
+// impersonationLocationMessage is what a turn is told when the drawer that
+// answered where the person is belongs to an operator signed in as them.
+const impersonationLocationMessage = "an operator is signed in as this person, so the browser's location is not theirs and was not read"
+
 func (self *graph) AnswerAgentLocation(ctx context.Context, arguments AnswerAgentLocationArguments) (bool, error) {
 	principal, found, err := self.requireAgentPerson(ctx)
 	if err != nil {
@@ -1464,6 +1471,13 @@ func (self *graph) AnswerAgentLocation(ctx context.Context, arguments AnswerAgen
 	// Where it is, or why it cannot say: an answer with neither would be
 	// read as a place at latitude and longitude zero.
 	answer := agent.LocationAnswer{MeasuredAt: time.Now(), ErrorMessage: strings.TrimSpace(arguments.ErrorMessage)}
+	// An operator signed in as the person is somewhere else: the position
+	// their browser gives is the operator's, and kept as the person's it
+	// would move them on every map they share. The turn is told why.
+	if principal.IsImpersonation() {
+		answer.ErrorMessage = impersonationLocationMessage
+		arguments.LatitudeDegrees, arguments.LongitudeDegrees, arguments.MeasuredAt = nil, nil, ""
+	}
 	switch {
 	case arguments.LatitudeDegrees != nil && arguments.LongitudeDegrees != nil:
 		answer.LatitudeDegrees, answer.LongitudeDegrees = *arguments.LatitudeDegrees, *arguments.LongitudeDegrees

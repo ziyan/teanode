@@ -3,6 +3,7 @@
 // What it says goes to the agent, so it is in English, as the tools'
 // words are.
 
+import { signedInAsSomebodyElse } from '../api'
 import { newRandomId } from '../randomId'
 
 export interface BrowserLocationAnswer {
@@ -51,6 +52,7 @@ export function readFreshBrowserLocation(
 // site to know where they are, so that reading it asks nothing. A browser
 // that cannot say is taken as not granted.
 export async function isLocationPermissionGranted(): Promise<boolean> {
+  if (signedInAsSomebodyElse()) return false
   try {
     const status = await navigator.permissions.query({ name: 'geolocation' })
     return status.state === 'granted'
@@ -64,6 +66,12 @@ function askBrowserLocation(
   isSecure: boolean,
   maximumAgeMilliseconds: number,
 ): Promise<BrowserLocationAnswer> {
+  // An operator signed in as the person is somewhere else: this browser's
+  // position is theirs, and saved or told to the agent it would move the
+  // person on every map they share.
+  if (signedInAsSomebodyElse()) {
+    return Promise.resolve({ errorMessage: IMPERSONATION_LOCATION_MESSAGE })
+  }
   if (!isSecure) {
     return Promise.resolve({
       errorMessage: 'the dashboard is not served over https, and a browser shares its location only with a secure page',
@@ -86,6 +94,9 @@ function askBrowserLocation(
     )
   })
 }
+
+export const IMPERSONATION_LOCATION_MESSAGE =
+  'an operator is signed in as this person, so this browser’s location is not theirs and was not read'
 
 // GeolocationPositionError's codes: 1 denied, 2 unavailable, 3 timeout.
 export function locationErrorMessage(code: number): string {

@@ -2,12 +2,14 @@ package apigraph
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/graphapi"
 )
 
 // An operator signed in as a person makes no credential that outlives the
@@ -58,4 +60,50 @@ func TestAnImpersonatorMakesNoLastingCredential(test *testing.T) {
 			test.Fatal("the person could not make their own app password", err)
 		}
 	})
+}
+
+// A turn an operator started while signed in as the person is held to the
+// same refusal: asking the person's agent for a token makes none, though
+// the person's own turn is not refused.
+func TestAnImpersonatorsAgentTurnMakesNoLastingCredential(test *testing.T) {
+	fixture := newSetupProfileFixture(test)
+	operatorId := dbtest.CreateUser(test, fixture.database, "an-operator")
+	var operator, owner *models.User
+	var permissions *models.EffectivePermissions
+	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
+		var err error
+		if operator, err = transaction.GetUser(operatorId); err != nil {
+			test.Fatal(err)
+		}
+		if owner, err = transaction.GetUser(fixture.owner.User.ID); err != nil {
+			test.Fatal(err)
+		}
+		if permissions, err = transaction.EffectivePermissions(owner.ID); err != nil {
+			test.Fatal(err)
+		}
+	})
+	graphApi := graphapi.New()
+	var query Query = fixture.world
+	var mutation Mutation = fixture.world
+	if err := graphApi.Register(&query, &mutation, nil); err != nil {
+		test.Fatalf("cannot register the schema: %s", err)
+	}
+	schema, err := graphApi.Build()
+	if err != nil {
+		test.Fatalf("cannot build the schema: %s", err)
+	}
+	fixture.world.schema = schema
+	const create = `mutation { CreateToken(name: "kept") { secret } }`
+
+	operatorsTurn := &agentOperations{graph: fixture.world, user: owner, permissions: permissions, impersonator: operator}
+	err = operatorsTurn.Execute(test.Context(), create, nil, nil)
+	if err == nil || !strings.Contains(err.Error(), "not while signed in as them") {
+		test.Fatal("a turn the operator started while signed in as the person was not refused a token", err)
+	}
+	// The person's own turn gets past the refusal (this fixture has no
+	// authenticator to issue the token with, so it stops there).
+	personsTurn := &agentOperations{graph: fixture.world, user: owner, permissions: permissions}
+	if err := personsTurn.Execute(test.Context(), create, nil, nil); err != nil && strings.Contains(err.Error(), "not while signed in as them") {
+		test.Fatal("the person's own turn was refused as an impersonation", err)
+	}
 }

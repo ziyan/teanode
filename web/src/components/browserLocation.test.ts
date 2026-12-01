@@ -1,5 +1,15 @@
-import { describe, expect, it } from 'vitest'
-import { isAskedOfThisDrawer, readBrowserLocation, readFreshBrowserLocation, RECENTLY_SENT_MS } from './browserLocation'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setImpersonating } from '../api'
+import {
+  IMPERSONATION_LOCATION_MESSAGE,
+  isAskedOfThisDrawer,
+  isLocationPermissionGranted,
+  readBrowserLocation,
+  readFreshBrowserLocation,
+  RECENTLY_SENT_MS,
+} from './browserLocation'
+
+afterEach(() => setImpersonating(false))
 
 function geolocationThat(answer: (success: PositionCallback, failure: PositionErrorCallback) => void): Geolocation {
   return {
@@ -24,6 +34,16 @@ describe('readBrowserLocation', () => {
       accuracyMeters: 35,
       measuredAt: '2026-01-02T03:04:05.000Z',
     })
+  })
+
+  it('never reads where the browser is while an operator is signed in as the person', async () => {
+    setImpersonating(true)
+    const geolocation = geolocationThat(() => {
+      throw new Error('asked')
+    })
+    expect(await readBrowserLocation(geolocation, true)).toEqual({ errorMessage: IMPERSONATION_LOCATION_MESSAGE })
+    expect(await readFreshBrowserLocation(geolocation, true)).toEqual({ errorMessage: IMPERSONATION_LOCATION_MESSAGE })
+    expect(await isLocationPermissionGranted()).toBe(false)
   })
 
   it('says why when the person did not allow it', async () => {
