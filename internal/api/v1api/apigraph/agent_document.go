@@ -74,7 +74,7 @@ func (self *graph) agentDocumentFileView(response http.ResponseWriter, request *
 	// person can look at it without downloading it; anything else is handed
 	// over as a file, under a type that says nothing about how to run it, so
 	// that a browser never runs what a person's archive happened to contain.
-	view := api.ViewOfFile(documentFileName(document), document.ContentType())
+	view := api.ViewOfContent(documentFileName(document), document.ContentType(), content)
 	response.Header().Set("Content-Type", view.ContentType)
 	response.Header().Set("Content-Disposition", fmt.Sprintf("%s; filename=%q", view.Disposition, documentFileName(document)))
 	response.Header().Set("Content-Security-Policy", view.ContentSecurityPolicy)

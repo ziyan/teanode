@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"path/filepath"
 	"strings"
 )
@@ -44,6 +45,23 @@ func ViewOfFile(name, contentType string) FileView {
 		return FileView{ContentType: "text/plain; charset=utf-8", Disposition: "inline", ContentSecurityPolicy: filePolicySandboxed}
 	}
 	return FileView{ContentType: "application/octet-stream", Disposition: "attachment", ContentSecurityPolicy: filePolicySandboxed}
+}
+
+// ViewOfContent is ViewOfFile for these bytes: a file called a PDF that does
+// not begin as one is a download. A PDF is the one kind served without the
+// sandbox, so it is held to being what the sender says it is.
+func ViewOfContent(name, contentType string, content []byte) FileView {
+	view := ViewOfFile(name, contentType)
+	if view.ContentType == "application/pdf" && !IsPDF(content) {
+		return FileView{ContentType: "application/octet-stream", Disposition: "attachment", ContentSecurityPolicy: filePolicySandboxed}
+	}
+	return view
+}
+
+// IsPDF says whether the bytes begin as a PDF does: `%PDF-` within the first
+// kilobyte, where readers look for it.
+func IsPDF(content []byte) bool {
+	return bytes.Contains(content[:min(len(content), 1024)], []byte("%PDF-"))
 }
 
 // IsTextFile says whether a file is text a person reads as it is, by its

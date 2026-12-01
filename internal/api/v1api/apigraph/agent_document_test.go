@@ -39,6 +39,11 @@ func TestAnIndexedFileIsServedToItsOwnerAndToNobodyElse(test *testing.T) {
 	if err := files.PutFile(context.Background(), key, []byte(picture)); err != nil {
 		test.Fatalf("PutFile: %s", err)
 	}
+	const document = "%PDF-1.7\nthe report is empty"
+	const documentKey = "a5f1c2d3e4b5a6978877665544332211"
+	if err := files.PutFile(context.Background(), documentKey, []byte(document)); err != nil {
+		test.Fatalf("PutFile: %s", err)
+	}
 
 	var screenshot, report, unkept *models.AgentDocument
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
@@ -47,7 +52,7 @@ func TestAnIndexedFileIsServedToItsOwnerAndToNobodyElse(test *testing.T) {
 		screenshot = anAttachment(test, tx, ownersAgent, source, "cell-stopped.png", key, map[string]any{
 			"contentType": "image/png", "channel": "#support", "thread": "the cell stopped again",
 		})
-		report = anAttachment(test, tx, ownersAgent, source, "shift-report.pdf", key, map[string]any{
+		report = anAttachment(test, tx, ownersAgent, source, "shift-report.pdf", documentKey, map[string]any{
 			"contentType": "application/pdf",
 		})
 		// Filed while the machine was busy: the row is there and the

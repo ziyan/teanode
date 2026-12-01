@@ -338,7 +338,7 @@ func writeAgentAttachment(response http.ResponseWriter, request *http.Request, a
 		disposition = "inline"
 		response.Header().Set("Content-Security-Policy", artifactPolicy(request.Host))
 	} else {
-		view := api.ViewOfFile(attachment.Name, contentType)
+		view := api.ViewOfContent(attachment.Name, contentType, content)
 		contentType, disposition = view.ContentType, view.Disposition
 		response.Header().Set("Content-Security-Policy", view.ContentSecurityPolicy)
 	}

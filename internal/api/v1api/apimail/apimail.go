@@ -98,8 +98,8 @@ func (self *mail) attachmentView(response http.ResponseWriter, request *http.Req
 	// The policy keeps whatever it turns out to be on its own: nothing loaded
 	// and nothing run, except that a PDF has only who may frame it, since a
 	// sandbox stops the browser's PDF viewer, which runs nothing of this
-	// origin's either.
-	view := api.ViewOfFile(part.Filename, part.ContentType)
+	// origin's either; one that does not begin as a PDF is a download.
+	view := api.ViewOfContent(part.Filename, part.ContentType, part.Content)
 	response.Header().Set("Content-Type", view.ContentType)
 	response.Header().Set("Content-Disposition",
 		fmt.Sprintf("%s; filename=%q", view.Disposition, attachmentFilename(part.Filename, index)))
