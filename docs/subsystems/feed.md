@@ -177,6 +177,30 @@ from the photo routes.
   and moment: a new moment needs a new picture, and a still of another moment
   with none is left off with a note.
 
+## Files sent to the feed
+
+A file can be sent to the person's feed instead of their main chat: by
+`share_file` with `to: feed` (from mail, the person's computer, the
+conversation, or an upload over MCP), by `teanode agent send-file --to feed`,
+or by the `SendAgentFileToFeed` mutation. `SendFileToFeed` in `feed_file.go`
+keeps the file, an `AgentAttachment` marked `feed` in no conversation, with the
+text a model reads of it read out as for a file the person attaches, and posts
+a `now` card (so the phone is told) titled with the caption or else the file's
+name, whose body names the file, its size and who sent it. An upload for the
+feed waits marked `upload_feed` and is posted when its bytes arrive.
+
+The card's media entry is of kind `file`, with `fileAttachmentId`, `fileName`,
+`fileContentType` and `fileSize`; the view answers `fileUrl`, the attachment
+route that hands the file to the person, and for a picture the same address as
+`imageUrl`. The apps draw a picture in place and any other file as a row with
+its name, type and size, and open it as the main chat opens a file.
+
+A message that points at a card with a file (Discuss) takes the file with it
+(`feedReferenceFiles`, from `keepPersonTurn`): the file becomes the message's,
+shown under it and given to the model like a file the person attached, and the
+card keeps showing it. A file no card shows any more (the card was deleted, or
+changed to show something else) is an orphan, swept with its bytes.
+
 ## Rules of a card
 
 The `feed` tool's description and the goal prompt's feed lines

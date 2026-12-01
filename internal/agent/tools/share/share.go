@@ -151,7 +151,13 @@ func runShare(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	if to == toFeed {
 		sending, _ := run.(tools.MainChatSending)
-		feedItemId, err := sending.SendToFeed(ctx, attachment.ID, strings.TrimSpace(arguments.Caption), sentByOf(ctx, run))
+		// From the main chat the card is simply the agent's: no other
+		// conversation sent it.
+		sentBy := sentByOf(ctx, run)
+		if conversation := run.Conversation(); conversation != nil && conversation.Kind == models.AgentConversationMain {
+			sentBy = ""
+		}
+		feedItemId, err := sending.SendToFeed(ctx, attachment.ID, strings.TrimSpace(arguments.Caption), sentBy)
 		if err != nil {
 			return nil, err
 		}
