@@ -358,8 +358,63 @@ struct FeedFileRows: View {
     var body: some View {
         VStack(spacing: 8) {
             ForEach(fileItems) { media in
-                FeedFileRow(media: media)
+                if media.isFilePlayable {
+                    FeedFilePlayer(media: media)
+                } else {
+                    FeedFileRow(media: media)
+                }
             }
+        }
+    }
+}
+
+/// FeedFilePlayer plays a video or a sound sent to the feed in place, as the
+/// conversation plays a file it was sent: from the file's shared address,
+/// which opens without the app's sign-in and serves byte ranges.
+struct FeedFilePlayer: View {
+    let media: AgentFeedMedia
+    @Environment(AppModel.self) private var app
+    @State private var player: AVPlayer?
+    @State private var isFailed = false
+
+    var body: some View {
+        ZStack {
+            Color(.tertiarySystemFill)
+            content
+        }
+        .frame(height: media.isFileAudio ? 60 : 220)
+        .clipShape(.rect(cornerRadius: 12, style: .continuous))
+        .accessibilityLabel(Text(verbatim: media.fileName))
+        .task { await start() }
+        .onDisappear { player?.pause() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let player {
+            VideoPlayer(player: player)
+        } else if isFailed {
+            Label("Cannot play this video", systemImage: "exclamationmark.circle")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding()
+        } else {
+            ProgressView()
+        }
+    }
+
+    private func start() async {
+        guard !media.fileAttachmentId.isEmpty, let connection = app.connection else {
+            isFailed = true
+            return
+        }
+        do {
+            let address = try await connection.shareAddress(attachmentId: media.fileAttachmentId)
+            guard !Task.isCancelled else { return }
+            VideoAudioSession.followSilentSwitch()
+            player = AVPlayer(url: address)
+        } catch {
+            if !Task.isCancelled { isFailed = true }
         }
     }
 }

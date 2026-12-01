@@ -214,6 +214,16 @@ public struct AgentFeedMedia: Codable, Hashable, Sendable, Identifiable {
     /// row that opens it.
     public var isFileRow: Bool { mediaKind == .file && imageUrl.isEmpty }
 
+    /// Whether this is a video or a sound sent as a file, which a card plays
+    /// in place rather than drawing as a row.
+    public var isFilePlayable: Bool {
+        let contentType = fileContentType.lowercased()
+        return isFileRow && (contentType.hasPrefix("video/") || contentType.hasPrefix("audio/"))
+    }
+
+    /// Whether this is a sound sent as a file.
+    public var isFileAudio: Bool { isFileRow && fileContentType.lowercased().hasPrefix("audio/") }
+
     /// The SF Symbol for the kind of file: a document with text for a PDF or
     /// an office document, a film, a note for sound, a plain document for
     /// anything else.
