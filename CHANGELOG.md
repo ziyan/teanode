@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.249.7] - 2026-12-01
+
+### Fixed
+
+- A feed card row that links to a mail, a memory page or a web page shows only its words and opens what it links to, instead of showing the raw link and opening nothing. (#847)
+
 ## [0.249.6] - 2026-12-01
 
 ### Security
