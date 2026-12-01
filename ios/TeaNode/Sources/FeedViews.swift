@@ -928,9 +928,6 @@ struct FeedCard: View {
                 ForEach(item.cameraStills) { still in
                     FeedCameraStill(media: still)
                 }
-                if !item.fileRows.isEmpty {
-                    FeedFileRows(fileItems: item.fileRows)
-                }
             }
             content
                 .padding(.horizontal, 16)
@@ -1079,6 +1076,11 @@ struct FeedCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 titleRow
                 layoutBody
+                // A file sent to the feed sits under the words that say
+                // what it is, not across the top where the pictures go.
+                if !item.fileRows.isEmpty {
+                    FeedFileRows(fileItems: item.fileRows)
+                }
                 if !item.resolutionNote.isEmpty {
                     Text(item.resolutionNote)
                         .font(.footnote)

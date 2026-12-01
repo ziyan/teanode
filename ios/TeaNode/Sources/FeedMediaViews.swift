@@ -351,7 +351,7 @@ struct FeedCameraStill: View {
 // MARK: A file
 
 /// FeedFileRows are a card's files that are not pictures, one row each under
-/// the card's pictures.
+/// the card's words.
 struct FeedFileRows: View {
     let fileItems: [AgentFeedMedia]
 
@@ -361,8 +361,6 @@ struct FeedFileRows: View {
                 FeedFileRow(media: media)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
     }
 }
 

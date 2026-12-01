@@ -75,16 +75,17 @@ func (self *Agent) SendFileToFeed(ctx context.Context, agentId, attachmentId, ca
 }
 
 // fileCard is the card a file sent to the feed is: titled with the line sent
-// with it, or else the file's name, saying who sent it, and told to the phone
-// because the person asked for the file.
+// with it, or else the file's name, saying who sent it (the apps show the
+// file's name, type and size on its row), and told to the phone because the
+// person asked for the file.
 func fileCard(attachment *models.AgentAttachment) *models.AgentFeedItem {
 	title := attachment.Caption
 	if title == "" {
 		title = attachment.Name
 	}
-	body := fmt.Sprintf("%s, %s", attachment.Name, formatBytes(attachment.Size))
+	body := ""
 	if attachment.SentBy != "" {
-		body += ", sent by " + attachment.SentBy
+		body = fmt.Sprintf("Sent by %s.", attachment.SentBy)
 	}
 	symbol := "doc"
 	if strings.HasPrefix(attachment.ContentType, "image/") {
@@ -92,7 +93,7 @@ func fileCard(attachment *models.AgentAttachment) *models.AgentFeedItem {
 	}
 	return &models.AgentFeedItem{
 		FeedItemKind: models.FeedItemUpdate, FeedSourceKind: models.FeedSourceAgent, FeedUrgency: models.FeedUrgencyNow,
-		Title: title, Body: body + ".", PictureSymbol: symbol,
+		Title: title, Body: body, PictureSymbol: symbol,
 		FeedMedia: []models.FeedMedia{{
 			FeedMediaKind: models.FeedMediaFile, FileAttachmentID: attachment.ID,
 			FileName: attachment.Name, FileContentType: attachment.ContentType, FileSize: attachment.Size,

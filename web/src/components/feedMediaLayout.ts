@@ -39,6 +39,9 @@ export interface FeedMedia {
 export interface SplitFeedMedia {
   cardMedia: FeedMedia[]
   rowMediaByIndex: Map<number, FeedMedia>
+  // fileRows are the files sent to the feed that are not pictures, drawn as
+  // rows under the card's words rather than across its top.
+  fileRows: FeedMedia[]
 }
 
 // splitFeedMedia separates the pictures of the whole card from the thumbnails
@@ -46,14 +49,17 @@ export interface SplitFeedMedia {
 export function splitFeedMedia(feedMedia: FeedMedia[] | null | undefined): SplitFeedMedia {
   const cardMedia: FeedMedia[] = []
   const rowMediaByIndex = new Map<number, FeedMedia>()
+  const fileRows: FeedMedia[] = []
   for (const media of feedMedia ?? []) {
-    if (media.listRowIndex === null || media.listRowIndex === undefined) {
+    if (media.feedMediaKind === 'file' && !media.imageUrl) {
+      fileRows.push(media)
+    } else if (media.listRowIndex === null || media.listRowIndex === undefined) {
       cardMedia.push(media)
     } else if (!rowMediaByIndex.has(media.listRowIndex)) {
       rowMediaByIndex.set(media.listRowIndex, media)
     }
   }
-  return { cardMedia, rowMediaByIndex }
+  return { cardMedia, rowMediaByIndex, fileRows }
 }
 
 export type FeedMediaArrangement = 'none' | 'single' | 'grid' | 'scroll'

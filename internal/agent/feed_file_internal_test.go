@@ -22,7 +22,7 @@ func TestAFileSentToTheFeedIsACardThatShowsIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SendFileToFeed: %s", err)
 	}
-	if card.Title != "Notes from the build" || card.FeedUrgency != models.FeedUrgencyNow || card.Body != "notes.txt, 22 bytes, sent by a program over MCP." {
+	if card.Title != "Notes from the build" || card.FeedUrgency != models.FeedUrgencyNow || card.Body != "Sent by a program over MCP." {
 		t.Errorf("the card is %q %q %q", card.Title, card.FeedUrgency, card.Body)
 	}
 	if len(card.FeedMedia) != 1 || card.FeedMedia[0].FeedMediaKind != models.FeedMediaFile || card.FeedMedia[0].FileAttachmentID != notes.ID ||
@@ -40,7 +40,7 @@ func TestAFileSentToTheFeedIsACardThatShowsIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SendFileToFeed: %s", err)
 	}
-	if untitled.Title != "chart.png" || untitled.PictureSymbol != "photo" || untitled.Body != "chart.png, 9 bytes." {
+	if untitled.Title != "chart.png" || untitled.PictureSymbol != "photo" || untitled.Body != "" {
 		t.Errorf("the untitled card is %q %q %q", untitled.Title, untitled.PictureSymbol, untitled.Body)
 	}
 

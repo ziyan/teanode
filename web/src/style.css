@@ -26066,14 +26066,21 @@ a.feed-agenda-body:hover .feed-agenda-title {
   width: 100%;
   height: 100%;
 }
-/* A file that is not a picture: a row of the card's media, the way a file
-   chip of the drawer is a bordered line with an icon and a name. */
+/* A file that is not a picture: a row under the card's words, the way a
+   file chip of the drawer is a filled line with an icon and a name. */
+.feed-file-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
 .feed-file-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-3) var(--card-padding-inline);
+  padding: var(--space-3);
+  border-radius: var(--radius-2);
   background: var(--field);
   color: var(--text);
   text-decoration: none;

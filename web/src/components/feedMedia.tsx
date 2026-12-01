@@ -134,7 +134,7 @@ function MediaTile({ media, isSingle }: { media: FeedMedia; isSingle: boolean })
 // icon, its name on one line, and under it its type and size in words. It is a
 // link to the file, which the browser opens in place when it can (a page, a
 // PDF) and otherwise downloads, as a file of the main chat does.
-function FeedFileRow({ media }: { media: FeedMedia }) {
+export function FeedFileRow({ media }: { media: FeedMedia }) {
   const { t } = useTranslation()
   const fileName = media.fileName ?? ''
   const address = fileAddressOf(media.fileUrl)
@@ -182,13 +182,9 @@ export function FeedMediaGallery({ cardMedia }: { cardMedia: FeedMedia[] }) {
   if (arrangement === 'none') return null
   return (
     <div className={`feed-media is-${arrangement}`} role="group" aria-label={t('feed.mediaGroup')}>
-      {cardMedia.map((media) =>
-        media.feedMediaKind === 'file' && !media.imageUrl ? (
-          <FeedFileRow key={media.mediaKey} media={media} />
-        ) : (
-          <MediaTile key={media.mediaKey} media={media} isSingle={arrangement === 'single'} />
-        ),
-      )}
+      {cardMedia.map((media) => (
+        <MediaTile key={media.mediaKey} media={media} isSingle={arrangement === 'single'} />
+      ))}
     </div>
   )
 }
