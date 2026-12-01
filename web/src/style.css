@@ -16099,6 +16099,72 @@ button.idea-history-title {
   margin-bottom: 0;
 }
 
+/* A turn's pictures, as previews in a row that wraps, and its files, as the
+   feed's file rows; under the person's bubble they keep to the right. */
+.herdr-turn-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-top: var(--space-1);
+}
+
+.herdr-turn.person .herdr-turn-files {
+  align-items: flex-end;
+}
+
+.herdr-turn-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.herdr-turn.person .herdr-turn-pictures {
+  justify-content: flex-end;
+}
+
+.herdr-turn-picture {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-2);
+  background: var(--field);
+  line-height: 0;
+}
+
+.herdr-turn-picture img {
+  display: block;
+  height: 120px;
+  min-width: 64px;
+  max-width: min(240px, 100%);
+  object-fit: cover;
+}
+
+.herdr-turn-picture-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 120px;
+  color: var(--muted);
+}
+
+.herdr-turn-file {
+  width: 100%;
+  max-width: 360px;
+}
+
+/* A prompt the session has not taken yet. */
+.herdr-turn .agent-line.user.is-queued {
+  opacity: 0.6;
+}
+
+.herdr-queued {
+  align-self: flex-end;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
 /* The send form is drawn with the drawer's classes (agent-drawer-input,
    agent-send, agent-drawer-pending), so the two boxes cannot drift apart.
    What differs is the growth: this box grows with the words, from JS, and

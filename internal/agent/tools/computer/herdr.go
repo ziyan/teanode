@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
+	"github.com/ziyan/teanode/internal/api"
 	deviceComputer "github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/llm"
 )
 
 // The person's herdr sessions: the Claude Code and Codex sessions they keep
@@ -43,6 +45,7 @@ var HerdrActions = []HerdrAction{
 	{ToolAction: "list", Operation: "ListAgentHerdrSessions", Command: "list"},
 	{ToolAction: "read", Operation: "ReadAgentHerdrSession", Command: "read"},
 	{ToolAction: "subagents", Operation: "ReadAgentHerdrSubagents", Command: "subagents"},
+	{ToolAction: "file", Operation: "ReadAgentHerdrFile", Command: "file"},
 	{ToolAction: "screen", Operation: "ReadAgentHerdrScreen", Command: "screen"},
 	{ToolAction: "send", Operation: "SendAgentHerdrSession", Command: "send"},
 	{ToolAction: "wait", Operation: "WaitAgentHerdrSession", Command: "wait"},
@@ -77,7 +80,7 @@ func init() {
 				// asks, or an answer to a question that changed, is refused
 				// whoever calls.
 				Annotations: tools.LocalReadOnly(),
-				Description: "The person's own Claude Code and Codex sessions, in herdr's panes on their attached computers: work in them beside the person. list is the sessions on every computer (or the one named), those asking first, then those working, a page at a time with totalCount and nextOffset, each with the state it is in (idle, working, asking, unknown) and the question it waits on; read is a session's last turns from its history, whole, with offset for the older ones; subagents is the agents a Claude Code session started for its current request, as a tree: each with its kind, one-line task, model, whether it runs, is done or was stopped, how long it ran and the tools it used, an agent started by another listed under it (a Codex session has none), the newest 100 to a page, older ones with offset; screen is what its pane shows now, or its last lines; send types text into the pane and presses enter, in front of the person, and files (attachment ids of this conversation: a picture, a document) are written on that computer and named before the text so the session opens them; a session at work reads it as a message in its turn, and one that asks a question refuses it until the question is answered; wait waits for it to stop working; answer answers the question it waits on with the options the person chose, by number and label, or with free_text, and only while question_fingerprint is still the question on screen; watch has you woken in this conversation when it next finishes its turn; open starts a new Claude Code or Codex session in a directory, in a herdr pane of its own (a new tab of the workspace named after the directory, or a new workspace), or, given pane, beside that pane (a new tab in that pane's workspace, in its directory with its coding agent unless directory and coding_agent say otherwise); focus brings the session's tab forward in herdr on that computer, so whoever sits there sees it, only when the person asks; and close ends one and its pane, refused while it works; setup puts TeaNode's reporting hooks into Claude Code on that computer (is_removal takes them out). A pane is named by computer and pane together; call it by its paneName when you talk to the person, since its id means nothing to them.",
+				Description: "The person's own Claude Code and Codex sessions, in herdr's panes on their attached computers: work in them beside the person. list is the sessions on every computer (or the one named), those asking first, then those working, a page at a time with totalCount and nextOffset, each with the state it is in (idle, working, asking, unknown) and the question it waits on; read is a session's last turns from its history, whole, with offset for the older ones, each turn with the pictures it holds and the files on the computer it named (turnFiles: name, type, size, herdrFileReference), and a prompt typed through TeaNode that the session has not taken yet marked isQueued; file is one of those by its file_reference: a picture you see, a text file's words, anything else its name and size (the person opens it on the Coding page); subagents is the agents a Claude Code session started for its current request, as a tree: each with its kind, one-line task, model, whether it runs, is done or was stopped, how long it ran and the tools it used, an agent started by another listed under it (a Codex session has none), the newest 100 to a page, older ones with offset; screen is what its pane shows now, or its last lines; send types text into the pane and presses enter, in front of the person, and files (attachment ids of this conversation: a picture, a document) are written on that computer and named before the text so the session opens them; a session at work reads it as a message in its turn, and one that asks a question refuses it until the question is answered; wait waits for it to stop working; answer answers the question it waits on with the options the person chose, by number and label, or with free_text, and only while question_fingerprint is still the question on screen; watch has you woken in this conversation when it next finishes its turn; open starts a new Claude Code or Codex session in a directory, in a herdr pane of its own (a new tab of the workspace named after the directory, or a new workspace), or, given pane, beside that pane (a new tab in that pane's workspace, in its directory with its coding agent unless directory and coding_agent say otherwise); focus brings the session's tab forward in herdr on that computer, so whoever sits there sees it, only when the person asks; and close ends one and its pane, refused while it works; setup puts TeaNode's reporting hooks into Claude Code on that computer (is_removal takes them out). A pane is named by computer and pane together; call it by its paneName when you talk to the person, since its id means nothing to them.",
 				Parameters: tools.Object(map[string]any{
 					"action":                     tools.EnumProperty("what to do", herdrToolActions()...),
 					"computer":                   tools.StringProperty("which computer, by name; list covers every one, and the others need it when more than one runs herdr"),
@@ -86,6 +89,7 @@ func init() {
 					"offset":                     tools.IntegerProperty("list: how many to skip, for the next page; read: how many of the newest turns to skip; subagents: how many of the newest agents to skip; each answer's nextOffset is the next page"),
 					"turn_count":                 tools.IntegerProperty("read: how many turns, 10 by default; the answer gives fewer when they would not fit one answer, and says where to read on"),
 					"should_include_tool_detail": tools.BooleanProperty("read: give each tool call its whole input and what the tool answered, when the one-line summary is not enough"),
+					"file_reference":             tools.StringProperty("file: the herdrFileReference of one of a turn's turnFiles, as read gave it"),
 					"line_count":                 tools.IntegerProperty("screen: the last this many lines rather than the screen as it stands"),
 					"text":                       tools.StringProperty("send: what to type; enter is pressed after it"),
 					"files":                      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "send: attachment ids of files of this conversation to hand the session with the text; their paths are typed after it"},
@@ -107,7 +111,7 @@ func init() {
 						return tools.RiskWrite
 					}
 					switch strings.ToLower(strings.TrimSpace(call.Action)) {
-					case "list", "read", "subagents", "screen", "wait", "watch":
+					case "list", "read", "subagents", "file", "screen", "wait", "watch":
 						return tools.RiskRead
 					}
 					// A send and an answer go to the person's own sessions
@@ -174,6 +178,7 @@ type herdrArguments struct {
 	Pane                    string   `json:"pane"`
 	TurnCount               int      `json:"turn_count"`
 	ShouldIncludeToolDetail bool     `json:"should_include_tool_detail"`
+	FileReference           string   `json:"file_reference"`
 	LineCount               int      `json:"line_count"`
 	Text                    string   `json:"text"`
 	Files                   []string `json:"files"`
@@ -275,6 +280,8 @@ func runHerdr(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 		asked.Offset = arguments.Offset
 		note = "looked at the agents of the coding session in " + asked.PaneID
+	case "file":
+		return readHerdrFile(ctx, attached, asked, arguments.FileReference)
 	case "screen":
 		asked.LineCount = arguments.LineCount
 		note = "looked at the screen of " + asked.PaneID
@@ -336,6 +343,61 @@ func runHerdr(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return nil, fmt.Errorf("%q is not one of %s", arguments.Action, strings.Join(herdrToolActions(), ", "))
 	}
 	return carry(ctx, attached, "herdr_"+action, asked, wait, note)
+}
+
+// herdrFileWait is how long reading one file of a session waits.
+const herdrFileWait = 2 * time.Minute
+
+// herdrPictureMostBytes is the largest picture given to the model as it is;
+// a larger one is given as its preview.
+const herdrPictureMostBytes = 4 << 20
+
+// readHerdrFile is one picture or file of a session's turns: a picture for
+// the model to look at, a text file as its words, anything else said by name
+// and size.
+func readHerdrFile(ctx context.Context, attached tools.Computer, asked *deviceComputer.HerdrArguments, fileReference string) (*tools.Result, error) {
+	if holder, ok := attached.(tools.FeatureHolder); !ok || !holder.HasFeature(deviceComputer.FeatureHerdrTurnFiles) {
+		return nil, fmt.Errorf("the program on %s is too old to show a session's files; ask the person to update teanode there and restart it", attached.Name())
+	}
+	if strings.TrimSpace(fileReference) == "" {
+		return nil, errors.New("file needs file_reference, a herdrFileReference read gave")
+	}
+	asked.HerdrFileReference = strings.TrimSpace(fileReference)
+	read := func() (*deviceComputer.HerdrFileResult, error) {
+		data, err := attached.Ask(ctx, "herdr_file", asked, herdrFileWait)
+		if err != nil {
+			return nil, err
+		}
+		var file deviceComputer.HerdrFileResult
+		if err := json.Unmarshal(data, &file); err != nil {
+			return nil, fmt.Errorf("the program on %s answered what this server cannot read: %w", attached.Name(), err)
+		}
+		return &file, nil
+	}
+	file, err := read()
+	if err != nil {
+		return nil, err
+	}
+	note := "looked at " + file.FileName + " of the coding session in " + asked.PaneID
+	if tools.IsImage(file.FileContentType) {
+		if len(file.FileContent) > herdrPictureMostBytes {
+			asked.IsThumbnail = true
+			if file, err = read(); err != nil {
+				return nil, err
+			}
+		}
+		result := tools.TextResult("%s, a picture of %d bytes, is attached.", file.FileName, file.FileByteCount)
+		result.Images = []llm.ContentPart{{Type: "image", MediaType: file.FileContentType, Data: file.FileContent}}
+		result.Untrusted, result.Note = true, note
+		return result, nil
+	}
+	if api.IsTextFile(file.FileName, file.FileContentType) {
+		answer := tools.MustJSON(map[string]any{"fileName": file.FileName, "fileContentType": file.FileContentType, "fileByteCount": file.FileByteCount, "fileText": string(file.FileContent)})
+		return &tools.Result{Content: tools.FitJSON(answer, resultCharactersIn(ctx)), Untrusted: true, Note: note}, nil
+	}
+	result := tools.TextResult("%s is a %s of %d bytes, which you cannot read here; the person opens it on the Coding page, in the session's turn.", file.FileName, file.FileContentType, file.FileByteCount)
+	result.Note = note
+	return result, nil
 }
 
 // herdrListLimit is how many sessions a page of list gives by default, and

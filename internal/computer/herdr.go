@@ -203,6 +203,10 @@ type HerdrArguments struct {
 	// HerdrFiles are sent with the text: each is written on this computer
 	// and its path typed before the text, for the coding agent to open.
 	HerdrFiles []*HerdrFile `json:"herdrFiles,omitempty"`
+	// HerdrFileReference names a picture or a file of a turn, as a read
+	// gave it, for herdr_file; IsThumbnail asks for its preview.
+	HerdrFileReference string `json:"herdrFileReference,omitempty"`
+	IsThumbnail        bool   `json:"isThumbnail,omitempty"`
 }
 
 // HerdrFile is one file a send carries.
@@ -301,7 +305,10 @@ type Herdr struct {
 	// session for, by pane, held with refreshes.
 	foundSessions map[string]*herdrFoundSession
 	watches       map[string][]*herdrWatch
-	events        []*HerdrEvent
+	// sentPrompts are the prompts typed through TeaNode that the
+	// sessions' histories may not hold yet, by pane (herdr_turn_files.go).
+	sentPrompts map[string][]*herdrSentPrompt
+	events      []*HerdrEvent
 	notify        func(*HerdrEvent)
 	listener      int64
 
@@ -395,7 +402,7 @@ func NewHerdr(home string) *Herdr {
 	return &Herdr{client: newHerdrClient(home), home: home, sessions: map[string]*HerdrSession{},
 		appearances: loadAppearances(home), watches: loadWatches(home), answers: map[string]string{},
 		answering: map[string]*sync.Mutex{}, screens: map[string]*herdrKeptScreen{},
-		foundSessions: map[string]*herdrFoundSession{}}
+		foundSessions: map[string]*herdrFoundSession{}, sentPrompts: map[string][]*herdrSentPrompt{}}
 }
 
 // Start looks at every pane from now until Close.
@@ -963,6 +970,8 @@ func RunHerdr(ctx context.Context, herdr *Herdr, action string, arguments *Herdr
 		return herdr.read(ctx, arguments)
 	case "herdr_subagents":
 		return herdr.subagents(ctx, arguments)
+	case "herdr_file":
+		return herdr.file(ctx, arguments)
 	case "herdr_screen":
 		return herdr.screen(ctx, arguments)
 	case "herdr_send":
@@ -1004,13 +1013,18 @@ func (self *Herdr) read(ctx context.Context, arguments *HerdrArguments) (*HerdrR
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the history of %s: %w", session.named(), err)
 	}
+	self.placeTurnFiles(session, turns)
 	for _, turn := range turns {
 		turn.HasToolDetail = turn.ToolInputText != "" || turn.ToolResultText != ""
 		if !arguments.ShouldIncludeToolDetail {
 			turn.ToolInputText, turn.ToolResultText = "", ""
 		}
 	}
-	result := &HerdrReadResult{HerdrSession: session, Turns: turns, IsTruncated: isTruncated}
+	queued := []*HerdrTurn{}
+	if offset == 0 {
+		queued = self.queuedTurns(session, turns, time.Now())
+	}
+	result := &HerdrReadResult{HerdrSession: session, Turns: append(turns, queued...), IsTruncated: isTruncated}
 	if isTruncated {
 		result.NextOffset = offset + len(turns)
 	}
@@ -1133,12 +1147,14 @@ func (self *Herdr) send(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 		mentions, isEnterPressedAgain = herdrFileMentions(session.CodingAgentKind, filePaths, text != "")
 		text = strings.TrimSpace(mentions + " " + text)
 	}
+	sentAt := time.Now()
 	err = self.client.call(ctx, "agent.prompt", map[string]any{"target": session.PaneID, "text": text}, nil)
 	// A prompt is typed into the pane too: its kept screen is old now.
 	self.client.noteTyped(session.PaneID)
 	if err != nil {
 		return nil, fmt.Errorf("the text may not have been typed into %s; look at its screen before sending again: %w", session.named(), err)
 	}
+	self.rememberSent(session.PaneID, arguments.Text, filePaths, sentAt)
 	if isEnterPressedAgain {
 		time.Sleep(herdrKeyGap)
 		if err := self.client.sendKeys(ctx, session.PaneID, []string{"enter"}); err != nil {

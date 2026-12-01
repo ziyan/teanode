@@ -1051,22 +1051,49 @@ struct CodingToolTurnView: View {
 
 /// CodingTurnView is one thing said or done in a session: the person's words
 /// on the right in a bubble, the agent's on the left, a tool as one quiet
-/// line.
+/// line, with the pictures and files of the turn under it. A prompt the
+/// session has not taken yet is a paler bubble marked queued.
 struct CodingTurnView: View {
     let turn: HerdrTurn
     /// Asks for the tool calls' detail, when one is opened before it came.
     var onWantToolDetail: () -> Void = {}
 
+    /// What the history's reader writes for a picture the person sent
+    /// (internal/computer/herdr_transcript.go); the picture is shown instead.
+    private static let pictureStandIn = "(a picture)"
+
+    private var isPerson: Bool { turn.herdrTurnRole == "person" }
+
     var body: some View {
+        VStack(alignment: isPerson ? .trailing : .leading, spacing: 6) {
+            said
+            if !turn.files.isEmpty {
+                CodingTurnFilesView(files: turn.files, isTrailing: isPerson)
+                    .padding(.leading, isPerson ? 56 : 4)
+            }
+            if turn.isQueued == true {
+                Text("Queued")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: isPerson ? .trailing : .leading)
+    }
+
+    @ViewBuilder
+    private var said: some View {
         switch turn.herdrTurnRole {
         case "person":
-            HStack {
-                Spacer(minLength: 56)
-                Text(verbatim: turn.turnText)
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(Color.accentColor.opacity(0.2), in: .rect(cornerRadius: 20, style: .continuous))
+            if !turn.turnText.isEmpty, !(turn.turnText == Self.pictureStandIn && !turn.files.isEmpty) {
+                HStack {
+                    Spacer(minLength: 56)
+                    Text(verbatim: turn.turnText)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(Color.accentColor.opacity(0.2), in: .rect(cornerRadius: 20, style: .continuous))
+                        .opacity(turn.isQueued == true ? 0.6 : 1)
+                }
             }
         case "tool":
             CodingToolTurnView(turn: turn, onWantDetail: onWantToolDetail)
@@ -1076,6 +1103,78 @@ struct CodingTurnView: View {
             AgentBubble {
                 MarkdownView(text: turn.turnText)
             }
+        }
+    }
+}
+
+/// CodingTurnFilesView is a turn's pictures, as previews in a row that open
+/// in Quick Look, and its files, as the feed's file rows, which open there
+/// too. A preview is read only once it scrolls into sight, and a file only
+/// when it is opened: both come from the session's computer.
+struct CodingTurnFilesView: View {
+    let files: [HerdrTurnFile]
+    var isTrailing = false
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        VStack(alignment: isTrailing ? .trailing : .leading, spacing: 8) {
+            let pictures = files.filter(\.isPicture)
+            if !pictures.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(pictures) { file in
+                            Button {
+                                Task { await app.preview(file.fileUrl, name: file.fileName) }
+                            } label: {
+                                CodingThumbnail(path: file.thumbnailUrl)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(verbatim: file.fileName))
+                            .accessibilityHint(Text("Opens the picture"))
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .defaultScrollAnchor(isTrailing ? .trailing : .leading)
+            }
+            ForEach(files.filter { !$0.isPicture }) { file in
+                FeedFileRow(
+                    fileName: file.fileName, fileUrl: file.fileUrl,
+                    fileSymbolName: FileWords.symbolName(contentType: file.fileContentType),
+                    detailText: detailText(file))
+            }
+        }
+    }
+
+    /// "PDF, 1.2 MB".
+    private func detailText(_ file: HerdrTurnFile) -> String {
+        var parts: [String] = []
+        let kindText = FileWords.kindText(fileName: file.fileName, contentType: file.fileContentType)
+        if !kindText.isEmpty { parts.append(kindText) }
+        if file.fileByteCount > 0 { parts.append(Int64(file.fileByteCount).formatted(.byteCount(style: .file))) }
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// CodingThumbnail is one picture's preview, an empty tile until it has
+/// scrolled into sight and been read: the turns are not a lazy stack, so
+/// without the wait every preview of the session would be read at once.
+struct CodingThumbnail: View {
+    let path: String
+    @State private var isSeen = false
+
+    var body: some View {
+        Group {
+            if isSeen {
+                FeedMediaImage(path: path)
+            } else {
+                Color(.tertiarySystemFill)
+            }
+        }
+        .frame(width: 112, height: 112)
+        .clipShape(.rect(cornerRadius: 12, style: .continuous))
+        .onScrollVisibilityChange { isVisible in
+            if isVisible { isSeen = true }
         }
     }
 }

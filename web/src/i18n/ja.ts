@@ -1394,6 +1394,7 @@ export const ja: Catalog = {
   'herdr.showTurns': 'やり取りを表示',
   'herdr.toolInput': '入力',
   'herdr.toolResult': '結果',
+  'herdr.queued': '待機中',
   'herdr.chooseSession': 'セッションを選ぶと表示されます。',
   'herdr.askingCount': '{count} 件が質問中',
   'herdr.workingCount': '{count} 件が作業中',

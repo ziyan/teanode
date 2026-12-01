@@ -243,6 +243,34 @@ func (self *Agent) ReadHerdrSubagents(ctx context.Context, agentId, computerName
 	return &HerdrSubagents{ComputerName: attached.name, HerdrSubagentsResult: result}, nil
 }
 
+// HerdrFile is a picture or a file of a session's turns.
+type HerdrFile struct {
+	ComputerName string
+	*computer.HerdrFileResult
+}
+
+// herdrFileWait is how long reading one waits: a file may be tens of
+// megabytes.
+const herdrFileWait = 2 * time.Minute
+
+// ReadHerdrFile is a picture a session's history holds or a file it named,
+// by the reference a read gave, or its preview: read from the computer when
+// it is asked for, and kept nowhere here.
+func (self *Agent) ReadHerdrFile(ctx context.Context, agentId, computerName, paneId, herdrFileReference string, isThumbnail bool) (*HerdrFile, error) {
+	attached, err := self.herdrComputer(agentId, computerName)
+	if err != nil {
+		return nil, err
+	}
+	if !attached.HasFeature(computer.FeatureHerdrTurnFiles) {
+		return nil, fmt.Errorf("the program on %s is too old to show a session's files; update teanode there and restart it", attached.name)
+	}
+	result, err := askHerdr[computer.HerdrFileResult](ctx, attached, "herdr_file", &computer.HerdrArguments{PaneID: paneId, HerdrFileReference: herdrFileReference, IsThumbnail: isThumbnail}, herdrFileWait)
+	if err != nil {
+		return nil, err
+	}
+	return &HerdrFile{ComputerName: attached.name, HerdrFileResult: result}, nil
+}
+
 // HerdrScreen is a session's screen.
 type HerdrScreen struct {
 	ComputerName string

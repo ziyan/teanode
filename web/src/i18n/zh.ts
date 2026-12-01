@@ -1344,6 +1344,7 @@ export const zh: Catalog = {
   'herdr.showTurns': '显示对话',
   'herdr.toolInput': '输入',
   'herdr.toolResult': '结果',
+  'herdr.queued': '排队中',
   'herdr.chooseSession': '选择一个会话来阅读。',
   'herdr.askingCount': '{count} 个在提问',
   'herdr.workingCount': '{count} 个在工作',

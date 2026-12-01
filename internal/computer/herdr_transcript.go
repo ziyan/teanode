@@ -63,6 +63,17 @@ type HerdrTurn struct {
 	// HasToolDetail says a tool turn has an input or a result to show,
 	// whether or not the read asked for them.
 	HasToolDetail bool `json:"hasToolDetail,omitempty"`
+	// TurnFiles are the pictures the turn holds and the files it names
+	// that are on the computer now: their names, types and sizes, never
+	// their bytes (see herdr_turn_files.go).
+	TurnFiles []*HerdrTurnFile `json:"turnFiles,omitempty"`
+	// IsQueued says this is a prompt typed through TeaNode that the
+	// session's history does not hold yet.
+	IsQueued bool `json:"isQueued,omitempty"`
+
+	// pictures and paths are what the turn's lines held, for TurnFiles.
+	pictures []*turnPicture
+	paths    []*turnPath
 
 	// toolCallID ties a tool turn to the result that answers it, which a
 	// later line of the history file holds.
@@ -109,6 +120,8 @@ func attachToolResults(turns []*HerdrTurn) []*HerdrTurn {
 		if turn.isToolResult {
 			if call := callOf[turn.toolCallID]; call != nil {
 				call.ToolResultText = turn.ToolResultText
+				call.pictures = append(call.pictures, turn.pictures...)
+				call.paths = append(call.paths, turn.paths...)
 			}
 			continue
 		}
@@ -156,20 +169,30 @@ func findTranscript(home, codingAgentKind, codingSessionId string) string {
 // tailLines are the whole lines in the last byteCount bytes of a file, and
 // whether the file holds more before them.
 func tailLines(file io.ReaderAt, size, byteCount int64) ([][]byte, bool, error) {
+	lines, _, isCut, err := tailLinesAt(file, size, byteCount)
+	return lines, isCut, err
+}
+
+// tailLinesAt is tailLines with where in the file the first of the lines
+// begins; each next line begins one byte after the end of the one before.
+func tailLinesAt(file io.ReaderAt, size, byteCount int64) ([][]byte, int64, bool, error) {
 	offset := max(size-byteCount, 0)
 	data := make([]byte, size-offset)
 	if _, err := file.ReadAt(data, offset); err != nil && err != io.EOF {
-		return nil, false, err
+		return nil, 0, false, err
 	}
+	firstOffset := offset
 	if offset > 0 {
 		// The first line is cut by the chunk's edge.
 		if index := bytes.IndexByte(data, '\n'); index >= 0 {
 			data = data[index+1:]
+			firstOffset += int64(index + 1)
 		} else {
 			data = nil
+			firstOffset = size
 		}
 	}
-	return bytes.Split(data, []byte("\n")), offset > 0, nil
+	return bytes.Split(data, []byte("\n")), firstOffset, offset > 0, nil
 }
 
 // readTranscriptTail is turnCount turns of a history file, oldest first,
@@ -191,13 +214,16 @@ func readTranscriptTail(path, codingAgentKind string, turnCount, offset int) ([]
 func readTurnsFrom(file io.ReaderAt, size int64, codingAgentKind string, turnCount, offset int) ([]*HerdrTurn, bool, error) {
 	turnCount, offset = max(turnCount, 1), max(offset, 0)
 	for chunk := int64(transcriptFirstChunkBytes); ; chunk *= 2 {
-		lines, isCut, err := tailLines(file, size, chunk)
+		lines, lineOffset, isCut, err := tailLinesAt(file, size, chunk)
 		if err != nil {
 			return nil, false, err
 		}
 		var turns []*HerdrTurn
 		for _, line := range lines {
-			turns = append(turns, turnsOfLine(codingAgentKind, line)...)
+			lineTurns := turnsOfLine(codingAgentKind, line)
+			placeLine(lineTurns, line, lineOffset)
+			turns = append(turns, lineTurns...)
+			lineOffset += int64(len(line)) + 1
 		}
 		turns = attachToolResults(turns)
 		if len(turns) >= turnCount+offset || !isCut {
@@ -236,7 +262,10 @@ func claudeTurnsOfLine(line []byte) []*HerdrTurn {
 		IsSidechain      bool       `json:"isSidechain"`
 		IsCompactSummary bool       `json:"isCompactSummary"`
 		Timestamp        *time.Time `json:"timestamp"`
-		Message          struct {
+		// Cwd is the directory the session was in, which a relative path
+		// it named is in.
+		Cwd     string `json:"cwd"`
+		Message struct {
 			Content json.RawMessage `json:"content"`
 		} `json:"message"`
 		// Attachment is how Claude Code records a prompt typed while a turn
@@ -271,7 +300,7 @@ func claudeTurnsOfLine(line []byte) []*HerdrTurn {
 		if role == HerdrTurnRolePerson && claudeInjected.MatchString(text) {
 			return nil
 		}
-		return oneTurn(role, text, record.Timestamp)
+		return withPaths(oneTurn(role, text, record.Timestamp), namedInText(text, record.Cwd))
 	}
 	var blocks []struct {
 		Type      string          `json:"type"`
@@ -281,10 +310,14 @@ func claudeTurnsOfLine(line []byte) []*HerdrTurn {
 		ID        string          `json:"id"`
 		ToolUseID string          `json:"tool_use_id"`
 		Content   json.RawMessage `json:"content"`
+		Source    claudePicture   `json:"source"`
 	}
 	if err := json.Unmarshal(record.Message.Content, &blocks); err != nil {
 		return nil
 	}
+	// Pictures are numbered in the order the line holds them, which is how
+	// one is found again (herdr_turn_files.go).
+	pictureNumber := 0
 	var turns []*HerdrTurn
 	for _, block := range blocks {
 		switch block.Type {
@@ -292,46 +325,72 @@ func claudeTurnsOfLine(line []byte) []*HerdrTurn {
 			if role == HerdrTurnRolePerson && claudeInjected.MatchString(block.Text) {
 				continue
 			}
-			turns = append(turns, oneTurn(role, block.Text, record.Timestamp)...)
+			turns = append(turns, withPaths(oneTurn(role, block.Text, record.Timestamp), namedInText(block.Text, record.Cwd))...)
 		case "tool_use":
-			turns = append(turns, toolTurn(block.Name+": "+toolInputLine(block.Input), prettyInput(block.Input), block.ID, record.Timestamp)...)
+			turns = append(turns, withPaths(toolTurn(block.Name+": "+toolInputLine(block.Input), prettyInput(block.Input), block.ID, record.Timestamp), namedByTool(block.Input, record.Cwd))...)
 		case "tool_result":
-			turns = append(turns, toolResult(block.ToolUseID, toolResultText(block.Content))...)
+			resultText, pictures := claudeToolResult(block.Content, &pictureNumber)
+			turns = append(turns, withPictures(withPaths(toolResult(block.ToolUseID, resultText), namedInText(resultText, record.Cwd)), pictures)...)
 		case "image":
-			// The picture itself stays on the computer; the turn says one
-			// was there, so a prompt about it still reads.
+			// The picture itself stays on the computer until it is looked
+			// at; the turn says one was there, so a prompt about it still
+			// reads.
 			if role == HerdrTurnRolePerson {
-				turns = append(turns, oneTurn(role, "(a picture)", record.Timestamp)...)
+				picture := block.Source.picture(&pictureNumber)
+				turns = append(turns, withPictures(oneTurn(role, "(a picture)", record.Timestamp), []*turnPicture{picture})...)
 			}
 		}
 	}
 	return turns
 }
 
-// toolResultText is what a Claude Code tool answered: text, or text blocks
-// with pictures among them, which are named rather than shown.
-func toolResultText(content json.RawMessage) string {
+// claudePicture is the source of a picture block in a Claude Code history.
+type claudePicture struct {
+	Type      string `json:"type"`
+	MediaType string `json:"media_type"`
+	Data      string `json:"data"`
+}
+
+// picture is the picture as a turn keeps it, numbered next in its line;
+// nil when it is not held in the line itself.
+func (self claudePicture) picture(pictureNumber *int) *turnPicture {
+	if self.Type != "base64" || self.Data == "" {
+		return nil
+	}
+	*pictureNumber++
+	return &turnPicture{pictureNumber: *pictureNumber, mediaType: self.MediaType, base64Text: self.Data}
+}
+
+// claudeToolResult is what a Claude Code tool answered: text, or text
+// blocks with pictures among them, which are named in the text and kept
+// for the turn.
+func claudeToolResult(content json.RawMessage, pictureNumber *int) (string, []*turnPicture) {
 	var text string
 	if err := json.Unmarshal(content, &text); err == nil {
-		return text
+		return text, nil
 	}
 	var blocks []struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
+		Type   string        `json:"type"`
+		Text   string        `json:"text"`
+		Source claudePicture `json:"source"`
 	}
 	if err := json.Unmarshal(content, &blocks); err != nil {
-		return ""
+		return "", nil
 	}
 	var parts []string
+	var pictures []*turnPicture
 	for _, block := range blocks {
 		switch block.Type {
 		case "text":
 			parts = append(parts, block.Text)
 		case "image":
 			parts = append(parts, "(a picture)")
+			if picture := block.Source.picture(pictureNumber); picture != nil {
+				pictures = append(pictures, picture)
+			}
 		}
 	}
-	return strings.Join(parts, "\n")
+	return strings.Join(parts, "\n"), pictures
 }
 
 // codexInjected says a person's message was put there by Codex, not typed:
@@ -351,7 +410,9 @@ func codexTurnsOfLine(line []byte) []*HerdrTurn {
 			CallID    string          `json:"call_id"`
 			Output    json.RawMessage `json:"output"`
 			Content   []struct {
-				Text string `json:"text"`
+				Type     string `json:"type"`
+				Text     string `json:"text"`
+				ImageURL string `json:"image_url"`
 			} `json:"content"`
 		} `json:"payload"`
 	}
@@ -370,31 +431,83 @@ func codexTurnsOfLine(line []byte) []*HerdrTurn {
 			return nil
 		}
 		var said []string
+		var pictures []*turnPicture
+		pictureNumber := 0
 		for _, content := range payload.Content {
+			if content.Type == "input_image" {
+				if picture := codexPicture(content.ImageURL, &pictureNumber); picture != nil && role == HerdrTurnRolePerson {
+					pictures = append(pictures, picture)
+				}
+				continue
+			}
 			if role == HerdrTurnRolePerson && codexInjected.MatchString(content.Text) {
 				continue
 			}
 			said = append(said, content.Text)
 		}
-		return oneTurn(role, strings.Join(said, "\n\n"), record.Timestamp)
-	case "function_call":
-		return toolTurn(payload.Name+": "+toolInputLine(json.RawMessage(payload.Arguments)), prettyInput(json.RawMessage(payload.Arguments)), payload.CallID, record.Timestamp)
-	case "custom_tool_call":
-		return toolTurn(payload.Name+": "+firstCharacters(payload.Input, transcriptToolCharacters), payload.Input, payload.CallID, record.Timestamp)
-	case "function_call_output", "custom_tool_call_output":
-		// The output is text, or an object whose output field is.
-		var text string
-		if err := json.Unmarshal(payload.Output, &text); err != nil {
-			var wrapped struct {
-				Output string `json:"output"`
-			}
-			if json.Unmarshal(payload.Output, &wrapped) == nil {
-				text = wrapped.Output
-			}
+		text := strings.Join(said, "\n\n")
+		if strings.TrimSpace(text) == "" && len(pictures) > 0 {
+			text = "(a picture)"
 		}
-		return toolResult(payload.CallID, text)
+		return withPictures(withPaths(oneTurn(role, text, record.Timestamp), namedInText(text, "")), pictures)
+	case "function_call":
+		return withPaths(toolTurn(payload.Name+": "+toolInputLine(json.RawMessage(payload.Arguments)), prettyInput(json.RawMessage(payload.Arguments)), payload.CallID, record.Timestamp), namedByTool(json.RawMessage(payload.Arguments), ""))
+	case "custom_tool_call":
+		return withPaths(toolTurn(payload.Name+": "+firstCharacters(payload.Input, transcriptToolCharacters), payload.Input, payload.CallID, record.Timestamp), namedInText(payload.Input, ""))
+	case "function_call_output", "custom_tool_call_output":
+		text, pictures := codexToolOutput(payload.Output)
+		return withPictures(withPaths(toolResult(payload.CallID, text), namedInText(text, "")), pictures)
 	}
 	return nil
+}
+
+// codexToolOutput is what a Codex tool answered: text, an object whose
+// output field is, or a list of text and pictures.
+func codexToolOutput(output json.RawMessage) (string, []*turnPicture) {
+	var text string
+	if err := json.Unmarshal(output, &text); err == nil {
+		return text, nil
+	}
+	var wrapped struct {
+		Output string `json:"output"`
+	}
+	if json.Unmarshal(output, &wrapped) == nil && wrapped.Output != "" {
+		return wrapped.Output, nil
+	}
+	var parts []struct {
+		Type     string `json:"type"`
+		Text     string `json:"text"`
+		ImageURL string `json:"image_url"`
+	}
+	if json.Unmarshal(output, &parts) != nil {
+		return "", nil
+	}
+	var said []string
+	var pictures []*turnPicture
+	pictureNumber := 0
+	for _, part := range parts {
+		switch part.Type {
+		case "input_image":
+			said = append(said, "(a picture)")
+			if picture := codexPicture(part.ImageURL, &pictureNumber); picture != nil {
+				pictures = append(pictures, picture)
+			}
+		default:
+			said = append(said, part.Text)
+		}
+	}
+	return strings.Join(said, "\n"), pictures
+}
+
+// codexPicture is a picture Codex keeps as a data address, numbered next in
+// its line; nil for one that is not held in the line.
+func codexPicture(imageURL string, pictureNumber *int) *turnPicture {
+	header, data, isData := strings.Cut(strings.TrimPrefix(imageURL, "data:"), ",")
+	if !strings.HasPrefix(imageURL, "data:") || !isData || !strings.HasSuffix(header, ";base64") {
+		return nil
+	}
+	*pictureNumber++
+	return &turnPicture{pictureNumber: *pictureNumber, mediaType: strings.TrimSuffix(header, ";base64"), base64Text: data}
 }
 
 // oneTurn is a turn of text, or none when there is no text.
