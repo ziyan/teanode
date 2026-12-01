@@ -164,6 +164,28 @@ func newFeedMediaKey() string {
 	return "m" + hex.EncodeToString(buffer)
 }
 
+// resolveFeedFiles checks that each file on the card is one of the agent's,
+// with its bytes, and fills in its name, type and size from the file, so a
+// card cannot show one file under another's name.
+func resolveFeedFiles(tx db.Transaction, agentId string, item *models.AgentFeedItem) error {
+	for index := range item.FeedMedia {
+		entry := &item.FeedMedia[index]
+		if entry.FeedMediaKind != models.FeedMediaFile {
+			continue
+		}
+		attachment, err := tx.GetAgentAttachment(entry.FileAttachmentID)
+		if err != nil && !errors.Is(err, db.ErrNotFound) {
+			return err
+		}
+		if attachment == nil || attachment.AgentID != agentId ||
+			attachment.MessageID == models.AttachmentMessageUpload || attachment.MessageID == models.AttachmentMessageUploadFeed {
+			return feedRefusal("media[%d]: %q is not a file of the agent's", index, entry.FileAttachmentID)
+		}
+		entry.FileName, entry.FileContentType, entry.FileSize = attachment.Name, attachment.ContentType, attachment.Size
+	}
+	return nil
+}
+
 // resolveFeedPhotos checks that each photo or video on the card is one the
 // person may see, and fills in its kind and size.
 func resolveFeedPhotos(tx db.Transaction, userId string, item *models.AgentFeedItem) error {

@@ -1284,7 +1284,7 @@ func (self *AskRun) turn() error {
 		// only a turn with none of its own (a late answer to a card) keeps
 		// one here.
 		if !settings.isAnsweringChatMessage() {
-			saved, err := keepPersonTurn(tx, settings)
+			saved, err := keepPersonTurn(ctx, tx, self.agent.settings.Storage, settings)
 			if err != nil {
 				return err
 			}

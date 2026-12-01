@@ -95,7 +95,13 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 		item, err := worker.SendFileToFeed(ctx, attachment.AgentID, attachment.ID, attachment.Caption, attachment.SentBy)
 		if err != nil {
 			log.Errorf("posting file %q to the feed failed: %s", attachment.ID, err)
-			writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "the file was kept, and could not be posted to the feed"})
+			// Waiting again, so the same address takes the bytes once more.
+			if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+				return tx.ReopenAgentAttachmentUploadForFeed(attachment.ID)
+			}); err != nil {
+				log.Errorf("reopening the upload of file %q failed: %s", attachment.ID, err)
+			}
+			writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be posted to the feed; send it again"})
 			return
 		}
 		writeJSON(response, http.StatusOK, map[string]any{

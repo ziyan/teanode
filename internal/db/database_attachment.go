@@ -87,6 +87,10 @@ type AttachmentOperation interface {
 	// chat is then handed over, one for the feed kept for its card. False
 	// when the file is not waiting for one, because it was uploaded already.
 	FinishAgentAttachmentUpload(attachmentId, contentType string, size int64) (bool, error)
+	// ReopenAgentAttachmentUploadForFeed puts an upload for the feed whose
+	// card could not be posted back to waiting for its bytes, so the
+	// program can send them again. Only a file no message holds.
+	ReopenAgentAttachmentUploadForFeed(attachmentId string) error
 
 	// KeepAgentAttachmentForFeed marks a file of the agent's as shown by a
 	// card of the feed, with the line sent with it, who sent it, and the
@@ -359,6 +363,11 @@ func (self *transaction) FinishAgentAttachmentUpload(attachmentId, contentType s
 		return false, updated.Error
 	}
 	return updated.RowsAffected > 0, nil
+}
+
+func (self *transaction) ReopenAgentAttachmentUploadForFeed(attachmentId string) error {
+	return self.tx.Model(&agentAttachmentModel{}).Where(`"id" = ? AND "message_id" = ? AND "conversation_id" = ''`, attachmentId, models.AttachmentMessageFeed).
+		Update("message_id", models.AttachmentMessageUploadFeed).Error
 }
 
 func (self *transaction) KeepAgentAttachmentForFeed(agentId, attachmentId, caption, sentBy, text string) error {

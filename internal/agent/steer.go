@@ -7,6 +7,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/storage"
 )
 
 // Steering: what the person writes while a turn of theirs is running goes
@@ -82,7 +83,7 @@ func (self *AskRun) takeSteering(ctx context.Context) ([]llm.ChatMessage, error)
 		}
 		var saved *models.AgentMessage
 		if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-			if saved, err = keepPersonTurn(tx, message.settings); err != nil {
+			if saved, err = keepPersonTurn(ctx, tx, self.agent.settings.Storage, message.settings); err != nil {
 				return err
 			}
 			_, err = tx.UpdateAgentConversation(message.settings.Conversation.ID, func(conversation *models.AgentConversation) error {
@@ -193,8 +194,9 @@ func (self *AskRun) SteeredInto() *AskRun {
 }
 
 // keepPersonTurn stores what the person said, with the files and threads
-// that came with it.
-func keepPersonTurn(tx db.Transaction, settings *AskSettings) (*models.AgentMessage, error) {
+// that came with it. The store holds the bytes of the files a card brings,
+// which are copied for the message.
+func keepPersonTurn(ctx context.Context, tx db.Transaction, store storage.Storage, settings *AskSettings) (*models.AgentMessage, error) {
 	// The references as they are kept and then told, in the transaction
 	// that keeps them: a finance transaction that is not the agent's, or a
 	// recording that is not its owner's, is dropped, and one that is carries what the model is told about it.
@@ -204,10 +206,12 @@ func keepPersonTurn(tx db.Transaction, settings *AskSettings) (*models.AgentMess
 			return nil, err
 		}
 		settings.References = references
-		// A card that shows a file sent to the feed brings the file with the
-		// message that discusses it: read for the model like a file the
-		// person attached, shown under the message, and kept with it.
-		cardFiles, err := feedReferenceFiles(tx, settings.Agent.ID, settings.References, settings.Attachments)
+		// A card that shows a file sent to the feed brings a copy of the file
+		// with the message that discusses it: read for the model like a file
+		// the person attached, shown under the message, and kept with it,
+		// while the card keeps its own for the next message that discusses
+		// it.
+		cardFiles, err := feedReferenceFiles(ctx, tx, store, settings.Agent.ID, settings.References, settings.Attachments)
 		if err != nil {
 			return nil, err
 		}
