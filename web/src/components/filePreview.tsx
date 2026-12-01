@@ -215,8 +215,10 @@ export function useFilePreview(): {
 
 // FilePreviewLink is a link to a file that shows it in place on a plain click.
 // It stays an anchor to the file, so a middle or modified click opens the
-// address in a tab of its own. A file that cannot be shown keeps the old
-// behavior: a download where `isDownloadedOtherwise` is set, otherwise a new tab.
+// address in a tab of its own. A file known not to be one it can show keeps
+// the old behavior: a download where `isDownloadedOtherwise` is set, otherwise
+// a new tab; one whose type had to be asked for is saved as the download the
+// server serves it as.
 export function FilePreviewLink({
   address,
   name,
@@ -265,7 +267,10 @@ export function FilePreviewLink({
           void contentTypeOfFile(address).then((asked) => {
             const askedKind = fileKindOf(asked, name)
             if (isFilePreviewable(askedKind)) openPreviewFor(target, { address, name, kind: askedKind })
-            else window.open(address, '_blank', 'noopener')
+            // Anything the preview cannot show is served as a download, which
+            // saves without leaving the page; a new tab opened after the
+            // question is one a browser may block.
+            else window.location.assign(address)
           })
         }}
       >
