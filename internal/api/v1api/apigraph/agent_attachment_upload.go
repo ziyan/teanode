@@ -139,20 +139,26 @@ type AgentFileUpload struct {
 const SendAgentFileToMainChatSentBy = "you"
 
 func (self *graph) SendAgentFileToMainChat(ctx context.Context, arguments SendAgentFileArguments) (*AgentFileUpload, error) {
-	return self.sendAgentFile(ctx, arguments, false)
+	_, found, err := self.requireAgentPerson(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return self.sendAgentFile(ctx, found, arguments, false)
 }
 
 // SendAgentFileToFeed is SendAgentFileToMainChat for a card of the feed,
 // posted when the bytes arrive.
 func (self *graph) SendAgentFileToFeed(ctx context.Context, arguments SendAgentFileArguments) (*AgentFileUpload, error) {
-	return self.sendAgentFile(ctx, arguments, true)
-}
-
-func (self *graph) sendAgentFile(ctx context.Context, arguments SendAgentFileArguments, isForFeed bool) (*AgentFileUpload, error) {
 	_, found, err := self.requireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
+	return self.sendAgentFile(ctx, found, arguments, true)
+}
+
+// sendAgentFile makes the waiting upload for a caller each resolver has
+// already authorized as the agent's person.
+func (self *graph) sendAgentFile(ctx context.Context, found *models.Agent, arguments SendAgentFileArguments, isForFeed bool) (*AgentFileUpload, error) {
 	worker := self.agentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
