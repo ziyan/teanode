@@ -6,6 +6,7 @@ import { CopyIconButton, ErrorMessage, Loading, Tag, formatMoney } from '../../c
 import { Column, DataTable, Range } from '../../components/dataTable'
 import { ConfirmDialog, FormDialog } from '../../components/dialog'
 import { PictureIcon, RefreshIcon } from '../../components/icons'
+import { DocumentInPlace, FilePreviewLink } from '../../components/filePreview'
 import { ZoomablePicture } from '../../components/lightbox'
 import { usePageInAddress } from '../../components/pager'
 import { Select } from '../../components/select'
@@ -942,35 +943,36 @@ function TaxInvestmentPanel({ investment }: { investment: TaxYearInvestment }) {
 // --- the documents ----------------------------------------------------------
 
 // TaxDocumentSource opens the file a paystub or W-2 was read from: a PDF
-// in a new tab, a photo the same way.
+// or a photo, shown over the page.
 function TaxDocumentSource({ agentAttachmentId, name }: { agentAttachmentId: string; name: string }) {
   const { t } = useTranslation()
   return (
     <Tooltip label={t('finance.openTaxDocumentFile')}>
-      <a
+      <FilePreviewLink
         className="icon-button is-compact"
-        href={`${AGENT_ATTACHMENTS_PATH}/${encodeURIComponent(agentAttachmentId)}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={`${name}: ${t('finance.openTaxDocumentFile')}`}
+        address={`${AGENT_ATTACHMENTS_PATH}/${encodeURIComponent(agentAttachmentId)}`}
+        name={name}
+        ariaLabel={`${name}: ${t('finance.openTaxDocumentFile')}`}
       >
         <PictureIcon />
-      </a>
+      </FilePreviewLink>
     </Tooltip>
   )
 }
 
 // TaxDocumentPicture is the photo a document was read from, above its rows
 // so the two can be compared, zoomed over the page on a tap. A PDF does not
-// load as a picture and shows nothing here; TaxDocumentSource opens it.
+// load as a picture and is shown in place of one.
 function TaxDocumentPicture({ agentAttachmentId, name }: { agentAttachmentId: string; name: string }) {
   const { t } = useTranslation()
   const [isUnreadable, setIsUnreadable] = useState(false)
-  if (!agentAttachmentId || isUnreadable) return null
+  if (!agentAttachmentId) return null
+  const source = `${AGENT_ATTACHMENTS_PATH}/${encodeURIComponent(agentAttachmentId)}`
+  if (isUnreadable) return <DocumentInPlace address={source} name={name} className="finance-receipt-document" />
   return (
     <div className="finance-receipt-photo">
       <ZoomablePicture
-        source={`${AGENT_ATTACHMENTS_PATH}/${encodeURIComponent(agentAttachmentId)}`}
+        source={source}
         name={name}
         imageClassName="finance-receipt-photo-image"
         openTitle={t('finance.zoomReceiptPhoto')}

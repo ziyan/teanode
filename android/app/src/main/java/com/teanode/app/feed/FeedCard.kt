@@ -255,6 +255,8 @@ private fun FeedCardContent(item: AgentFeedItemView, actions: FeedActions, isSta
     FeedCardHeader(item, isLargeText)
     FeedCardTitle(item, isFolded = false, onToggleFold = onFold)
     FeedLayoutBody(item, actions)
+    // A file sent to the feed sits under the words that say what it is, not across the top where the pictures go.
+    if (item.fileRows.isNotEmpty()) FeedFileRows(item.fileRows)
     FeedResolutionNote(item)
     FeedCharts(item.drawableCharts)
     FeedAnswerArea(item, actions)

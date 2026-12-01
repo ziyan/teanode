@@ -53,6 +53,10 @@ class FeedCardsScreenshotTest {
 
     @Test fun `camera still at the largest text`() { drawCard(FeedDemoIDs.CAMERA_STILL, Look.Light, 2f); composeRule.photograph("feed-cards-camera-still-largest-text-light") }
 
+    @Test fun `file card light`() { drawCard(FeedDemoIDs.FILE_PDF, Look.Light); composeRule.photograph("feed-cards-file-light") }
+
+    @Test fun `file card dark`() { drawCard(FeedDemoIDs.FILE_PDF, Look.Dark); composeRule.photograph("feed-cards-file-dark") }
+
     @Test fun `folded answered card light`() { drawCard(FeedDemoIDs.ANSWERED_FOLDED, Look.Light); composeRule.photograph("feed-cards-answered-folded-light") }
 
     @Test fun `folded answered card dark`() { drawCard(FeedDemoIDs.ANSWERED_FOLDED, Look.Dark); composeRule.photograph("feed-cards-answered-folded-dark") }

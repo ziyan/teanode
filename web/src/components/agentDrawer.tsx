@@ -29,6 +29,7 @@ import { budgetNearness, formatClock, formatCount, formatMoney, formatTime } fro
 import { useResolvedTheme } from './theme'
 import { Tooltip } from './tooltip'
 import { IconButton } from './iconButton'
+import { FilePreviewLink, fileKindOf, isFilePreviewable, isPlainClick, useFilePreview } from './filePreview'
 import { SearchField } from './searchField'
 import { MenuButton } from './menuButton'
 import { Markdown } from './markdown'
@@ -1928,6 +1929,47 @@ export function QuestionCard({
   )
 }
 
+// AttachmentChip is a file under a turn that is not a picture of the kinds
+// shown small. One that can be shown (a PDF, a video, a sound, text) opens
+// in the preview on a plain click, with the signed address when the drawer is
+// framed elsewhere; the rest is still a download.
+function AttachmentChip({ attachment }: { attachment: Attachment }) {
+  const { openPreview, openPreviewFor, previewElement } = useFilePreview()
+  const address = attachmentHref(attachment)
+  const kind = fileKindOf(attachment.contentType, attachment.name)
+  const isShown = isFilePreviewable(kind)
+  return (
+    <>
+      <a
+        href={address}
+        className="agent-attachment-chip"
+        download={isShown ? undefined : attachment.name}
+        onClick={(event) => {
+          if (!isShown) {
+            openAttachment(event)
+            return
+          }
+          if (!framedDrawer) {
+            openPreview(event, { address, name: attachment.name, kind })
+            return
+          }
+          // Framed, there is no cookie to load the file with: the preview
+          // gets the address the server signed for this one file.
+          if (!isPlainClick(event)) return
+          event.preventDefault()
+          const element = event.currentTarget
+          void sharedAttachment(attachment.id).then((signed) =>
+            openPreviewFor(element, { address: signed, name: attachment.name, kind }),
+          )
+        }}
+      >
+        <PaperclipIcon size={12} /> {attachment.name} <span className="muted">{formatBytes(attachment.size)}</span>
+      </a>
+      {previewElement}
+    </>
+  )
+}
+
 // AttachmentChips are the files under a turn: a picture shown small, the
 // rest named, each a link to the file itself.
 function AttachmentChips({ attachments }: { attachments: Attachment[] }) {
@@ -1946,15 +1988,7 @@ function AttachmentChips({ attachments }: { attachments: Attachment[] }) {
         ) : isImage(attachment.contentType) ? (
           <AttachedPicture key={attachment.id} attachment={attachment} />
         ) : (
-          <a
-            key={attachment.id}
-            href={attachmentHref(attachment)}
-            className="agent-attachment-chip"
-            download={attachment.name}
-            onClick={openAttachment}
-          >
-            <PaperclipIcon size={12} /> {attachment.name} <span className="muted">{formatBytes(attachment.size)}</span>
-          </a>
+          <AttachmentChip key={attachment.id} attachment={attachment} />
         ),
       )}
     </div>
@@ -2129,9 +2163,9 @@ export function FileCard({ file }: { file: SharedFile }) {
     // A page sent to the main chat is shown as an artifact is: in a frame of
     // its own with no way out of it, which is how the server serves it.
     <iframe className="agent-artifact-frame" title={file.name} src={signed} sandbox="allow-scripts" />
-  ) : file.sent_by && type.startsWith('application/pdf') ? (
-    // A PDF sent to the main chat opens in the browser's own viewer, which
-    // a sandboxed frame would refuse to run.
+  ) : type.startsWith('application/pdf') ? (
+    // A PDF opens in the browser's own viewer, which a sandboxed frame would
+    // refuse to run, so it is framed as it is served: with no sandbox.
     <iframe className="agent-file-document" title={file.name} src={signed} />
   ) : null
   return (
@@ -2225,10 +2259,14 @@ function CitedPicture({ file }: { file: CitedFile }) {
           imageClassName="agent-cited-image"
           openTitle={t('agentDrawer.citedOpen')}
         />
-      ) : (
+      ) : framedDrawer ? (
         <a className="link" href={file.path} target="_blank" rel="noreferrer">
           {file.name}
         </a>
+      ) : (
+        <FilePreviewLink className="link" address={file.path} name={file.name} contentType={file.contentType}>
+          {file.name}
+        </FilePreviewLink>
       )}
       <span className="muted">{said}</span>
     </span>

@@ -221,7 +221,7 @@ func (self *Agent) readDocumentSource(ctx context.Context, run *Run, attachmentI
 		if len(source.pictures) == 0 {
 			source.unreadableWhy = "the PDF has no text, and no page of it renders to a picture small enough for a model"
 		}
-	case utf8.Valid(content) && isTextAttachment(attachment.Name, attachment.ContentType):
+	case utf8.Valid(content) && IsTextAttachment(attachment.Name, attachment.ContentType):
 		source.documentText = string(content)
 	default:
 		source.unreadableWhy = "it is not a PDF, a picture or a text file"

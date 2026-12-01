@@ -40,7 +40,7 @@ import {
 import { feedClockTextOf } from '../components/feedClock'
 import { chartBlocksOf, FeedChartBlocks, type FeedChartBlockData } from '../components/feedChart'
 import { FeedLayoutContent, parseFeedLayout, webAddressOf } from '../components/feedLayouts'
-import { FeedMediaGallery } from '../components/feedMedia'
+import { FeedFileRow, FeedMediaGallery } from '../components/feedMedia'
 import {
   feedHeaderLabelOf,
   isMotionReduced,
@@ -166,7 +166,7 @@ const ITEM_FIELDS = `feedItemId feedItemKind feedSourceKind feedSourceId feedSou
   recordReferences { itemId threadId subject from path name recordingId recordingTitle photoId photoTitle financeTransactionId postedOn amount currencyCode merchantName description }
   choices { choiceKey choiceLabel choiceRole } chosenChoiceKey chosenAt outcomeText isOutcomePending
   feedUrgency isLiked isRead isDismissed dismissedAt postedAt updatedAt feedStackKey stackItemCount stackUnreadCount feedStackTitle stackPosition feedCardLayout layoutContent
-  feedMedia { mediaKey feedMediaKind imageUrl videoUrl linkUrl siteName mediaCaption widthPixels heightPixels listRowIndex cameraName capturedAt stillReason playbackUrl liveUrl }
+  feedMedia { mediaKey feedMediaKind imageUrl videoUrl linkUrl siteName mediaCaption widthPixels heightPixels listRowIndex cameraName capturedAt stillReason playbackUrl liveUrl fileAttachmentId fileName fileContentType fileSize fileUrl }
   isResolved resolvedAt resolutionNote resolvedByKind
   chartBlocks { chartKind chartTitle unit provenance xLabels series { seriesName seriesRole values } markers { markerAt markerLabel } bars { barLabel barValue } }`
 
@@ -1020,7 +1020,7 @@ function FeedCard({
 
   const chosen = item.choices.find((choice) => choice.choiceKey === item.chosenChoiceKey)
   const layout = parseFeedLayout(item.feedCardLayout, item.layoutContent)
-  const { cardMedia, rowMediaByIndex } = splitFeedMedia(item.feedMedia)
+  const { cardMedia, rowMediaByIndex, fileRows } = splitFeedMedia(item.feedMedia)
   const hasCardMedia = cardMedia.length > 0
   const headerLabel = feedHeaderLabelOf(cardMedia, item.feedSourceTitle)
   const weatherGradient =
@@ -1118,6 +1118,13 @@ function FeedCard({
                   <Markdown text={item.body} />
                 </div>
               )
+            )}
+            {fileRows.length > 0 && (
+              <div className="feed-file-rows">
+                {fileRows.map((media) => (
+                  <FeedFileRow key={media.mediaKey} media={media} />
+                ))}
+              </div>
             )}
             {item.isResolved && item.resolutionNote && (
               <p className="muted feed-resolution-note">{item.resolutionNote}</p>

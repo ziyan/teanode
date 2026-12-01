@@ -652,11 +652,6 @@ final class AppModel {
     /// Why a file could not be shown.
     var previewProblemText: String?
 
-    var isShowingPreviewProblem: Bool {
-        get { previewProblemText != nil }
-        set { if !newValue { previewProblemText = nil } }
-    }
-
     /// Reads the agent's name, and whether the person has turned it on.
     func loadAgentName() async {
         if let connection, let identity = try? await connection.agentIdentity() {

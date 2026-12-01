@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/db"
@@ -79,8 +80,8 @@ func TestAFileUploadedForTheMainChatIsPostedOnce(test *testing.T) {
 }
 
 // A page or a PDF sent to the main chat opens in place: the page in the
-// sandbox an artifact is shown in. One handed over in a conversation still
-// downloads.
+// sandbox an artifact is shown in. A PDF handed over in a conversation opens
+// in place too.
 func TestAPageSentToTheMainChatOpensInItsSandbox(test *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/agent/attachments/attachment-3", nil)
 	recorder := httptest.NewRecorder()
@@ -101,7 +102,67 @@ func TestAPageSentToTheMainChatOpensInItsSandbox(test *testing.T) {
 	recorder = httptest.NewRecorder()
 	handed := &models.AgentAttachment{ID: "attachment-5", Name: "report.pdf", ContentType: "application/pdf", MessageID: models.AttachmentMessageShared}
 	writeAgentAttachment(recorder, request, handed, []byte("%PDF-1.4"))
-	if recorder.Header().Get("Content-Type") != "application/octet-stream" {
-		test.Errorf("a PDF handed over in a conversation: %v", recorder.Header())
+	if recorder.Header().Get("Content-Type") != "application/pdf" || !strings.HasPrefix(recorder.Header().Get("Content-Disposition"), "inline") {
+		test.Errorf("a PDF handed over in a conversation does not open in place: %v", recorder.Header())
+	}
+}
+
+// An upload for the feed becomes a card once its bytes arrive, and not
+// before; the card shows the file at the address that hands it back.
+func TestAFileUploadedForTheFeedIsACardOnceItArrives(test *testing.T) {
+	world := newPhotoWorld(test)
+	world.withAssistant()
+	userId := world.person("feed-sender", models.PermissionAgentUse)
+	person := world.giveAgent(userId, true)
+	var waiting *models.AgentAttachment
+	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+		var err error
+		if waiting, err = tx.CreateAgentAttachment(&models.AgentAttachment{AgentID: person.ID, MessageID: models.AttachmentMessageUploadFeed, Name: "chart.png", ContentType: "image/png", Caption: "The week's chart", SentBy: "Example Coder"}); err != nil {
+			test.Fatal(err)
+		}
+	})
+	cards := func() []*models.AgentFeedItem {
+		test.Helper()
+		var items []*models.AgentFeedItem
+		dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+			var err error
+			if items, _, err = tx.ListAgentFeedItems(userId, nil, 10, false, time.Now()); err != nil {
+				test.Fatal(err)
+			}
+		})
+		return items
+	}
+	if len(cards()) != 0 {
+		test.Fatal("a card was posted before the file arrived")
+	}
+	worker := world.graph.settings.Agent.(*agent.Agent)
+	request, err := http.NewRequest(http.MethodPut, worker.UploadLinkFrom(world.server.URL, waiting.ID), bytes.NewReader([]byte("\x89PNG a picture")))
+	if err != nil {
+		test.Fatal(err)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		test.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		test.Fatalf("the upload answered %d", response.StatusCode)
+	}
+	posted := cards()
+	if len(posted) != 1 || posted[0].Title != "The week's chart" || len(posted[0].FeedMedia) != 1 || posted[0].FeedMedia[0].FileAttachmentID != waiting.ID {
+		test.Fatalf("the feed has %+v", posted)
+	}
+	views := feedMediaViews(posted[0])
+	if len(views) != 1 || views[0].FeedMediaKind != "file" || views[0].FileURL != "/api/v1/agent/attachments/"+waiting.ID || views[0].ImageURL != views[0].FileURL || views[0].FileName != "chart.png" {
+		test.Errorf("the card's file is drawn as %+v", views)
+	}
+	var kept *models.AgentAttachment
+	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+		if kept, err = tx.GetAgentAttachment(waiting.ID); err != nil {
+			test.Fatal(err)
+		}
+	})
+	if kept.MessageID != models.AttachmentMessageFeed {
+		test.Errorf("the file is kept as %q", kept.MessageID)
 	}
 }

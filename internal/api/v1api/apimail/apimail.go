@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/op/go-logging"
@@ -89,49 +90,25 @@ func (self *mail) attachmentView(response http.ResponseWriter, request *http.Req
 		return
 	}
 
-	// The sender's content type, but never one the browser will run as part
-	// of this origin: a message is written by a stranger, and an attachment
-	// they called text/html would be a page on the dashboard's own origin.
-	contentType := part.ContentType
-	disposition := "attachment"
-	if isSafeToDisplay(contentType) {
-		// An image the message refers to has to render in place rather than
-		// download, which is the whole point of resolving cid: to here.
-		disposition = "inline"
-	} else {
-		contentType = "application/octet-stream"
-	}
-
-	response.Header().Set("Content-Type", contentType)
+	// The sender's content type when it is one the person can look at in
+	// place (a picture, a video, a sound, a PDF, text shown as its words),
+	// but never one the browser runs as part of this origin: a message is
+	// written by a stranger, and an attachment they called text/html would
+	// be a page on the dashboard's own origin. Anything else is a download.
+	// The policy keeps whatever it turns out to be on its own: nothing loaded
+	// and nothing run, except that a PDF has only who may frame it, since a
+	// sandbox stops the browser's PDF viewer, which runs nothing of this
+	// origin's either; one that does not begin as a PDF is a download.
+	view := api.ViewOfContent(part.Filename, part.ContentType, part.Content)
+	response.Header().Set("Content-Type", view.ContentType)
 	response.Header().Set("Content-Disposition",
-		fmt.Sprintf("%s; filename=%q", disposition, attachmentFilename(part.Filename, index)))
+		fmt.Sprintf("%s; filename=%q", view.Disposition, attachmentFilename(part.Filename, index)))
 	// A stranger's file must not be sniffed into something executable.
 	response.Header().Set("X-Content-Type-Options", "nosniff")
-	// And whatever it turns out to be, it is on its own: no origin, nothing
-	// loaded, nothing run. The short list above is the first answer and this
-	// is the second, which matters most for the one displayable type that is
-	// a program -- a PDF can carry script, and it is shown by the browser on
-	// the origin the dashboard's session belongs to. The same header the
-	// address book puts on a contact's picture.
-	response.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	response.WriteHeader(http.StatusOK)
-	if _, err := response.Write(part.Content); err != nil {
-		log.Debugf("failed to write attachment %d of %q: %s", index, variables["mailId"], err)
-	}
-}
-
-// displayable are the types served as themselves and shown in place. Images
-// and PDFs, because that is what a message embeds and what a reader expects
-// to look at rather than save; everything else is handed over as a download,
-// so nothing a sender chose decides how the browser treats it.
-var displayable = map[string]bool{
-	"image/png": true, "image/jpeg": true, "image/gif": true,
-	"image/webp": true, "image/bmp": true, "image/x-icon": true,
-	"application/pdf": true,
-}
-
-func isSafeToDisplay(contentType string) bool {
-	return displayable[strings.ToLower(strings.TrimSpace(contentType))]
+	response.Header().Set("Content-Security-Policy", view.ContentSecurityPolicy)
+	// A range for a video or a sound, which a player asks for before it
+	// plays; the name is left out so the type set above is the one sent.
+	http.ServeContent(response, request, "", time.Time{}, bytes.NewReader(part.Content))
 }
 
 // attachmentFilename keeps a sender's filename from being a path or a quote,

@@ -326,31 +326,21 @@ func writeAgentAttachment(response http.ResponseWriter, request *http.Request, a
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
-	// A picture is shown in the page. An artifact — a page, a drawing, a
-	// document the agent made — is shown too, but in a sandbox of its own:
+	// A picture, a video or a sound is shown in the page, a PDF in the
+	// browser's viewer and a text file as plain text, so the person can look
+	// at any of them without downloading it. An artifact (a page, a drawing,
+	// a document the agent made) is shown too, but in a sandbox of its own:
 	// an origin that is nobody's, no request to anywhere, so a script in it
 	// can draw a chart and reach nothing else. Anything else is handed over
 	// as a file, so a browser never runs what somebody uploaded.
-	disposition := "attachment"
-	switch {
-	case agent.IsImageAttachment(contentType), agent.IsMediaAttachment(contentType):
-		// A picture, a video or a sound plays in the page; a browser
-		// runs nothing in those.
-		disposition = "inline"
-	case attachment.MessageID == "artifact", isSentPage(attachment, contentType):
+	var disposition string
+	if attachment.MessageID == "artifact" || isSentPage(attachment, contentType) {
 		disposition = "inline"
 		response.Header().Set("Content-Security-Policy", artifactPolicy(request.Host))
-	case isSentPDF(attachment, contentType):
-		// A PDF sent to the main chat opens in the browser's viewer, which
-		// runs nothing of this origin's; the person asked for it to open
-		// in place. The dashboard frames it in the drawer, which the
-		// dashboard's own policy (frame-ancestors 'none') would refuse; a
-		// sandbox would stop the viewer, so the policy only says who may
-		// frame it: the dashboard, and the extension's side panel it is in.
-		disposition = "inline"
-		response.Header().Set("Content-Security-Policy", "frame-ancestors 'self' chrome-extension:")
-	default:
-		contentType = "application/octet-stream"
+	} else {
+		view := api.ViewOfContent(attachment.Name, contentType, content)
+		contentType, disposition = view.ContentType, view.Disposition
+		response.Header().Set("Content-Security-Policy", view.ContentSecurityPolicy)
 	}
 	response.Header().Set("Content-Type", contentType)
 	response.Header().Set("Content-Disposition", fmt.Sprintf("%s; filename=%q", disposition, attachment.Name))
@@ -368,15 +358,9 @@ func isSentPage(attachment *models.AgentAttachment, contentType string) bool {
 	return attachment.SentBy != "" && (mediaTypeOf(contentType) == "text/html" || mediaTypeOf(contentType) == "image/svg+xml")
 }
 
-// isSentPDF says the file is a PDF sent to the person's main chat.
-func isSentPDF(attachment *models.AgentAttachment, contentType string) bool {
-	return attachment.SentBy != "" && mediaTypeOf(contentType) == "application/pdf"
-}
-
 // mediaTypeOf is a content type without its parameters, in lower case.
 func mediaTypeOf(contentType string) string {
-	mediaType, _, _ := strings.Cut(contentType, ";")
-	return strings.ToLower(strings.TrimSpace(mediaType))
+	return api.MediaTypeOf(contentType)
 }
 
 // hostName is what a host header may look like to be written into a policy:

@@ -48,7 +48,7 @@ func TestFinanceTransactionReferenceIsDescribedInTheTurn(t *testing.T) {
 	var stored *models.AgentMessage
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
 		var err error
-		if stored, err = keepPersonTurn(tx, settings); err != nil {
+		if stored, err = keepPersonTurn(t.Context(), tx, nil, settings); err != nil {
 			t.Fatalf("keepPersonTurn: %s", err)
 		}
 	})
@@ -155,7 +155,7 @@ func TestAnotherAgentsFinanceTransactionReferenceIsDropped(t *testing.T) {
 	var stored *models.AgentMessage
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
 		var err error
-		if stored, err = keepPersonTurn(tx, settings); err != nil {
+		if stored, err = keepPersonTurn(t.Context(), tx, nil, settings); err != nil {
 			t.Fatalf("keepPersonTurn: %s", err)
 		}
 	})

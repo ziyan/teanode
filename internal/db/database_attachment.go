@@ -83,9 +83,20 @@ type AttachmentOperation interface {
 	PostedAgentAttachmentToMainChat(attachmentId, conversationId string) (bool, error)
 
 	// FinishAgentAttachmentUpload records that the bytes of a file waiting
-	// for its upload arrived, with their size and type. False when the
-	// file is not waiting for one, because it was uploaded already.
+	// for its upload arrived, with their size and type: one for the main
+	// chat is then handed over, one for the feed kept for its card. False
+	// when the file is not waiting for one, because it was uploaded already.
 	FinishAgentAttachmentUpload(attachmentId, contentType string, size int64) (bool, error)
+	// ReopenAgentAttachmentUploadForFeed puts an upload for the feed whose
+	// card could not be posted back to waiting for its bytes, so the
+	// program can send them again. Only a file no message holds.
+	ReopenAgentAttachmentUploadForFeed(attachmentId string) error
+
+	// KeepAgentAttachmentForFeed marks a file of the agent's as shown by a
+	// card of the feed, with the line sent with it, who sent it, and the
+	// text a model reads of it: it belongs to no conversation, and is kept
+	// while a card holds it. ErrNotFound when the agent has no such file.
+	KeepAgentAttachmentForFeed(agentId, attachmentId, caption, sentBy, text string) error
 }
 
 // TaxDocumentUnreadRetention is how long a file handed in as a paystub or
@@ -243,8 +254,13 @@ func (self *transaction) ListOrphanAgentAttachments(before time.Time) ([]*models
 	// readable) goes, since it holds the person's taxpayer number.
 	// A file a job is still to read (a photo's copy waiting behind a backlog)
 	// is kept until the job has run.
-	// A file a program was to upload and never did is an orphan as well.
-	if err := self.tx.Where(`"message_id" IN ('', 'upload') AND "created_at" < ? AND "finance_transaction_id" IS NULL
+	// A file a program was to upload and never did is an orphan as well,
+	// as is a file for the feed no card holds any more: the card was
+	// deleted, or changed to show something else.
+	if err := self.tx.Where(`("message_id" IN ('', 'upload', 'upload_feed') OR ("message_id" = 'feed'
+			AND NOT EXISTS (SELECT 1 FROM "agent_feed_item" WHERE "agent_id" = "agent_attachment"."agent_id"
+				AND "feed_media" @> jsonb_build_array(jsonb_build_object('fileAttachmentId', "agent_attachment"."id")))))
+		AND "created_at" < ? AND "finance_transaction_id" IS NULL
 		AND (NOT "is_tax_document" OR ("created_at" < ?
 			AND NOT EXISTS (SELECT 1 FROM "agent_finance_paystub" WHERE "agent_attachment_id" = "agent_attachment"."id")
 			AND NOT EXISTS (SELECT 1 FROM "agent_finance_tax_form" WHERE "agent_attachment_id" = "agent_attachment"."id")))
@@ -340,10 +356,28 @@ func (self *transaction) PostedAgentAttachmentToMainChat(attachmentId, conversat
 }
 
 func (self *transaction) FinishAgentAttachmentUpload(attachmentId, contentType string, size int64) (bool, error) {
-	updated := self.tx.Model(&agentAttachmentModel{}).Where(`"id" = ? AND "message_id" = ?`, attachmentId, models.AttachmentMessageUpload).
-		Updates(map[string]any{"content_type": truncateRunes(contentType, 128), "size": size, "message_id": models.AttachmentMessageShared})
+	updated := self.tx.Model(&agentAttachmentModel{}).Where(`"id" = ? AND "message_id" IN ?`, attachmentId, []string{models.AttachmentMessageUpload, models.AttachmentMessageUploadFeed}).
+		Updates(map[string]any{"content_type": truncateRunes(contentType, 128), "size": size,
+			"message_id": gorm.Expr(`CASE WHEN "message_id" = ? THEN ? ELSE ? END`, models.AttachmentMessageUploadFeed, models.AttachmentMessageFeed, models.AttachmentMessageShared)})
 	if updated.Error != nil {
 		return false, updated.Error
 	}
 	return updated.RowsAffected > 0, nil
+}
+
+func (self *transaction) ReopenAgentAttachmentUploadForFeed(attachmentId string) error {
+	return self.tx.Model(&agentAttachmentModel{}).Where(`"id" = ? AND "message_id" = ? AND "conversation_id" = ''`, attachmentId, models.AttachmentMessageFeed).
+		Update("message_id", models.AttachmentMessageUploadFeed).Error
+}
+
+func (self *transaction) KeepAgentAttachmentForFeed(agentId, attachmentId, caption, sentBy, text string) error {
+	updated := self.tx.Model(&agentAttachmentModel{}).Where(`"agent_id" = ? AND "id" = ?`, agentId, attachmentId).
+		Updates(map[string]any{"caption": caption, "sent_by": truncateRunes(sentBy, 255), "text": text, "conversation_id": "", "message_id": models.AttachmentMessageFeed})
+	if updated.Error != nil {
+		return updated.Error
+	}
+	if updated.RowsAffected == 0 {
+		return ErrNotFound
+	}
+	return nil
 }

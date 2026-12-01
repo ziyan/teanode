@@ -1,15 +1,17 @@
 package apigraph
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gorilla/mux"
 
 	"github.com/ziyan/teanode/internal/agent"
+	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
@@ -68,31 +70,22 @@ func (self *graph) agentDocumentFileView(response http.ResponseWriter, request *
 		return
 	}
 
-	contentType := document.ContentType()
-	// A picture is shown in the page. Anything else is handed over as a
-	// file, under a type that says nothing about how to run it, so that a
-	// browser never runs what a person's archive happened to contain.
-	disposition := "attachment"
-	if agent.IsImageAttachment(contentType) {
-		disposition = "inline"
-		// It is a picture and nothing else, whatever it turns out to
-		// contain: nothing here loads anything, and nothing here runs.
-		response.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	} else {
-		contentType = "application/octet-stream"
-	}
-	response.Header().Set("Content-Type", contentType)
-	response.Header().Set("Content-Length", strconv.Itoa(len(content)))
-	response.Header().Set("Content-Disposition", fmt.Sprintf("%s; filename=%q", disposition, documentFileName(document)))
+	// A picture, a video, a sound, a PDF or text is shown in place, so the
+	// person can look at it without downloading it; anything else is handed
+	// over as a file, under a type that says nothing about how to run it, so
+	// that a browser never runs what a person's archive happened to contain.
+	view := api.ViewOfContent(documentFileName(document), document.ContentType(), content)
+	response.Header().Set("Content-Type", view.ContentType)
+	response.Header().Set("Content-Disposition", fmt.Sprintf("%s; filename=%q", view.Disposition, documentFileName(document)))
+	response.Header().Set("Content-Security-Policy", view.ContentSecurityPolicy)
 	response.Header().Set("X-Content-Type-Options", "nosniff")
 	// Private, because it is one person's archive. Held for an hour,
 	// because the bytes are keyed by their own hash and cannot change
 	// under a reader.
 	response.Header().Set("Cache-Control", "private, max-age=3600")
-	response.WriteHeader(http.StatusOK)
-	if _, err := response.Write(content); err != nil {
-		log.Debugf("the file of %s could not be written: %s", document.ID, err)
-	}
+	// A range for a video or a sound; the name is left out so the type set
+	// above is the one sent.
+	http.ServeContent(response, request, "", time.Time{}, bytes.NewReader(content))
 }
 
 // documentFileName is what the file is called when it is saved: the

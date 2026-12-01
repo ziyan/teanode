@@ -23,7 +23,7 @@ chosenChoiceKey chosenAt outcomeText isOutcomePending feedUrgency isLiked isRead
 feedStackKey stackItemCount stackUnreadCount feedStackTitle stackPosition feedCardLayout layoutContent
 isResolved resolvedAt resolutionNote resolvedByKind
 chartBlocks { chartKind chartTitle unit provenance xLabels series { seriesName seriesRole values } markers { markerAt markerLabel } bars { barLabel barValue } }
-feedMedia { mediaKey feedMediaKind imageUrl videoUrl linkUrl siteName mediaCaption widthPixels heightPixels listRowIndex cameraName capturedAt stillReason playbackUrl liveUrl }"""
+feedMedia { mediaKey feedMediaKind imageUrl videoUrl linkUrl siteName mediaCaption widthPixels heightPixels listRowIndex cameraName capturedAt stillReason playbackUrl liveUrl fileAttachmentId fileName fileContentType fileSize fileUrl }"""
 
     const val LIST_AGENT_FEED_STACK = """query (${'$'}feedStackKey: String!, ${'$'}first: Int, ${'$'}after: String) {
   ListAgentFeedStack(feedStackKey: ${'$'}feedStackKey, first: ${'$'}first, after: ${'$'}after) {
@@ -72,8 +72,8 @@ feedMedia { mediaKey feedMediaKind imageUrl videoUrl linkUrl siteName mediaCapti
     const val AGENT_FEED_CHANGED = """subscription { AgentFeedChanged { feedItemId feedChange unreadCount } }"""
 }
 
-/** The kinds of picture a card carries: one of the person's photos, one of their videos, the picture of a web page, or a still from one of their cameras. */
-enum class AgentFeedMediaKind { Photo, Video, Picture, CameraStill;
+/** The kinds of picture a card carries: one of the person's photos, one of their videos, the picture of a web page, a still from one of their cameras, or a file the agent sent. */
+enum class AgentFeedMediaKind { Photo, Video, Picture, CameraStill, File;
 
     companion object {
         /** A kind a newer server sends is drawn as a picture: its image is all the app can be sure to have. */
@@ -81,6 +81,7 @@ enum class AgentFeedMediaKind { Photo, Video, Picture, CameraStill;
             "photo" -> Photo
             "video" -> Video
             "camera_still" -> CameraStill
+            "file" -> File
             else -> Picture
         }
     }
@@ -118,10 +119,43 @@ data class AgentFeedMediaView(
     val playbackUrl: String? = null,
     /** Where the camera's live view opens (https or the app's own scheme); missing when there is none. */
     val liveUrl: String? = null,
+    /** A file entry's agent attachment; missing for the others. */
+    val fileAttachmentId: String? = null,
+    val fileName: String? = null,
+    val fileContentType: String? = null,
+    /** The file's size in bytes, the type an agent attachment's size is. */
+    val fileSize: Int? = null,
+    /** The server path that hands the file to the signed-in person; missing for the others. */
+    val fileUrl: String? = null,
 ) {
     val kind: AgentFeedMediaKind get() = AgentFeedMediaKind.of(feedMediaKind)
 
     val isCameraStill: Boolean get() = kind == AgentFeedMediaKind.CameraStill
+
+    val isFile: Boolean get() = kind == AgentFeedMediaKind.File
+
+    /** Whether a file entry is a picture, which a card draws as it draws any picture. */
+    val isFilePicture: Boolean get() = isFile && fileContentType.orEmpty().startsWith("image/")
+
+    /** A file entry that is not a picture and has a file to open: a card draws it as a row. */
+    val isFileRow: Boolean get() = isFile && !isFilePicture && !fileAttachmentId.isNullOrEmpty()
+
+    val fileLabel: String get() = fileName.orEmpty()
+
+    /** The file's type in a word or two for a row, such as `PDF`; empty when the type is not known. */
+    val fileTypeText: String
+        get() {
+            val contentType = fileContentType.orEmpty().substringBefore(';').trim().lowercase()
+            return when (contentType) {
+                "", "application/octet-stream" -> ""
+                "application/pdf" -> "PDF"
+                "text/plain" -> "TXT"
+                "text/csv" -> "CSV"
+                "application/zip" -> "ZIP"
+                "application/json" -> "JSON"
+                else -> contentType.substringAfter('/').substringAfterLast('.').substringAfterLast('+').uppercase()
+            }
+        }
 
     val cameraLabel: String get() = cameraName.orEmpty()
 
@@ -406,6 +440,9 @@ data class AgentFeedItemView(
 
     /** The pictures that are not camera stills, which the media block draws. */
     val plainCardMedia: List<AgentFeedMediaView> get() = cardMedia.filter { media -> !media.isCameraStill }
+
+    /** The files of the card that are not pictures, which a card draws as rows under its pictures. */
+    val fileRows: List<AgentFeedMediaView> get() = feedMedia.filter { media -> media.listRowIndex == null && media.isFileRow }
 
     /** The time the card was resolved, `HH:mm` in [deviceZone]; empty when it is not resolved or the time cannot be read. */
     fun resolvedTimeText(deviceZone: ZoneId = ZoneId.systemDefault()): String = if (isResolved) AgentFeedClock.resolvedTime(resolvedAt, deviceZone) else ""

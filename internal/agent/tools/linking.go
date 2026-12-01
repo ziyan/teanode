@@ -23,9 +23,9 @@ type Linking interface {
 	IsLinkInPlaceOfPath() bool
 }
 
-// MainChatSending is a run that can send a file to the person's main chat:
-// the conversation the dashboard and the phone open on, whichever
-// conversation the run is in, or none.
+// MainChatSending is a run that can send a file to the person's main chat,
+// the conversation the dashboard and the phone open on, or to their feed,
+// whichever conversation the run is in, or none.
 type MainChatSending interface {
 	// SendToMainChat marks one of the agent's files as sent to the main chat,
 	// with the line sent with it and who sent it, and posts it there now, or
@@ -36,6 +36,11 @@ type MainChatSending interface {
 	// file waiting for them, signed for that file and expiring; "" when the
 	// run cannot make one.
 	UploadLink(attachmentId string) string
+
+	// SendToFeed keeps one of the agent's files for a card of the person's
+	// feed, with the line sent with it and who sent it, and posts the card:
+	// its id.
+	SendToFeed(ctx context.Context, attachmentId, caption, sentBy string) (string, error)
 }
 
 type senderNameKey struct{}

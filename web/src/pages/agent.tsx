@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
+import { FilePreviewLink } from '../components/filePreview'
 import { AgentReply, graphql, openAgentConversation } from '../api'
 import {
   CopyIconButton,
@@ -2658,9 +2659,9 @@ function declinedList(declined: DeclinedFile[], t: ReturnType<typeof useTranslat
                 {file.path === '' ? (
                   <span>{file.name}</span>
                 ) : (
-                  <a href={file.path} target="_blank" rel="noreferrer">
+                  <FilePreviewLink address={file.path} name={file.name} contentType={file.contentType}>
                     {file.name}
-                  </a>
+                  </FilePreviewLink>
                 )}
                 {[file.thread, file.channel].filter((part) => part.trim() !== '').length > 0 ? (
                   <span className="muted">

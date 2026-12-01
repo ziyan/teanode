@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { FilePreviewLink } from '../components/filePreview'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { askAgentAbout, graphql } from '../api'
@@ -525,6 +526,16 @@ function AccountRecordingsPage() {
                   actions={
                     media.recordingUploadState === 'complete' ? (
                       <div className="row-actions">
+                        {/* Played in place by the preview; the download stays
+                          an explicit control of its own. */}
+                        <FilePreviewLink
+                          className="button"
+                          address={recordingMediaPath(media.id)}
+                          name={media.originalFilename}
+                          contentType={media.originalContentType}
+                        >
+                          {t('recordings.playFromHere')}
+                        </FilePreviewLink>
                         <a className="button" href={recordingMediaPath(media.id)} download={media.originalFilename}>
                           {t('recordings.download')}
                         </a>

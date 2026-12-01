@@ -39,6 +39,11 @@ func TestAnIndexedFileIsServedToItsOwnerAndToNobodyElse(test *testing.T) {
 	if err := files.PutFile(context.Background(), key, []byte(picture)); err != nil {
 		test.Fatalf("PutFile: %s", err)
 	}
+	const document = "%PDF-1.7\nthe report is empty"
+	const reportFile = "0123456789abcdef0123456789abcdef"
+	if err := files.PutFile(context.Background(), reportFile, []byte(document)); err != nil {
+		test.Fatalf("PutFile: %s", err)
+	}
 
 	var screenshot, report, unkept *models.AgentDocument
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
@@ -47,7 +52,7 @@ func TestAnIndexedFileIsServedToItsOwnerAndToNobodyElse(test *testing.T) {
 		screenshot = anAttachment(test, tx, ownersAgent, source, "cell-stopped.png", key, map[string]any{
 			"contentType": "image/png", "channel": "#support", "thread": "the cell stopped again",
 		})
-		report = anAttachment(test, tx, ownersAgent, source, "shift-report.pdf", key, map[string]any{
+		report = anAttachment(test, tx, ownersAgent, source, "shift-report.pdf", reportFile, map[string]any{
 			"contentType": "application/pdf",
 		})
 		// Filed while the machine was busy: the row is there and the
@@ -89,16 +94,18 @@ func TestAnIndexedFileIsServedToItsOwnerAndToNobodyElse(test *testing.T) {
 		test.Errorf("the type served is the type meant: %q", shown.Header().Get("X-Content-Type-Options"))
 	}
 
-	// Anything else is handed over as a file, so a browser never runs
-	// what somebody's archive happened to contain.
-	saved := fetch("file-owner", report.ID)
+	// A PDF opens in the browser's viewer rather than downloading, framed
+	// by nothing but the dashboard.
+	opened := fetch("file-owner", report.ID)
 	switch {
-	case saved.Code != http.StatusOK:
-		test.Fatalf("a file that is not a picture answered %d", saved.Code)
-	case saved.Header().Get("Content-Type") != "application/octet-stream":
-		test.Errorf("a file that is not a picture is served as %q", saved.Header().Get("Content-Type"))
-	case saved.Header().Get("Content-Disposition") != `attachment; filename="shift-report.pdf"`:
-		test.Errorf("a file that is not a picture is saved rather than shown: %q", saved.Header().Get("Content-Disposition"))
+	case opened.Code != http.StatusOK:
+		test.Fatalf("a PDF answered %d", opened.Code)
+	case opened.Header().Get("Content-Type") != "application/pdf":
+		test.Errorf("a PDF is served as %q", opened.Header().Get("Content-Type"))
+	case opened.Header().Get("Content-Disposition") != `inline; filename="shift-report.pdf"`:
+		test.Errorf("a PDF is saved rather than shown: %q", opened.Header().Get("Content-Disposition"))
+	case opened.Header().Get("Content-Security-Policy") != "frame-ancestors 'self' chrome-extension:":
+		test.Errorf("a PDF is served under %q", opened.Header().Get("Content-Security-Policy"))
 	}
 
 	// Somebody else's archive is somebody else's, and a caller who is

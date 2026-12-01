@@ -26,7 +26,8 @@ import (
 // the bytes of a file that is waiting for them.
 
 // agentAttachmentUploadView takes the bytes of a file waiting for its upload,
-// keeps them, and posts the file to the main chat.
+// keeps them, and posts the file to the main chat, or to the feed when it was
+// sent there.
 func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, request *http.Request) {
 	attachmentId := mux.Vars(request)["attachmentId"]
 	worker := self.agentWorker()
@@ -42,7 +43,8 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 		writeJSON(response, http.StatusNotFound, map[string]string{"error": "no such file"})
 		return
 	}
-	if attachment.MessageID != models.AttachmentMessageUpload {
+	isForFeed := attachment.MessageID == models.AttachmentMessageUploadFeed
+	if attachment.MessageID != models.AttachmentMessageUpload && !isForFeed {
 		writeJSON(response, http.StatusConflict, map[string]string{"error": "the file was uploaded already"})
 		return
 	}
@@ -89,6 +91,25 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 		writeJSON(response, http.StatusConflict, map[string]string{"error": "the file was uploaded already"})
 		return
 	}
+	if isForFeed {
+		item, err := worker.SendFileToFeed(ctx, attachment.AgentID, attachment.ID, attachment.Caption, attachment.SentBy)
+		if err != nil {
+			log.Errorf("posting file %q to the feed failed: %s", attachment.ID, err)
+			// Waiting again, so the same address takes the bytes once more.
+			if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+				return tx.ReopenAgentAttachmentUploadForFeed(attachment.ID)
+			}); err != nil {
+				log.Errorf("reopening the upload of file %q failed: %s", attachment.ID, err)
+			}
+			writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "the file could not be posted to the feed; send it again"})
+			return
+		}
+		writeJSON(response, http.StatusOK, map[string]any{
+			"attachmentId": attachment.ID, "name": attachment.Name, "contentType": contentType, "size": len(content),
+			"sentTo": "a card of the person's feed", "feedItemId": item.ID,
+		})
+		return
+	}
 	if err := worker.SendFileToMainChat(ctx, attachment.AgentID, attachment.ID, attachment.Caption, attachment.SentBy); err != nil {
 		log.Errorf("posting file %q to the main chat failed: %s", attachment.ID, err)
 		writeJSON(response, http.StatusInternalServerError, map[string]string{"error": "the file was kept, and could not be posted to the main chat yet"})
@@ -100,9 +121,9 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 	})
 }
 
-// SendAgentFileToMainChatArguments name the file to send, and the line to
-// send with it.
-type SendAgentFileToMainChatArguments struct {
+// SendAgentFileArguments name the file to send, and the line to send with
+// it.
+type SendAgentFileArguments struct {
 	Name        string `json:"name"`
 	ContentType string `json:"contentType" graphapi:"nullable"`
 	Caption     string `json:"caption" graphapi:"nullable"`
@@ -120,14 +141,30 @@ type AgentFileUpload struct {
 }
 
 // SendAgentFileToMainChatSentBy is who a file the person sends themselves
-// is from, as the main chat says.
+// is from, as the main chat or the card says.
 const SendAgentFileToMainChatSentBy = "you"
 
-func (self *graph) SendAgentFileToMainChat(ctx context.Context, arguments SendAgentFileToMainChatArguments) (*AgentFileUpload, error) {
+func (self *graph) SendAgentFileToMainChat(ctx context.Context, arguments SendAgentFileArguments) (*AgentFileUpload, error) {
 	_, found, err := self.requireAgentPerson(ctx)
 	if err != nil {
 		return nil, err
 	}
+	return self.sendAgentFile(ctx, found, arguments, false)
+}
+
+// SendAgentFileToFeed is SendAgentFileToMainChat for a card of the feed,
+// posted when the bytes arrive.
+func (self *graph) SendAgentFileToFeed(ctx context.Context, arguments SendAgentFileArguments) (*AgentFileUpload, error) {
+	_, found, err := self.requireAgentPerson(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return self.sendAgentFile(ctx, found, arguments, true)
+}
+
+// sendAgentFile makes the waiting upload for a caller each resolver has
+// already authorized as the agent's person.
+func (self *graph) sendAgentFile(ctx context.Context, found *models.Agent, arguments SendAgentFileArguments, isForFeed bool) (*AgentFileUpload, error) {
 	worker := self.agentWorker()
 	if worker == nil {
 		return nil, agent.ErrUnavailable
@@ -152,9 +189,11 @@ func (self *graph) SendAgentFileToMainChat(ctx context.Context, arguments SendAg
 	}
 	var attachment *models.AgentAttachment
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		attachment, err = tx.CreateAgentAttachment(&models.AgentAttachment{
-			AgentID: found.ID, MessageID: models.AttachmentMessageUpload, Name: name, ContentType: contentType,
-		})
+		waiting := &models.AgentAttachment{AgentID: found.ID, MessageID: models.AttachmentMessageUpload, Name: name, ContentType: contentType}
+		if isForFeed {
+			waiting.MessageID, waiting.Caption, waiting.SentBy = models.AttachmentMessageUploadFeed, strings.TrimSpace(arguments.Caption), SendAgentFileToMainChatSentBy
+		}
+		attachment, err = tx.CreateAgentAttachment(waiting)
 		return err
 	}); err != nil {
 		return nil, err
@@ -163,8 +202,10 @@ func (self *graph) SendAgentFileToMainChat(ctx context.Context, arguments SendAg
 	if link == "" {
 		return nil, agent.ErrUnavailable
 	}
-	if err := worker.SendFileToMainChat(ctx, found.ID, attachment.ID, arguments.Caption, SendAgentFileToMainChatSentBy); err != nil {
-		return nil, err
+	if !isForFeed {
+		if err := worker.SendFileToMainChat(ctx, found.ID, attachment.ID, arguments.Caption, SendAgentFileToMainChatSentBy); err != nil {
+			return nil, err
+		}
 	}
 	return &AgentFileUpload{
 		AttachmentID: attachment.ID, Name: attachment.Name, UploadURL: link,

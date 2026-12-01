@@ -47,8 +47,8 @@ func IsMediaAttachment(contentType string) bool {
 	return strings.HasPrefix(contentType, "video/") || strings.HasPrefix(contentType, "audio/")
 }
 
-// isTextAttachment says whether a file is read as text.
-func isTextAttachment(name, contentType string) bool {
+// IsTextAttachment says whether a file is read as text.
+func IsTextAttachment(name, contentType string) bool {
 	contentType = strings.ToLower(strings.TrimSpace(contentType))
 	if index := strings.Index(contentType, ";"); index >= 0 {
 		contentType = strings.TrimSpace(contentType[:index])
@@ -85,7 +85,7 @@ func ExtractAttachmentText(ctx context.Context, name, contentType string, conten
 			return ""
 		}
 		text = read
-	case isTextAttachment(name, contentType) && utf8.Valid(content):
+	case IsTextAttachment(name, contentType) && utf8.Valid(content):
 		text = strings.ToValidUTF8(string(content), "")
 	default:
 		return ""

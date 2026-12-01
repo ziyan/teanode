@@ -57,6 +57,13 @@ func normalizeFeedMedia(item *models.AgentFeedItem) error {
 		entry.PhotoID, entry.PageURL = strings.TrimSpace(entry.PhotoID), strings.TrimSpace(entry.PageURL)
 		entry.MediaCaption = feedLine(item, fmt.Sprintf("media[%d].mediaCaption", index), entry.MediaCaption, feedCaptionCharacters)
 		switch {
+		case entry.FeedMediaKind == models.FeedMediaFile:
+			// Only the server makes a file entry, from a file sent to the
+			// feed (SendFileToFeed); a post carries one over from the card
+			// it changes.
+			if entry.FileAttachmentID == "" || entry.PhotoID != "" || entry.PageURL != "" || entry.ListRowIndex != nil {
+				return feedRefusal("media[%d]: a file is shown only as it was sent to the feed", index)
+			}
 		case entry.FeedMediaKind == models.FeedMediaCameraStill:
 			if entry.PageURL != "" || entry.ListRowIndex != nil {
 				return feedRefusal("media[%d]: a camera still is a picture of the whole card; it takes no page_url and no list_row_index", index)
@@ -155,6 +162,28 @@ func newFeedMediaKey() string {
 		panic(err)
 	}
 	return "m" + hex.EncodeToString(buffer)
+}
+
+// resolveFeedFiles checks that each file on the card is one of the agent's,
+// with its bytes, and fills in its name, type and size from the file, so a
+// card cannot show one file under another's name.
+func resolveFeedFiles(tx db.Transaction, agentId string, item *models.AgentFeedItem) error {
+	for index := range item.FeedMedia {
+		entry := &item.FeedMedia[index]
+		if entry.FeedMediaKind != models.FeedMediaFile {
+			continue
+		}
+		attachment, err := tx.GetAgentAttachment(entry.FileAttachmentID)
+		if err != nil && !errors.Is(err, db.ErrNotFound) {
+			return err
+		}
+		if attachment == nil || attachment.AgentID != agentId ||
+			attachment.MessageID == models.AttachmentMessageUpload || attachment.MessageID == models.AttachmentMessageUploadFeed {
+			return feedRefusal("media[%d]: %q is not a file of the agent's", index, entry.FileAttachmentID)
+		}
+		entry.FileName, entry.FileContentType, entry.FileSize = attachment.Name, attachment.ContentType, attachment.Size
+	}
+	return nil
 }
 
 // resolveFeedPhotos checks that each photo or video on the card is one the

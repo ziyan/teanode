@@ -1,4 +1,5 @@
 import AVKit
+import QuickLook
 import SwiftUI
 import TeaNodeKit
 import UIKit
@@ -93,6 +94,72 @@ enum TopViewController {
             top = presented
         }
         return top
+    }
+}
+
+/// FilePreviewPresenter shows the file the app model was asked to open
+/// (`AppModel.preview`), or why it could not be read. It sits once at the
+/// root and presents from the top of the window, as the lightbox does, so
+/// every screen that opens a file through the model shows it, a sheet
+/// included, with nothing of its own to attach.
+struct FilePreviewPresenter: ViewModifier {
+    @Environment(AppModel.self) private var app
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: app.previewAddress) { _, address in
+                guard let address else { return }
+                app.previewAddress = nil
+                QuickLookPresenter.present(address)
+            }
+            .onChange(of: app.previewProblemText) { _, text in
+                guard let text else { return }
+                app.previewProblemText = nil
+                QuickLookPresenter.presentProblem(text)
+            }
+    }
+}
+
+@MainActor
+enum QuickLookPresenter {
+    /// Opens a file the app has written in Quick Look over whatever is on
+    /// screen.
+    @MainActor
+    static func present(_ address: URL) {
+        guard let top = TopViewController.find() else { return }
+        top.present(FilePreviewController(address: address), animated: true)
+    }
+
+    /// Says why a file could not be opened, over whatever is on screen.
+    static func presentProblem(_ text: String) {
+        guard let top = TopViewController.find() else { return }
+        let alert = UIAlertController(title: String(localized: "Cannot open the file"), message: text, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel))
+        top.present(alert, animated: true)
+    }
+}
+
+/// FilePreviewController is Quick Look showing one file. It is its own data
+/// source, since Quick Look holds the data source weakly.
+final class FilePreviewController: QLPreviewController, QLPreviewControllerDataSource {
+    private let address: URL
+
+    init(address: URL) {
+        self.address = address
+        super.init(nibName: nil, bundle: nil)
+        dataSource = self
+    }
+
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    nonisolated func numberOfPreviewItems(in controller: QLPreviewController) -> Int {
+        1
+    }
+
+    nonisolated func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
+        address as NSURL
     }
 }
 

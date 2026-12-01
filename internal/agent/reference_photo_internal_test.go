@@ -65,7 +65,7 @@ func TestPhotoReferenceIsDescribedInTheTurn(t *testing.T) {
 		},
 	}
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
-		if _, err := keepPersonTurn(tx, settings); err != nil {
+		if _, err := keepPersonTurn(t.Context(), tx, nil, settings); err != nil {
 			t.Fatalf("keepPersonTurn: %s", err)
 		}
 	})
@@ -159,7 +159,7 @@ func TestSharedPhotoReferenceHoldsBackWhatNamesThePlace(t *testing.T) {
 		References: []models.AgentReference{{PhotoID: withoutPlaces.ID}, {PhotoID: withPlaces.ID}},
 	}
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
-		if _, err := keepPersonTurn(tx, settings); err != nil {
+		if _, err := keepPersonTurn(t.Context(), tx, nil, settings); err != nil {
 			t.Fatalf("keepPersonTurn: %s", err)
 		}
 	})

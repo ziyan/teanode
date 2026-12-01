@@ -94,7 +94,7 @@ func (self *mail) remoteView(response http.ResponseWriter, request *http.Request
 	}
 
 	contentType, body, err := safefetch.Image(request.Context(), target, remoteMaximumSize, func(contentType string) bool {
-		return displayable[contentType]
+		return remoteImageTypes[contentType]
 	})
 	switch {
 	case errors.Is(err, safefetch.ErrNotImage):
@@ -168,4 +168,10 @@ func (self *mail) senderLogoView(response http.ResponseWriter, request *http.Req
 	if _, err := response.Write(logo.Content); err != nil {
 		log.Debugf("failed to write the logo of %q: %s", domain, err)
 	}
+}
+
+// remoteImageTypes are the pictures a message's linked image may be.
+var remoteImageTypes = map[string]bool{
+	"image/png": true, "image/jpeg": true, "image/gif": true,
+	"image/webp": true, "image/bmp": true, "image/x-icon": true,
 }

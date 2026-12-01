@@ -17,6 +17,12 @@ const DocumentSendAgentFileToMainChat = `mutation ($name: String!, $contentType:
   SendAgentFileToMainChat(name: $name, contentType: $contentType, caption: $caption) { attachmentId name uploadUrl maxBytes }
 }`
 
+// DocumentSendAgentFileToFeed names a file to send to the person's feed, as a
+// card that shows it, and answers where its bytes go.
+const DocumentSendAgentFileToFeed = `mutation ($name: String!, $contentType: String, $caption: String) {
+  SendAgentFileToFeed(name: $name, contentType: $contentType, caption: $caption) { attachmentId name uploadUrl maxBytes }
+}`
+
 // AgentFileUpload is a file waiting for its bytes, and where to send them.
 type AgentFileUpload struct {
 	AttachmentID string `json:"attachmentId"`
@@ -33,22 +39,42 @@ const sendFileUploadTimeout = 10 * time.Minute
 // line to go with it: the file is named, then its bytes go to the address the
 // server answered. It is posted when they arrive.
 func SendAgentFileToMainChat(ctx context.Context, connection *Client, name, contentType, caption string, content []byte) (*AgentFileUpload, error) {
+	return sendAgentFile(ctx, connection, false, name, contentType, caption, content)
+}
+
+// SendAgentFileToFeed sends the person a file as a card of their feed, as
+// SendAgentFileToMainChat sends it to the main chat.
+func SendAgentFileToFeed(ctx context.Context, connection *Client, name, contentType, caption string, content []byte) (*AgentFileUpload, error) {
+	return sendAgentFile(ctx, connection, true, name, contentType, caption, content)
+}
+
+func sendAgentFile(ctx context.Context, connection *Client, isForFeed bool, name, contentType, caption string, content []byte) (*AgentFileUpload, error) {
 	if connection.readOnly {
 		return nil, &ReadOnlyError{URL: connection.url}
 	}
 	var result struct {
 		SendAgentFileToMainChat *AgentFileUpload `json:"SendAgentFileToMainChat"`
+		SendAgentFileToFeed     *AgentFileUpload `json:"SendAgentFileToFeed"`
 	}
 	variables := map[string]any{"name": name, "contentType": contentType, "caption": caption}
-	if err := connection.Execute(ctx, DocumentSendAgentFileToMainChat, variables, &result); err != nil {
+	var err error
+	if isForFeed {
+		err = connection.Execute(ctx, DocumentSendAgentFileToFeed, variables, &result)
+	} else {
+		err = connection.Execute(ctx, DocumentSendAgentFileToMainChat, variables, &result)
+	}
+	if err != nil {
 		return nil, err
 	}
 	upload := result.SendAgentFileToMainChat
+	if isForFeed {
+		upload = result.SendAgentFileToFeed
+	}
 	if upload == nil {
 		return nil, errors.New("the server answered no upload address")
 	}
 	if upload.MaxBytes > 0 && int64(len(content)) > upload.MaxBytes {
-		return nil, fmt.Errorf("%s is %d bytes, more than the %d a file sent to the main chat may be", name, len(content), upload.MaxBytes)
+		return nil, fmt.Errorf("%s is %d bytes, more than the %d a file sent to you may be", name, len(content), upload.MaxBytes)
 	}
 	// The path and the signature of the address the server made, sent to
 	// the server this command reaches: the address names the server as the

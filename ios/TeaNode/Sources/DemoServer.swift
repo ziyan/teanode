@@ -39,6 +39,10 @@
             if let picture = Self.feedMediaPicture(for: request) {
                 return (picture, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
             }
+            // So is the file of a feed card.
+            if let file = Self.feedFileBytes(for: request) {
+                return (file, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
             // So is the picture of a link's page.
             if let picture = Self.linkPreviewPicture(for: request) {
                 return (picture, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)

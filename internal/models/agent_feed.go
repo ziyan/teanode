@@ -216,6 +216,11 @@ const (
 	// by the server as a page's picture is, or one of the person's photos of
 	// that moment, with why this camera was chosen.
 	FeedMediaCameraStill FeedMediaKind = "camera_still"
+
+	// FeedMediaFile is a file sent to the person's feed: one of the agent's
+	// files, a picture drawn in place and anything else opened as the main
+	// chat opens a file.
+	FeedMediaFile FeedMediaKind = "file"
 )
 
 const (
@@ -268,6 +273,14 @@ type FeedMedia struct {
 	// AttachmentID is the file of the posting run that a camera still is
 	// made from. It is read as the card is posted and never stored.
 	AttachmentID string `json:"-"`
+
+	// FileAttachmentID is the agent's file a file entry shows, kept while
+	// the card holds it, with its name, type and size as they were when it
+	// was sent.
+	FileAttachmentID string `json:"fileAttachmentId,omitempty"`
+	FileName         string `json:"fileName,omitempty"`
+	FileContentType  string `json:"fileContentType,omitempty"`
+	FileSize         int64  `json:"fileSize,omitempty"`
 }
 
 // IsShown says the entry has something to show: a photo or video, a page's
@@ -279,8 +292,21 @@ func (self *FeedMedia) IsShown() bool {
 		return self.ImageFileID != ""
 	case FeedMediaCameraStill:
 		return self.ImageFileID != "" || self.PhotoID != ""
+	case FeedMediaFile:
+		return self.FileAttachmentID != ""
 	}
 	return self.PhotoID != ""
+}
+
+// FileAttachmentIDs are the agent's files a card's file entries show.
+func (self *AgentFeedItem) FileAttachmentIDs() []string {
+	var attachmentIds []string
+	for _, entry := range self.FeedMedia {
+		if entry.FeedMediaKind == FeedMediaFile && entry.FileAttachmentID != "" {
+			attachmentIds = append(attachmentIds, entry.FileAttachmentID)
+		}
+	}
+	return attachmentIds
 }
 
 // IsPictureWaiting says the entry is a page's picture not fetched yet.

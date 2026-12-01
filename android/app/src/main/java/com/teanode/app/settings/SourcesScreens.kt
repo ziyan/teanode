@@ -174,6 +174,7 @@ private fun DeclinedFilesScreen(source: KnowledgeSourceRow, onBack: () -> Unit) 
 
 /** Downloads the file where the server keeps it and opens it in whatever shows it. */
 private suspend fun openDeclinedFile(context: android.content.Context, connection: com.teanode.kit.Connection, file: DeclinedAttachment) {
+    if (com.teanode.app.chats.ServerFileViewer.showIfViewable(file.path, file.name, file.contentType)) return
     val bytes = connection.download(file.path)
     val target = java.io.File(ChatFilesCache.directory(context), ChatFilesCache.safeName(file.name.ifEmpty { "file" }))
     target.writeBytes(bytes)

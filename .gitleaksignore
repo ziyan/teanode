@@ -1,0 +1,4 @@
+# Findings gitleaks reports in the history of a branch that are not secrets,
+# by fingerprint, so the rule stays as it is for everything else. Each is a
+# fake value a test once used and a later commit replaced.
+bc20fa2934c807d66d8d0f95f9c09bc047cea208:internal/api/v1api/apigraph/agent_document_test.go:generic-api-key:43

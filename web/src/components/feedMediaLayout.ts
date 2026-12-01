@@ -4,7 +4,7 @@
 // is drawn on. They live apart from the components so they can be tested
 // without drawing anything.
 
-export type FeedMediaKind = 'photo' | 'video' | 'picture' | 'camera_still'
+export type FeedMediaKind = 'photo' | 'video' | 'picture' | 'camera_still' | 'file'
 
 export interface FeedMedia {
   mediaKey: string
@@ -26,11 +26,22 @@ export interface FeedMedia {
   stillReason?: string
   playbackUrl?: string
   liveUrl?: string
+  // Of a file sent to the feed: the agent's file, its name and type, its size
+  // in bytes, and the server path that hands it to the signed-in person. For a
+  // picture imageUrl is the same path; for any other file it is empty.
+  fileAttachmentId?: string | null
+  fileName?: string | null
+  fileContentType?: string | null
+  fileSize?: number | null
+  fileUrl?: string | null
 }
 
 export interface SplitFeedMedia {
   cardMedia: FeedMedia[]
   rowMediaByIndex: Map<number, FeedMedia>
+  // fileRows are the files sent to the feed that are not pictures, drawn as
+  // rows under the card's words rather than across its top.
+  fileRows: FeedMedia[]
 }
 
 // splitFeedMedia separates the pictures of the whole card from the thumbnails
@@ -38,14 +49,17 @@ export interface SplitFeedMedia {
 export function splitFeedMedia(feedMedia: FeedMedia[] | null | undefined): SplitFeedMedia {
   const cardMedia: FeedMedia[] = []
   const rowMediaByIndex = new Map<number, FeedMedia>()
+  const fileRows: FeedMedia[] = []
   for (const media of feedMedia ?? []) {
-    if (media.listRowIndex === null || media.listRowIndex === undefined) {
+    if (media.feedMediaKind === 'file' && !media.imageUrl) {
+      fileRows.push(media)
+    } else if (media.listRowIndex === null || media.listRowIndex === undefined) {
       cardMedia.push(media)
     } else if (!rowMediaByIndex.has(media.listRowIndex)) {
       rowMediaByIndex.set(media.listRowIndex, media)
     }
   }
-  return { cardMedia, rowMediaByIndex }
+  return { cardMedia, rowMediaByIndex, fileRows }
 }
 
 export type FeedMediaArrangement = 'none' | 'single' | 'grid' | 'scroll'
@@ -97,6 +111,22 @@ export function openableAddressOf(written: string): string {
   } catch {
     return ''
   }
+}
+
+// fileAddressOf is the address of a card's file: a path on this server, which
+// serves it to the signed-in person. Anything else is not followed.
+export function fileAddressOf(written: string | null | undefined): string {
+  if (!written || !written.startsWith('/') || written.startsWith('//')) return ''
+  return written
+}
+
+// fileTypeLabelOf is the short name of a file's type: the ending of its name in
+// capitals ("PDF"), else the kind of its content type ("PLAIN"), else empty.
+export function fileTypeLabelOf(fileName: string | null | undefined, contentType: string | null | undefined): string {
+  const ending = /\.([A-Za-z0-9]{1,5})$/.exec(fileName ?? '')
+  if (ending) return ending[1].toUpperCase()
+  const subtype = /^[^/]+\/([A-Za-z0-9]+)/.exec(contentType ?? '')
+  return subtype ? subtype[1].toUpperCase() : ''
 }
 
 export type WeatherGradient = 'clearDay' | 'clearNight' | 'cloudy' | 'rain' | 'snow' | 'storm'

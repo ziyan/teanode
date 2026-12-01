@@ -26062,6 +26062,67 @@ a.feed-agenda-body:hover .feed-agenda-title {
 .feed-media-video {
   background: #000;
 }
+.feed-media-frame .picture-opener {
+  width: 100%;
+  height: 100%;
+}
+/* A file that is not a picture: a row under the card's words, the way a
+   file chip of the drawer is a filled line with an icon and a name. */
+.feed-file-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.feed-file-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-2);
+  background: var(--field);
+  color: var(--text);
+  text-decoration: none;
+}
+/* A video or a sound sent as a file, played on the card. */
+.feed-file-player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+.feed-file-video {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  border-radius: var(--radius-2);
+  background: #000;
+}
+.feed-file-audio {
+  width: 100%;
+}
+a.feed-file-row:hover {
+  background: var(--border);
+}
+.feed-file-icon {
+  display: flex;
+  flex: none;
+}
+.feed-file-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.feed-file-name,
+.feed-file-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.feed-file-detail {
+  font-size: 12px;
+}
 .feed-media-link,
 .feed-media-play-button {
   display: block;
@@ -26597,4 +26658,49 @@ a.feed-agenda-body:hover .feed-agenda-title {
   .finance-import-meta {
     white-space: normal;
   }
+}
+
+/* --- the file preview ----------------------------------------------------- */
+
+/* The preview is the lightbox's frame with a PDF, a video, a sound or a text
+   file in the stage. Nothing moves in it, so the stage only holds the one
+   thing it shows and lets that fill it. */
+.file-preview-stage {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--field);
+}
+
+.file-preview-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--background);
+}
+
+.file-preview-media {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.file-preview-audio {
+  width: min(100%, 520px);
+  padding: var(--space-3);
+}
+
+/* A PDF shown where a photo of the same kind of file would be: the photo's
+   own height, so the lines under it stay in view. */
+.file-document-in-place,
+.finance-receipt-document {
+  display: block;
+  width: 100%;
+  height: 360px;
+  margin: 0 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--field);
 }

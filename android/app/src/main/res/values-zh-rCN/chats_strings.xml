@@ -289,4 +289,8 @@
     <string name="chats_save_to_library">保存到我的图库</string>
     <string name="chats_saved_to_library">已保存到你的图库</string>
     <string name="chats_cannot_show_photo">无法显示这张照片</string>
+    <string name="chats_open_in_another_app">用其他应用打开</string>
+    <string name="chats_cannot_show_file">无法显示此文件</string>
+    <string name="chats_file_rest_not_shown">其余内容未显示。</string>
+    <string name="chats_file_page">第 %1$d 页</string>
 </resources>

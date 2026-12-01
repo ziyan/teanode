@@ -291,6 +291,11 @@ func SenderLogoPath(domain string) string {
 	return Prefix + "/logo/" + url.PathEscape(domain)
 }
 
+// AgentAttachmentPath is PathAgentAttachment with its parameter filled in.
+func AgentAttachmentPath(attachmentId string) string {
+	return Prefix + "/agent/attachments/" + url.PathEscape(attachmentId)
+}
+
 // FeedMediaPath is PathFeedMedia with its parameters filled in.
 func FeedMediaPath(feedItemId, mediaKey string) string {
 	return Prefix + "/feed/items/" + url.PathEscape(feedItemId) + "/media/" + url.PathEscape(mediaKey)

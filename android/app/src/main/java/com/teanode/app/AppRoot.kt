@@ -58,6 +58,7 @@ fun AppRoot(session: AppSession, startRoute: String? = null, newIntents: Flow<In
                             if (!session.isDemo) PushEffects(signedIn)
                             CallPresenter { AppShell(startRoute = startRoute, newIntents = newIntents) }
                             com.teanode.app.calls.CallOfferDialog()
+                            com.teanode.app.chats.ServerFileViewerHost()
                         }
                     }
                     if (isAddingAccount) {

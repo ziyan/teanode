@@ -529,6 +529,30 @@ class AgentFeedTest {
             "playbackUrl":"https://example.com/play","liveUrl":"javascript:alert(1)"}]}"""
 
     @Test
+    fun fileEntriesAreRead() {
+        val view = TeaNodeJson.decodeFromString(
+            AgentFeedItemView.serializer(),
+            """{"feedItemId":"f","title":"Report","feedMedia":[
+                {"mediaKey":"a","feedMediaKind":"file","imageUrl":"","fileAttachmentId":"att-1","fileName":"report.pdf","fileContentType":"application/pdf","fileSize":1258291,"fileUrl":"/api/v1/agent/attachments/att-1"},
+                {"mediaKey":"b","feedMediaKind":"file","imageUrl":"/api/v1/agent/attachments/att-2","fileAttachmentId":"att-2","fileName":"plan.png","fileContentType":"image/png","fileSize":2048,"fileUrl":"/api/v1/agent/attachments/att-2"}]}""",
+        )
+        val document = view.feedMedia[0]
+        assertEquals(AgentFeedMediaKind.File, document.kind)
+        assertEquals("att-1", document.fileAttachmentId)
+        assertEquals("report.pdf", document.fileLabel)
+        assertEquals(1258291, document.fileSize)
+        assertEquals("PDF", document.fileTypeText)
+        assertTrue(document.isFileRow)
+        assertFalse(document.isFilePicture)
+        val picture = view.feedMedia[1]
+        assertTrue(picture.isFilePicture)
+        assertFalse(picture.isFileRow)
+        assertEquals(listOf("a"), view.fileRows.map { media -> media.mediaKey })
+        assertEquals(listOf("b"), view.plainCardMedia.map { media -> media.mediaKey })
+        assertTrue(AgentFeedDocuments.LIST_AGENT_FEED.contains("fileAttachmentId fileName fileContentType fileSize fileUrl"))
+    }
+
+    @Test
     fun resolvedChartsAndCameraStillsAreRead() {
         val view = TeaNodeJson.decodeFromString(AgentFeedItemView.serializer(), chartCardJson)
         assertTrue(view.isResolved)

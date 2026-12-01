@@ -47,7 +47,13 @@ type AgentMutation interface {
 	// go with one PUT to the address answered, within an hour, up to
 	// config.MaxSentFileBytes. It is posted when they arrive, and the
 	// phone is told. For the command line and scripts. Needs agent:use.
-	SendAgentFileToMainChat(ctx context.Context, arguments SendAgentFileToMainChatArguments) (*AgentFileUpload, error)
+	SendAgentFileToMainChat(ctx context.Context, arguments SendAgentFileArguments) (*AgentFileUpload, error)
+
+	// Send the caller a file as a card of their feed, which shows it: named
+	// here, its bytes sent as for SendAgentFileToMainChat, the card posted
+	// when they arrive and the phone told. Discussing the card brings the
+	// file into the main chat. Needs agent:use.
+	SendAgentFileToFeed(ctx context.Context, arguments SendAgentFileArguments) (*AgentFileUpload, error)
 
 	// Turn the caller's agent on or off, name it, or change what it knows
 	// about them. Makes the agent if they have none. Off cancels queued work

@@ -272,6 +272,9 @@ func (self *Agent) PostFeedItem(ctx context.Context, post *FeedPost) (*models.Ag
 		if err := resolveFeedPhotos(tx, found.UserID, item); err != nil {
 			return err
 		}
+		if err := resolveFeedFiles(tx, found.ID, item); err != nil {
+			return err
+		}
 		if keptStills, err = self.keepFeedStills(ctx, tx, found.ID, postingConversationId, item); err != nil {
 			return err
 		}
@@ -405,6 +408,9 @@ func (self *Agent) UpdateFeedItem(ctx context.Context, agentId, feedItemId, post
 			}
 			carryFeedStills(existing.FeedMedia, item)
 			if err := resolveFeedPhotos(tx, existing.UserID, item); err != nil {
+				return err
+			}
+			if err := resolveFeedFiles(tx, existing.AgentID, item); err != nil {
 				return err
 			}
 			if keptStills, err = self.keepFeedStills(ctx, tx, existing.AgentID, postingConversationId, item); err != nil {

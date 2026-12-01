@@ -20,6 +20,7 @@ import {
   SparkIcon,
 } from '../components/icons'
 import { PagePicker } from '../components/pagePicker'
+import { FilePreviewLink } from '../components/filePreview'
 import { Pager, useKeepPageInRange, usePageInAddress } from '../components/pager'
 import { Select } from '../components/select'
 import { ZoomablePicture } from '../components/lightbox'
@@ -2700,9 +2701,15 @@ function AttachmentEvidence({ attachment }: { attachment: Attachment }) {
           openTitle={t('knowledge.attachmentOpen')}
         />
       ) : (
-        <a className="link" href={attachment.path} download={attachment.name}>
+        <FilePreviewLink
+          className="link"
+          address={attachment.path}
+          name={attachment.name}
+          contentType={attachment.contentType}
+          isDownloadedOtherwise
+        >
           {attachment.name}
-        </a>
+        </FilePreviewLink>
       )}
       <span className="muted">
         {where === '' ? t('knowledge.attachmentFile') : t('knowledge.attachmentFrom', { where })}

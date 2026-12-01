@@ -27,11 +27,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +42,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -59,7 +64,13 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.teanode.app.R
+import com.teanode.app.chats.AttachmentMediaPlayer
 import com.teanode.app.chats.PictureLightbox
+import com.teanode.app.chats.byteCountText
+import com.teanode.app.chats.openServerFile
+import com.teanode.app.session.LocalConnectionOrNull
+import com.teanode.app.ui.components.LocalSnackbar
+import kotlinx.coroutines.launch
 import com.teanode.app.session.LocalConnection
 import com.teanode.app.ui.components.rememberServerPicture
 import com.teanode.kit.feed.AgentFeedMediaArrangement
@@ -133,6 +144,7 @@ fun FeedMediaTile(
             AgentFeedMediaKind.Video -> R.string.feed_media_video
             AgentFeedMediaKind.Picture -> R.string.feed_media_picture
             AgentFeedMediaKind.CameraStill -> R.string.feed_media_camera_still
+            AgentFeedMediaKind.File -> R.string.feed_media_file
         },
     )
     val description = media.caption.ifEmpty { kindWords }
@@ -144,14 +156,14 @@ fun FeedMediaTile(
             if (isPlaying && canPlay) {
                 FeedVideoPlayer(media, Modifier.fillMaxSize())
             } else {
-                val isPressable = canPlay || media.kind == AgentFeedMediaKind.Photo || (media.kind == AgentFeedMediaKind.Picture && pageAddress != null)
+                val isPressable = canPlay || media.kind == AgentFeedMediaKind.Photo || media.isFilePicture || (media.kind == AgentFeedMediaKind.Picture && pageAddress != null)
                 FeedMediaImage(
                     media.imagePath, description,
                     if (isPressable) {
-                        Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = if (media.kind == AgentFeedMediaKind.Photo) null else pressHint) {
+                        Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = if (media.kind == AgentFeedMediaKind.Photo || media.isFilePicture) null else pressHint) {
                             when {
                                 canPlay -> isPlaying = true
-                                media.kind == AgentFeedMediaKind.Photo -> isLightboxOpen = true
+                                media.kind == AgentFeedMediaKind.Photo || media.isFilePicture -> isLightboxOpen = true
                                 pageAddress != null -> actions.followLink(pageAddress)
                             }
                         }
@@ -172,6 +184,53 @@ fun FeedMediaTile(
     }
     val path = media.imagePath
     if (isLightboxOpen && path != null) PictureLightbox(path, description, path, onClose = { isLightboxOpen = false })
+}
+
+/**
+ * The files of a card that are not pictures, one Material row each: a document symbol, the name on one line (cut in the
+ * middle when long), the type and size under it, and a chevron. A press opens the file the way the conversation opens one
+ * it was sent (openServerFile), and a refusal is told in the snackbar.
+ */
+@Composable
+fun FeedFileRows(files: List<AgentFeedMediaView>, modifier: Modifier = Modifier) {
+    val connection = LocalConnectionOrNull.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = LocalSnackbar.current
+    Column(modifier.fillMaxWidth()) {
+        for ((index, file) in files.withIndex()) {
+            if (index > 0) HorizontalDivider()
+            val attachmentId = file.fileAttachmentId.orEmpty()
+            val contentType = file.fileContentType.orEmpty()
+            if (connection != null && (contentType.startsWith("video/") || contentType.startsWith("audio/"))) {
+                // A video or a sound plays on the card, with the player the conversation's files use.
+                Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(file.fileLabel, style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                    AttachmentMediaPlayer(attachmentId, isVideo = contentType.startsWith("video/"))
+                }
+                continue
+            }
+            val typeText = file.fileTypeText.ifEmpty { stringResource(R.string.feed_file_type_unknown) }
+            val detailText = if (file.fileSize != null) stringResource(R.string.feed_file_type_and_size, typeText, byteCountText(file.fileSize ?: 0)) else typeText
+            val opensFile = stringResource(R.string.feed_file_opens)
+            Row(
+                Modifier.fillMaxWidth()
+                    .clickable(role = Role.Button, onClickLabel = opensFile) {
+                        if (connection != null) scope.launch { runCatching { openServerFile(context, connection, attachmentId, file.fileLabel, file.fileContentType.orEmpty()) }.onFailure { failure -> snackbar.showError(failure) } }
+                    }
+                    .padding(vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Description, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(file.fileLabel, style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                    Text(detailText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
 }
 
 /** A picture read from the server as the signed-in person; a tile in the card's grey while it comes, or when it cannot. */
