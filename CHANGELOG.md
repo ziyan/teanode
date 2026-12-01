@@ -6,6 +6,16 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.250.0] - 2026-12-01
+
+### Added
+
+- A file can be sent to your feed as a card that shows it, over MCP (`share_file` with `to: feed`), from another conversation, or with `teanode agent send-file --to feed`; your phone is told, and Discuss brings the file into your main chat for the agent to read. (#848)
+
+### Changed
+
+- Files open in place instead of downloading: PDFs and text in a preview on the dashboard and in the Android app, videos and sounds in a player, pictures in the lightbox, for files in chats, the feed, mail, knowledge and finance. (#848)
+
 ## [0.249.7] - 2026-12-01
 
 ### Fixed
