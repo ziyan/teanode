@@ -115,6 +115,7 @@ func NewUserCommand() *cli.Command {
 					},
 				},
 			},
+			newUserAIConsentCommand(),
 			{
 				Name:      "delete",
 				Aliases:   []string{"remove"},

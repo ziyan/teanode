@@ -126,7 +126,7 @@ so one command serves a person and a script.
 | `alias` | where mail for a domain goes; `alias match` says what an address would hit |
 | `credential` | SMTP credentials for sending through this server |
 | `dkim` | the keys that sign outgoing mail, and the record to publish |
-| `user` | the accounts on this server, and `user avatar` for a person's picture; `user rescue` on `teanode-server` makes one an administrator |
+| `user` | the accounts on this server, `user avatar` for a person's picture, and `user ai-consent` for your agreement to send your data to the assistant's AI provider; `user rescue` on `teanode-server` makes one an administrator |
 | `group` | who may do what, and over which domains: members, roles, domains |
 | `role` | the named sets of permissions a group holds; `role permissions` lists what may be given |
 | `circle` | the circles you are in and the invitations to join one; see below |
@@ -296,6 +296,30 @@ the file, including where a photo was taken, is dropped. A WebP or HEIC photo
 is refused with the reason; convert it first. Setting a picture replaces the
 one before it. The agent does the same when asked, through the `account` tool's
 `set_avatar` action with a picture from the conversation.
+
+### Your agreement to the AI provider
+
+Nothing of yours is sent to an AI provider until you agree. The dashboard and
+the apps ask once; the command line says the same:
+
+    teanode user ai-consent             # whether you agreed, when, and to which providers
+    teanode user ai-consent allow       # agree
+    teanode user ai-consent withdraw    # take it back, which also turns your agent off
+
+`show` (the default) names the providers this server's assistant uses, each
+once, by the company's name, and says "a self-hosted model" for one at the
+operator's own address. What is sent is what you type, what you attach and
+what the assistant reads to answer a request: mail, calendar, contacts, notes,
+documents, photos, finance, location visits, health records and recordings.
+Nothing is sent for advertising. Until you agree, a turn is refused with a
+message that begins `ai_consent_required` (the command line explains it), and
+background work (triage, summaries, dreams, goals, schedules, transcription,
+photo reading) waits in the queue and runs once you agree. `allow` is your own
+word: the server refuses it to a command your agent ran for you, to an
+operator signed in as you, and to a request with no sign-in of its own, so the
+agent has no tool for it. `withdraw` turns your agent off and cancels what it
+had queued, as turning it off on the agent page does; agreeing again does not
+turn it back on.
 
 ### Circles
 
