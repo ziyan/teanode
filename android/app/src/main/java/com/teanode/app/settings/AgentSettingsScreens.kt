@@ -194,6 +194,7 @@ fun AgentSettingsScreen(onBack: () -> Unit, onOpenPart: (AgentSettingsPart) -> U
             settings != null && !settings.allowed.enabled -> EmptyState(Icons.Outlined.PersonOff, stringResource(R.string.settings_agent_your_agent), description = stringResource(R.string.settings_agent_not_enabled), modifier = Modifier.padding(contentPadding))
             settings != null -> androidx.compose.foundation.lazy.LazyColumn(Modifier.padding(contentPadding)) {
                 val agent = settings.agent
+                item { com.teanode.app.consent.AIConsentSettingsSection(onWithdrawn = { model.load() }) }
                 if (agent == null) {
                     item {
                         FooterText(stringResource(R.string.settings_agent_intro))

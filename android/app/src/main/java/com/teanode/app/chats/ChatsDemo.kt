@@ -13,6 +13,8 @@ import com.teanode.app.demo.graphQLField
 import com.teanode.app.demo.text
 import com.teanode.app.demo.unlessAsking
 import com.teanode.kit.TeaNodeJson
+import com.teanode.kit.agent.AIConsent
+import com.teanode.kit.agent.AIConsentProvider
 import com.teanode.kit.chats.AgentAttachment
 import com.teanode.kit.chats.AgentBackgroundCommand
 import com.teanode.kit.chats.AgentConversation
@@ -351,6 +353,12 @@ private val people = listOf(
     ChatPerson("user-sam", "sam", "Sam Rivera", null, 3), ChatPerson("user-alex", "alex", "Alex Chen", null, 5), ChatPerson("user-kai", "kai", null, null, 1),
 )
 
+/** The person's agreement to the AI service as the demo server answers it. */
+private fun aiConsentJson(isGiven: Boolean): String = TeaNodeJson.encodeToString(
+    AIConsent.serializer(),
+    AIConsent(isGiven, if (isGiven) "2026-10-10T09:00:00Z" else null, listOf(AIConsentProvider("OpenAI"), AIConsentProvider("Anthropic"))),
+)
+
 /**
  * What demo mode answers for Chats: one answer per document the screens send, so every screen and state can be reached
  * and photographed without a server. Most specific first.
@@ -364,6 +372,10 @@ val chatsDemoAnswerers: List<DemoAnswerer> = listOf(
     DemoAnswerer { request -> conversationsAnswer(request) },
     DemoAnswerer { request -> linkPreviewAnswer(request) },
     graphQLField("ReadAgentWaiting", TeaNodeJson.encodeToString(AgentWaiting.serializer(), AgentWaiting(2, listOf(AgentWaitingInteraction("w1", "demo-cards", "approval", "Send the booking confirmation?", hoursAgo(0.1)), AgentWaitingInteraction("w2", "demo-goal", "question", "Which month?", hoursAgo(8.0)))))),
+    // The person has agreed in demo mode, so no screen opens behind the sheet that asks; AIConsentScreenshotTest photographs it.
+    graphQLField("ReadAIConsent", aiConsentJson(isGiven = true)),
+    graphQLField("GiveAIConsent", aiConsentJson(isGiven = true)),
+    graphQLField("WithdrawAIConsent", aiConsentJson(isGiven = false)),
     graphQLField("ReadAgentVoice", """{"isVoiceAvailable":true,"sampleRate":24000,"isVoiceMessageAvailable":true}"""),
     graphQLField("ListAgentIdeas", """{"ideas":${TeaNodeJson.encodeToString(ListSerializer(AgentIdea.serializer()), listOf(AgentIdea("i1", "🧳", "Plan a weekend away", "Find a place, check the weather and list what to pack.", "Plan a weekend away"), AgentIdea("i2", "📬", "Catch up on mail", "Summarize what arrived since yesterday morning.", "Catch me up on my mail"), AgentIdea("i3", "🛒", "Make this week's shopping list", null, "Make this week's shopping list")))}}""").unlessAsking("ideaKind"),
     graphQLField("MarkAgentIdeasShown", "true"),

@@ -271,6 +271,11 @@ fun ConversationScreen(conversationId: String?, onBack: () -> Unit, onOpenConver
     }
 
     LaunchedEffect(environment) { if (!environment.hasReadAgentFacts) environment.loadAgentName() }
+    // The assistant is used here: the person is asked once whether it may send their data to its AI service. Not in a
+    // chat of people.
+    LaunchedEffect(model.isLoaded, model.isChat) {
+        if (model.isLoaded && !model.isChat) session.aiConsent.askIfNeeded(connection)
+    }
     // A screen asked about something: it goes in the main conversation's reference strip.
     LaunchedEffect(model, ChatsHooks.pendingReference) {
         if (conversationId == null) ChatsHooks.takePendingReference()?.let { reference -> model.refer(reference) }

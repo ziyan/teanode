@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="consent_title">Allow your assistant to use an AI service?</string>
+    <string name="consent_providers">Your assistant works by sending data to an AI service. This server sends it to %1$s.</string>
+    <string name="consent_providers_none">Your assistant works by sending data to an AI service. This server\'s operator has not set one up yet, and when they do it will be the one your data goes to.</string>
+    <string name="consent_self_hosted">a model run by this server\'s operator</string>
+    <string name="consent_what_is_sent">What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.</string>
+    <string name="consent_no_ads">Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off.</string>
+    <string name="consent_allow">Allow</string>
+    <string name="consent_not_now">Not now</string>
+    <string name="consent_allow_to_continue">Allow your assistant to use an AI service to continue.</string>
+    <string name="consent_withdrawn">Withdrawn. Your assistant is off.</string>
+    <string name="consent_row_title">AI service</string>
+    <string name="consent_allowed_on">Allowed on %1$s</string>
+    <string name="consent_allowed">Allowed</string>
+    <string name="consent_not_allowed">Not allowed</string>
+    <string name="consent_withdraw">Withdraw</string>
+    <string name="consent_withdraw_title">Withdraw your agreement?</string>
+    <string name="consent_withdraw_body">Your assistant is turned off and what it had queued is cancelled. What it learned is kept. You can allow it again later and turn the assistant back on.</string>
+    <string name="consent_service_of_this_server">the AI service of this server</string>
+    <string name="consent_sends_to">Your assistant sends your data to %1$s.</string>
+    <string name="consent_not_sent_to">Nothing of yours is sent to %1$s, so your assistant cannot work.</string>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="consent_title">アシスタントにAIサービスの利用を許可しますか？</string>
+    <string name="consent_providers">アシスタントはAIサービスにデータを送って動作します。このサーバーは %1$s に送信します。</string>
+    <string name="consent_providers_none">アシスタントはAIサービスにデータを送って動作します。このサーバーの管理者はまだAIサービスを設定していません。設定されると、データはそこに送られます。</string>
+    <string name="consent_self_hosted">このサーバーの管理者が運用するモデル</string>
+    <string name="consent_what_is_sent">送られるもの：入力した文章、添付したファイルや写真、そしてリクエストへの回答や作業のためにアシスタントが読む内容（メール、カレンダー、連絡先、メモ、書類、写真、家計の記録、訪れた場所、健康記録、文字起こしする録音）。</string>
+    <string name="consent_no_ads">広告のために送られるものはありません。設定でいつでも取り消せます。取り消すとアシスタントもオフになります。</string>
+    <string name="consent_allow">許可</string>
+    <string name="consent_not_now">今はしない</string>
+    <string name="consent_allow_to_continue">続けるには、アシスタントにAIサービスの利用を許可してください。</string>
+    <string name="consent_withdrawn">取り消しました。アシスタントはオフです。</string>
+    <string name="consent_row_title">AIサービス</string>
+    <string name="consent_allowed_on">%1$s に許可しました</string>
+    <string name="consent_allowed">許可しています</string>
+    <string name="consent_not_allowed">許可していません</string>
+    <string name="consent_withdraw">取り消す</string>
+    <string name="consent_withdraw_title">許可を取り消しますか？</string>
+    <string name="consent_withdraw_body">アシスタントはオフになり、待機中の作業は取り消されます。学習した内容は残ります。後でもう一度許可し、アシスタントをオンに戻せます。</string>
+    <string name="consent_service_of_this_server">このサーバーのAIサービス</string>
+    <string name="consent_sends_to">アシスタントはデータを %1$s に送ります。</string>
+    <string name="consent_not_sent_to">%1$s にはあなたのデータを送らないため、アシスタントは動作しません。</string>
+</resources>
