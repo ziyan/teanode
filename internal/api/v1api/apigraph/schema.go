@@ -68,6 +68,7 @@ type Query interface {
 	AgentPhoneQuery
 	AgentTabQuery
 	AgentBillingQuery
+	AIConsentQuery
 	RecordingTextCorrectionQuery
 	RecordingSpeakerQuery
 	RecordingQuery
@@ -173,6 +174,7 @@ type Mutation interface {
 	AgentProviderSignInMutation
 	AgentModelEntryMutation
 	AgentBillingMutation
+	AIConsentMutation
 	AgentSourceTypeMutation
 	AgentSourceSecretMutation
 	AgentChannelMutation

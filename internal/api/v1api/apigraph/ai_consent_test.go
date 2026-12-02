@@ -1,0 +1,141 @@
+package apigraph
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/models"
+)
+
+// withoutAgreement makes accounts start as every real one does. The test
+// database has them agree when they are made (dbtest), so that tests of what
+// the assistant does need not ask first.
+func withoutAgreement(t *testing.T, world *circleWorld, users ...*models.User) {
+	t.Helper()
+	for _, user := range users {
+		dbtest.Exec(t, world.database, `UPDATE "user" SET "ai_consent_at" = NULL WHERE "id" = '`+user.ID+`'`)
+	}
+}
+
+const aiConsentFields = `{ isConsentGiven consentedAt providers { providerName isSelfHosted } }`
+
+// Every account starts without having agreed, only the person's own word
+// gives the agreement (not the agent's, not a command the agent ran), giving
+// it twice keeps the first time, and taking it back turns the agent off and
+// cancels what it had queued.
+func TestAPersonGivesAndWithdrawsTheirAgreementToTheAIProvider(t *testing.T) {
+	world := newCircleWorld(t)
+	withoutAgreement(t, world, world.alice)
+	read := func() map[string]any {
+		t.Helper()
+		return world.call(t, world.alice, `query { ReadAIConsent `+aiConsentFields+` }`)["ReadAIConsent"].(map[string]any)
+	}
+
+	if view := read(); view["isConsentGiven"] != false || view["consentedAt"] != nil {
+		t.Fatalf("a new account has agreed already: %v", view)
+	}
+
+	// Not the agent's own operation, which carries no credential, and not a
+	// command the agent ran, which says so in a header.
+	if _, errors := world.askWith(t, world.alice, "", `mutation { GiveAIConsent { isConsentGiven } }`); len(errors) == 0 {
+		t.Error("a request without a credential gave the agreement")
+	}
+	if _, errors := world.askWithHeaders(t, world.alice, models.CredentialSession, map[string]string{api.AgentCommandHeader: "1"}, `mutation { GiveAIConsent { isConsentGiven } }`); len(errors) == 0 || !strings.Contains(strings.Join(errors, ";"), "your own word") {
+		t.Errorf("a command the agent ran gave the agreement: %v", errors)
+	}
+	if view := read(); view["isConsentGiven"] != false {
+		t.Fatalf("a refused agreement was kept: %v", view)
+	}
+}
+
+func TestGivingTheAgreementKeepsTheFirstTimeAndWithdrawingTurnsTheAgentOff(t *testing.T) {
+	world := newCircleWorld(t)
+	withoutAgreement(t, world, world.alice, world.bob)
+	var agentId string
+	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+		created, err := tx.CreateAgent(&models.Agent{UserID: world.alice.ID, Enabled: true})
+		if err != nil {
+			t.Fatalf("CreateAgent: %s", err)
+		}
+		agentId = created.ID
+		if _, err := tx.EnqueueAgentJob(&models.AgentJob{AgentID: agentId, Kind: models.AgentJobTriage}); err != nil {
+			t.Fatalf("EnqueueAgentJob: %s", err)
+		}
+	})
+
+	first := world.call(t, world.alice, `mutation { GiveAIConsent `+aiConsentFields+` }`)["GiveAIConsent"].(map[string]any)
+	if first["isConsentGiven"] != true || first["consentedAt"] == nil {
+		t.Fatalf("giving did not agree: %v", first)
+	}
+	second := world.call(t, world.alice, `mutation { GiveAIConsent `+aiConsentFields+` }`)["GiveAIConsent"].(map[string]any)
+	if second["consentedAt"] != first["consentedAt"] {
+		t.Errorf("giving twice moved the time from %v to %v", first["consentedAt"], second["consentedAt"])
+	}
+	// Somebody else's agreement is not the caller's.
+	if other := world.call(t, world.bob, `query { ReadAIConsent { isConsentGiven } }`)["ReadAIConsent"].(map[string]any); other["isConsentGiven"] != false {
+		t.Errorf("a second account has agreed: %v", other)
+	}
+
+	withdrawn := world.call(t, world.alice, `mutation { WithdrawAIConsent `+aiConsentFields+` }`)["WithdrawAIConsent"].(map[string]any)
+	if withdrawn["isConsentGiven"] != false || withdrawn["consentedAt"] != nil {
+		t.Fatalf("withdrawing left the agreement: %v", withdrawn)
+	}
+	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+		found, err := tx.GetAgent(agentId)
+		if err != nil || found == nil {
+			t.Fatalf("GetAgent: %v %v", found, err)
+		}
+		if found.Enabled {
+			t.Error("withdrawing left the agent on")
+		}
+		jobs, err := tx.ListAgentJobs(&db.AgentJobFilter{AgentID: agentId, Statuses: []models.AgentJobStatus{models.AgentJobQueued}}, nil)
+		if err != nil {
+			t.Fatalf("ListAgentJobs: %s", err)
+		}
+		if len(jobs) != 0 {
+			t.Errorf("withdrawing left %d jobs queued", len(jobs))
+		}
+	})
+}
+
+// The screen names the services the server sends to: each once, by the
+// company's name, a model at the operator's own address as self-hosted, and
+// nothing that is switched off or that no model uses.
+func TestTheAIProvidersAreNamedOnceEachAndSelfHostedAreSaidSo(t *testing.T) {
+	off := false
+	configuration := &config.Agent{
+		Providers: []config.AgentProvider{
+			{Name: "main", Kind: config.AgentProviderKindOpenAI},
+			{Name: "second", Kind: config.AgentProviderKindOpenAI, BaseURL: "https://api.openai.com/v1"},
+			{Name: "local", Kind: config.AgentProviderKindOpenAI, BaseURL: "http://models.example.test:8000/v1"},
+			{Name: "claude", Kind: config.AgentProviderKindAnthropic},
+			{Name: "idle", Kind: config.AgentProviderKindGemini},
+			{Name: "stopped", Kind: config.AgentProviderKindGemini, Enabled: &off},
+		},
+		Models: config.AgentModels{
+			Default:       "main:model-a",
+			Fast:          "second:model-b",
+			Ask:           "claude:model-c",
+			Embedding:     "local:model-d",
+			Transcription: "stopped:model-e",
+		},
+	}
+	got := []string{}
+	for _, provider := range aiConsentProviders(configuration) {
+		name := provider.ProviderName
+		if provider.IsSelfHosted {
+			name += " (self-hosted)"
+		}
+		got = append(got, name)
+	}
+	if want := "OpenAI, OpenAI (self-hosted), Anthropic"; strings.Join(got, ", ") != want {
+		t.Errorf("named %q, expected %q", strings.Join(got, ", "), want)
+	}
+	if providers := aiConsentProviders(&config.Agent{}); providers == nil || len(providers) != 0 {
+		t.Errorf("a server with no model named %v", providers)
+	}
+}

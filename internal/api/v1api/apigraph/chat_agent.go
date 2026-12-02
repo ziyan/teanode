@@ -186,6 +186,14 @@ func (self *graph) startChatTurns(ctx context.Context, worker *agent.Agent, sess
 				return "", err
 			}
 		}
+		// The person's own agent is not started for somebody who has not agreed
+		// to the AI service, and they are told so with the error the clients
+		// recognize, which asks them. What they wrote is in the chat already,
+		// since it is stored before the turns are decided. Somebody else's
+		// agent that cannot start says so in the note below.
+		if turn.OwnerUserID == session.User.ID && !agent.HasAIConsent(owner) {
+			return "", agent.ErrAIConsentRequired
+		}
 		effort, err := effortOf(turn, arguments)
 		if err != nil {
 			return "", err
