@@ -655,6 +655,9 @@ struct FeedList: View {
                 await model.load()
             }
         }
+        // Opens a photo a card shows, in the app's photo viewer; shown from
+        // the screen because the cards are rebuilt as the feed changes.
+        .messagePresentations()
         .sheet(item: $informedItem) { item in
             FeedInformationSheet(item: item) { action in
                 informedItem = nil
@@ -1344,24 +1347,19 @@ struct FeedCardHeader: View {
 }
 
 /// FeedResolvedChip says a card's problem cleared: a checkmark and "Resolved
-/// 06:41", the time in the person's own zone, in the secondary text color on
-/// a quiet fill. Not green: green is kept for what can be pressed (DESIGN.md).
+/// 06:41", the time in the person's own zone, as plain words of the header
+/// line like the time beside them, in the secondary color. No pill of its
+/// own: a filled capsule in a line of words read as a control, and not green,
+/// which is kept for what can be pressed (DESIGN.md).
 struct FeedResolvedChip: View {
     let resolvedDate: Date?
 
     var body: some View {
-        Label {
-            Text(chipText)
-        } icon: {
-            Image(systemName: "checkmark.circle.fill")
-        }
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-        .fixedSize()
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(Color(.tertiarySystemFill), in: .capsule)
+        (Text(Image(systemName: "checkmark.circle.fill")) + Text(verbatim: " \(chipText)"))
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .fixedSize()
     }
 
     private var chipText: String {

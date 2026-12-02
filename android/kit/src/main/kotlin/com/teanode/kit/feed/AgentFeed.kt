@@ -23,7 +23,7 @@ chosenChoiceKey chosenAt outcomeText isOutcomePending feedUrgency isLiked isRead
 feedStackKey stackItemCount stackUnreadCount feedStackTitle stackPosition feedCardLayout layoutContent
 isResolved resolvedAt resolutionNote resolvedByKind
 chartBlocks { chartKind chartTitle unit provenance xLabels series { seriesName seriesRole values } markers { markerAt markerLabel } bars { barLabel barValue } }
-feedMedia { mediaKey feedMediaKind imageUrl videoUrl linkUrl siteName mediaCaption widthPixels heightPixels listRowIndex cameraName capturedAt stillReason playbackUrl liveUrl fileAttachmentId fileName fileContentType fileSize fileUrl }"""
+feedMedia { mediaKey feedMediaKind imageUrl videoUrl linkUrl photoId siteName mediaCaption widthPixels heightPixels listRowIndex cameraName capturedAt stillReason playbackUrl liveUrl fileAttachmentId fileName fileContentType fileSize fileUrl }"""
 
     const val LIST_AGENT_FEED_STACK = """query (${'$'}feedStackKey: String!, ${'$'}first: Int, ${'$'}after: String) {
   ListAgentFeedStack(feedStackKey: ${'$'}feedStackKey, first: ${'$'}first, after: ${'$'}after) {
@@ -103,6 +103,8 @@ data class AgentFeedMediaView(
     val videoUrl: String? = null,
     /** A picture's page; missing for the others. */
     val linkUrl: String? = null,
+    /** The photo of the person's library this is, which a tap opens in Photos; missing for the others and from an older server. */
+    val photoId: String? = null,
     val siteName: String? = null,
     val mediaCaption: String? = null,
     /** The size in pixels; missing when the server does not know it. */

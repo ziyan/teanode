@@ -64,6 +64,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.teanode.app.R
+import com.teanode.app.chats.AgentPhotoViewer
 import com.teanode.app.chats.AttachmentMediaPlayer
 import com.teanode.app.chats.PictureLightbox
 import com.teanode.app.chats.byteCountText
@@ -124,7 +125,8 @@ fun FeedMediaBlock(media: List<AgentFeedMediaView>, actions: FeedActions, modifi
 
 /**
  * One picture or video with its caption under it. A video shows a play button and plays in place, muted until the
- * person unmutes it; a picture of a web page opens the page through the link opener; a photo opens full screen.
+ * person unmutes it; a picture of a web page opens the page through the link opener; a photo of the library opens in
+ * Photos, and any other photo opens full screen.
  */
 @Composable
 fun FeedMediaTile(
@@ -138,6 +140,8 @@ fun FeedMediaTile(
 ) {
     var isPlaying by remember(media.mediaKey) { mutableStateOf(false) }
     var isLightboxOpen by remember(media.mediaKey) { mutableStateOf(false) }
+    var isPhotoOpen by remember(media.mediaKey) { mutableStateOf(false) }
+    val photoId = media.photoId?.takeIf { identifier -> identifier.isNotEmpty() && media.kind == AgentFeedMediaKind.Photo }
     val kindWords = stringResource(
         when (media.kind) {
             AgentFeedMediaKind.Photo -> R.string.feed_media_photo
@@ -163,6 +167,8 @@ fun FeedMediaTile(
                         Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = if (media.kind == AgentFeedMediaKind.Photo || media.isFilePicture) null else pressHint) {
                             when {
                                 canPlay -> isPlaying = true
+                                // The app's photo viewer, as for a photo the agent showed in a conversation.
+                                photoId != null -> isPhotoOpen = true
                                 media.kind == AgentFeedMediaKind.Photo || media.isFilePicture -> isLightboxOpen = true
                                 pageAddress != null -> actions.followLink(pageAddress)
                             }
@@ -184,6 +190,7 @@ fun FeedMediaTile(
     }
     val path = media.imagePath
     if (isLightboxOpen && path != null) PictureLightbox(path, description, path, onClose = { isLightboxOpen = false })
+    if (isPhotoOpen && photoId != null) AgentPhotoViewer(photoId, onClose = { isPhotoOpen = false })
 }
 
 /**

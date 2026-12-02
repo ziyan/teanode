@@ -100090,6 +100090,22 @@
           }
         }
       }
+    },
+    "Opens the photo": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真を開きます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开该照片"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

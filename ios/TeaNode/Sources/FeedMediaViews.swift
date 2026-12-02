@@ -39,7 +39,7 @@ struct FeedMediaImage: View {
 /// FeedMediaTile is one picture or video of a card, with its caption under it
 /// in secondary text. A video shows a play button and plays in place; a
 /// picture of a web page opens the page; a picture file opens the file the
-/// way a conversation opens one; a photo has nothing to open.
+/// way a conversation opens one; a photo of the library opens in Photos.
 struct FeedMediaTile: View {
     let media: AgentFeedMedia
     /// Width over height the picture is cropped to.
@@ -50,6 +50,7 @@ struct FeedMediaTile: View {
     var captionInset: CGFloat = 0
     @Environment(\.openURL) private var openURL
     @Environment(AppModel.self) private var app
+    @Environment(\.messagePresenter) private var presenter
     @State private var isPlaying = false
 
     var body: some View {
@@ -72,7 +73,8 @@ struct FeedMediaTile: View {
         case .video: media.videoPhotoId != nil
         case .picture: media.linkAddress != nil
         case .file: !media.fileUrl.isEmpty
-        case .photo, .cameraStill: false
+        case .photo: media.photoId != nil && presenter != nil
+        case .cameraStill: false
         }
     }
 
@@ -127,13 +129,18 @@ struct FeedMediaTile: View {
         switch media.mediaKind {
         case .video: return Text("Plays the video")
         case .file: return Text("Opens the file")
-        case .photo, .picture, .cameraStill: return Text("Opens the page")
+        case .photo: return Text("Opens the photo")
+        case .picture, .cameraStill: return Text("Opens the page")
         }
     }
 
     private func press() {
         if media.mediaKind == .video {
             isPlaying = true
+        } else if media.mediaKind == .photo, let photoId = media.photoId {
+            // The app's photo viewer, as for a photo the agent showed in a
+            // conversation; the feed screen shows it (messagePresentations).
+            presenter?.present(.agentPhoto(photoId: photoId))
         } else if media.mediaKind == .file {
             Task { await app.preview(media.fileUrl, name: media.fileName) }
         } else if let address = media.linkAddress {
