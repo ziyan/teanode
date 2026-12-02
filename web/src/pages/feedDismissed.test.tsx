@@ -1,3 +1,4 @@
+import { setAppPromoDismissed } from '../components/appPromoCard'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -62,6 +63,9 @@ function listing(feedItems: FeedItem[]) {
 }
 
 beforeEach(() => {
+  // The card offering the phone apps is the dashboard's own, not one of the
+  // feed's: these tests are about the feed's cards, so it starts hidden.
+  setAppPromoDismissed()
   execute.mockReset()
   Object.values(notices).forEach((notice) => notice.mockReset())
   vi.mocked(subscribe).mockImplementation((() => () => {}) as never)

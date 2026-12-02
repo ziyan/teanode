@@ -57,7 +57,7 @@ module.exports = {
     rules: [
       { test: /\.tsx?$/, use: 'ts-loader', exclude: /node_modules/ },
       { test: /\.css$/, use: [MiniCssExtractPlugin.loader, 'css-loader'] },
-      { test: /\.(png|svg|ico)$/, type: 'asset/resource' },
+      { test: /\.(png|svg|ico|webp)$/, type: 'asset/resource' },
     ],
   },
   resolve: { extensions: ['.tsx', '.ts', '.js'] },
@@ -87,7 +87,9 @@ module.exports = {
     // That includes the runtime: an entry given no runtime chunk carries it
     // inside, while one sharing the dashboard's is only a chunk that waits
     // for a runtime the page never loads, and never runs.
-    runtimeChunk: production ? { name: (entrypoint) => (entrypoint.name === 'artifact' ? undefined : 'runtime') } : false,
+    runtimeChunk: production
+      ? { name: (entrypoint) => (entrypoint.name === 'artifact' ? undefined : 'runtime') }
+      : false,
     splitChunks: {
       chunks: (chunk) => chunk.name !== 'artifact',
       cacheGroups: {

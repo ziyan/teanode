@@ -1,3 +1,4 @@
+import { AppPromoCard, readAppPromoDismissed, setAppPromoDismissed } from '../components/appPromoCard'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -364,6 +365,7 @@ export function FeedPage({ feedView = 'all' }: { feedView?: FeedView }) {
   )
   const { staleBundle } = useFreshness()
   const [isUpdateSetAside, setIsUpdateSetAside] = useState(() => readUpdateSetAside())
+  const [isAppPromoDismissed, setIsAppPromoDismissed] = useState(() => readAppPromoDismissed())
   const feedItemCountRef = useRef(0)
   // The list as last drawn, for the code that decides whether a removal left
   // it empty, and the ids this page took off the list with the number of the
@@ -727,6 +729,14 @@ export function FeedPage({ feedView = 'all' }: { feedView?: FeedView }) {
           onSetAside={() => {
             setUpdateSetAside()
             setIsUpdateSetAside(true)
+          }}
+        />
+      )}
+      {feedView === 'all' && !isAppPromoDismissed && (
+        <AppPromoCard
+          onDismiss={() => {
+            setAppPromoDismissed()
+            setIsAppPromoDismissed(true)
           }}
         />
       )}
