@@ -58,7 +58,7 @@ fun aiConsentProvidersText(consent: AIConsent): String {
 }
 
 @Composable
-private fun usedForText(provider: AIConsentProvider): String = provider.usedFor.joinToString(", ") { code ->
+private fun usedForText(provider: AIConsentProvider): String = provider.usedFor.map { code ->
     stringResource(
         when (code) {
             "conversation" -> R.string.consent_use_conversation
@@ -69,7 +69,7 @@ private fun usedForText(provider: AIConsentProvider): String = provider.usedFor.
             else -> R.string.consent_use_voice
         },
     )
-}
+}.joinToString(", ")
 
 /**
  * What the person is asked to agree to, in plain words: which services and what each is used for, what is sent, and

@@ -46,7 +46,7 @@ class AIConsentTest {
         assertTrue(consent.isConsentGiven)
         assertFalse(consent.isConsentNeeded)
         assertNotNull(consent.consentedInstant)
-        assertTrue(queryOf(fake).startsWith("mutation"))
+        assertTrue(queryOf(fake).trimStart().startsWith("mutation"))
         assertTrue(queryOf(fake).contains("GiveAIConsent"))
     }
 

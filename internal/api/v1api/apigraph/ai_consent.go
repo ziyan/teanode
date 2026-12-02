@@ -3,7 +3,6 @@ package apigraph
 import (
 	"context"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent"
@@ -176,7 +175,7 @@ func (self *graph) aiConsentView(user *models.User) *AIConsentView {
 	for _, provider := range configuration.ConsentProviders() {
 		providers = append(providers, &AIConsentProvider{
 			ProviderName: provider.Name, IsSelfHosted: provider.IsSelfHosted, UsedFor: provider.UsedFor, PrivacyURL: provider.PrivacyURL,
-			IsNew: user.AIConsentAt == nil || !slices.Contains(user.AIConsentProviders, provider.Key),
+			IsNew: !user.HasAgreedTo(provider.Keys),
 		})
 	}
 	return &AIConsentView{

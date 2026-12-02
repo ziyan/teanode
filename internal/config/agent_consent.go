@@ -24,10 +24,12 @@ var consentUseOrder = []string{ConsentUseConversation, ConsentUseBackground, Con
 // ConsentProvider is one AI service this server sends a person's data to, as
 // the person is asked about it.
 type ConsentProvider struct {
-	// Key is the service's identity: its kind and the host it is reached at.
-	// What a person agreed to is a list of these, so that a service the
-	// operator adds later is asked about again, and one that is removed is not.
-	Key string
+	// Keys are the service's identities: each provider entry's kind and the
+	// host it is reached at. One company reached two ways (an API key and a
+	// subscription sign-in) is one service with two keys. What a person agreed
+	// to is a list of keys, so that a service the operator adds later is asked
+	// about again, and one that is removed is not.
+	Keys []string
 
 	// Name is the company's name for a known service, else the configured
 	// provider's own name.
@@ -45,9 +47,10 @@ type ConsentProvider struct {
 	PrivacyURL string
 }
 
-// ConsentProviders are the enabled providers some model or the voice setting
-// names, each once, in the order the configuration lists them. A server with
-// none sends nothing to an AI service, and nobody is asked.
+// ConsentProviders are the services the enabled providers some model or the
+// voice setting names reach, each company once, in the order the
+// configuration lists them. A server with none sends nothing to an AI
+// service, and nobody is asked.
 func (self *Agent) ConsentProviders() []ConsentProvider {
 	uses := map[string]map[string]bool{}
 	use := func(modelName, code string) {
@@ -84,10 +87,14 @@ func (self *Agent) ConsentProviders() []ConsentProvider {
 			continue
 		}
 		view := consentProviderOf(provider)
-		position := slices.IndexFunc(providers, func(known ConsentProvider) bool { return known.Key == view.Key })
+		position := slices.IndexFunc(providers, func(known ConsentProvider) bool {
+			return known.Name == view.Name && known.IsSelfHosted == view.IsSelfHosted && known.PrivacyURL == view.PrivacyURL
+		})
 		if position < 0 {
 			providers = append(providers, view)
 			position = len(providers) - 1
+		} else if !slices.Contains(providers[position].Keys, view.Keys[0]) {
+			providers[position].Keys = append(providers[position].Keys, view.Keys[0])
 		}
 		for code := range uses[provider.Name] {
 			if !slices.Contains(providers[position].UsedFor, code) {
@@ -105,7 +112,7 @@ func (self *Agent) ConsentProviders() []ConsentProvider {
 func (self *Agent) ConsentProviderKeys() []string {
 	keys := []string{}
 	for _, provider := range self.ConsentProviders() {
-		keys = append(keys, provider.Key)
+		keys = append(keys, provider.Keys...)
 	}
 	return keys
 }
@@ -114,10 +121,11 @@ func (self *Agent) ConsentProviderKeys() []string {
 // API are the companies' (openai, anthropic, gemini), and a base address that
 // is not the company's own is a model somebody hosts.
 func consentProviderOf(provider *AgentProvider) ConsentProvider {
-	view := ConsentProvider{Key: provider.Kind, Name: provider.Name}
+	key := provider.Kind
 	if host := hostOf(provider.BaseURL); host != "" {
-		view.Key += "@" + host
+		key += "@" + host
 	}
+	view := ConsentProvider{Name: provider.Name}
 	switch provider.Kind {
 	case AgentProviderKindOpenAI:
 		view.Name, view.PrivacyURL = "OpenAI", "https://openai.com/policies/privacy-policy"
@@ -146,8 +154,9 @@ func consentProviderOf(provider *AgentProvider) ConsentProvider {
 		}
 	} else {
 		// The company's own address is the kind alone, however it is written.
-		view.Key = provider.Kind
+		key = provider.Kind
 	}
+	view.Keys = []string{key}
 	return view
 }
 

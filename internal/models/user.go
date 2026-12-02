@@ -90,7 +90,7 @@ type User struct {
 	AIConsentAt *time.Time `json:"aiConsentAt,omitempty"`
 
 	// AIConsentProviders are the identities of the services they agreed to
-	// when they did (config.ConsentProvider.Key). A service the operator adds
+	// when they did (config.ConsentProvider.Keys). A service the operator adds
 	// later is not among them, and they are asked again.
 	AIConsentProviders []string `json:"aiConsentProviders,omitempty"`
 
