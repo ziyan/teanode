@@ -8366,6 +8366,7 @@ export const ja: Catalog = {
   'feed.stackCollapse': '折りたたむ',
   'feed.weatherHighLow': '最高 {high}、最低 {low}',
   'feed.playVideo': '動画を再生',
+  'feed.openPhoto': '「写真」でこの写真を開く',
   'feed.openPage': '{title} を開く',
   'feed.mediaGroup': '写真と動画',
   'feed.fileTypeUnknown': 'ファイル',

@@ -259,6 +259,39 @@ it('draws a camera still with its caption, camera time, reason, playback and a W
   expect(live.className).toContain('button')
 })
 
+it('opens a photo of the library in Photos, with the symbol on the left like every card', async () => {
+  execute.mockResolvedValue(
+    listing([
+      card({
+        title: 'Kayak launch plan',
+        feedSourceTitle: '',
+        feedStackTitle: 'Kept documents',
+        feedMedia: [
+          {
+            mediaKey: 'photo-1',
+            feedMediaKind: 'photo',
+            imageUrl: '/media/photo-1.jpg',
+            videoUrl: '',
+            linkUrl: '',
+            photoId: 'photo-1',
+            siteName: '',
+            mediaCaption: '',
+            widthPixels: null,
+            heightPixels: null,
+            listRowIndex: null,
+          },
+        ],
+      }),
+    ]),
+  )
+  const { container } = draw()
+  await screen.findByText('Kayak launch plan')
+  expect(screen.getByRole('link', { name: 'Open the photo in Photos' }).getAttribute('href')).toBe('/photos/photo-1')
+  expect(container.querySelector('.feed-card > .feed-picture')).toBeTruthy()
+  expect(container.querySelector('.feed-content .feed-media')).toBeTruthy()
+  expect(container.querySelector('.feed-kicker')?.textContent).toBe('Kept documents')
+})
+
 const fileMedia = {
   mediaKey: 'file-1',
   feedMediaKind: 'file' as const,

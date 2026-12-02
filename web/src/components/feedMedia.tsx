@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { useTranslation } from '../i18n/i18n'
 import { feedClockTextOf } from './feedClock'
@@ -94,6 +95,18 @@ function MediaTile({ media, isSingle }: { media: FeedMedia; isSingle: boolean })
       >
         {image}
       </a>
+    )
+  } else if (media.feedMediaKind === 'photo' && media.photoId) {
+    // A photo of the person's library opens there, with all it says about
+    // the picture: its description, and the text of a document it keeps.
+    frame = (
+      <Link
+        className="feed-media-link"
+        to={`/photos/${encodeURIComponent(media.photoId)}`}
+        aria-label={t('feed.openPhoto')}
+      >
+        {image}
+      </Link>
     )
   } else if (pageAddress) {
     frame = (

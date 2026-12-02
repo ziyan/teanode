@@ -166,7 +166,7 @@ const ITEM_FIELDS = `feedItemId feedItemKind feedSourceKind feedSourceId feedSou
   recordReferences { itemId threadId subject from path name recordingId recordingTitle photoId photoTitle financeTransactionId postedOn amount currencyCode merchantName description }
   choices { choiceKey choiceLabel choiceRole } chosenChoiceKey chosenAt outcomeText isOutcomePending
   feedUrgency isLiked isRead isDismissed dismissedAt postedAt updatedAt feedStackKey stackItemCount stackUnreadCount feedStackTitle stackPosition feedCardLayout layoutContent
-  feedMedia { mediaKey feedMediaKind imageUrl videoUrl linkUrl siteName mediaCaption widthPixels heightPixels listRowIndex cameraName capturedAt stillReason playbackUrl liveUrl fileAttachmentId fileName fileContentType fileSize fileUrl }
+  feedMedia { mediaKey feedMediaKind imageUrl videoUrl linkUrl photoId siteName mediaCaption widthPixels heightPixels listRowIndex cameraName capturedAt stillReason playbackUrl liveUrl fileAttachmentId fileName fileContentType fileSize fileUrl }
   isResolved resolvedAt resolutionNote resolvedByKind
   chartBlocks { chartKind chartTitle unit provenance xLabels series { seriesName seriesRole values } markers { markerAt markerLabel } bars { barLabel barValue } }`
 
@@ -768,9 +768,6 @@ export function FeedPage({ feedView = 'all' }: { feedView?: FeedView }) {
                     : undefined
                 }
               >
-                {item.stackItemCount > 1 && item.feedStackTitle && (
-                  <p className="feed-stack-title muted">{item.feedStackTitle}</p>
-                )}
                 <FeedCard
                   item={item}
                   isFresh={freshItemIds.has(item.feedItemId) || !item.isRead}
@@ -1022,7 +1019,14 @@ function FeedCard({
   const layout = parseFeedLayout(item.feedCardLayout, item.layoutContent)
   const { cardMedia, rowMediaByIndex, fileRows } = splitFeedMedia(item.feedMedia)
   const hasCardMedia = cardMedia.length > 0
-  const headerLabel = feedHeaderLabelOf(cardMedia, item.feedSourceTitle)
+  // The small line over the title: a stack with a name of its own says it on
+  // its top card, in place of where the card is from (as the phones do);
+  // otherwise the site a picture is from, else where the card is from, else
+  // the stack's name. Inside the card, as every card's is, never above it.
+  const headerLabel =
+    (item.stackItemCount > 1 && item.feedStackTitle) ||
+    feedHeaderLabelOf(cardMedia, item.feedSourceTitle) ||
+    item.feedStackTitle
   const weatherGradient =
     layout?.kind === 'weather' ? weatherGradientOf(layout.weather.conditionSymbol, layout.weather.conditionText) : null
   const cardClassName = [
@@ -1052,7 +1056,7 @@ function FeedCard({
       {!onRestore && (
         <IconButton
           size="compact"
-          className={`feed-dismiss${hasCardMedia && !isFolded ? ' is-over-media' : ''}`}
+          className="feed-dismiss"
           label={t('feed.dismiss')}
           accessibleLabel={`${item.title}: ${t('feed.dismiss')}`}
           icon={<CloseIcon />}
@@ -1060,24 +1064,13 @@ function FeedCard({
           onClick={() => void dismiss()}
         />
       )}
-      {hasCardMedia && !isFolded && <FeedMediaGallery cardMedia={cardMedia} />}
-      {/* With pictures on top the symbol moves into the header line. */}
-      {(!hasCardMedia || isFolded) && (
-        <div className="feed-picture">
-          <FeedPicture pictureSymbol={item.pictureSymbol} />
-        </div>
-      )}
+      {/* Every card has its symbol on the left, pictures or none: a card with
+          pictures shows them under its title, in the same column as its words. */}
+      <div className="feed-picture">
+        <FeedPicture pictureSymbol={item.pictureSymbol} />
+      </div>
       <div className="feed-content">
-        {(headerLabel || (hasCardMedia && !isFolded)) && (
-          <p className="feed-kicker muted">
-            {hasCardMedia && !isFolded && (
-              <span className="feed-kicker-symbol" aria-hidden="true">
-                <FeedPicture pictureSymbol={item.pictureSymbol} />
-              </span>
-            )}
-            {headerLabel}
-          </p>
-        )}
+        {headerLabel && <p className="feed-kicker muted">{headerLabel}</p>}
         <div className="feed-head">
           <h3 className="feed-title">{item.title}</h3>
           {/* An answered card folds to its title and the choice; a chevron
@@ -1085,7 +1078,7 @@ function FeedCard({
           {isChosen && (
             <IconButton
               size="compact"
-              className={`feed-fold${hasCardMedia && !isFolded ? ' is-over-media' : ''}`}
+              className="feed-fold"
               label={t(isFolded ? 'feed.showCard' : 'feed.foldCard')}
               icon={isFolded ? <ChevronDownIcon /> : <ChevronUpIcon />}
               aria-expanded={!isFolded}
@@ -1110,6 +1103,7 @@ function FeedCard({
           </div>
         ) : (
           <>
+            {hasCardMedia && <FeedMediaGallery cardMedia={cardMedia} />}
             {layout ? (
               <FeedLayoutContent layout={layout} rowMediaByIndex={rowMediaByIndex} />
             ) : (

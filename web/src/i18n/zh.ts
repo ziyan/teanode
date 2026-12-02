@@ -8056,6 +8056,7 @@ export const zh: Catalog = {
   'feed.stackCollapse': '收起',
   'feed.weatherHighLow': '最高 {high}，最低 {low}',
   'feed.playVideo': '播放视频',
+  'feed.openPhoto': '在“照片”中打开这张照片',
   'feed.openPage': '打开 {title}',
   'feed.mediaGroup': '图片和视频',
   'feed.fileTypeUnknown': '文件',

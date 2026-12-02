@@ -8425,6 +8425,7 @@ export const en = {
   'feed.stackCollapse': 'Show less',
   'feed.weatherHighLow': 'High {high}, low {low}',
   'feed.playVideo': 'Play video',
+  'feed.openPhoto': 'Open the photo in Photos',
   'feed.openPage': 'Open {title}',
   'feed.mediaGroup': 'Pictures and videos',
   'feed.fileTypeUnknown': 'File',

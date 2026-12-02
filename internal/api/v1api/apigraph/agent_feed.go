@@ -361,7 +361,11 @@ type AgentFeedMediaView struct {
 	VideoURL string `json:"videoUrl" graphapi:"nullable"`
 
 	// LinkURL is the page a picture is from, which a tap opens.
-	LinkURL      string `json:"linkUrl" graphapi:"nullable"`
+	LinkURL string `json:"linkUrl" graphapi:"nullable"`
+
+	// PhotoID is the photo of the person's library a photo or a video is,
+	// which a tap opens in Photos; empty for any other picture.
+	PhotoID      string `json:"photoId" graphapi:"nullable"`
 	SiteName     string `json:"siteName" graphapi:"nullable"`
 	MediaCaption string `json:"mediaCaption" graphapi:"nullable"`
 	WidthPixels  *int   `json:"widthPixels" graphapi:"nullable"`
@@ -590,8 +594,10 @@ func feedMediaViews(item *models.AgentFeedItem) []*AgentFeedMediaView {
 		case models.FeedMediaVideo:
 			view.ImageURL = api.PhotoPreviewPath(entry.PhotoID, string(models.PhotoPreviewLarge))
 			view.VideoURL = api.PhotoPreviewPath(entry.PhotoID, string(models.PhotoPreviewVideo))
+			view.PhotoID = entry.PhotoID
 		default:
 			view.ImageURL = api.PhotoPreviewPath(entry.PhotoID, string(models.PhotoPreviewLarge))
+			view.PhotoID = entry.PhotoID
 		}
 		views = append(views, view)
 	}

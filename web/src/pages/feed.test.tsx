@@ -585,7 +585,7 @@ it('marks the cards of an open stack read as they are seen and reads the stack o
   await waitFor(() => expect(stackReads).toBeGreaterThan(readsBefore))
 })
 
-it('names a titled stack above its top card and in the row, and keeps the server order', async () => {
+it('names a titled stack on its top card and in the row, and keeps the server order', async () => {
   const titled = feedItem('brief-one', {
     title: 'Weather',
     feedStackKey: 'brief:2030-01-01',

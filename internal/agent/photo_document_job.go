@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -23,7 +22,7 @@ import (
 // a document needs all of it, laid out.
 
 const (
-	// photoDocumentCardCharacters is how much of the transcription a feed
+	// photoDocumentCardCharacters is how much of the photo's description a feed
 	// card shows.
 	photoDocumentCardCharacters = 300
 
@@ -159,7 +158,7 @@ func (self *Agent) runTranscribePhotoDocument(ctx context.Context, run *Run) err
 	}
 	// A photo in the trash is kept for when it is put back, and not announced.
 	if !isTrashed {
-		if err := self.postPhotoDocumentKept(ctx, run, photoId, documentTitle, documentText); err != nil {
+		if err := self.postPhotoDocumentKept(ctx, run, photoId, documentTitle, photo.PhotoDescription); err != nil {
 			return err
 		}
 	}
@@ -169,10 +168,12 @@ func (self *Agent) runTranscribePhotoDocument(ctx context.Context, run *Run) err
 
 // postPhotoDocumentKept tells the person's feed, quietly, that a photo was
 // kept as a document. The card is replaced when the photo is kept again.
-func (self *Agent) postPhotoDocumentKept(ctx context.Context, run *Run, photoId, documentTitle, documentText string) error {
+func (self *Agent) postPhotoDocumentKept(ctx context.Context, run *Run, photoId, documentTitle, photoDescription string) error {
 	card := &models.AgentFeedItem{
 		FeedItemKind: models.FeedItemUpdate, FeedSourceKind: models.FeedSourceAgent, FeedUrgency: models.FeedUrgencyWhenever,
-		PictureSymbol: "doc.text.viewfinder", Title: "Kept: " + documentTitle, Body: photoDocumentCardBody(documentText),
+		// The stack's name says it was kept, over the title; the card says
+		// what the picture is, and the photo, a tap away, has all its text.
+		PictureSymbol: "doc.text.viewfinder", Title: documentTitle, Body: photoDocumentCardBody(photoDescription),
 		FeedMedia:   []models.FeedMedia{{PhotoID: photoId}},
 		CoalesceKey: "photo-document:" + photoId, FeedStackKey: photoDocumentFeedStackKey, FeedStackTitle: photoDocumentFeedStackTitle,
 	}
@@ -183,21 +184,13 @@ func (self *Agent) postPhotoDocumentKept(ctx context.Context, run *Run, photoId,
 	return nil
 }
 
-// photoDocumentCardBody is the first lines of a transcription as plain text,
-// at most photoDocumentCardCharacters of it: the marks of Markdown (headings,
-// list bullets, quotes, table bars, emphasis) are left off, and a cut is
-// marked.
-func photoDocumentCardBody(documentText string) string {
-	lines := []string{}
-	for _, line := range strings.Split(documentText, "\n") {
-		line = strings.TrimLeftFunc(line, func(character rune) bool {
-			return unicode.IsSpace(character) || strings.ContainsRune("#>-*+|", character)
-		})
-		line = strings.NewReplacer("**", "", "__", "", "|", " ", "`", "").Replace(line)
-		line = strings.Trim(strings.Join(strings.Fields(line), " "), "_*")
-		if line != "" {
-			lines = append(lines, line)
-		}
+// photoDocumentCardBody is the first sentence of the photo's description,
+// at most photoDocumentCardCharacters of it: what the picture is, in a line,
+// since the card is a pointer to the photo and not the document itself.
+func photoDocumentCardBody(photoDescription string) string {
+	sentence := strings.Join(strings.Fields(photoDescription), " ")
+	if end := strings.Index(sentence, ". "); end >= 0 {
+		sentence = sentence[:end+1]
 	}
-	return cutMarked(strings.Join(lines, "\n"), photoDocumentCardCharacters-1)
+	return cutMarked(sentence, photoDocumentCardCharacters-1)
 }

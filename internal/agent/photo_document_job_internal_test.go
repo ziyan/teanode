@@ -71,7 +71,7 @@ func TestAWhiteboardPhotoIsTranscribedKeptAndAnnouncedOnce(test *testing.T) {
 		}
 	}
 	card := dbtest.QueryString(test, fixture.database, `SELECT "title" || '|' || "body" || '|' || "feed_urgency" || '|' || "feed_stack_key" || '|' || "feed_stack_title" || '|' || "picture_symbol" FROM "agent_feed_item" WHERE "coalesce_key" = 'photo-document:`+fixture.photo.ID+`'`)
-	if card != "Kept: Kayak launch plan|Launch plan\norder paddles\nbook the dock\nArrow from Order to Book|whenever|photo-documents|Kept documents|doc.text.viewfinder" {
+	if card != "Kayak launch plan|A whiteboard covered in a plan for a kayak launch, with an arrow between two boxes.|whenever|photo-documents|Kept documents|doc.text.viewfinder" {
 		test.Errorf("the card: %q", card)
 	}
 	media := dbtest.QueryString(test, fixture.database, `SELECT "feed_media"::text FROM "agent_feed_item" WHERE "coalesce_key" = 'photo-document:`+fixture.photo.ID+`'`)
@@ -179,9 +179,10 @@ func TestATranscriptionThatCannotBeReadKeepsNothing(test *testing.T) {
 	}
 }
 
-// photoDocumentCardBody is the first lines as plain text, cut at 300.
-func TestThePhotoDocumentCardBodyIsPlainAndShort(test *testing.T) {
-	if got := photoDocumentCardBody("# Title\n\n**Bold** item\n\n| a | b |\n> quoted"); got != "Title\nBold item\na b\nquoted" {
+// photoDocumentCardBody is the first sentence of the photo's description, cut
+// at 300.
+func TestThePhotoDocumentCardBodyIsTheDescriptionsFirstSentence(test *testing.T) {
+	if got := photoDocumentCardBody("A whiteboard with a plan  for a fair. Two people stand in front of it."); got != "A whiteboard with a plan for a fair." {
 		test.Errorf("the body is %q", got)
 	}
 	long := photoDocumentCardBody(strings.Repeat("word ", 200))
