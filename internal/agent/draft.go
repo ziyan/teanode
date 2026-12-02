@@ -123,6 +123,9 @@ func (self *Agent) DraftReply(ctx context.Context, request *models.AgentDraftReq
 	if self.settings.Registry == nil || !self.canThink(configuration) {
 		return nil, ErrUnavailable
 	}
+	if !HasAIConsent(request.Owner) {
+		return nil, ErrAIConsentRequired
+	}
 
 	var mails []*models.Mail
 	var memories []string

@@ -63,6 +63,12 @@ func (self *Agent) embed(ctx context.Context, agentId, kind string, texts []stri
 	if !ok || len(texts) == 0 {
 		return nil, "", false
 	}
+	// The one place the graph's text is sent to the embedding model, from a
+	// job, a turn or a search the person typed. Without their agreement it
+	// is as if there were no embedder, which every caller already handles.
+	if !self.hasAIConsentOfAgent(ctx, agentId) {
+		return nil, "", false
+	}
 	vectors, usage, err := embedder.Embed(ctx, llm.EmbedRequest{
 		Model: model, Inputs: texts, Dimensions: dimensions,
 	})

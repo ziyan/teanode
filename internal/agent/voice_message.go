@@ -51,7 +51,7 @@ func (self *Agent) VoiceMessageTranscriptState(tx db.Transaction, sender *models
 	if !configuration.Agent.Enabled || !configuration.Agent.Voice.Enabled || configuration.Agent.VoiceProvider() == nil || self.settings.Registry == nil {
 		return models.VoiceTranscriptOff
 	}
-	if sender == nil || owner == nil || !sender.Active() {
+	if sender == nil || owner == nil || !sender.Active() || !HasAIConsent(owner) {
 		return models.VoiceTranscriptOff
 	}
 	permissions, err := tx.EffectivePermissions(owner.ID)

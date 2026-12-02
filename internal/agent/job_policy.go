@@ -73,6 +73,14 @@ func outcomeForJob(job *models.AgentJob, err error, finishedAt time.Time) *db.Ag
 		outcome.NotBefore = &deferral.Until
 		return outcome
 	}
+	// A person who withdrew while the job ran: it waits for them to agree
+	// again, and nothing is counted against it.
+	if errors.Is(err, ErrAIConsentRequired) {
+		retryAt := finishedAt.Add(aiConsentRecheckAfter)
+		outcome.JobStatus = models.AgentJobQueued
+		outcome.NotBefore = &retryAt
+		return outcome
+	}
 	// A job that was stopped, rather than one that went wrong, goes back
 	// in the queue without a mark against it.
 	//
