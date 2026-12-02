@@ -159,6 +159,54 @@ A feature has to pass all three:
 An operator can also switch one person's agent off (`OperatorDisabledAt`),
 which they cannot undo themselves, and give them a budget of their own.
 
+## The person's agreement to the AI provider
+
+The three switches say whether a feature may run. A fourth question comes
+before any model is asked: has this person agreed that what the assistant
+works with may go to the AI provider the operator configured? The server
+sends a person's words, attachments and what the assistant reads for a request
+(mail, calendar, contacts, notes, documents, photos, finance, location visits,
+health records, recordings) to that provider, and the apps never talk to a
+provider themselves. Apple's review asks for explicit consent before personal
+data goes to a third-party AI service, so the person is asked once, on the
+dashboard, the iPhone app or the Android app, and the answer is kept on the
+account (`user.ai_consent_at`, migration 0288) and shared by all three. Nobody
+is assumed to have agreed, existing accounts included.
+
+The screen names the providers (`ReadAIConsent`, `providers`: the company's
+name, once each, and `isSelfHosted` for a model at the operator's own address),
+says what is sent, says nothing is sent for ads, and offers Allow and Not now.
+`GiveAIConsent` is the person's own word, so it is refused to an operator
+signed in as them, to a command the agent ran and to the agent's own
+operations; the agent has no tool for it. `WithdrawAIConsent` turns the
+person's agent off and cancels its queued work, the way the agent page's
+switch does, and agreeing again leaves the agent off.
+
+Until they agree, the server holds at these places, and nowhere else needs to:
+
+- `Agent.Ask` (`ask.go`) refuses every turn, the person's and the ones the
+  agent starts for them (goals, schedules, speaking first, research), with
+  `ErrAIConsentRequired`, whose message begins `ai_consent_required`. The
+  clients show the consent screen on that token.
+- `Agent.execute` (`agent.go`) is the worker's one entry for background jobs.
+  A job whose owner has not agreed returns a quiet deferral of a minute
+  (`waitForAIConsent`), which is not a failure and is not logged, so the queue
+  keeps its jobs and they run once the person agrees. Only sending a reply the
+  person already approved is exempt, since it calls no model. A person who
+  withdraws while a job runs gets the same wait: `outcomeForJob` requeues a job
+  that returned `ErrAIConsentRequired` without a failure.
+- `RequireBudget` (`policy.go`) is called before the first model call of every
+  path that does not go through the two above (a drafted reply, the voice and
+  live transcription sockets, spoken answers, voice messages), and refuses
+  with the same error.
+- `Agent.embed` and the search by meaning behave as if there were no embedding
+  model: the text is not sent, and the keyword search that runs beside it
+  answers.
+
+A turn a member asks in somebody else's chat is held to the agent owner's
+agreement, since it is the owner's provider that receives it; the member's own
+agreement is not asked there.
+
 ## What a message carries that belongs somewhere else
 
 An invitation with a `text/calendar` part in it is read at delivery and
