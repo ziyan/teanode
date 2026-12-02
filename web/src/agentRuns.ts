@@ -37,6 +37,8 @@ export const RUN_KINDS = [
   'read_receipt',
   // What a photo shows, written by the model when somebody looks at it.
   'describe_photo',
+  // A whiteboard, notes or a document in a photo, written out as Markdown.
+  'transcribe_photo_document',
   // A photo of a statement, read and its transactions added to the account.
   'statement_photo',
   'tax_document',

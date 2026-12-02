@@ -489,6 +489,10 @@ internal fun PhotoInfo(
             "receipt" -> stringResource(R.string.photos_read_as_receipt)
             "statement" -> stringResource(R.string.photos_read_as_statement)
             "taxDocument" -> stringResource(R.string.photos_read_as_tax_document)
+            "whiteboard" -> stringResource(R.string.photos_read_as_whiteboard)
+            "notes" -> stringResource(R.string.photos_read_as_notes)
+            "document" -> stringResource(R.string.photos_read_as_document)
+            "paymentCard" -> stringResource(R.string.photos_read_as_payment_card)
             else -> null
         }
         if (shownPhoto.isOwnedByCaller && people.isNotEmpty()) {
@@ -548,6 +552,16 @@ internal fun PhotoInfo(
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
             Text(stringResource(R.string.photos_section_people), style = MaterialTheme.typography.titleSmall)
             for (name in namesInSharedPhoto) Text(name, modifier = Modifier.padding(vertical = 4.dp))
+        }
+        if (detail != null && description.isKeptAsDocument) {
+            // The kept document is what the person came for, so it comes before the model's description.
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            Text(stringResource(R.string.photos_info_kept_document), style = MaterialTheme.typography.titleSmall)
+            if (description.documentTitle.isNotEmpty()) {
+                Text(description.documentTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 4.dp))
+            }
+            // The transcription is Markdown a model wrote from the picture: shown, never obeyed.
+            com.teanode.app.chats.MarkdownView(description.documentText, Modifier.padding(vertical = 4.dp))
         }
         if (detail != null) {
             HorizontalDivider(Modifier.padding(vertical = 12.dp))

@@ -287,6 +287,7 @@
     <string name="manage_runkind_survey">Survey</string>
     <string name="manage_runkind_tax_document">Read a tax document</string>
     <string name="manage_runkind_tax_mail">Tax documents mailed in</string>
+    <string name="manage_runkind_transcribe_photo_document">Transcribe a photo of a document</string>
     <string name="manage_runkind_triage">Sorting</string>
     <string name="manage_runkind_watch">Watching</string>
     <string name="manage_runs">Runs</string>

@@ -21,6 +21,7 @@ import {
   ZoomInIcon,
 } from '../../components/icons'
 import { LocationMap } from '../../components/locationMap'
+import { Markdown } from '../../components/markdown'
 import { MenuButton } from '../../components/menuButton'
 import { Tooltip } from '../../components/tooltip'
 import { useQuery } from '../../components/useQuery'
@@ -505,7 +506,15 @@ export function PhotoViewer({
         ? t('photos.readAsStatement')
         : detail?.photoDocumentKind === 'taxDocument'
           ? t('photos.readAsTaxDocument')
-          : ''
+          : detail?.photoDocumentKind === 'whiteboard'
+            ? t('photos.readAsWhiteboard')
+            : detail?.photoDocumentKind === 'notes'
+              ? t('photos.readAsNotes')
+              : detail?.photoDocumentKind === 'document'
+                ? t('photos.readAsDocument')
+                : detail?.photoDocumentKind === 'paymentCard'
+                  ? t('photos.readAsPaymentCard')
+                  : ''
   // A reader of somebody else's photo may be given none of what a model wrote:
   // then there is no description to show, and no empty row for it.
   const hasDescriptionText = Boolean(detail?.photoDescription || detail?.descriptionVisibleText)
@@ -1102,6 +1111,15 @@ export function PhotoViewer({
                         })}
                       </p>
                     </>
+                  )}
+                  {detail?.documentKeptAt && (
+                    <section className="photo-document" aria-label={t('photos.documentHeading')}>
+                      <p className="photo-description-label muted">{t('photos.documentHeading')}</p>
+                      {detail.documentTitle && <h3 className="photo-document-title">{detail.documentTitle}</h3>}
+                      <div className="photo-document-text">
+                        <Markdown text={detail.documentText ?? ''} />
+                      </div>
+                    </section>
                   )}
                   {documentKindLabel && (
                     <p className="photo-document-kind">

@@ -70,6 +70,8 @@
     <string name="photos_empty_album">这个相簿里没有照片</string>
     <string name="photos_empty_album_text_own">在图库中选择照片，再添加到这里。</string>
     <string name="photos_empty_album_text_shared">这个相簿里还没有添加任何内容。</string>
+    <string name="photos_empty_documents">还没有文档</string>
+    <string name="photos_empty_documents_text">白板、手写笔记或纸质文件的照片会被识别，并连同其中的文字保存在这里。</string>
     <string name="photos_empty_favorites">没有收藏</string>
     <string name="photos_empty_favorites_text">标记了心形的照片会显示在这里。</string>
     <string name="photos_empty_filtered">没有符合筛选条件的照片</string>
@@ -111,6 +113,7 @@
     <string name="photos_info_date">日期</string>
     <string name="photos_info_description">说明</string>
     <string name="photos_info_file_name">文件名</string>
+    <string name="photos_info_kept_document">已保存的文档</string>
     <string name="photos_info_place">地点</string>
     <string name="photos_info_shared_by">共享者</string>
     <string name="photos_info_size">大小</string>
@@ -149,9 +152,13 @@
     <string name="photos_not_shared_yet">这个相簿还没有与任何人共享。</string>
     <string name="photos_play">播放</string>
     <string name="photos_previews_again">正在重新生成缩略图</string>
+    <string name="photos_read_as_document">这张图片已被识别为文件</string>
+    <string name="photos_read_as_notes">这张图片已被识别为手写笔记</string>
+    <string name="photos_read_as_payment_card">这张图片已被识别为支付卡，不会保存</string>
     <string name="photos_read_as_receipt">这张图片已被识别为收据</string>
     <string name="photos_read_as_statement">这张图片已被识别为对账单</string>
     <string name="photos_read_as_tax_document">这张图片已被识别为税务文件</string>
+    <string name="photos_read_as_whiteboard">这张图片已被识别为白板</string>
     <string name="photos_remove_favorite">从收藏中移除</string>
     <string name="photos_remove_from_album">从相簿中移除</string>
     <string name="photos_remove_from_album_text">照片仍会保留在你的图库中。</string>
@@ -175,6 +182,7 @@
     <string name="photos_search_contacts">搜索联系人</string>
     <string name="photos_search_prompt">搜索地点、文件名、相机和描述</string>
     <string name="photos_section_albums">相簿</string>
+    <string name="photos_section_documents">文档</string>
     <string name="photos_section_favorites">收藏</string>
     <string name="photos_section_library">图库</string>
     <string name="photos_section_people">人员</string>

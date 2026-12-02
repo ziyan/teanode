@@ -18,6 +18,7 @@ data class PhotoListQuery(
         val variables = mutableMapOf<String, JsonElement>()
         collection.isFavoriteFilter?.let { isFavorite -> variables["isFavorite"] = JsonPrimitive(isFavorite) }
         collection.isTrashedFilter?.let { isTrashed -> variables["isTrashed"] = JsonPrimitive(isTrashed) }
+        collection.isDocumentFilter?.let { isDocument -> variables["isDocument"] = JsonPrimitive(isDocument) }
         photoAlbumId?.let { albumId -> variables["albumId"] = JsonPrimitive(albumId) }
         photoFaceGroupId?.let { faceGroupId -> variables["faceGroupId"] = JsonPrimitive(faceGroupId) }
         variables.putAll(filter.variables(zone))

@@ -12469,6 +12469,16 @@ main.content:has(> .knowledge-frame) {
   overflow-wrap: anywhere;
 }
 
+.photo-document {
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.photo-document-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-body);
+}
+
 .photo-description-label {
   margin: var(--space-2) 0 2px;
   font-size: var(--text-label);

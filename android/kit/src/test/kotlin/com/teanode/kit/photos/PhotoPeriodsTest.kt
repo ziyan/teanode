@@ -1,7 +1,9 @@
 package com.teanode.kit.photos
 
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -85,5 +87,14 @@ class PhotoPeriodsTest {
         assertEquals(setOf("isFavorite", "albumId", "photoKind"), variables.keys)
         assertEquals(setOf("faceGroupId"), PhotoListQuery(photoFaceGroupId = "person1").variables(utc).keys)
         assertEquals(emptySet<String>(), PhotoListQuery().variables(utc).keys)
+    }
+
+    @Test
+    fun theDocumentsListAsksForKeptDocumentsOnly() {
+        val variables = PhotoListQuery(PhotoCollection.Documents).variables(utc)
+        assertEquals(setOf("isDocument"), variables.keys)
+        assertEquals(JsonPrimitive(true), variables["isDocument"])
+        assertTrue(PhotoDocuments.LIST_PHOTOS.contains("isDocument: ${'$'}isDocument"))
+        assertTrue(PhotoDocuments.COUNT_PHOTOS.contains("isDocument: ${'$'}isDocument"))
     }
 }

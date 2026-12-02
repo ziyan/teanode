@@ -99962,6 +99962,134 @@
           }
         }
       }
+    },
+    "No documents yet": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ドキュメントはまだありません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有文档"
+          }
+        }
+      }
+    },
+    "Photos of a whiteboard, handwritten notes or a paper document are read and kept here, with their words.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ホワイトボード、手書きのメモ、紙の書類の写真は、読み取った文字とともにここに保存されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "白板、手写笔记或纸质文件的照片会被识别，并连同其中的文字保存在这里。"
+          }
+        }
+      }
+    },
+    "This was read as a whiteboard": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この写真はホワイトボードとして読み取られました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这张图片已被识别为白板"
+          }
+        }
+      }
+    },
+    "This was read as handwritten notes": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この写真は手書きのメモとして読み取られました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这张图片已被识别为手写笔记"
+          }
+        }
+      }
+    },
+    "This was read as a document": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この写真は書類として読み取られました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这张图片已被识别为文件"
+          }
+        }
+      }
+    },
+    "This was read as a payment card and is not kept": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この写真は支払いカードとして読み取られ、保存されません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这张图片已被识别为支付卡，不会保存"
+          }
+        }
+      }
+    },
+    "Kept document": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存された書類"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存的文档"
+          }
+        }
+      }
+    },
+    "Transcribe a photo of a document": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書類の写真の文字起こし"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转录文档照片"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

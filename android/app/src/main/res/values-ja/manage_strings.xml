@@ -287,6 +287,7 @@
     <string name="manage_runkind_survey">調査</string>
     <string name="manage_runkind_tax_document">税務書類の読み取り</string>
     <string name="manage_runkind_tax_mail">メールで届いた税務書類</string>
+    <string name="manage_runkind_transcribe_photo_document">書類の写真の文字起こし</string>
     <string name="manage_runkind_triage">仕分け</string>
     <string name="manage_runkind_watch">見守り</string>
     <string name="manage_runs">実行記録</string>

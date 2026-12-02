@@ -536,6 +536,25 @@ it('dims the rows of the list that was left, until the rows of the new one arriv
   expect(await screen.findByText('The Trash is empty.')).toBeTruthy()
 })
 
+it('lists the kept documents with isDocument and writes the Documents view into the address', async () => {
+  show('/photos?view=documents')
+  await screen.findAllByRole('button', { name: /^Open / })
+  const variables = callsTo('ListPhotos')[0]
+  expect(variables.isDocument).toBe(true)
+  expect(variables.isFavorite).toBeNull()
+  expect(variables.isTrashed).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Library' }))
+  await waitFor(() => expect(address()).toBe('/photos'))
+  fireEvent.click(screen.getByRole('button', { name: 'Documents' }))
+  await waitFor(() => expect(address()).toBe('/photos?view=documents'))
+})
+
+it('says what the Documents view holds when it is empty', async () => {
+  library = []
+  show('/photos?view=documents')
+  expect(await screen.findByText(/new photos of whiteboards, notes and documents appear here/i)).toBeTruthy()
+})
+
 // ---- uploading ----
 
 it('switches to the library when files are added from Favorites, where new photos would not be seen', async () => {

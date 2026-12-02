@@ -186,9 +186,11 @@ function AccountPhotosPage() {
     ? 'library'
     : parameters.get('view') === 'favorites'
       ? 'favorites'
-      : parameters.get('view') === 'trash'
-        ? 'trash'
-        : 'library'
+      : parameters.get('view') === 'documents'
+        ? 'documents'
+        : parameters.get('view') === 'trash'
+          ? 'trash'
+          : 'library'
   const isTrash = listKind === 'trash'
   const searchText = parameters.get('search') ?? ''
   const photoKind = parsePhotoKind(parameters.get('kind'))
@@ -1162,9 +1164,11 @@ function AccountPhotosPage() {
             ? t('photos.emptyPerson')
             : listKind === 'favorites'
               ? t('photos.emptyFavorites')
-              : isTrash
-                ? t('photos.emptyTrash')
-                : t('photos.emptyLibraryWays')
+              : listKind === 'documents'
+                ? t('photos.emptyDocuments')
+                : isTrash
+                  ? t('photos.emptyTrash')
+                  : t('photos.emptyLibraryWays')
   // The library itself, with nothing searched, filtered or opened, and no
   // photo in it: where somebody who has just opened Photos is looking, and
   // where how to back an iPhone up belongs.

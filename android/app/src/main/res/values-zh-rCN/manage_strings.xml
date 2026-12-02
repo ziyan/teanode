@@ -287,6 +287,7 @@
     <string name="manage_runkind_survey">调查</string>
     <string name="manage_runkind_tax_document">读取税务文件</string>
     <string name="manage_runkind_tax_mail">邮件送来的税务文件</string>
+    <string name="manage_runkind_transcribe_photo_document">转录文档照片</string>
     <string name="manage_runkind_triage">分拣</string>
     <string name="manage_runkind_watch">关注</string>
     <string name="manage_runs">运行记录</string>

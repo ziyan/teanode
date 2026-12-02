@@ -66,6 +66,12 @@ data class Photo(
     val describedAt: String? = null,
     val isDescriptionRequested: Boolean = false,
     val photoDocumentKind: String = "",
+    /** The title of the kept document; empty when the photo is not kept. An older server leaves it out. */
+    val documentTitle: String = "",
+    /** The transcription of the kept document as Markdown; empty when the photo is not kept. */
+    val documentText: String = "",
+    /** When the photo was kept as a document; null while it is not. */
+    val documentKeptAt: String? = null,
 ) {
     val hasEditedFile: Boolean get() = "edited" in photoFileRoles
     val hasLiveVideoFile: Boolean get() = "liveVideo" in photoFileRoles
@@ -88,7 +94,9 @@ data class Photo(
 
     /** The description's own fields, as the viewer reads them. */
     val description: PhotoDescription
-        get() = PhotoDescription(photoDescription, descriptionVisibleText, describedAt, isDescriptionRequested, photoDocumentKind)
+        get() = PhotoDescription(
+            photoDescription, descriptionVisibleText, describedAt, isDescriptionRequested, photoDocumentKind, documentTitle, documentText, documentKeptAt,
+        )
 }
 
 /** PhotoFile is one file a photo is made of: its original, a version edited on a phone, or a Live Photo's video. */
@@ -118,10 +126,19 @@ data class PhotoDescription(
     val descriptionVisibleText: String = "",
     val describedAt: String? = null,
     val isDescriptionRequested: Boolean = false,
-    /** Empty until described, then "none", "receipt", "statement" or "taxDocument". */
+    /**
+     * Empty until described, then "none", "receipt", "statement", "taxDocument", "whiteboard", "notes", "document" or
+     * "paymentCard". A whiteboard, notes or a document is transcribed and kept as a document; a payment card is left alone.
+     */
     val photoDocumentKind: String = "",
+    val documentTitle: String = "",
+    val documentText: String = "",
+    val documentKeptAt: String? = null,
 ) {
     val isDescribed: Boolean get() = describedAt != null
+
+    /** Whether the photo is kept as a document, with a title and a transcription. */
+    val isKeptAsDocument: Boolean get() = documentKeptAt != null
 }
 
 /**
@@ -357,10 +374,11 @@ object PhotoBatches {
 @Serializable
 data class PhotoPlace(val placeName: String, val latitude: Double, val longitude: Double, val distanceKilometers: Double? = null)
 
-/** The three parts of the library the person looks at. */
-enum class PhotoCollection(val isFavoriteFilter: Boolean?, val isTrashedFilter: Boolean?) {
+/** The parts of the library the person looks at. Documents holds the photos kept as a whiteboard, notes or a document. */
+enum class PhotoCollection(val isFavoriteFilter: Boolean?, val isTrashedFilter: Boolean?, val isDocumentFilter: Boolean? = null) {
     Library(null, null),
     Favorites(true, null),
+    Documents(null, null, true),
     Trash(null, true),
 }
 

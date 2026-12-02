@@ -4,7 +4,7 @@ import com.teanode.app.R
 
 /** The kinds a run can be, for a filter over runs: a page holds one page of runs, so the kinds on it are not the kinds there are. */
 val RUN_JOB_KINDS: List<String> = listOf(
-    "triage", "reply", "research", "summarize", "remember", "ingest", "recording", "dream", "schedule", "extract", "draft", "describe", "compact", "evaluate", "survey", "subagent", "mcp", "goal", "background", "speak_first", "alert", "categorize", "statement_import", "read_receipt", "describe_photo", "statement_photo", "tax_document", "tax_mail", "watch", "follow_up_sweep", "nearby", "journal", "match_shopping", "shopping_picture", "shopping_import",
+    "triage", "reply", "research", "summarize", "remember", "ingest", "recording", "dream", "schedule", "extract", "draft", "describe", "compact", "evaluate", "survey", "subagent", "mcp", "goal", "background", "speak_first", "alert", "categorize", "statement_import", "read_receipt", "describe_photo", "statement_photo", "tax_document", "tax_mail", "watch", "follow_up_sweep", "nearby", "journal", "match_shopping", "shopping_picture", "shopping_import", "transcribe_photo_document",
 )
 
 /** The kinds the oversight filter offers: a person's own conversations, then the run kinds. */
@@ -47,6 +47,7 @@ fun runKindNameResource(jobKind: String): Int? = when (jobKind) {
     "match_shopping" -> R.string.manage_runkind_match_shopping
     "shopping_picture" -> R.string.manage_runkind_shopping_picture
     "shopping_import" -> R.string.manage_runkind_shopping_import
+    "transcribe_photo_document" -> R.string.manage_runkind_transcribe_photo_document
     "journal" -> R.string.manage_runkind_journal
     "main" -> R.string.manage_oversight_kind_main
     "named" -> R.string.manage_oversight_kind_named

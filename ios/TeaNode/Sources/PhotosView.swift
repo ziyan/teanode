@@ -2,11 +2,11 @@ import SwiftUI
 import TeaNodeKit
 import UIKit
 
-/// PhotoSection is what the Collections menu under the title chooses: three
+/// PhotoSection is what the Collections menu under the title chooses: four
 /// lists of photos, the albums and the people. The name of the one on show is
 /// the title.
 enum PhotoSection: String, CaseIterable, Identifiable {
-    case library, favorites, albums, people, trash
+    case library, favorites, albums, people, documents, trash
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum PhotoSection: String, CaseIterable, Identifiable {
         case .favorites: String(localized: "Favorites")
         case .albums: String(localized: "Albums")
         case .people: String(localized: "photos.people", defaultValue: "People")
+        case .documents: String(localized: "Documents")
         case .trash: String(localized: "Trash")
         }
     }
@@ -28,6 +29,7 @@ enum PhotoSection: String, CaseIterable, Identifiable {
         case .favorites: "heart"
         case .albums: "rectangle.stack"
         case .people: "person.crop.circle"
+        case .documents: "doc.text.viewfinder"
         case .trash: "trash"
         }
     }
@@ -38,6 +40,7 @@ enum PhotoSection: String, CaseIterable, Identifiable {
         switch self {
         case .library: .library
         case .favorites: .favorites
+        case .documents: .documents
         case .trash: .trash
         case .albums, .people: nil
         }
@@ -1041,6 +1044,8 @@ extension PhotosModel {
             if DemoServer.isRequested, DemoServer.screen == "photos-trash" || DemoServer.screen == "photos-trash-select" { model.section = .trash }
             if DemoServer.isRequested, DemoServer.screen == "photos-albums" || DemoServer.screen == "photos-album" { model.section = .albums }
             if DemoServer.isRequested, DemoServer.screen == "photos-people" || DemoServer.screen == "photos-person" { model.section = .people }
+            // `photos-documents` is the Documents collection, and `photos-document-viewer` a kept document's Info.
+            if DemoServer.isRequested, DemoServer.screen == "photos-documents" || DemoServer.screen == "photos-document-viewer" { model.section = .documents }
             if DemoServer.isRequested, ["photos-shared-albums", "photos-share", "photos-share-stop", "photos-shared-album", "photos-shared-viewer", "photos-shared-info", "photos-new-circle-album"]
                 .contains(DemoServer.screen ?? "")
             {
@@ -1397,13 +1402,14 @@ struct PhotosScreen: View {
             // `photos-viewer-hidden` opens it with the bars hidden,
             // `photos-video-viewer` opens it on a video, and
             // `photos-viewer-failed` opens Info over a photo that could not be made ready.
-            .task(id: model.photos(in: .library).first?.id) {
+            .task(id: [model.photos(in: .library).first?.id, model.photos(in: .collection(.documents)).first?.id]) {
                 let screen = DemoServer.screen
-                guard DemoServer.isRequested, ["photos-viewer", "photos-viewer-described", "photos-viewer-info", "photos-viewer-hidden", "photos-video-viewer", "photos-viewer-failed", "photos-change-date", "photos-location"].contains(screen ?? ""), !isDemoViewerOpened else { return }
+                guard DemoServer.isRequested, ["photos-viewer", "photos-viewer-described", "photos-viewer-info", "photos-viewer-hidden", "photos-video-viewer", "photos-viewer-failed", "photos-change-date", "photos-location", "photos-document-viewer"].contains(screen ?? ""), !isDemoViewerOpened else { return }
                 let photoId: String?
                 switch screen {
                 case "photos-viewer-failed": photoId = "demo-08"
                 case "photos-video-viewer": photoId = "demo-03"
+                case "photos-document-viewer": photoId = model.photos(in: .collection(.documents)).first?.id
                 default: photoId = model.photos(in: .library).first?.id
                 }
                 if let photoId {
@@ -2071,6 +2077,12 @@ struct PhotosEmptyView: View {
                 Label("No favorites", systemImage: "heart")
             } description: {
                 Text("Photos you mark with a heart are kept here.")
+            }
+        case .documents:
+            ContentUnavailableView {
+                Label("No documents yet", systemImage: "doc.text.viewfinder")
+            } description: {
+                Text("Photos of a whiteboard, handwritten notes or a paper document are read and kept here, with their words.")
             }
         case .trash:
             ContentUnavailableView {

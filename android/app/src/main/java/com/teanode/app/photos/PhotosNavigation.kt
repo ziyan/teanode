@@ -7,6 +7,7 @@ import androidx.navigation.navArgument
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -68,6 +69,7 @@ val photosArea = Area(
             PhotoSectionChoice.Favorites to (R.string.photos_section_favorites to Icons.Outlined.FavoriteBorder),
             PhotoSectionChoice.Albums to (R.string.photos_section_albums to Icons.Outlined.Collections),
             PhotoSectionChoice.People to (R.string.photos_section_people to Icons.Outlined.People),
+            PhotoSectionChoice.Documents to (R.string.photos_section_documents to Icons.Outlined.Description),
             PhotoSectionChoice.Trash to (R.string.photos_section_trash to Icons.Outlined.Delete),
         ).map { (choice, titleAndIcon) ->
             AppPlace("photos-${choice.name.lowercase()}", titleAndIcon.first, PhotoRoutes.section(choice), titleAndIcon.second, listOf(R.string.section_photos))

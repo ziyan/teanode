@@ -449,6 +449,46 @@ it('says a photo was read as a statement or a tax document, in plain words', asy
   expect(screen.queryByRole('link', { name: /Read as/ })).toBeNull()
 })
 
+it('names the kinds of kept document in plain words', async () => {
+  const labels = {
+    whiteboard: 'Read as a whiteboard',
+    notes: 'Read as notes',
+    document: 'Read as a document',
+    paymentCard: 'Read as a payment card',
+  } as const
+  for (const [kind, label] of Object.entries(labels)) {
+    serveRead({ photo: { ...describedPhoto, photoDocumentKind: kind } })
+    show()
+    expect(await screen.findByText(label)).toBeTruthy()
+    cleanup()
+  }
+})
+
+it('shows the title of a kept document and draws its transcription as Markdown', async () => {
+  serveRead({
+    photo: {
+      ...describedPhoto,
+      photoDocumentKind: 'whiteboard',
+      documentTitle: 'Kite launch plan',
+      documentText: '## Steps\n\n- **Buy** string\n- Pick a field',
+      documentKeptAt: '2030-07-13T11:00:00Z',
+    },
+  })
+  show()
+  expect(await screen.findByText('Kite launch plan')).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Steps' })).toBeTruthy()
+  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  expect(screen.getByText('Buy').tagName).toBe('STRONG')
+  expect(screen.queryByText(/\*\*Buy\*\*/)).toBeNull()
+})
+
+it('shows no Document block for a photo that was not kept', async () => {
+  serveRead({ photo: { ...describedPhoto, documentTitle: '', documentText: '', documentKeptAt: null } })
+  show()
+  await screen.findByText('A red kite over a field.')
+  expect(screen.queryByLabelText('Document')).toBeNull()
+})
+
 it('says nothing of documents for an ordinary photo', async () => {
   serveRead({ photo: describedPhoto })
   show()

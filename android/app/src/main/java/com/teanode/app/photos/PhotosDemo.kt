@@ -34,6 +34,11 @@ internal class DemoPhoto(
     val hue: Float = 200f,
     val description: String = "",
     val isOwnedByCaller: Boolean = true,
+    /** "whiteboard", "notes" or "document" for a photo the demo server says is kept as a document; such photos are listed by the Documents collection only. */
+    val documentKind: String = "",
+    val documentTitle: String = "",
+    /** The transcription as Markdown, already escaped for JSON (line breaks are written as backslash and n). */
+    val documentTextJson: String = "",
 )
 
 internal object PhotosDemoData {
@@ -55,6 +60,16 @@ internal object PhotosDemoData {
         DemoPhoto("t02", "2026-09-28T10:00:00Z", isTrashed = true, hue = 300f),
         DemoPhoto("s01", "2026-09-10T10:00:00Z", isOwnedByCaller = false, albumIds = listOf("a3"), hue = 140f),
         DemoPhoto("s02", "2026-09-10T10:05:00Z", isOwnedByCaller = false, albumIds = listOf("a3"), hue = 100f),
+        DemoPhoto(
+            "d01", "2026-10-13T16:00:00Z", hue = 150f, description = "A whiteboard with a plan for a garden club open day, written in two colors of marker.",
+            documentKind = "whiteboard", documentTitle = "Garden club open day plan",
+            documentTextJson = "**Open day plan**\\n\\n- Banners up by 9:00\\n- Tables: seeds, tools, tea\\n- Raffle drawn at 15:00\\n\\n**Jobs**\\n\\n- Sam: tea and cups\\n- Casey: seed table",
+        ),
+        DemoPhoto(
+            "d02", "2026-10-13T09:00:00Z", hue = 40f, description = "A printed membership form for a garden club, filled in by hand, lying on a desk.",
+            documentKind = "document", documentTitle = "Garden club membership form",
+            documentTextJson = "**Garden club membership form**\\n\\nName: Sample Person\\n\\nPlot number: 12\\n\\nYear: 2027\\n\\nFee paid: yes",
+        ),
     )
 
     /** The photos ListPhotos and CountPhotos find for the arguments they share, newest first. */
@@ -66,6 +81,8 @@ internal object PhotosDemoData {
             else -> photos.filter { photo -> !photo.isTrashed }
         }
         if (variables.flag("isFavorite") == true) photos = photos.filter { photo -> photo.isFavorite }
+        // The Documents collection lists the kept documents only, and the other collections leave them out.
+        photos = photos.filter { photo -> photo.documentKind.isNotEmpty() == (variables.flag("isDocument") == true) }
         variables.text("albumId")?.let { albumId -> photos = PhotosDemoData.photos.filter { photo -> albumId in photo.albumIds } }
         variables.text("faceGroupId")?.let { groupId -> photos = PhotosDemoData.photos.filter { photo -> groupId in photo.faceGroupIds } }
         variables.text("photoKind")?.let { kind -> photos = photos.filter { photo -> photo.kind == kind } }
@@ -79,7 +96,9 @@ internal object PhotosDemoData {
         val state = when { photo.isFailed -> "failed"; photo.isWaiting -> "waiting"; else -> "ready" }
         val hasPreviews = state == "ready"
         val trashed = if (photo.isTrashed) """"trashedAt":"2026-11-0${photo.id.last()}T10:00:00Z",""" else ""
-        val description = if (withDescription && photo.description.isNotEmpty()) {
+        val description = if (withDescription && photo.documentKind.isNotEmpty()) {
+            """"photoDescription":"${photo.description}","descriptionVisibleText":"","describedAt":"2026-10-13T08:00:00Z","isDescriptionRequested":false,"photoDocumentKind":"${photo.documentKind}","documentTitle":"${photo.documentTitle}","documentText":"${photo.documentTextJson}","documentKeptAt":"2026-10-13T08:01:00Z","""
+        } else if (withDescription && photo.description.isNotEmpty()) {
             """"photoDescription":"${photo.description}","descriptionVisibleText":"","describedAt":"2026-10-13T08:00:00Z","isDescriptionRequested":false,"photoDocumentKind":"none","""
         } else {
             """"photoDescription":"","descriptionVisibleText":"","describedAt":null,"isDescriptionRequested":${photo.id == "p07" && withDescription},"photoDocumentKind":"","""

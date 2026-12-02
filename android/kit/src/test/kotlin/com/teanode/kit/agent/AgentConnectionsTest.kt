@@ -97,4 +97,9 @@ class AgentActivityTest {
     fun everyKindOfRunIsOfferedOnce() {
         assertEquals(AgentRunKinds.jobKinds.size, AgentRunKinds.jobKinds.toSet().size)
     }
+
+    @Test
+    fun transcribingAPhotoOfADocumentIsAKindOfRunTheFilterKnows() {
+        assertTrue("transcribe_photo_document" in AgentRunKinds.jobKinds)
+    }
 }

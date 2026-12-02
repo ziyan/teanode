@@ -70,6 +70,8 @@
     <string name="photos_empty_album">このアルバムに写真はありません</string>
     <string name="photos_empty_album_text_own">ライブラリで写真を選んで、ここに追加してください。</string>
     <string name="photos_empty_album_text_shared">このアルバムにはまだ何も追加されていません。</string>
+    <string name="photos_empty_documents">ドキュメントはまだありません</string>
+    <string name="photos_empty_documents_text">ホワイトボード、手書きのメモ、紙の書類の写真は、読み取った文字とともにここに保存されます。</string>
     <string name="photos_empty_favorites">お気に入りはありません</string>
     <string name="photos_empty_favorites_text">ハートを付けた写真はここに表示されます。</string>
     <string name="photos_empty_filtered">絞り込みに一致する写真はありません</string>
@@ -111,6 +113,7 @@
     <string name="photos_info_date">日付</string>
     <string name="photos_info_description">説明</string>
     <string name="photos_info_file_name">ファイル名</string>
+    <string name="photos_info_kept_document">保存された書類</string>
     <string name="photos_info_place">場所</string>
     <string name="photos_info_shared_by">共有元</string>
     <string name="photos_info_size">サイズ</string>
@@ -149,9 +152,13 @@
     <string name="photos_not_shared_yet">このアルバムはまだ誰とも共有されていません。</string>
     <string name="photos_play">再生</string>
     <string name="photos_previews_again">サムネールを作り直しています</string>
+    <string name="photos_read_as_document">この写真は書類として読み取られました</string>
+    <string name="photos_read_as_notes">この写真は手書きのメモとして読み取られました</string>
+    <string name="photos_read_as_payment_card">この写真は支払いカードとして読み取られ、保存されません</string>
     <string name="photos_read_as_receipt">この写真はレシートとして読み取られました</string>
     <string name="photos_read_as_statement">この写真は明細書として読み取られました</string>
     <string name="photos_read_as_tax_document">この写真は税務書類として読み取られました</string>
+    <string name="photos_read_as_whiteboard">この写真はホワイトボードとして読み取られました</string>
     <string name="photos_remove_favorite">お気に入りから削除</string>
     <string name="photos_remove_from_album">アルバムから削除</string>
     <string name="photos_remove_from_album_text">写真はライブラリに残ります。</string>
@@ -175,6 +182,7 @@
     <string name="photos_search_contacts">連絡先を検索</string>
     <string name="photos_search_prompt">場所、ファイル名、カメラ、説明で検索</string>
     <string name="photos_section_albums">アルバム</string>
+    <string name="photos_section_documents">ドキュメント</string>
     <string name="photos_section_favorites">お気に入り</string>
     <string name="photos_section_library">ライブラリ</string>
     <string name="photos_section_people">ユーザー</string>

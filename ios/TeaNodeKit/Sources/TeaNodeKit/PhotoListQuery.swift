@@ -23,6 +23,7 @@ public struct PhotoListQuery: Hashable, Sendable {
         var variables: [String: JSONValue] = [:]
         if let isFavorite = collection.isFavoriteFilter { variables["isFavorite"] = .bool(isFavorite) }
         if let isTrashed = collection.isTrashedFilter { variables["isTrashed"] = .bool(isTrashed) }
+        if let isDocument = collection.isDocumentFilter { variables["isDocument"] = .bool(isDocument) }
         if let albumId { variables["albumId"] = .string(albumId) }
         if let photoFaceGroupId { variables["faceGroupId"] = .string(photoFaceGroupId) }
         for (name, value) in filter.variables(calendar: calendar) { variables[name] = value }

@@ -174,20 +174,34 @@ public struct PhotoDescription: Codable, Hashable, Sendable {
     /// A description is on its way: asked for, and not yet written.
     public let isDescriptionRequested: Bool
     /// What the model took the picture for: empty until it is described, then
-    /// "none", "receipt", "statement" or "taxDocument". A receipt is recorded
-    /// in Finance, a statement's transactions are added to the account the
-    /// person imported before, and a tax document is kept with their others.
+    /// "none", "receipt", "statement", "taxDocument", "whiteboard", "notes",
+    /// "document" or "paymentCard". A receipt is recorded in Finance, a
+    /// statement's transactions are added to the account the person imported
+    /// before, and a tax document is kept with their others. A whiteboard,
+    /// notes or a document is transcribed and kept as a document. A payment
+    /// card is recognised and left alone.
     public let photoDocumentKind: String
+    /// The title of the kept document; empty when the photo is not kept.
+    public let documentTitle: String
+    /// The transcription of the kept document as Markdown; empty when the
+    /// photo is not kept.
+    public let documentText: String
+    /// When the photo was kept as a document; nil while it is not. An older
+    /// server says nothing of it.
+    public let documentKeptAt: String?
 
     public init(
         photoDescription: String = "", descriptionVisibleText: String = "", describedAt: String? = nil, isDescriptionRequested: Bool = false,
-        photoDocumentKind: String = ""
+        photoDocumentKind: String = "", documentTitle: String = "", documentText: String = "", documentKeptAt: String? = nil
     ) {
         self.photoDescription = photoDescription
         self.descriptionVisibleText = descriptionVisibleText
         self.describedAt = describedAt
         self.isDescriptionRequested = isDescriptionRequested
         self.photoDocumentKind = photoDocumentKind
+        self.documentTitle = documentTitle
+        self.documentText = documentText
+        self.documentKeptAt = documentKeptAt
     }
 
     public init(from decoder: Decoder) throws {
@@ -197,7 +211,13 @@ public struct PhotoDescription: Codable, Hashable, Sendable {
         describedAt = try container.decodeIfPresent(String.self, forKey: .describedAt)
         isDescriptionRequested = try container.decodeIfPresent(Bool.self, forKey: .isDescriptionRequested) ?? false
         photoDocumentKind = try container.decodeIfPresent(String.self, forKey: .photoDocumentKind) ?? ""
+        documentTitle = try container.decodeIfPresent(String.self, forKey: .documentTitle) ?? ""
+        documentText = try container.decodeIfPresent(String.self, forKey: .documentText) ?? ""
+        documentKeptAt = try container.decodeIfPresent(String.self, forKey: .documentKeptAt)
     }
+
+    /// Whether the photo is kept as a document, with a title and a transcription.
+    public var isKeptAsDocument: Bool { documentKeptAt != nil }
 
     /// Whether a description has been written.
     public var isDescribed: Bool { describedAt != nil }
@@ -792,13 +812,15 @@ public struct PhotoPlace: Decodable, Hashable, Sendable {
 
 /// PhotoCollection is which of the library's lists is shown.
 public enum PhotoCollection: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case library, favorites, trash
+    case library, favorites, documents, trash
 
     public var id: String { rawValue }
 
     /// The filters ListPhotos takes for this list. Nil leaves a filter out.
     var isFavoriteFilter: Bool? { self == .favorites ? true : nil }
     var isTrashedFilter: Bool? { self == .trash ? true : nil }
+    /// Only the photos kept as documents: a whiteboard, notes or a document.
+    var isDocumentFilter: Bool? { self == .documents ? true : nil }
 }
 
 extension Documents {
@@ -808,17 +830,17 @@ extension Documents {
         photoFileRoles processingErrorMessage isOwnedByCaller ownerName
         """
     public static let listPhotos = """
-        query ($beforePhotoId: String, $offset: Int, $pageSize: Int, $isFavorite: Boolean, $isTrashed: Boolean, $albumId: String, $faceGroupId: String, $accountUserId: String, $photoKind: String, $takenAfter: DateTime, $takenBefore: DateTime, $searchText: String, $nearLatitude: Float, $nearLongitude: Float, $nearDistanceKilometers: Float) {
-          ListPhotos(beforePhotoId: $beforePhotoId, offset: $offset, pageSize: $pageSize, isFavorite: $isFavorite, isTrashed: $isTrashed, albumId: $albumId, faceGroupId: $faceGroupId, accountUserId: $accountUserId, photoKind: $photoKind, takenAfter: $takenAfter, takenBefore: $takenBefore, searchText: $searchText, nearLatitude: $nearLatitude, nearLongitude: $nearLongitude, nearDistanceKilometers: $nearDistanceKilometers) { \(photoFields) }
+        query ($beforePhotoId: String, $offset: Int, $pageSize: Int, $isFavorite: Boolean, $isTrashed: Boolean, $isDocument: Boolean, $albumId: String, $faceGroupId: String, $accountUserId: String, $photoKind: String, $takenAfter: DateTime, $takenBefore: DateTime, $searchText: String, $nearLatitude: Float, $nearLongitude: Float, $nearDistanceKilometers: Float) {
+          ListPhotos(beforePhotoId: $beforePhotoId, offset: $offset, pageSize: $pageSize, isFavorite: $isFavorite, isTrashed: $isTrashed, isDocument: $isDocument, albumId: $albumId, faceGroupId: $faceGroupId, accountUserId: $accountUserId, photoKind: $photoKind, takenAfter: $takenAfter, takenBefore: $takenBefore, searchText: $searchText, nearLatitude: $nearLatitude, nearLongitude: $nearLongitude, nearDistanceKilometers: $nearDistanceKilometers) { \(photoFields) }
         }
         """
     public static let countPhotos = """
-        query ($isFavorite: Boolean, $isTrashed: Boolean, $albumId: String, $faceGroupId: String, $accountUserId: String, $photoKind: String, $takenAfter: DateTime, $takenBefore: DateTime, $nearLatitude: Float, $nearLongitude: Float, $nearDistanceKilometers: Float) {
-          CountPhotos(isFavorite: $isFavorite, isTrashed: $isTrashed, albumId: $albumId, faceGroupId: $faceGroupId, accountUserId: $accountUserId, photoKind: $photoKind, takenAfter: $takenAfter, takenBefore: $takenBefore, nearLatitude: $nearLatitude, nearLongitude: $nearLongitude, nearDistanceKilometers: $nearDistanceKilometers)
+        query ($isFavorite: Boolean, $isTrashed: Boolean, $isDocument: Boolean, $albumId: String, $faceGroupId: String, $accountUserId: String, $photoKind: String, $takenAfter: DateTime, $takenBefore: DateTime, $nearLatitude: Float, $nearLongitude: Float, $nearDistanceKilometers: Float) {
+          CountPhotos(isFavorite: $isFavorite, isTrashed: $isTrashed, isDocument: $isDocument, albumId: $albumId, faceGroupId: $faceGroupId, accountUserId: $accountUserId, photoKind: $photoKind, takenAfter: $takenAfter, takenBefore: $takenBefore, nearLatitude: $nearLatitude, nearLongitude: $nearLongitude, nearDistanceKilometers: $nearDistanceKilometers)
         }
         """
     static let photoDescriptionFields = """
-        photoDescription descriptionVisibleText describedAt isDescriptionRequested photoDocumentKind
+        photoDescription descriptionVisibleText describedAt isDescriptionRequested photoDocumentKind documentTitle documentText documentKeptAt
         """
     static let photoFaceFields = """
         id photoId boxLeftFraction boxTopFraction boxWidthFraction boxHeightFraction photoFaceGroupId contactId contactName isOwnContact facePictureUrl

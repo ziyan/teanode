@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.MoreVert
@@ -94,6 +95,7 @@ enum class PhotoSectionChoice(val collection: PhotoCollection?) {
     Favorites(PhotoCollection.Favorites),
     Albums(null),
     People(null),
+    Documents(PhotoCollection.Documents),
     Trash(PhotoCollection.Trash),
 }
 
@@ -104,6 +106,7 @@ private fun PhotoSectionChoice.title(): String = stringResource(
         PhotoSectionChoice.Favorites -> R.string.photos_section_favorites
         PhotoSectionChoice.Albums -> R.string.photos_section_albums
         PhotoSectionChoice.People -> R.string.photos_section_people
+        PhotoSectionChoice.Documents -> R.string.photos_section_documents
         PhotoSectionChoice.Trash -> R.string.photos_section_trash
     },
 )
@@ -170,6 +173,7 @@ fun PhotosSection(
         searchWords != null -> null
         section == PhotoSectionChoice.Library -> PhotoListQuery(PhotoCollection.Library, filter)
         section == PhotoSectionChoice.Favorites -> PhotoListQuery(PhotoCollection.Favorites)
+        section == PhotoSectionChoice.Documents -> PhotoListQuery(PhotoCollection.Documents)
         else -> null
     }
     val heldList = heldSource?.let { current -> rememberPhotoList(current) }
@@ -457,6 +461,7 @@ private fun PhotoSectionChoice.icon() = when (this) {
     PhotoSectionChoice.Favorites -> Icons.Outlined.Favorite
     PhotoSectionChoice.Albums -> Icons.Outlined.PhotoAlbum
     PhotoSectionChoice.People -> Icons.Outlined.People
+    PhotoSectionChoice.Documents -> Icons.Outlined.Description
     PhotoSectionChoice.Trash -> Icons.Outlined.Delete
 }
 
@@ -680,6 +685,9 @@ private fun PhotosEmpty(section: PhotoSectionChoice, isFiltered: Boolean, isSear
         isSearch -> EmptyState(Icons.Outlined.Search, stringResource(R.string.photos_empty_search))
         isFiltered -> EmptyState(Icons.Outlined.FilterList, stringResource(R.string.photos_empty_filtered))
         section == PhotoSectionChoice.Favorites -> EmptyState(Icons.Outlined.Favorite, stringResource(R.string.photos_empty_favorites), description = stringResource(R.string.photos_empty_favorites_text))
+        section == PhotoSectionChoice.Documents -> EmptyState(
+            Icons.Outlined.Description, stringResource(R.string.photos_empty_documents), description = stringResource(R.string.photos_empty_documents_text),
+        )
         section == PhotoSectionChoice.Trash -> EmptyState(
             Icons.Outlined.Delete, stringResource(R.string.photos_empty_trash_title),
             description = stringResource(R.string.photos_empty_trash_text, library?.trashRetentionDays ?: 30),
