@@ -185,6 +185,9 @@ func TestThePhotoDocumentCardBodyIsTheDescriptionsFirstSentence(test *testing.T)
 	if got := photoDocumentCardBody("A whiteboard with a plan  for a fair. Two people stand in front of it."); got != "A whiteboard with a plan for a fair." {
 		test.Errorf("the body is %q", got)
 	}
+	if got := photoDocumentCardBody("一张白板。上面写着计划。"); got != "一张白板。" {
+		test.Errorf("a Chinese body is %q", got)
+	}
 	long := photoDocumentCardBody(strings.Repeat("word ", 200))
 	if length := len([]rune(long)); length > photoDocumentCardCharacters || !strings.HasSuffix(long, "…") {
 		test.Errorf("a long body is cut and marked: %d characters", length)

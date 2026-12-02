@@ -189,8 +189,13 @@ func (self *Agent) postPhotoDocumentKept(ctx context.Context, run *Run, photoId,
 // since the card is a pointer to the photo and not the document itself.
 func photoDocumentCardBody(photoDescription string) string {
 	sentence := strings.Join(strings.Fields(photoDescription), " ")
+	// The first sentence ends at a full stop and a space, or at the full
+	// stop of Chinese and Japanese, which has none after it.
 	if end := strings.Index(sentence, ". "); end >= 0 {
 		sentence = sentence[:end+1]
+	}
+	if end := strings.Index(sentence, "。"); end >= 0 {
+		sentence = sentence[:end+len("。")]
 	}
 	return cutMarked(sentence, photoDocumentCardCharacters-1)
 }
