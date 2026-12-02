@@ -836,9 +836,9 @@
             """#
 
         /// The person's agreement to the AI service, as the server answers it:
-        /// given in every demo screen but `-TeaNodeScreen ai-consent`, which
-        /// opens the main chat with the sheet that asks, since the person has
-        /// not agreed there. Giving it is answered as given.
+        /// given in every demo screen but `-TeaNodeScreen ai-consent`, where
+        /// the person has not agreed and the sheet that asks is up as soon as
+        /// the app opens. Giving it is answered as given.
         static func aiConsent(isGiven: Bool, operation: String) -> String {
             let name = operation.contains("WithdrawAIConsent") ? "WithdrawAIConsent" : operation.contains("GiveAIConsent") ? "GiveAIConsent" : "ReadAIConsent"
             let isConsentGiven = name == "GiveAIConsent" || isGiven
@@ -853,7 +853,7 @@
         /// `conversation-long-message` that open one with a long message.
         static var opensMainChat: Bool {
             guard isRequested, let screen else { return false }
-            return screen == "conversation" || screen == "ai-consent" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
+            return screen == "conversation" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
         }
 
         /// What the Search tab finds for the words, as the server answers a

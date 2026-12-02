@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { AI_CONSENT_REQUIRED_EVENT, graphql } from './api'
-import { AI_CONSENT_WANTED_EVENT, AIConsentGate, AIConsentSettings } from './aiConsent'
+import { AIConsentGate, AIConsentSettings } from './aiConsent'
 import { ToastProvider } from './components/toast'
 import { TranslationProvider } from './i18n/i18n'
 import { SessionProvider } from './session'
@@ -80,12 +80,11 @@ function calls(name: string) {
   return vi.mocked(graphql).mock.calls.filter(([document]) => document.includes(name))
 }
 
-it('asks once when the assistant is first used, naming the services and what is sent', async () => {
+it('asks as soon as the dashboard opens, naming the services and what is sent', async () => {
   serve(false)
   renderIn(<AIConsentGate />)
   await settled()
 
-  act(() => void window.dispatchEvent(new Event(AI_CONSENT_WANTED_EVENT)))
   const dialog = await screen.findByRole('dialog', { name: 'Allow your assistant to use an AI service?' })
   expect(dialog.textContent).toContain('OpenAI: conversations, background work')
   expect(dialog.textContent).toContain("a model run by this server's operator: search by meaning")
@@ -105,13 +104,9 @@ it('leaves the person alone after Not now until a turn is actually refused', asy
   renderIn(<AIConsentGate />)
   await settled()
 
-  act(() => void window.dispatchEvent(new Event(AI_CONSENT_WANTED_EVENT)))
   fireEvent.click(await screen.findByRole('button', { name: 'Not now' }))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(calls('GiveAIConsent').length).toBe(0)
-
-  act(() => void window.dispatchEvent(new Event(AI_CONSENT_WANTED_EVENT)))
-  expect(screen.queryByRole('dialog')).toBeNull()
 
   act(() => void window.dispatchEvent(new Event(AI_CONSENT_REQUIRED_EVENT)))
   expect(await screen.findByRole('dialog')).toBeTruthy()
@@ -121,7 +116,6 @@ it('does not ask somebody who already agreed', async () => {
   serve(true)
   renderIn(<AIConsentGate />)
   await settled()
-  act(() => void window.dispatchEvent(new Event(AI_CONSENT_WANTED_EVENT)))
   act(() => void window.dispatchEvent(new Event(AI_CONSENT_REQUIRED_EVENT)))
   expect(screen.queryByRole('dialog')).toBeNull()
 })
@@ -157,7 +151,6 @@ it('asks again, naming the new service, when the server uses one the person has 
   )
   renderIn(<AIConsentGate />)
   await settled()
-  act(() => void window.dispatchEvent(new Event(AI_CONSENT_REQUIRED_EVENT)))
   const dialog = await screen.findByRole('dialog')
   expect(dialog.textContent).toContain('now uses an AI service you have not agreed to')
   expect(dialog.textContent).toContain('OpenAI (new)')

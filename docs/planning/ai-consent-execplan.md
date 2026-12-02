@@ -8,7 +8,7 @@ TeaNode's assistant works by sending a person's words, attachments and what it r
 
 After this change every account is asked once, and nothing of theirs goes to an AI service until they say yes. The answer is stored on the account on the server, so the dashboard, the iPhone app and the Android app ask once between them. The screen lists the AI services this server's operator configured and enabled, each with what this server uses it for and a link to the company's privacy policy, says in plain words what is sent (what they type, what they attach, and what the assistant reads to answer a request: mail, calendar, contacts, notes, documents, photos, finance, location visits, health records, recordings it transcribes), says nothing is sent for advertising, and offers Allow and Not now. Settings shows the state and a Withdraw button, which also turns the person's agent off.
 
-To see it working: sign in to a server with a model configured as an account that has not agreed, open the assistant on the dashboard or a phone, and observe the dialog or sheet; press Not now and send a message, and observe the dialog again; press Allow and send a message, and observe the answer. In Settings under the agent, press Withdraw and observe the agent switch off. On the command line, `teanode user ai-consent` says the same, and `teanode agent chat` before agreeing prints where to agree.
+To see it working: sign in to a server with a model configured as an account that has not agreed, open the dashboard or a phone app, and observe the dialog or sheet at once; press Not now and send a message, and observe the dialog again; press Allow and send a message, and observe the answer. In Settings under the agent, press Withdraw and observe the agent switch off. On the command line, `teanode user ai-consent` says the same, and `teanode agent chat` before agreeing prints where to agree.
 
 ## Progress
 
@@ -22,6 +22,7 @@ To see it working: sign in to a server with a model configured as an account tha
 - [x] Android: the kit calls and tests, the sheet, the Settings rows, the demo answers, the screenshot test; en, ja and zh-CN (written without a compiler, see Outcomes).
 - [x] Documentation: `docs/subsystems/agents.md`, this plan.
 - [x] Second round (owner's requirement): the screen reflects the services the operator actually configured, with their uses and privacy links; what was agreed to is stored, so a service added later asks again; a server with no service never asks.
+- [x] Third round (owner's requirement): asked as soon as the app opens, and only of somebody with an assistant.
 - [ ] Review, a pull request, CI screenshots looked at, deploy (the server first, then the apps).
 
 ## Surprises and Discoveries
@@ -71,6 +72,8 @@ To see it working: sign in to a server with a model configured as an account tha
 
 - Decision: test databases give a new account the identities of every kind of service at the company's address and at this machine's own addresses, so that the fixtures that configure a fake model on a local port count as having agreed.
   Rationale: it keeps the agent's hundreds of fixtures about what they test; tests about asking name the account with `dbtest.UnconsentedUsernamePrefix`. Date: 2026-12-01.
+- Decision (replaces asking when the assistant is first used): the dashboard and both apps ask as soon as they open on an account that has not agreed, not when a conversation or the drawer opens, since nearly every screen uses the assistant. "Not now" lasts until the app or page opens next; a refused turn still asks at once. The server's `isConsentNeeded` is true only for somebody who may use the assistant while it is on, so a person who only reads mail or chats is never asked.
+  Rationale: the owner's report that the sheet only showed after opening the main chat. Date: 2026-12-02.
 
 ## Outcomes
 

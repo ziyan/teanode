@@ -174,3 +174,54 @@ func TestAgreementCoversTheServicesThereWereAndAsksAgainForANewOne(t *testing.T)
 		t.Error("removing a service asked again")
 	}
 }
+
+// The apps ask as soon as they open, so only somebody with an assistant is
+// asked: a person who may use it is, one who may not (they only read mail or
+// chat) is not, and nobody is while the assistant is switched off.
+func TestOnlySomebodyWithAnAssistantIsAskedToAgree(t *testing.T) {
+	database, release := dbtest.AcquireDatabase(t)
+	t.Cleanup(release)
+	var person *models.User
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		var err error
+		if person, err = tx.CreateUser(&models.User{Username: "consent-person"}); err != nil {
+			t.Fatalf("CreateUser: %s", err)
+		}
+	})
+	dbtest.Exec(t, database, `UPDATE "user" SET "ai_consent_at" = NULL WHERE "id" = '`+person.ID+`'`)
+	configuration := config.Default()
+	configuration.Agent.Enabled = true
+	configuration.Agent.Providers = []config.AgentProvider{{Name: "main", Kind: config.AgentProviderKindOpenAI}}
+	configuration.Agent.Models.Default = "main:model-a"
+	resolver := &graph{database: database, config: config.NewMemoryStore(configuration), settings: &api.Settings{}}
+	read := func(permissions ...models.Permission) bool {
+		t.Helper()
+		grants := []models.Grant{}
+		for _, permission := range permissions {
+			grants = append(grants, models.Grant{Permission: permission})
+		}
+		principal := &api.Principal{User: person, Permissions: models.NewEffectivePermissions(grants)}
+		var isConsentNeeded bool
+		dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+			view, err := resolver.ReadAIConsent(asListener(principal, tx))
+			if err != nil {
+				t.Fatalf("ReadAIConsent: %s", err)
+			}
+			isConsentNeeded = view.IsConsentNeeded
+		})
+		return isConsentNeeded
+	}
+
+	if !read(models.PermissionAgentUse) {
+		t.Error("a person with an assistant was not asked")
+	}
+	if read(models.PermissionCircleUse) {
+		t.Error("a person without an assistant was asked")
+	}
+	// The store holds this configuration, so switching it here switches it
+	// for the server.
+	configuration.Agent.Enabled = false
+	if read(models.PermissionAgentUse) {
+		t.Error("a person was asked while the assistant is switched off")
+	}
+}

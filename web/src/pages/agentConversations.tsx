@@ -15,7 +15,6 @@ import { SegmentedControl } from '../components/segmentedControl'
 import { SettingsEmpty } from '../components/settingsList'
 import { useToast } from '../components/toast'
 import { useQuery } from '../components/useQuery'
-import { useAskForAIConsent } from '../aiConsent'
 import { useTranslation } from '../i18n/i18n'
 import { useOptionalSession } from '../session'
 
@@ -45,8 +44,6 @@ export function AgentConversationsPage() {
   const ownUserId = useOptionalSession()?.userId ?? ''
   const deletedNote = t('chat.deletedAccount')
   useBreadcrumbDetail(t('nav.chats'))
-  // The chats are where the assistant is used: asked once, before it is.
-  useAskForAIConsent(true)
 
   // The same question the picker asks, and re-asked on the same interval as
   // any list, so a conversation started from a terminal or a phone appears.

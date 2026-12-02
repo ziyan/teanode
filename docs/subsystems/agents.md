@@ -182,6 +182,10 @@ What was agreed to is stored with the time (`user.ai_consent_providers`): a
 service the operator adds later is not among them, `isConsentNeeded` is true
 again, and everything waits until the person agrees to the new list. Removing a
 service asks nobody, and a server with no service configured never asks.
+Each client asks as soon as it opens on the account, since nearly every screen
+uses the assistant; "Not now" lasts until it opens next, and a refused turn
+asks again at once. `isConsentNeeded` is false for somebody who may not use
+the assistant, or while it is switched off, so they are never asked.
 `GiveAIConsent` is the person's own word, so it is refused to an operator
 signed in as them, to a command the agent ran and to the agent's own
 operations; the agent has no tool for it. `WithdrawAIConsent` turns the

@@ -21,7 +21,6 @@ import {
   sharedAttachment,
 } from '../api'
 import { uploadFiles } from '../upload'
-import { useAskForAIConsent } from '../aiConsent'
 import { suggestedRepliesOf, withoutPartialMarker } from '../suggestions'
 import { useAgentConversation } from '../hooks/useAgentConversation'
 import { useAgentPresence } from '../hooks/useAgentPresence'
@@ -3173,9 +3172,6 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
     ? t('agentDrawer.placeholderNamed', { name: agentName.trim() })
     : t('agentDrawer.placeholder')
   const [open, setOpen] = useState(() => standalone || remembered(OPEN_KEY) === '1')
-  // An open drawer on an agent that is on is the assistant in use: the
-  // person is asked once whether it may send their data to its AI service.
-  useAskForAIConsent(open && available)
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [waitingByConversation, setWaitingByConversation] = useState<Record<string, number>>({})
   // Words typed into the picker find conversations by title, summary or

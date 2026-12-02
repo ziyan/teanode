@@ -15,9 +15,8 @@ final class AIConsentModel {
     var isAsking = false
     /// Whether a change is being sent.
     private(set) var isSaving = false
-    /// Whether the person said "Not now" since the app opened: the assistant
-    /// is not asked about again on every conversation they open, only when a
-    /// turn is actually refused.
+    /// Whether the person said "Not now" since the app opened: they are not
+    /// asked again until it opens next, or a turn is actually refused.
     private var isDeclined = false
 
     /// Reads the agreement.
@@ -25,8 +24,8 @@ final class AIConsentModel {
         if let read = try? await connection.aiConsent() { consent = read }
     }
 
-    /// The assistant is about to be used: asks once, unless they agreed
-    /// already or said "Not now" since the app opened.
+    /// The app opened on the account: asks once, unless they agreed already,
+    /// have no assistant, or said "Not now" since the app opened.
     func askIfNeeded(connection: Connection) async {
         if consent == nil { await refresh(connection: connection) }
         guard let consent, consent.isConsentNeeded, !isDeclined else { return }

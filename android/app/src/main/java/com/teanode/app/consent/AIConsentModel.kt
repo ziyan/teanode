@@ -33,8 +33,8 @@ class AIConsentModel {
     val isSaving: StateFlow<Boolean> = saving.asStateFlow()
 
     /**
-     * Whether the person said "Not now" since the app opened: the assistant is not asked about again on every
-     * conversation they open, only when a turn is actually refused.
+     * Whether the person said "Not now" since the app opened: they are not asked again until it opens next, or a turn
+     * is actually refused.
      */
     private var isDeclined = false
 
@@ -49,7 +49,7 @@ class AIConsentModel {
         }
     }
 
-    /** The assistant is about to be used: asks once, unless they agreed already or said "Not now" since the app opened. */
+    /** The app opened on the account: asks once, unless they agreed already, have no assistant, or said "Not now" since the app opened. */
     suspend fun askIfNeeded(connection: Connection) {
         if (read.value == null) refresh(connection)
         val consent = read.value ?: return

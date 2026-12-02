@@ -159,7 +159,7 @@ fun AppShell(
                 }
             }
         }
-        // Asked once, before the assistant is first used: whether it may send the person's data to its AI service.
+        // Asked as soon as the app opens on the account: whether the assistant may send the person's data to its AI service.
         AIConsentHost()
         if (isEditingTabBar) {
             TabBarEditor(

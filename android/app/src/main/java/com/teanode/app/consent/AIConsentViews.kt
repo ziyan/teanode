@@ -137,6 +137,8 @@ fun AIConsentHost() {
     val isAsking by model.isAsking.collectAsState()
     val consent by model.consent.collectAsState()
     val isSaving by model.isSaving.collectAsState()
+    // Asked as soon as the app opens on the account, since nearly every screen uses the assistant.
+    LaunchedEffect(connection) { model.askIfNeeded(connection) }
     LaunchedEffect(isAsking) { if (isAsking && consent == null) model.refresh(connection) }
     if (!isAsking) return
     ModalBottomSheet(onDismissRequest = { model.decline() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

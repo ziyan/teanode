@@ -190,11 +190,13 @@ struct MainView: View {
             .sheet(isPresented: Bindable(app).isAddingAccount) {
                 ConnectView(isAdding: true)
             }
-            // Asked once, before the assistant is first used: whether it may
-            // send the person's data to its AI service.
+            // Asked as soon as the app opens on the account, since nearly
+            // every screen uses the assistant: whether it may send the
+            // person's data to its AI service.
             .sheet(isPresented: Bindable(app.aiConsent).isAsking) {
                 AIConsentSheet(connection: connection)
             }
+            .task { await app.aiConsent.askIfNeeded(connection: connection) }
             // A person's card, opened from a chat, the Location map, a circle
             // or the contacts, over whatever was on screen.
             .modifier(PersonCardPresenter(connection: connection))

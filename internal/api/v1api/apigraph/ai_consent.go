@@ -40,9 +40,10 @@ type AIConsentView struct {
 	IsConsentGiven bool `json:"isConsentGiven"`
 
 	// IsConsentNeeded says the caller has to be asked: the server uses at
-	// least one AI service and they have not agreed to every one of them.
-	// False while the operator has configured none, and the screen that asks
-	// never shows.
+	// least one AI service, they may use the assistant, and they have not
+	// agreed to every one of them. False while the operator has configured
+	// none or the caller has no assistant, and the screen that asks never
+	// shows.
 	IsConsentNeeded bool `json:"isConsentNeeded"`
 
 	// ConsentedAt is when they agreed, null while IsConsentGiven is false.
@@ -95,7 +96,7 @@ func (self *graph) ReadAIConsent(ctx context.Context) (*AIConsentView, error) {
 	if found == nil {
 		return nil, api.ErrNotLoggedIn
 	}
-	return self.aiConsentView(found), nil
+	return self.aiConsentView(ctx, found), nil
 }
 
 func (self *graph) GiveAIConsent(ctx context.Context) (*AIConsentView, error) {
@@ -131,7 +132,7 @@ func (self *graph) GiveAIConsent(ctx context.Context) (*AIConsentView, error) {
 		return nil, translateError(err)
 	}
 	log.Noticef("%s agreed to send their data to the AI provider", operatorName(ctx))
-	return self.aiConsentView(updated), nil
+	return self.aiConsentView(ctx, updated), nil
 }
 
 func (self *graph) WithdrawAIConsent(ctx context.Context) (*AIConsentView, error) {
@@ -166,11 +167,16 @@ func (self *graph) WithdrawAIConsent(ctx context.Context) (*AIConsentView, error
 		}
 	}
 	log.Noticef("%s withdrew their agreement to the AI provider and turned their agent off (%s)", operatorName(ctx), agentOffByWithdrawnConsent)
-	return self.aiConsentView(updated), nil
+	return self.aiConsentView(ctx, updated), nil
 }
 
-func (self *graph) aiConsentView(user *models.User) *AIConsentView {
+func (self *graph) aiConsentView(ctx context.Context, user *models.User) *AIConsentView {
 	configuration := &self.config.Current().Agent
+	// Only somebody with an assistant is asked: the apps ask as soon as they
+	// open, and a person who can only read mail or chat has nothing to agree
+	// to.
+	principal := api.ContextPrincipal(ctx)
+	canUseAssistant := configuration.Enabled && principal != nil && principal.Permissions.Has(models.PermissionAgentUse)
 	providers := []*AIConsentProvider{}
 	for _, provider := range configuration.ConsentProviders() {
 		providers = append(providers, &AIConsentProvider{
@@ -180,7 +186,7 @@ func (self *graph) aiConsentView(user *models.User) *AIConsentView {
 	}
 	return &AIConsentView{
 		IsConsentGiven:  user.AIConsentAt != nil,
-		IsConsentNeeded: !agent.HasAIConsent(user, configuration),
+		IsConsentNeeded: canUseAssistant && !agent.HasAIConsent(user, configuration),
 		ConsentedAt:     user.AIConsentAt,
 		Providers:       providers,
 	}

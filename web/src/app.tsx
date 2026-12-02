@@ -793,8 +793,8 @@ export function App() {
                 <AgentDrawer />
               </ChatCallProvider>
             )}
-            {/* Asks once whether the assistant may send the person's data to
-                its AI service, when it is about to be used. */}
+            {/* Asks once, as soon as the dashboard opens, whether the
+                assistant may send the person's data to its AI service. */}
             {session.username && <AIConsentGate />}
             {/* Above the agent's button while a recording is made or sent. */}
             {session.username && <RecordingBar />}

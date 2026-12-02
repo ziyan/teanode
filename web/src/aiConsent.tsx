@@ -15,11 +15,6 @@ import { hasPermission, useOptionalSession } from './session'
 // server refuses every turn until it is given. This module is the asking: the
 // words, the dialog, the one place that listens for the refusal.
 
-// Announced by the drawer when it opens on an assistant, and by the page of
-// chats, which are the places the assistant is first used. The dialog opens
-// once for it, and not again until the page is reloaded after "Not now".
-export const AI_CONSENT_WANTED_EVENT = 'teanode:ai-consent-wanted'
-
 // Announced after the agreement was given or withdrawn, so that the dialog
 // and the settings row follow it at once.
 export const AI_CONSENT_CHANGED_EVENT = 'teanode:ai-consent-changed'
@@ -201,53 +196,38 @@ export function AIConsentDialog({ consent, onClose }: { consent: AIConsent; onCl
 }
 
 // AIConsentGate is mounted once, inside the signed-in shell. It shows the
-// dialog when the assistant is about to be used and the person has not
-// agreed: when the drawer or the chats page says so, and whenever any answer
-// is the server's refusal.
+// dialog as soon as the dashboard opens on somebody who has not agreed, since
+// nearly every page uses the assistant, and whenever any answer is the
+// server's refusal.
 export function AIConsentGate() {
   const session = useOptionalSession()
   const isAssistantPerson = Boolean(
     session?.authenticated && session.services?.isAssistantEnabled && hasPermission(session.permissions, 'agent:use'),
   )
   const { consent } = useAIConsent()
-  const [isShown, setIsShown] = useState(false)
-  // After "Not now" the proactive ask waits for the next page load; the
-  // refusal of a turn that was actually sent still asks.
+  // After "Not now" it waits for the next page load; the refusal of a turn
+  // that was actually sent still asks.
   const [isDeclined, setIsDeclined] = useState(false)
+  const [isRefused, setIsRefused] = useState(false)
   const isMissing = isAssistantPerson && consent !== null && consent.isConsentNeeded
 
   useEffect(() => {
     if (!isMissing) return
-    const onRequired = () => setIsShown(true)
-    const onWanted = () => {
-      if (!isDeclined) setIsShown(true)
-    }
+    const onRequired = () => setIsRefused(true)
     window.addEventListener(AI_CONSENT_REQUIRED_EVENT, onRequired)
-    window.addEventListener(AI_CONSENT_WANTED_EVENT, onWanted)
-    return () => {
-      window.removeEventListener(AI_CONSENT_REQUIRED_EVENT, onRequired)
-      window.removeEventListener(AI_CONSENT_WANTED_EVENT, onWanted)
-    }
-  }, [isMissing, isDeclined])
+    return () => window.removeEventListener(AI_CONSENT_REQUIRED_EVENT, onRequired)
+  }, [isMissing])
 
-  if (!isShown || !isMissing || !consent) return null
+  if (!isMissing || !consent || (isDeclined && !isRefused)) return null
   return (
     <AIConsentDialog
       consent={consent}
       onClose={() => {
-        setIsShown(false)
         setIsDeclined(true)
+        setIsRefused(false)
       }}
     />
   )
-}
-
-// useAskForAIConsent says that the assistant is in use, so that the dialog
-// opens if the person has not agreed. Called by what opens the assistant.
-export function useAskForAIConsent(isInUse: boolean) {
-  useEffect(() => {
-    if (isInUse) window.dispatchEvent(new Event(AI_CONSENT_WANTED_EVENT))
-  }, [isInUse])
 }
 
 // AIConsentSettings is the row in the agent's settings: what was agreed and
