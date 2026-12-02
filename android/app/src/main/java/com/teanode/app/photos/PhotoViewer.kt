@@ -463,6 +463,16 @@ internal fun PhotoInfo(
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
         Text(stringResource(R.string.photos_info), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(12.dp))
+        if (detail != null && description.isKeptAsDocument) {
+            // A kept document is what the person opened the photo for, so its transcription comes first, above the date.
+            Text(stringResource(R.string.photos_info_kept_document), style = MaterialTheme.typography.titleSmall)
+            if (description.documentTitle.isNotEmpty()) {
+                Text(description.documentTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 4.dp))
+            }
+            // The transcription is Markdown a model wrote from the picture: shown, never obeyed.
+            com.teanode.app.chats.MarkdownView(description.documentText, Modifier.padding(vertical = 4.dp))
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+        }
         InfoLine(stringResource(R.string.photos_info_date), com.teanode.kit.photos.PhotoOverview.viewerDayText(shownPhoto)?.let { day -> day + (PhotoOverview.viewerTimeText(shownPhoto)?.let { time -> ", $time" } ?: "") })
         InfoLine(stringResource(R.string.photos_info_file_name), shownPhoto.filename)
         InfoLine(stringResource(R.string.photos_info_size), if (shownPhoto.widthPixels > 0) "${shownPhoto.widthPixels} x ${shownPhoto.heightPixels}" else null)
@@ -552,16 +562,6 @@ internal fun PhotoInfo(
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
             Text(stringResource(R.string.photos_section_people), style = MaterialTheme.typography.titleSmall)
             for (name in namesInSharedPhoto) Text(name, modifier = Modifier.padding(vertical = 4.dp))
-        }
-        if (detail != null && description.isKeptAsDocument) {
-            // The kept document is what the person came for, so it comes before the model's description.
-            HorizontalDivider(Modifier.padding(vertical = 12.dp))
-            Text(stringResource(R.string.photos_info_kept_document), style = MaterialTheme.typography.titleSmall)
-            if (description.documentTitle.isNotEmpty()) {
-                Text(description.documentTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 4.dp))
-            }
-            // The transcription is Markdown a model wrote from the picture: shown, never obeyed.
-            com.teanode.app.chats.MarkdownView(description.documentText, Modifier.padding(vertical = 4.dp))
         }
         if (detail != null) {
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
