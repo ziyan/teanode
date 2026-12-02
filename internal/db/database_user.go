@@ -56,6 +56,7 @@ type userModel struct {
 	MeasurementSystem string     `gorm:"column:measurement_system"`
 	ContactID         *string    `gorm:"column:contact_id"`
 	Pronoun           *string    `gorm:"column:pronoun"`
+	AIConsentAt       *time.Time `gorm:"column:ai_consent_at"`
 
 	AvatarFileID    *string    `gorm:"column:avatar_file_id"`
 	AvatarUpdatedAt *time.Time `gorm:"column:avatar_updated_at"`
@@ -100,6 +101,10 @@ func userFromModel(model *userModel, groupIds []string) *models.User {
 		updated := model.AvatarUpdatedAt.In(time.Local)
 		user.AvatarUpdatedAt = &updated
 	}
+	if model.AIConsentAt != nil {
+		consentedAt := model.AIConsentAt.In(time.Local)
+		user.AIConsentAt = &consentedAt
+	}
 	if model.TimezoneSeenAt != nil {
 		seen := model.TimezoneSeenAt.In(time.Local)
 		user.TimezoneSeenAt = &seen
@@ -132,6 +137,7 @@ func userToModel(user *models.User) *userModel {
 		TimezoneSeenAt:    user.TimezoneSeenAt,
 		MeasurementSystem: user.MeasurementSystem,
 		DisabledAt:        user.DisabledAt,
+		AIConsentAt:       user.AIConsentAt,
 	}
 	if user.PasswordHash != "" {
 		hash := user.PasswordHash
