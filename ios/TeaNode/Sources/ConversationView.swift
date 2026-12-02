@@ -577,6 +577,12 @@ struct ConversationFollowing: ViewModifier {
                 guard model.isChat, let conversationId = model.conversationId, let connection = app.connection else { return }
                 await ChatCallManager.shared.readGoingCall(inConversation: conversationId, connection: connection)
             }
+            // The assistant is used here: the person is asked once whether it
+            // may send their data to its AI service. Not in a chat of people.
+            .task(id: "\(model.isLoaded)-\(model.isChat)") {
+                guard model.isLoaded, !model.isChat, let connection = app.connection else { return }
+                await app.aiConsent.askIfNeeded(connection: connection)
+            }
             .onChange(of: app.isCallRequested, initial: true) { startRequestedCall() }
             .onChange(of: app.openingRequest, initial: true) { _, opening in
                 guard let opening, opening.conversationId == model.conversationId else { return }

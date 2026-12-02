@@ -99962,6 +99962,246 @@
           }
         }
       }
+    },
+    "Allow your assistant to use an AI service?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントにAIサービスの利用を許可しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许你的助手使用 AI 服务吗？"
+          }
+        }
+      }
+    },
+    "Your assistant works by sending data to an AI service. This server sends it to %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントはAIサービスにデータを送って動作します。このサーバーは %@ に送信します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的助手通过向 AI 服务发送数据来工作。此服务器会把数据发送给 %@。"
+          }
+        }
+      }
+    },
+    "Your assistant works by sending data to an AI service. This server's operator has not set one up yet, and when they do it will be the one your data goes to.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントはAIサービスにデータを送って動作します。このサーバーの管理者はまだAIサービスを設定していません。設定されると、データはそこに送られます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的助手通过向 AI 服务发送数据来工作。此服务器的运营者尚未设置 AI 服务，设置之后，你的数据会发送给它。"
+          }
+        }
+      }
+    },
+    "What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送られるもの：入力した文章、添付したファイルや写真、そしてリクエストへの回答や作業のためにアシスタントが読む内容（メール、カレンダー、連絡先、メモ、書類、写真、家計の記録、訪れた場所、健康記録、文字起こしする録音）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送的内容：你输入的文字、你附加的文件和照片，以及助手为回答请求或完成工作而读取的内容：邮件、日历、联系人、笔记、文档、照片、财务记录、位置到访记录、健康记录，以及它转写的录音。"
+          }
+        }
+      }
+    },
+    "Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "広告のために送られるものはありません。設定でいつでも取り消せます。取り消すとアシスタントもオフになります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不会为了投放广告而发送任何内容。你可以随时在设置中撤回，撤回后助手也会关闭。"
+          }
+        }
+      }
+    },
+    "a model run by this server's operator": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーの管理者が運用するモデル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由此服务器运营者自行运行的模型"
+          }
+        }
+      }
+    },
+    "Allow your assistant to use an AI service to continue.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "続けるには、アシスタントにAIサービスの利用を許可してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要继续，请允许你的助手使用 AI 服务。"
+          }
+        }
+      }
+    },
+    "Withdrawn. Your assistant is off.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り消しました。アシスタントはオフです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已撤回。你的助手已关闭。"
+          }
+        }
+      }
+    },
+    "Not allowed": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可していません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未允许"
+          }
+        }
+      }
+    },
+    "AI service": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AIサービス"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 服务"
+          }
+        }
+      }
+    },
+    "Withdraw your agreement?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可を取り消しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤回你的同意吗？"
+          }
+        }
+      }
+    },
+    "Your assistant is turned off and what it had queued is cancelled. What it learned is kept. You can allow it again later and turn the assistant back on.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントはオフになり、待機中の作業は取り消されます。学習した内容は残ります。後でもう一度許可し、アシスタントをオンに戻せます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的助手会关闭，排队中的工作会取消，它学到的内容会保留。之后你可以再次允许，并重新开启助手。"
+          }
+        }
+      }
+    },
+    "the AI service of this server": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーのAIサービス"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此服务器的 AI 服务"
+          }
+        }
+      }
+    },
+    "Your assistant sends your data to %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントはデータを %@ に送ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的助手会把你的数据发送给 %@。"
+          }
+        }
+      }
+    },
+    "Nothing of yours is sent to %@, so your assistant cannot work.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ にはあなたのデータを送らないため、アシスタントは動作しません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不会向 %@ 发送你的任何数据，因此你的助手无法工作。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

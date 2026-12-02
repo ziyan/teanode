@@ -31,6 +31,9 @@ final class AppModel {
     private(set) var connection: Connection?
     /// Whether a newer app can be installed.
     let appUpdates = AppUpdateModel()
+    /// Whether the person agreed that their assistant may send their data to
+    /// the AI service, and the sheet that asks.
+    let aiConsent = AIConsentModel()
 
     private(set) var services: ServiceCapabilities?
     /// What the person may do on this server, as the access pages read it;
@@ -811,6 +814,7 @@ final class AppModel {
         unreadFeedCount = 0
         isAgentEnabledByPerson = true
         hasAgent = true
+        aiConsent.reset()
     }
 
     private func use(_ account: Account) {
@@ -1306,6 +1310,12 @@ final class AppModel {
     /// account in use signs the app out of it, since nothing else will work
     /// until it connects again.
     func describe(_ error: Error) -> String {
+        // A turn refused because the person has not agreed to the AI service
+        // is answered by asking them, with the sheet that explains it.
+        if error.isAIConsentRefusal {
+            aiConsent.askAfterRefusal()
+            return String(localized: "Allow your assistant to use an AI service to continue.")
+        }
         if let error = error as? TeaNodeError, error == .signedOut, let connection {
             Task { await signOut(ifEnded: connection, signedOutText: error.localizedDescription) }
         }

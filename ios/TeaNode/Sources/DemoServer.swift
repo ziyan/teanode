@@ -152,6 +152,8 @@
                 answer = Self.demoCreditUsage
             } else if query.contains("ReportingCurrency") {
                 answer = #"{"data":{"ReportingCurrency":{"reportingCurrencyCode":"USD","isChosen":true}}}"#
+            } else if query.contains("ReadAIConsent") || query.contains("GiveAIConsent") || query.contains("WithdrawAIConsent") {
+                answer = Self.aiConsent(isGiven: Self.screen != "ai-consent" && !query.contains("WithdrawAIConsent"), operation: query)
             } else if query.contains("ReadAgentVoice") {
                 // The conversation and the journal ask whether dictation and voice messages are offered (the document that names
                 // isVoiceMessageAvailable): they are, so the screens show the microphone, the call button and the voice mode. The
@@ -833,13 +835,24 @@
             }}}
             """#
 
+        /// The person's agreement to the AI service, as the server answers it:
+        /// given in every demo screen but `-TeaNodeScreen ai-consent`, which
+        /// opens the main chat with the sheet that asks, since the person has
+        /// not agreed there. Giving it is answered as given.
+        static func aiConsent(isGiven: Bool, operation: String) -> String {
+            let name = operation.contains("WithdrawAIConsent") ? "WithdrawAIConsent" : operation.contains("GiveAIConsent") ? "GiveAIConsent" : "ReadAIConsent"
+            let isConsentGiven = name == "GiveAIConsent" || isGiven
+            let consentedAt = isConsentGiven ? #""2026-10-10T09:00:00Z""# : "null"
+            return #"{"data":{"\#(name)":{"isConsentGiven":\#(isConsentGiven),"consentedAt":\#(consentedAt),"providers":[{"providerName":"OpenAI","isSelfHosted":false},{"providerName":"Anthropic","isSelfHosted":false}]}}}"#
+        }
+
         /// Whether a screenshot opens on the main conversation instead of the
         /// list of conversations: `-TeaNodeScreen conversation`, `conversation-link`
         /// with a message that holds a link, and the screens named
         /// `conversation-long-message` that open one with a long message.
         static var opensMainChat: Bool {
             guard isRequested, let screen else { return false }
-            return screen == "conversation" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
+            return screen == "conversation" || screen == "ai-consent" || screen == "conversation-link" || screen.hasPrefix("conversation-long-message")
         }
 
         /// What the Search tab finds for the words, as the server answers a
