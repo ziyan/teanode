@@ -14,7 +14,6 @@ import com.teanode.app.screenshots.PHONE_QUALIFIERS
 import com.teanode.app.screenshots.WithFontScale
 import com.teanode.app.screenshots.photograph
 import com.teanode.kit.agent.AIConsent
-import com.teanode.kit.agent.AIConsentAgreement
 import com.teanode.kit.agent.AIConsentProvider
 import org.junit.Rule
 import org.junit.Test
@@ -48,11 +47,6 @@ class AIConsentScreenshotTest {
             AIConsentProvider("Service ${index + 1}", usedFor = listOf(code), privacyUrl = "https://service${index + 1}.example.com/privacy", providerKeys = listOf("service-${index + 1}"))
         },
     )
-    private val agreedProviders = AIConsent(
-        isConsentNeeded = true,
-        providers = listOf(AIConsentProvider("OpenAI", usedFor = listOf("conversation"), providerKeys = listOf("openai-one")), AIConsentProvider("Anthropic", usedFor = listOf("conversation"), providerKeys = listOf("anthropic-one"))),
-    )
-    private val agreement = AIConsentAgreement(providerKeys = setOf("openai-one", "anthropic-one"), agreedAtMS = 1_790_000_000_000L)
 
     private fun photograph(name: String, look: Look, fontScale: Float = 1f, content: @androidx.compose.runtime.Composable () -> Unit) {
         composeRule.setContent {
@@ -75,11 +69,5 @@ class AIConsentScreenshotTest {
         Box(Modifier.height(800.dp)) { AIConsentSheetContent(many, agreedKeys = emptySet(), onContinue = {}) }
     }
 
-    @Test fun `the settings rows after agreeing`() = photograph("settings-allowed-light", Look.Light) {
-        Column { AIConsentSettingsRows(agreedProviders, agreement, isBusy = false, onAllow = {}, onWithdraw = {}) }
-    }
 
-    @Test fun `the settings rows before agreeing dark`() = photograph("settings-not-allowed-dark", Look.Dark) {
-        Column { AIConsentSettingsRows(asked, null, isBusy = false, onAllow = {}, onWithdraw = {}) }
-    }
 }

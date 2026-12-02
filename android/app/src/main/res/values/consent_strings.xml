@@ -2,18 +2,7 @@
 <resources>
     <string name="consent_self_hosted">a model run by this server\'s operator</string>
     <string name="consent_what_is_sent">What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.</string>
-    <string name="consent_no_ads">Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off.</string>
-    <string name="consent_allow">Allow</string>
-    <string name="consent_withdrawn">Withdrawn. Your assistant is off.</string>
-    <string name="consent_row_title">AI service</string>
-    <string name="consent_allowed_on">Allowed on %1$s</string>
-    <string name="consent_allowed">Allowed</string>
-    <string name="consent_not_allowed">Not allowed</string>
-    <string name="consent_withdraw">Withdraw</string>
-    <string name="consent_withdraw_title">Withdraw your agreement?</string>
-    <string name="consent_withdraw_body">Your assistant is turned off and what it had queued is cancelled. What it learned is kept. You can allow it again later and turn the assistant back on.</string>
-    <string name="consent_sends_to">Your assistant sends your data to %1$s.</string>
-    <string name="consent_not_sent_to">Nothing of yours is sent to %1$s, so your assistant cannot work.</string>
+    <string name="consent_no_ads">Nothing is sent for advertising.</string>
     <string name="consent_new">new</string>
     <string name="consent_privacy_policy">Privacy policy</string>
     <string name="consent_use_conversation">conversations</string>
@@ -22,7 +11,6 @@
     <string name="consent_use_embeddings">search by meaning</string>
     <string name="consent_use_transcription">transcribing recordings</string>
     <string name="consent_use_voice">voice</string>
-    <string name="consent_ask_again">Asked again: this server now uses a service you have not agreed to. Nothing is sent to %1$s until you allow it.</string>
     <string name="consent_continue">Continue</string>
     <string name="consent_continue_allows">Continue allows your assistant to send this to the services above.</string>
     <string name="consent_title_lead">Your assistant uses</string>

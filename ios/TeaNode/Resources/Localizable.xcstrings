@@ -99995,22 +99995,6 @@
         }
       }
     },
-    "Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "広告のために送られるものはありません。設定でいつでも取り消せます。取り消すとアシスタントもオフになります。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不会为了投放广告而发送任何内容。你可以随时在设置中撤回，撤回后助手也会关闭。"
-          }
-        }
-      }
-    },
     "a model run by this server's operator": {
       "localizations": {
         "ja": {
@@ -100043,22 +100027,6 @@
         }
       }
     },
-    "Withdrawn. Your assistant is off.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "取り消しました。アシスタントはオフです。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已撤回。你的助手已关闭。"
-          }
-        }
-      }
-    },
     "Not allowed": {
       "localizations": {
         "ja": {
@@ -100087,70 +100055,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "AI 服务"
-          }
-        }
-      }
-    },
-    "Withdraw your agreement?": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "許可を取り消しますか？"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "撤回你的同意吗？"
-          }
-        }
-      }
-    },
-    "Your assistant is turned off and what it had queued is cancelled. What it learned is kept. You can allow it again later and turn the assistant back on.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アシスタントはオフになり、待機中の作業は取り消されます。学習した内容は残ります。後でもう一度許可し、アシスタントをオンに戻せます。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的助手会关闭，排队中的工作会取消，它学到的内容会保留。之后你可以再次允许，并重新开启助手。"
-          }
-        }
-      }
-    },
-    "Your assistant sends your data to %@.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アシスタントはデータを %@ に送ります。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的助手会把你的数据发送给 %@。"
-          }
-        }
-      }
-    },
-    "Nothing of yours is sent to %@, so your assistant cannot work.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ にはあなたのデータを送らないため、アシスタントは動作しません。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不会向 %@ 发送你的任何数据，因此你的助手无法工作。"
           }
         }
       }
@@ -100315,22 +100219,6 @@
         }
       }
     },
-    "Asked again: this server now uses a service you have not agreed to. Nothing is sent to %@ until you allow it.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "もう一度確認します。このサーバーは、まだ許可していないサービスを使うようになりました。許可するまで %@ には何も送られません。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "需要再次确认：此服务器现在使用了一项你尚未同意的服务。在你允许之前，不会向 %@ 发送任何内容。"
-          }
-        }
-      }
-    },
     "The service's privacy policy, linked when a person is asked whether their data may be sent to it. Optional.": {
       "localizations": {
         "ja": {
@@ -100379,22 +100267,6 @@
         }
       }
     },
-    "Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off. Continue allows your assistant to send this to the services above.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "広告のために送信されることはありません。同意は設定でいつでも取り消せます。取り消すとアシスタントもオフになります。「続ける」をタップすると、アシスタントが上記のサービスにこれらを送信することを許可します。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不会为广告发送任何内容。你可以随时在设置中撤回同意，撤回后助理也会关闭。点按“继续”即表示允许你的助理将这些内容发送给上述服务。"
-          }
-        }
-      }
-    },
     "Your assistant uses": {
       "localizations": {
         "ja": {
@@ -100423,6 +100295,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的助理现在还使用"
+          }
+        }
+      }
+    },
+    "Nothing is sent for advertising. Continue allows your assistant to send this to the services above.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "広告のために送信されることはありません。「続ける」をタップすると、アシスタントが上記のサービスにこれらを送信することを許可します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不会为广告发送任何内容。点按“继续”即表示允许你的助理将这些内容发送给上述服务。"
           }
         }
       }

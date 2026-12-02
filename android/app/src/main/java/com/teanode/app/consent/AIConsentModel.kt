@@ -57,11 +57,6 @@ class AIConsentModel(private val store: AIConsentAgreementStore) {
     /** Whether a service was added after the person agreed, so the sheet marks it as new. */
     fun isNew(provider: AIConsentProvider): Boolean = agreedKeys.isNotEmpty() && !provider.isAgreed(agreedKeys)
 
-    /** Asks now, from the settings row that offers it. */
-    fun ask() {
-        asking.value = true
-    }
-
     /** Remembers the agreement to every service the server uses, and closes the sheet. Nothing is sent to the server. */
     fun allow(connection: Connection) {
         val consent = read.value ?: return
@@ -69,12 +64,6 @@ class AIConsentModel(private val store: AIConsentAgreementStore) {
         store.write(connection.account.accountKey, stored)
         kept.value = stored
         asking.value = false
-    }
-
-    /** Forgets the agreement on this phone. The caller turns the agent off. */
-    fun forgetAgreement(connection: Connection) {
-        store.forget(connection.account.accountKey)
-        kept.value = null
     }
 
     /** What the account in use said is not true of the next one. */

@@ -168,6 +168,10 @@ health records, recordings) to the AI services the operator configured, and
 the apps never talk to a provider themselves. Apple's review asks for explicit
 consent before personal data goes to a third-party AI service, so the iPhone
 and Android apps ask once for each sign-in, with a Continue-only welcome screen.
+There is no Decline and nothing in Settings to take the answer back: the
+assistant is most of the app, so a person who does not agree closes it.
+Signing out forgets the answer, and turning the assistant off in its settings
+stops anything more being sent.
 
 The server keeps no agreement and enforces none (an earlier version stored it
 on the account in migration 0288 and held turns and jobs until it was given;

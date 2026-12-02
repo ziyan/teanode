@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.PanTool
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,9 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -46,27 +42,12 @@ import androidx.compose.ui.window.DialogProperties
 import com.teanode.app.R
 import com.teanode.app.session.LocalAppSession
 import com.teanode.app.session.LocalConnectionOrNull
-import com.teanode.app.settings.FooterText
-import com.teanode.app.ui.components.ConfirmationDialog
-import com.teanode.app.ui.components.TeaNodeRow
-import com.teanode.app.ui.components.TeaNodeSectionHeader
 import com.teanode.kit.agent.AIConsent
-import com.teanode.kit.agent.AIConsentAgreement
 import com.teanode.kit.agent.AIConsentProvider
-import java.text.DateFormat
-import java.util.Date
-import kotlinx.coroutines.launch
 
 /** A service as the screen names it: the company's name, or that it is a model the operator runs. */
 @Composable
 fun aiConsentProviderName(provider: AIConsentProvider): String = if (provider.isSelfHosted) stringResource(R.string.consent_self_hosted) else provider.providerName
-
-/** The services as a list in a sentence. */
-@Composable
-fun aiConsentProvidersText(consent: AIConsent): String {
-    val names = consent.providers.map { provider -> aiConsentProviderName(provider) }
-    return names.joinToString(", ")
-}
 
 @Composable
 private fun usedForText(provider: AIConsentProvider): String = provider.usedFor.map { code ->
@@ -193,70 +174,3 @@ fun AIConsentHost() {
     }
 }
 
-/**
- * The rows at the top of the agent's settings: when the person agreed on this phone, and the one action that undoes it.
- * Withdrawing turns the assistant off, which the confirmation says before it does.
- */
-@Composable
-fun AIConsentSettingsRows(consent: AIConsent, agreement: AIConsentAgreement?, isBusy: Boolean, onAllow: () -> Unit, onWithdraw: () -> Unit) {
-    // A server that uses no AI service has nothing to agree to or withdraw.
-    if (consent.providers.isEmpty()) return
-    val providers = aiConsentProvidersText(consent)
-    TeaNodeSectionHeader(stringResource(R.string.consent_row_title))
-    if (agreement != null && !consent.hasUnagreedProvider(agreement.providerKeys)) {
-        TeaNodeRow(
-            headline = stringResource(R.string.consent_allowed_on, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(agreement.agreedAtMS))),
-            leadingIcon = Icons.Outlined.AutoAwesome,
-        )
-        TeaNodeRow(headline = stringResource(R.string.consent_withdraw), onClick = if (isBusy) null else onWithdraw)
-        FooterText(stringResource(R.string.consent_sends_to, providers))
-    } else {
-        TeaNodeRow(headline = stringResource(R.string.consent_not_allowed), leadingIcon = Icons.Outlined.AutoAwesome)
-        if (consent.isConsentNeeded) TeaNodeRow(headline = stringResource(R.string.consent_allow), onClick = onAllow)
-        if (agreement != null) {
-            TeaNodeRow(headline = stringResource(R.string.consent_withdraw), onClick = if (isBusy) null else onWithdraw)
-            FooterText(stringResource(R.string.consent_ask_again, providers))
-        } else {
-            FooterText(stringResource(R.string.consent_not_sent_to, providers))
-        }
-    }
-}
-
-/**
- * [AIConsentSettingsRows] of the agreement kept on this phone, with the confirmation before it is withdrawn.
- *
- * @param isBusy whether the agent's settings are being changed.
- * @param turnAgentOff turns the agent off with the call the agent's own on and off switch uses, and says whether it
- * worked; the agreement is forgotten only then.
- */
-@Composable
-fun AIConsentSettingsSection(isBusy: Boolean, turnAgentOff: (onDone: (Boolean) -> Unit) -> Unit, onWithdrawn: () -> Unit) {
-    val session = LocalAppSession.current
-    val connection = LocalConnectionOrNull.current ?: return
-    val scope = rememberCoroutineScope()
-    val model = session.aiConsent
-    val consent by model.consent.collectAsState()
-    val agreement by model.agreement.collectAsState()
-    var isConfirmingWithdraw by remember { mutableStateOf(false) }
-    LaunchedEffect(connection) { model.refresh(connection) }
-    val read = consent ?: return
-    AIConsentSettingsRows(read, agreement, isBusy, onAllow = { model.ask() }, onWithdraw = { isConfirmingWithdraw = true })
-    if (isConfirmingWithdraw) {
-        ConfirmationDialog(
-            title = stringResource(R.string.consent_withdraw_title), confirmLabel = stringResource(R.string.consent_withdraw), isDestructive = true,
-            text = stringResource(R.string.consent_withdraw_body),
-            onConfirm = {
-                isConfirmingWithdraw = false
-                // The agent goes off first: when the server refuses, the agreement stays and the snackbar says why.
-                turnAgentOff { isOff ->
-                    if (isOff) {
-                        model.forgetAgreement(connection)
-                        scope.launch { model.refresh(connection) }
-                        onWithdrawn()
-                    }
-                }
-            },
-            onDismiss = { isConfirmingWithdraw = false },
-        )
-    }
-}
