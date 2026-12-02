@@ -985,6 +985,11 @@ struct PhotoInfoView: View {
     var body: some View {
         NavigationStack {
             List {
+                // A kept document is what the person opened the photo for,
+                // so its transcription comes first, above the date.
+                if detail != nil, description.isKeptAsDocument {
+                    documentSection
+                }
                 if shownPhoto.isFailed {
                     failureSection
                 }
@@ -1061,10 +1066,6 @@ struct PhotoInfoView: View {
                     makeThumbnailsSection
                 }
                 if detail != nil {
-                    // The kept document is what the person came for, so it comes before the model's description.
-                    if description.isKeptAsDocument {
-                        documentSection
-                    }
                     descriptionSection
                 }
             }
