@@ -629,6 +629,28 @@ final class AppModel {
         if let address = await downloadedFile(path, name: name) { previewAddress = address }
     }
 
+    /// Shows a picture the server keeps full screen in the lightbox, where a
+    /// drag down closes it, as a picture in a conversation does; Quick Look
+    /// closes only with its Done button. Sharing from there shares the file
+    /// as it was read. What does not read as a picture opens in Quick Look.
+    func openPicture(_ path: String, name: String) async {
+        guard let connection else { return }
+        let data: Data
+        do {
+            data = try await connection.download(path)
+        } catch {
+            previewProblemText = describe(error)
+            return
+        }
+        guard let picture = UIImage(data: data) else {
+            if let address = writtenFile(data, name: name) { previewAddress = address }
+            return
+        }
+        LightboxPresenter.present(picture, name: name) { [weak self] in
+            self?.writtenFile(data, name: name)
+        }
+    }
+
     /// Reads a file the server keeps and writes it, as it is, to a place of
     /// the app's own under its name: Quick Look and the share sheet show the
     /// name, and a file shared this way keeps its own bytes. Nil, with the
@@ -636,7 +658,17 @@ final class AppModel {
     func downloadedFile(_ path: String, name: String) async -> URL? {
         guard let connection else { return nil }
         do {
-            let data = try await connection.download(path)
+            return writtenFile(try await connection.download(path), name: name)
+        } catch {
+            previewProblemText = describe(error)
+            return nil
+        }
+    }
+
+    /// Writes a file's bytes to a folder of its own under its name. Nil,
+    /// with the reason in previewProblemText, when it could not be written.
+    private func writtenFile(_ data: Data, name: String) -> URL? {
+        do {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let safeName = name.isEmpty ? "file" : name.replacingOccurrences(of: "/", with: "-")

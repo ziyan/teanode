@@ -1108,13 +1108,15 @@ struct CodingTurnView: View {
 }
 
 /// CodingTurnFilesView is a turn's pictures, as previews in a row that open
-/// in Quick Look, and its files, as the feed's file rows, which open there
-/// too. A preview is read only once it scrolls into sight, and a file only
+/// full size in the lightbox, and its files, as the feed's file rows, which
+/// open in Quick Look. A preview is read only once it scrolls into sight, and a file only
 /// when it is opened: both come from the session's computer.
 struct CodingTurnFilesView: View {
     let files: [HerdrTurnFile]
     var isTrailing = false
     @Environment(AppModel.self) private var app
+    /// The picture being read to open, which shows a spinner over its preview.
+    @State private var openingReference: String?
 
     var body: some View {
         VStack(alignment: isTrailing ? .trailing : .leading, spacing: 8) {
@@ -1124,9 +1126,17 @@ struct CodingTurnFilesView: View {
                     HStack(spacing: 8) {
                         ForEach(pictures) { file in
                             Button {
-                                Task { await app.preview(file.fileUrl, name: file.fileName) }
+                                guard openingReference == nil else { return }
+                                openingReference = file.id
+                                Task {
+                                    await app.openPicture(file.fileUrl, name: file.fileName)
+                                    openingReference = nil
+                                }
                             } label: {
                                 CodingThumbnail(path: file.thumbnailUrl)
+                                    .overlay {
+                                        if openingReference == file.id { ProgressView() }
+                                    }
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text(verbatim: file.fileName))

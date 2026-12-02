@@ -135,7 +135,13 @@ struct FeedMediaTile: View {
         if media.mediaKind == .video {
             isPlaying = true
         } else if media.mediaKind == .file {
-            Task { await app.preview(media.fileUrl, name: media.fileName) }
+            Task {
+                if media.fileContentType.lowercased().hasPrefix("image/") {
+                    await app.openPicture(media.fileUrl, name: media.fileName)
+                } else {
+                    await app.preview(media.fileUrl, name: media.fileName)
+                }
+            }
         } else if let address = media.linkAddress {
             openURL(address)
         }
