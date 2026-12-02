@@ -45,7 +45,7 @@ struct GoalsScreen: View {
                 if isLoaded, goals.isEmpty, ideaList?.isShownInGoals != true {
                     ContentUnavailableView("No goals yet", systemImage: "target", description: Text("Give your agent something to work toward on its own, and it checks in when it needs you."))
                 } else if !isLoaded, let loadFailureText {
-                    LoadFailedView(text: loadFailureText) { await load() }
+                    LoadFailedView(problemText: loadFailureText) { await load() }
                 } else if !isLoaded {
                     ProgressView()
                 }

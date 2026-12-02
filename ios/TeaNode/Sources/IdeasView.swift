@@ -127,7 +127,7 @@ struct IdeaHistoryScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .overlay {
             if list == nil, let loadFailureText {
-                LoadFailedView(text: loadFailureText) { await load() }
+                LoadFailedView(problemText: loadFailureText) { await load() }
             } else if list == nil {
                 ProgressView()
             }

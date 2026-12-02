@@ -303,31 +303,3 @@ private struct ActionColor: ViewModifier {
         content.foregroundStyle(!isEnabled ? AnyShapeStyle(.secondary) : isDestructive ? AnyShapeStyle(.red) : AnyShapeStyle(.tint))
     }
 }
-
-/// LoadFailedView is a page that could not be read the first time: why,
-/// and a way to try again, in place of a spinner that would never end.
-struct LoadFailedView: View {
-    let text: String
-    let retry: () async -> Void
-    @State private var isRetrying = false
-
-    var body: some View {
-        ContentUnavailableView {
-            Label("Could not load", systemImage: "exclamationmark.triangle")
-        } description: {
-            Text(verbatim: text)
-        } actions: {
-            Button {
-                isRetrying = true
-                Task {
-                    await retry()
-                    isRetrying = false
-                }
-            } label: {
-                if isRetrying { ProgressView() } else { Text("Try again") }
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(isRetrying)
-        }
-    }
-}
