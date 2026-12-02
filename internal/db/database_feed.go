@@ -65,12 +65,13 @@ type FeedOperation interface {
 
 	// ListAgentFeedStackItems is the cards of one stack from the offset: those
 	// with a position first, the lowest first, then the rest newest first. It
-	// says where the next page starts, or -1 on the last.
-	ListAgentFeedStackItems(userId, feedStackKey string, offset, limit int, includeDismissed bool, now time.Time) ([]*models.AgentFeedItem, int, error)
+	// says where the next page starts, or -1 on the last. A stack is its read
+	// cards unless the selection says otherwise: an unread card is an entry of
+	// the feed on its own until it is read.
+	ListAgentFeedStackItems(userId, feedStackKey string, offset, limit int, selection *FeedStackSelection, now time.Time) ([]*models.AgentFeedItem, int, error)
 
-	// CountAgentFeedStacks is what each of the stacks holds, by key: the
-	// cards in it that are not dismissed or expired, and how many of them are
-	// unread.
+	// CountAgentFeedStacks is what each of the stacks holds, by key: the read
+	// cards in it that are not dismissed or expired.
 	CountAgentFeedStacks(userId string, feedStackKeys []string, now time.Time) (map[string]*models.FeedStackCounts, error)
 
 	// CountUnreadAgentFeedItems is how many of a person's cards are neither
@@ -143,11 +144,23 @@ type FeedDismissSelection struct {
 	// FeedItemIDs are those cards.
 	FeedItemIDs []string
 
-	// FeedStackKey is every open card of that stack.
+	// FeedStackKey is every open card of that stack: its read cards, since
+	// an unread one is not in the stack yet.
 	FeedStackKey string
 
 	// IsEveryReadCard is every card that is read and has no open choice.
 	IsEveryReadCard bool
+}
+
+// FeedStackSelection says which of a stack's cards to read besides its open,
+// read ones.
+type FeedStackSelection struct {
+	// IsDismissedIncluded adds the dismissed cards.
+	IsDismissedIncluded bool
+
+	// IsUnreadIncluded adds the unread cards, which the feed shows on their
+	// own: for counting what was posted to the stack.
+	IsUnreadIncluded bool
 }
 
 type agentFeedItemModel struct {
@@ -424,15 +437,16 @@ func (self *transaction) ListUnreadAgentFeedItems(userId string, cursor *models.
 }
 
 // listAgentFeedEntries is the feed's entries, a stack one entry under its
-// top card; with isUnreadOnly, only a card not yet read, and a stack that
-// holds one.
+// top card; with isUnreadOnly, only the cards not yet read. An unread card is
+// an entry on its own, whatever its stack: it joins the stack once it is read,
+// so nothing new is hidden under a card already seen.
 func (self *transaction) listAgentFeedEntries(userId string, cursor *models.FeedCursor, limit int, includeDismissed, isUnreadOnly bool, now time.Time) ([]*models.AgentFeedItem, *models.FeedCursor, error) {
 	query := self.tx.Where(`"user_id" = ? AND ("expires_at" IS NULL OR "expires_at" > ?)`, userId, now)
-	// Only the newest card of a stack is an entry, the newest of those the
-	// list would show.
+	// Only the top read card of a stack is an entry, of those the list would
+	// show.
 	stackNewest := `SELECT "inner_item"."id" FROM "agent_feed_item" "inner_item"
 		WHERE "inner_item"."user_id" = "agent_feed_item"."user_id" AND "inner_item"."feed_stack_key" = "agent_feed_item"."feed_stack_key"
-		AND ("inner_item"."expires_at" IS NULL OR "inner_item"."expires_at" > ?)`
+		AND "inner_item"."read_at" IS NOT NULL AND ("inner_item"."expires_at" IS NULL OR "inner_item"."expires_at" > ?)`
 	stackArguments := []any{now}
 	if !includeDismissed {
 		query = query.Where(`"dismissed_at" IS NULL`)
@@ -440,22 +454,26 @@ func (self *transaction) listAgentFeedEntries(userId string, cursor *models.Feed
 	}
 	// The top of a stack is its lowest position, else its newest card.
 	stackNewest += ` ORDER BY ("inner_item"."stack_position" IS NULL), "inner_item"."stack_position", "inner_item"."created_at" DESC, "inner_item"."id" DESC LIMIT 1`
-	query = query.Where(`("feed_stack_key" = '' OR "id" = (`+stackNewest+`))`, stackArguments...)
+	query = query.Where(`("feed_stack_key" = '' OR "read_at" IS NULL OR "id" = (`+stackNewest+`))`, stackArguments...)
 	if isUnreadOnly {
-		query = query.Where(`(("feed_stack_key" = '' AND "read_at" IS NULL) OR ("feed_stack_key" <> '' AND EXISTS (SELECT 1 FROM "agent_feed_item" "unread_item"
-			WHERE "unread_item"."user_id" = "agent_feed_item"."user_id" AND "unread_item"."feed_stack_key" = "agent_feed_item"."feed_stack_key"
-			AND "unread_item"."read_at" IS NULL AND "unread_item"."dismissed_at" IS NULL AND ("unread_item"."expires_at" IS NULL OR "unread_item"."expires_at" > ?))))`, now)
+		query = query.Where(`"read_at" IS NULL`)
 	}
 	return self.pageFeedItems(query, cursor, limit)
 }
 
-func (self *transaction) ListAgentFeedStackItems(userId, feedStackKey string, offset, limit int, includeDismissed bool, now time.Time) ([]*models.AgentFeedItem, int, error) {
+func (self *transaction) ListAgentFeedStackItems(userId, feedStackKey string, offset, limit int, selection *FeedStackSelection, now time.Time) ([]*models.AgentFeedItem, int, error) {
 	if limit <= 0 {
 		limit = 30
 	}
+	if selection == nil {
+		selection = &FeedStackSelection{}
+	}
 	query := self.tx.Where(`"user_id" = ? AND "feed_stack_key" = ? AND ("expires_at" IS NULL OR "expires_at" > ?)`, userId, feedStackKey, now)
-	if !includeDismissed {
+	if !selection.IsDismissedIncluded {
 		query = query.Where(`"dismissed_at" IS NULL`)
+	}
+	if !selection.IsUnreadIncluded {
+		query = query.Where(`"read_at" IS NOT NULL`)
 	}
 	var found []agentFeedItemModel
 	if err := query.Order(`("stack_position" IS NULL), "stack_position", "created_at" DESC, "id" DESC`).Offset(max(offset, 0)).Limit(limit + 1).Find(&found).Error; err != nil {
@@ -636,7 +654,7 @@ func (self *transaction) DismissAgentFeedItems(userId string, selection *FeedDis
 	case len(selection.FeedItemIDs) > 0:
 		query = query.Where(`"id" IN ?`, selection.FeedItemIDs)
 	case selection.FeedStackKey != "":
-		query = query.Where(`"feed_stack_key" = ?`, selection.FeedStackKey)
+		query = query.Where(`"feed_stack_key" = ? AND "read_at" IS NOT NULL`, selection.FeedStackKey)
 	case selection.IsEveryReadCard:
 		// A card still waiting for an answer stays, whatever its kind: the
 		// agent may put choices on any card.
@@ -807,7 +825,7 @@ func (self *transaction) CountAgentFeedStacks(userId string, feedStackKeys []str
 	}
 	if err := self.tx.Model(&agentFeedItemModel{}).
 		Select(`"feed_stack_key", count(*) AS item_count, count(*) FILTER (WHERE "read_at" IS NULL) AS unread_count, COALESCE((array_agg("feed_stack_title" ORDER BY "created_at") FILTER (WHERE "feed_stack_title" <> ''))[1], '') AS stack_title`).
-		Where(`"user_id" = ? AND "feed_stack_key" IN ? AND "dismissed_at" IS NULL AND ("expires_at" IS NULL OR "expires_at" > ?)`, userId, feedStackKeys, now).
+		Where(`"user_id" = ? AND "feed_stack_key" IN ? AND "read_at" IS NOT NULL AND "dismissed_at" IS NULL AND ("expires_at" IS NULL OR "expires_at" > ?)`, userId, feedStackKeys, now).
 		Group(`"feed_stack_key"`).Scan(&rows).Error; err != nil {
 		return nil, err
 	}

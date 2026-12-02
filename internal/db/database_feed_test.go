@@ -260,6 +260,10 @@ func TestDismissingCardsByIdsStackAndReadAndRestoringThem(t *testing.T) {
 		}
 		first, second, third := post("First", ""), post("Second", ""), post("Third", "")
 		stackedOne, stackedTwo := post("Stacked one", "morning-brief"), post("Stacked two", "morning-brief")
+		stackedUnread := post("Stacked, not read yet", "morning-brief")
+		if _, err := tx.MarkAgentFeedItemsRead(userId, []string{stackedOne.ID, stackedTwo.ID}, start); err != nil {
+			t.Fatal(err)
+		}
 		decisionCard := newTestCard(userId, agentId, "Was this sign-in you?")
 		decisionCard.FeedItemKind = models.FeedItemDecision
 		decisionCard.Choices = []models.FeedChoice{{ChoiceKey: "secure", ChoiceLabel: "Secure my account", ChoiceRole: models.FeedChoiceAction}}
@@ -302,10 +306,14 @@ func TestDismissingCardsByIdsStackAndReadAndRestoringThem(t *testing.T) {
 			t.Fatal("another person's card was dismissed")
 		}
 
-		// By stack: both cards of the stack and nothing else.
+		// By stack: both read cards of the stack and nothing else; the
+		// unread one is not in the stack yet, so it stays.
 		dismissed, err = tx.DismissAgentFeedItems(userId, &db.FeedDismissSelection{FeedStackKey: "morning-brief"}, now)
 		if ids := idsOf(dismissed); err != nil || len(dismissed) != 2 || !ids[stackedOne.ID] || !ids[stackedTwo.ID] {
 			t.Fatalf("by stack: %+v %v", dismissed, err)
+		}
+		if remaining, _ := tx.GetAgentFeedItem(stackedUnread.ID); remaining.DismissedAt != nil {
+			t.Fatal("dismissing a stack dismissed a card not yet read")
 		}
 
 		// Every read card: the unread card stays, so does the decision that
@@ -346,8 +354,8 @@ func TestDismissingCardsByIdsStackAndReadAndRestoringThem(t *testing.T) {
 		if brought, _ := tx.GetAgentFeedItem(first.ID); brought.DismissedAt != nil || brought.ReadAt == nil {
 			t.Fatal("the restored card is still dismissed, or unread again")
 		}
-		if visible, _, _ := tx.ListAgentFeedItems(userId, nil, 10, false, now); len(visible) != 4 {
-			t.Fatalf("the restored two, the unread and the waiting alert card are in the list: %d", len(visible))
+		if visible, _, _ := tx.ListAgentFeedItems(userId, nil, 10, false, now); len(visible) != 5 {
+			t.Fatalf("the restored two, the unread, the unread stacked card and the waiting alert card are in the list: %d", len(visible))
 		}
 
 		// A card past its expiry is out of the feed: it is not dismissed,

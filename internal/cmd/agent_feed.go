@@ -34,7 +34,7 @@ func newAgentFeedCommand() *cli.Command {
 				Flags: []cli.Flag{
 					&cli.BoolFlag{Name: "all", Usage: "include cards you dismissed"},
 					&cli.BoolFlag{Name: "dismissed", Usage: "only the cards you dismissed, the most recently dismissed first"},
-					&cli.BoolFlag{Name: "unread", Usage: "only the cards you have not read, and the stacks that hold one"},
+					&cli.BoolFlag{Name: "unread", Usage: "only the cards you have not read, each on its own"},
 					&cli.IntFlag{Name: "limit", Usage: "how many cards, 30 by default"},
 					&cli.StringFlag{Name: "after", Usage: "the cursor a page printed, to read the next page"},
 					JSONFlag(),
