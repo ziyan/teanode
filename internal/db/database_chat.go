@@ -1616,9 +1616,11 @@ func (self *transaction) quotedChatMessages(chatId string, messages []*models.Ch
 
 // chatQuotedWords is what a reply shows of the message it is to: its body, or
 // for a voice message its transcript, or "Voice message" when it has none.
+// A body is plain text: agents write Markdown in people chats too, and the
+// quote above a reply is drawn without it.
 func chatQuotedWords(message *models.ChatMessage) string {
 	if !message.IsVoiceMessage {
-		return message.Body
+		return models.PlainText(message.Body)
 	}
 	if transcriptText := strings.TrimSpace(message.TranscriptText); transcriptText != "" {
 		return transcriptText

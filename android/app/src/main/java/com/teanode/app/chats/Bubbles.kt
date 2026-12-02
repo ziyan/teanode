@@ -72,6 +72,7 @@ import com.teanode.app.session.LocalConnection
 import com.teanode.kit.chats.AgentAttachment
 import com.teanode.kit.chats.AgentMessageReaction
 import com.teanode.kit.chats.ChatMentionWord
+import com.teanode.kit.chats.PlainText
 import com.teanode.kit.chats.TranscriptLine
 import kotlinx.coroutines.launch
 import java.util.Base64
@@ -164,7 +165,7 @@ fun PersonBubble(
                         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp).height(IntrinsicSize.Min)) {
                             Box(Modifier.width(3.dp).fillMaxHeight().clip(CircleShape).background(MaterialTheme.colorScheme.outlineVariant))
                             Text(
-                                line.quotedText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3,
+                                PlainText.of(line.quotedText), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3,
                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp),
                             )
                         }

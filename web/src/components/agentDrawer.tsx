@@ -21,7 +21,7 @@ import {
   sharedAttachment,
 } from '../api'
 import { uploadFiles } from '../upload'
-import { suggestedRepliesOf, withoutPartialMarker } from '../suggestions'
+import { plainText, suggestedRepliesOf, withoutPartialMarker } from '../suggestions'
 import { useAgentConversation } from '../hooks/useAgentConversation'
 import { useAgentPresence } from '../hooks/useAgentPresence'
 import { useFitToContent } from '../hooks/useFitToContent'
@@ -5718,7 +5718,9 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
                 </>
               }
             >
-              {repliedTo?.quotedText ? <div className="agent-in-reply-to">{repliedTo.quotedText}</div> : null}
+              {repliedTo?.quotedText ? (
+                <div className="agent-in-reply-to">{plainText(repliedTo.quotedText)}</div>
+              ) : null}
               {isEditing && editing ? (
                 <div className="agent-chat-edit">
                   <textarea
@@ -5792,7 +5794,9 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
                 onCopyFailed={sayCopyFailed}
               >
                 {line.inReplyTo ? <div className="agent-in-reply-to">{line.inReplyTo}</div> : null}
-                {repliedTo?.quotedText ? <div className="agent-in-reply-to">{repliedTo.quotedText}</div> : null}
+                {repliedTo?.quotedText ? (
+                  <div className="agent-in-reply-to">{plainText(repliedTo.quotedText)}</div>
+                ) : null}
                 {line.references && line.references.length > 0 && (
                   <ReferenceChips references={line.references} onLeaving={leaving} />
                 )}

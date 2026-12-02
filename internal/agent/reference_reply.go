@@ -20,7 +20,8 @@ func isReplyReference(reference models.AgentReference) bool {
 // taken from the stored message whatever the dashboard sent; one that is
 // not in the conversation is dropped. One without an id, a line the
 // dashboard had not been given an id for yet, keeps the words the person
-// saw. Either way the words are kept whole.
+// saw. Either way the words are kept whole, as plain text: an answer is
+// written in Markdown, and the quote above a reply is drawn without it.
 func resolveReply(tx db.Transaction, conversationId string, reference models.AgentReference) (*models.AgentReference, error) {
 	reply := models.AgentReference{AgentMessageID: strings.TrimSpace(reference.AgentMessageID)}
 	if reply.AgentMessageID != "" {
@@ -34,9 +35,6 @@ func resolveReply(tx db.Transaction, conversationId string, reference models.Age
 		}
 		reply.QuotedRole = message.Role
 		reply.QuotedText = message.Content
-		if message.Role == string(llm.RoleAssistant) {
-			reply.QuotedText = models.StripSuggestedReplies(reply.QuotedText)
-		}
 	} else {
 		reply.QuotedRole = string(llm.RoleAssistant)
 		if reference.QuotedRole == string(llm.RoleUser) {
@@ -44,7 +42,7 @@ func resolveReply(tx db.Transaction, conversationId string, reference models.Age
 		}
 		reply.QuotedText = reference.QuotedText
 	}
-	reply.QuotedText = strings.TrimSpace(reply.QuotedText)
+	reply.QuotedText = strings.TrimSpace(models.PlainText(reply.QuotedText))
 	if reply.QuotedText == "" {
 		return nil, nil
 	}

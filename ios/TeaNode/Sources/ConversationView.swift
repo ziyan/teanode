@@ -1503,7 +1503,7 @@ struct PersonBubble: View {
     private var content: some View {
         VStack(alignment: isOthers ? .leading : .trailing, spacing: 4) {
             if !line.quotedText.isEmpty {
-                Text(line.quotedText)
+                Text(PlainText.of(line.quotedText))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
@@ -1854,7 +1854,7 @@ struct ReplyBar: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        ReferenceStrip(systemImage: "arrowshape.turn.up.left", title: title, detail: reply.quotedText ?? "", onCancel: onCancel)
+        ReferenceStrip(systemImage: "arrowshape.turn.up.left", title: title, detail: PlainText.of(reply.quotedText ?? ""), onCancel: onCancel)
     }
 
     private var title: String {
