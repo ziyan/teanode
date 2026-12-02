@@ -36,12 +36,12 @@ class PhotosTest {
     fun aKeptDocumentCarriesItsTitleAndTranscriptionAndAnOlderServerLeavesThemOut() {
         val kept = TeaNodeJson.decodeFromString(
             Photo.serializer(),
-            """{"id":"p1","createdAt":"2026-02-01T00:00:00Z","photoDocumentKind":"whiteboard","documentTitle":"Kite festival plan","documentText":"Plan\n\n- Order string","documentKeptAt":"2026-02-02T00:05:00Z"}""",
+            """{"id":"p1","createdAt":"2026-02-01T00:00:00Z","photoKind":"picture","photoDocumentKind":"whiteboard","documentTitle":"Kite festival plan","documentText":"Plan\n\n- Order string","documentKeptAt":"2026-02-02T00:05:00Z"}""",
         )
         assertEquals("Kite festival plan", kept.description.documentTitle)
         assertEquals("Plan\n\n- Order string", kept.description.documentText)
         assertTrue(kept.description.isKeptAsDocument)
-        val older = TeaNodeJson.decodeFromString(Photo.serializer(), """{"id":"p2","createdAt":"2026-02-01T00:00:00Z","photoDocumentKind":"none"}""")
+        val older = TeaNodeJson.decodeFromString(Photo.serializer(), """{"id":"p2","createdAt":"2026-02-01T00:00:00Z","photoKind":"picture","photoDocumentKind":"none"}""")
         assertFalse(older.description.isKeptAsDocument)
         assertEquals("", older.documentText)
     }
