@@ -26,9 +26,10 @@ final class AIConsentTests: XCTestCase {
 
     private func isolatedDefaults() -> UserDefaults {
         let name = "AIConsentTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
-        return defaults
+        // The teardown opens the suite again by its name: the defaults
+        // object itself is not safe to hand to another actor.
+        addTeardownBlock { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
+        return UserDefaults(suiteName: name)!
     }
 
     func testReadsWhichServicesTheServerUses() async throws {
