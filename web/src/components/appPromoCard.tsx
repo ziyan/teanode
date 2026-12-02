@@ -1,5 +1,9 @@
-import androidFeed from '../assets/appPromo/androidFeed.webp'
-import iphoneFeed from '../assets/appPromo/iphoneFeed.webp'
+import androidFeed140 from '../assets/appPromo/androidFeed140.webp'
+import androidFeed280 from '../assets/appPromo/androidFeed280.webp'
+import androidFeed420 from '../assets/appPromo/androidFeed420.webp'
+import iphoneFeed140 from '../assets/appPromo/iphoneFeed140.webp'
+import iphoneFeed280 from '../assets/appPromo/iphoneFeed280.webp'
+import iphoneFeed420 from '../assets/appPromo/iphoneFeed420.webp'
 import { useTranslation } from '../i18n/i18n'
 import { CloseIcon } from './icons'
 
@@ -52,12 +56,27 @@ export function AppPromoCard({ onDismiss }: { onDismiss: () => void }) {
       {/* The two phones, drawn around real screens of the apps: an iPhone
           with its island in front, an Android phone with its camera hole
           behind it. */}
+      {/* Each screen comes scaled ahead of time to the sizes it is shown at:
+          a browser shrinking one picture to a third of its width breaks up
+          its small text. */}
       <div className="app-promo-phones" aria-hidden="true">
         <div className="app-promo-phone is-android">
-          <img src={androidFeed} alt="" loading="lazy" />
+          <img
+            src={androidFeed280}
+            srcSet={`${androidFeed140} 140w, ${androidFeed280} 280w, ${androidFeed420} 420w`}
+            sizes="(max-width: 600px) 98px, 130px"
+            alt=""
+            loading="lazy"
+          />
         </div>
         <div className="app-promo-phone is-iphone">
-          <img src={iphoneFeed} alt="" loading="lazy" />
+          <img
+            src={iphoneFeed280}
+            srcSet={`${iphoneFeed140} 140w, ${iphoneFeed280} 280w, ${iphoneFeed420} 420w`}
+            sizes="(max-width: 600px) 106px, 140px"
+            alt=""
+            loading="lazy"
+          />
         </div>
       </div>
     </article>
