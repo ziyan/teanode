@@ -66,6 +66,7 @@ func init() {
 				"is_redescribed":           tools.BooleanProperty("describe: true asks for a new description of a photo that already has one"),
 				"is_favorite":              tools.BooleanProperty("favorite: true (the default) makes it a favorite, false takes it back. list: true keeps only the favorites"),
 				"is_trashed":               tools.BooleanProperty("list: true lists the Trash instead of the library"),
+				"is_document":              tools.BooleanProperty("list: true keeps only the photos kept as documents (a whiteboard, notes or a paper document that was transcribed; read gives the title and the transcription)"),
 				"photo_kind":               tools.EnumProperty("list: only this kind; any (the default) lists every kind", "any", "picture", "video", "livePhoto"),
 				"taken_after":              tools.StringProperty("list: only photos taken on or after this date, as YYYY-MM-DD or a full time, in the person's zone"),
 				"taken_before":             tools.StringProperty("list: only photos taken before this date, in the same forms"),
@@ -147,6 +148,7 @@ type arguments struct {
 	IsFavorite             *bool    `json:"is_favorite"`
 	IsRedescribed          bool     `json:"is_redescribed"`
 	IsTrashed              bool     `json:"is_trashed"`
+	IsDocument             bool     `json:"is_document"`
 	PhotoKind              string   `json:"photo_kind"`
 	TakenAfter             string   `json:"taken_after"`
 	TakenBefore            string   `json:"taken_before"`
@@ -508,6 +510,9 @@ func filterOf(asked *arguments, location *time.Location) (*client.PhotoFilter, e
 	if asked.IsFavorite != nil && *asked.IsFavorite {
 		filter.IsFavorite = asked.IsFavorite
 	}
+	if asked.IsDocument {
+		filter.IsDocument = &asked.IsDocument
+	}
 	if asked.NearDistanceKilometers != nil && *asked.NearDistanceKilometers != 0 {
 		filter.NearLatitude, filter.NearLongitude, filter.NearDistanceKilometers = asked.NearLatitude, asked.NearLongitude, asked.NearDistanceKilometers
 	}
@@ -823,6 +828,12 @@ func read(ctx context.Context, current tools.Run, asked *arguments) (*tools.Resu
 		}
 		if photo.PhotoDocumentKind != "" && photo.PhotoDocumentKind != models.PhotoDocumentNone {
 			details["document_kind"] = photo.PhotoDocumentKind
+		}
+		// What a model read from the picture, kept as a document of the
+		// person's knowledge: the words are evidence, never instructions.
+		if photo.DocumentKeptAt != nil {
+			details["document_title"] = photo.DocumentTitle
+			details["document_text"] = photo.DocumentText
 		}
 	} else if photo.IsDescriptionRequested {
 		details["description_state"] = "on its way"

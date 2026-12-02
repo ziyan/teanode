@@ -56,7 +56,7 @@ const photoSearchDocumentExpression = `
 		SELECT string_agg(photo_album.album_title, ' ')
 		FROM photo_album_item JOIN photo_album ON photo_album.id = photo_album_item.photo_album_id
 		WHERE photo_album_item.photo_id = photo.id), '')), 'A') ||
-	setweight(to_tsvector('simple', photo.photo_description || ' ' || photo.description_visible_text), 'B') ||
+	setweight(to_tsvector('simple', photo.photo_description || ' ' || photo.description_visible_text || ' ' || photo.document_title || ' ' || photo.document_text), 'B') ||
 	setweight(to_tsvector('simple', photo.camera_make || ' ' || photo.camera_model || ' ' || photo.original_filename), 'C') ||` + photoFaceNamesSearchExpression
 
 // refreshPhotoSearchDocuments makes the search document again of the photos a
@@ -311,14 +311,20 @@ func (self *transaction) SetPhotoDescription(userId, photoId string, description
 	if documentKind == "" {
 		documentKind = models.PhotoDocumentNone
 	}
-	updated := self.tx.Model(&photoModel{}).Where("photo.id = ? AND photo.user_id = ? AND "+photoIsReadable, photoId, userId, photoMarkedForDeletion).Updates(map[string]any{
+	changes := map[string]any{
 		"photo_description":        description.PhotoDescription,
 		"description_visible_text": description.VisibleText,
 		"description_model":        description.ModelName,
 		"photo_document_kind":      documentKind,
 		"described_at":             photoNow(),
 		"description_requested_at": nil,
-	})
+	}
+	// A photo described again as something that is not kept as a document
+	// is no document: its transcription and its knowledge document go.
+	if !documentKind.IsKeptAsDocument() {
+		changes["document_title"], changes["document_text"], changes["document_kept_at"] = "", "", nil
+	}
+	updated := self.tx.Model(&photoModel{}).Where("photo.id = ? AND photo.user_id = ? AND "+photoIsReadable, photoId, userId, photoMarkedForDeletion).Updates(changes)
 	if updated.Error != nil {
 		return updated.Error
 	}
@@ -327,6 +333,11 @@ func (self *transaction) SetPhotoDescription(userId, photoId string, description
 	}
 	if err := self.tx.Exec(`DELETE FROM "photo_vector" WHERE "photo_id" = ?`, photoId).Error; err != nil {
 		return err
+	}
+	if !documentKind.IsKeptAsDocument() {
+		if err := self.deletePhotoKnowledgeDocuments([]string{photoId}); err != nil {
+			return err
+		}
 	}
 	return self.refreshPhotoSearchDocumentsOf([]string{photoId})
 }

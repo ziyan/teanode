@@ -21,11 +21,11 @@ func TestAPhotoFilterSendsOnlyWhatIsAsked(test *testing.T) {
 	after := time.Date(2025, 7, 12, 3, 0, 0, 0, time.FixedZone("", 3600))
 	latitude, longitude, distance := 10.0, 20.0, 5.0
 	variables := (&PhotoFilter{
-		BeforePhotoID: "photo-9", Offset: 0, PageSize: 25, IsFavorite: &isFavorite, IsTrashed: true, PhotoKind: models.PhotoKindVideo, TakenAfter: &after,
+		BeforePhotoID: "photo-9", Offset: 0, PageSize: 25, IsFavorite: &isFavorite, IsTrashed: true, IsDocument: &isFavorite, PhotoKind: models.PhotoKindVideo, TakenAfter: &after,
 		SearchText: "harbor", NearLatitude: &latitude, NearLongitude: &longitude, NearDistanceKilometers: &distance,
 	}).variables()
 	want := map[string]any{
-		"beforePhotoId": "photo-9", "pageSize": 25, "isFavorite": false, "isTrashed": true, "photoKind": "video",
+		"beforePhotoId": "photo-9", "pageSize": 25, "isFavorite": false, "isTrashed": true, "isDocument": false, "photoKind": "video",
 		"takenAfter": "2025-07-12T02:00:00Z", "searchText": "harbor", "nearLatitude": 10.0, "nearLongitude": 20.0, "nearDistanceKilometers": 5.0,
 	}
 	if len(variables) != len(want) {

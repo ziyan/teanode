@@ -70,6 +70,14 @@ func photoDocumentText(documentKind models.PhotoDocumentKind) string {
 		return "a statement (teanode finance transactions)"
 	case models.PhotoDocumentTaxDocument:
 		return "a tax document (teanode finance paystubs, teanode finance tax-forms)"
+	case models.PhotoDocumentWhiteboard:
+		return "a whiteboard (teanode photo list --documents)"
+	case models.PhotoDocumentNotes:
+		return "handwritten notes (teanode photo list --documents)"
+	case models.PhotoDocumentDocument:
+		return "document (teanode photo list --documents)"
+	case models.PhotoDocumentPaymentCard:
+		return "a payment card (nothing is kept from it)"
 	}
 	return ""
 }

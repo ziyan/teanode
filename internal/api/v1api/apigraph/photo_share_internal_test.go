@@ -762,7 +762,10 @@ func TestAReaderWithoutPlacesGetsNoTextThatCouldNameThePlace(test *testing.T) {
 		if err := transaction.UpdatePhotoMetadata(photo.ID, &db.PhotoMetadata{CameraMake: "Example Camera Co", CameraModel: "Model 7"}); err != nil {
 			test.Fatal(err)
 		}
-		if err := transaction.SetPhotoDescription(adaId, photo.ID, &db.PhotoDescription{PhotoDescription: "A red lighthouse on the Quayside.", VisibleText: "WELCOME TO QUAYSIDE", ModelName: "p:thinker"}); err != nil {
+		if err := transaction.SetPhotoDescription(adaId, photo.ID, &db.PhotoDescription{PhotoDescription: "A red lighthouse on the Quayside.", VisibleText: "WELCOME TO QUAYSIDE", ModelName: "p:thinker", PhotoDocumentKind: models.PhotoDocumentDocument}); err != nil {
+			test.Fatal(err)
+		}
+		if err := transaction.SetPhotoDocument(adaId, photo.ID, &db.PhotoDocument{Title: "Quayside notice", Text: "Welcome to the Quayside lighthouse walk."}); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -790,11 +793,11 @@ func TestAReaderWithoutPlacesGetsNoTextThatCouldNameThePlace(test *testing.T) {
 			test.Fatalf("%v %v", listed, err)
 		}
 		shown := listed[0]
-		if shown.OriginalFilename != "" || shown.PhotoDescription != "" || shown.DescriptionVisibleText != "" || shown.DescribedAt != nil || shown.IsDescriptionRequested {
+		if shown.OriginalFilename != "" || shown.PhotoDescription != "" || shown.DescriptionVisibleText != "" || shown.DescribedAt != nil || shown.IsDescriptionRequested || shown.DocumentTitle != "" || shown.DocumentText != "" || shown.DocumentKeptAt != nil {
 			test.Fatalf("a listing gave text away: %+v", shown)
 		}
 		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photo.ID})
-		if err != nil || view.Photo.OriginalFilename != "" || view.Photo.PhotoDescription != "" || view.Photo.DescriptionVisibleText != "" || view.Photo.DescribedAt != nil {
+		if err != nil || view.Photo.OriginalFilename != "" || view.Photo.PhotoDescription != "" || view.Photo.DescriptionVisibleText != "" || view.Photo.DescribedAt != nil || view.Photo.DocumentTitle != "" || view.Photo.DocumentText != "" {
 			test.Fatalf("a read gave text away: %+v %v", view, err)
 		}
 		for _, file := range view.PhotoFiles {
@@ -829,7 +832,7 @@ func TestAReaderWithoutPlacesGetsNoTextThatCouldNameThePlace(test *testing.T) {
 	// A copy the reader keeps does not carry the owner's name for it.
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
 		saved, err := world.graph.SavePhotoToLibrary(ctx, PhotoArguments{PhotoID: photo.ID})
-		if err != nil || strings.Contains(saved.OriginalFilename, "Quayside") || saved.PhotoDescription != "" {
+		if err != nil || strings.Contains(saved.OriginalFilename, "Quayside") || saved.PhotoDescription != "" || saved.DocumentTitle != "" || saved.DocumentKeptAt != nil {
 			test.Fatalf("%+v %v", saved, err)
 		}
 	})
@@ -842,7 +845,7 @@ func TestAReaderWithoutPlacesGetsNoTextThatCouldNameThePlace(test *testing.T) {
 	})
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
 		view, err := world.graph.ReadPhoto(ctx, PhotoArguments{PhotoID: photo.ID})
-		if err != nil || view.Photo.OriginalFilename != "Quayside_Lighthouse.HEIC" || view.Photo.PhotoDescription != "A red lighthouse on the Quayside." || view.Photo.DescriptionVisibleText != "WELCOME TO QUAYSIDE" {
+		if err != nil || view.Photo.OriginalFilename != "Quayside_Lighthouse.HEIC" || view.Photo.PhotoDescription != "A red lighthouse on the Quayside." || view.Photo.DescriptionVisibleText != "WELCOME TO QUAYSIDE" || view.Photo.DocumentTitle != "Quayside notice" || view.Photo.DocumentText == "" {
 			test.Fatalf("%+v %v", view, err)
 		}
 		if found, err := world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: albumId, SearchText: "quayside"}); err != nil || len(found) != 1 {

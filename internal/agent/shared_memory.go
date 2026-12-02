@@ -478,6 +478,7 @@ type sharedEvidence struct {
 	chatDocumentIds            map[string]bool
 	recordingDocumentIds       map[string]bool
 	locationDocumentIds        map[string]bool
+	photoDocumentIds           map[string]bool
 	unresolvedDocumentIds      map[string]bool
 	privateCalendarEventIds    map[string]bool
 	unresolvedCalendarEventIds map[string]bool
@@ -490,7 +491,7 @@ type sharedEvidence struct {
 func sharedEvidenceOf(tx db.Transaction, agentId string, facts []*models.AgentFact) (*sharedEvidence, error) {
 	cited := &sharedEvidence{
 		chatDocumentIds: map[string]bool{}, recordingDocumentIds: map[string]bool{},
-		locationDocumentIds: map[string]bool{}, unresolvedDocumentIds: map[string]bool{},
+		locationDocumentIds: map[string]bool{}, photoDocumentIds: map[string]bool{}, unresolvedDocumentIds: map[string]bool{},
 		privateCalendarEventIds: map[string]bool{}, unresolvedCalendarEventIds: map[string]bool{},
 	}
 	var documentIds, calendarEventIds []string
@@ -527,6 +528,8 @@ func sharedEvidenceOf(tx db.Transaction, agentId string, facts []*models.AgentFa
 				cited.recordingDocumentIds[document.ID] = true
 			case sourceKindOf[document.SourceID] == models.SourceLocation:
 				cited.locationDocumentIds[document.ID] = true
+			case sourceKindOf[document.SourceID] == models.SourcePhoto:
+				cited.photoDocumentIds[document.ID] = true
 			}
 		}
 		for _, documentId := range documentIds {
@@ -581,7 +584,7 @@ func (self *sharedEvidence) isOthersWords(evidence models.Evidence) bool {
 
 // isWithheldKind says the evidence is of a kind that has a sharing of its
 // own, with levels, so that a page share must not go around it: a finance
-// transaction or receipt, a recording, the location journal, and a calendar
+// transaction or receipt, a recording, the location journal, a photo kept as a document, and a calendar
 // event marked private. A document or an event that cannot be found is taken
 // for one of these.
 func (self *sharedEvidence) isWithheldKind(evidence models.Evidence) bool {
@@ -591,7 +594,7 @@ func (self *sharedEvidence) isWithheldKind(evidence models.Evidence) bool {
 	case models.EvidenceCalendarEvent:
 		return self.privateCalendarEventIds[evidence.ID] || self.unresolvedCalendarEventIds[evidence.ID]
 	case models.EvidenceDocument:
-		return self.recordingDocumentIds[evidence.ID] || self.locationDocumentIds[evidence.ID] || self.unresolvedDocumentIds[evidence.ID]
+		return self.recordingDocumentIds[evidence.ID] || self.locationDocumentIds[evidence.ID] || self.photoDocumentIds[evidence.ID] || self.unresolvedDocumentIds[evidence.ID]
 	}
 	return self.isRecording(evidence)
 }

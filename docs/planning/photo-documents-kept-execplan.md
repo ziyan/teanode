@@ -32,12 +32,12 @@ asking the assistant for it by what it is finds it.
 ## Progress
 
 - [x] (2026-12-02) Plan written; the person's decisions recorded below.
-- [ ] Migration 0291, models, db.
-- [ ] Description: the new kinds in the prompt; payment card masking.
-- [ ] Transcription job, the photo knowledge source, the feed card.
-- [ ] One-time pass over the library.
-- [ ] Trash, restore, place change, sharing without place.
-- [ ] GraphQL, command line, the photo tool.
+- [x] (2026-12-02) Migration 0291, models, db.
+- [x] (2026-12-02) Description: the new kinds in the prompt; payment card masking.
+- [x] (2026-12-02) Transcription job, the photo knowledge source, the feed card.
+- [x] (2026-12-02) One-time pass over the library.
+- [x] (2026-12-02) Trash, restore, place change, sharing without place.
+- [x] (2026-12-02) GraphQL, command line, the photo tool (server docs too).
 - [ ] Dashboard: Documents view, details.
 - [ ] iPhone: Documents section, details.
 - [ ] Android: Documents section, details.
@@ -45,7 +45,25 @@ asking the assistant for it by what it is finds it.
 
 ## Surprises & Discoveries
 
-(none yet)
+- The job kind `transcribe_photo_document` is 25 characters and the columns
+  that hold a job's kind were `varchar(16)`: `agent_job.kind`,
+  `agent_usage.kind`, `agent_conversation.job_kind` and
+  `agent_conversation.surface` (a run's surface is its kind). Migration 0291
+  widens them to 40, and `TestEveryAgentJobKindFitsItsColumn` now allows 40.
+  The reverse narrows the job and the run columns again (deleting waiting
+  transcription jobs) and leaves `agent_usage.kind` wide, since narrowing it
+  would have to drop or merge hourly counter rows.
+- A restored photo is filed at its own date, not the date the transcription
+  named, because the document's date is not kept on the photo (the contract has
+  no column for it).
+- The one-time pass keeps where it has got to in memory only; the claim column
+  is the pass's start time, and only photos described before it are candidates,
+  so a restart picks up what is left and never reads a photo twice.
+- The transcription job is queued in the same transaction that stores the
+  description, so a photo described as a document is never left without its
+  job; the job reads the photo again and does nothing if it was described as
+  something else meanwhile.
+- The shared-without-place blanking also clears `documentKeptAt`.
 
 ## Decision Log
 

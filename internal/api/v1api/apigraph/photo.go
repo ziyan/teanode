@@ -118,6 +118,10 @@ type ListPhotosArguments struct {
 
 	PhotoKind *models.PhotoKind `json:"photoKind"`
 
+	// IsDocument true keeps the photos kept as documents: a whiteboard, notes
+	// or a paper document that was transcribed. False keeps the rest.
+	IsDocument *bool `json:"isDocument"`
+
 	// TakenAfter and TakenBefore bound the date a photo is placed at.
 	TakenAfter  *time.Time `json:"takenAfter"`
 	TakenBefore *time.Time `json:"takenBefore"`
@@ -373,6 +377,7 @@ func (self *graph) withFilesAndPreviews(ctx context.Context, callerUserId string
 				found.OriginalFilename = ""
 				found.TakenAtOffsetMinutes = nil
 				found.PhotoDescription, found.DescriptionVisibleText, found.DescribedAt, found.IsDescriptionRequested = "", "", nil, false
+				found.DocumentTitle, found.DocumentText, found.DocumentKeptAt = "", "", nil
 				found.PhotoFileRoles = nil
 				hasPreview := func(photoPreviewSize models.PhotoPreviewSize) bool { return madeSizes[found.ID][photoPreviewSize] }
 				if _, isAvailable := photo.SharedCopyPreviewSize(found.PhotoKind, hasPreview); isAvailable {
@@ -402,7 +407,7 @@ func photoPreviewAddress(found *models.Photo, photoPreviewSize models.PhotoPrevi
 // counting alike.
 func photoFilter(arguments ListPhotosArguments) *db.PhotoFilter {
 	filter := &db.PhotoFilter{
-		BeforePhotoID: arguments.BeforePhotoID, Offset: arguments.Offset, PageSize: arguments.PageSize, IsFavorite: arguments.IsFavorite, IsTrashed: arguments.IsTrashed != nil && *arguments.IsTrashed,
+		BeforePhotoID: arguments.BeforePhotoID, Offset: arguments.Offset, PageSize: arguments.PageSize, IsFavorite: arguments.IsFavorite, IsDocument: arguments.IsDocument, IsTrashed: arguments.IsTrashed != nil && *arguments.IsTrashed,
 		TakenAfter: arguments.TakenAfter, TakenBefore: arguments.TakenBefore, SearchText: arguments.SearchText,
 		NearLatitude: arguments.NearLatitude, NearLongitude: arguments.NearLongitude, NearDistanceKilometers: arguments.NearDistanceKilometers,
 		AlbumID: arguments.AlbumID, FaceGroupID: arguments.FaceGroupID, ContactID: arguments.ContactID,

@@ -155,3 +155,37 @@ func TestDescribingAPhotoQueuesOneJobAndSearchFindsItByItsDescription(test *test
 		}
 	})
 }
+
+// The Documents view lists the photos kept as documents only, and counts
+// them; the title and text come with the photo.
+func TestListingPhotosAsDocumentsKeepsOnlyThoseKept(test *testing.T) {
+	world := newPhotoWorld(test)
+	allowed := []models.Permission{models.PermissionPhotosUse}
+	ownerId := world.person("documents-owner", allowed...)
+	board := world.storePhoto(ownerId, "board", "IMG_1.jpg", []byte("one"), nil)
+	world.storePhoto(ownerId, "plain", "IMG_2.jpg", []byte("two"), nil)
+	described := world.storePhoto(ownerId, "described", "IMG_3.jpg", []byte("three"), nil)
+	dbtest.RunTransactionOn(test, world.database, func(transaction db.Transaction) {
+		for photoId, documentKind := range map[string]models.PhotoDocumentKind{board.ID: models.PhotoDocumentWhiteboard, described.ID: models.PhotoDocumentNotes} {
+			if err := transaction.SetPhotoDescription(ownerId, photoId, &db.PhotoDescription{PhotoDescription: "A page of writing.", ModelName: "p:thinker", PhotoDocumentKind: documentKind}); err != nil {
+				test.Fatal(err)
+			}
+		}
+		// The second is described as notes but not transcribed yet.
+		if err := transaction.SetPhotoDocument(ownerId, board.ID, &db.PhotoDocument{Title: "Plan", Text: "Order paddles."}); err != nil {
+			test.Fatal(err)
+		}
+	})
+	world.ask(ownerId, allowed, func(ctx context.Context) {
+		listed, err := world.graph.ListPhotos(ctx, ListPhotosArguments{IsDocument: new(true)})
+		if err != nil || len(listed) != 1 || listed[0].ID != board.ID || listed[0].DocumentTitle != "Plan" || listed[0].DocumentText != "Order paddles." || listed[0].DocumentKeptAt == nil {
+			test.Fatalf("only the kept photo is a document: %+v %v", listed, err)
+		}
+		if count, err := world.graph.CountPhotos(ctx, ListPhotosArguments{IsDocument: new(true)}); err != nil || count != 1 {
+			test.Fatalf("counted %d: %v", count, err)
+		}
+		if count, err := world.graph.CountPhotos(ctx, ListPhotosArguments{IsDocument: new(false)}); err != nil || count != 2 {
+			test.Fatalf("the rest are %d: %v", count, err)
+		}
+	})
+}

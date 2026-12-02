@@ -304,6 +304,10 @@ type PhotoFilter struct {
 
 	PhotoKind models.PhotoKind
 
+	// IsDocument keeps the photos kept as documents (a whiteboard, notes or
+	// a paper document, transcribed) when true and the rest when false.
+	IsDocument *bool
+
 	// TakenAfter and TakenBefore bound the date a photo is placed at: when it
 	// was taken, or when it arrived if nothing says when it was taken.
 	TakenAfter  *time.Time
@@ -536,6 +540,10 @@ var photoMarkedForDeletion = time.Unix(0, 0).UTC()
 // not those on their way to deletion.
 const photoIsReadable = "(photo.trashed_at IS NULL OR photo.trashed_at > ?)"
 
+// photoKeptDocumentKinds are the kinds of photo that are transcribed and kept
+// as documents.
+var photoKeptDocumentKinds = []models.PhotoDocumentKind{models.PhotoDocumentWhiteboard, models.PhotoDocumentNotes, models.PhotoDocumentDocument}
+
 // photoTimelineExpression is the date a photo sits at in the timeline.
 const photoTimelineExpression = "COALESCE(photo.taken_at, photo.created_at)"
 
@@ -561,6 +569,7 @@ func (self *transaction) CreatePhoto(photo *models.Photo) (*models.Photo, bool, 
 	row.TrashedAt = nil
 	row.PhotoDescription, row.DescriptionVisibleText, row.DescriptionModel = "", "", ""
 	row.DescribedAt, row.DescriptionRequestedAt = nil, nil
+	row.DocumentTitle, row.DocumentText, row.DocumentKeptAt = "", "", nil
 	// Two requests with the same uploader name race to this insert; the
 	// unique key decides, and the loser reads the winner's row.
 	inserted := self.tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "user_id"}, {Name: "client_photo_id"}}, DoNothing: true}).Create(&row)
@@ -746,6 +755,13 @@ func (self *transaction) photosMatchingInScope(userId string, filter *PhotoFilte
 			return nil, scope, ErrInvalidArguments
 		}
 		query = query.Where("photo.photo_kind = ?", filter.PhotoKind)
+	}
+	if filter.IsDocument != nil {
+		if *filter.IsDocument {
+			query = query.Where("photo.document_kept_at IS NOT NULL AND photo.photo_document_kind IN ?", photoKeptDocumentKinds)
+		} else {
+			query = query.Where("(photo.document_kept_at IS NULL OR photo.photo_document_kind NOT IN ?)", photoKeptDocumentKinds)
+		}
 	}
 	if filter.TakenAfter != nil {
 		query = query.Where(photoTimelineExpression+" >= ?", *filter.TakenAfter)
@@ -1113,7 +1129,11 @@ func (self *transaction) SetPhotoLocation(userId string, photoIds []string, loca
 	if len(change.DescribedPhotoIDs) > 0 {
 		if err := self.tx.Model(&photoModel{}).Where("id IN ?", change.DescribedPhotoIDs).Updates(map[string]any{
 			"photo_description": "", "description_visible_text": "", "description_model": "", "described_at": nil,
+			"photo_document_kind": "", "document_title": "", "document_text": "", "document_kept_at": nil,
 		}).Error; err != nil {
+			return nil, err
+		}
+		if err := self.deletePhotoKnowledgeDocuments(change.DescribedPhotoIDs); err != nil {
 			return nil, err
 		}
 		if err := self.tx.Exec(`DELETE FROM "photo_vector" WHERE "photo_id" IN ?`, change.DescribedPhotoIDs).Error; err != nil {
@@ -1124,11 +1144,24 @@ func (self *transaction) SetPhotoLocation(userId string, photoIds []string, loca
 }
 
 func (self *transaction) TrashPhotos(userId string, photoIds []string) (int, error) {
-	return self.changePhotoTrash(userId, photoIds, "trashed_at IS NULL", nil, map[string]any{"trashed_at": photoNow(), "updated_at": photoNow()})
+	trashedCount, err := self.changePhotoTrash(userId, photoIds, "trashed_at IS NULL", nil, map[string]any{"trashed_at": photoNow(), "updated_at": photoNow()})
+	if err != nil || trashedCount == 0 {
+		return trashedCount, err
+	}
+	// A photo in the trash is not a document of the person's knowledge.
+	var keptPhotoIds []string
+	if err := self.tx.Model(&photoModel{}).Where("user_id = ? AND id IN ? AND trashed_at > ? AND document_kept_at IS NOT NULL", userId, photoIds, photoMarkedForDeletion).Pluck("id", &keptPhotoIds).Error; err != nil {
+		return 0, err
+	}
+	return trashedCount, self.deletePhotoKnowledgeDocuments(keptPhotoIds)
 }
 
 func (self *transaction) RestorePhotos(userId string, photoIds []string) (int, error) {
-	return self.changePhotoTrash(userId, photoIds, "trashed_at > ?", []any{photoMarkedForDeletion}, map[string]any{"trashed_at": nil, "updated_at": photoNow()})
+	restoredCount, err := self.changePhotoTrash(userId, photoIds, "trashed_at > ?", []any{photoMarkedForDeletion}, map[string]any{"trashed_at": nil, "updated_at": photoNow()})
+	if err != nil || restoredCount == 0 {
+		return restoredCount, err
+	}
+	return restoredCount, self.restorePhotoKnowledgeDocuments(userId, photoIds)
 }
 
 func (self *transaction) changePhotoTrash(userId string, photoIds []string, condition string, conditionArguments []any, changes map[string]any) (int, error) {
@@ -1203,6 +1236,15 @@ func (self *transaction) DeleteMarkedPhotos(photoIds []string) (int, error) {
 	}
 	if len(photoIds) == 0 {
 		return 0, nil
+	}
+	// A photo reaches here from the trash, where its document was taken out
+	// already; this is for one that was not.
+	var keptPhotoIds []string
+	if err := self.tx.Model(&photoModel{}).Where("id IN ? AND trashed_at = ? AND document_kept_at IS NOT NULL", photoIds, photoMarkedForDeletion).Pluck("id", &keptPhotoIds).Error; err != nil {
+		return 0, err
+	}
+	if err := self.deletePhotoKnowledgeDocuments(keptPhotoIds); err != nil {
+		return 0, err
 	}
 	// The groups these photos' faces are in, found before the faces go with
 	// their photos.

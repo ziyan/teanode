@@ -120,6 +120,10 @@ type PhotoFilter struct {
 	// IsTrashed lists the trash instead of the library.
 	IsTrashed bool
 
+	// IsDocument keeps the photos kept as documents (a whiteboard, notes or a
+	// paper document, transcribed) when true and the rest when false.
+	IsDocument *bool
+
 	PhotoKind models.PhotoKind
 
 	// TakenAfter and TakenBefore bound the date a photo is placed at.
@@ -168,6 +172,9 @@ func (self *PhotoFilter) variables() map[string]any {
 	if self.IsTrashed {
 		variables["isTrashed"] = true
 	}
+	if self.IsDocument != nil {
+		variables["isDocument"] = *self.IsDocument
+	}
 	if self.PhotoKind != "" {
 		variables["photoKind"] = string(self.PhotoKind)
 	}
@@ -205,10 +212,10 @@ func (self *PhotoFilter) variables() map[string]any {
 }
 
 const (
-	photoSelection = `{ id userId isOwnedByCaller ownerName createdAt updatedAt clientPhotoId photoKind photoSource takenAt takenAtOffsetMinutes widthPixels heightPixels durationMS latitude longitude placeName cameraMake cameraModel originalFilename isFavorite isScreenshot photoProcessingState processingAttemptCount processingErrorMessage trashedAt photoDescription descriptionVisibleText describedAt isDescriptionRequested photoDocumentKind smallPreviewUrl largePreviewUrl videoPreviewUrl photoFileRoles }`
+	photoSelection = `{ id userId isOwnedByCaller ownerName createdAt updatedAt clientPhotoId photoKind photoSource takenAt takenAtOffsetMinutes widthPixels heightPixels durationMS latitude longitude placeName cameraMake cameraModel originalFilename isFavorite isScreenshot photoProcessingState processingAttemptCount processingErrorMessage trashedAt photoDescription descriptionVisibleText describedAt isDescriptionRequested photoDocumentKind documentTitle documentText documentKeptAt smallPreviewUrl largePreviewUrl videoPreviewUrl photoFileRoles }`
 
-	photoFilterDeclarations = `$beforePhotoId: String, $offset: Int, $pageSize: Int, $isFavorite: Boolean, $isTrashed: Boolean, $photoKind: String, $takenAfter: DateTime, $takenBefore: DateTime, $searchText: String, $nearLatitude: Float, $nearLongitude: Float, $nearDistanceKilometers: Float, $albumId: String, $faceGroupId: String, $contactId: String, $accountUserId: String`
-	photoFilterArguments    = `beforePhotoId: $beforePhotoId, offset: $offset, pageSize: $pageSize, isFavorite: $isFavorite, isTrashed: $isTrashed, photoKind: $photoKind, takenAfter: $takenAfter, takenBefore: $takenBefore, searchText: $searchText, nearLatitude: $nearLatitude, nearLongitude: $nearLongitude, nearDistanceKilometers: $nearDistanceKilometers, albumId: $albumId, faceGroupId: $faceGroupId, contactId: $contactId, accountUserId: $accountUserId`
+	photoFilterDeclarations = `$beforePhotoId: String, $offset: Int, $pageSize: Int, $isFavorite: Boolean, $isTrashed: Boolean, $isDocument: Boolean, $photoKind: String, $takenAfter: DateTime, $takenBefore: DateTime, $searchText: String, $nearLatitude: Float, $nearLongitude: Float, $nearDistanceKilometers: Float, $albumId: String, $faceGroupId: String, $contactId: String, $accountUserId: String`
+	photoFilterArguments    = `beforePhotoId: $beforePhotoId, offset: $offset, pageSize: $pageSize, isFavorite: $isFavorite, isTrashed: $isTrashed, isDocument: $isDocument, photoKind: $photoKind, takenAfter: $takenAfter, takenBefore: $takenBefore, searchText: $searchText, nearLatitude: $nearLatitude, nearLongitude: $nearLongitude, nearDistanceKilometers: $nearDistanceKilometers, albumId: $albumId, faceGroupId: $faceGroupId, contactId: $contactId, accountUserId: $accountUserId`
 )
 
 const (

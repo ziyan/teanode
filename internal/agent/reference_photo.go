@@ -50,6 +50,7 @@ func resolvePhotoReference(tx db.Transaction, agentId, userId string, reference 
 		photo.OriginalFilename = ""
 		photo.TakenAtOffsetMinutes = nil
 		photo.PhotoDescription, photo.DescriptionVisibleText, photo.DescribedAt = "", "", nil
+		photo.DocumentTitle, photo.DocumentText, photo.DocumentKeptAt = "", "", nil
 	}
 	reference.PhotoTitle = photoReferenceTitle(photo)
 	reference.PhotoContext = photoContext(photo)

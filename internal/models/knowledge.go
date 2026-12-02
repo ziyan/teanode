@@ -60,17 +60,24 @@ const (
 	// once for each agent by EnsureLocationSource and is never read from
 	// anywhere, so it has no schedule and no specification.
 	SourceLocation AgentKnowledgeKind = "location"
+
+	// SourcePhoto is the photos kept as documents (a whiteboard, notes, a
+	// paper document), one document for each photo, written by the server
+	// from the photo's transcription. It is made once for each agent by
+	// EnsurePhotoSource and is never read from anywhere, so it has no
+	// schedule and no specification.
+	SourcePhoto AgentKnowledgeKind = "photo"
 )
 
 // AgentKnowledgeKinds is every kind.
-var AgentKnowledgeKinds = []AgentKnowledgeKind{SourceComputer, SourceArchive, SourceSkill, SourceWeb, SourceSent, SourceFinance, SourceRecording, SourceChat, SourceLocation}
+var AgentKnowledgeKinds = []AgentKnowledgeKind{SourceComputer, SourceArchive, SourceSkill, SourceWeb, SourceSent, SourceFinance, SourceRecording, SourceChat, SourceLocation, SourcePhoto}
 
 // IsMadeByLinking says a source of this kind is made only by the
 // operations that link it, never by the generic source creation: a finance
 // source needs a credential the provider hands over at the end of a link,
 // and a row without one would be a source that can never sync.
 func (self AgentKnowledgeKind) IsMadeByLinking() bool {
-	return self == SourceFinance || self == SourceRecording || self == SourceChat || self == SourceLocation
+	return self == SourceFinance || self == SourceRecording || self == SourceChat || self == SourceLocation || self == SourcePhoto
 }
 
 // IsDocumentKind says a source of this kind files documents into the
@@ -364,6 +371,8 @@ func (self *AgentKnowledgeSource) Describe() string {
 		return "a chat with other people, from when it was switched on"
 	case SourceLocation:
 		return "where they went, one day at a time"
+	case SourcePhoto:
+		return "photos of whiteboards, notes and documents, one document for each photo"
 	case SourceFinance:
 		settings, _ := self.FinanceSourceSettings()
 		if settings.InstitutionName != "" {
