@@ -114,7 +114,7 @@ fun AIConsentSheetContent(consent: AIConsent?, isSaving: Boolean, onContinue: ()
 /** The screen's title in two lines, the first in the app's color. */
 @Composable
 private fun AIConsentTitle(isAskedAgain: Boolean) {
-    val style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold)
+    val style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
     Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
         Text(stringResource(if (isAskedAgain) R.string.consent_title_again_lead else R.string.consent_title_lead), style = style, color = MaterialTheme.colorScheme.primary)
         Text(stringResource(if (isAskedAgain) R.string.consent_title_again_rest else R.string.consent_title_rest), style = style)

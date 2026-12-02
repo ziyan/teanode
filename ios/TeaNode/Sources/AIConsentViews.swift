@@ -140,14 +140,14 @@ struct AIConsentTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if isAskedAgain {
-                Text("Your assistant now works with").foregroundStyle(.tint)
+                Text("Your assistant now uses").foregroundStyle(.tint)
                 Text("a new AI service")
             } else {
-                Text("Your assistant works with").foregroundStyle(.tint)
+                Text("Your assistant uses").foregroundStyle(.tint)
                 Text("AI services")
             }
         }
-        .font(.largeTitle.bold())
+        .font(.title.bold())
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)

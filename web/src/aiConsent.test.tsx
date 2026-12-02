@@ -85,7 +85,7 @@ it('asks as soon as the dashboard opens, naming the services and what is sent, w
   renderIn(<AIConsentGate />)
   await settled()
 
-  const dialog = await screen.findByRole('dialog', { name: 'Your assistant works with AI services' })
+  const dialog = await screen.findByRole('dialog', { name: 'Your assistant uses AI services' })
   expect(dialog.textContent).toContain('OpenAI')
   expect(dialog.textContent).toContain('conversations, background work')
   expect(dialog.textContent).toContain("a model run by this server's operator")
@@ -151,7 +151,7 @@ it('asks again, naming the new service, when the server uses one the person has 
   )
   renderIn(<AIConsentGate />)
   await settled()
-  const dialog = await screen.findByRole('dialog', { name: 'Your assistant now works with a new AI service' })
+  const dialog = await screen.findByRole('dialog', { name: 'Your assistant now uses a new AI service' })
   expect(dialog.textContent).toContain('OpenAI (new)')
 })
 

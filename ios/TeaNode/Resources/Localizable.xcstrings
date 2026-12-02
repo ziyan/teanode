@@ -100347,22 +100347,6 @@
         }
       }
     },
-    "Your assistant works with": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "あなたのアシスタントが使う"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的助理使用"
-          }
-        }
-      }
-    },
     "AI services": {
       "localizations": {
         "ja": {
@@ -100375,22 +100359,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "AI 服务"
-          }
-        }
-      }
-    },
-    "Your assistant now works with": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "あなたのアシスタントが新しく使う"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的助理现在还使用"
           }
         }
       }
@@ -100423,6 +100391,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "不会为广告发送任何内容。你可以随时在设置中撤回同意，撤回后助理也会关闭。点按“继续”即表示允许你的助理将这些内容发送给上述服务。"
+          }
+        }
+      }
+    },
+    "Your assistant uses": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたのアシスタントが使う"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的助理使用"
+          }
+        }
+      }
+    },
+    "Your assistant now uses": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたのアシスタントが新しく使う"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的助理现在还使用"
           }
         }
       }

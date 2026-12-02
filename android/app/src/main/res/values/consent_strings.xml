@@ -26,8 +26,8 @@
     <string name="consent_ask_again">Asked again: this server now uses a service you have not agreed to. Nothing is sent to %1$s until you allow it.</string>
     <string name="consent_continue">Continue</string>
     <string name="consent_continue_allows">Continue allows your assistant to send this to the services above.</string>
-    <string name="consent_title_lead">Your assistant works with</string>
+    <string name="consent_title_lead">Your assistant uses</string>
     <string name="consent_title_rest">AI services</string>
-    <string name="consent_title_again_lead">Your assistant now works with</string>
+    <string name="consent_title_again_lead">Your assistant now uses</string>
     <string name="consent_title_again_rest">a new AI service</string>
 </resources>
