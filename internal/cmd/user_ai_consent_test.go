@@ -17,8 +17,6 @@ import (
 // the three operations the dashboard and the apps call, and says where the
 // data goes and that a self-hosted model is one.
 func TestUserAIConsentShowsAllowsAndWithdraws(test *testing.T) {
-	test.Parallel()
-
 	answers := map[string]string{
 		"ReadAIConsent":     `{"data":{"ReadAIConsent":{"isConsentGiven":false,"isConsentNeeded":true,"consentedAt":null,"providers":[{"providerName":"OpenAI","isSelfHosted":false,"usedFor":["conversation","background"],"privacyUrl":"https://openai.com/policies/privacy-policy"},{"providerName":"OpenAI","isSelfHosted":true,"usedFor":["embeddings"]}]}}}`,
 		"GiveAIConsent":     `{"data":{"GiveAIConsent":{"isConsentGiven":true,"isConsentNeeded":false,"consentedAt":"2026-01-02T03:04:05Z","providers":[{"providerName":"Anthropic","isSelfHosted":false,"usedFor":["conversation"]}]}}}`,
