@@ -172,8 +172,13 @@ struct AIConsentWords: View {
                 // scrolls once they do not.
                 ViewThatFits(in: .vertical) {
                     providerList
+                    // The bar flashes as the sheet opens, so that the
+                    // services past the bottom of the box are seen to be
+                    // there.
                     ScrollView { providerList }
                         .scrollBounceBehavior(.basedOnSize)
+                        .scrollIndicators(.visible)
+                        .scrollIndicatorsFlash(onAppear: true)
                 }
                 .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
             } else {
