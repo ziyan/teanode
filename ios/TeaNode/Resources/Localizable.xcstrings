@@ -14749,6 +14749,22 @@
         }
       }
     },
+    "Could not load": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込めませんでした"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载"
+          }
+        }
+      }
+    },
     "Could not reach the skill registry": {
       "localizations": {
         "ja": {
