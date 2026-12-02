@@ -410,6 +410,13 @@ private fun ProviderFormFields(
             SecretField(stringResource(R.string.manage_billing_key), draft.hasBillingApiKey, draft.billingApiKey, { typed -> onChange(draft.copy(billingApiKey = typed)) }, hint = stringResource(R.string.manage_billing_key_hint))
         }
     }
+    // A server older than the field says nothing of it, and keeps what it has when nothing is sent.
+    draft.privacyUrl?.let { privacyUrl ->
+        FormField(
+            privacyUrl, { typed -> onChange(draft.copy(privacyUrl = typed)) }, stringResource(R.string.manage_privacy_url),
+            placeholder = "https://", keyboardType = KeyboardType.Uri, supporting = stringResource(R.string.manage_privacy_url_hint),
+        )
+    }
     TeaNodeSectionHeader(stringResource(R.string.manage_price_per_million))
     FooterText(stringResource(R.string.manage_provider_prices_footer))
     PriceField(stringResource(R.string.manage_price_input), draft.pricingInputText) { typed -> onChange(draft.copy(pricingInputText = typed)) }

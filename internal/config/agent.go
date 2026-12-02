@@ -194,6 +194,11 @@ type AgentProvider struct {
 	// account, it does not open one.
 	Account string `yaml:"account,omitempty"`
 
+	// PrivacyURL is the service's privacy policy, which the screen that asks
+	// a person to agree to sending their data links to. Optional: nothing is
+	// linked without it.
+	PrivacyURL string `yaml:"privacyUrl,omitempty"`
+
 	// Enabled keeps the key while switching the provider off. Unset means
 	// on.
 	Enabled *bool `yaml:"enabled,omitempty"`
@@ -1295,6 +1300,13 @@ func (self *Configuration) validateAgent(validator *validator) {
 			// another kind would be quietly ignored, which is worse than
 			// being told.
 			validator.add(prefix+".billingApiKey", "only a provider of kind \"openai\" takes a billing key")
+		}
+		// A person follows the link from the screen that asks them to agree,
+		// so it is a web page, nothing else.
+		if address := strings.TrimSpace(provider.PrivacyURL); address != "" {
+			if parsed, err := url.Parse(address); err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
+				validator.add(prefix+".privacyUrl", "must be the address of a web page, https://...")
+			}
 		}
 		if provider.Kind == AgentProviderKindTypeSafe {
 			deciders[provider.Name] = true

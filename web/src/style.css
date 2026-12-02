@@ -1018,6 +1018,23 @@ button.conversation-tile:focus-visible {
   margin-top: 0;
 }
 
+/* The AI services the consent dialog lists scroll in a box of their own, so
+   the words around them and the two answers stay in view however many
+   services a server uses. */
+.ai-consent-providers {
+  max-height: 40vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-1);
+}
+
+.ai-consent-providers li + li {
+  margin-top: var(--space-2);
+}
+
 .dialog label {
   display: block;
   margin-bottom: var(--space-3);

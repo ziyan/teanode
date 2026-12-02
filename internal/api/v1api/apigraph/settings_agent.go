@@ -104,7 +104,10 @@ type AgentProviderSettings struct {
 	// keyed has been, and Account is the account it bills to.
 	HasRefreshToken bool   `json:"hasRefreshToken"`
 	Account         string `json:"account"`
-	Enabled         bool   `json:"enabled"`
+	// PrivacyURL is the service's privacy policy, linked from the screen
+	// that asks a person to agree; empty for none.
+	PrivacyURL string `json:"privacyUrl"`
+	Enabled    bool   `json:"enabled"`
 	// Allow and Deny are deprecated and answer empty: a provider offers
 	// the models in Models, and no pattern says which.
 	Allow             []string `json:"allow"`
@@ -570,6 +573,7 @@ func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
 			HasBillingAPIKey:  provider.BillingAPIKey != "",
 			HasRefreshToken:   provider.RefreshToken != "",
 			Account:           provider.Account,
+			PrivacyURL:        provider.PrivacyURL,
 			Enabled:           provider.IsEnabled(),
 			Allow:             []string{},
 			Deny:              []string{},
@@ -676,6 +680,10 @@ type AgentProviderParameters struct {
 	// PreviousName is what the provider was called until this save, so a
 	// rename carries its stored key along.
 	PreviousName string `json:"previousName" graphapi:"nullable"`
+
+	// PrivacyURL is the service's privacy policy; empty clears it, and an
+	// app that does not send it keeps the one stored.
+	PrivacyURL *string `json:"privacyUrl" graphapi:"nullable"`
 
 	Enabled bool `json:"enabled"`
 
@@ -944,6 +952,7 @@ func applyAgentSettings(configuration *config.Configuration, parameters *AgentPa
 				BillingAPIKey: kept.BillingAPIKey,
 				RefreshToken:  kept.RefreshToken,
 				Account:       kept.Account,
+				PrivacyURL:    kept.PrivacyURL,
 				Enabled:       &enabled,
 				ModelEntries:  kept.ModelEntries,
 				Pricing:       config.AgentPricing{Input: given.PricingInput, Output: given.PricingOutput, CacheRead: given.PricingCacheRead, CacheWrite: given.PricingCacheWrite, AudioInput: given.PricingAudioInput},
@@ -955,6 +964,9 @@ func applyAgentSettings(configuration *config.Configuration, parameters *AgentPa
 						provider.ModelEntries = append(provider.ModelEntries, entry.configEntry())
 					}
 				}
+			}
+			if given.PrivacyURL != nil {
+				provider.PrivacyURL = strings.TrimSpace(*given.PrivacyURL)
 			}
 			if key := strings.TrimSpace(given.APIKey); key != "" && key != config.Redacted {
 				provider.APIKey = key

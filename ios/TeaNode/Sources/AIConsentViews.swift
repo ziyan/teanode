@@ -80,29 +80,22 @@ extension AIConsent {
 struct AIConsentSheet: View {
     let connection: Connection
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Why Allow did not go, for the toast.
     @State private var problemText: String?
 
     var body: some View {
         let model = app.aiConsent
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Image(systemName: "sparkles")
-                        .font(.largeTitle)
-                        .foregroundStyle(.tint)
-                        .accessibilityHidden(true)
-                    Text("Allow your assistant to use an AI service?")
-                        .font(.title2.bold())
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let consent = model.consent {
-                        AIConsentWords(consent: consent)
-                    } else {
-                        ProgressView()
-                    }
+            Group {
+                // At the largest text sizes the words alone are taller than
+                // the screen, so the whole sheet scrolls; otherwise only the
+                // services do, and the words and answers stay in view.
+                if dynamicTypeSize.isAccessibilitySize {
+                    ScrollView { content(model: model, isProvidersScrolled: false) }
+                } else {
+                    content(model: model, isProvidersScrolled: true)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
             }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 10) {
@@ -135,29 +128,74 @@ struct AIConsentSheet: View {
         .task { if model.consent == nil { await model.refresh(connection: connection) } }
         .presentationDetents([.large])
     }
+
+    private func content(model: AIConsentModel, isProvidersScrolled: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Image(systemName: "sparkles")
+                .font(.largeTitle)
+                .foregroundStyle(.tint)
+                .accessibilityHidden(true)
+            Text("Allow your assistant to use an AI service?")
+                .font(.title2.bold())
+                .fixedSize(horizontal: false, vertical: true)
+            if let consent = model.consent {
+                AIConsentWords(consent: consent, isProvidersScrolled: isProvidersScrolled)
+            } else {
+                ProgressView()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: isProvidersScrolled ? .infinity : nil, alignment: .topLeading)
+        .padding()
+    }
 }
 
 /// AIConsentWords is what the person is asked to agree to, in plain words:
 /// which services and what each is used for, what is sent, and that none of
-/// it is for advertising.
+/// it is for advertising. With isProvidersScrolled the services are a box of
+/// their own that scrolls once they are more than the room left for them.
 struct AIConsentWords: View {
     let consent: AIConsent
+    var isProvidersScrolled = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if consent.isConsentGiven {
-                Text("This server now uses an AI service you have not agreed to. It uses these, and sends them your data for the purposes listed:")
-            } else {
-                Text("Your assistant works by sending data to AI services. This server uses these, and sends them your data for the purposes listed:")
+            Group {
+                if consent.isConsentGiven {
+                    Text("This server now uses an AI service you have not agreed to. It uses these, and sends them your data for the purposes listed:")
+                } else {
+                    Text("Your assistant works by sending data to AI services. This server uses these, and sends them your data for the purposes listed:")
+                }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            if isProvidersScrolled {
+                // As tall as the services while they fit, and a box that
+                // scrolls once they do not.
+                ViewThatFits(in: .vertical) {
+                    providerList
+                    ScrollView { providerList }
+                        .scrollBounceBehavior(.basedOnSize)
+                }
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+            } else {
+                providerList
+            }
+            Text("What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.")
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off.")
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.body)
+    }
+
+    private var providerList: some View {
+        VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(consent.providers.enumerated()), id: \.offset) { _, provider in
                 AIConsentProviderRow(provider: provider, isAgreedBefore: consent.isConsentGiven)
             }
-            Text("What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.")
-            Text("Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off.")
         }
-        .font(.body)
         .fixedSize(horizontal: false, vertical: true)
+        .padding(isProvidersScrolled ? 12 : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

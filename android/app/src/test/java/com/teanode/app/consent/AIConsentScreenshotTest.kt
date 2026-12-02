@@ -1,9 +1,13 @@
 package com.teanode.app.consent
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import com.teanode.app.demo.DemoHost
 import com.teanode.app.screenshots.Look
 import com.teanode.app.screenshots.PHONE_QUALIFIERS
@@ -36,6 +40,13 @@ class AIConsentScreenshotTest {
             AIConsentProvider("OpenAI", isSelfHosted = true, usedFor = listOf("embeddings"), isNew = true),
         ),
     )
+    /** A server that uses more services than the sheet has room for, so that only their box scrolls. Invented. */
+    private val many = AIConsent(
+        isConsentGiven = false,
+        providers = listOf("conversation", "background", "decisions", "embeddings", "transcription", "voice").mapIndexed { index, code ->
+            AIConsentProvider("Service ${index + 1}", usedFor = listOf(code), privacyUrl = "https://service${index + 1}.example.com/privacy", isNew = true)
+        },
+    )
     private val agreed = AIConsent(isConsentGiven = true, consentedAt = "2026-10-10T09:00:00Z", providers = listOf(AIConsentProvider("OpenAI", usedFor = listOf("conversation")), AIConsentProvider("Anthropic", usedFor = listOf("conversation"))))
 
     private fun photograph(name: String, look: Look, fontScale: Float = 1f, content: @androidx.compose.runtime.Composable () -> Unit) {
@@ -53,6 +64,11 @@ class AIConsentScreenshotTest {
     @Test fun `the sheet that asks dark`() = photograph("sheet-dark", Look.Dark) { AIConsentSheetContent(asked, isSaving = false, onAllow = {}, onNotNow = {}) }
 
     @Test fun `the sheet that asks at the largest text`() = photograph("sheet-largest-text", Look.Light, fontScale = 2f) { AIConsentSheetContent(asked, isSaving = false, onAllow = {}, onNotNow = {}) }
+
+    @Test fun `the sheet that asks about many services`() = photograph("sheet-many-light", Look.Light) {
+        // As tall as a phone, so the services' box has to scroll.
+        Box(Modifier.height(800.dp)) { AIConsentSheetContent(many, isSaving = false, onAllow = {}, onNotNow = {}) }
+    }
 
     @Test fun `the settings rows after agreeing`() = photograph("settings-allowed-light", Look.Light) {
         Column { AIConsentSettingsRows(agreed, isSaving = false, onAllow = {}, onWithdraw = {}) }

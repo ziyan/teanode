@@ -176,7 +176,7 @@ is assumed to have agreed, existing accounts included.
 The screen lists the services the operator configured (`ReadAIConsent`,
 `providers`: the enabled providers that a model role or voice names, the
 company's name once each, `isSelfHosted` for a model at the operator's own
-address, `usedFor` the roles it has here, and the company's `privacyUrl`),
+address, `usedFor` the roles it has here, and the `privacyUrl` the operator configured on the provider),
 says what is sent, says nothing is sent for ads, and offers Allow and Not now.
 What was agreed to is stored with the time (`user.ai_consent_providers`): a
 service the operator adds later is not among them, `isConsentNeeded` is true

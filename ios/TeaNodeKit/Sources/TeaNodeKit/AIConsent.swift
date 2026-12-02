@@ -12,7 +12,7 @@ public struct AIConsentProvider: Codable, Hashable, Sendable {
     /// What this server uses it for, as codes: conversation, background,
     /// decisions, embeddings, transcription, voice.
     public let usedFor: [String]
-    /// The company's privacy policy; empty for a model the operator hosts.
+    /// The privacy policy the operator configured on the service; empty for none.
     public let privacyUrl: String
     /// Whether the person has not agreed to it: it was added after they did, or
     /// they have not agreed at all.

@@ -843,7 +843,7 @@
             let name = operation.contains("WithdrawAIConsent") ? "WithdrawAIConsent" : operation.contains("GiveAIConsent") ? "GiveAIConsent" : "ReadAIConsent"
             let isConsentGiven = name == "GiveAIConsent" || isGiven
             let consentedAt = isConsentGiven ? #""2026-10-10T09:00:00Z""# : "null"
-            let providers = #"[{"providerName":"OpenAI","isSelfHosted":false,"usedFor":["conversation","background","embeddings"],"privacyUrl":"https://openai.com/policies/privacy-policy","isNew":\#(!isConsentGiven)},{"providerName":"Anthropic","isSelfHosted":false,"usedFor":["conversation"],"privacyUrl":"https://www.anthropic.com/legal/privacy","isNew":\#(!isConsentGiven)}]"#
+            let providers = #"[{"providerName":"OpenAI","isSelfHosted":false,"usedFor":["conversation","background","embeddings"],"privacyUrl":"https://openai.com/policies/privacy-policy","isNew":\#(!isConsentGiven)},{"providerName":"Anthropic","isSelfHosted":false,"usedFor":["conversation"],"privacyUrl":"https://www.anthropic.com/legal/privacy","isNew":\#(!isConsentGiven)},{"providerName":"local","isSelfHosted":true,"usedFor":["embeddings","transcription"],"privacyUrl":"","isNew":\#(!isConsentGiven)}]"#
             return #"{"data":{"\#(name)":{"isConsentGiven":\#(isConsentGiven),"isConsentNeeded":\#(!isConsentGiven),"consentedAt":\#(consentedAt),"providers":\#(providers)}}}"#
         }
 

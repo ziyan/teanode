@@ -38,6 +38,8 @@
     <string name="manage_base_url_prompt">公開サービスなら空欄</string>
     <string name="manage_billing_key">請求用キー</string>
     <string name="manage_billing_key_hint">OpenAI の管理者キーです。組織に請求された金額を読み取るためだけに使い、下の価格を請求額に合わせます。モデルの呼び出しには送信されません。</string>
+    <string name="manage_privacy_url">プライバシーポリシー</string>
+    <string name="manage_privacy_url_hint">このサービスのプライバシーポリシー。データの送信に同意するかを尋ねる画面からリンクされます。任意。</string>
     <string name="manage_browser">ブラウザ</string>
     <string name="manage_browser_footer">サーバーの横で運用者が動かすヘッドレス Chrome。DevTools プロトコルで接続します。実行はいつも新規の訪問者として始まります。</string>
     <string name="manage_cannot_be_read">読み取れません</string>

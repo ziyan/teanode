@@ -361,6 +361,7 @@ private fun aiConsentJson(isGiven: Boolean): String = TeaNodeJson.encodeToString
         providers = listOf(
             AIConsentProvider("OpenAI", usedFor = listOf("conversation", "background", "embeddings"), privacyUrl = "https://openai.com/policies/privacy-policy", isNew = !isGiven),
             AIConsentProvider("Anthropic", usedFor = listOf("conversation"), privacyUrl = "https://www.anthropic.com/legal/privacy", isNew = !isGiven),
+            AIConsentProvider("local", isSelfHosted = true, usedFor = listOf("embeddings", "transcription"), isNew = !isGiven),
         ),
     ),
 )

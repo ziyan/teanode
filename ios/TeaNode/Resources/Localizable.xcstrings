@@ -100330,6 +100330,22 @@
           }
         }
       }
+    },
+    "The service's privacy policy, linked when a person is asked whether their data may be sent to it. Optional.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサービスのプライバシーポリシー。データの送信に同意するかを尋ねる画面からリンクされます。任意。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该服务的隐私政策，在询问用户是否同意将其数据发送给该服务时提供链接。可选。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

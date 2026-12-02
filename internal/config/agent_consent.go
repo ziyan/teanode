@@ -42,8 +42,8 @@ type ConsentProvider struct {
 	// UsedFor says what this server uses it for, as ConsentUse codes.
 	UsedFor []string
 
-	// PrivacyURL is the company's privacy policy; empty for a self-hosted
-	// model and for a service with no public page to point to.
+	// PrivacyURL is the privacy policy the operator configured on the
+	// provider; empty when none was.
 	PrivacyURL string
 }
 
@@ -88,13 +88,17 @@ func (self *Agent) ConsentProviders() []ConsentProvider {
 		}
 		view := consentProviderOf(provider)
 		position := slices.IndexFunc(providers, func(known ConsentProvider) bool {
-			return known.Name == view.Name && known.IsSelfHosted == view.IsSelfHosted && known.PrivacyURL == view.PrivacyURL
+			return known.Name == view.Name && known.IsSelfHosted == view.IsSelfHosted
 		})
 		if position < 0 {
 			providers = append(providers, view)
 			position = len(providers) - 1
 		} else if !slices.Contains(providers[position].Keys, view.Keys[0]) {
 			providers[position].Keys = append(providers[position].Keys, view.Keys[0])
+		}
+		// One company's policy, configured on any of its entries.
+		if providers[position].PrivacyURL == "" {
+			providers[position].PrivacyURL = view.PrivacyURL
 		}
 		for code := range uses[provider.Name] {
 			if !slices.Contains(providers[position].UsedFor, code) {
@@ -119,24 +123,25 @@ func (self *Agent) ConsentProviderKeys() []string {
 
 // consentProviderOf names the service a provider entry reaches. The kinds of
 // API are the companies' (openai, anthropic, gemini), and a base address that
-// is not the company's own is a model somebody hosts.
+// is not the company's own is a model somebody hosts. The privacy policy is
+// the one the operator configured on the entry, if any.
 func consentProviderOf(provider *AgentProvider) ConsentProvider {
 	key := provider.Kind
 	if host := hostOf(provider.BaseURL); host != "" {
 		key += "@" + host
 	}
-	view := ConsentProvider{Name: provider.Name}
+	view := ConsentProvider{Name: provider.Name, PrivacyURL: strings.TrimSpace(provider.PrivacyURL)}
 	switch provider.Kind {
 	case AgentProviderKindOpenAI:
-		view.Name, view.PrivacyURL = "OpenAI", "https://openai.com/policies/privacy-policy"
+		view.Name = "OpenAI"
 		view.IsSelfHosted = isOtherThanCompanyHost(provider.BaseURL, "api.openai.com")
 	case AgentProviderKindCodex:
-		view.Name, view.PrivacyURL = "OpenAI", "https://openai.com/policies/privacy-policy"
+		view.Name = "OpenAI"
 	case AgentProviderKindAnthropic:
-		view.Name, view.PrivacyURL = "Anthropic", "https://www.anthropic.com/legal/privacy"
+		view.Name = "Anthropic"
 		view.IsSelfHosted = isOtherThanCompanyHost(provider.BaseURL, "api.anthropic.com")
 	case AgentProviderKindGemini:
-		view.Name, view.PrivacyURL = "Google", "https://policies.google.com/privacy"
+		view.Name = "Google"
 		view.IsSelfHosted = isOtherThanCompanyHost(provider.BaseURL, "generativelanguage.googleapis.com")
 	case AgentProviderKindTypeSafe:
 		view.Name = "TypeSafe"
@@ -146,7 +151,6 @@ func consentProviderOf(provider *AgentProvider) ConsentProvider {
 		// is the operator's model; anywhere else is another company's service
 		// that speaks the same API, named by its address so the person knows
 		// where their data goes.
-		view.PrivacyURL = ""
 		if host := hostOf(provider.BaseURL); host != "" && !isOwnNetworkHost(host) {
 			view.Name, view.IsSelfHosted = host, false
 		} else {

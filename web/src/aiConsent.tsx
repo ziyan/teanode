@@ -125,7 +125,7 @@ export function AIConsentProviders({ consent }: { consent: AIConsent }) {
   const { t } = useTranslation()
   const uses = useUseWords()
   return (
-    <ul>
+    <ul className="ai-consent-providers">
       {consent.providers.map((provider) => (
         <li key={`${provider.providerName}-${provider.isSelfHosted}`}>
           <strong>{provider.isSelfHosted ? t('aiConsent.selfHosted') : provider.providerName}</strong>

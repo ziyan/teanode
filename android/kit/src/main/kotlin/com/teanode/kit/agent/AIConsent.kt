@@ -15,7 +15,7 @@ data class AIConsentProvider(
     val isSelfHosted: Boolean = false,
     /** What this server uses it for, as codes: conversation, background, decisions, embeddings, transcription, voice. */
     val usedFor: List<String> = emptyList(),
-    /** The company's privacy policy; empty for a model the operator hosts. */
+    /** The privacy policy the operator configured on the service; empty for none. */
     val privacyUrl: String = "",
     /** Whether the person has not agreed to it: it was added after they did, or they have not agreed at all. */
     val isNew: Boolean = false,

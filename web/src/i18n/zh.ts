@@ -1728,6 +1728,8 @@ export const zh: Catalog = {
   'agentSettings.providerBaseUrlPlaceholder': '公共服务留空',
   'agentSettings.providerApiKey': 'API 密钥',
   'agentSettings.providerBillingApiKey': '账单密钥',
+  'agentSettings.providerPrivacyUrl': '隐私政策',
+  'agentSettings.providerPrivacyUrlHint': '该服务的隐私政策，在询问用户是否同意将其数据发送给该服务时提供链接。可选。',
   'agentSettings.providerBillingApiKeyHint':
     'OpenAI 管理员密钥，仅用于读取组织的账单金额，使下方的价格与账单保持一致。绝不会随模型调用发送。',
   'agentSettings.priceCheckLine': '已于{time}将价格与账单核对：更改了 {count} 项',

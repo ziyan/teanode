@@ -1789,6 +1789,9 @@ export const ja: Catalog = {
   'agentSettings.providerBaseUrlPlaceholder': '公開サービスなら空欄',
   'agentSettings.providerApiKey': 'API キー',
   'agentSettings.providerBillingApiKey': '請求用キー',
+  'agentSettings.providerPrivacyUrl': 'プライバシーポリシー',
+  'agentSettings.providerPrivacyUrlHint':
+    'このサービスのプライバシーポリシー。データの送信に同意するかを尋ねる画面からリンクされます。任意。',
   'agentSettings.providerBillingApiKeyHint':
     'OpenAI の管理者キーです。組織に請求された金額を読み取るためだけに使い、下の価格を請求額に合わせます。モデルの呼び出しには送信されません。',
   'agentSettings.priceCheckLine': '価格を請求額と照合しました({time}):{count} 件を変更',

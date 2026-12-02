@@ -104,19 +104,19 @@ func TestGivingTheAgreementKeepsTheFirstTimeAndWithdrawingTurnsTheAgentOff(t *te
 }
 
 // The screen names the services the server uses: each once, by the company's
-// name, with what this server uses it for and the company's privacy page, a
-// model on the operator's own network as self-hosted without one, another
+// name, with what this server uses it for and the privacy page configured on
+// it, a model on the operator's own network as self-hosted, another
 // company's service that speaks the same API by its address, and nothing
 // that is switched off or that no model uses.
 func TestTheAIProvidersAreNamedOnceEachWithTheirUsesAndPrivacyPages(t *testing.T) {
 	off := false
 	configuration := &config.Agent{
 		Providers: []config.AgentProvider{
-			{Name: "main", Kind: config.AgentProviderKindOpenAI},
+			{Name: "main", Kind: config.AgentProviderKindOpenAI, PrivacyURL: "https://openai.example.com/privacy"},
 			{Name: "second", Kind: config.AgentProviderKindOpenAI, BaseURL: "https://api.openai.com/v1"},
 			{Name: "local", Kind: config.AgentProviderKindOpenAI, BaseURL: "http://models.lan:8000/v1"},
 			{Name: "hosted", Kind: config.AgentProviderKindOpenAI, BaseURL: "https://api.example-models.test/v1"},
-			{Name: "claude", Kind: config.AgentProviderKindAnthropic},
+			{Name: "claude", Kind: config.AgentProviderKindAnthropic, PrivacyURL: "https://anthropic.example.com/privacy"},
 			{Name: "idle", Kind: config.AgentProviderKindGemini},
 			{Name: "stopped", Kind: config.AgentProviderKindGemini, Enabled: &off},
 		},
@@ -138,10 +138,10 @@ func TestTheAIProvidersAreNamedOnceEachWithTheirUsesAndPrivacyPages(t *testing.T
 		got = append(got, line+" "+strings.Join(provider.UsedFor, "+")+" "+provider.PrivacyURL)
 	}
 	want := []string{
-		"OpenAI conversation+background https://openai.com/policies/privacy-policy",
+		"OpenAI conversation+background https://openai.example.com/privacy",
 		"local (self-hosted) embeddings ",
 		"api.example-models.test decisions ",
-		"Anthropic conversation https://www.anthropic.com/legal/privacy",
+		"Anthropic conversation https://anthropic.example.com/privacy",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("named\n%s\nexpected\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

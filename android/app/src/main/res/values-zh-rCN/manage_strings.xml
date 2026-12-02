@@ -38,6 +38,8 @@
     <string name="manage_base_url_prompt">公共服务留空</string>
     <string name="manage_billing_key">账单密钥</string>
     <string name="manage_billing_key_hint">OpenAI 管理员密钥，仅用于读取组织的账单金额，使下方的价格与账单保持一致。绝不会随模型调用发送。</string>
+    <string name="manage_privacy_url">隐私政策</string>
+    <string name="manage_privacy_url_hint">该服务的隐私政策，在询问用户是否同意将其数据发送给该服务时提供链接。可选。</string>
     <string name="manage_browser">浏览器</string>
     <string name="manage_browser_footer">运维者在服务器旁运行的无头 Chrome，通过 DevTools 协议连接。每次运行都以全新访客身份开始。</string>
     <string name="manage_cannot_be_read">无法读取</string>

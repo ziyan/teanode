@@ -169,6 +169,8 @@ data class AgentProviderSettings(
     val hasBillingApiKey: Boolean? = null,
     val hasRefreshToken: Boolean = false,
     val account: String = "",
+    /** The service's privacy policy, linked from the screen that asks each person to agree; empty for none, absent from an older server. */
+    val privacyUrl: String? = null,
     @SerialName("enabled") val isEnabled: Boolean = true,
     /** What the provider offers: the models it has entries for. */
     val models: List<AgentModelEntry> = emptyList(),
@@ -187,11 +189,14 @@ data class AgentProviderSettings(
 
     /** As the API takes it back: the key blank, which keeps the stored one. */
     val storedParameters: JsonObject
-        get() = objectOf(
-            "name" to name, "kind" to providerKind, "baseUrl" to baseUrl, "apiKey" to "", "billingApiKey" to "", "enabled" to isEnabled,
-            "pricingInput" to SettingsList.numberValue(pricingInput), "pricingOutput" to SettingsList.numberValue(pricingOutput),
-            "pricingCacheRead" to SettingsList.numberValue(pricingCacheRead), "pricingCacheWrite" to SettingsList.numberValue(pricingCacheWrite),
-            "pricingAudioInput" to SettingsList.numberValue(pricingAudioInput),
+        get() = withPrivacyUrl(
+            objectOf(
+                "name" to name, "kind" to providerKind, "baseUrl" to baseUrl, "apiKey" to "", "billingApiKey" to "", "enabled" to isEnabled,
+                "pricingInput" to SettingsList.numberValue(pricingInput), "pricingOutput" to SettingsList.numberValue(pricingOutput),
+                "pricingCacheRead" to SettingsList.numberValue(pricingCacheRead), "pricingCacheWrite" to SettingsList.numberValue(pricingCacheWrite),
+                "pricingAudioInput" to SettingsList.numberValue(pricingAudioInput),
+            ),
+            privacyUrl,
         )
 
     companion object {
@@ -425,6 +430,8 @@ data class AgentGeneralDraft(val isEnabled: Boolean, val instructions: String, v
 data class AgentProviderDraft(
     val name: String = "", val providerKind: String = "openai", val baseUrl: String = "", val apiKey: String = "", val hasApiKey: Boolean = false,
     val billingApiKey: String = "", val hasBillingApiKey: Boolean = false, val hasRefreshToken: Boolean = false, val isEnabled: Boolean = true,
+    /** The service's privacy policy; null from a server older than it, which is then not sent, so the stored one is kept. */
+    val privacyUrl: String? = "",
     val pricingInputText: String = "", val pricingOutputText: String = "", val pricingCacheReadText: String = "", val pricingCacheWriteText: String = "",
     val pricingAudioInputText: String = "",
     /** The models the provider offers, as read. The settings save does not send them: the server keeps the entries, and they change only through their own calls. */
@@ -436,12 +443,15 @@ data class AgentProviderDraft(
     val canSave: Boolean get() = name.trim().isNotEmpty() && (!isSignedInKind || hasRefreshToken)
 
     val parameters: JsonObject
-        get() = objectOf(
-            "name" to name.trim(), "kind" to providerKind, "baseUrl" to baseUrl.trim(), "apiKey" to apiKey, "billingApiKey" to billingApiKey, "enabled" to isEnabled,
-            "pricingInput" to SettingsList.numberValue(SettingsList.number(pricingInputText)), "pricingOutput" to SettingsList.numberValue(SettingsList.number(pricingOutputText)),
-            "pricingCacheRead" to SettingsList.numberValue(SettingsList.number(pricingCacheReadText)),
-            "pricingCacheWrite" to SettingsList.numberValue(SettingsList.number(pricingCacheWriteText)),
-            "pricingAudioInput" to SettingsList.numberValue(SettingsList.number(pricingAudioInputText)),
+        get() = withPrivacyUrl(
+            objectOf(
+                "name" to name.trim(), "kind" to providerKind, "baseUrl" to baseUrl.trim(), "apiKey" to apiKey, "billingApiKey" to billingApiKey, "enabled" to isEnabled,
+                "pricingInput" to SettingsList.numberValue(SettingsList.number(pricingInputText)), "pricingOutput" to SettingsList.numberValue(SettingsList.number(pricingOutputText)),
+                "pricingCacheRead" to SettingsList.numberValue(SettingsList.number(pricingCacheReadText)),
+                "pricingCacheWrite" to SettingsList.numberValue(SettingsList.number(pricingCacheWriteText)),
+                "pricingAudioInput" to SettingsList.numberValue(SettingsList.number(pricingAudioInputText)),
+            ),
+            privacyUrl?.trim(),
         )
 
     /**
@@ -467,6 +477,7 @@ data class AgentProviderDraft(
         fun of(provider: AgentProviderSettings) = AgentProviderDraft(
             name = provider.name, providerKind = provider.providerKind, baseUrl = provider.baseUrl, hasApiKey = provider.hasApiKey,
             hasBillingApiKey = provider.hasBillingApiKey ?: false, hasRefreshToken = provider.hasRefreshToken, isEnabled = provider.isEnabled,
+            privacyUrl = provider.privacyUrl,
             pricingInputText = SettingsList.text(provider.pricingInput),
             pricingOutputText = SettingsList.text(provider.pricingOutput), pricingCacheReadText = SettingsList.text(provider.pricingCacheRead),
             pricingCacheWriteText = SettingsList.text(provider.pricingCacheWrite), pricingAudioInputText = SettingsList.text(provider.pricingAudioInput),
@@ -776,3 +787,7 @@ data class RecordingModelCapability(
 /** The models the enabled providers offer, with what each is known to do with a recording. */
 suspend fun Connection.recordingModelCapabilities(): List<RecordingModelCapability> =
     execute<RecordingCapabilitiesAnswer>(ManageServerDocuments.MANAGE_AGENT_MODELS).ListAgentModels.filterNotNull()
+
+/** A provider's parameters with its privacy policy, left out when the server did not say, which keeps the one stored. */
+internal fun withPrivacyUrl(parameters: JsonObject, privacyUrl: String?): JsonObject =
+    if (privacyUrl == null) parameters else JsonObject(parameters + ("privacyUrl" to JsonPrimitive(privacyUrl)))
