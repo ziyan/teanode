@@ -167,7 +167,7 @@ sends a person's words, attachments and what the assistant reads for a request
 health records, recordings) to the AI services the operator configured, and
 the apps never talk to a provider themselves. Apple's review asks for explicit
 consent before personal data goes to a third-party AI service, so the iPhone
-and Android apps ask once on each device, with a Continue-only welcome screen.
+and Android apps ask once for each sign-in, with a Continue-only welcome screen.
 
 The server keeps no agreement and enforces none (an earlier version stored it
 on the account in migration 0288 and held turns and jobs until it was given;

@@ -308,7 +308,7 @@ policy. A server with no service lists none. What is sent is what you type,
 what you attach and what the assistant reads to answer a request: mail,
 calendar, contacts, notes, documents, photos, finance, location visits, health
 records and recordings. Nothing is sent for advertising. The command only
-reads: the server keeps no agreement. Each phone app asks once on each device
+reads: the server keeps no agreement. Each phone app asks once for each sign-in
 and remembers the answer there, and the dashboard and the command line do not
 ask.
 

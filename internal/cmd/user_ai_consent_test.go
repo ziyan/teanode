@@ -44,7 +44,7 @@ func TestUserAIConsentListsTheServices(test *testing.T) {
 		if err != nil {
 			test.Fatalf("%v: %s", arguments, err)
 		}
-		if !strings.Contains(output, "a self-hosted model (OpenAI compatible): embeddings") || !strings.Contains(output, "OpenAI: conversation, background  https://openai.com/policies/privacy-policy") || !strings.Contains(output, "each phone app asks once on each device") {
+		if !strings.Contains(output, "a self-hosted model (OpenAI compatible): embeddings") || !strings.Contains(output, "OpenAI: conversation, background  https://openai.com/policies/privacy-policy") || !strings.Contains(output, "each phone app asks once for each sign-in") {
 			test.Errorf("%v printed %q", arguments, output)
 		}
 	}

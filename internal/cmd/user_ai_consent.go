@@ -21,7 +21,7 @@ func newUserAIConsentCommand() *cli.Command {
 			"request (mail, calendar, contacts, notes, documents, photos, finance,\n" +
 			"location visits, health records, recordings) to the AI services this\n" +
 			"server's operator set up. Nothing is sent for ads. The server keeps no\n" +
-			"agreement: the phone apps ask once on each device.",
+			"agreement: the phone apps ask once for each sign-in.",
 		Flags:  []cli.Flag{JSONFlag()},
 		Action: runUserAIConsentShow,
 		Commands: []*cli.Command{
@@ -63,7 +63,7 @@ func printAIConsent(command *cli.Command, consent *client.AIConsent) error {
 		}
 		fmt.Println(line)
 	}
-	fmt.Println("the server keeps no agreement: each phone app asks once on each device")
+	fmt.Println("the server keeps no agreement: each phone app asks once for each sign-in")
 	return nil
 }
 
