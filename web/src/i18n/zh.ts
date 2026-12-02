@@ -8067,4 +8067,24 @@ export const zh: Catalog = {
   'feed.chartNoValue': '无数据',
   'feed.openPlayback': '打开 {camera} 的录像',
   'feed.watchLive': '观看直播',
+  'aiConsent.title': '允许你的助手使用 AI 服务吗？',
+  'aiConsent.providersOne': '你的助手通过向 AI 服务发送数据来工作。此服务器会把数据发送给 {providers}。',
+  'aiConsent.providersNone':
+    '你的助手通过向 AI 服务发送数据来工作。此服务器的运营者尚未设置 AI 服务，设置之后，你的数据会发送给它。',
+  'aiConsent.selfHosted': '由此服务器运营者自行运行的模型',
+  'aiConsent.whatIsSent':
+    '发送的内容：你输入的文字、你附加的文件和照片，以及助手为回答请求或完成工作而读取的内容：邮件、日历、联系人、笔记、文档、照片、财务记录、位置到访记录、健康记录，以及它转写的录音。',
+  'aiConsent.noAds': '不会为了投放广告而发送任何内容。你可以随时在设置中撤回，撤回后助手也会关闭。',
+  'aiConsent.allow': '允许',
+  'aiConsent.notNow': '暂不',
+  'aiConsent.allowed': '已允许。你的助手可以把你的数据发送给它的 AI 服务。',
+  'aiConsent.withdrawn': '已撤回。你的助手已关闭。',
+  'aiConsent.failed': '无法保存你的选择。',
+  'aiConsent.settingsTitle': 'AI 服务',
+  'aiConsent.settingsAllowed': '已于 {date} 允许。你的助手会把你的数据发送给 {providers}。',
+  'aiConsent.settingsNotAllowed': '未允许。不会向 {providers} 发送你的任何数据，因此你的助手无法工作。',
+  'aiConsent.withdraw': '撤回',
+  'aiConsent.withdrawTitle': '撤回你的同意吗？',
+  'aiConsent.withdrawBody':
+    '你的助手会关闭，排队中的工作会取消，它学到的内容会保留。之后你可以再次允许，并重新开启助手。',
 }

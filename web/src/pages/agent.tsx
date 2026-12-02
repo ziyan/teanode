@@ -25,6 +25,7 @@ import {
 import { HerdrSessionsCard } from '../components/herdrSessions'
 import { BackgroundWorkCard } from '../components/backgroundWork'
 import { AGENT_TURNED_EVENT } from '../agentPreferences'
+import { AIConsentSettings } from '../aiConsent'
 import { AlertsCard } from '../components/agentAlerts'
 import { PencilIcon, RefreshIcon, ToggleOffIcon, ToggleOnIcon, TrashIcon } from '../components/icons'
 import { SettingsEmpty, SettingsRow, SettingsSection } from '../components/settingsList'
@@ -279,20 +280,23 @@ export function AgentPage() {
 
   if (!view.agent) {
     return (
-      <div className="card">
-        <h3>{t('agent.title')}</h3>
-        <p className="muted">{t('agent.intro')}</p>
-        <div className="page-actions">
-          <button
-            type="button"
-            className="primary"
-            disabled={busy}
-            onClick={() => void update({ enabled: true }, t('agent.turnedOn'))}
-          >
-            {t('agent.turnOn')}
-          </button>
+      <>
+        <div className="card">
+          <h3>{t('agent.title')}</h3>
+          <p className="muted">{t('agent.intro')}</p>
+          <div className="page-actions">
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => void update({ enabled: true }, t('agent.turnedOn'))}
+            >
+              {t('agent.turnOn')}
+            </button>
+          </div>
         </div>
-      </div>
+        <AIConsentSettings onChanged={() => void reload()} />
+      </>
     )
   }
 
@@ -337,6 +341,7 @@ export function AgentPage() {
               {t('agent.timezone', { zone: view.timezone })} · {t('agent.language', { language: view.language || '—' })}
             </p>
           </div>
+          <AIConsentSettings onChanged={() => void reload()} />
           <div className="card">
             <AboutForm agent={agent} view={view} busy={busy} onSave={update} />
             <VoiceForm agent={agent} busy={busy} onSave={update} />

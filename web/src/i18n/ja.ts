@@ -8376,4 +8376,27 @@ export const ja: Catalog = {
   'feed.chartNoValue': '値なし',
   'feed.openPlayback': '{camera} の録画を開く',
   'feed.watchLive': 'ライブを見る',
+  'aiConsent.title': 'アシスタントにAIサービスの利用を許可しますか？',
+  'aiConsent.providersOne':
+    'アシスタントはAIサービスにデータを送って動作します。このサーバーは {providers} に送信します。',
+  'aiConsent.providersNone':
+    'アシスタントはAIサービスにデータを送って動作します。このサーバーの管理者はまだAIサービスを設定していません。設定されると、データはそこに送られます。',
+  'aiConsent.selfHosted': 'このサーバーの管理者が運用するモデル',
+  'aiConsent.whatIsSent':
+    '送られるもの：入力した文章、添付したファイルや写真、そしてリクエストへの回答や作業のためにアシスタントが読む内容（メール、カレンダー、連絡先、メモ、書類、写真、家計の記録、訪れた場所、健康記録、文字起こしする録音）。',
+  'aiConsent.noAds':
+    '広告のために送られるものはありません。設定でいつでも取り消せます。取り消すとアシスタントもオフになります。',
+  'aiConsent.allow': '許可',
+  'aiConsent.notNow': '今はしない',
+  'aiConsent.allowed': '許可しました。アシスタントはデータをAIサービスに送れます。',
+  'aiConsent.withdrawn': '取り消しました。アシスタントはオフです。',
+  'aiConsent.failed': '選択を保存できませんでした。',
+  'aiConsent.settingsTitle': 'AIサービス',
+  'aiConsent.settingsAllowed': '{date} に許可しました。アシスタントはデータを {providers} に送ります。',
+  'aiConsent.settingsNotAllowed':
+    '許可していません。{providers} にはあなたのデータを送らないため、アシスタントは動作しません。',
+  'aiConsent.withdraw': '取り消す',
+  'aiConsent.withdrawTitle': '許可を取り消しますか？',
+  'aiConsent.withdrawBody':
+    'アシスタントはオフになり、待機中の作業は取り消されます。学習した内容は残ります。後でもう一度許可し、アシスタントをオンに戻せます。',
 }

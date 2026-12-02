@@ -8436,4 +8436,27 @@ export const en = {
   'feed.chartNoValue': 'no value',
   'feed.openPlayback': 'Open the recording from {camera}',
   'feed.watchLive': 'Watch live',
+  'aiConsent.title': 'Allow your assistant to use an AI service?',
+  'aiConsent.providersOne':
+    'Your assistant works by sending data to an AI service. This server sends it to {providers}.',
+  'aiConsent.providersNone':
+    "Your assistant works by sending data to an AI service. This server's operator has not set one up yet, and when they do it will be the one your data goes to.",
+  'aiConsent.selfHosted': "a model run by this server's operator",
+  'aiConsent.whatIsSent':
+    'What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.',
+  'aiConsent.noAds':
+    'Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off.',
+  'aiConsent.allow': 'Allow',
+  'aiConsent.notNow': 'Not now',
+  'aiConsent.allowed': 'Allowed. Your assistant may send your data to its AI service.',
+  'aiConsent.withdrawn': 'Withdrawn. Your assistant is off.',
+  'aiConsent.failed': 'Could not save your choice.',
+  'aiConsent.settingsTitle': 'AI service',
+  'aiConsent.settingsAllowed': 'Allowed on {date}. Your assistant sends your data to {providers}.',
+  'aiConsent.settingsNotAllowed':
+    'Not allowed. Nothing of yours is sent to {providers}, so your assistant cannot work.',
+  'aiConsent.withdraw': 'Withdraw',
+  'aiConsent.withdrawTitle': 'Withdraw your agreement?',
+  'aiConsent.withdrawBody':
+    'Your assistant is turned off and what it had queued is cancelled. What it learned is kept. You can allow it again later and turn the assistant back on.',
 }

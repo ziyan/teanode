@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { APIError, AGENT_OPEN_EVENT, graphql, isNotFound, sendToAgentConversation } from './api'
+import {
+  AI_CONSENT_REQUIRED_EVENT,
+  APIError,
+  AGENT_OPEN_EVENT,
+  graphql,
+  isNotFound,
+  sendToAgentConversation,
+} from './api'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -91,5 +98,26 @@ describe('sendToAgentConversation', () => {
     expect(detail.conversationId).toBe('goal-one')
     expect(detail.shouldSendDraft).toBeFalsy()
     expect(detail.draft).toBeFalsy()
+  })
+})
+
+describe('the server refusing a turn for want of an agreement', () => {
+  it('is announced on the window, and still thrown to the caller', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json({ errors: [{ message: 'ai_consent_required: allow the assistant to send your data first' }] }),
+        ),
+    )
+    const told = vi.fn()
+    window.addEventListener(AI_CONSENT_REQUIRED_EVENT, told)
+    try {
+      await expect(graphql('mutation { AskAgent { runId } }')).rejects.toThrow('ai_consent_required')
+      expect(told).toHaveBeenCalledTimes(1)
+    } finally {
+      window.removeEventListener(AI_CONSENT_REQUIRED_EVENT, told)
+    }
   })
 })

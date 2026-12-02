@@ -5,6 +5,12 @@
 
 import { detectLanguage, translateNow } from './i18n/i18n'
 
+// What a refused turn's message begins with (models.AIConsentRequiredToken),
+// and what is announced on the window when any answer carries it; see
+// aiConsent.tsx.
+export const AI_CONSENT_REQUIRED_TOKEN = 'ai_consent_required'
+export const AI_CONSENT_REQUIRED_EVENT = 'teanode:ai-consent-required'
+
 export class APIError extends Error {
   readonly unauthenticated: boolean
   // The HTTP status of an answer that was not one, so that a caller can tell
@@ -150,7 +156,14 @@ export async function graphql<T>(
 
   const body = await response.json()
   if (body.errors && body.errors.length > 0) {
-    throw new APIError(body.errors.map((error: { message: string }) => error.message).join('; '))
+    const message = body.errors.map((error: { message: string }) => error.message).join('; ')
+    // The server refuses every turn of an assistant its person has not
+    // agreed to send data to the AI service. Said on the window so that the
+    // dialog that asks is not the business of whichever page sent the turn.
+    if (message.includes(AI_CONSENT_REQUIRED_TOKEN)) {
+      window.dispatchEvent(new Event(AI_CONSENT_REQUIRED_EVENT))
+    }
+    throw new APIError(message)
   }
   return body.data as T
 }
