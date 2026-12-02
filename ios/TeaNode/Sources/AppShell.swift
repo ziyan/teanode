@@ -192,8 +192,9 @@ struct MainView: View {
             }
             // Asked as soon as the app opens on the account, since nearly
             // every screen uses the assistant: whether it may send the
-            // person's data to its AI service.
-            .sheet(isPresented: Bindable(app.aiConsent).isAsking) {
+            // person's data to its AI services. Over the whole screen, as
+            // the system's welcome screens are.
+            .fullScreenCover(isPresented: Bindable(app.aiConsent).isAsking) {
                 AIConsentSheet(connection: connection)
             }
             .task { await app.aiConsent.askIfNeeded(connection: connection) }

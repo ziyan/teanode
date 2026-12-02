@@ -32,12 +32,6 @@ class AIConsentModel {
     /** Whether a change is being sent. */
     val isSaving: StateFlow<Boolean> = saving.asStateFlow()
 
-    /**
-     * Whether the person said "Not now" since the app opened: they are not asked again until it opens next, or a turn
-     * is actually refused.
-     */
-    private var isDeclined = false
-
     /** Reads the agreement. */
     suspend fun refresh(connection: Connection) {
         try {
@@ -49,11 +43,11 @@ class AIConsentModel {
         }
     }
 
-    /** The app opened on the account: asks once, unless they agreed already, have no assistant, or said "Not now" since the app opened. */
+    /** The app opened on the account: asks, unless they agreed already or have no assistant that is on. */
     suspend fun askIfNeeded(connection: Connection) {
         if (read.value == null) refresh(connection)
         val consent = read.value ?: return
-        if (consent.isConsentNeeded && !isDeclined) asking.value = true
+        if (consent.isConsentNeeded) asking.value = true
     }
 
     /** A turn was refused for want of the agreement: asks, whatever was said before, because the person has just tried to use the assistant. */
@@ -87,16 +81,9 @@ class AIConsentModel {
         }
     }
 
-    /** "Not now": closes the sheet and leaves everything as it was. */
-    fun decline() {
-        isDeclined = true
-        asking.value = false
-    }
-
     /** What the account in use said is not true of the next one. */
     fun reset() {
         read.value = null
         asking.value = false
-        isDeclined = false
     }
 }

@@ -8439,14 +8439,18 @@ export const en = {
   'feed.chartNoValue': 'no value',
   'feed.openPlayback': 'Open the recording from {camera}',
   'feed.watchLive': 'Watch live',
-  'aiConsent.title': 'Allow your assistant to use an AI service?',
+  'aiConsent.titleLead': 'Your assistant works with',
+  'aiConsent.titleRest': 'AI services',
+  'aiConsent.titleAgainLead': 'Your assistant now works with',
+  'aiConsent.titleAgainRest': 'a new AI service',
+  'aiConsent.continue': 'Continue',
+  'aiConsent.continueAllows': 'Continue allows your assistant to send this to the services above.',
   'aiConsent.selfHosted': "a model run by this server's operator",
   'aiConsent.whatIsSent':
     'What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.',
   'aiConsent.noAds':
     'Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off.',
   'aiConsent.allow': 'Allow',
-  'aiConsent.notNow': 'Not now',
   'aiConsent.allowed': 'Allowed. Your assistant may send your data to its AI service.',
   'aiConsent.withdrawn': 'Withdrawn. Your assistant is off.',
   'aiConsent.failed': 'Could not save your choice.',
@@ -8458,10 +8462,6 @@ export const en = {
   'aiConsent.withdrawTitle': 'Withdraw your agreement?',
   'aiConsent.withdrawBody':
     'Your assistant is turned off and what it had queued is cancelled. What it learned is kept. You can allow it again later and turn the assistant back on.',
-  'aiConsent.providersIntro':
-    'Your assistant works by sending data to AI services. This server uses these, and sends them your data for the purposes listed:',
-  'aiConsent.addedService':
-    'This server now uses an AI service you have not agreed to. It uses these, and sends them your data for the purposes listed:',
   'aiConsent.new': 'new',
   'aiConsent.privacyPolicy': 'Privacy policy',
   'aiConsent.useConversation': 'conversations',

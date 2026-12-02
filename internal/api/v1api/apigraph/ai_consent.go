@@ -40,10 +40,10 @@ type AIConsentView struct {
 	IsConsentGiven bool `json:"isConsentGiven"`
 
 	// IsConsentNeeded says the caller has to be asked: the server uses at
-	// least one AI service, they may use the assistant, and they have not
-	// agreed to every one of them. False while the operator has configured
-	// none or the caller has no assistant, and the screen that asks never
-	// shows.
+	// least one AI service, they may use the assistant and it is on, and
+	// they have not agreed to every one of them. False while the operator
+	// has configured none, the caller has no assistant, or theirs is off,
+	// and the screen that asks never shows.
 	IsConsentNeeded bool `json:"isConsentNeeded"`
 
 	// ConsentedAt is when they agreed, null while IsConsentGiven is false.
@@ -177,6 +177,14 @@ func (self *graph) aiConsentView(ctx context.Context, user *models.User) *AICons
 	// to.
 	principal := api.ContextPrincipal(ctx)
 	canUseAssistant := configuration.Enabled && principal != nil && principal.Permissions.Has(models.PermissionAgentUse)
+	// Nor is somebody whose assistant is off: withdrawing turns it off, and
+	// the apps' screen has only the one answer, so asking again would take
+	// the withdrawal back. Turning the assistant on again asks.
+	if canUseAssistant {
+		if found, err := self.transaction(ctx).GetAgentByUser(user.ID); err == nil && found != nil && !found.Enabled {
+			canUseAssistant = false
+		}
+	}
 	providers := []*AIConsentProvider{}
 	for _, provider := range configuration.ConsentProviders() {
 		providers = append(providers, &AIConsentProvider{

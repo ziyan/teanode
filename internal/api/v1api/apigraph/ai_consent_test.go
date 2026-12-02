@@ -177,7 +177,8 @@ func TestAgreementCoversTheServicesThereWereAndAsksAgainForANewOne(t *testing.T)
 
 // The apps ask as soon as they open, so only somebody with an assistant is
 // asked: a person who may use it is, one who may not (they only read mail or
-// chat) is not, and nobody is while the assistant is switched off.
+// chat) is not, one whose own assistant is off is not, and nobody is while
+// the assistant is switched off on the server.
 func TestOnlySomebodyWithAnAssistantIsAskedToAgree(t *testing.T) {
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
@@ -217,6 +218,30 @@ func TestOnlySomebodyWithAnAssistantIsAskedToAgree(t *testing.T) {
 	}
 	if read(models.PermissionCircleUse) {
 		t.Error("a person without an assistant was asked")
+	}
+	// Withdrawing turns the assistant off, and a person whose assistant is
+	// off is not asked again until they turn it on.
+	var agentId string
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		created, err := tx.CreateAgent(&models.Agent{UserID: person.ID, Enabled: false})
+		if err != nil {
+			t.Fatalf("CreateAgent: %s", err)
+		}
+		agentId = created.ID
+	})
+	if read(models.PermissionAgentUse) {
+		t.Error("a person whose assistant is off was asked")
+	}
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		if _, err := tx.UpdateAgent(agentId, func(agent *models.Agent) error {
+			agent.Enabled = true
+			return nil
+		}); err != nil {
+			t.Fatalf("UpdateAgent: %s", err)
+		}
+	})
+	if !read(models.PermissionAgentUse) {
+		t.Error("turning the assistant on again did not ask")
 	}
 	// The store holds this configuration, so switching it here switches it
 	// for the server.

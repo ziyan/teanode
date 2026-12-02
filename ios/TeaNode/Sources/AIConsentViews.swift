@@ -15,20 +15,17 @@ final class AIConsentModel {
     var isAsking = false
     /// Whether a change is being sent.
     private(set) var isSaving = false
-    /// Whether the person said "Not now" since the app opened: they are not
-    /// asked again until it opens next, or a turn is actually refused.
-    private var isDeclined = false
 
     /// Reads the agreement.
     func refresh(connection: Connection) async {
         if let read = try? await connection.aiConsent() { consent = read }
     }
 
-    /// The app opened on the account: asks once, unless they agreed already,
-    /// have no assistant, or said "Not now" since the app opened.
+    /// The app opened on the account: asks, unless they agreed already or
+    /// have no assistant that is on.
     func askIfNeeded(connection: Connection) async {
         if consent == nil { await refresh(connection: connection) }
-        guard let consent, consent.isConsentNeeded, !isDeclined else { return }
+        guard let consent, consent.isConsentNeeded else { return }
         isAsking = true
     }
 
@@ -55,17 +52,10 @@ final class AIConsentModel {
         consent = try await connection.withdrawAIConsent()
     }
 
-    /// "Not now": closes the sheet and leaves everything as it was.
-    func decline() {
-        isDeclined = true
-        isAsking = false
-    }
-
     /// What the account in use said is not true of the next one.
     func reset() {
         consent = nil
         isAsking = false
-        isDeclined = false
     }
 }
 
@@ -74,138 +64,133 @@ extension AIConsent {
     var providersText: String { ListFormatter.localizedString(byJoining: providers.map(\.displayName)) }
 }
 
-/// AIConsentSheet asks once whether the assistant may send the person's data
-/// to the AI service: which services, what is sent, that none of it is for
-/// advertising, and two answers, Allow first.
+/// AIConsentSheet is the screen over the whole app that asks once whether
+/// the assistant may send the person's data to the AI services, in the form
+/// of the system's own welcome screens: a title, one row for each service,
+/// what is sent in small print, and Continue. It has no other way out: the
+/// assistant is most of the app, and a person who does not agree closes it
+/// or withdraws later in Settings, which turns the assistant off.
 struct AIConsentSheet: View {
     let connection: Connection
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// Why Allow did not go, for the toast.
+    /// Why Continue did not go, for the toast.
     @State private var problemText: String?
 
     var body: some View {
         let model = app.aiConsent
-        NavigationStack {
-            Group {
-                // At the largest text sizes the words alone are taller than
-                // the screen, so the whole sheet scrolls; otherwise only the
-                // services do, and the words and answers stay in view.
-                if dynamicTypeSize.isAccessibilitySize {
-                    ScrollView { content(model: model, isProvidersScrolled: false) }
-                } else {
-                    content(model: model, isProvidersScrolled: true)
-                }
+        Group {
+            // At the largest text sizes the words alone are taller than the
+            // screen, so all of it scrolls; otherwise only the services do,
+            // and the title, the small print and Continue stay in view.
+            if dynamicTypeSize.isAccessibilitySize {
+                ScrollView { content(model: model, isProvidersScrolled: false) }
+            } else {
+                content(model: model, isProvidersScrolled: true)
             }
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 10) {
-                    Button {
-                        Task {
-                            do { try await model.allow(connection: connection) } catch { problemText = app.describe(error) }
-                        }
-                    } label: {
-                        Text("Allow").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .disabled(model.isSaving || model.consent == nil)
-                    Button {
-                        model.decline()
-                    } label: {
-                        Text("Not now").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                    .disabled(model.isSaving)
-                }
-                .padding()
-                .background(.bar)
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toast(done: .constant(nil), problem: $problemText)
         }
-        .interactiveDismissDisabled(model.isSaving)
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                Task {
+                    do { try await model.allow(connection: connection) } catch { problemText = app.describe(error) }
+                }
+            } label: {
+                Text("Continue").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(model.isSaving || model.consent == nil)
+            .padding(.horizontal, 32)
+            .padding(.bottom, 8)
+        }
+        .toast(done: .constant(nil), problem: $problemText)
+        .interactiveDismissDisabled()
         .task { if model.consent == nil { await model.refresh(connection: connection) } }
-        .presentationDetents([.large])
     }
 
     private func content(model: AIConsentModel, isProvidersScrolled: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Image(systemName: "sparkles")
-                .font(.largeTitle)
-                .foregroundStyle(.tint)
-                .accessibilityHidden(true)
-            Text("Allow your assistant to use an AI service?")
-                .font(.title2.bold())
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 28) {
+            AIConsentTitle(isAskedAgain: model.consent?.isConsentGiven == true)
+                .padding(.top, isProvidersScrolled ? 48 : 24)
             if let consent = model.consent {
-                AIConsentWords(consent: consent, isProvidersScrolled: isProvidersScrolled)
+                if isProvidersScrolled {
+                    ScrollView { AIConsentProviderList(consent: consent) }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollIndicatorsFlash(onAppear: true)
+                } else {
+                    AIConsentProviderList(consent: consent)
+                }
+                AIConsentSmallPrint()
             } else {
-                ProgressView()
+                ProgressView().frame(maxWidth: .infinity, maxHeight: isProvidersScrolled ? .infinity : nil)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: isProvidersScrolled ? .infinity : nil, alignment: .topLeading)
-        .padding()
+        .padding(.horizontal, 32)
+        .padding(.bottom, 16)
     }
 }
 
-/// AIConsentWords is what the person is asked to agree to, in plain words:
-/// which services and what each is used for, what is sent, and that none of
-/// it is for advertising. With isProvidersScrolled the services are a box of
-/// their own that scrolls once they are more than the room left for them.
-struct AIConsentWords: View {
-    let consent: AIConsent
-    var isProvidersScrolled = false
+/// AIConsentTitle is the screen's title in two lines, the first in the
+/// app's color, as the system's welcome screens set theirs.
+struct AIConsentTitle: View {
+    /// Whether the person agreed before and the server has added a service.
+    let isAskedAgain: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Group {
-                if consent.isConsentGiven {
-                    Text("This server now uses an AI service you have not agreed to. It uses these, and sends them your data for the purposes listed:")
-                } else {
-                    Text("Your assistant works by sending data to AI services. This server uses these, and sends them your data for the purposes listed:")
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            if isProvidersScrolled {
-                // As tall as the services while they fit, and a box that
-                // scrolls once they do not.
-                ViewThatFits(in: .vertical) {
-                    providerList
-                    // The bar flashes as the sheet opens, so that the
-                    // services past the bottom of the box are seen to be
-                    // there.
-                    ScrollView { providerList }
-                        .scrollBounceBehavior(.basedOnSize)
-                        .scrollIndicators(.visible)
-                        .scrollIndicatorsFlash(onAppear: true)
-                }
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+        VStack(alignment: .leading, spacing: 0) {
+            if isAskedAgain {
+                Text("Your assistant now works with").foregroundStyle(.tint)
+                Text("a new AI service")
             } else {
-                providerList
+                Text("Your assistant works with").foregroundStyle(.tint)
+                Text("AI services")
             }
-            Text("What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.")
-                .fixedSize(horizontal: false, vertical: true)
-            Text("Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off.")
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.body)
+        .font(.largeTitle.bold())
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
+}
 
-    private var providerList: some View {
-        VStack(alignment: .leading, spacing: 12) {
+/// AIConsentProviderList is one row for each service: its symbol, its name,
+/// what this server uses it for and, where one is configured, its privacy
+/// policy.
+struct AIConsentProviderList: View {
+    let consent: AIConsent
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
             ForEach(Array(consent.providers.enumerated()), id: \.offset) { _, provider in
                 AIConsentProviderRow(provider: provider, isAgreedBefore: consent.isConsentGiven)
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(isProvidersScrolled ? 12 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// AIConsentProviderRow is one service: its name, what it is used for and,
-/// where there is one, a link to its privacy policy.
+/// AIConsentSmallPrint is what is sent and what Continue means, in the small
+/// print the system's welcome screens end with, under a symbol for privacy.
+struct AIConsentSmallPrint: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: "hand.raised.fill")
+                .font(.title2)
+                .foregroundStyle(.tint)
+                .accessibilityHidden(true)
+            Text("What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.")
+            Text("Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off. Continue allows your assistant to send this to the services above.")
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// AIConsentProviderRow is one service, as a row of the system's welcome
+/// screens: a large symbol, the name in bold, what it is used for and, where
+/// there is one, a link to its privacy policy.
 struct AIConsentProviderRow: View {
     let provider: AIConsentProvider
     /// Whether the person agreed to some services before, so that a new one is
@@ -213,17 +198,25 @@ struct AIConsentProviderRow: View {
     let isAgreedBefore: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-                Text(provider.displayName).fontWeight(.semibold)
-                if provider.isNew && isAgreedBefore {
-                    Text("new").font(.footnote).foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: 16) {
+            Image(systemName: provider.isSelfHosted ? "server.rack" : "cloud.fill")
+                .font(.title)
+                .foregroundStyle(.tint)
+                .frame(width: 44)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(provider.displayName).font(.headline)
+                    if provider.isNew && isAgreedBefore {
+                        Text("new").font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                Text(provider.usedForText).foregroundStyle(.secondary)
+                if let address = URL(string: provider.privacyUrl), !provider.privacyUrl.isEmpty {
+                    Link("Privacy policy", destination: address).font(.subheadline)
                 }
             }
-            Text(provider.usedForText).font(.subheadline).foregroundStyle(.secondary)
-            if let address = URL(string: provider.privacyUrl), !provider.privacyUrl.isEmpty {
-                Link("Privacy policy", destination: address).font(.subheadline)
-            }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

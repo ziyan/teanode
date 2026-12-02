@@ -59,15 +59,15 @@ class AIConsentScreenshotTest {
         composeRule.photograph("consent-$name")
     }
 
-    @Test fun `the sheet that asks light`() = photograph("sheet-light", Look.Light) { AIConsentSheetContent(asked, isSaving = false, onAllow = {}, onNotNow = {}) }
+    @Test fun `the sheet that asks light`() = photograph("sheet-light", Look.Light) { AIConsentSheetContent(asked, isSaving = false, onContinue = {}) }
 
-    @Test fun `the sheet that asks dark`() = photograph("sheet-dark", Look.Dark) { AIConsentSheetContent(asked, isSaving = false, onAllow = {}, onNotNow = {}) }
+    @Test fun `the sheet that asks dark`() = photograph("sheet-dark", Look.Dark) { AIConsentSheetContent(asked, isSaving = false, onContinue = {}) }
 
-    @Test fun `the sheet that asks at the largest text`() = photograph("sheet-largest-text", Look.Light, fontScale = 2f) { AIConsentSheetContent(asked, isSaving = false, onAllow = {}, onNotNow = {}) }
+    @Test fun `the sheet that asks at the largest text`() = photograph("sheet-largest-text", Look.Light, fontScale = 2f) { AIConsentSheetContent(asked, isSaving = false, onContinue = {}) }
 
     @Test fun `the sheet that asks about many services`() = photograph("sheet-many-light", Look.Light) {
         // As tall as a phone, so the services' box has to scroll.
-        Box(Modifier.height(800.dp)) { AIConsentSheetContent(many, isSaving = false, onAllow = {}, onNotNow = {}) }
+        Box(Modifier.height(800.dp)) { AIConsentSheetContent(many, isSaving = false, onContinue = {}) }
     }
 
     @Test fun `the settings rows after agreeing`() = photograph("settings-allowed-light", Look.Light) {

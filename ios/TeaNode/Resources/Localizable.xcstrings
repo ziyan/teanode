@@ -100346,6 +100346,86 @@
           }
         }
       }
+    },
+    "Your assistant works with": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたのアシスタントが使う"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的助理使用"
+          }
+        }
+      }
+    },
+    "AI services": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI サービス"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 服务"
+          }
+        }
+      }
+    },
+    "Your assistant now works with": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたのアシスタントが新しく使う"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的助理现在还使用"
+          }
+        }
+      }
+    },
+    "a new AI service": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI サービス"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一项新的 AI 服务"
+          }
+        }
+      }
+    },
+    "Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off. Continue allows your assistant to send this to the services above.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "広告のために送信されることはありません。同意は設定でいつでも取り消せます。取り消すとアシスタントもオフになります。「続ける」をタップすると、アシスタントが上記のサービスにこれらを送信することを許可します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不会为广告发送任何内容。你可以随时在设置中撤回同意，撤回后助理也会关闭。点按“继续”即表示允许你的助理将这些内容发送给上述服务。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

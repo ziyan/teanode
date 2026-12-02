@@ -8379,14 +8379,19 @@ export const ja: Catalog = {
   'feed.chartNoValue': '値なし',
   'feed.openPlayback': '{camera} の録画を開く',
   'feed.watchLive': 'ライブを見る',
-  'aiConsent.title': 'アシスタントにAIサービスの利用を許可しますか？',
+  'aiConsent.titleLead': 'あなたのアシスタントが使う',
+  'aiConsent.titleRest': 'AI サービス',
+  'aiConsent.titleAgainLead': 'あなたのアシスタントが新しく使う',
+  'aiConsent.titleAgainRest': 'AI サービス',
+  'aiConsent.continue': '続ける',
+  'aiConsent.continueAllows':
+    '「続ける」をクリックすると、アシスタントが上記のサービスにこれらを送信することを許可します。',
   'aiConsent.selfHosted': 'このサーバーの管理者が運用するモデル',
   'aiConsent.whatIsSent':
     '送られるもの：入力した文章、添付したファイルや写真、そしてリクエストへの回答や作業のためにアシスタントが読む内容（メール、カレンダー、連絡先、メモ、書類、写真、家計の記録、訪れた場所、健康記録、文字起こしする録音）。',
   'aiConsent.noAds':
     '広告のために送られるものはありません。設定でいつでも取り消せます。取り消すとアシスタントもオフになります。',
   'aiConsent.allow': '許可',
-  'aiConsent.notNow': '今はしない',
   'aiConsent.allowed': '許可しました。アシスタントはデータをAIサービスに送れます。',
   'aiConsent.withdrawn': '取り消しました。アシスタントはオフです。',
   'aiConsent.failed': '選択を保存できませんでした。',
@@ -8398,10 +8403,6 @@ export const ja: Catalog = {
   'aiConsent.withdrawTitle': '許可を取り消しますか？',
   'aiConsent.withdrawBody':
     'アシスタントはオフになり、待機中の作業は取り消されます。学習した内容は残ります。後でもう一度許可し、アシスタントをオンに戻せます。',
-  'aiConsent.providersIntro':
-    'アシスタントはAIサービスにデータを送って動作します。このサーバーは次のサービスを使い、記載の目的であなたのデータを送ります。',
-  'aiConsent.addedService':
-    'このサーバーは、まだ許可していないAIサービスを使うようになりました。次のサービスを使い、記載の目的であなたのデータを送ります。',
   'aiConsent.new': '新規',
   'aiConsent.privacyPolicy': 'プライバシーポリシー',
   'aiConsent.useConversation': '会話',

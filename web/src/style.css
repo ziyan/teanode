@@ -1018,21 +1018,77 @@ button.conversation-tile:focus-visible {
   margin-top: 0;
 }
 
-/* The AI services the consent dialog lists scroll in a box of their own, so
-   the words around them and the two answers stay in view however many
-   services a server uses. */
+/* The consent dialog is a welcome screen: a two-line title, a row for each
+   AI service with its symbol, small print, and one wide Continue. Only the
+   services scroll, so the rest stays in view however many a server uses. */
+.ai-consent-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 480px;
+  max-height: calc(100vh - 2 * var(--space-4));
+  padding: var(--space-5) var(--space-5) var(--space-4);
+}
+
+.ai-consent-title {
+  display: flex;
+  flex-direction: column;
+  margin: var(--space-2) 0 0;
+  font-size: 1.75rem;
+  line-height: 1.15;
+}
+
+.ai-consent-title-lead {
+  color: var(--leaf);
+}
+
 .ai-consent-providers {
-  max-height: 40vh;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  margin: var(--space-2) 0;
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-consent-providers li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
 }
 
 .ai-consent-providers li + li {
-  margin-top: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.ai-consent-provider-symbol {
+  flex: none;
+  color: var(--leaf);
+}
+
+.ai-consent-provider-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ai-consent-small-print {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.ai-consent-small-print svg {
+  color: var(--leaf);
+}
+
+.ai-consent-small-print p {
+  margin: var(--space-1) 0 0;
+}
+
+.ai-consent-continue {
+  width: 100%;
+  padding: var(--space-3);
+  font-size: 1rem;
 }
 
 .dialog label {

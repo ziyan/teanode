@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="consent_title">允许你的助手使用 AI 服务吗？</string>
     <string name="consent_self_hosted">由此服务器运营者自行运行的模型</string>
     <string name="consent_what_is_sent">发送的内容：你输入的文字、你附加的文件和照片，以及助手为回答请求或完成工作而读取的内容：邮件、日历、联系人、笔记、文档、照片、财务记录、位置到访记录、健康记录，以及它转写的录音。</string>
     <string name="consent_no_ads">不会为了投放广告而发送任何内容。你可以随时在设置中撤回，撤回后助手也会关闭。</string>
     <string name="consent_allow">允许</string>
-    <string name="consent_not_now">暂不</string>
     <string name="consent_allow_to_continue">要继续，请允许你的助手使用 AI 服务。</string>
     <string name="consent_withdrawn">已撤回。你的助手已关闭。</string>
     <string name="consent_row_title">AI 服务</string>
@@ -17,8 +15,6 @@
     <string name="consent_withdraw_body">你的助手会关闭，排队中的工作会取消，它学到的内容会保留。之后你可以再次允许，并重新开启助手。</string>
     <string name="consent_sends_to">你的助手会把你的数据发送给 %1$s。</string>
     <string name="consent_not_sent_to">不会向 %1$s 发送你的任何数据，因此你的助手无法工作。</string>
-    <string name="consent_providers_intro">你的助手通过向 AI 服务发送数据来工作。此服务器使用以下服务，并为所列用途向它们发送你的数据：</string>
-    <string name="consent_added_service">此服务器现在使用了一项你尚未同意的 AI 服务。它使用以下服务，并为所列用途向它们发送你的数据：</string>
     <string name="consent_new">新增</string>
     <string name="consent_privacy_policy">隐私政策</string>
     <string name="consent_use_conversation">对话</string>
@@ -28,4 +24,10 @@
     <string name="consent_use_transcription">转写录音</string>
     <string name="consent_use_voice">语音</string>
     <string name="consent_ask_again">需要再次确认：此服务器现在使用了一项你尚未同意的服务。在你允许之前，不会向 %1$s 发送任何内容。</string>
+    <string name="consent_continue">继续</string>
+    <string name="consent_continue_allows">点按“继续”即表示允许你的助理将这些内容发送给上述服务。</string>
+    <string name="consent_title_lead">你的助理使用</string>
+    <string name="consent_title_rest">AI 服务</string>
+    <string name="consent_title_again_lead">你的助理现在还使用</string>
+    <string name="consent_title_again_rest">一项新的 AI 服务</string>
 </resources>

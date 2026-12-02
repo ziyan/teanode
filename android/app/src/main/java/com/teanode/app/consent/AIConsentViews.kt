@@ -1,28 +1,30 @@
 package com.teanode.app.consent
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,12 +34,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.teanode.app.R
 import com.teanode.app.session.LocalAppSession
 import com.teanode.app.session.LocalConnectionOrNull
@@ -79,82 +84,90 @@ private fun usedForText(provider: AIConsentProvider): String = provider.usedFor.
 }.joinToString(", ")
 
 /**
- * What the person is asked to agree to, in plain words: which services and what each is used for, what is sent, and
- * that none of it is for advertising. With isProvidersScrolled the services are a box of their own, as tall as they are
- * while they fit and scrolling once they are more than the room left for them; the column holding it must be bounded.
+ * The screen that asks once whether the assistant may send the person's data to the AI services, in the form of a
+ * welcome screen: a title in two lines, one row for each service, what is sent in small print, and Continue. It has no
+ * other way out: the assistant is most of the app, and a person who does not agree leaves it, or withdraws later in
+ * Settings, which turns the assistant off. Only the services scroll, so the title, the small print and Continue stay in
+ * view; at the largest text sizes all of it scrolls. Drawn apart from its dialog so that it can be photographed.
  */
 @Composable
-fun ColumnScope.AIConsentWords(consent: AIConsent, isProvidersScrolled: Boolean = false) {
-    Text(
-        stringResource(if (consent.isConsentGiven) R.string.consent_added_service else R.string.consent_providers_intro),
-        style = MaterialTheme.typography.bodyLarge,
-    )
-    val providerModifier = if (isProvidersScrolled) {
-        Modifier.weight(1f, fill = false)
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .verticalScroll(rememberScrollState())
-            .padding(12.dp)
-    } else {
-        Modifier.fillMaxWidth()
+fun AIConsentSheetContent(consent: AIConsent?, isSaving: Boolean, onContinue: () -> Unit, modifier: Modifier = Modifier) {
+    val isLargeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    Column(modifier.fillMaxSize().padding(horizontal = 32.dp).padding(top = 48.dp, bottom = 24.dp)) {
+        val scrolling = if (isLargeText) Modifier.verticalScroll(rememberScrollState()) else Modifier
+        Column(Modifier.weight(1f).fillMaxWidth().then(scrolling), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+            AIConsentTitle(isAskedAgain = consent?.isConsentGiven == true)
+            if (consent != null) {
+                val providerModifier = if (isLargeText) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                AIConsentProviderList(consent, providerModifier)
+                AIConsentSmallPrint()
+            } else {
+                CircularProgressIndicator()
+            }
+        }
+        Button(onClick = onContinue, enabled = consent != null && !isSaving, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 52.dp)) {
+            Text(stringResource(R.string.consent_continue), style = MaterialTheme.typography.titleMedium)
+        }
     }
-    AIConsentProviderList(consent, providerModifier)
-    Text(stringResource(R.string.consent_what_is_sent), style = MaterialTheme.typography.bodyLarge)
-    Text(stringResource(R.string.consent_no_ads), style = MaterialTheme.typography.bodyLarge)
 }
 
-/** The services, each with what it is used for and, where one is configured, a link to its privacy policy. */
+/** The screen's title in two lines, the first in the app's color. */
+@Composable
+private fun AIConsentTitle(isAskedAgain: Boolean) {
+    val style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold)
+    Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
+        Text(stringResource(if (isAskedAgain) R.string.consent_title_again_lead else R.string.consent_title_lead), style = style, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(if (isAskedAgain) R.string.consent_title_again_rest else R.string.consent_title_rest), style = style)
+    }
+}
+
+/** One row for each service: its symbol, its name, what it is used for and, where one is configured, its privacy policy. */
 @Composable
 private fun AIConsentProviderList(consent: AIConsent, modifier: Modifier) {
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         for (provider in consent.providers) {
-            Column {
-                Text(
-                    aiConsentProviderName(provider) + if (provider.isNew && consent.isConsentGiven) " (" + stringResource(R.string.consent_new) + ")" else "",
-                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Icon(
+                    if (provider.isSelfHosted) Icons.Outlined.Dns else Icons.Filled.Cloud, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp),
                 )
-                Text(usedForText(provider), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (provider.privacyUrl.isNotEmpty()) {
-                    // Shifted by the button's own padding so its words line up with the text above.
-                    TextButton(onClick = { uriHandler.openUri(provider.privacyUrl) }, modifier = Modifier.offset(x = -ButtonDefaults.TextButtonContentPadding.calculateLeftPadding(LayoutDirection.Ltr))) { Text(stringResource(R.string.consent_privacy_policy)) }
+                Column {
+                    Text(
+                        aiConsentProviderName(provider) + if (provider.isNew && consent.isConsentGiven) " (" + stringResource(R.string.consent_new) + ")" else "",
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(usedForText(provider), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (provider.privacyUrl.isNotEmpty()) {
+                        // Shifted by the button's own padding so its words line up with the text above.
+                        TextButton(onClick = { uriHandler.openUri(provider.privacyUrl) }, modifier = Modifier.offset(x = -ButtonDefaults.TextButtonContentPadding.calculateLeftPadding(LayoutDirection.Ltr))) { Text(stringResource(R.string.consent_privacy_policy)) }
+                    }
                 }
             }
         }
     }
 }
 
-/**
- * The words of the sheet that asks once whether the assistant may send the person's data to its AI service, and its two
- * answers, Allow first. Drawn apart from the sheet so that it can be photographed. Only the services scroll, so the
- * words and the answers stay in view; at the largest text sizes the words alone are taller than the screen, and the
- * whole sheet scrolls instead.
- */
+/** What is sent and what Continue means, in small print under a symbol for privacy. */
 @Composable
-fun AIConsentSheetContent(consent: AIConsent?, isSaving: Boolean, onAllow: () -> Unit, onNotNow: () -> Unit, modifier: Modifier = Modifier) {
-    val isLargeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
-    val scrolling = if (isLargeText) Modifier.verticalScroll(rememberScrollState()) else Modifier
-    Column(
-        modifier.fillMaxWidth().then(scrolling).padding(horizontal = 24.dp).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
-        Text(stringResource(R.string.consent_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        if (consent != null) AIConsentWords(consent, isProvidersScrolled = !isLargeText) else CircularProgressIndicator()
-        Button(onClick = onAllow, enabled = consent != null && !isSaving, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.consent_allow)) }
-        OutlinedButton(onClick = onNotNow, enabled = !isSaving, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.consent_not_now)) }
+private fun AIConsentSmallPrint() {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Filled.PanTool, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+        val style = MaterialTheme.typography.bodySmall
+        val color = MaterialTheme.colorScheme.onSurfaceVariant
+        Text(stringResource(R.string.consent_what_is_sent), style = style, color = color)
+        Text(stringResource(R.string.consent_no_ads) + " " + stringResource(R.string.consent_continue_allows), style = style, color = color)
     }
 }
 
-/** The text scale from which the whole sheet scrolls rather than only its services. */
+/** The text scale from which all of the screen scrolls rather than only its services. */
 private const val LARGE_TEXT_SCALE = 1.5f
 
 /**
- * AIConsentHost is the sheet over the whole app, up while the person is being asked: before the assistant is first
- * used, and whenever a turn was refused for want of the agreement.
+ * AIConsentHost is the screen over the whole app, up while the person is being asked: as soon as the app opens on an
+ * account that has not agreed and whose assistant is on, and whenever a turn was refused for want of the agreement.
+ * Back does not close it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AIConsentHost() {
     val session = LocalAppSession.current
@@ -169,23 +182,28 @@ fun AIConsentHost() {
     LaunchedEffect(connection) { model.askIfNeeded(connection) }
     LaunchedEffect(isAsking) { if (isAsking && consent == null) model.refresh(connection) }
     if (!isAsking) return
-    ModalBottomSheet(onDismissRequest = { model.decline() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        AIConsentSheetContent(
-            consent = consent,
-            isSaving = isSaving,
-            onAllow = {
-                scope.launch {
-                    try {
-                        model.allow(connection)
-                    } catch (failure: CancellationException) {
-                        throw failure
-                    } catch (failure: Throwable) {
-                        snackbar.showError(failure)
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            AIConsentSheetContent(
+                consent = consent,
+                isSaving = isSaving,
+                onContinue = {
+                    scope.launch {
+                        try {
+                            model.allow(connection)
+                        } catch (failure: CancellationException) {
+                            throw failure
+                        } catch (failure: Throwable) {
+                            snackbar.showError(failure)
+                        }
                     }
-                }
-            },
-            onNotNow = { model.decline() },
-        )
+                },
+                modifier = Modifier.systemBarsPadding(),
+            )
+        }
     }
 }
 

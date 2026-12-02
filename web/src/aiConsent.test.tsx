@@ -80,36 +80,33 @@ function calls(name: string) {
   return vi.mocked(graphql).mock.calls.filter(([document]) => document.includes(name))
 }
 
-it('asks as soon as the dashboard opens, naming the services and what is sent', async () => {
+it('asks as soon as the dashboard opens, naming the services and what is sent, with Continue alone', async () => {
   serve(false)
   renderIn(<AIConsentGate />)
   await settled()
 
-  const dialog = await screen.findByRole('dialog', { name: 'Allow your assistant to use an AI service?' })
-  expect(dialog.textContent).toContain('OpenAI: conversations, background work')
-  expect(dialog.textContent).toContain("a model run by this server's operator: search by meaning")
+  const dialog = await screen.findByRole('dialog', { name: 'Your assistant works with AI services' })
+  expect(dialog.textContent).toContain('OpenAI')
+  expect(dialog.textContent).toContain('conversations, background work')
+  expect(dialog.textContent).toContain("a model run by this server's operator")
   expect(within(dialog).getByRole('link', { name: 'Privacy policy' }).getAttribute('href')).toBe(
     'https://openai.com/policies/privacy-policy',
   )
   expect(dialog.textContent).toContain('mail, calendar, contacts, notes, documents, photos, finance records')
   expect(dialog.textContent).toContain('Nothing is sent for advertising')
+  expect(dialog.textContent).toContain('Continue allows your assistant')
+  // No way out but Continue: neither Escape nor a click beside it closes it.
+  expect(
+    within(dialog)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['Continue'])
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.getByRole('dialog')).toBeTruthy()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
   await waitFor(() => expect(calls('GiveAIConsent').length).toBe(1))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-})
-
-it('leaves the person alone after Not now until a turn is actually refused', async () => {
-  serve(false)
-  renderIn(<AIConsentGate />)
-  await settled()
-
-  fireEvent.click(await screen.findByRole('button', { name: 'Not now' }))
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(calls('GiveAIConsent').length).toBe(0)
-
-  act(() => void window.dispatchEvent(new Event(AI_CONSENT_REQUIRED_EVENT)))
-  expect(await screen.findByRole('dialog')).toBeTruthy()
 })
 
 it('does not ask somebody who already agreed', async () => {
@@ -117,6 +114,9 @@ it('does not ask somebody who already agreed', async () => {
   renderIn(<AIConsentGate />)
   await settled()
   act(() => void window.dispatchEvent(new Event(AI_CONSENT_REQUIRED_EVENT)))
+  await act(async () => {
+    await Promise.resolve()
+  })
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
@@ -151,8 +151,7 @@ it('asks again, naming the new service, when the server uses one the person has 
   )
   renderIn(<AIConsentGate />)
   await settled()
-  const dialog = await screen.findByRole('dialog')
-  expect(dialog.textContent).toContain('now uses an AI service you have not agreed to')
+  const dialog = await screen.findByRole('dialog', { name: 'Your assistant now works with a new AI service' })
   expect(dialog.textContent).toContain('OpenAI (new)')
 })
 

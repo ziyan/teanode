@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { AGENT_TURNED_EVENT } from './agentPreferences'
 import { AI_CONSENT_REQUIRED_EVENT, graphql } from './api'
 import { formatTime } from './components/common'
-import { ConfirmDialog, FormDialog } from './components/dialog'
+import { ConfirmDialog } from './components/dialog'
+import { GlobeIcon, ServerIcon, ShieldIcon } from './components/icons'
 import { SettingsRow, SettingsSection } from './components/settingsList'
 import { useToast } from './components/toast'
 import { useTranslation } from './i18n/i18n'
@@ -119,8 +120,11 @@ function useUseWords(): (codes: string[]) => string {
   )
 }
 
-// AIConsentProviders lists the services this server sends to, each with what
-// it is used for and, where there is one, a link to its privacy policy.
+// AIConsentProviders lists the services this server sends to, one row for
+// each in the manner of a welcome screen: a symbol, the name, what it is used
+// for and, where one is configured, a link to its privacy policy. The list
+// scrolls in a box of its own, so the title, the small print and Continue
+// stay in view however many services a server uses.
 export function AIConsentProviders({ consent }: { consent: AIConsent }) {
   const { t } = useTranslation()
   const uses = useUseWords()
@@ -128,52 +132,65 @@ export function AIConsentProviders({ consent }: { consent: AIConsent }) {
     <ul className="ai-consent-providers">
       {consent.providers.map((provider) => (
         <li key={`${provider.providerName}-${provider.isSelfHosted}`}>
-          <strong>{provider.isSelfHosted ? t('aiConsent.selfHosted') : provider.providerName}</strong>
-          {provider.isNew && consent.isConsentGiven ? ` (${t('aiConsent.new')})` : ''}
-          {': '}
-          {uses(provider.usedFor)}
-          {provider.privacyUrl ? (
-            <>
-              {' · '}
+          <span className="ai-consent-provider-symbol">
+            {provider.isSelfHosted ? <ServerIcon size={28} /> : <GlobeIcon size={28} />}
+          </span>
+          <span className="ai-consent-provider-words">
+            <strong>
+              {provider.isSelfHosted ? t('aiConsent.selfHosted') : provider.providerName}
+              {provider.isNew && consent.isConsentGiven ? ` (${t('aiConsent.new')})` : ''}
+            </strong>
+            <span className="muted">{uses(provider.usedFor)}</span>
+            {provider.privacyUrl ? (
               <a href={provider.privacyUrl} target="_blank" rel="noopener noreferrer">
                 {t('aiConsent.privacyPolicy')}
               </a>
-            </>
-          ) : null}
+            ) : null}
+          </span>
         </li>
       ))}
     </ul>
   )
 }
 
-// AIConsentWords is what the person is asked to agree to, in plain words:
-// which services and for what, what is sent, and that none of it is for
-// advertising.
-export function AIConsentWords({ consent }: { consent: AIConsent }) {
-  const { t } = useTranslation()
-  return (
-    <>
-      <p>{consent.isConsentGiven ? t('aiConsent.addedService') : t('aiConsent.providersIntro')}</p>
-      <AIConsentProviders consent={consent} />
-      <p>{t('aiConsent.whatIsSent')}</p>
-      <p>{t('aiConsent.noAds')}</p>
-    </>
-  )
-}
-
-// AIConsentDialog asks once, with two ways out. "Not now" leaves everything as
-// it was: the assistant asks again the next time somebody tries to use it.
-export function AIConsentDialog({ consent, onClose }: { consent: AIConsent; onClose: () => void }) {
+// AIConsentDialog asks whether the assistant may send the person's data to
+// the AI services, as a welcome screen does: a title in two lines, one row
+// for each service, what is sent in small print, and Continue. Asked by the
+// dashboard itself it has no other way out, since the assistant is most of
+// the dashboard: a person who does not agree leaves, or withdraws later in
+// Settings, which turns the assistant off. Opened from Settings, onDismiss
+// lets Escape and a click beside it close it again.
+export function AIConsentDialog({
+  consent,
+  onDone,
+  onDismiss,
+}: {
+  consent: AIConsent
+  onDone: () => void
+  onDismiss?: () => void
+}) {
   const { t } = useTranslation()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
+  const dismissRef = useRef(onDismiss)
+  dismissRef.current = onDismiss
+  const continueRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    continueRef.current?.focus()
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented) dismissRef.current?.()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   async function allow() {
     setBusy(true)
     try {
       await giveAIConsent()
       toast.done(t('aiConsent.allowed'))
-      onClose()
+      onDone()
     } catch (caught) {
       toast.failure(caught, t('aiConsent.failed'))
     } finally {
@@ -181,53 +198,59 @@ export function AIConsentDialog({ consent, onClose }: { consent: AIConsent; onCl
     }
   }
 
+  const isAskedAgain = consent.isConsentGiven
   return (
-    <FormDialog
-      title={t('aiConsent.title')}
-      submitLabel={t('aiConsent.allow')}
-      closeLabel={t('aiConsent.notNow')}
-      busy={busy}
-      onSubmit={() => void allow()}
-      onClose={onClose}
-    >
-      <AIConsentWords consent={consent} />
-    </FormDialog>
+    <div className="dialog-scrim" onMouseDown={(event) => event.target === event.currentTarget && onDismiss?.()}>
+      <div className="dialog ai-consent-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-consent-title">
+        <h2 id="ai-consent-title" className="ai-consent-title">
+          <span className="ai-consent-title-lead">
+            {t(isAskedAgain ? 'aiConsent.titleAgainLead' : 'aiConsent.titleLead')}
+          </span>{' '}
+          <span>{t(isAskedAgain ? 'aiConsent.titleAgainRest' : 'aiConsent.titleRest')}</span>
+        </h2>
+        <AIConsentProviders consent={consent} />
+        <div className="ai-consent-small-print">
+          <ShieldIcon size={22} />
+          <p>{t('aiConsent.whatIsSent')}</p>
+          <p>
+            {t('aiConsent.noAds')} {t('aiConsent.continueAllows')}
+          </p>
+        </div>
+        <button
+          ref={continueRef}
+          type="button"
+          className="primary ai-consent-continue"
+          disabled={busy}
+          onClick={() => void allow()}
+        >
+          {t('aiConsent.continue')}
+        </button>
+      </div>
+    </div>
   )
 }
 
 // AIConsentGate is mounted once, inside the signed-in shell. It shows the
-// dialog as soon as the dashboard opens on somebody who has not agreed, since
-// nearly every page uses the assistant, and whenever any answer is the
-// server's refusal.
+// dialog as soon as the dashboard opens on somebody who has not agreed and
+// whose assistant is on (the server says which), since nearly every page uses
+// the assistant, and whenever any answer is the server's refusal.
 export function AIConsentGate() {
   const session = useOptionalSession()
   const isAssistantPerson = Boolean(
     session?.authenticated && session.services?.isAssistantEnabled && hasPermission(session.permissions, 'agent:use'),
   )
-  const { consent } = useAIConsent()
-  // After "Not now" it waits for the next page load; the refusal of a turn
-  // that was actually sent still asks.
-  const [isDeclined, setIsDeclined] = useState(false)
-  const [isRefused, setIsRefused] = useState(false)
+  const { consent, reload } = useAIConsent()
   const isMissing = isAssistantPerson && consent !== null && consent.isConsentNeeded
 
+  // A refusal means what was read may be out of date (the operator added a
+  // service since): read it again, and the dialog follows.
   useEffect(() => {
-    if (!isMissing) return
-    const onRequired = () => setIsRefused(true)
-    window.addEventListener(AI_CONSENT_REQUIRED_EVENT, onRequired)
-    return () => window.removeEventListener(AI_CONSENT_REQUIRED_EVENT, onRequired)
-  }, [isMissing])
+    window.addEventListener(AI_CONSENT_REQUIRED_EVENT, reload)
+    return () => window.removeEventListener(AI_CONSENT_REQUIRED_EVENT, reload)
+  }, [reload])
 
-  if (!isMissing || !consent || (isDeclined && !isRefused)) return null
-  return (
-    <AIConsentDialog
-      consent={consent}
-      onClose={() => {
-        setIsDeclined(true)
-        setIsRefused(false)
-      }}
-    />
-  )
+  if (!isMissing || !consent) return null
+  return <AIConsentDialog consent={consent} onDone={reload} />
 }
 
 // AIConsentSettings is the row in the agent's settings: what was agreed and
@@ -287,10 +310,11 @@ export function AIConsentSettings({ onChanged }: { onChanged?: () => void }) {
       {isAsking && (
         <AIConsentDialog
           consent={consent}
-          onClose={() => {
+          onDone={() => {
             setIsAsking(false)
             onChanged?.()
           }}
+          onDismiss={() => setIsAsking(false)}
         />
       )}
       {isWithdrawing && (
