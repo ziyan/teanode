@@ -103,8 +103,6 @@ data class AgentFeedMediaView(
     val videoUrl: String? = null,
     /** A picture's page; missing for the others. */
     val linkUrl: String? = null,
-    /** The photo of the person's library this is, which a tap opens in Photos; missing for the others and from an older server. */
-    val photoId: String? = null,
     val siteName: String? = null,
     val mediaCaption: String? = null,
     /** The size in pixels; missing when the server does not know it. */
@@ -129,6 +127,8 @@ data class AgentFeedMediaView(
     val fileSize: Int? = null,
     /** The server path that hands the file to the signed-in person; missing for the others. */
     val fileUrl: String? = null,
+    /** The photo of the person's library this is, which a tap opens in Photos; missing for the others and from an older server. */
+    val photoId: String? = null,
 ) {
     val kind: AgentFeedMediaKind get() = AgentFeedMediaKind.of(feedMediaKind)
 
