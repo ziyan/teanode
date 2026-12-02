@@ -289,7 +289,7 @@ func SumSpend(tx db.Transaction, configuration *config.Configuration, agentId st
 // paths that call a model without going through Ask or the worker (a drafted
 // reply, the voice sockets, a spoken answer) all pass here first.
 func RequireBudget(tx db.Transaction, configuration *config.Configuration, agent *models.Agent, owner *models.User, now time.Time) error {
-	if !HasAIConsent(owner) {
+	if !HasAIConsent(owner, &configuration.Agent) {
 		return ErrAIConsentRequired
 	}
 	budget, err := CheckBudget(tx, configuration, agent, owner, now)

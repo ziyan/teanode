@@ -27,15 +27,25 @@ export const AI_CONSENT_CHANGED_EVENT = 'teanode:ai-consent-changed'
 export interface AIConsentProvider {
   providerName: string
   isSelfHosted: boolean
+  // What this server uses it for, as codes: conversation, background,
+  // decisions, embeddings, transcription, voice.
+  usedFor: string[]
+  privacyUrl: string
+  // Added after the person agreed, or they have not agreed at all.
+  isNew: boolean
 }
 
 export interface AIConsent {
   isConsentGiven: boolean
+  // The server uses a service the person has not agreed to; false while it
+  // uses none, and then nobody is asked.
+  isConsentNeeded: boolean
   consentedAt: string | null
   providers: AIConsentProvider[]
 }
 
-const FIELDS = '{ isConsentGiven consentedAt providers { providerName isSelfHosted } }'
+const FIELDS =
+  '{ isConsentGiven isConsentNeeded consentedAt providers { providerName isSelfHosted usedFor privacyUrl isNew } }'
 
 export async function readAIConsent(): Promise<AIConsent> {
   const data = await graphql<{ ReadAIConsent: AIConsent }>(`query { ReadAIConsent ${FIELDS} }`)
@@ -85,18 +95,71 @@ export function useAIConsent(): { consent: AIConsent | null; reload: () => void 
   return { consent, reload }
 }
 
+// useUseWords says what a service is used for, in the person's language.
+function useUseWords(): (codes: string[]) => string {
+  const { t } = useTranslation()
+  return useCallback(
+    (codes: string[]) =>
+      codes
+        .map((code) => {
+          switch (code) {
+            case 'conversation':
+              return t('aiConsent.useConversation')
+            case 'background':
+              return t('aiConsent.useBackground')
+            case 'decisions':
+              return t('aiConsent.useDecisions')
+            case 'embeddings':
+              return t('aiConsent.useEmbeddings')
+            case 'transcription':
+              return t('aiConsent.useTranscription')
+            case 'voice':
+              return t('aiConsent.useVoice')
+            default:
+              return code
+          }
+        })
+        .join(', '),
+    [t],
+  )
+}
+
+// AIConsentProviders lists the services this server sends to, each with what
+// it is used for and, where there is one, a link to its privacy policy.
+export function AIConsentProviders({ consent }: { consent: AIConsent }) {
+  const { t } = useTranslation()
+  const uses = useUseWords()
+  return (
+    <ul>
+      {consent.providers.map((provider) => (
+        <li key={`${provider.providerName}-${provider.isSelfHosted}`}>
+          <strong>{provider.isSelfHosted ? t('aiConsent.selfHosted') : provider.providerName}</strong>
+          {provider.isNew && consent.isConsentGiven ? ` (${t('aiConsent.new')})` : ''}
+          {': '}
+          {uses(provider.usedFor)}
+          {provider.privacyUrl ? (
+            <>
+              {' · '}
+              <a href={provider.privacyUrl} target="_blank" rel="noopener noreferrer">
+                {t('aiConsent.privacyPolicy')}
+              </a>
+            </>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 // AIConsentWords is what the person is asked to agree to, in plain words:
-// which services, what is sent, and that none of it is for advertising.
+// which services and for what, what is sent, and that none of it is for
+// advertising.
 export function AIConsentWords({ consent }: { consent: AIConsent }) {
   const { t } = useTranslation()
-  const names = useProviderNames()
   return (
     <>
-      <p>
-        {consent.providers.length > 0
-          ? t('aiConsent.providersOne', { providers: names(consent.providers) })
-          : t('aiConsent.providersNone')}
-      </p>
+      <p>{consent.isConsentGiven ? t('aiConsent.addedService') : t('aiConsent.providersIntro')}</p>
+      <AIConsentProviders consent={consent} />
       <p>{t('aiConsent.whatIsSent')}</p>
       <p>{t('aiConsent.noAds')}</p>
     </>
@@ -151,7 +214,7 @@ export function AIConsentGate() {
   // After "Not now" the proactive ask waits for the next page load; the
   // refusal of a turn that was actually sent still asks.
   const [isDeclined, setIsDeclined] = useState(false)
-  const isMissing = isAssistantPerson && consent !== null && !consent.isConsentGiven
+  const isMissing = isAssistantPerson && consent !== null && consent.isConsentNeeded
 
   useEffect(() => {
     if (!isMissing) return
@@ -198,9 +261,10 @@ export function AIConsentSettings({ onChanged }: { onChanged?: () => void }) {
   const [isAsking, setIsAsking] = useState(false)
   const [isWithdrawing, setIsWithdrawing] = useState(false)
   const [busy, setBusy] = useState(false)
-  if (!consent) return null
+  // A server that uses no AI service has nothing to agree to or withdraw.
+  if (!consent || consent.providers.length === 0) return null
 
-  const providers = consent.providers.length > 0 ? names(consent.providers) : t('aiConsent.selfHosted')
+  const providers = names(consent.providers)
   async function withdraw() {
     setBusy(true)
     try {
@@ -222,12 +286,14 @@ export function AIConsentSettings({ onChanged }: { onChanged?: () => void }) {
       <SettingsRow
         title={t('aiConsent.settingsTitle')}
         subtitle={
-          consent.isConsentGiven && consent.consentedAt
+          consent.isConsentGiven && !consent.isConsentNeeded && consent.consentedAt
             ? t('aiConsent.settingsAllowed', { date: formatTime(consent.consentedAt), providers })
-            : t('aiConsent.settingsNotAllowed', { providers })
+            : consent.isConsentGiven
+              ? t('aiConsent.settingsAskAgain', { providers })
+              : t('aiConsent.settingsNotAllowed', { providers })
         }
         actions={
-          consent.isConsentGiven ? (
+          consent.isConsentGiven && !consent.isConsentNeeded ? (
             <button type="button" className="danger" disabled={busy} onClick={() => setIsWithdrawing(true)}>
               {t('aiConsent.withdraw')}
             </button>

@@ -21,12 +21,13 @@ import (
 // agreed to the AI provider: every request the model receives is counted, so
 // a test can say that nothing reached it.
 type consentFixture struct {
-	database     db.Database
-	worker       *agent.Agent
-	modelRequest *[]map[string]any
-	owner        *models.User
-	found        *models.Agent
-	conversation *models.AgentConversation
+	database      db.Database
+	configuration *config.Configuration
+	worker        *agent.Agent
+	modelRequest  *[]map[string]any
+	owner         *models.User
+	found         *models.Agent
+	conversation  *models.AgentConversation
 }
 
 func newConsentFixture(t *testing.T) *consentFixture {
@@ -47,7 +48,7 @@ func newConsentFixture(t *testing.T) *consentFixture {
 		t.Fatalf("storage.Open: %s", err)
 	}
 	worker := agent.New(&agent.Settings{Database: database, Storage: store, Registry: registry, Configuration: func() *config.Configuration { return configuration }, Instance: "test", Tick: time.Hour})
-	fixture := &consentFixture{database: database, worker: worker, modelRequest: requests}
+	fixture := &consentFixture{configuration: configuration, database: database, worker: worker, modelRequest: requests}
 	t.Cleanup(func() { worker.Stop(); model.Close(); closeDatabase() })
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		var err error
@@ -72,6 +73,7 @@ func (self *consentFixture) agree(t *testing.T) {
 		updated, err := tx.UpdateUser(self.owner.ID, func(user *models.User) error {
 			now := time.Now()
 			user.AIConsentAt = &now
+			user.AIConsentProviders = self.configuration.Agent.ConsentProviderKeys()
 			return nil
 		})
 		if err != nil {
@@ -223,7 +225,7 @@ func TestTheBudgetCheckRefusesAPersonWhoHasNotAgreed(t *testing.T) {
 	check := func() error {
 		var err error
 		dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
-			err = agent.RequireBudget(tx, config.Default(), fixture.found, fixture.owner, time.Now())
+			err = agent.RequireBudget(tx, fixture.configuration, fixture.found, fixture.owner, time.Now())
 		})
 		return err
 	}
@@ -233,5 +235,44 @@ func TestTheBudgetCheckRefusesAPersonWhoHasNotAgreed(t *testing.T) {
 	fixture.agree(t)
 	if err := check(); err != nil {
 		t.Fatalf("a person who agreed was refused: %v", err)
+	}
+}
+
+// Agreeing is to the services there were. When the operator adds one the
+// person has not agreed to, every turn waits for them to agree again, and
+// nothing is sent to the old service meanwhile either; when they agree the
+// turn goes through.
+func TestAServiceAddedAfterTheAgreementAsksAgain(t *testing.T) {
+	fixture := newConsentFixture(t)
+	fixture.agree(t)
+	run, err := fixture.ask("first")
+	if err != nil {
+		t.Fatalf("a turn after agreeing answered %v", err)
+	}
+	collect(run)
+	before := len(*fixture.modelRequest)
+
+	fixture.configuration.Agent.Providers = append(fixture.configuration.Agent.Providers,
+		config.AgentProvider{Name: "second", Kind: "anthropic", APIKey: "k"})
+	fixture.configuration.Agent.Models.Fast = "second:small"
+	if _, err := fixture.ask("second"); !errors.Is(err, agent.ErrAIConsentRequired) {
+		t.Fatalf("a turn with a service the person has not agreed to answered %v", err)
+	}
+	if len(*fixture.modelRequest) != before {
+		t.Fatal("the model received a request while a new service waited for the person's agreement")
+	}
+
+	fixture.agree(t)
+	run, err = fixture.ask("third")
+	if err != nil {
+		t.Fatalf("a turn after agreeing again answered %v", err)
+	}
+	collect(run)
+
+	// Taking a service away asks nobody.
+	fixture.configuration.Agent.Models.Fast = ""
+	fixture.configuration.Agent.Providers = fixture.configuration.Agent.Providers[:1]
+	if _, err := fixture.ask("fourth"); err != nil {
+		t.Fatalf("removing a service asked again: %v", err)
 	}
 }

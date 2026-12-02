@@ -40,23 +40,24 @@ type UserOperation interface {
 }
 
 type userModel struct {
-	ID                string     `gorm:"column:id;primaryKey"`
-	CreatedAt         time.Time  `gorm:"column:created_at"`
-	ModifiedAt        time.Time  `gorm:"column:modified_at"`
-	Username          string     `gorm:"column:username"`
-	Name              string     `gorm:"column:name"`
-	PasswordHash      *string    `gorm:"column:password_hash"`
-	Email             string     `gorm:"column:email"`
-	DisabledAt        *time.Time `gorm:"column:disabled_at"`
-	Locale            string     `gorm:"column:locale"`
-	LocaleSeen        string     `gorm:"column:locale_seen"`
-	Timezone          string     `gorm:"column:timezone"`
-	TimezoneMode      string     `gorm:"column:timezone_mode"`
-	TimezoneSeenAt    *time.Time `gorm:"column:timezone_seen_at"`
-	MeasurementSystem string     `gorm:"column:measurement_system"`
-	ContactID         *string    `gorm:"column:contact_id"`
-	Pronoun           *string    `gorm:"column:pronoun"`
-	AIConsentAt       *time.Time `gorm:"column:ai_consent_at"`
+	ID                 string     `gorm:"column:id;primaryKey"`
+	CreatedAt          time.Time  `gorm:"column:created_at"`
+	ModifiedAt         time.Time  `gorm:"column:modified_at"`
+	Username           string     `gorm:"column:username"`
+	Name               string     `gorm:"column:name"`
+	PasswordHash       *string    `gorm:"column:password_hash"`
+	Email              string     `gorm:"column:email"`
+	DisabledAt         *time.Time `gorm:"column:disabled_at"`
+	Locale             string     `gorm:"column:locale"`
+	LocaleSeen         string     `gorm:"column:locale_seen"`
+	Timezone           string     `gorm:"column:timezone"`
+	TimezoneMode       string     `gorm:"column:timezone_mode"`
+	TimezoneSeenAt     *time.Time `gorm:"column:timezone_seen_at"`
+	MeasurementSystem  string     `gorm:"column:measurement_system"`
+	ContactID          *string    `gorm:"column:contact_id"`
+	Pronoun            *string    `gorm:"column:pronoun"`
+	AIConsentAt        *time.Time `gorm:"column:ai_consent_at"`
+	AIConsentProviders string     `gorm:"column:ai_consent_providers"`
 
 	AvatarFileID    *string    `gorm:"column:avatar_file_id"`
 	AvatarUpdatedAt *time.Time `gorm:"column:avatar_updated_at"`
@@ -105,6 +106,9 @@ func userFromModel(model *userModel, groupIds []string) *models.User {
 		consentedAt := model.AIConsentAt.In(time.Local)
 		user.AIConsentAt = &consentedAt
 	}
+	if model.AIConsentProviders != "" {
+		user.AIConsentProviders = strings.Split(model.AIConsentProviders, "\n")
+	}
 	if model.TimezoneSeenAt != nil {
 		seen := model.TimezoneSeenAt.In(time.Local)
 		user.TimezoneSeenAt = &seen
@@ -124,20 +128,21 @@ func userFromModel(model *userModel, groupIds []string) *models.User {
 
 func userToModel(user *models.User) *userModel {
 	model := &userModel{
-		ID:                user.ID,
-		CreatedAt:         user.CreatedAt,
-		ModifiedAt:        user.ModifiedAt,
-		Username:          user.Username,
-		Name:              user.Name,
-		Email:             user.Email,
-		Locale:            user.Locale,
-		LocaleSeen:        user.LocaleSeen,
-		Timezone:          user.Timezone,
-		TimezoneMode:      user.TimezoneMode,
-		TimezoneSeenAt:    user.TimezoneSeenAt,
-		MeasurementSystem: user.MeasurementSystem,
-		DisabledAt:        user.DisabledAt,
-		AIConsentAt:       user.AIConsentAt,
+		ID:                 user.ID,
+		CreatedAt:          user.CreatedAt,
+		ModifiedAt:         user.ModifiedAt,
+		Username:           user.Username,
+		Name:               user.Name,
+		Email:              user.Email,
+		Locale:             user.Locale,
+		LocaleSeen:         user.LocaleSeen,
+		Timezone:           user.Timezone,
+		TimezoneMode:       user.TimezoneMode,
+		TimezoneSeenAt:     user.TimezoneSeenAt,
+		MeasurementSystem:  user.MeasurementSystem,
+		DisabledAt:         user.DisabledAt,
+		AIConsentAt:        user.AIConsentAt,
+		AIConsentProviders: strings.Join(user.AIConsentProviders, "\n"),
 	}
 	if user.PasswordHash != "" {
 		hash := user.PasswordHash

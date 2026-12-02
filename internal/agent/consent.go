@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 )
@@ -46,8 +47,13 @@ func isExemptFromAIConsent(kind models.AgentJobKind) bool {
 // to an AI provider. Every path that would call a model for them asks here
 // first: Ask for turns, the worker for background jobs, and the few calls
 // made on a request (a drafted reply, a search by meaning, a voice message).
-func HasAIConsent(user *models.User) bool {
-	return user.HasAIConsent()
+//
+// The person agreed to the services the configuration names, not to AI in
+// general: an operator who adds one asks everybody again, and until they
+// answer nothing is sent to any of them. A configuration with none asks
+// nobody.
+func HasAIConsent(user *models.User, configuration *config.Agent) bool {
+	return user.HasAgreedTo(configuration.ConsentProviderKeys())
 }
 
 // hasAIConsentOf reads the person's agreement as it stands now, for the calls
@@ -60,7 +66,7 @@ func (self *Agent) hasAIConsentOf(ctx context.Context, userId string) (bool, err
 	}); err != nil {
 		return false, err
 	}
-	return HasAIConsent(user), nil
+	return HasAIConsent(user, &self.settings.Configuration().Agent), nil
 }
 
 // hasAIConsentOfAgent is hasAIConsentOf for the person an agent belongs to.
@@ -78,5 +84,11 @@ func (self *Agent) hasAIConsentOfAgent(ctx context.Context, agentId string) bool
 		log.Warningf("cannot read whether the person of agent %s agreed to the AI provider: %s", agentId, err)
 		return false
 	}
-	return HasAIConsent(user)
+	return HasAIConsent(user, &self.settings.Configuration().Agent)
+}
+
+// HasAgreed is HasAIConsent against the configuration this agent runs on, for
+// the callers that hold the agent and not its configuration.
+func (self *Agent) HasAgreed(user *models.User) bool {
+	return HasAIConsent(user, &self.settings.Configuration().Agent)
 }

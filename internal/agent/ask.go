@@ -670,7 +670,7 @@ func (self *Agent) Ask(settings *AskSettings) (*AskRun, error) {
 	}
 	// Every turn, the person's own and the ones the agent starts for them,
 	// sends what the person has to an AI provider. They agree first.
-	if !HasAIConsent(settings.Owner) {
+	if !HasAIConsent(settings.Owner, &configuration.Agent) {
 		return nil, ErrAIConsentRequired
 	}
 	// A turn in a chat answers there, to everybody in it, and a turn somebody

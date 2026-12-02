@@ -74,6 +74,13 @@ CREATE FUNCTION "test_default_ai_consent"() RETURNS trigger AS $body$
 BEGIN
 	IF NEW."ai_consent_at" IS NULL AND NEW."username" NOT LIKE 'unconsented-%' THEN
 		NEW."ai_consent_at" := now();
+		-- Every service a test configures: the kinds, at the company's address or
+		-- at a server run on this machine.
+		NEW."ai_consent_providers" := (
+			SELECT string_agg(kind || host, E'\n')
+			FROM unnest(ARRAY['openai', 'anthropic', 'gemini', 'typesafe', 'openai-codex']) AS kind,
+			     unnest(ARRAY['', '@127.0.0.1', '@localhost', '@::1']) AS host
+		);
 	END IF;
 	RETURN NEW;
 END

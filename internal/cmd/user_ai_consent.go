@@ -87,28 +87,39 @@ func printAIConsent(command *cli.Command, consent *client.AIConsent) error {
 	if command.Bool("json") {
 		return PrintJSON(consent)
 	}
-	if consent.IsConsentGiven && consent.ConsentedAt != nil {
-		fmt.Printf("you agreed on %s that your assistant may send your data to: %s\n", consent.ConsentedAt.Local().Format("2006-01-02 15:04"), aiProviderNames(consent))
+	if len(consent.Providers) == 0 {
+		fmt.Println("this server uses no AI service, so nothing of yours is sent and nothing is asked")
 		return nil
 	}
-	fmt.Printf("you have not agreed, so nothing of yours is sent to: %s\n", aiProviderNames(consent))
-	fmt.Println("allow it with: teanode user ai-consent allow")
+	switch {
+	case consent.IsConsentGiven && !consent.IsConsentNeeded && consent.ConsentedAt != nil:
+		fmt.Printf("you agreed on %s that your assistant may send your data to:\n", consent.ConsentedAt.Local().Format("2006-01-02 15:04"))
+	case consent.IsConsentGiven:
+		fmt.Println("you agreed earlier, but this server now uses a service you have not agreed to, so nothing is sent until you agree again to:")
+	default:
+		fmt.Println("you have not agreed, so nothing of yours is sent to:")
+	}
+	for _, provider := range consent.Providers {
+		line := "  " + aiProviderName(provider) + ": " + strings.Join(provider.UsedFor, ", ")
+		if provider.IsNew && consent.IsConsentGiven {
+			line += " (new)"
+		}
+		if provider.PrivacyURL != "" {
+			line += "  " + provider.PrivacyURL
+		}
+		fmt.Println(line)
+	}
+	if consent.IsConsentNeeded {
+		fmt.Println("allow it with: teanode user ai-consent allow")
+	}
 	return nil
 }
 
-// aiProviderNames is the providers as a sentence's list: a self-hosted model
-// is said to be one.
-func aiProviderNames(consent *client.AIConsent) string {
-	if len(consent.Providers) == 0 {
-		return "no AI provider (the operator has set none up)"
+// aiProviderName is a service as a line names it: a self-hosted model is said
+// to be one.
+func aiProviderName(provider *client.AIConsentProvider) string {
+	if provider.IsSelfHosted {
+		return "a self-hosted model (" + provider.ProviderName + " compatible)"
 	}
-	names := make([]string, 0, len(consent.Providers))
-	for _, provider := range consent.Providers {
-		if provider.IsSelfHosted {
-			names = append(names, "a self-hosted model ("+provider.ProviderName+" compatible)")
-			continue
-		}
-		names = append(names, provider.ProviderName)
-	}
-	return strings.Join(names, ", ")
+	return provider.ProviderName
 }

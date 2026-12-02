@@ -36,7 +36,7 @@ func TestTheAIConsentMigrationStartsEmptyAndReverses(t *testing.T) {
 		t.Fatalf("ReadFile: %s", err)
 	}
 	dbtest.Exec(t, database, string(reverse))
-	if got := dbtest.QueryString(t, database, `SELECT count(*)::text FROM information_schema.columns WHERE table_name = 'user' AND column_name = 'ai_consent_at'`); got != "0" {
+	if got := dbtest.QueryString(t, database, `SELECT count(*)::text FROM information_schema.columns WHERE table_name = 'user' AND column_name IN ('ai_consent_at', 'ai_consent_providers')`); got != "0" {
 		t.Error("the user table still has the column")
 	}
 }

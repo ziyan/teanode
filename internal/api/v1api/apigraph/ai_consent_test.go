@@ -3,6 +3,7 @@ package apigraph
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/config"
@@ -102,10 +103,11 @@ func TestGivingTheAgreementKeepsTheFirstTimeAndWithdrawingTurnsTheAgentOff(t *te
 	})
 }
 
-// The screen names the services the server sends to: each once, by the
-// company's name, a model at the operator's own address as self-hosted, and
-// nothing that is switched off or that no model uses.
-func TestTheAIProvidersAreNamedOnceEachAndSelfHostedAreSaidSo(t *testing.T) {
+// The screen names the services the server uses: each once, by the company's
+// name, with what this server uses it for and the company's privacy page, a
+// model at the operator's own address as self-hosted without one, and nothing
+// that is switched off or that no model uses.
+func TestTheAIProvidersAreNamedOnceEachWithTheirUsesAndPrivacyPages(t *testing.T) {
 	off := false
 	configuration := &config.Agent{
 		Providers: []config.AgentProvider{
@@ -125,17 +127,46 @@ func TestTheAIProvidersAreNamedOnceEachAndSelfHostedAreSaidSo(t *testing.T) {
 		},
 	}
 	got := []string{}
-	for _, provider := range aiConsentProviders(configuration) {
-		name := provider.ProviderName
+	for _, provider := range configuration.ConsentProviders() {
+		line := provider.Name
 		if provider.IsSelfHosted {
-			name += " (self-hosted)"
+			line += " (self-hosted)"
 		}
-		got = append(got, name)
+		got = append(got, line+" "+strings.Join(provider.UsedFor, "+")+" "+provider.PrivacyURL)
 	}
-	if want := "OpenAI, OpenAI (self-hosted), Anthropic"; strings.Join(got, ", ") != want {
-		t.Errorf("named %q, expected %q", strings.Join(got, ", "), want)
+	want := []string{
+		"OpenAI conversation+background https://openai.com/policies/privacy-policy",
+		"OpenAI (self-hosted) embeddings ",
+		"Anthropic conversation https://www.anthropic.com/legal/privacy",
 	}
-	if providers := aiConsentProviders(&config.Agent{}); providers == nil || len(providers) != 0 {
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("named\n%s\nexpected\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if providers := (&config.Agent{}).ConsentProviders(); len(providers) != 0 {
 		t.Errorf("a server with no model named %v", providers)
+	}
+}
+
+// Agreeing is to the services there are: when the operator adds one the person
+// is asked again and the view lists it as new, removing one asks nobody, and a
+// server with no service at all never asks.
+func TestAgreementCoversTheServicesThereWereAndAsksAgainForANewOne(t *testing.T) {
+	user := &models.User{}
+	one := []string{"openai"}
+	two := []string{"openai", "anthropic"}
+	if !user.HasAgreedTo(nil) {
+		t.Error("a server with no AI service asked somebody")
+	}
+	if user.HasAgreedTo(one) {
+		t.Error("a person who has not agreed has agreed")
+	}
+	now := time.Now()
+	user.AIConsentAt, user.AIConsentProviders = &now, one
+	if !user.HasAgreedTo(one) || user.HasAgreedTo(two) || !user.HasAgreedTo(nil) {
+		t.Error("agreeing to one service covered the wrong services")
+	}
+	user.AIConsentProviders = two
+	if !user.HasAgreedTo(one) {
+		t.Error("removing a service asked again")
 	}
 }

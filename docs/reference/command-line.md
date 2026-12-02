@@ -306,9 +306,12 @@ the apps ask once; the command line says the same:
     teanode user ai-consent allow       # agree
     teanode user ai-consent withdraw    # take it back, which also turns your agent off
 
-`show` (the default) names the providers this server's assistant uses, each
-once, by the company's name, and says "a self-hosted model" for one at the
-operator's own address. What is sent is what you type, what you attach and
+`show` (the default) lists the providers this server's assistant uses, each
+once, by the company's name (a "self-hosted model" for one at the operator's
+own address), with what this server uses it for and a link to its privacy
+policy. When the operator adds a provider after you agreed, `show` says you are
+asked again and nothing is sent until you run `allow`; a server with no
+provider asks nobody. What is sent is what you type, what you attach and
 what the assistant reads to answer a request: mail, calendar, contacts, notes,
 documents, photos, finance, location visits, health records and recordings.
 Nothing is sent for advertising. Until you agree, a turn is refused with a

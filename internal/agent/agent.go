@@ -727,7 +727,7 @@ func (self *Agent) execute(job *models.AgentJob, now time.Time) {
 	// What a person has not agreed to send to an AI provider is not sent:
 	// the job waits, and runs once they agree. This is the one place the
 	// worker checks, so no handler needs to.
-	if err == nil && run != nil && !isExemptFromAIConsent(job.Kind) && !HasAIConsent(run.Owner) {
+	if err == nil && run != nil && !isExemptFromAIConsent(job.Kind) && !HasAIConsent(run.Owner, &self.settings.Configuration().Agent) {
 		err = waitForAIConsent(now)
 	}
 	if run != nil {

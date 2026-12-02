@@ -29,14 +29,14 @@ final class AIConsentModel {
     /// already or said "Not now" since the app opened.
     func askIfNeeded(connection: Connection) async {
         if consent == nil { await refresh(connection: connection) }
-        guard let consent, !consent.isConsentGiven, !isDeclined else { return }
+        guard let consent, consent.isConsentNeeded, !isDeclined else { return }
         isAsking = true
     }
 
     /// A turn was refused for want of the agreement: asks, whatever was said
     /// before, because the person has just tried to use the assistant.
     func askAfterRefusal() {
-        if consent?.isConsentGiven != true { isAsking = true }
+        if consent?.isConsentNeeded != false { isAsking = true }
     }
 
     /// Records the agreement and closes the sheet. Throws what the server
@@ -71,12 +71,8 @@ final class AIConsentModel {
 }
 
 extension AIConsent {
-    /// The services as a list in a sentence: a model the operator runs is
-    /// said so rather than by a company's name.
-    var providersText: String {
-        let names = providers.map { $0.isSelfHosted ? String(localized: "a model run by this server's operator") : $0.providerName }
-        return ListFormatter.localizedString(byJoining: names)
-    }
+    /// The services as a list in a sentence.
+    var providersText: String { ListFormatter.localizedString(byJoining: providers.map(\.displayName)) }
 }
 
 /// AIConsentSheet asks once whether the assistant may send the person's data
@@ -142,22 +138,72 @@ struct AIConsentSheet: View {
     }
 }
 
-/// AIConsentWords is what the person is asked to agree to, in plain words.
+/// AIConsentWords is what the person is asked to agree to, in plain words:
+/// which services and what each is used for, what is sent, and that none of
+/// it is for advertising.
 struct AIConsentWords: View {
     let consent: AIConsent
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if consent.providers.isEmpty {
-                Text("Your assistant works by sending data to an AI service. This server's operator has not set one up yet, and when they do it will be the one your data goes to.")
+            if consent.isConsentGiven {
+                Text("This server now uses an AI service you have not agreed to. It uses these, and sends them your data for the purposes listed:")
             } else {
-                Text("Your assistant works by sending data to an AI service. This server sends it to \(consent.providersText).")
+                Text("Your assistant works by sending data to AI services. This server uses these, and sends them your data for the purposes listed:")
+            }
+            ForEach(Array(consent.providers.enumerated()), id: \.offset) { _, provider in
+                AIConsentProviderRow(provider: provider, isAgreedBefore: consent.isConsentGiven)
             }
             Text("What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.")
             Text("Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off.")
         }
         .font(.body)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// AIConsentProviderRow is one service: its name, what it is used for and,
+/// where there is one, a link to its privacy policy.
+struct AIConsentProviderRow: View {
+    let provider: AIConsentProvider
+    /// Whether the person agreed to some services before, so that a new one is
+    /// marked as such.
+    let isAgreedBefore: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(provider.displayName).fontWeight(.semibold)
+                if provider.isNew && isAgreedBefore {
+                    Text("new").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            Text(provider.usedForText).font(.subheadline).foregroundStyle(.secondary)
+            if let address = URL(string: provider.privacyUrl), !provider.privacyUrl.isEmpty {
+                Link("Privacy policy", destination: address).font(.subheadline)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension AIConsentProvider {
+    /// The company's name, or that it is a model the operator runs.
+    var displayName: String { isSelfHosted ? String(localized: "a model run by this server's operator") : providerName }
+
+    /// What it is used for, as a list in a sentence.
+    var usedForText: String {
+        ListFormatter.localizedString(byJoining: usedFor.map { code in
+            switch code {
+            case "conversation": String(localized: "conversations")
+            case "background": String(localized: "background work such as sorting and summaries")
+            case "decisions": String(localized: "classifying")
+            case "embeddings": String(localized: "search by meaning")
+            case "transcription": String(localized: "transcribing recordings")
+            case "voice": String(localized: "voice")
+            default: code
+            }
+        })
     }
 }
 
@@ -176,10 +222,11 @@ struct AIConsentSettingsSection: View {
 
     var body: some View {
         let model = app.aiConsent
+        // A server that uses no AI service has nothing to agree to or withdraw.
         Section {
-            if let consent = model.consent {
+            if let consent = model.consent, !consent.providers.isEmpty {
                 LabeledContent {
-                    if consent.isConsentGiven, let date = consent.consentedDate {
+                    if consent.isConsentGiven, !consent.isConsentNeeded, let date = consent.consentedDate {
                         Text(date, format: .dateTime.year().month().day())
                     } else {
                         Text("Not allowed")
@@ -204,15 +251,18 @@ struct AIConsentSettingsSection: View {
                         } message: {
                             Text("Your assistant is turned off and what it had queued is cancelled. What it learned is kept. You can allow it again later and turn the assistant back on.")
                         }
-                } else {
+                }
+                if consent.isConsentNeeded {
                     Button("Allow") { model.isAsking = true }
                 }
             }
         } footer: {
-            if let consent = model.consent {
-                let providers = consent.providers.isEmpty ? String(localized: "the AI service of this server") : consent.providersText
-                if consent.isConsentGiven {
+            if let consent = model.consent, !consent.providers.isEmpty {
+                let providers = consent.providersText
+                if consent.isConsentGiven, !consent.isConsentNeeded {
                     Text("Your assistant sends your data to \(providers).")
+                } else if consent.isConsentGiven {
+                    Text("Asked again: this server now uses a service you have not agreed to. Nothing is sent to \(providers) until you allow it.")
                 } else {
                     Text("Nothing of yours is sent to \(providers), so your assistant cannot work.")
                 }

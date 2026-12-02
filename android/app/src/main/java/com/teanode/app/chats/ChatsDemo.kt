@@ -356,7 +356,13 @@ private val people = listOf(
 /** The person's agreement to the AI service as the demo server answers it. */
 private fun aiConsentJson(isGiven: Boolean): String = TeaNodeJson.encodeToString(
     AIConsent.serializer(),
-    AIConsent(isGiven, if (isGiven) "2026-10-10T09:00:00Z" else null, listOf(AIConsentProvider("OpenAI"), AIConsentProvider("Anthropic"))),
+    AIConsent(
+        isGiven, isConsentNeeded = !isGiven, consentedAt = if (isGiven) "2026-10-10T09:00:00Z" else null,
+        providers = listOf(
+            AIConsentProvider("OpenAI", usedFor = listOf("conversation", "background", "embeddings"), privacyUrl = "https://openai.com/policies/privacy-policy", isNew = !isGiven),
+            AIConsentProvider("Anthropic", usedFor = listOf("conversation"), privacyUrl = "https://www.anthropic.com/legal/privacy", isNew = !isGiven),
+        ),
+    ),
 )
 
 /**

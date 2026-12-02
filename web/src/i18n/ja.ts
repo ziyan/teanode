@@ -8377,10 +8377,6 @@ export const ja: Catalog = {
   'feed.openPlayback': '{camera} の録画を開く',
   'feed.watchLive': 'ライブを見る',
   'aiConsent.title': 'アシスタントにAIサービスの利用を許可しますか？',
-  'aiConsent.providersOne':
-    'アシスタントはAIサービスにデータを送って動作します。このサーバーは {providers} に送信します。',
-  'aiConsent.providersNone':
-    'アシスタントはAIサービスにデータを送って動作します。このサーバーの管理者はまだAIサービスを設定していません。設定されると、データはそこに送られます。',
   'aiConsent.selfHosted': 'このサーバーの管理者が運用するモデル',
   'aiConsent.whatIsSent':
     '送られるもの：入力した文章、添付したファイルや写真、そしてリクエストへの回答や作業のためにアシスタントが読む内容（メール、カレンダー、連絡先、メモ、書類、写真、家計の記録、訪れた場所、健康記録、文字起こしする録音）。',
@@ -8399,4 +8395,18 @@ export const ja: Catalog = {
   'aiConsent.withdrawTitle': '許可を取り消しますか？',
   'aiConsent.withdrawBody':
     'アシスタントはオフになり、待機中の作業は取り消されます。学習した内容は残ります。後でもう一度許可し、アシスタントをオンに戻せます。',
+  'aiConsent.providersIntro':
+    'アシスタントはAIサービスにデータを送って動作します。このサーバーは次のサービスを使い、記載の目的であなたのデータを送ります。',
+  'aiConsent.addedService':
+    'このサーバーは、まだ許可していないAIサービスを使うようになりました。次のサービスを使い、記載の目的であなたのデータを送ります。',
+  'aiConsent.new': '新規',
+  'aiConsent.privacyPolicy': 'プライバシーポリシー',
+  'aiConsent.useConversation': '会話',
+  'aiConsent.useBackground': '仕分けや要約などのバックグラウンド作業',
+  'aiConsent.useDecisions': '分類',
+  'aiConsent.useEmbeddings': '意味による検索',
+  'aiConsent.useTranscription': '録音の文字起こし',
+  'aiConsent.useVoice': '音声',
+  'aiConsent.settingsAskAgain':
+    'もう一度確認します。このサーバーは、まだ許可していないサービスを使うようになりました。許可するまで {providers} には何も送られません。',
 }

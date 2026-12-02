@@ -6,7 +6,7 @@ This ExecPlan is a living document, kept as described in `~/.claude/PLAN.md`. Th
 
 TeaNode's assistant works by sending a person's words, attachments and what it reads for a request to the AI service the server's operator configured (OpenAI, Anthropic, Google, a model the operator runs, and so on). The apps never talk to a provider themselves; only the server does. Apple's App Review (guideline 5.1.2(i)) asks that the app obtain the person's explicit consent before their personal data is sent to a third-party AI service, and today it does not.
 
-After this change every account is asked once, and nothing of theirs goes to an AI service until they say yes. The answer is stored on the account on the server, so the dashboard, the iPhone app and the Android app ask once between them. The screen names the AI services this server uses, says in plain words what is sent (what they type, what they attach, and what the assistant reads to answer a request: mail, calendar, contacts, notes, documents, photos, finance, location visits, health records, recordings it transcribes), says nothing is sent for advertising, and offers Allow and Not now. Settings shows the state and a Withdraw button, which also turns the person's agent off.
+After this change every account is asked once, and nothing of theirs goes to an AI service until they say yes. The answer is stored on the account on the server, so the dashboard, the iPhone app and the Android app ask once between them. The screen lists the AI services this server's operator configured and enabled, each with what this server uses it for and a link to the company's privacy policy, says in plain words what is sent (what they type, what they attach, and what the assistant reads to answer a request: mail, calendar, contacts, notes, documents, photos, finance, location visits, health records, recordings it transcribes), says nothing is sent for advertising, and offers Allow and Not now. Settings shows the state and a Withdraw button, which also turns the person's agent off.
 
 To see it working: sign in to a server with a model configured as an account that has not agreed, open the assistant on the dashboard or a phone, and observe the dialog or sheet; press Not now and send a message, and observe the dialog again; press Allow and send a message, and observe the answer. In Settings under the agent, press Withdraw and observe the agent switch off. On the command line, `teanode user ai-consent` says the same, and `teanode agent chat` before agreeing prints where to agree.
 
@@ -21,6 +21,7 @@ To see it working: sign in to a server with a model configured as an account tha
 - [x] iPhone: the Kit calls and tests, the sheet, the Settings section, the demo data and the CI photographs; en, ja and zh-Hans (written without a compiler, see Outcomes).
 - [x] Android: the kit calls and tests, the sheet, the Settings rows, the demo answers, the screenshot test; en, ja and zh-CN (written without a compiler, see Outcomes).
 - [x] Documentation: `docs/subsystems/agents.md`, this plan.
+- [x] Second round (owner's requirement): the screen reflects the services the operator actually configured, with their uses and privacy links; what was agreed to is stored, so a service added later asks again; a server with no service never asks.
 - [ ] Review, a pull request, CI screenshots looked at, deploy (the server first, then the apps).
 
 ## Surprises and Discoveries
@@ -65,6 +66,12 @@ To see it working: sign in to a server with a model configured as an account tha
   Rationale: it is the owner's provider that receives it, and the member's own assistant does not run. Left as it is and said in `docs/subsystems/agents.md`.
   Date: 2026-12-01.
 
+- Decision (replaces the first provider decision and the plain timestamp): the account stores the identities of the services the person agreed to beside the time (`user.ai_consent_providers`, one identity per line), where a service's identity is its kind plus `@` and the host of its configured address, or the kind alone for the company's own address. `config.Agent.ConsentProviders` derives the list from the enabled providers that some model role or the voice setting names, with what each is used for (codes: conversation, background, decisions, embeddings, transcription, voice) and, for a known company, a fixed table of its public privacy page. A person has agreed when they have agreed to every service in the list: adding a service asks everybody again and enforcement applies at once (every turn and job waits, not only work for the new service, because the model of a turn can be any of them); removing one asks nobody; a server with none configured asks nobody and refuses nothing. `isConsentNeeded` carries that to the clients, which draw the same list from the server and show the sheet only while it is true. The account a signed-in service runs under is not shown: the configuration holds it but nothing needs it on this screen.
+  Rationale: the owner required the screen to name what this server really sends to, and consent to a service that was added later is not consent. Date: 2026-12-01.
+
+- Decision: test databases give a new account the identities of every kind of service at the company's address and at this machine's own addresses, so that the fixtures that configure a fake model on a local port count as having agreed.
+  Rationale: it keeps the agent's hundreds of fixtures about what they test; tests about asking name the account with `dbtest.UnconsentedUsernamePrefix`. Date: 2026-12-01.
+
 ## Outcomes
 
 Built on branch `feat/ai-consent`. Verified here: the Go tests of the packages touched, `go vet`, the web type check, lint and tests, and the checks of the iPhone sources that run under Node. Not verified here: the Swift and the Kotlin were written without a compiler and need the CI builds and the screenshots looked at (`ai-consent-light`, `ai-consent-dark`, `ai-consent-largest-text` from the iPhone job, the `consent-*` pictures from the Android job).
@@ -81,8 +88,8 @@ The server comes first, since the apps read what it says. Migration `internal/db
 
 From the repository root, with a PostgreSQL container for the tests (`TEANODE_TEST_DATABASE_HOST` set to its address):
 
-    go test -mod=vendor ./internal/agent/ -run 'AgreesToTheAIProvider|WaitForTheAgreement|WithdrawalWaits|BudgetCheckRefuses'
-    go test -mod=vendor ./internal/api/v1api/apigraph/ -run 'AIConsent|AIProviders|AgreementToTheAI|GivingTheAgreement|TheAppDocumentsMatchTheSchema'
+    go test -mod=vendor ./internal/agent/ -run 'AgreesToTheAIProvider|WaitForTheAgreement|WithdrawalWaits|BudgetCheckRefuses|AfterTheAgreement'
+    go test -mod=vendor ./internal/api/v1api/apigraph/ -run 'AIConsent|AIProviders|AgreementTo|GivingTheAgreement|AddressingOwnAgent|TheAppDocumentsMatchTheSchema'
     go test -mod=vendor ./internal/db/migrations/ -run AIConsent
     go test -mod=vendor ./internal/cmd/ -run UserAIConsent
 
@@ -94,4 +101,4 @@ The migration adds a nullable column and its reverse drops it. Giving the agreem
 
 ## Interfaces and Dependencies
 
-GraphQL, in `apigraph/ai_consent.go`: `ReadAIConsent` returns `AIConsentView { isConsentGiven, consentedAt, providers { providerName, isSelfHosted } }`; `GiveAIConsent` and `WithdrawAIConsent` return the same. The refusal is an error whose message begins `ai_consent_required`. Go: `agent.ErrAIConsentRequired`, `agent.HasAIConsent(*models.User)`, `models.AIConsentRequiredToken`.
+GraphQL, in `apigraph/ai_consent.go`: `ReadAIConsent` returns `AIConsentView { isConsentGiven, isConsentNeeded, consentedAt, providers { providerName, isSelfHosted, usedFor, privacyUrl, isNew } }`; `GiveAIConsent` and `WithdrawAIConsent` return the same. The refusal is an error whose message begins `ai_consent_required`. Go: `agent.ErrAIConsentRequired`, `agent.HasAIConsent(*models.User, *config.Agent)`, `config.Agent.ConsentProviders`, `models.User.HasAgreedTo`, `models.AIConsentRequiredToken`.

@@ -173,9 +173,15 @@ dashboard, the iPhone app or the Android app, and the answer is kept on the
 account (`user.ai_consent_at`, migration 0288) and shared by all three. Nobody
 is assumed to have agreed, existing accounts included.
 
-The screen names the providers (`ReadAIConsent`, `providers`: the company's
-name, once each, and `isSelfHosted` for a model at the operator's own address),
+The screen lists the services the operator configured (`ReadAIConsent`,
+`providers`: the enabled providers that a model role or voice names, the
+company's name once each, `isSelfHosted` for a model at the operator's own
+address, `usedFor` the roles it has here, and the company's `privacyUrl`),
 says what is sent, says nothing is sent for ads, and offers Allow and Not now.
+What was agreed to is stored with the time (`user.ai_consent_providers`): a
+service the operator adds later is not among them, `isConsentNeeded` is true
+again, and everything waits until the person agrees to the new list. Removing a
+service asks nobody, and a server with no service configured never asks.
 `GiveAIConsent` is the person's own word, so it is refused to an operator
 signed in as them, to a command the agent ran and to the agent's own
 operations; the agent has no tool for it. `WithdrawAIConsent` turns the

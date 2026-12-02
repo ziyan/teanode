@@ -20,9 +20,9 @@ func TestUserAIConsentShowsAllowsAndWithdraws(test *testing.T) {
 	test.Parallel()
 
 	answers := map[string]string{
-		"ReadAIConsent":     `{"data":{"ReadAIConsent":{"isConsentGiven":false,"consentedAt":null,"providers":[{"providerName":"OpenAI","isSelfHosted":false},{"providerName":"OpenAI","isSelfHosted":true}]}}}`,
-		"GiveAIConsent":     `{"data":{"GiveAIConsent":{"isConsentGiven":true,"consentedAt":"2026-01-02T03:04:05Z","providers":[{"providerName":"Anthropic","isSelfHosted":false}]}}}`,
-		"WithdrawAIConsent": `{"data":{"WithdrawAIConsent":{"isConsentGiven":false,"consentedAt":null,"providers":[]}}}`,
+		"ReadAIConsent":     `{"data":{"ReadAIConsent":{"isConsentGiven":false,"isConsentNeeded":true,"consentedAt":null,"providers":[{"providerName":"OpenAI","isSelfHosted":false,"usedFor":["conversation","background"],"privacyUrl":"https://openai.com/policies/privacy-policy"},{"providerName":"OpenAI","isSelfHosted":true,"usedFor":["embeddings"]}]}}}`,
+		"GiveAIConsent":     `{"data":{"GiveAIConsent":{"isConsentGiven":true,"isConsentNeeded":false,"consentedAt":"2026-01-02T03:04:05Z","providers":[{"providerName":"Anthropic","isSelfHosted":false,"usedFor":["conversation"]}]}}}`,
+		"WithdrawAIConsent": `{"data":{"WithdrawAIConsent":{"isConsentGiven":false,"isConsentNeeded":true,"consentedAt":null,"providers":[{"providerName":"Anthropic","isSelfHosted":false,"usedFor":["conversation"]}]}}}`,
 	}
 	for subcommand, operation := range map[string]string{"": "ReadAIConsent", "show": "ReadAIConsent", "allow": "GiveAIConsent", "withdraw": "WithdrawAIConsent"} {
 		server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
@@ -52,7 +52,7 @@ func TestUserAIConsentShowsAllowsAndWithdraws(test *testing.T) {
 		}
 		switch operation {
 		case "ReadAIConsent":
-			if !strings.Contains(output, "you have not agreed") || !strings.Contains(output, "OpenAI, a self-hosted model (OpenAI compatible)") || !strings.Contains(output, "teanode user ai-consent allow") {
+			if !strings.Contains(output, "you have not agreed") || !strings.Contains(output, "a self-hosted model (OpenAI compatible): embeddings") || !strings.Contains(output, "OpenAI: conversation, background  https://openai.com/policies/privacy-policy") || !strings.Contains(output, "teanode user ai-consent allow") {
 				test.Errorf("%v printed %q", arguments, output)
 			}
 		case "GiveAIConsent":
@@ -60,7 +60,7 @@ func TestUserAIConsentShowsAllowsAndWithdraws(test *testing.T) {
 				test.Errorf("%v printed %q", arguments, output)
 			}
 		case "WithdrawAIConsent":
-			if !strings.Contains(output, "you have not agreed") || !strings.Contains(output, "no AI provider") {
+			if !strings.Contains(output, "you have not agreed") || !strings.Contains(output, "Anthropic: conversation") {
 				test.Errorf("%v printed %q", arguments, output)
 			}
 		}

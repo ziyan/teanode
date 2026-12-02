@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,26 +40,61 @@ import com.teanode.app.ui.components.LocalSnackbar
 import com.teanode.app.ui.components.TeaNodeRow
 import com.teanode.app.ui.components.TeaNodeSectionHeader
 import com.teanode.kit.agent.AIConsent
+import com.teanode.kit.agent.AIConsentProvider
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import kotlin.coroutines.cancellation.CancellationException
 
-/** The services as a list in a sentence: a model the operator runs is said so rather than by a company's name. */
+/** A service as the screen names it: the company's name, or that it is a model the operator runs. */
+@Composable
+fun aiConsentProviderName(provider: AIConsentProvider): String = if (provider.isSelfHosted) stringResource(R.string.consent_self_hosted) else provider.providerName
+
+/** The services as a list in a sentence. */
 @Composable
 fun aiConsentProvidersText(consent: AIConsent): String {
-    val selfHosted = stringResource(R.string.consent_self_hosted)
-    return consent.providers.joinToString(", ") { provider -> if (provider.isSelfHosted) selfHosted else provider.providerName }
+    val names = consent.providers.map { provider -> aiConsentProviderName(provider) }
+    return names.joinToString(", ")
 }
 
-/** What the person is asked to agree to, in plain words: which services, what is sent, and that none of it is for advertising. */
+@Composable
+private fun usedForText(provider: AIConsentProvider): String = provider.usedFor.joinToString(", ") { code ->
+    stringResource(
+        when (code) {
+            "conversation" -> R.string.consent_use_conversation
+            "background" -> R.string.consent_use_background
+            "decisions" -> R.string.consent_use_decisions
+            "embeddings" -> R.string.consent_use_embeddings
+            "transcription" -> R.string.consent_use_transcription
+            else -> R.string.consent_use_voice
+        },
+    )
+}
+
+/**
+ * What the person is asked to agree to, in plain words: which services and what each is used for, what is sent, and
+ * that none of it is for advertising.
+ */
 @Composable
 fun AIConsentWords(consent: AIConsent) {
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            if (consent.providers.isEmpty()) stringResource(R.string.consent_providers_none) else stringResource(R.string.consent_providers, aiConsentProvidersText(consent)),
+            stringResource(if (consent.isConsentGiven) R.string.consent_added_service else R.string.consent_providers_intro),
             style = MaterialTheme.typography.bodyLarge,
         )
+        for (provider in consent.providers) {
+            Column {
+                Text(
+                    aiConsentProviderName(provider) + if (provider.isNew && consent.isConsentGiven) " (" + stringResource(R.string.consent_new) + ")" else "",
+                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+                )
+                Text(usedForText(provider), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (provider.privacyUrl.isNotEmpty()) {
+                    TextButton(onClick = { uriHandler.openUri(provider.privacyUrl) }) { Text(stringResource(R.string.consent_privacy_policy)) }
+                }
+            }
+        }
         Text(stringResource(R.string.consent_what_is_sent), style = MaterialTheme.typography.bodyLarge)
         Text(stringResource(R.string.consent_no_ads), style = MaterialTheme.typography.bodyLarge)
     }
@@ -125,10 +161,12 @@ fun AIConsentHost() {
  */
 @Composable
 fun AIConsentSettingsRows(consent: AIConsent, isSaving: Boolean, onAllow: () -> Unit, onWithdraw: () -> Unit) {
-    val providers = if (consent.providers.isEmpty()) stringResource(R.string.consent_service_of_this_server) else aiConsentProvidersText(consent)
+    // A server that uses no AI service has nothing to agree to or withdraw.
+    if (consent.providers.isEmpty()) return
+    val providers = aiConsentProvidersText(consent)
     val consentedAt = consent.consentedInstant
     TeaNodeSectionHeader(stringResource(R.string.consent_row_title))
-    if (consent.isConsentGiven) {
+    if (consent.isConsentGiven && !consent.isConsentNeeded) {
         TeaNodeRow(
             headline = if (consentedAt != null) stringResource(R.string.consent_allowed_on, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date.from(consentedAt))) else stringResource(R.string.consent_allowed),
             leadingIcon = Icons.Outlined.AutoAwesome,
@@ -138,7 +176,12 @@ fun AIConsentSettingsRows(consent: AIConsent, isSaving: Boolean, onAllow: () -> 
     } else {
         TeaNodeRow(headline = stringResource(R.string.consent_not_allowed), leadingIcon = Icons.Outlined.AutoAwesome)
         TeaNodeRow(headline = stringResource(R.string.consent_allow), onClick = if (isSaving) null else onAllow)
-        FooterText(stringResource(R.string.consent_not_sent_to, providers))
+        if (consent.isConsentGiven) {
+            TeaNodeRow(headline = stringResource(R.string.consent_withdraw), onClick = if (isSaving) null else onWithdraw)
+            FooterText(stringResource(R.string.consent_ask_again, providers))
+        } else {
+            FooterText(stringResource(R.string.consent_not_sent_to, providers))
+        }
     }
 }
 

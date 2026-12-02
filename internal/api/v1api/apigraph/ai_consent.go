@@ -3,12 +3,11 @@ package apigraph
 import (
 	"context"
 	"fmt"
-	"net/url"
-	"strings"
+	"slices"
 	"time"
 
+	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
-	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -34,29 +33,48 @@ type AIConsentMutation interface {
 	WithdrawAIConsent(ctx context.Context) (*AIConsentView, error)
 }
 
-// AIConsentView is the caller's agreement and what it is an agreement to.
+// AIConsentView is the caller's agreement and what it is an agreement to,
+// the same for the dashboard and both apps.
 type AIConsentView struct {
-	// IsConsentGiven says the caller agreed and has not withdrawn.
+	// IsConsentGiven says the caller agreed and has not withdrawn. It can be
+	// true while IsConsentNeeded is too: the operator added a service since.
 	IsConsentGiven bool `json:"isConsentGiven"`
+
+	// IsConsentNeeded says the caller has to be asked: the server uses at
+	// least one AI service and they have not agreed to every one of them.
+	// False while the operator has configured none, and the screen that asks
+	// never shows.
+	IsConsentNeeded bool `json:"isConsentNeeded"`
 
 	// ConsentedAt is when they agreed, null while IsConsentGiven is false.
 	ConsentedAt *time.Time `json:"consentedAt"`
 
-	// Providers are the AI services this server's assistant uses, each named
-	// once. Empty when the operator has configured none.
+	// Providers are the AI services this server sends to, each once, with
+	// what this server uses it for. Empty when the operator has configured
+	// none.
 	Providers []*AIConsentProvider `json:"providers"`
 }
 
 // AIConsentProvider is one AI service the server sends to.
 type AIConsentProvider struct {
-	// ProviderName is the service's own name, such as OpenAI. For a model
-	// the operator runs themselves it is the name of its API's family, and
-	// IsSelfHosted says so, so that a client words it as a self-hosted model.
+	// ProviderName is the company's name for the service, such as OpenAI, or
+	// the name the operator gave it. IsSelfHosted says it is a model at an
+	// address of the operator's own, which a client words as such.
 	ProviderName string `json:"providerName"`
+	IsSelfHosted bool   `json:"isSelfHosted"`
 
-	// IsSelfHosted says the service is a model at an address of the
-	// operator's own rather than the company's.
-	IsSelfHosted bool `json:"isSelfHosted"`
+	// UsedFor says what this server uses it for: conversation, background,
+	// decisions, embeddings, transcription or voice. Each client words them
+	// in the person's language.
+	UsedFor []string `json:"usedFor"`
+
+	// PrivacyURL is the company's privacy policy; empty for a model the
+	// operator hosts.
+	PrivacyURL string `json:"privacyUrl"`
+
+	// IsNew says the caller has not agreed to this service: it was added after
+	// they did, or they have not agreed at all.
+	IsNew bool `json:"isNew"`
 }
 
 // agentOffByWithdrawnConsent is why the agent is off, for the log.
@@ -98,12 +116,16 @@ func (self *graph) GiveAIConsent(ctx context.Context) (*AIConsentView, error) {
 		return nil, fmt.Errorf("%w: %s", api.ErrPermissionDenied, giveAIConsentIsThePersons)
 	}
 	tx := self.transaction(ctx)
+	providerKeys := self.config.Current().Agent.ConsentProviderKeys()
 	updated, err := tx.UpdateUser(principal.User.ID, func(user *models.User) error {
-		// Asked twice, it keeps the first time: the date they agreed.
-		if user.AIConsentAt == nil {
+		// Asked twice with nothing new to agree to, it keeps the first time:
+		// the date they agreed. Agreeing to a service added since is a new
+		// agreement and a new date.
+		if user.AIConsentAt == nil || !user.HasAgreedTo(providerKeys) {
 			consentedAt := time.Now()
 			user.AIConsentAt = &consentedAt
 		}
+		user.AIConsentProviders = providerKeys
 		return nil
 	})
 	if err != nil {
@@ -121,6 +143,7 @@ func (self *graph) WithdrawAIConsent(ctx context.Context) (*AIConsentView, error
 	tx := self.transaction(ctx)
 	updated, err := tx.UpdateUser(user.ID, func(user *models.User) error {
 		user.AIConsentAt = nil
+		user.AIConsentProviders = nil
 		return nil
 	})
 	if err != nil {
@@ -148,96 +171,18 @@ func (self *graph) WithdrawAIConsent(ctx context.Context) (*AIConsentView, error
 }
 
 func (self *graph) aiConsentView(user *models.User) *AIConsentView {
-	view := &AIConsentView{
-		IsConsentGiven: user.HasAIConsent(),
-		ConsentedAt:    user.AIConsentAt,
-		Providers:      aiConsentProviders(&self.config.Current().Agent),
-	}
-	return view
-}
-
-// aiConsentProviders is the AI services the configuration sends to: the
-// provider of every model named in the models section, of the transcription
-// and embedding models, and the voice provider, each once, in the order the
-// configuration lists its providers. A provider that is switched off, or that
-// no model names, is not one the assistant sends to.
-func aiConsentProviders(configuration *config.Agent) []*AIConsentProvider {
-	names := map[string]bool{}
-	for _, work := range config.AgentWorks {
-		names[configuration.Models.ForWork(work)] = true
-	}
-	for _, name := range []string{
-		configuration.Models.Default, configuration.Models.Fast, configuration.Models.Quick,
-		configuration.Models.Embedding, configuration.Models.Decide, configuration.Models.Categorize,
-		configuration.Models.Transcription,
-	} {
-		names[name] = true
-	}
-	for _, name := range configuration.Models.Choices {
-		names[name] = true
-	}
-	inUse := map[string]bool{}
-	for name := range names {
-		if providerName, _ := config.SplitModelName(name); providerName != "" {
-			inUse[providerName] = true
-		}
-	}
-	if voiceProvider := configuration.VoiceProvider(); voiceProvider != nil && configuration.Voice.Enabled {
-		inUse[voiceProvider.Name] = true
-	}
+	configuration := &self.config.Current().Agent
 	providers := []*AIConsentProvider{}
-	seen := map[string]bool{}
-	for index := range configuration.Providers {
-		provider := &configuration.Providers[index]
-		if !inUse[provider.Name] || !provider.IsEnabled() {
-			continue
-		}
-		view := aiConsentProviderOf(provider)
-		key := fmt.Sprintf("%s/%t", view.ProviderName, view.IsSelfHosted)
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		providers = append(providers, view)
+	for _, provider := range configuration.ConsentProviders() {
+		providers = append(providers, &AIConsentProvider{
+			ProviderName: provider.Name, IsSelfHosted: provider.IsSelfHosted, UsedFor: provider.UsedFor, PrivacyURL: provider.PrivacyURL,
+			IsNew: user.AIConsentAt == nil || !slices.Contains(user.AIConsentProviders, provider.Key),
+		})
 	}
-	return providers
-}
-
-// aiConsentProviderOf names the service a provider entry reaches. The kinds
-// of API are the companies' (openai, anthropic, gemini), and a base address
-// that is not the company's own is a model the operator hosts.
-func aiConsentProviderOf(provider *config.AgentProvider) *AIConsentProvider {
-	view := &AIConsentProvider{}
-	switch provider.Kind {
-	case config.AgentProviderKindOpenAI:
-		view.ProviderName = "OpenAI"
-		view.IsSelfHosted = isOtherThanCompanyAddress(provider.BaseURL, "api.openai.com")
-	case config.AgentProviderKindCodex:
-		view.ProviderName = "OpenAI"
-	case config.AgentProviderKindAnthropic:
-		view.ProviderName = "Anthropic"
-		view.IsSelfHosted = isOtherThanCompanyAddress(provider.BaseURL, "api.anthropic.com")
-	case config.AgentProviderKindGemini:
-		view.ProviderName = "Google"
-		view.IsSelfHosted = isOtherThanCompanyAddress(provider.BaseURL, "generativelanguage.googleapis.com")
-	case config.AgentProviderKindTypeSafe:
-		view.ProviderName = "TypeSafe"
-	default:
-		view.ProviderName = provider.Name
+	return &AIConsentView{
+		IsConsentGiven:  user.AIConsentAt != nil,
+		IsConsentNeeded: !agent.HasAIConsent(user, configuration),
+		ConsentedAt:     user.AIConsentAt,
+		Providers:       providers,
 	}
-	return view
-}
-
-// isOtherThanCompanyAddress says a base address names some other host than
-// the company's own, which is how a model run by the operator is reached. An
-// empty address is the company's.
-func isOtherThanCompanyAddress(baseURL, companyHost string) bool {
-	if strings.TrimSpace(baseURL) == "" {
-		return false
-	}
-	parsed, err := url.Parse(baseURL)
-	if err != nil || parsed.Hostname() == "" {
-		return true
-	}
-	return !strings.EqualFold(parsed.Hostname(), companyHost)
 }

@@ -9,10 +9,21 @@ public struct AIConsentProvider: Codable, Hashable, Sendable {
     /// Whether the service is a model at an address of the operator's own,
     /// which the screen words as such rather than by a company's name.
     public let isSelfHosted: Bool
+    /// What this server uses it for, as codes: conversation, background,
+    /// decisions, embeddings, transcription, voice.
+    public let usedFor: [String]
+    /// The company's privacy policy; empty for a model the operator hosts.
+    public let privacyUrl: String
+    /// Whether the person has not agreed to it: it was added after they did, or
+    /// they have not agreed at all.
+    public let isNew: Bool
 
-    public init(providerName: String, isSelfHosted: Bool = false) {
+    public init(providerName: String, isSelfHosted: Bool = false, usedFor: [String] = [], privacyUrl: String = "", isNew: Bool = false) {
         self.providerName = providerName
         self.isSelfHosted = isSelfHosted
+        self.usedFor = usedFor
+        self.privacyUrl = privacyUrl
+        self.isNew = isNew
     }
 }
 
@@ -22,13 +33,17 @@ public struct AIConsentProvider: Codable, Hashable, Sendable {
 /// server refuses every turn until it is given.
 public struct AIConsent: Codable, Hashable, Sendable {
     public let isConsentGiven: Bool
+    /// Whether the person has to be asked: the server uses an AI service they
+    /// have not agreed to. False while it uses none, and then nobody is asked.
+    public let isConsentNeeded: Bool
     /// When they agreed, as the server writes it; nil until they do.
     public let consentedAt: String?
     /// The services, each named once; empty when the operator set none up.
     public let providers: [AIConsentProvider]
 
-    public init(isConsentGiven: Bool, consentedAt: String? = nil, providers: [AIConsentProvider] = []) {
+    public init(isConsentGiven: Bool, isConsentNeeded: Bool? = nil, consentedAt: String? = nil, providers: [AIConsentProvider] = []) {
         self.isConsentGiven = isConsentGiven
+        self.isConsentNeeded = isConsentNeeded ?? (!isConsentGiven && !providers.isEmpty)
         self.consentedAt = consentedAt
         self.providers = providers
     }
@@ -59,7 +74,7 @@ extension Error {
 
 extension Documents {
     static let aiConsentFields = """
-        isConsentGiven consentedAt providers { providerName isSelfHosted }
+        isConsentGiven isConsentNeeded consentedAt providers { providerName isSelfHosted usedFor privacyUrl isNew }
         """
     public static let readAIConsent = """
         query { ReadAIConsent { \(aiConsentFields) } }

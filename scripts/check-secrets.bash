@@ -103,6 +103,14 @@ readonly ALLOWED_HOSTS=(
   chatgpt.com
   auth.openai.com
 
+  # The privacy policies of the AI companies a server may send a person's data
+  # to, which the screen that asks for their agreement links to. They are
+  # public pages of public companies, written in a fixed table, and the
+  # tests that read it back.
+  openai.com
+  www.anthropic.com
+  policies.google.com
+
   # Where each model service hands out API keys, which the welcome page
   # links to from the key field: a public page of each service, needed by
   # somebody who has just been asked for a key they do not have yet.

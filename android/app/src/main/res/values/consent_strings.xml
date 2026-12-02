@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="consent_title">Allow your assistant to use an AI service?</string>
-    <string name="consent_providers">Your assistant works by sending data to an AI service. This server sends it to %1$s.</string>
-    <string name="consent_providers_none">Your assistant works by sending data to an AI service. This server\'s operator has not set one up yet, and when they do it will be the one your data goes to.</string>
     <string name="consent_self_hosted">a model run by this server\'s operator</string>
     <string name="consent_what_is_sent">What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.</string>
     <string name="consent_no_ads">Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off.</string>
@@ -17,7 +15,17 @@
     <string name="consent_withdraw">Withdraw</string>
     <string name="consent_withdraw_title">Withdraw your agreement?</string>
     <string name="consent_withdraw_body">Your assistant is turned off and what it had queued is cancelled. What it learned is kept. You can allow it again later and turn the assistant back on.</string>
-    <string name="consent_service_of_this_server">the AI service of this server</string>
     <string name="consent_sends_to">Your assistant sends your data to %1$s.</string>
     <string name="consent_not_sent_to">Nothing of yours is sent to %1$s, so your assistant cannot work.</string>
+    <string name="consent_providers_intro">Your assistant works by sending data to AI services. This server uses these, and sends them your data for the purposes listed:</string>
+    <string name="consent_added_service">This server now uses an AI service you have not agreed to. It uses these, and sends them your data for the purposes listed:</string>
+    <string name="consent_new">new</string>
+    <string name="consent_privacy_policy">Privacy policy</string>
+    <string name="consent_use_conversation">conversations</string>
+    <string name="consent_use_background">background work such as sorting and summaries</string>
+    <string name="consent_use_decisions">classifying</string>
+    <string name="consent_use_embeddings">search by meaning</string>
+    <string name="consent_use_transcription">transcribing recordings</string>
+    <string name="consent_use_voice">voice</string>
+    <string name="consent_ask_again">Asked again: this server now uses a service you have not agreed to. Nothing is sent to %1$s until you allow it.</string>
 </resources>

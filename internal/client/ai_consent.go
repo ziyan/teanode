@@ -8,18 +8,23 @@ import (
 // AIConsent is whether the signed-in person agreed that their assistant may
 // send what it works with to the AI providers this server uses.
 type AIConsent struct {
-	IsConsentGiven bool                 `json:"isConsentGiven"`
-	ConsentedAt    *time.Time           `json:"consentedAt"`
-	Providers      []*AIConsentProvider `json:"providers"`
+	IsConsentGiven bool `json:"isConsentGiven"`
+	// IsConsentNeeded says the server uses a service they have not agreed to.
+	IsConsentNeeded bool                 `json:"isConsentNeeded"`
+	ConsentedAt     *time.Time           `json:"consentedAt"`
+	Providers       []*AIConsentProvider `json:"providers"`
 }
 
 // AIConsentProvider is one AI service the server sends to.
 type AIConsentProvider struct {
-	ProviderName string `json:"providerName"`
-	IsSelfHosted bool   `json:"isSelfHosted"`
+	ProviderName string   `json:"providerName"`
+	IsSelfHosted bool     `json:"isSelfHosted"`
+	UsedFor      []string `json:"usedFor"`
+	PrivacyURL   string   `json:"privacyUrl"`
+	IsNew        bool     `json:"isNew"`
 }
 
-const aiConsentFields = `{ isConsentGiven consentedAt providers { providerName isSelfHosted } }`
+const aiConsentFields = `{ isConsentGiven isConsentNeeded consentedAt providers { providerName isSelfHosted usedFor privacyUrl isNew } }`
 
 // ReadAIConsent reads the signed-in person's agreement.
 func ReadAIConsent(ctx context.Context, connection *Client) (*AIConsent, error) {

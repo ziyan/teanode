@@ -843,7 +843,8 @@
             let name = operation.contains("WithdrawAIConsent") ? "WithdrawAIConsent" : operation.contains("GiveAIConsent") ? "GiveAIConsent" : "ReadAIConsent"
             let isConsentGiven = name == "GiveAIConsent" || isGiven
             let consentedAt = isConsentGiven ? #""2026-10-10T09:00:00Z""# : "null"
-            return #"{"data":{"\#(name)":{"isConsentGiven":\#(isConsentGiven),"consentedAt":\#(consentedAt),"providers":[{"providerName":"OpenAI","isSelfHosted":false},{"providerName":"Anthropic","isSelfHosted":false}]}}}"#
+            let providers = #"[{"providerName":"OpenAI","isSelfHosted":false,"usedFor":["conversation","background","embeddings"],"privacyUrl":"https://openai.com/policies/privacy-policy","isNew":\#(!isConsentGiven)},{"providerName":"Anthropic","isSelfHosted":false,"usedFor":["conversation"],"privacyUrl":"https://www.anthropic.com/legal/privacy","isNew":\#(!isConsentGiven)}]"#
+            return #"{"data":{"\#(name)":{"isConsentGiven":\#(isConsentGiven),"isConsentNeeded":\#(!isConsentGiven),"consentedAt":\#(consentedAt),"providers":\#(providers)}}}"#
         }
 
         /// Whether a screenshot opens on the main conversation instead of the

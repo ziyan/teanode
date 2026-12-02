@@ -8068,9 +8068,6 @@ export const zh: Catalog = {
   'feed.openPlayback': '打开 {camera} 的录像',
   'feed.watchLive': '观看直播',
   'aiConsent.title': '允许你的助手使用 AI 服务吗？',
-  'aiConsent.providersOne': '你的助手通过向 AI 服务发送数据来工作。此服务器会把数据发送给 {providers}。',
-  'aiConsent.providersNone':
-    '你的助手通过向 AI 服务发送数据来工作。此服务器的运营者尚未设置 AI 服务，设置之后，你的数据会发送给它。',
   'aiConsent.selfHosted': '由此服务器运营者自行运行的模型',
   'aiConsent.whatIsSent':
     '发送的内容：你输入的文字、你附加的文件和照片，以及助手为回答请求或完成工作而读取的内容：邮件、日历、联系人、笔记、文档、照片、财务记录、位置到访记录、健康记录，以及它转写的录音。',
@@ -8087,4 +8084,18 @@ export const zh: Catalog = {
   'aiConsent.withdrawTitle': '撤回你的同意吗？',
   'aiConsent.withdrawBody':
     '你的助手会关闭，排队中的工作会取消，它学到的内容会保留。之后你可以再次允许，并重新开启助手。',
+  'aiConsent.providersIntro':
+    '你的助手通过向 AI 服务发送数据来工作。此服务器使用以下服务，并为所列用途向它们发送你的数据：',
+  'aiConsent.addedService':
+    '此服务器现在使用了一项你尚未同意的 AI 服务。它使用以下服务，并为所列用途向它们发送你的数据：',
+  'aiConsent.new': '新增',
+  'aiConsent.privacyPolicy': '隐私政策',
+  'aiConsent.useConversation': '对话',
+  'aiConsent.useBackground': '整理、摘要等后台工作',
+  'aiConsent.useDecisions': '分类',
+  'aiConsent.useEmbeddings': '按含义搜索',
+  'aiConsent.useTranscription': '转写录音',
+  'aiConsent.useVoice': '语音',
+  'aiConsent.settingsAskAgain':
+    '需要再次确认：此服务器现在使用了一项你尚未同意的服务。在你允许之前，不会向 {providers} 发送任何内容。',
 }

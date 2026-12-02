@@ -89,6 +89,11 @@ type User struct {
 	// a provider. See agent.HasAIConsent.
 	AIConsentAt *time.Time `json:"aiConsentAt,omitempty"`
 
+	// AIConsentProviders are the identities of the services they agreed to
+	// when they did (config.ConsentProvider.Key). A service the operator adds
+	// later is not among them, and they are asked again.
+	AIConsentProviders []string `json:"aiConsentProviders,omitempty"`
+
 	// Pronoun is how they are described, as they said it; empty until they
 	// do. See relationship.go.
 	Pronoun Pronoun `json:"pronoun,omitempty"`

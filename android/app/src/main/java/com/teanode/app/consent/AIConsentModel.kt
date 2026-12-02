@@ -53,12 +53,12 @@ class AIConsentModel {
     suspend fun askIfNeeded(connection: Connection) {
         if (read.value == null) refresh(connection)
         val consent = read.value ?: return
-        if (!consent.isConsentGiven && !isDeclined) asking.value = true
+        if (consent.isConsentNeeded && !isDeclined) asking.value = true
     }
 
     /** A turn was refused for want of the agreement: asks, whatever was said before, because the person has just tried to use the assistant. */
     fun askAfterRefusal() {
-        if (read.value?.isConsentGiven != true) asking.value = true
+        if (read.value?.isConsentNeeded != false) asking.value = true
     }
 
     /** Asks now, from the settings row that offers it. */

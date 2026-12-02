@@ -27,12 +27,15 @@ final class AIConsentTests: XCTestCase {
 
     func testReadsWhoseServicesAndThatThePersonHasNotAgreed() async throws {
         let (connection, fake) = connection(
-            answering: #"{"data":{"ReadAIConsent":{"isConsentGiven":false,"consentedAt":null,"providers":[{"providerName":"OpenAI","isSelfHosted":false},{"providerName":"OpenAI","isSelfHosted":true}]}}}"#
+            answering: #"{"data":{"ReadAIConsent":{"isConsentGiven":false,"isConsentNeeded":true,"consentedAt":null,"providers":[{"providerName":"OpenAI","isSelfHosted":false,"usedFor":["conversation","background"],"privacyUrl":"https://openai.com/policies/privacy-policy","isNew":true},{"providerName":"OpenAI","isSelfHosted":true,"usedFor":["embeddings"],"privacyUrl":"","isNew":true}]}}}"#
         )
         let consent = try await connection.aiConsent()
         XCTAssertFalse(consent.isConsentGiven)
         XCTAssertNil(consent.consentedDate)
         XCTAssertEqual(consent.providers.map(\.isSelfHosted), [false, true])
+        XCTAssertTrue(consent.isConsentNeeded)
+        XCTAssertEqual(consent.providers[0].usedFor, ["conversation", "background"])
+        XCTAssertEqual(consent.providers[0].privacyUrl, "https://openai.com/policies/privacy-policy")
         let query = try sentQuery(fake)
         XCTAssertTrue(query.contains("ReadAIConsent"))
         XCTAssertFalse(query.contains("mutation"))
@@ -40,9 +43,10 @@ final class AIConsentTests: XCTestCase {
 
     func testGivingSendsTheMutationAndReadsWhenTheyAgreed() async throws {
         let (connection, fake) = connection(
-            answering: #"{"data":{"GiveAIConsent":{"isConsentGiven":true,"consentedAt":"2030-01-02T03:04:05.123456789Z","providers":[]}}}"#)
+            answering: #"{"data":{"GiveAIConsent":{"isConsentGiven":true,"isConsentNeeded":false,"consentedAt":"2030-01-02T03:04:05.123456789Z","providers":[]}}}"#)
         let consent = try await connection.giveAIConsent()
         XCTAssertTrue(consent.isConsentGiven)
+        XCTAssertFalse(consent.isConsentNeeded, "a server that uses no service asks nobody")
         XCTAssertNotNil(consent.consentedDate)
         let query = try sentQuery(fake)
         XCTAssertTrue(query.hasPrefix("mutation"))
@@ -51,7 +55,7 @@ final class AIConsentTests: XCTestCase {
 
     func testWithdrawingSendsItsOwnMutation() async throws {
         let (connection, fake) = connection(
-            answering: #"{"data":{"WithdrawAIConsent":{"isConsentGiven":false,"consentedAt":null,"providers":[]}}}"#)
+            answering: #"{"data":{"WithdrawAIConsent":{"isConsentGiven":false,"isConsentNeeded":false,"consentedAt":null,"providers":[]}}}"#)
         let consent = try await connection.withdrawAIConsent()
         XCTAssertFalse(consent.isConsentGiven)
         XCTAssertTrue(try sentQuery(fake).contains("WithdrawAIConsent"))

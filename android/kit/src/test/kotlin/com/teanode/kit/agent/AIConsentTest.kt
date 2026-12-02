@@ -27,9 +27,12 @@ class AIConsentTest {
 
     @Test
     fun readsWhichServicesAndThatThePersonHasNotAgreed() = runBlocking {
-        val (connection, fake) = connectionAnswering("""{"data":{"ReadAIConsent":{"isConsentGiven":false,"consentedAt":null,"providers":[{"providerName":"OpenAI","isSelfHosted":false},{"providerName":"OpenAI","isSelfHosted":true}]}}}""")
+        val (connection, fake) = connectionAnswering("""{"data":{"ReadAIConsent":{"isConsentGiven":false,"isConsentNeeded":true,"consentedAt":null,"providers":[{"providerName":"OpenAI","isSelfHosted":false,"usedFor":["conversation","background"],"privacyUrl":"https://openai.com/policies/privacy-policy","isNew":true},{"providerName":"OpenAI","isSelfHosted":true,"usedFor":["embeddings"],"privacyUrl":"","isNew":true}]}}}""")
         val consent = connection.aiConsent()
         assertFalse(consent.isConsentGiven)
+        assertTrue(consent.isConsentNeeded)
+        assertEquals(listOf("conversation", "background"), consent.providers[0].usedFor)
+        assertEquals("https://openai.com/policies/privacy-policy", consent.providers[0].privacyUrl)
         assertNull(consent.consentedInstant)
         assertEquals(listOf(false, true), consent.providers.map { provider -> provider.isSelfHosted })
         assertTrue(queryOf(fake).contains("ReadAIConsent"))
@@ -38,9 +41,10 @@ class AIConsentTest {
 
     @Test
     fun givingSendsTheMutationAndReadsWhenTheyAgreed() = runBlocking {
-        val (connection, fake) = connectionAnswering("""{"data":{"GiveAIConsent":{"isConsentGiven":true,"consentedAt":"2030-01-02T03:04:05.123456789Z","providers":[]}}}""")
+        val (connection, fake) = connectionAnswering("""{"data":{"GiveAIConsent":{"isConsentGiven":true,"isConsentNeeded":false,"consentedAt":"2030-01-02T03:04:05.123456789Z","providers":[]}}}""")
         val consent = connection.giveAIConsent()
         assertTrue(consent.isConsentGiven)
+        assertFalse(consent.isConsentNeeded)
         assertNotNull(consent.consentedInstant)
         assertTrue(queryOf(fake).startsWith("mutation"))
         assertTrue(queryOf(fake).contains("GiveAIConsent"))
@@ -48,7 +52,7 @@ class AIConsentTest {
 
     @Test
     fun withdrawingSendsItsOwnMutation() = runBlocking {
-        val (connection, fake) = connectionAnswering("""{"data":{"WithdrawAIConsent":{"isConsentGiven":false,"consentedAt":null,"providers":[]}}}""")
+        val (connection, fake) = connectionAnswering("""{"data":{"WithdrawAIConsent":{"isConsentGiven":false,"isConsentNeeded":false,"consentedAt":null,"providers":[]}}}""")
         assertFalse(connection.withdrawAIConsent().isConsentGiven)
         assertTrue(queryOf(fake).contains("WithdrawAIConsent"))
     }

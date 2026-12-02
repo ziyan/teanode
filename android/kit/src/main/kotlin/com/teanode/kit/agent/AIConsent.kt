@@ -13,6 +13,12 @@ data class AIConsentProvider(
     val providerName: String,
     /** Whether the service is a model at an address of the operator's own, which the screen words as such rather than by a company's name. */
     val isSelfHosted: Boolean = false,
+    /** What this server uses it for, as codes: conversation, background, decisions, embeddings, transcription, voice. */
+    val usedFor: List<String> = emptyList(),
+    /** The company's privacy policy; empty for a model the operator hosts. */
+    val privacyUrl: String = "",
+    /** Whether the person has not agreed to it: it was added after they did, or they have not agreed at all. */
+    val isNew: Boolean = false,
 )
 
 /**
@@ -23,6 +29,8 @@ data class AIConsentProvider(
 @Serializable
 data class AIConsent(
     val isConsentGiven: Boolean,
+    /** Whether the person has to be asked: the server uses an AI service they have not agreed to. False while it uses none, and then nobody is asked. */
+    val isConsentNeeded: Boolean = !isConsentGiven,
     /** When they agreed, as the server writes it; null until they do. */
     val consentedAt: String? = null,
     /** The services, each named once; empty when the operator set none up. */

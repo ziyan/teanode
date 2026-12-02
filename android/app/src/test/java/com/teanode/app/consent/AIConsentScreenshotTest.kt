@@ -29,8 +29,14 @@ class AIConsentScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val asked = AIConsent(isConsentGiven = false, providers = listOf(AIConsentProvider("OpenAI"), AIConsentProvider("OpenAI", isSelfHosted = true)))
-    private val agreed = AIConsent(isConsentGiven = true, consentedAt = "2026-10-10T09:00:00Z", providers = listOf(AIConsentProvider("OpenAI"), AIConsentProvider("Anthropic")))
+    private val asked = AIConsent(
+        isConsentGiven = false,
+        providers = listOf(
+            AIConsentProvider("OpenAI", usedFor = listOf("conversation", "background"), privacyUrl = "https://openai.com/policies/privacy-policy", isNew = true),
+            AIConsentProvider("OpenAI", isSelfHosted = true, usedFor = listOf("embeddings"), isNew = true),
+        ),
+    )
+    private val agreed = AIConsent(isConsentGiven = true, consentedAt = "2026-10-10T09:00:00Z", providers = listOf(AIConsentProvider("OpenAI", usedFor = listOf("conversation")), AIConsentProvider("Anthropic", usedFor = listOf("conversation"))))
 
     private fun photograph(name: String, look: Look, fontScale: Float = 1f, content: @androidx.compose.runtime.Composable () -> Unit) {
         composeRule.setContent {

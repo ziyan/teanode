@@ -3,7 +3,7 @@ package com.teanode.kit.agent
 /** The GraphQL documents of the person's agreement to the AI service. Copied from the iPhone app's Documents (ios/TeaNodeKit), text unchanged. */
 object AIConsentDocuments {
     val AI_CONSENT_FIELDS = """
-isConsentGiven consentedAt providers { providerName isSelfHosted }
+isConsentGiven isConsentNeeded consentedAt providers { providerName isSelfHosted usedFor privacyUrl isNew }
 """.trimEnd()
 
     val READ_AI_CONSENT = """

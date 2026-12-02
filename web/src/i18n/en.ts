@@ -8437,10 +8437,6 @@ export const en = {
   'feed.openPlayback': 'Open the recording from {camera}',
   'feed.watchLive': 'Watch live',
   'aiConsent.title': 'Allow your assistant to use an AI service?',
-  'aiConsent.providersOne':
-    'Your assistant works by sending data to an AI service. This server sends it to {providers}.',
-  'aiConsent.providersNone':
-    "Your assistant works by sending data to an AI service. This server's operator has not set one up yet, and when they do it will be the one your data goes to.",
   'aiConsent.selfHosted': "a model run by this server's operator",
   'aiConsent.whatIsSent':
     'What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.',
@@ -8459,4 +8455,18 @@ export const en = {
   'aiConsent.withdrawTitle': 'Withdraw your agreement?',
   'aiConsent.withdrawBody':
     'Your assistant is turned off and what it had queued is cancelled. What it learned is kept. You can allow it again later and turn the assistant back on.',
+  'aiConsent.providersIntro':
+    'Your assistant works by sending data to AI services. This server uses these, and sends them your data for the purposes listed:',
+  'aiConsent.addedService':
+    'This server now uses an AI service you have not agreed to. It uses these, and sends them your data for the purposes listed:',
+  'aiConsent.new': 'new',
+  'aiConsent.privacyPolicy': 'Privacy policy',
+  'aiConsent.useConversation': 'conversations',
+  'aiConsent.useBackground': 'background work such as sorting and summaries',
+  'aiConsent.useDecisions': 'classifying',
+  'aiConsent.useEmbeddings': 'search by meaning',
+  'aiConsent.useTranscription': 'transcribing recordings',
+  'aiConsent.useVoice': 'voice',
+  'aiConsent.settingsAskAgain':
+    'Asked again: this server now uses a service you have not agreed to. Nothing is sent to {providers} until you allow it.',
 }
