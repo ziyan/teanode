@@ -152,8 +152,8 @@
                 answer = Self.demoCreditUsage
             } else if query.contains("ReportingCurrency") {
                 answer = #"{"data":{"ReportingCurrency":{"reportingCurrencyCode":"USD","isChosen":true}}}"#
-            } else if query.contains("ReadAIConsent") || query.contains("GiveAIConsent") || query.contains("WithdrawAIConsent") {
-                answer = Self.aiConsent(isGiven: Self.screen != "ai-consent" && !query.contains("WithdrawAIConsent"), operation: query)
+            } else if query.contains("ReadAIConsent") {
+                answer = Self.aiConsent(isConsentNeeded: Self.screen == "ai-consent")
             } else if query.contains("ReadAgentVoice") {
                 // The conversation and the journal ask whether dictation and voice messages are offered (the document that names
                 // isVoiceMessageAvailable): they are, so the screens show the microphone, the call button and the voice mode. The
@@ -835,16 +835,13 @@
             }}}
             """#
 
-        /// The person's agreement to the AI service, as the server answers it:
-        /// given in every demo screen but `-TeaNodeScreen ai-consent`, where
-        /// the person has not agreed and the sheet that asks is up as soon as
-        /// the app opens. Giving it is answered as given.
-        static func aiConsent(isGiven: Bool, operation: String) -> String {
-            let name = operation.contains("WithdrawAIConsent") ? "WithdrawAIConsent" : operation.contains("GiveAIConsent") ? "GiveAIConsent" : "ReadAIConsent"
-            let isConsentGiven = name == "GiveAIConsent" || isGiven
-            let consentedAt = isConsentGiven ? #""2026-10-10T09:00:00Z""# : "null"
-            let providers = #"[{"providerName":"OpenAI","isSelfHosted":false,"usedFor":["conversation","background","embeddings"],"privacyUrl":"https://openai.com/policies/privacy-policy","isNew":\#(!isConsentGiven)},{"providerName":"Anthropic","isSelfHosted":false,"usedFor":["conversation"],"privacyUrl":"https://www.anthropic.com/legal/privacy","isNew":\#(!isConsentGiven)},{"providerName":"local","isSelfHosted":true,"usedFor":["embeddings","transcription"],"privacyUrl":"","isNew":\#(!isConsentGiven)}]"#
-            return #"{"data":{"\#(name)":{"isConsentGiven":\#(isConsentGiven),"isConsentNeeded":\#(!isConsentGiven),"consentedAt":\#(consentedAt),"providers":\#(providers)}}}"#
+        /// The AI services the server uses, as it answers: the person is asked
+        /// only in `-TeaNodeScreen ai-consent`, where the sheet that asks is up
+        /// as soon as the app opens. Every other demo screen answers that
+        /// nobody needs asking, so nothing covers it.
+        static func aiConsent(isConsentNeeded: Bool) -> String {
+            let providers = #"[{"providerName":"OpenAI","isSelfHosted":false,"usedFor":["conversation","background","embeddings"],"privacyUrl":"https://openai.com/policies/privacy-policy","providerKeys":["demo-openai"]},{"providerName":"Anthropic","isSelfHosted":false,"usedFor":["conversation"],"privacyUrl":"https://www.anthropic.com/legal/privacy","providerKeys":["demo-anthropic"]},{"providerName":"local","isSelfHosted":true,"usedFor":["embeddings","transcription"],"privacyUrl":"","providerKeys":["demo-local"]}]"#
+            return #"{"data":{"ReadAIConsent":{"isConsentNeeded":\#(isConsentNeeded),"providers":\#(providers)}}}"#
         }
 
         /// Whether a screenshot opens on the main conversation instead of the

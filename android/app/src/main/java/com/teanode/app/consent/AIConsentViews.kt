@@ -48,14 +48,13 @@ import com.teanode.app.session.LocalAppSession
 import com.teanode.app.session.LocalConnectionOrNull
 import com.teanode.app.settings.FooterText
 import com.teanode.app.ui.components.ConfirmationDialog
-import com.teanode.app.ui.components.LocalSnackbar
 import com.teanode.app.ui.components.TeaNodeRow
 import com.teanode.app.ui.components.TeaNodeSectionHeader
 import com.teanode.kit.agent.AIConsent
+import com.teanode.kit.agent.AIConsentAgreement
 import com.teanode.kit.agent.AIConsentProvider
 import java.text.DateFormat
 import java.util.Date
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
 /** A service as the screen names it: the company's name, or that it is a model the operator runs. */
@@ -91,21 +90,21 @@ private fun usedForText(provider: AIConsentProvider): String = provider.usedFor.
  * view; at the largest text sizes all of it scrolls. Drawn apart from its dialog so that it can be photographed.
  */
 @Composable
-fun AIConsentSheetContent(consent: AIConsent?, isSaving: Boolean, onContinue: () -> Unit, modifier: Modifier = Modifier) {
+fun AIConsentSheetContent(consent: AIConsent?, agreedKeys: Set<String>, onContinue: () -> Unit, modifier: Modifier = Modifier) {
     val isLargeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     Column(modifier.fillMaxSize().padding(horizontal = 32.dp).padding(top = 48.dp, bottom = 24.dp)) {
         val scrolling = if (isLargeText) Modifier.verticalScroll(rememberScrollState()) else Modifier
         Column(Modifier.weight(1f).fillMaxWidth().then(scrolling), verticalArrangement = Arrangement.spacedBy(28.dp)) {
-            AIConsentTitle(isAskedAgain = consent?.isConsentGiven == true)
+            AIConsentTitle(isAskedAgain = agreedKeys.isNotEmpty())
             if (consent != null) {
                 val providerModifier = if (isLargeText) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                AIConsentProviderList(consent, providerModifier)
+                AIConsentProviderList(consent, agreedKeys, providerModifier)
                 AIConsentSmallPrint()
             } else {
                 CircularProgressIndicator()
             }
         }
-        Button(onClick = onContinue, enabled = consent != null && !isSaving, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 52.dp)) {
+        Button(onClick = onContinue, enabled = consent != null, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 52.dp)) {
             Text(stringResource(R.string.consent_continue), style = MaterialTheme.typography.titleMedium)
         }
     }
@@ -123,7 +122,7 @@ private fun AIConsentTitle(isAskedAgain: Boolean) {
 
 /** One row for each service: its symbol, its name, what it is used for and, where one is configured, its privacy policy. */
 @Composable
-private fun AIConsentProviderList(consent: AIConsent, modifier: Modifier) {
+private fun AIConsentProviderList(consent: AIConsent, agreedKeys: Set<String>, modifier: Modifier) {
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         for (provider in consent.providers) {
@@ -134,7 +133,7 @@ private fun AIConsentProviderList(consent: AIConsent, modifier: Modifier) {
                 )
                 Column {
                     Text(
-                        aiConsentProviderName(provider) + if (provider.isNew && consent.isConsentGiven) " (" + stringResource(R.string.consent_new) + ")" else "",
+                        aiConsentProviderName(provider) + if (agreedKeys.isNotEmpty() && !provider.isAgreed(agreedKeys)) " (" + stringResource(R.string.consent_new) + ")" else "",
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                     )
                     Text(usedForText(provider), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -165,19 +164,16 @@ private const val LARGE_TEXT_SCALE = 1.5f
 
 /**
  * AIConsentHost is the screen over the whole app, up while the person is being asked: as soon as the app opens on an
- * account that has not agreed and whose assistant is on, and whenever a turn was refused for want of the agreement.
- * Back does not close it.
+ * account whose assistant is on and that has not agreed to every service the server uses. Back does not close it.
  */
 @Composable
 fun AIConsentHost() {
     val session = LocalAppSession.current
     val connection = LocalConnectionOrNull.current ?: return
-    val snackbar = LocalSnackbar.current
-    val scope = rememberCoroutineScope()
     val model = session.aiConsent
     val isAsking by model.isAsking.collectAsState()
     val consent by model.consent.collectAsState()
-    val isSaving by model.isSaving.collectAsState()
+    val agreement by model.agreement.collectAsState()
     // Asked as soon as the app opens on the account, since nearly every screen uses the assistant.
     LaunchedEffect(connection) { model.askIfNeeded(connection) }
     LaunchedEffect(isAsking) { if (isAsking && consent == null) model.refresh(connection) }
@@ -189,18 +185,8 @@ fun AIConsentHost() {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             AIConsentSheetContent(
                 consent = consent,
-                isSaving = isSaving,
-                onContinue = {
-                    scope.launch {
-                        try {
-                            model.allow(connection)
-                        } catch (failure: CancellationException) {
-                            throw failure
-                        } catch (failure: Throwable) {
-                            snackbar.showError(failure)
-                        }
-                    }
-                },
+                agreedKeys = agreement?.providerKeys.orEmpty(),
+                onContinue = { model.allow(connection) },
                 modifier = Modifier.systemBarsPadding(),
             )
         }
@@ -208,28 +194,27 @@ fun AIConsentHost() {
 }
 
 /**
- * The rows at the top of the agent's settings: what was agreed and when, and the one action that undoes it. Withdrawing
- * turns the assistant off, which the confirmation says before it does.
+ * The rows at the top of the agent's settings: when the person agreed on this phone, and the one action that undoes it.
+ * Withdrawing turns the assistant off, which the confirmation says before it does.
  */
 @Composable
-fun AIConsentSettingsRows(consent: AIConsent, isSaving: Boolean, onAllow: () -> Unit, onWithdraw: () -> Unit) {
+fun AIConsentSettingsRows(consent: AIConsent, agreement: AIConsentAgreement?, isBusy: Boolean, onAllow: () -> Unit, onWithdraw: () -> Unit) {
     // A server that uses no AI service has nothing to agree to or withdraw.
     if (consent.providers.isEmpty()) return
     val providers = aiConsentProvidersText(consent)
-    val consentedAt = consent.consentedInstant
     TeaNodeSectionHeader(stringResource(R.string.consent_row_title))
-    if (consent.isConsentGiven && !consent.isConsentNeeded) {
+    if (agreement != null && !consent.hasUnagreedProvider(agreement.providerKeys)) {
         TeaNodeRow(
-            headline = if (consentedAt != null) stringResource(R.string.consent_allowed_on, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date.from(consentedAt))) else stringResource(R.string.consent_allowed),
+            headline = stringResource(R.string.consent_allowed_on, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(agreement.agreedAtMS))),
             leadingIcon = Icons.Outlined.AutoAwesome,
         )
-        TeaNodeRow(headline = stringResource(R.string.consent_withdraw), onClick = if (isSaving) null else onWithdraw)
+        TeaNodeRow(headline = stringResource(R.string.consent_withdraw), onClick = if (isBusy) null else onWithdraw)
         FooterText(stringResource(R.string.consent_sends_to, providers))
     } else {
         TeaNodeRow(headline = stringResource(R.string.consent_not_allowed), leadingIcon = Icons.Outlined.AutoAwesome)
-        TeaNodeRow(headline = stringResource(R.string.consent_allow), onClick = if (isSaving) null else onAllow)
-        if (consent.isConsentGiven) {
-            TeaNodeRow(headline = stringResource(R.string.consent_withdraw), onClick = if (isSaving) null else onWithdraw)
+        if (consent.isConsentNeeded) TeaNodeRow(headline = stringResource(R.string.consent_allow), onClick = onAllow)
+        if (agreement != null) {
+            TeaNodeRow(headline = stringResource(R.string.consent_withdraw), onClick = if (isBusy) null else onWithdraw)
             FooterText(stringResource(R.string.consent_ask_again, providers))
         } else {
             FooterText(stringResource(R.string.consent_not_sent_to, providers))
@@ -238,39 +223,36 @@ fun AIConsentSettingsRows(consent: AIConsent, isSaving: Boolean, onAllow: () -> 
 }
 
 /**
- * [AIConsentSettingsRows] of the person's agreement as the server has it, with the confirmation before it is withdrawn.
+ * [AIConsentSettingsRows] of the agreement kept on this phone, with the confirmation before it is withdrawn.
  *
- * @param onWithdrawn what to do after withdrawing, which turns the agent off: read the agent again.
+ * @param isBusy whether the agent's settings are being changed.
+ * @param turnAgentOff turns the agent off with the call the agent's own on and off switch uses, and says whether it
+ * worked; the agreement is forgotten only then.
  */
 @Composable
-fun AIConsentSettingsSection(onWithdrawn: () -> Unit) {
+fun AIConsentSettingsSection(isBusy: Boolean, turnAgentOff: (onDone: (Boolean) -> Unit) -> Unit, onWithdrawn: () -> Unit) {
     val session = LocalAppSession.current
     val connection = LocalConnectionOrNull.current ?: return
-    val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
     val model = session.aiConsent
     val consent by model.consent.collectAsState()
-    val isSaving by model.isSaving.collectAsState()
+    val agreement by model.agreement.collectAsState()
     var isConfirmingWithdraw by remember { mutableStateOf(false) }
-    val withdrawnText = stringResource(R.string.consent_withdrawn)
     LaunchedEffect(connection) { model.refresh(connection) }
     val read = consent ?: return
-    AIConsentSettingsRows(read, isSaving, onAllow = { model.ask() }, onWithdraw = { isConfirmingWithdraw = true })
+    AIConsentSettingsRows(read, agreement, isBusy, onAllow = { model.ask() }, onWithdraw = { isConfirmingWithdraw = true })
     if (isConfirmingWithdraw) {
         ConfirmationDialog(
             title = stringResource(R.string.consent_withdraw_title), confirmLabel = stringResource(R.string.consent_withdraw), isDestructive = true,
             text = stringResource(R.string.consent_withdraw_body),
             onConfirm = {
                 isConfirmingWithdraw = false
-                scope.launch {
-                    try {
-                        model.withdraw(connection)
-                        snackbar.show(withdrawnText)
+                // The agent goes off first: when the server refuses, the agreement stays and the snackbar says why.
+                turnAgentOff { isOff ->
+                    if (isOff) {
+                        model.forgetAgreement(connection)
+                        scope.launch { model.refresh(connection) }
                         onWithdrawn()
-                    } catch (failure: CancellationException) {
-                        throw failure
-                    } catch (failure: Throwable) {
-                        snackbar.showError(failure)
                     }
                 }
             },

@@ -14,97 +14,99 @@ public struct AIConsentProvider: Codable, Hashable, Sendable {
     public let usedFor: [String]
     /// The privacy policy the operator configured on the service; empty for none.
     public let privacyUrl: String
-    /// Whether the person has not agreed to it: it was added after they did, or
-    /// they have not agreed at all.
-    public let isNew: Bool
+    /// The identities of this service that the person agrees to, so that a
+    /// service added later, or the same one at a new address, is asked about
+    /// again.
+    public let providerKeys: [String]
 
-    public init(providerName: String, isSelfHosted: Bool = false, usedFor: [String] = [], privacyUrl: String = "", isNew: Bool = false) {
+    public init(providerName: String, isSelfHosted: Bool = false, usedFor: [String] = [], privacyUrl: String = "", providerKeys: [String] = []) {
         self.providerName = providerName
         self.isSelfHosted = isSelfHosted
         self.usedFor = usedFor
         self.privacyUrl = privacyUrl
-        self.isNew = isNew
+        self.providerKeys = providerKeys
+    }
+
+    /// Whether every identity of the service is among the ones agreed to.
+    public func isAgreed(keys agreedKeys: Set<String>) -> Bool {
+        Set(providerKeys).isSubset(of: agreedKeys)
     }
 }
 
-/// AIConsent is whether the person agreed that their assistant may send what
-/// it works with to the AI services this server uses. The server keeps it on
-/// the account, so the dashboard and the apps ask once between them, and the
-/// server refuses every turn until it is given.
+/// AIConsent is which AI services this server's assistant sends the person's
+/// data to. Whether the person agreed is not on the server: each phone keeps
+/// that itself, in AIConsentAgreement.
 public struct AIConsent: Codable, Hashable, Sendable {
-    public let isConsentGiven: Bool
-    /// Whether the person has to be asked: the server uses an AI service they
-    /// have not agreed to. False while it uses none, and then nobody is asked.
+    /// Whether the person may have to be asked: the server uses at least one
+    /// AI service, the person may use the assistant and theirs is on. It says
+    /// nothing about whether they agreed.
     public let isConsentNeeded: Bool
-    /// When they agreed, as the server writes it; nil until they do.
-    public let consentedAt: String?
     /// The services, each named once; empty when the operator set none up.
     public let providers: [AIConsentProvider]
 
-    public init(isConsentGiven: Bool, isConsentNeeded: Bool? = nil, consentedAt: String? = nil, providers: [AIConsentProvider] = []) {
-        self.isConsentGiven = isConsentGiven
-        self.isConsentNeeded = isConsentNeeded ?? (!isConsentGiven && !providers.isEmpty)
-        self.consentedAt = consentedAt
+    public init(isConsentNeeded: Bool, providers: [AIConsentProvider] = []) {
+        self.isConsentNeeded = isConsentNeeded
         self.providers = providers
     }
 
-    /// When they agreed; nil when they have not.
-    public var consentedDate: Date? { ServerTime.date(consentedAt) }
-}
+    /// Every identity of every service, which is what Continue agrees to.
+    public var allProviderKeys: Set<String> { Set(providers.flatMap(\.providerKeys)) }
 
-extension TeaNodeError {
-    /// What a refused turn's message begins with: the server says it before
-    /// any model is asked, because the person has not agreed.
-    public static let aiConsentRequiredToken = "ai_consent_required"
-
-    /// Whether the server refused because the person has not agreed to the
-    /// AI service yet, which is answered by asking them rather than by an
-    /// error on the screen.
-    public var isAIConsentRequired: Bool {
-        guard case .refused(let reason) = self else { return false }
-        return reason.contains(Self.aiConsentRequiredToken)
+    /// Whether some service is not covered by the agreement kept on this phone.
+    public func hasUnagreedProvider(agreedKeys: Set<String>) -> Bool {
+        providers.contains { !$0.isAgreed(keys: agreedKeys) }
     }
 }
 
-extension Error {
-    /// Whether this is the server's refusal for want of the person's
-    /// agreement to the AI service.
-    public var isAIConsentRefusal: Bool { (self as? TeaNodeError)?.isAIConsentRequired ?? false }
+/// AIConsentAgreement is what the person agreed to on this phone: the
+/// identities of the services and when they tapped Continue.
+public struct AIConsentAgreement: Codable, Hashable, Sendable {
+    public let providerKeys: Set<String>
+    public let agreedAt: Date
+
+    public init(providerKeys: Set<String>, agreedAt: Date) {
+        self.providerKeys = providerKeys
+        self.agreedAt = agreedAt
+    }
+}
+
+/// AIConsentAgreementStore keeps the agreement on this phone for each signed-in
+/// account, so the person is asked once for each sign-in, and again after
+/// signing out.
+public enum AIConsentAgreementStore {
+    /// The defaults key of an account, with the account encoded so that no
+    /// part of it can run into another.
+    static func storageKey(accountKey: String) -> String {
+        "aiConsent.account.\(Data(accountKey.utf8).base64EncodedString())"
+    }
+
+    public static func read(accountKey: String, in defaults: UserDefaults = .standard) -> AIConsentAgreement? {
+        guard let data = defaults.data(forKey: storageKey(accountKey: accountKey)) else { return nil }
+        return try? JSONDecoder().decode(AIConsentAgreement.self, from: data)
+    }
+
+    public static func write(_ agreement: AIConsentAgreement, accountKey: String, in defaults: UserDefaults = .standard) {
+        guard let data = try? JSONEncoder().encode(agreement) else { return }
+        defaults.set(data, forKey: storageKey(accountKey: accountKey))
+    }
+
+    /// Removes the agreement, for withdrawing and for signing out of the account.
+    public static func forget(accountKey: String, in defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey(accountKey: accountKey))
+    }
 }
 
 extension Documents {
-    static let aiConsentFields = """
-        isConsentGiven isConsentNeeded consentedAt providers { providerName isSelfHosted usedFor privacyUrl isNew }
-        """
     public static let readAIConsent = """
-        query { ReadAIConsent { \(aiConsentFields) } }
-        """
-    public static let giveAIConsent = """
-        mutation { GiveAIConsent { \(aiConsentFields) } }
-        """
-    public static let withdrawAIConsent = """
-        mutation { WithdrawAIConsent { \(aiConsentFields) } }
+        query { ReadAIConsent { isConsentNeeded providers { providerName isSelfHosted usedFor privacyUrl providerKeys } } }
         """
 }
 
 extension Connection {
-    /// Whether the person agreed, when, and which AI services the server
-    /// uses.
+    /// Whether the person may have to be asked, and which AI services the
+    /// server uses.
     public func aiConsent() async throws -> AIConsent {
         struct Answer: Decodable, Sendable { let ReadAIConsent: AIConsent }
         return try await execute(Documents.readAIConsent, as: Answer.self).ReadAIConsent
-    }
-
-    /// Records that the person agrees. Their own word: the server refuses it
-    /// to anything but a tap on a screen.
-    public func giveAIConsent() async throws -> AIConsent {
-        struct Answer: Decodable, Sendable { let GiveAIConsent: AIConsent }
-        return try await execute(Documents.giveAIConsent, as: Answer.self).GiveAIConsent
-    }
-
-    /// Takes the agreement back, which turns their agent off.
-    public func withdrawAIConsent() async throws -> AIConsent {
-        struct Answer: Decodable, Sendable { let WithdrawAIConsent: AIConsent }
-        return try await execute(Documents.withdrawAIConsent, as: Answer.self).WithdrawAIConsent
     }
 }

@@ -174,7 +174,6 @@ type Mutation interface {
 	AgentProviderSignInMutation
 	AgentModelEntryMutation
 	AgentBillingMutation
-	AIConsentMutation
 	AgentSourceTypeMutation
 	AgentSourceSecretMutation
 	AgentChannelMutation

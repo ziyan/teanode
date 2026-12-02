@@ -29,7 +29,6 @@ import { Breadcrumb, BreadcrumbProvider, PageHeading } from './components/breadc
 import { PasskeyNudge } from './components/passkeyNudge'
 import { SessionProvider, hasAnywhere } from './session'
 import { firstManagementPath } from './components/sidebar'
-import { AIConsentGate } from './aiConsent'
 import { AgentDrawer } from './components/agentDrawer'
 import { NavigationShortcuts } from './components/navigationShortcuts'
 import { RecordingBar } from './recording/recordingBar'
@@ -403,7 +402,6 @@ export function App() {
         <MailboxesProvider>
           <div className="drawer-page">
             <AgentDrawer standalone />
-            <AIConsentGate />
           </div>
         </MailboxesProvider>
       </SessionProvider>
@@ -793,9 +791,6 @@ export function App() {
                 <AgentDrawer />
               </ChatCallProvider>
             )}
-            {/* Asks once, as soon as the dashboard opens, whether the
-                assistant may send the person's data to its AI service. */}
-            {session.username && <AIConsentGate />}
             {/* Above the agent's button while a recording is made or sent. */}
             {session.username && <RecordingBar />}
             {/* The keys that work on every page, and the list of them on ?. */}

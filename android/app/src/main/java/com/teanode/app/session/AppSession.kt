@@ -27,8 +27,8 @@ import com.teanode.kit.accessSession
 import com.teanode.kit.serviceCapabilities
 import com.teanode.kit.username
 import com.teanode.app.R
+import com.teanode.app.consent.AIConsentAgreementStore
 import com.teanode.app.consent.AIConsentModel
-import com.teanode.kit.agent.isAIConsentRefusal
 import com.teanode.app.photos.PhotoBackupSettings
 import com.teanode.app.ui.theme.AppearanceChoice
 import kotlinx.coroutines.CoroutineScope
@@ -66,8 +66,8 @@ class AppSession(
     private val store = SecretAccountStore(secrets)
     private val errorWords = ErrorWords(context)
 
-    /** Whether the person agreed that their assistant may send their data to the AI service, and the sheet that asks. */
-    val aiConsent = AIConsentModel()
+    /** Whether the person agreed on this phone that their assistant may send their data to the AI services, and the sheet that asks. */
+    val aiConsent = AIConsentModel(AIConsentAgreementStore(context.getSharedPreferences(AIConsentAgreementStore.PREFERENCES_NAME, Context.MODE_PRIVATE)))
     private var factsJob: Job? = null
 
     private val accountRing = MutableStateFlow(AccountRing())
@@ -432,12 +432,6 @@ class AppSession(
      * nothing else will work until it connects again.
      */
     fun describe(error: Throwable): String {
-        // A turn refused because the person has not agreed to the AI service is answered by asking them, with the sheet
-        // that explains it.
-        if (error.isAIConsentRefusal) {
-            aiConsent.askAfterRefusal()
-            return context.getString(R.string.consent_allow_to_continue)
-        }
         val asked = activeConnection.value
         if (error is TeaNodeError.SignedOut && asked != null) signOutIfEnded(asked, error)
         return errorWords.describe(error)

@@ -14,7 +14,6 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/config"
-	"github.com/ziyan/teanode/internal/models"
 )
 
 // target is where a command is sent and how it authenticates there.
@@ -196,8 +195,6 @@ func describeError(command *cli.Command, err error) error {
 			return &describedError{fmt.Errorf("%w; the token has been revoked or has expired. Sign in again with 'teanode auth login --name %s'", err, resolved.Profile)}
 		}
 		return &describedError{fmt.Errorf("%w; sign in with 'teanode auth login', or pass a token that is still valid", err)}
-	case strings.Contains(err.Error(), models.AIConsentRequiredToken):
-		return &describedError{fmt.Errorf("%w; see where your data would go with 'teanode user ai-consent', and agree with 'teanode user ai-consent allow' typed by you, or in Settings", err)}
 	case isConnectionRefused(err):
 		resolved, resolveError := resolveCommandTarget(command)
 		if resolveError != nil || !resolved.Local {

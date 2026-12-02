@@ -4,7 +4,6 @@
     <string name="consent_what_is_sent">What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.</string>
     <string name="consent_no_ads">Nothing is sent for advertising. You can withdraw at any time in Settings, which also turns your assistant off.</string>
     <string name="consent_allow">Allow</string>
-    <string name="consent_allow_to_continue">Allow your assistant to use an AI service to continue.</string>
     <string name="consent_withdrawn">Withdrawn. Your assistant is off.</string>
     <string name="consent_row_title">AI service</string>
     <string name="consent_allowed_on">Allowed on %1$s</string>

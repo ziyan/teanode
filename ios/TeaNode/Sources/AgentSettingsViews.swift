@@ -82,11 +82,8 @@ struct AgentSettingsView: View {
             if let settings = model.settings, settings.allowed.enabled {
                 AIConsentSettingsSection(
                     connection: model.connection,
-                    didWithdraw: {
-                        await model.load()
-                        model.doneText = String(localized: "Withdrawn. Your assistant is off.")
-                    },
-                    didFail: { model.problemText = $0 })
+                    turnAgentOff: { await model.update(AgentChange(enabled: false), saying: String(localized: "Withdrawn. Your assistant is off.")) },
+                    didWithdraw: { await app.aiConsent.refresh(connection: model.connection) })
                 if let agent = settings.agent {
                     agentSections(settings, agent: agent)
                 } else {

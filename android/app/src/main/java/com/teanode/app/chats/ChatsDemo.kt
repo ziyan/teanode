@@ -353,15 +353,15 @@ private val people = listOf(
     ChatPerson("user-sam", "sam", "Sam Rivera", null, 3), ChatPerson("user-alex", "alex", "Alex Chen", null, 5), ChatPerson("user-kai", "kai", null, null, 1),
 )
 
-/** The person's agreement to the AI service as the demo server answers it. */
-private fun aiConsentJson(isGiven: Boolean): String = TeaNodeJson.encodeToString(
+/** The AI services the demo server uses. Nobody needs asking in demo mode, so no screen opens behind the sheet that asks. */
+private fun aiConsentJson(): String = TeaNodeJson.encodeToString(
     AIConsent.serializer(),
     AIConsent(
-        isGiven, isConsentNeeded = !isGiven, consentedAt = if (isGiven) "2026-10-10T09:00:00Z" else null,
+        isConsentNeeded = false,
         providers = listOf(
-            AIConsentProvider("OpenAI", usedFor = listOf("conversation", "background", "embeddings"), privacyUrl = "https://openai.com/policies/privacy-policy", isNew = !isGiven),
-            AIConsentProvider("Anthropic", usedFor = listOf("conversation"), privacyUrl = "https://www.anthropic.com/legal/privacy", isNew = !isGiven),
-            AIConsentProvider("local", isSelfHosted = true, usedFor = listOf("embeddings", "transcription"), isNew = !isGiven),
+            AIConsentProvider("OpenAI", usedFor = listOf("conversation", "background", "embeddings"), privacyUrl = "https://openai.com/policies/privacy-policy", providerKeys = listOf("demo-openai")),
+            AIConsentProvider("Anthropic", usedFor = listOf("conversation"), privacyUrl = "https://www.anthropic.com/legal/privacy", providerKeys = listOf("demo-anthropic")),
+            AIConsentProvider("local", isSelfHosted = true, usedFor = listOf("embeddings", "transcription"), providerKeys = listOf("demo-local")),
         ),
     ),
 )
@@ -379,10 +379,8 @@ val chatsDemoAnswerers: List<DemoAnswerer> = listOf(
     DemoAnswerer { request -> conversationsAnswer(request) },
     DemoAnswerer { request -> linkPreviewAnswer(request) },
     graphQLField("ReadAgentWaiting", TeaNodeJson.encodeToString(AgentWaiting.serializer(), AgentWaiting(2, listOf(AgentWaitingInteraction("w1", "demo-cards", "approval", "Send the booking confirmation?", hoursAgo(0.1)), AgentWaitingInteraction("w2", "demo-goal", "question", "Which month?", hoursAgo(8.0)))))),
-    // The person has agreed in demo mode, so no screen opens behind the sheet that asks; AIConsentScreenshotTest photographs it.
-    graphQLField("ReadAIConsent", aiConsentJson(isGiven = true)),
-    graphQLField("GiveAIConsent", aiConsentJson(isGiven = true)),
-    graphQLField("WithdrawAIConsent", aiConsentJson(isGiven = false)),
+    // Nobody needs asking in demo mode, so no screen opens behind the sheet that asks; AIConsentScreenshotTest photographs it.
+    graphQLField("ReadAIConsent", aiConsentJson()),
     graphQLField("ReadAgentVoice", """{"isVoiceAvailable":true,"sampleRate":24000,"isVoiceMessageAvailable":true}"""),
     graphQLField("ListAgentIdeas", """{"ideas":${TeaNodeJson.encodeToString(ListSerializer(AgentIdea.serializer()), listOf(AgentIdea("i1", "🧳", "Plan a weekend away", "Find a place, check the weather and list what to pack.", "Plan a weekend away"), AgentIdea("i2", "📬", "Catch up on mail", "Summarize what arrived since yesterday morning.", "Catch me up on my mail"), AgentIdea("i3", "🛒", "Make this week's shopping list", null, "Make this week's shopping list")))}}""").unlessAsking("ideaKind"),
     graphQLField("MarkAgentIdeasShown", "true"),

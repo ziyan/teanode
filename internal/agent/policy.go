@@ -284,14 +284,8 @@ func SumSpend(tx db.Transaction, configuration *config.Configuration, agentId st
 }
 
 // RequireBudget is what a run calls before its first model call: it returns
-// a Deferral to the next reset when nothing is left. It also refuses, with
-// ErrAIConsentRequired, a person who has not agreed to the AI provider: the
-// paths that call a model without going through Ask or the worker (a drafted
-// reply, the voice sockets, a spoken answer) all pass here first.
+// a Deferral to the next reset when nothing is left.
 func RequireBudget(tx db.Transaction, configuration *config.Configuration, agent *models.Agent, owner *models.User, now time.Time) error {
-	if !HasAIConsent(owner, &configuration.Agent) {
-		return ErrAIConsentRequired
-	}
 	budget, err := CheckBudget(tx, configuration, agent, owner, now)
 	if err != nil {
 		return err

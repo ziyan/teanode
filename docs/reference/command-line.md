@@ -126,7 +126,7 @@ so one command serves a person and a script.
 | `alias` | where mail for a domain goes; `alias match` says what an address would hit |
 | `credential` | SMTP credentials for sending through this server |
 | `dkim` | the keys that sign outgoing mail, and the record to publish |
-| `user` | the accounts on this server, `user avatar` for a person's picture, and `user ai-consent` for your agreement to send your data to the assistant's AI provider; `user rescue` on `teanode-server` makes one an administrator |
+| `user` | the accounts on this server, `user avatar` for a person's picture, and `user ai-consent` for the AI services the assistant sends your data to; `user rescue` on `teanode-server` makes one an administrator |
 | `group` | who may do what, and over which domains: members, roles, domains |
 | `role` | the named sets of permissions a group holds; `role permissions` lists what may be given |
 | `circle` | the circles you are in and the invitations to join one; see below |
@@ -297,32 +297,20 @@ is refused with the reason; convert it first. Setting a picture replaces the
 one before it. The agent does the same when asked, through the `account` tool's
 `set_avatar` action with a picture from the conversation.
 
-### Your agreement to the AI provider
+### The AI services your assistant uses
 
-Nothing of yours is sent to an AI provider until you agree. The dashboard and
-the apps ask once; the command line says the same:
+    teanode user ai-consent             # the AI services this server sends to
 
-    teanode user ai-consent             # whether you agreed, when, and to which providers
-    teanode user ai-consent allow       # agree
-    teanode user ai-consent withdraw    # take it back, which also turns your agent off
-
-`show` (the default) lists the providers this server's assistant uses, each
+`show` (the default) lists the services this server's assistant uses, each
 once, by the company's name (a "self-hosted model" for one at the operator's
 own address), with what this server uses it for and a link to its privacy
-policy. When the operator adds a provider after you agreed, `show` says you are
-asked again and nothing is sent until you run `allow`; a server with no
-provider asks nobody. What is sent is what you type, what you attach and
-what the assistant reads to answer a request: mail, calendar, contacts, notes,
-documents, photos, finance, location visits, health records and recordings.
-Nothing is sent for advertising. Until you agree, a turn is refused with a
-message that begins `ai_consent_required` (the command line explains it), and
-background work (triage, summaries, dreams, goals, schedules, transcription,
-photo reading) waits in the queue and runs once you agree. `allow` is your own
-word: the server refuses it to a command your agent ran for you, to an
-operator signed in as you, and to a request with no sign-in of its own, so the
-agent has no tool for it. `withdraw` turns your agent off and cancels what it
-had queued, as turning it off on the agent page does; agreeing again does not
-turn it back on.
+policy. A server with no service lists none. What is sent is what you type,
+what you attach and what the assistant reads to answer a request: mail,
+calendar, contacts, notes, documents, photos, finance, location visits, health
+records and recordings. Nothing is sent for advertising. The command only
+reads: the server keeps no agreement. Each phone app asks once on each device
+and remembers the answer there, and the dashboard and the command line do not
+ask.
 
 ### Circles
 

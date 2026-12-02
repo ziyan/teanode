@@ -1,10 +1,8 @@
 package com.teanode.kit.agent
 
 import com.teanode.kit.Connection
-import com.teanode.kit.TeaNodeError
-import com.teanode.kit.photos.ServerTime
+import com.teanode.kit.TeaNodeJson
 import kotlinx.serialization.Serializable
-import java.time.Instant
 
 /** One AI service the server's assistant sends to. */
 @Serializable
@@ -17,49 +15,48 @@ data class AIConsentProvider(
     val usedFor: List<String> = emptyList(),
     /** The privacy policy the operator configured on the service; empty for none. */
     val privacyUrl: String = "",
-    /** Whether the person has not agreed to it: it was added after they did, or they have not agreed at all. */
-    val isNew: Boolean = false,
-)
+    /** The identities of this service that the person agrees to, so that a service added later, or the same one at a new address, is asked about again. */
+    val providerKeys: List<String> = emptyList(),
+) {
+    /** Whether every identity of the service is among the ones agreed to. */
+    fun isAgreed(agreedKeys: Set<String>): Boolean = agreedKeys.containsAll(providerKeys)
+}
 
 /**
- * Whether the person agreed that their assistant may send what it works with to the AI services this server uses. The
- * server keeps it on the account, so the dashboard and the apps ask once between them, and the server refuses every turn
- * until it is given.
+ * Which AI services this server's assistant sends the person's data to. Whether the person agreed is not on the server:
+ * each phone keeps that itself, in [AIConsentAgreement].
  */
 @Serializable
 data class AIConsent(
-    val isConsentGiven: Boolean,
-    /** Whether the person has to be asked: the server uses an AI service they have not agreed to. False while it uses none, and then nobody is asked. */
-    val isConsentNeeded: Boolean = !isConsentGiven,
-    /** When they agreed, as the server writes it; null until they do. */
-    val consentedAt: String? = null,
+    /** Whether the person may have to be asked: the server uses at least one AI service, the person may use the assistant and theirs is on. It says nothing about whether they agreed. */
+    val isConsentNeeded: Boolean,
     /** The services, each named once; empty when the operator set none up. */
     val providers: List<AIConsentProvider> = emptyList(),
 ) {
-    /** When they agreed; null when they have not. */
-    val consentedInstant: Instant? get() = ServerTime.instant(consentedAt)
+    /** Every identity of every service, which is what Continue agrees to. */
+    val allProviderKeys: Set<String> get() = providers.flatMap { provider -> provider.providerKeys }.toSet()
+
+    /** Whether some service is not covered by the agreement kept on this phone. */
+    fun hasUnagreedProvider(agreedKeys: Set<String>): Boolean = providers.any { provider -> !provider.isAgreed(agreedKeys) }
 }
 
-/** What a refused turn's message begins with: the server says it before any model is asked, because the person has not agreed. */
-const val AI_CONSENT_REQUIRED_TOKEN = "ai_consent_required"
+/** What the person agreed to on this phone: the identities of the services and when they tapped Continue, in milliseconds since 1970. */
+@Serializable
+data class AIConsentAgreement(
+    val providerKeys: Set<String>,
+    val agreedAtMS: Long,
+) {
+    /** The agreement as the text the phone keeps. */
+    fun encoded(): String = TeaNodeJson.encodeToString(serializer(), this)
 
-/**
- * Whether the server refused because the person has not agreed to the AI service yet, which is answered by asking them
- * rather than by an error on the screen.
- */
-val Throwable.isAIConsentRefusal: Boolean get() = (this as? TeaNodeError.Refused)?.reason?.contains(AI_CONSENT_REQUIRED_TOKEN) == true
+    companion object {
+        /** The agreement kept as [text]; null for nothing kept or text that is not one. */
+        fun decoded(text: String?): AIConsentAgreement? =
+            if (text == null) null else runCatching { TeaNodeJson.decodeFromString(serializer(), text) }.getOrNull()
+    }
+}
 
 @Serializable private class ReadAIConsentAnswer(val ReadAIConsent: AIConsent)
 
-@Serializable private class GiveAIConsentAnswer(val GiveAIConsent: AIConsent)
-
-@Serializable private class WithdrawAIConsentAnswer(val WithdrawAIConsent: AIConsent)
-
-/** Whether the person agreed, when, and which AI services the server uses. */
+/** Whether the person may have to be asked, and which AI services the server uses. */
 suspend fun Connection.aiConsent(): AIConsent = execute<ReadAIConsentAnswer>(AIConsentDocuments.READ_AI_CONSENT).ReadAIConsent
-
-/** Records that the person agrees. Their own word: the server refuses it to anything but a tap on a screen. */
-suspend fun Connection.giveAIConsent(): AIConsent = execute<GiveAIConsentAnswer>(AIConsentDocuments.GIVE_AI_CONSENT).GiveAIConsent
-
-/** Takes the agreement back, which turns their agent off. */
-suspend fun Connection.withdrawAIConsent(): AIConsent = execute<WithdrawAIConsentAnswer>(AIConsentDocuments.WITHDRAW_AI_CONSENT).WithdrawAIConsent

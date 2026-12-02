@@ -821,23 +821,3 @@ func TestAMentionOfAPersonIsNotAddressingTheirAgent(t *testing.T) {
 		t.Errorf("the agent's answer %q mentions %v; want Grace", reply["content"], reply["mentionedUserIds"])
 	}
 }
-
-// A person who has not agreed to the AI service is refused when they address
-// their own agent in a chat, with the error the clients recognize: the model is
-// not asked, and the turn they asked for does not start.
-func TestAddressingOwnAgentInAChatIsRefusedUntilThePersonAgrees(t *testing.T) {
-	world := newChatWorld(t)
-	requests := world.withModel(t, []string{dentistRound})
-	world.shareCircle(t, world.frank, "Home", world.grace)
-	frankChat := world.openDirect(t, world.frank, world.grace)
-	frankAgent := world.agentOf(t, world.frank)
-	dbtest.Exec(t, world.database, `UPDATE "user" SET "ai_consent_at" = NULL WHERE "id" = '`+world.frank.ID+`'`)
-
-	said := world.refused(t, world.frank, fmt.Sprintf(`mutation { AskAgent(conversationId: %q, message: "what time is the dentist?", addressedAgentIds: [%q]) { runId } }`, frankChat, frankAgent.ID))
-	if !strings.Contains(said, models.AIConsentRequiredToken) {
-		t.Errorf("the refusal was %q", said)
-	}
-	if len(requests()) != 0 {
-		t.Error("the model was asked for a person who had not agreed")
-	}
-}

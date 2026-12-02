@@ -3,58 +3,72 @@ import SwiftUI
 import TeaNodeKit
 
 /// AIConsentModel is whether the person agreed that their assistant may send
-/// what it works with to the AI service this server uses, and the asking. The
-/// server keeps the answer on the account, so the dashboard and the apps ask
-/// once between them, and the server refuses every turn until it is given.
+/// what it works with to the AI services this server uses, and the asking.
+/// The server only says which services it uses; the agreement is kept on this
+/// phone for each signed-in account, so the person is asked once for each
+/// sign-in, and again when a service is added.
 @MainActor
 @Observable
 final class AIConsentModel {
     /// What the server said last; nil until it has been read.
     private(set) var consent: AIConsent?
+    /// What the person agreed to on this phone, for the account in use; nil
+    /// until they tap Continue.
+    private(set) var agreement: AIConsentAgreement?
     /// Whether the sheet that asks is up.
     var isAsking = false
-    /// Whether a change is being sent.
-    private(set) var isSaving = false
 
-    /// Reads the agreement.
+    /// Reads which services the server uses, and what this phone remembers.
     func refresh(connection: Connection) async {
+        agreement = AIConsentAgreementStore.read(accountKey: connection.accountKey)
         if let read = try? await connection.aiConsent() { consent = read }
     }
 
-    /// The app opened on the account: asks, unless they agreed already or
-    /// have no assistant that is on.
+    /// The app opened on the account: asks, unless the server uses nothing
+    /// they have to agree to, or they agreed to every service already.
     func askIfNeeded(connection: Connection) async {
-        if consent == nil { await refresh(connection: connection) }
+        await refresh(connection: connection)
         guard let consent, consent.isConsentNeeded else { return }
-        isAsking = true
+        if consent.hasUnagreedProvider(agreedKeys: agreement?.providerKeys ?? []) { isAsking = true }
     }
 
-    /// A turn was refused for want of the agreement: asks, whatever was said
-    /// before, because the person has just tried to use the assistant.
-    func askAfterRefusal() {
-        if consent?.isConsentNeeded != false { isAsking = true }
+    /// Whether a service was added after the person agreed, so the sheet
+    /// marks it as new and asks again.
+    func isNew(_ provider: AIConsentProvider) -> Bool {
+        guard let agreement, !agreement.providerKeys.isEmpty else { return false }
+        return !provider.isAgreed(keys: agreement.providerKeys)
     }
 
-    /// Records the agreement and closes the sheet. Throws what the server
-    /// refused with, for the screen that asked to say.
-    func allow(connection: Connection) async throws {
-        isSaving = true
-        defer { isSaving = false }
-        consent = try await connection.giveAIConsent()
+    /// Whether the person agreed before, so the sheet asks again rather than
+    /// for the first time.
+    var isAskedAgain: Bool { agreement.map { !$0.providerKeys.isEmpty } ?? false }
+
+    /// Whether the person agreed to every service the server uses.
+    var isAgreedToEveryProvider: Bool {
+        guard let consent, let agreement else { return false }
+        return !consent.hasUnagreedProvider(agreedKeys: agreement.providerKeys)
+    }
+
+    /// Remembers the agreement to every service the server uses, and closes
+    /// the sheet. Nothing is sent to the server.
+    func allow(connection: Connection) {
+        guard let consent else { return }
+        let stored = AIConsentAgreement(providerKeys: (agreement?.providerKeys ?? []).union(consent.allProviderKeys), agreedAt: Date())
+        AIConsentAgreementStore.write(stored, accountKey: connection.accountKey)
+        agreement = stored
         isAsking = false
     }
 
-    /// Takes the agreement back, which turns the agent off. Throws what the
-    /// server refused with.
-    func withdraw(connection: Connection) async throws {
-        isSaving = true
-        defer { isSaving = false }
-        consent = try await connection.withdrawAIConsent()
+    /// Forgets the agreement on this phone. The caller turns the agent off.
+    func forgetAgreement(connection: Connection) {
+        AIConsentAgreementStore.forget(accountKey: connection.accountKey)
+        agreement = nil
     }
 
     /// What the account in use said is not true of the next one.
     func reset() {
         consent = nil
+        agreement = nil
         isAsking = false
     }
 }
@@ -74,9 +88,6 @@ struct AIConsentSheet: View {
     let connection: Connection
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// Why Continue did not go, for the toast.
-    @State private var problemText: String?
-
     var body: some View {
         let model = app.aiConsent
         Group {
@@ -91,34 +102,31 @@ struct AIConsentSheet: View {
         }
         .safeAreaInset(edge: .bottom) {
             Button {
-                Task {
-                    do { try await model.allow(connection: connection) } catch { problemText = app.describe(error) }
-                }
+                model.allow(connection: connection)
             } label: {
                 Text("Continue").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(model.isSaving || model.consent == nil)
+            .disabled(model.consent == nil)
             .padding(.horizontal, 32)
             .padding(.bottom, 8)
         }
-        .toast(done: .constant(nil), problem: $problemText)
         .interactiveDismissDisabled()
         .task { if model.consent == nil { await model.refresh(connection: connection) } }
     }
 
     private func content(model: AIConsentModel, isProvidersScrolled: Bool) -> some View {
         VStack(alignment: .leading, spacing: 28) {
-            AIConsentTitle(isAskedAgain: model.consent?.isConsentGiven == true)
+            AIConsentTitle(isAskedAgain: model.isAskedAgain)
                 .padding(.top, isProvidersScrolled ? 48 : 24)
             if let consent = model.consent {
                 if isProvidersScrolled {
-                    ScrollView { AIConsentProviderList(consent: consent) }
+                    ScrollView { AIConsentProviderList(consent: consent, model: model) }
                         .scrollBounceBehavior(.basedOnSize)
                         .scrollIndicatorsFlash(onAppear: true)
                 } else {
-                    AIConsentProviderList(consent: consent)
+                    AIConsentProviderList(consent: consent, model: model)
                 }
                 AIConsentSmallPrint()
             } else {
@@ -159,11 +167,12 @@ struct AIConsentTitle: View {
 /// policy.
 struct AIConsentProviderList: View {
     let consent: AIConsent
+    let model: AIConsentModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             ForEach(Array(consent.providers.enumerated()), id: \.offset) { _, provider in
-                AIConsentProviderRow(provider: provider, isAgreedBefore: consent.isConsentGiven)
+                AIConsentProviderRow(provider: provider, isNew: model.isNew(provider))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -193,9 +202,9 @@ struct AIConsentSmallPrint: View {
 /// there is one, a link to its privacy policy.
 struct AIConsentProviderRow: View {
     let provider: AIConsentProvider
-    /// Whether the person agreed to some services before, so that a new one is
-    /// marked as such.
-    let isAgreedBefore: Bool
+    /// Whether the person agreed to some services before and this one was
+    /// added since, so it is marked as new.
+    let isNew: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
@@ -207,7 +216,7 @@ struct AIConsentProviderRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(provider.displayName).font(.headline)
-                    if provider.isNew && isAgreedBefore {
+                    if isNew {
                         Text("new").font(.footnote).foregroundStyle(.secondary)
                     }
                 }
@@ -242,16 +251,18 @@ extension AIConsentProvider {
     }
 }
 
-/// AIConsentSettingsSection is the row in the agent's settings: what was
-/// agreed and when, and the one button that undoes it. Withdrawing turns the
-/// assistant off, which the confirmation says before it does.
+/// AIConsentSettingsSection is the row in the agent's settings: when the
+/// person agreed on this phone, and the one button that undoes it.
+/// Withdrawing forgets the agreement here and turns the assistant off, which
+/// the confirmation says before it does.
 struct AIConsentSettingsSection: View {
     let connection: Connection
+    /// Turns the agent off, with the call the agent's own on and off switch
+    /// uses; false when the server refused.
+    var turnAgentOff: () async -> Bool = { false }
     /// What to do after withdrawing, which turns the agent off: read it
-    /// again and say so.
+    /// again.
     var didWithdraw: () async -> Void = {}
-    /// Said when the server refused the change.
-    var didFail: (String) -> Void = { _ in }
     @Environment(AppModel.self) private var app
     @State private var isConfirmingWithdraw = false
 
@@ -261,8 +272,8 @@ struct AIConsentSettingsSection: View {
         Section {
             if let consent = model.consent, !consent.providers.isEmpty {
                 LabeledContent {
-                    if consent.isConsentGiven, !consent.isConsentNeeded, let date = consent.consentedDate {
-                        Text(date, format: .dateTime.year().month().day())
+                    if let agreement = model.agreement, model.isAgreedToEveryProvider {
+                        Text(agreement.agreedAt, format: .dateTime.year().month().day())
                     } else {
                         Text("Not allowed")
                     }
@@ -270,17 +281,16 @@ struct AIConsentSettingsSection: View {
                     Label("AI service", systemImage: "sparkles")
                         .labelStyle(.pageRow)
                 }
-                if consent.isConsentGiven {
+                if model.agreement != nil {
                     Button("Withdraw", role: .destructive) { isConfirmingWithdraw = true }
                         .confirmationDialog("Withdraw your agreement?", isPresented: $isConfirmingWithdraw, titleVisibility: .visible) {
                             Button("Withdraw", role: .destructive) {
                                 Task {
-                                    do {
-                                        try await model.withdraw(connection: connection)
-                                        await didWithdraw()
-                                    } catch {
-                                        didFail(app.describe(error))
-                                    }
+                                    // The agent is turned off first: if the server refuses,
+                                    // the agreement stays and the toast says why.
+                                    guard await turnAgentOff() else { return }
+                                    model.forgetAgreement(connection: connection)
+                                    await didWithdraw()
                                 }
                             }
                         } message: {
@@ -294,9 +304,9 @@ struct AIConsentSettingsSection: View {
         } footer: {
             if let consent = model.consent, !consent.providers.isEmpty {
                 let providers = consent.providersText
-                if consent.isConsentGiven, !consent.isConsentNeeded {
+                if model.isAgreedToEveryProvider {
                     Text("Your assistant sends your data to \(providers).")
-                } else if consent.isConsentGiven {
+                } else if model.isAskedAgain {
                     Text("Asked again: this server now uses a service you have not agreed to. Nothing is sent to \(providers) until you allow it.")
                 } else {
                     Text("Nothing of yours is sent to \(providers), so your assistant cannot work.")

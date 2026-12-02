@@ -57,37 +57,6 @@ func dropDatabase(settings *db.Settings) error {
 	return nil
 }
 
-// UnconsentedUsernamePrefix begins the name of an account a test wants to
-// start without having agreed to the AI provider, which is how every real
-// account starts.
-const UnconsentedUsernamePrefix = "unconsented-"
-
-// consentedByDefaultInTests makes every account a test stores start as having
-// agreed to the AI provider, except one named with UnconsentedUsernamePrefix.
-// A real account is asked once before anything of theirs goes to a model, and
-// most tests are about what the assistant does after that, not about asking:
-// without this each of their fixtures would have to say so. The body of the
-// function is not tracked by the database, so a test that reverses the
-// migration which adds the column is not stopped by it.
-const consentedByDefaultInTests = `
-CREATE FUNCTION "test_default_ai_consent"() RETURNS trigger AS $body$
-BEGIN
-	IF NEW."ai_consent_at" IS NULL AND NEW."username" NOT LIKE 'unconsented-%' THEN
-		NEW."ai_consent_at" := now();
-		-- Every service a test configures: the kinds, at the company's address or
-		-- at a server run on this machine.
-		NEW."ai_consent_providers" := (
-			SELECT string_agg(kind || host, E'\n')
-			FROM unnest(ARRAY['openai', 'anthropic', 'gemini', 'typesafe', 'openai-codex']) AS kind,
-			     unnest(ARRAY['', '@127.0.0.1', '@localhost', '@::1']) AS host
-		);
-	END IF;
-	RETURN NEW;
-END
-$body$ LANGUAGE plpgsql;
-CREATE TRIGGER "test_default_ai_consent" BEFORE INSERT ON "user" FOR EACH ROW EXECUTE FUNCTION "test_default_ai_consent"();
-`
-
 // AcquireDatabase acquires a db.Database for testing.
 func AcquireDatabase(test testing.TB) (db.Database, func()) {
 	test.Helper()
@@ -113,9 +82,6 @@ func AcquireDatabase(test testing.TB) (db.Database, func()) {
 	}
 	if err := database.Migrate(); err != nil {
 		test.Fatalf("failed to migrate database: %s", err)
-	}
-	if err := database.(interface{ RawExec(string) error }).RawExec(consentedByDefaultInTests); err != nil {
-		test.Fatalf("failed to prepare database: %s", err)
 	}
 	return database, func() {
 		if err := database.Close(); err != nil {

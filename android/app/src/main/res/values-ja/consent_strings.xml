@@ -4,7 +4,6 @@
     <string name="consent_what_is_sent">送られるもの：入力した文章、添付したファイルや写真、そしてリクエストへの回答や作業のためにアシスタントが読む内容（メール、カレンダー、連絡先、メモ、書類、写真、家計の記録、訪れた場所、健康記録、文字起こしする録音）。</string>
     <string name="consent_no_ads">広告のために送られるものはありません。設定でいつでも取り消せます。取り消すとアシスタントもオフになります。</string>
     <string name="consent_allow">許可</string>
-    <string name="consent_allow_to_continue">続けるには、アシスタントにAIサービスの利用を許可してください。</string>
     <string name="consent_withdrawn">取り消しました。アシスタントはオフです。</string>
     <string name="consent_row_title">AIサービス</string>
     <string name="consent_allowed_on">%1$s に許可しました</string>

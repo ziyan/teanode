@@ -23,6 +23,7 @@ To see it working: sign in to a server with a model configured as an account tha
 - [x] Documentation: `docs/subsystems/agents.md`, this plan.
 - [x] Second round (owner's requirement): the screen reflects the services the operator actually configured, with their uses and privacy links; what was agreed to is stored, so a service added later asks again; a server with no service never asks.
 - [x] Third round (owner's requirement): asked as soon as the app opens, and only of somebody with an assistant.
+- [x] Fourth round (owner's decision, 2026-12-02): nothing is stored or enforced on the server. `ReadAIConsent` only lists the services with `providerKeys`; each phone app remembers the agreement on its device; the dashboard does not ask; `GiveAIConsent`, `WithdrawAIConsent` and the enforcement are removed; migration 0290 drops the columns; the command line only lists.
 - [ ] Review, a pull request, CI screenshots looked at, deploy (the server first, then the apps).
 
 ## Surprises and Discoveries
@@ -75,6 +76,9 @@ To see it working: sign in to a server with a model configured as an account tha
 - Decision (replaces asking when the assistant is first used): the dashboard and both apps ask as soon as they open on an account that has not agreed, not when a conversation or the drawer opens, since nearly every screen uses the assistant. "Not now" lasts until the app or page opens next; a refused turn still asks at once. The server's `isConsentNeeded` is true only for somebody who may use the assistant while it is on, so a person who only reads mail or chats is never asked.
   Rationale: the owner's report that the sheet only showed after opening the main chat. Date: 2026-12-02.
 
+- Decision (replaces the stored agreement, the enforcement, the Withdraw and the dashboard screen): the agreement is remembered by each phone app on its device, and nothing is stored or enforced on the server. The server's `ReadAIConsent` returns `isConsentNeeded` (a service is used, the caller may use the assistant, their own agent is on) and the services with `providerKeys`; an app asks when it has not stored every key. The dashboard has no screen: whoever runs the server configures the services and already knows them. `GiveAIConsent`, `WithdrawAIConsent`, `ErrAIConsentRequired` and the checks in `Ask`, `execute`, `RequireBudget` and the embedding paths are removed, and the test databases no longer pre-agree accounts. Migration 0290 drops `user.ai_consent_at` and `user.ai_consent_providers` (0288 stays as applied, with its reverse). The command line is read-only. The trade-off, that background AI work no longer waits for anybody's agreement, was accepted by the owner.
+  Rationale: a record on the server was more than the app review needs and tied every surface to one answer; the phone is where the person meets the screen. Date: 2026-12-02.
+
 ## Outcomes
 
 Built on branch `feat/ai-consent`. Verified here: the Go tests of the packages touched, `go vet`, the web type check, lint and tests, and the checks of the iPhone sources that run under Node. Not verified here: the Swift and the Kotlin were written without a compiler and need the CI builds and the screenshots looked at (`ai-consent-light`, `ai-consent-dark`, `ai-consent-largest-text` from the iPhone job, the `consent-*` pictures from the Android job).
@@ -89,14 +93,13 @@ The server comes first, since the apps read what it says. Migration `internal/db
 
 ## Validation and Acceptance
 
-From the repository root, with a PostgreSQL container for the tests (`TEANODE_TEST_DATABASE_HOST` set to its address):
+Since the 2026-12-02 decision (see the Decision Log) the server only reads. From the repository root, with a PostgreSQL container for the tests (`TEANODE_TEST_DATABASE_HOST` set to its address):
 
-    go test -mod=vendor ./internal/agent/ -run 'AgreesToTheAIProvider|WaitForTheAgreement|WithdrawalWaits|BudgetCheckRefuses|AfterTheAgreement'
-    go test -mod=vendor ./internal/api/v1api/apigraph/ -run 'AIConsent|AIProviders|AgreementTo|GivingTheAgreement|AddressingOwnAgent|TheAppDocumentsMatchTheSchema'
+    go test -mod=vendor ./internal/api/v1api/apigraph/ -run 'AIConsent|AIProviders|AnAssistant'
     go test -mod=vendor ./internal/db/migrations/ -run AIConsent
     go test -mod=vendor ./internal/cmd/ -run UserAIConsent
 
-Each fails without the change and passes with it: a turn of an account that has not agreed is refused before the model receives a request, a queued job of such an account stays queued with no failure and calls nothing, and both run once the account agrees. In `web/`, `npx tsc --noEmit` and `npx vitest run src/aiConsent.test.tsx` pass. `make lint-ci` passes.
+`ReadAIConsent` lists the services with their keys, asks only somebody with an assistant that is on, and the migration drops the two columns and its reverse brings them back empty. `make lint-ci` passes.
 
 ## Idempotence and Recovery
 

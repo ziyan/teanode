@@ -724,12 +724,6 @@ func (self *Agent) execute(job *models.AgentJob, now time.Time) {
 	if job.MailboxID != "" && !self.settings.Configuration().Services.IsEnabled(models.ServiceMailboxes) {
 		err = &Deferral{Until: time.Now().Add(time.Minute), Reason: "mailboxes are disabled"}
 	}
-	// What a person has not agreed to send to an AI provider is not sent:
-	// the job waits, and runs once they agree. This is the one place the
-	// worker checks, so no handler needs to.
-	if err == nil && run != nil && !isExemptFromAIConsent(job.Kind) && !HasAIConsent(run.Owner, &self.settings.Configuration().Agent) {
-		err = waitForAIConsent(now)
-	}
 	if run != nil {
 		run.Now = now
 	}

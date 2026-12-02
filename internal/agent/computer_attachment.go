@@ -149,10 +149,8 @@ func elsewhereDeferral(instance string) error {
 }
 
 // isQuietDeferral says the deferral is one that comes of the instances taking
-// turns, or of a person who has not agreed to the AI provider yet, and so is
-// not worth a line in the log each time.
+// turns, and so is not worth a line in the log each time.
 func isQuietDeferral(err error) bool {
 	var elsewhere *deferredToComputerInstance
-	var waiting *aiConsentWaiting
-	return errors.As(err, &elsewhere) || errors.As(err, &waiting)
+	return errors.As(err, &elsewhere)
 }

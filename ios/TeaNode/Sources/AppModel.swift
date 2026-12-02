@@ -1245,6 +1245,7 @@ final class AppModel {
         if let account {
             try? PayloadKey.keyring.forget(for: account.accountKey)
             ConversationDraft.forget(accountKey: account.accountKey)
+            AIConsentAgreementStore.forget(accountKey: account.accountKey)
             forgetProfile(accountKey: account.accountKey)
             LocationRecorder.shared.accountWasRemoved(accountKey: account.accountKey)
             HealthSync.shared.accountWasRemoved(accountKey: account.accountKey)
@@ -1299,6 +1300,7 @@ final class AppModel {
         forgetProfile(accountKey: other.accountKey)
         try? PayloadKey.keyring.forget(for: other.accountKey)
         ConversationDraft.forget(accountKey: other.accountKey)
+        AIConsentAgreementStore.forget(accountKey: other.accountKey)
         LocationRecorder.shared.accountWasRemoved(accountKey: other.accountKey)
         HealthSync.shared.accountWasRemoved(accountKey: other.accountKey)
         await PasswordsAccountStorage.accountWasRemoved(signInAccountKey: other.accountKey, isInUse: false, end: .removedByPerson)
@@ -1310,12 +1312,6 @@ final class AppModel {
     /// account in use signs the app out of it, since nothing else will work
     /// until it connects again.
     func describe(_ error: Error) -> String {
-        // A turn refused because the person has not agreed to the AI service
-        // is answered by asking them, with the sheet that explains it.
-        if error.isAIConsentRefusal {
-            aiConsent.askAfterRefusal()
-            return String(localized: "Allow your assistant to use an AI service to continue.")
-        }
         if let error = error as? TeaNodeError, error == .signedOut, let connection {
             Task { await signOut(ifEnded: connection, signedOutText: error.localizedDescription) }
         }

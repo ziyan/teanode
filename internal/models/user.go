@@ -83,17 +83,6 @@ type User struct {
 	// or empty to follow their language and region. See measurement.go.
 	MeasurementSystem string `json:"measurementSystem,omitempty"`
 
-	// AIConsentAt is when they agreed that their assistant may send what it
-	// works with to the AI provider the operator configured. Nil until they
-	// do, and again after they withdraw; while nil nothing of theirs goes to
-	// a provider. See agent.HasAIConsent.
-	AIConsentAt *time.Time `json:"aiConsentAt,omitempty"`
-
-	// AIConsentProviders are the identities of the services they agreed to
-	// when they did (config.ConsentProvider.Keys). A service the operator adds
-	// later is not among them, and they are asked again.
-	AIConsentProviders []string `json:"aiConsentProviders,omitempty"`
-
 	// Pronoun is how they are described, as they said it; empty until they
 	// do. See relationship.go.
 	Pronoun Pronoun `json:"pronoun,omitempty"`

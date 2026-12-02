@@ -40,8 +40,8 @@ export type AgentProvider = {
   // A provider that runs on a person's plan is signed in to, not keyed.
   hasRefreshToken: boolean
   account: string
-  // The service's privacy policy, linked from the screen that asks each
-  // person to agree before their data is sent; empty for none.
+  // The service's privacy policy, linked from the phone apps' screen that
+  // asks each person before their data is sent; empty for none.
   privacyUrl: string
   enabled: boolean
   // What the provider offers, each with its own settings.

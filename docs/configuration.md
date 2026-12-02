@@ -1321,8 +1321,8 @@ to, where the service asks for it. Not a secret: it names an account, it
 does not open one.
 
 **`privacyUrl`**: the service's privacy policy, an `https://` address. The
-screen that asks each person to agree before their data is sent to an AI
-service links to it beside the service's name. Optional: without it the
+screen of the phone apps that asks each person before their data is sent to
+an AI service links to it beside the service's name. Optional: without it the
 service is listed with no link. Entries of one company share the first one
 given.
 

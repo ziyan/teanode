@@ -7,9 +7,8 @@ import XCTest
     import FoundationNetworking
 #endif
 
-/// AIConsentTests cover reading, giving and withdrawing the person's
-/// agreement to the AI service, and telling the server's refusal for want of
-/// it from every other refusal.
+/// AIConsentTests cover reading which AI services the server uses, and the
+/// agreement each phone keeps for each account.
 final class AIConsentTests: XCTestCase {
     let server = try! ServerAddress(parsing: "mail.example.com")
 
@@ -25,47 +24,52 @@ final class AIConsentTests: XCTestCase {
         try JSONDecoder().decode([String: JSONValue].self, from: fake.sent[0].httpBody ?? Data())["query"]?.stringValue ?? ""
     }
 
-    func testReadsWhoseServicesAndThatThePersonHasNotAgreed() async throws {
+    private func isolatedDefaults() -> UserDefaults {
+        let name = "AIConsentTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        return defaults
+    }
+
+    func testReadsWhichServicesTheServerUses() async throws {
         let (connection, fake) = connection(
-            answering: #"{"data":{"ReadAIConsent":{"isConsentGiven":false,"isConsentNeeded":true,"consentedAt":null,"providers":[{"providerName":"OpenAI","isSelfHosted":false,"usedFor":["conversation","background"],"privacyUrl":"https://openai.com/policies/privacy-policy","isNew":true},{"providerName":"OpenAI","isSelfHosted":true,"usedFor":["embeddings"],"privacyUrl":"","isNew":true}]}}}"#
+            answering: #"{"data":{"ReadAIConsent":{"isConsentNeeded":true,"providers":[{"providerName":"OpenAI","isSelfHosted":false,"usedFor":["conversation","background"],"privacyUrl":"https://openai.com/policies/privacy-policy","providerKeys":["a1","a2"]},{"providerName":"OpenAI","isSelfHosted":true,"usedFor":["embeddings"],"privacyUrl":"","providerKeys":["b1"]}]}}}"#
         )
         let consent = try await connection.aiConsent()
-        XCTAssertFalse(consent.isConsentGiven)
-        XCTAssertNil(consent.consentedDate)
-        XCTAssertEqual(consent.providers.map(\.isSelfHosted), [false, true])
         XCTAssertTrue(consent.isConsentNeeded)
+        XCTAssertEqual(consent.providers.map(\.isSelfHosted), [false, true])
         XCTAssertEqual(consent.providers[0].usedFor, ["conversation", "background"])
         XCTAssertEqual(consent.providers[0].privacyUrl, "https://openai.com/policies/privacy-policy")
+        XCTAssertEqual(consent.allProviderKeys, ["a1", "a2", "b1"])
         let query = try sentQuery(fake)
         XCTAssertTrue(query.contains("ReadAIConsent"))
+        XCTAssertTrue(query.contains("providerKeys"))
         XCTAssertFalse(query.contains("mutation"))
     }
 
-    func testGivingSendsTheMutationAndReadsWhenTheyAgreed() async throws {
-        let (connection, fake) = connection(
-            answering: #"{"data":{"GiveAIConsent":{"isConsentGiven":true,"isConsentNeeded":false,"consentedAt":"2030-01-02T03:04:05.123456789Z","providers":[]}}}"#)
-        let consent = try await connection.giveAIConsent()
-        XCTAssertTrue(consent.isConsentGiven)
-        XCTAssertFalse(consent.isConsentNeeded, "a server that uses no service asks nobody")
-        XCTAssertNotNil(consent.consentedDate)
-        let query = try sentQuery(fake)
-        XCTAssertTrue(query.hasPrefix("mutation"))
-        XCTAssertTrue(query.contains("GiveAIConsent"))
+    func testAServiceAddedLaterIsNotCoveredByTheAgreement() {
+        let consent = AIConsent(
+            isConsentNeeded: true,
+            providers: [
+                AIConsentProvider(providerName: "First", providerKeys: ["a1"]),
+                AIConsentProvider(providerName: "Second", providerKeys: ["b1", "b2"]),
+            ])
+        XCTAssertTrue(consent.hasUnagreedProvider(agreedKeys: []))
+        XCTAssertTrue(consent.hasUnagreedProvider(agreedKeys: ["a1", "b1"]), "every identity of a service has to be agreed to")
+        XCTAssertFalse(consent.hasUnagreedProvider(agreedKeys: ["a1", "b1", "b2", "c1"]))
     }
 
-    func testWithdrawingSendsItsOwnMutation() async throws {
-        let (connection, fake) = connection(
-            answering: #"{"data":{"WithdrawAIConsent":{"isConsentGiven":false,"isConsentNeeded":false,"consentedAt":null,"providers":[]}}}"#)
-        let consent = try await connection.withdrawAIConsent()
-        XCTAssertFalse(consent.isConsentGiven)
-        XCTAssertTrue(try sentQuery(fake).contains("WithdrawAIConsent"))
-    }
-
-    func testOnlyTheMissingAgreementIsToldApartFromOtherRefusals() {
-        let required: Error = TeaNodeError.refused("ai_consent_required: allow the assistant to send your data to its AI provider first, in Settings")
-        XCTAssertTrue(required.isAIConsentRefusal)
-        XCTAssertFalse(TeaNodeError.refused("agent: unavailable").isAIConsentRequired)
-        XCTAssertFalse(TeaNodeError.signedOut.isAIConsentRequired)
-        XCTAssertFalse((URLError(.notConnectedToInternet) as Error).isAIConsentRefusal)
+    func testTheAgreementIsKeptForEachAccountAndForgotten() {
+        let defaults = isolatedDefaults()
+        let agreedAt = Date(timeIntervalSince1970: 1_900_000_000)
+        XCTAssertNil(AIConsentAgreementStore.read(accountKey: "mail.example.com|robin", in: defaults))
+        AIConsentAgreementStore.write(
+            AIConsentAgreement(providerKeys: ["a1"], agreedAt: agreedAt), accountKey: "mail.example.com|robin", in: defaults)
+        let read = AIConsentAgreementStore.read(accountKey: "mail.example.com|robin", in: defaults)
+        XCTAssertEqual(read?.providerKeys, ["a1"])
+        XCTAssertEqual(read?.agreedAt, agreedAt)
+        XCTAssertNil(AIConsentAgreementStore.read(accountKey: "mail.example.com|sam", in: defaults))
+        AIConsentAgreementStore.forget(accountKey: "mail.example.com|robin", in: defaults)
+        XCTAssertNil(AIConsentAgreementStore.read(accountKey: "mail.example.com|robin", in: defaults))
     }
 }

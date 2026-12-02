@@ -187,6 +187,7 @@ fun AgentSettingsScreen(onBack: () -> Unit, onOpenPart: (AgentSettingsPart) -> U
     var isConfirmingForget by remember { mutableStateOf(false) }
     val onText = stringResource(R.string.settings_agent_is_on)
     val forgottenText = stringResource(R.string.settings_agent_forgotten)
+    val withdrawnText = stringResource(R.string.consent_withdrawn)
     TeaNodeScreen(title = stringResource(R.string.settings_agent_title), onBack = onBack) { contentPadding ->
         val settings = model.settings
         val error = model.loadError
@@ -194,7 +195,13 @@ fun AgentSettingsScreen(onBack: () -> Unit, onOpenPart: (AgentSettingsPart) -> U
             settings != null && !settings.allowed.enabled -> EmptyState(Icons.Outlined.PersonOff, stringResource(R.string.settings_agent_your_agent), description = stringResource(R.string.settings_agent_not_enabled), modifier = Modifier.padding(contentPadding))
             settings != null -> androidx.compose.foundation.lazy.LazyColumn(Modifier.padding(contentPadding)) {
                 val agent = settings.agent
-                item { com.teanode.app.consent.AIConsentSettingsSection(onWithdrawn = { model.load() }) }
+                item {
+                    com.teanode.app.consent.AIConsentSettingsSection(
+                        isBusy = model.isBusy,
+                        turnAgentOff = { onDone -> model.update(AgentChange(enabled = false), withdrawnText, onDone) },
+                        onWithdrawn = { model.load() },
+                    )
+                }
                 if (agent == null) {
                     item {
                         FooterText(stringResource(R.string.settings_agent_intro))

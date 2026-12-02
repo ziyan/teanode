@@ -130,12 +130,6 @@ func (self *Agent) meaningSearch(ctx context.Context, agent *models.Agent, mailb
 	if !self.settings.Registry.HasEmbedding() || !FeatureAllowed(configuration, "search") {
 		return nil, nil
 	}
-	// The query is sent to the embedding model. Without the person's
-	// agreement there is no search by meaning, and the keyword search that
-	// runs beside it is what answers.
-	if hasConsent, err := self.hasAIConsentOf(ctx, agent.UserID); err != nil || !hasConsent {
-		return nil, err
-	}
 	selection, err := self.settings.Registry.Embedding()
 	if err != nil {
 		return nil, err
