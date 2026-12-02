@@ -20,6 +20,13 @@ struct CodingWorkspace: Identifiable {
     let sessions: [HerdrSession]
 }
 
+/// HerdrTurnsRead is the turns of one session as last read, and whether
+/// there are earlier ones.
+struct HerdrTurnsRead {
+    let turns: [HerdrTurn]
+    let isTruncated: Bool
+}
+
 /// CodingModel is the list of the person's coding sessions, shared by the
 /// list and the session on screen, which keeps the sessions' states.
 @MainActor
@@ -28,6 +35,10 @@ final class CodingModel {
     let connection: Connection
     var list: HerdrList?
     var loadFailureText: String?
+    /// The turns last read of each session, by its id, so a session's screen
+    /// made again (SwiftUI can make it again while it is shown) shows them at
+    /// once rather than a spinner until its next read.
+    var turnsRead: [String: HerdrTurnsRead] = [:]
 
     init(connection: Connection) { self.connection = connection }
 
@@ -518,6 +529,11 @@ struct CodingSessionView: View {
         _doneText = doneText
         _problemText = problemText
         _selectedId = State(initialValue: initialId)
+        if let known = model.turnsRead[initialId] {
+            _turns = State(initialValue: known.turns)
+            _isTruncated = State(initialValue: known.isTruncated)
+            _isRead = State(initialValue: true)
+        }
         #if DEBUG
             // A screenshot of the agents a session started
             // (`-TeaNodeScreen coding-session-agents`).
@@ -579,11 +595,12 @@ struct CodingSessionView: View {
             isRead = false
         }
         .onChange(of: selectedId) {
-            turns = []
+            let known = model.turnsRead[selectedId]
+            turns = known?.turns ?? []
             screenText = ""
             agentsRead = nil
-            isRead = false
-            isTruncated = false
+            isRead = known != nil && part == .turns
+            isTruncated = known?.isTruncated ?? false
             turnCount = Self.initialTurnCount
         }
         .sensoryFeedback(.success, trigger: sentCount)
@@ -694,6 +711,10 @@ struct CodingSessionView: View {
             .readableWidth()
             .padding(.horizontal)
             .padding(.vertical, 12)
+            // The whole width even before anything is read: a scroll view
+            // is as wide as what it holds, and an empty one narrowed to a
+            // column, with the button over it in the middle of the screen.
+            .frame(maxWidth: .infinity)
         }
         .scrollPosition($scrollPosition)
         .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -864,6 +885,7 @@ struct CodingSessionView: View {
             case .turns:
                 let read = try await connection.readHerdrSession(
                     computer: session.computer, paneId: session.paneId, turnCount: turnCount, shouldIncludeToolDetail: isToolDetailWanted)
+                model.turnsRead[reading] = HerdrTurnsRead(turns: read.turns, isTruncated: read.isTruncated)
                 guard isCurrent() else { return }
                 turns = read.turns
                 isTruncated = read.isTruncated

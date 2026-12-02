@@ -438,6 +438,8 @@ struct FeedFileRow: View {
     let detailText: String
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// While the file is read to open, which a large one takes a while to.
+    @State private var isOpening = false
 
     init(media: AgentFeedMedia) {
         var parts: [String] = []
@@ -455,7 +457,12 @@ struct FeedFileRow: View {
 
     var body: some View {
         Button {
-            Task { await app.preview(fileUrl, name: fileName) }
+            guard !isOpening else { return }
+            isOpening = true
+            Task {
+                await app.preview(fileUrl, name: fileName)
+                isOpening = false
+            }
         } label: {
             // At the accessibility sizes the symbol goes above the words, so
             // the name has the row's whole width rather than a column a few
@@ -486,7 +493,10 @@ struct FeedFileRow: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                if !dynamicTypeSize.isAccessibilitySize {
+                if isOpening {
+                    Spacer(minLength: 0)
+                    ProgressView()
+                } else if !dynamicTypeSize.isAccessibilitySize {
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
