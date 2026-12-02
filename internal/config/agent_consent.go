@@ -1,6 +1,7 @@
 package config
 
 import (
+	"net"
 	"net/url"
 	"slices"
 	"strings"
@@ -133,7 +134,16 @@ func consentProviderOf(provider *AgentProvider) ConsentProvider {
 		view.Name = "TypeSafe"
 	}
 	if view.IsSelfHosted {
+		// Not the company's own address. Only one on the server's own network
+		// is the operator's model; anywhere else is another company's service
+		// that speaks the same API, named by its address so the person knows
+		// where their data goes.
 		view.PrivacyURL = ""
+		if host := hostOf(provider.BaseURL); host != "" && !isOwnNetworkHost(host) {
+			view.Name, view.IsSelfHosted = host, false
+		} else {
+			view.Name = provider.Name
+		}
 	} else {
 		// The company's own address is the kind alone, however it is written.
 		view.Key = provider.Kind
@@ -155,4 +165,22 @@ func isOtherThanCompanyHost(baseURL, companyHost string) bool {
 	}
 	host := hostOf(baseURL)
 	return host == "" || host != companyHost
+}
+
+// isOwnNetworkHost says a host is on the server's own network: a loopback or
+// private address, or a name with no dot or one of the names kept for local
+// networks.
+func isOwnNetworkHost(host string) bool {
+	if address := net.ParseIP(host); address != nil {
+		return address.IsLoopback() || address.IsPrivate() || address.IsLinkLocalUnicast()
+	}
+	if !strings.Contains(host, ".") {
+		return true
+	}
+	for _, suffix := range []string{".local", ".internal", ".lan", ".home.arpa", ".localhost"} {
+		if strings.HasSuffix(host, suffix) {
+			return true
+		}
+	}
+	return false
 }

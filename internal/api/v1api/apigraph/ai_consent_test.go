@@ -105,7 +105,8 @@ func TestGivingTheAgreementKeepsTheFirstTimeAndWithdrawingTurnsTheAgentOff(t *te
 
 // The screen names the services the server uses: each once, by the company's
 // name, with what this server uses it for and the company's privacy page, a
-// model at the operator's own address as self-hosted without one, and nothing
+// model on the operator's own network as self-hosted without one, another
+// company's service that speaks the same API by its address, and nothing
 // that is switched off or that no model uses.
 func TestTheAIProvidersAreNamedOnceEachWithTheirUsesAndPrivacyPages(t *testing.T) {
 	off := false
@@ -113,7 +114,8 @@ func TestTheAIProvidersAreNamedOnceEachWithTheirUsesAndPrivacyPages(t *testing.T
 		Providers: []config.AgentProvider{
 			{Name: "main", Kind: config.AgentProviderKindOpenAI},
 			{Name: "second", Kind: config.AgentProviderKindOpenAI, BaseURL: "https://api.openai.com/v1"},
-			{Name: "local", Kind: config.AgentProviderKindOpenAI, BaseURL: "http://models.example.test:8000/v1"},
+			{Name: "local", Kind: config.AgentProviderKindOpenAI, BaseURL: "http://models.lan:8000/v1"},
+			{Name: "hosted", Kind: config.AgentProviderKindOpenAI, BaseURL: "https://api.example-models.test/v1"},
 			{Name: "claude", Kind: config.AgentProviderKindAnthropic},
 			{Name: "idle", Kind: config.AgentProviderKindGemini},
 			{Name: "stopped", Kind: config.AgentProviderKindGemini, Enabled: &off},
@@ -123,6 +125,7 @@ func TestTheAIProvidersAreNamedOnceEachWithTheirUsesAndPrivacyPages(t *testing.T
 			Fast:          "second:model-b",
 			Ask:           "claude:model-c",
 			Embedding:     "local:model-d",
+			Decide:        "hosted:model-f",
 			Transcription: "stopped:model-e",
 		},
 	}
@@ -136,7 +139,8 @@ func TestTheAIProvidersAreNamedOnceEachWithTheirUsesAndPrivacyPages(t *testing.T
 	}
 	want := []string{
 		"OpenAI conversation+background https://openai.com/policies/privacy-policy",
-		"OpenAI (self-hosted) embeddings ",
+		"local (self-hosted) embeddings ",
+		"api.example-models.test decisions ",
 		"Anthropic conversation https://www.anthropic.com/legal/privacy",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
