@@ -371,6 +371,12 @@ struct MainView: View {
                             sectionTab(section)
                         }
                     }
+                    // In the sidebar only. With the iPad upright the sidebar
+                    // folds into a bar along the top, where a group is a tab
+                    // of its own whose page the system draws, and that page
+                    // stayed a spinner: the group's parts are reached from
+                    // the sidebar's button there instead.
+                    .tabPlacement(.sidebarOnly)
                 }
                 sectionTab(.settings)
             }

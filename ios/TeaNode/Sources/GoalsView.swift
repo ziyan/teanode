@@ -10,6 +10,9 @@ struct GoalsScreen: View {
     @State private var goals: [AgentGoal] = []
     @State private var ideaList: IdeaList?
     @State private var isLoaded = false
+    /// Why the goals could not be read, while none have been: the page says
+    /// so with a way to try again, rather than a spinner that never ends.
+    @State private var loadFailureText: String?
     @State private var isStarting = false
     @State private var doneText: String?
     @State private var problemText: String?
@@ -41,6 +44,8 @@ struct GoalsScreen: View {
             .overlay {
                 if isLoaded, goals.isEmpty, ideaList?.isShownInGoals != true {
                     ContentUnavailableView("No goals yet", systemImage: "target", description: Text("Give your agent something to work toward on its own, and it checks in when it needs you."))
+                } else if !isLoaded, let loadFailureText {
+                    LoadFailedView(problemText: loadFailureText) { await load() }
                 } else if !isLoaded {
                     ProgressView()
                 }
@@ -90,8 +95,10 @@ struct GoalsScreen: View {
         do {
             goals = try await connection.goals()
             isLoaded = true
+            loadFailureText = nil
+        } catch is CancellationError {
         } catch {
-            problemText = error.localizedDescription
+            if isLoaded { problemText = error.localizedDescription } else { loadFailureText = error.localizedDescription }
         }
     }
 

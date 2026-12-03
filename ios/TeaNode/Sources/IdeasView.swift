@@ -110,6 +110,8 @@ struct IdeaHistoryScreen: View {
     let onChange: () async -> Void
     @Environment(AppModel.self) private var app
     @State private var list: IdeaList?
+    /// Why the ideas could not be read, while none have been.
+    @State private var loadFailureText: String?
     @State private var doneText: String?
     @State private var problemText: String?
 
@@ -123,7 +125,13 @@ struct IdeaHistoryScreen: View {
         }
         .navigationTitle("Past ideas")
         .navigationBarTitleDisplayMode(.inline)
-        .overlay { if list == nil { ProgressView() } }
+        .overlay {
+            if list == nil, let loadFailureText {
+                LoadFailedView(problemText: loadFailureText) { await load() }
+            } else if list == nil {
+                ProgressView()
+            }
+        }
         .refreshable { await load() }
         .task { await load() }
         .toast(done: $doneText, problem: $problemText)
@@ -179,8 +187,10 @@ struct IdeaHistoryScreen: View {
     private func load() async {
         do {
             list = try await connection.allIdeas(language: language)
+            loadFailureText = nil
+        } catch is CancellationError {
         } catch {
-            problemText = error.localizedDescription
+            if list != nil { problemText = error.localizedDescription } else { loadFailureText = error.localizedDescription }
         }
     }
 
