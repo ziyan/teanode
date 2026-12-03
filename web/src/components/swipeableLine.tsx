@@ -24,6 +24,58 @@ export function swipeOffset(acrossPx: number): number {
   return Math.sign(acrossPx) * Math.min(carried, SWIPE_FARTHEST_PX)
 }
 
+// useSwipeAcross lets a finger swipe a card sideways: past SWIPE_ACTION_PX,
+// letting go calls onSwiped. A move more down than across is a scroll, left
+// to the browser, and a mouse has the card's button instead. Without
+// onSwiped the card does not move.
+export function useSwipeAcross(onSwiped: (() => void) | undefined) {
+  // Where a finger came down and how far across a swipe has taken the card.
+  const touchRef = useRef<{ pointerId: number; startX: number; startY: number; isSwiping: boolean } | null>(null)
+  const [swipeAcrossPx, setSwipeAcrossPx] = useState(0)
+  const swipeHandlers = onSwiped
+    ? {
+        onPointerDown: (event: React.PointerEvent) => {
+          if (event.pointerType !== 'touch') return
+          touchRef.current = {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startY: event.clientY,
+            isSwiping: false,
+          }
+        },
+        onPointerMove: (event: React.PointerEvent) => {
+          const touch = touchRef.current
+          if (!touch || touch.pointerId !== event.pointerId) return
+          const acrossPx = event.clientX - touch.startX
+          const downPx = event.clientY - touch.startY
+          if (!touch.isSwiping) {
+            if (Math.abs(downPx) >= SWIPE_STARTS_PX && Math.abs(downPx) > Math.abs(acrossPx)) {
+              touchRef.current = null
+              return
+            }
+            if (Math.abs(acrossPx) < SWIPE_STARTS_PX) return
+            touch.isSwiping = true
+            event.currentTarget.setPointerCapture?.(event.pointerId)
+          }
+          setSwipeAcrossPx(swipeOffset(acrossPx))
+        },
+        onPointerUp: (event: React.PointerEvent) => {
+          const touch = touchRef.current
+          if (!touch || touch.pointerId !== event.pointerId) return
+          touchRef.current = null
+          const acrossPx = event.clientX - touch.startX
+          setSwipeAcrossPx(0)
+          if (touch.isSwiping && Math.abs(acrossPx) >= SWIPE_ACTION_PX) onSwiped()
+        },
+        onPointerCancel: () => {
+          touchRef.current = null
+          setSwipeAcrossPx(0)
+        },
+      }
+    : {}
+  return { swipeHandlers, swipeAcrossPx }
+}
+
 export function SwipeableLine({
   className,
   replyLabel,

@@ -1,3 +1,4 @@
+import { AppPromoCard, readAppPromoDismissed, setAppPromoDismissed } from '../components/appPromoCard'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -54,7 +55,7 @@ import { ReferenceChips } from '../components/agentReferenceChips'
 import { RelativeTime } from '../components/relativeTime'
 import { SegmentedControl } from '../components/segmentedControl'
 import { SettingsEmpty } from '../components/settingsList'
-import { SWIPE_ACTION_PX, SWIPE_STARTS_PX, swipeOffset } from '../components/swipeableLine'
+import { useSwipeAcross } from '../components/swipeableLine'
 import { useToast } from '../components/toast'
 import { useFreshness } from '../components/freshness'
 import { Key, Trans, useTranslation } from '../i18n/i18n'
@@ -364,6 +365,7 @@ export function FeedPage({ feedView = 'all' }: { feedView?: FeedView }) {
   )
   const { staleBundle } = useFreshness()
   const [isUpdateSetAside, setIsUpdateSetAside] = useState(() => readUpdateSetAside())
+  const [isAppPromoDismissed, setIsAppPromoDismissed] = useState(() => readAppPromoDismissed())
   const feedItemCountRef = useRef(0)
   // The list as last drawn, for the code that decides whether a removal left
   // it empty, and the ids this page took off the list with the number of the
@@ -620,6 +622,28 @@ export function FeedPage({ feedView = 'all' }: { feedView?: FeedView }) {
     [hideItems, readAfterRemoval],
   )
 
+  // changeAppPromoDismissed dismisses or restores the card offering the
+  // phone apps, which lives in this browser rather than on the server, and
+  // says so as for any other card.
+  const changeAppPromoDismissed = useCallback(
+    (isDismissed: boolean) => {
+      setAppPromoDismissed(isDismissed)
+      setIsAppPromoDismissed(isDismissed)
+      if (isDismissed) {
+        toastRef.current.done(plural(1, { one: 'feed.dismissedOne', other: 'feed.dismissedOther' }), {
+          label: t('common.undo'),
+          run: async () => {
+            setAppPromoDismissed(false)
+            setIsAppPromoDismissed(false)
+          },
+        })
+      } else {
+        toastRef.current.done(t('feed.restored'))
+      }
+    },
+    [plural, t],
+  )
+
   // restoreItem puts a dismissed card back. It leaves the list at once; a
   // failure brings it back.
   const restoreItem = useCallback(
@@ -730,7 +754,9 @@ export function FeedPage({ feedView = 'all' }: { feedView?: FeedView }) {
           }}
         />
       )}
-      {feedItems.length === 0 ? (
+      {feedView === 'all' && !isAppPromoDismissed && <AppPromoCard onDismiss={() => changeAppPromoDismissed(true)} />}
+      {isDismissedView && isAppPromoDismissed && <AppPromoCard onRestore={() => changeAppPromoDismissed(false)} />}
+      {feedItems.length === 0 && !(isDismissedView && isAppPromoDismissed) ? (
         isDismissedView ? (
           <>
             <SettingsEmpty>{t('feed.dismissedEmpty')}</SettingsEmpty>
@@ -844,9 +870,6 @@ function FeedCard({
   const [isResolveOpen, setIsResolveOpen] = useState(false)
   // An answered card is folded to its title and one line; this opens it again.
   const [isUnfolded, setIsUnfolded] = useState(false)
-  // Where a finger came down and how far across a swipe has taken the card.
-  const touchRef = useRef<{ pointerId: number; startX: number; startY: number; isSwiping: boolean } | null>(null)
-  const [swipeAcrossPx, setSwipeAcrossPx] = useState(0)
 
   // Seen once most of the card has been on screen.
   const isUnread = !item.isRead
@@ -944,50 +967,7 @@ function FeedCard({
       if (onRestore && (await onRestore(item.feedItemId))) setIsInfoOpen(false)
     })
 
-  // A horizontal swipe of a finger past SWIPE_ACTION_PX restores the card; a
-  // move more down than across is a scroll, left to the browser. A mouse has
-  // the button.
-  const swipeHandlers = onRestore
-    ? {
-        onPointerDown: (event: React.PointerEvent) => {
-          if (event.pointerType !== 'touch') return
-          touchRef.current = {
-            pointerId: event.pointerId,
-            startX: event.clientX,
-            startY: event.clientY,
-            isSwiping: false,
-          }
-        },
-        onPointerMove: (event: React.PointerEvent) => {
-          const touch = touchRef.current
-          if (!touch || touch.pointerId !== event.pointerId) return
-          const acrossPx = event.clientX - touch.startX
-          const downPx = event.clientY - touch.startY
-          if (!touch.isSwiping) {
-            if (Math.abs(downPx) >= SWIPE_STARTS_PX && Math.abs(downPx) > Math.abs(acrossPx)) {
-              touchRef.current = null
-              return
-            }
-            if (Math.abs(acrossPx) < SWIPE_STARTS_PX) return
-            touch.isSwiping = true
-            event.currentTarget.setPointerCapture?.(event.pointerId)
-          }
-          setSwipeAcrossPx(swipeOffset(acrossPx))
-        },
-        onPointerUp: (event: React.PointerEvent) => {
-          const touch = touchRef.current
-          if (!touch || touch.pointerId !== event.pointerId) return
-          touchRef.current = null
-          const acrossPx = event.clientX - touch.startX
-          setSwipeAcrossPx(0)
-          if (touch.isSwiping && Math.abs(acrossPx) >= SWIPE_ACTION_PX) void restore()
-        },
-        onPointerCancel: () => {
-          touchRef.current = null
-          setSwipeAcrossPx(0)
-        },
-      }
-    : {}
+  const { swipeHandlers, swipeAcrossPx } = useSwipeAcross(onRestore ? () => void restore() : undefined)
 
   const resolve = (resolutionNote: string) =>
     run(async () => {
