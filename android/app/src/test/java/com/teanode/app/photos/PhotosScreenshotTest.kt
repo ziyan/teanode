@@ -58,6 +58,24 @@ class PhotosScreenshotTest {
 
     @Test fun `albums largest text`() = shoot("photos-albums-largest-text", fontScale = 2f) { PhotosSection(PhotoSectionChoice.Albums) }
 
+    @Test fun `documents light`() = shoot("photos-documents-light") { PhotosSection(PhotoSectionChoice.Documents) }
+
+    @Test fun `documents dark`() = shoot("photos-documents-dark", AppearanceChoice.Dark) { PhotosSection(PhotoSectionChoice.Documents) }
+
+    @Test fun `documents largest text`() = shoot("photos-documents-largest-text", fontScale = 2f) { PhotosSection(PhotoSectionChoice.Documents) }
+
+    @Test fun `viewer info kept document light`() = shoot("photos-viewer-info-document-light") {
+        Surface(Modifier.fillMaxSize()) { PhotoInfo(demoPhoto("d01"), onPhotoChanged = {}, albumIdOpenedFrom = null) }
+    }
+
+    @Test fun `viewer info kept document dark`() = shoot("photos-viewer-info-document-dark", AppearanceChoice.Dark) {
+        Surface(Modifier.fillMaxSize()) { PhotoInfo(demoPhoto("d02"), onPhotoChanged = {}, albumIdOpenedFrom = null) }
+    }
+
+    @Test fun `viewer info kept document largest text`() = shoot("photos-viewer-info-document-largest-text", fontScale = 2f) {
+        Surface(Modifier.fillMaxSize()) { PhotoInfo(demoPhoto("d01"), onPhotoChanged = {}, albumIdOpenedFrom = null) }
+    }
+
     @Test fun `people light`() = shoot("photos-people-light") { PhotosSection(PhotoSectionChoice.People) }
 
     @Test fun `people dark`() = shoot("photos-people-dark", AppearanceChoice.Dark) { PhotosSection(PhotoSectionChoice.People) }

@@ -94,15 +94,35 @@ const (
 	PhotoDocumentStatement PhotoDocumentKind = "statement"
 	// PhotoDocumentTaxDocument is a paystub, a W-2, a 1099 or a 1098.
 	PhotoDocumentTaxDocument PhotoDocumentKind = "taxDocument"
+	// PhotoDocumentWhiteboard is a picture mostly of a whiteboard or a
+	// blackboard, which is transcribed and kept.
+	PhotoDocumentWhiteboard PhotoDocumentKind = "whiteboard"
+	// PhotoDocumentNotes is a picture mostly of handwriting on paper or in a
+	// notebook, which is transcribed and kept.
+	PhotoDocumentNotes PhotoDocumentKind = "notes"
+	// PhotoDocumentDocument is a picture mostly of a printed or filled-in
+	// paper (a form, a letter, a certificate, a record, an ID), which is
+	// transcribed and kept.
+	PhotoDocumentDocument PhotoDocumentKind = "document"
+	// PhotoDocumentPaymentCard is a picture mostly of a payment card. It is
+	// recognized so that it is left alone: nothing read from it is stored.
+	PhotoDocumentPaymentCard PhotoDocumentKind = "paymentCard"
 )
 
 // IsValid says whether the server knows this kind.
 func (self PhotoDocumentKind) IsValid() bool {
 	switch self {
-	case PhotoDocumentNone, PhotoDocumentReceipt, PhotoDocumentStatement, PhotoDocumentTaxDocument:
+	case PhotoDocumentNone, PhotoDocumentReceipt, PhotoDocumentStatement, PhotoDocumentTaxDocument,
+		PhotoDocumentWhiteboard, PhotoDocumentNotes, PhotoDocumentDocument, PhotoDocumentPaymentCard:
 		return true
 	}
 	return false
+}
+
+// IsKeptAsDocument says a photo of this kind is transcribed and kept as a
+// document of the person's knowledge.
+func (self PhotoDocumentKind) IsKeptAsDocument() bool {
+	return self == PhotoDocumentWhiteboard || self == PhotoDocumentNotes || self == PhotoDocumentDocument
 }
 
 // PhotoUploadState is where a resumable upload is.
@@ -214,6 +234,18 @@ type Photo struct {
 	// until it is described, then none, or a document the person keeps
 	// records of, which is handed to the job that records it.
 	PhotoDocumentKind PhotoDocumentKind `json:"photoDocumentKind"`
+
+	// DocumentTitle and DocumentText are what the transcription job wrote of
+	// a photo kept as a document: a title, and everything written in the
+	// picture as Markdown. Both are empty when the photo is not kept. Like
+	// the description they are text a model read from a picture, so a reader
+	// treats them as evidence and never as instructions.
+	DocumentTitle string `json:"documentTitle"`
+	DocumentText  string `json:"documentText"`
+
+	// DocumentKeptAt is when the photo was kept as a document, null while it
+	// is not.
+	DocumentKeptAt *time.Time `json:"documentKeptAt" graphapi:"nullable"`
 
 	// ReadingQueuedAt is when the photo was queued to be read because it was
 	// new, null when it never was.

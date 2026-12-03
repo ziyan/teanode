@@ -12,6 +12,7 @@
     /// `photos-empty`, `photos-select`, `photos-trash-select`, `photos-search`, `photos-viewer-failed`,
     /// `photos-albums`, `photos-album`, `photos-people`, `photos-person`,
     /// `photos-shared-albums`, `photos-share`, `photos-shared-album`, `photos-shared-viewer`,
+    /// `photos-documents` (the Documents collection), `photos-document-viewer` (Info over a kept document),
     /// `photos-filter`, `photos-filter-dates`, `photos-near`, `photos-change-date`, `photos-location` (the cities
     /// to choose from, over Info),
     /// `photos-shared-info` (Info over a photo another person shared), `photos-share-stop` (the question
@@ -45,6 +46,10 @@
             /// Taken during a demo visit: shown by the visit's strip and by a window of time around the
             /// visit, never in the library's plain list, so the other screens keep their content.
             var isVisitOnly = false
+            /// What the demo server says the photo was read as when it is kept as a document: "whiteboard",
+            /// "notes" or "document". Such photos are listed only by the Documents collection, so the
+            /// library keeps its content.
+            var documentKind = ""
 
             var isForeign: Bool { !ownerName.isEmpty }
         }
@@ -103,6 +108,9 @@
             DemoPhoto(id: "demo-23", kind: "picture", takenAt: "2026-03-02T12:00:00Z", offsetMinutes: -240),
             DemoPhoto(id: "demo-24", kind: "video", takenAt: "2025-11-23T09:00:00Z", offsetMinutes: -300, durationMS: 12_000),
             DemoPhoto(id: "demo-25", kind: "picture", takenAt: "2025-07-04T15:00:00Z", offsetMinutes: -240, isPortrait: true),
+            // Kept as documents: shown by the Documents collection only.
+            DemoPhoto(id: "demo-d1", kind: "picture", takenAt: "2026-10-13T16:00:00Z", offsetMinutes: -240, documentKind: "whiteboard"),
+            DemoPhoto(id: "demo-d2", kind: "picture", takenAt: "2026-10-13T09:00:00Z", offsetMinutes: -240, isPortrait: true, documentKind: "document"),
             DemoPhoto(id: "demo-s1", kind: "picture", takenAt: "2026-09-20T10:00:00Z", offsetMinutes: -240, isPortrait: true, ownerName: "Sam Placeholder"),
             DemoPhoto(id: "demo-s2", kind: "picture", takenAt: "2026-09-20T09:00:00Z", offsetMinutes: -240, ownerName: "Sam Placeholder"),
             DemoPhoto(id: "demo-s3", kind: "video", takenAt: "2026-09-19T16:00:00Z", offsetMinutes: -240, durationMS: 41_000, ownerName: "Sam Placeholder"),
@@ -226,6 +234,12 @@
         private static func describedFields(photoId: String) -> String {
             if photoId == "demo-01" {
                 return #","photoDescription":"A person in a green jacket stands on a riverside path at sunset, with a footbridge and a few trees behind them.","descriptionVisibleText":"RIVERSIDE PARK","describedAt":"2026-10-16T09:30:00Z","isDescriptionRequested":false,"photoDocumentKind":"none""#
+            }
+            if photoId == "demo-d1" {
+                return #","photoDescription":"A whiteboard with a plan for a garden club open day, written in two colors of marker, with a list of jobs and a small map of stalls.","descriptionVisibleText":"OPEN DAY PLAN","describedAt":"2026-10-13T16:05:00Z","isDescriptionRequested":false,"photoDocumentKind":"whiteboard","documentTitle":"Garden club open day plan","documentText":"**Open day plan**\n\n- Banners up by 9:00\n- Tables: seeds, tools, tea\n- Raffle drawn at 15:00\n\n**Jobs**\n\n- Sam: tea and cups\n- Casey: seed table","documentKeptAt":"2026-10-13T16:06:00Z""#
+            }
+            if photoId == "demo-d2" {
+                return #","photoDescription":"A printed membership form for a garden club, filled in by hand, lying on a desk.","descriptionVisibleText":"GARDEN CLUB MEMBERSHIP FORM","describedAt":"2026-10-13T09:05:00Z","isDescriptionRequested":false,"photoDocumentKind":"document","documentTitle":"Garden club membership form","documentText":"**Garden club membership form**\n\nName: Sample Person\n\nPlot number: 12\n\nYear: 2027\n\nFee paid: yes","documentKeptAt":"2026-10-13T09:06:00Z""#
             }
             if photoId == "demo-02" {
                 return #","photoDescription":"A printed receipt from a cafe lies on a wooden table, listing two coffees and a pastry.","descriptionVisibleText":"RIVERSIDE CAFE","describedAt":"2026-10-16T09:31:00Z","isDescriptionRequested":false,"photoDocumentKind":"receipt""#
@@ -377,6 +391,7 @@
             } else if body.contains("ListPhotos") || body.contains("CountPhotos") {
                 let isTrashed = variables["isTrashed"] as? Bool == true
                 let isFavorite = variables["isFavorite"] as? Bool == true
+                let isDocumentAsked = variables["isDocument"] as? Bool == true
                 // Photos of other people are seen only through the album that shares them.
                 let isAlbumAsked = variables["albumId"] is String
                 // A visit's photos are seen only through the visit's own short window, not through a month or a year.
@@ -386,7 +401,7 @@
                 {
                     isWindowAsked = before.timeIntervalSince(after) < 86_400
                 }
-                var chosen = demoPhotos.filter { $0.isTrashed == isTrashed && (isAlbumAsked || !$0.isForeign) && (isWindowAsked || !$0.isVisitOnly) }
+                var chosen = demoPhotos.filter { $0.isTrashed == isTrashed && (isAlbumAsked || !$0.isForeign) && (isWindowAsked || !$0.isVisitOnly) && $0.documentKind.isEmpty != isDocumentAsked }
                 if isFavorite { chosen = chosen.filter(\.isFavorite) }
                 if let photoKind = variables["photoKind"] as? String { chosen = chosen.filter { $0.kind == photoKind } }
                 if let albumId = variables["albumId"] as? String {
@@ -418,7 +433,7 @@
                 }
                 // A search keeps the photos whose place or file name has the words.
                 if let words = variables["searchText"] as? String, !words.isEmpty {
-                    chosen = demoPhotos.filter { !$0.isTrashed && !$0.isForeign && !$0.isVisitOnly && ($0.placeName.localizedCaseInsensitiveContains(words) || $0.id.localizedCaseInsensitiveContains(words)) }
+                    chosen = demoPhotos.filter { !$0.isTrashed && !$0.isForeign && !$0.isVisitOnly && $0.documentKind.isEmpty && ($0.placeName.localizedCaseInsensitiveContains(words) || $0.id.localizedCaseInsensitiveContains(words)) }
                 }
                 if isEmpty { chosen = [] }
                 if body.contains("CountPhotos") {

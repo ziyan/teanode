@@ -32,12 +32,14 @@ func TestEveryAgentJobKindHasALabel(t *testing.T) {
 }
 
 // Every kind of agent job fits the column a run's conversation keeps it in,
-// agent_conversation.job_kind, character varying(16): a longer kind fails
-// the run's first write with "value too long", which no compiler catches.
+// agent_conversation.job_kind (and its surface, the queue's kind and the
+// usage counters' kind), character varying(40) since migration 0291: a
+// longer kind fails the run's first write with "value too long", which no
+// compiler catches.
 func TestEveryAgentJobKindFitsItsColumn(t *testing.T) {
 	for _, kind := range agentJobKinds(t) {
-		if len(kind) > 16 {
-			t.Errorf("the agent job kind %q is %d characters; agent_conversation.job_kind holds 16", kind, len(kind))
+		if len(kind) > 40 {
+			t.Errorf("the agent job kind %q is %d characters; agent_conversation.job_kind holds 40", kind, len(kind))
 		}
 	}
 }

@@ -576,6 +576,12 @@ func (self *transaction) reconcileRecordingDocument(agentId, documentId string) 
 // many documents there are: a long recording changes thousands at once, and a
 // query per document over the agent's facts took a minute.
 func (self *transaction) reconcileRecordingDocuments(agentId string, documentIds []string) error {
+	return self.reconcileDocuments(agentId, documentIds, "recording evidence was corrected or deleted; awaiting reconciliation")
+}
+
+// reconcileDocuments is reconcileRecordingDocuments for any source: the
+// reason is what the struck facts say.
+func (self *transaction) reconcileDocuments(agentId string, documentIds []string, reason string) error {
 	const batchSize = 500
 	for batchStart := 0; batchStart < len(documentIds); batchStart += batchSize {
 		batch := documentIds[batchStart:min(batchStart+batchSize, len(documentIds))]
@@ -591,7 +597,7 @@ func (self *transaction) reconcileRecordingDocuments(agentId string, documentIds
 			if err != nil {
 				return err
 			}
-			if _, err := self.StrikeAgentFact(agentId, fact.ID, "recording evidence was corrected or deleted; awaiting reconciliation"); err != nil {
+			if _, err := self.StrikeAgentFact(agentId, fact.ID, reason); err != nil {
 				return err
 			}
 			// Existing overview invalidation preserves page prose and its history until the normal rewrite.

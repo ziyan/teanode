@@ -341,6 +341,55 @@ them only into the account of imported statements they are of; rows of an
 account never imported are left for the person to send their agent, which
 asks. `20261031-a-new-photo-is-read-as-it-arrives.md` says why.
 
+### Photos kept as documents
+
+The description also says whether the picture is mostly a `whiteboard`,
+handwritten `notes`, or a printed or filled-in paper `document` (a form, a
+letter, a certificate, a record, an ID), or a `paymentCard`. A kind is chosen
+only when the board or the page is what the picture is of and fills most of it;
+a sign, a menu, a screen or a page in the background is `none`. A payment card
+is recognized and left alone: its visible text is stored empty whatever the
+model said, digit runs that could be its number are masked in the description
+and in the run's messages, and nothing is queued.
+
+A photo described as one of the first three (not a video) queues a
+`transcribe_photo_document` job in the transaction that stores the description.
+`runTranscribePhotoDocument` reads the large preview with the scan model and
+asks for a title, the whole text as Markdown (a whiteboard's diagrams said in
+words, a form's fields as `Label: value` lines) and the date the document says
+it is of. It keeps them on the photo (`document_title`, `document_text`,
+`document_kept_at`, shown by every client and searched with the description),
+files the text as one private document of the agent's `photo` knowledge source
+(`models.SourcePhoto`, named "photos", made by the server like `location`; the
+document is `photo:<photoId>`, URL `/photos/<photoId>`, filed at the document's
+date or else the photo's, chunked), which dreams digest like any document, and
+posts one quiet feed card ("Kept: title", stack `photo-documents`, coalesce key
+`photo-document:<photoId>`). A photo described again, by a place change or by
+the one-time pass, is transcribed again and replaces its document.
+
+The document follows the photo. Moving a photo to the Trash deletes the document
+and strikes the facts that cite it (`reconcileDocuments`); restoring files it
+again from the photo's own fields (so it is filed at the photo's date, not the
+date the text named); permanent deletion removes it; a place change clears the
+kind, title and text with the description and deletes the document; a new
+description that is no kept kind clears them. A photo shared without its place
+shows no title or text. The names of the job kind are longer than the 16
+characters the job and run columns once held, so migration 0291 widens them.
+
+`ListPhotos` and `CountPhotos` take `isDocument`: true lists the photos of a
+kept kind that have been transcribed (`document_kept_at` set), false the rest.
+`teanode photo list --documents` and the photo tool's `is_document` use it, and
+`photo read` prints the title and the transcription.
+
+A one-time pass (`queuePhotoDocumentBackfills`) reads the library already
+described: once for each person (`user.photo_documents_backfilled_at`, claimed
+by a conditional update), the photos described before the claim whose kind is
+none or unknown and whose words read are at least 80 characters or whose
+description names a whiteboard, handwriting, notes, a form, a letter, a
+certificate, a record or a document are described again from their picture, ten
+at a time and never beyond twenty waiting descriptions, while the person's
+switch is on. Where the pass has got to is kept in memory only.
+
 The switch is `SetPhotoReading` and `isPhotoReadingEnabled` on
 `ReadPhotoLibrary`, `teanode photo reading on|off`, the photo tool's `reading`,
 "Read new photos" among the dashboard's preferences, and the iPhone's photo

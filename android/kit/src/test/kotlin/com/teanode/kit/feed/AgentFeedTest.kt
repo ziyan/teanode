@@ -467,6 +467,15 @@ class AgentFeedTest {
     }
 
     @Test
+    fun aPhotoDecodesItsPhotoIdAndAnOlderServerWithoutOneStillDecodes() {
+        val view = TeaNodeJson.decodeFromString(
+            AgentFeedItemView.serializer(),
+            """{"feedItemId":"a","title":"T","feedMedia":[{"mediaKey":"p1","feedMediaKind":"photo","imageUrl":"/p","photoId":"photo-9"},{"mediaKey":"p2","feedMediaKind":"photo","imageUrl":"/p","photoId":null},{"mediaKey":"p3","feedMediaKind":"photo","imageUrl":"/p"}]}""",
+        )
+        assertEquals(listOf("photo-9", null, null), view.feedMedia.map { each -> each.photoId })
+    }
+
+    @Test
     fun aPortraitPhotoIsCroppedToFourByFive() {
         assertEquals(4f / 5f, media("a", width = 900, height = 1600).singleAspectRatio)
     }
@@ -513,7 +522,7 @@ class AgentFeedTest {
 
     @Test
     fun theDocumentsAskForTheMediaFields() {
-        for (name in listOf("feedMedia", "mediaKey", "feedMediaKind", "imageUrl", "videoUrl", "linkUrl", "siteName", "mediaCaption", "widthPixels", "heightPixels", "listRowIndex")) {
+        for (name in listOf("feedMedia", "mediaKey", "feedMediaKind", "imageUrl", "videoUrl", "linkUrl", "photoId", "siteName", "mediaCaption", "widthPixels", "heightPixels", "listRowIndex")) {
             assertTrue(AgentFeedDocuments.LIST_AGENT_FEED.contains(name), name)
             assertTrue(AgentFeedDocuments.LIST_AGENT_FEED_STACK.contains(name), name)
             assertTrue(AgentFeedDocuments.CHOOSE_AGENT_FEED_ITEM.contains(name), name)

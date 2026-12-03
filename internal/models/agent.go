@@ -678,9 +678,16 @@ const (
 
 	// AgentJobDescribePhoto writes what is in a photo, with the words that
 	// can be read in it, and keeps it on the photo and searchable. Its
-	// subject is the photo. The kind's name is at most 16 characters, which
-	// is what a run's job kind column holds.
+	// subject is the photo.
 	AgentJobDescribePhoto AgentJobKind = "describe_photo"
+
+	// AgentJobTranscribePhotoDocument reads the whole of a photo the
+	// description said is a whiteboard, notes or a paper document, keeps its
+	// title and transcription on the photo and as a document of the person's
+	// knowledge, and tells the person in the feed. Its subject is the photo.
+	// The columns that hold a job's kind take 40 characters, which is as
+	// long as a kind may be.
+	AgentJobTranscribePhotoDocument AgentJobKind = "transcribe_photo_document"
 
 	// AgentJobTaxDocument reads a paystub or a tax form (a W-2) out of
 	// a file handed in as one and records it. Its subject is the uploaded

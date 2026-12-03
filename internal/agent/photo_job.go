@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/config"
@@ -215,6 +216,22 @@ func (self *Agent) runDescribePhoto(ctx context.Context, run *Run) error {
 		// nothing downstream reads a video.
 		documentKind = models.PhotoDocumentNone
 	}
+	if documentKind == models.PhotoDocumentPaymentCard {
+		// A payment card is recognized so that it is left alone: whatever
+		// the model read in it, however it was told not to, is not stored,
+		// not in the words read, not in the description, nor in the run,
+		// which keeps what the model answered.
+		visibleText = ""
+		description = maskPaymentCardNumbers(description)
+		if thinking.Conversation != nil && maskPaymentCardNumbers(thinking.Text) != thinking.Text {
+			if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
+				_, err := tx.RedactAgentConversationMessages(thinking.Conversation.ID, maskPaymentCardNumbers)
+				return err
+			}); err != nil {
+				return err
+			}
+		}
+	}
 	// Embedded before the transaction: embedding is a call to another service.
 	// Without an embedding model, or when it fails, the photo is still found
 	// by its words.
@@ -241,6 +258,13 @@ func (self *Agent) runDescribePhoto(ctx context.Context, run *Run) error {
 		}); err != nil {
 			return err
 		}
+		// The transcription is queued with the description, so that a photo
+		// described as a document is never left without its job.
+		if documentKind.IsKeptAsDocument() {
+			if _, err := self.QueuePhotoDocumentTranscription(tx, run.Agent.ID, photoId); err != nil {
+				return err
+			}
+		}
 		if found == nil {
 			return nil
 		}
@@ -256,7 +280,10 @@ func (self *Agent) runDescribePhoto(ctx context.Context, run *Run) error {
 		return nil
 	}
 	title := "Described a photo: " + cutRunes(description, 120)
-	if documentKind != models.PhotoDocumentNone {
+	if documentKind.IsKeptAsDocument() {
+		title += " (a " + photoDocumentWords(documentKind) + ", queued to be transcribed and kept)"
+	}
+	if isFinanceDocumentKind(documentKind) {
 		handedOn, err := self.handOnPhotoDocument(ctx, run, photo, documentKind, content, preview.ContentType)
 		if err != nil {
 			// The description is kept, and the job is tried again for the
@@ -323,7 +350,7 @@ func videoFrames(ctx context.Context, run *Run, photo *models.Photo, videoPrevie
 // whose handing on failed: one its description called a document, with no
 // copy made of it yet.
 func (self *Agent) handOnDocumentLeftOver(ctx context.Context, run *Run, photo *models.Photo, preview *models.PhotoPreview) error {
-	if photo.PhotoDocumentKind == "" || photo.PhotoDocumentKind == models.PhotoDocumentNone || preview == nil || run.Storage() == nil {
+	if !isFinanceDocumentKind(photo.PhotoDocumentKind) || preview == nil || run.Storage() == nil {
 		return nil
 	}
 	var existing *models.AgentAttachment
@@ -350,8 +377,32 @@ func photoDocumentWords(documentKind models.PhotoDocumentKind) string {
 		return "statement"
 	case models.PhotoDocumentTaxDocument:
 		return "tax document"
+	case models.PhotoDocumentPaymentCard:
+		return "payment card"
 	}
 	return string(documentKind)
+}
+
+// isFinanceDocumentKind says a photo of this kind is handed to the job that
+// records it in finance: a receipt, a statement or a tax document. The kinds
+// that are kept as documents, and a payment card, are not.
+func isFinanceDocumentKind(documentKind models.PhotoDocumentKind) bool {
+	switch documentKind {
+	case models.PhotoDocumentReceipt, models.PhotoDocumentStatement, models.PhotoDocumentTaxDocument:
+		return true
+	}
+	return false
+}
+
+// paymentCardNumberPattern is a run of 13 to 19 digits, which a payment card
+// number is, with the spaces or dashes it is written in groups with. It has
+// no word boundary: in the model's JSON a number follows the "n" of a "\n".
+var paymentCardNumberPattern = regexp.MustCompile(`\d(?:[ -]?\d){12,18}`)
+
+// maskPaymentCardNumbers is the text with every run of digits that could be a
+// payment card number taken out.
+func maskPaymentCardNumbers(text string) string {
+	return paymentCardNumberPattern.ReplaceAllString(text, "[card number]")
 }
 
 // refusePhotoDescription ends a request that cannot be served, saying why on

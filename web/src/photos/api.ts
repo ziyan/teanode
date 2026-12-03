@@ -50,12 +50,19 @@ export interface Photo {
   photoDescription?: string
   descriptionVisibleText?: string
   photoDocumentKind?: PhotoDocumentKind
+  // The title and Markdown transcription of a kept document, and when it was
+  // kept. Empty and null for a photo that is not one.
+  documentTitle?: string
+  documentText?: string
+  documentKeptAt?: string | null
 }
 
 // What a model found a picture to be, once it has read it: empty until it
 // has, "none" for an ordinary picture, otherwise a document that was
-// recorded in Finance.
-export type PhotoDocumentKind = '' | 'none' | 'receipt' | 'statement' | 'taxDocument'
+// recorded in Finance, or a whiteboard, notes, a document or a payment card.
+// Only the first three are kept as documents with a transcription.
+export type PhotoDocumentKind =
+  '' | 'none' | 'receipt' | 'statement' | 'taxDocument' | 'whiteboard' | 'notes' | 'document' | 'paymentCard'
 
 export interface PhotoFile {
   photoFileRole: PhotoFileRole
@@ -206,8 +213,9 @@ export interface PhotoLibrary {
   isPhotoFaceRecognitionEnabled: boolean
 }
 
-// Which of the library's three lists is shown.
-export type PhotoListKind = 'library' | 'favorites' | 'trash'
+// Which of the library's lists is shown. Documents holds the photos that were
+// kept as whiteboards, notes and documents.
+export type PhotoListKind = 'library' | 'favorites' | 'documents' | 'trash'
 
 // How many photos a page of the timeline holds.
 export const PHOTOS_PER_PAGE = 200
@@ -215,7 +223,7 @@ export const PHOTOS_PER_PAGE = 200
 export const PHOTO_FIELDS =
   'id clientPhotoId photoKind photoSource createdAt takenAt takenAtOffsetMinutes widthPixels heightPixels durationMS latitude longitude placeName cameraMake cameraModel originalFilename isFavorite isScreenshot photoProcessingState processingErrorMessage trashedAt smallPreviewUrl largePreviewUrl videoPreviewUrl isOwnedByCaller ownerName userId'
 
-const PHOTO_DETAIL_FIELDS = `${PHOTO_FIELDS} photoDescription photoDocumentKind descriptionVisibleText describedAt isDescriptionRequested`
+const PHOTO_DETAIL_FIELDS = `${PHOTO_FIELDS} photoDescription photoDocumentKind documentTitle documentText documentKeptAt descriptionVisibleText describedAt isDescriptionRequested`
 
 const PHOTO_FACE_FIELDS =
   'id photoId boxLeftFraction boxTopFraction boxWidthFraction boxHeightFraction photoFaceGroupId contactId contactName isOwnContact facePictureUrl'
@@ -227,14 +235,14 @@ const PHOTO_ALBUM_SHARE_FIELDS =
   'id photoAlbumId granteeUserId granteeUsername granteeName granteeAvatarUrl granteeAvatarColorIndex granteeCircleId granteeCircleName shareLevel isLocationIncluded isFaceNamesIncluded createdAt'
 
 function listPhotosDocument(fields: string): string {
-  return `query ($offset: Int, $pageSize: Int, $isFavorite: Boolean, $isTrashed: Boolean, $searchText: String, $albumId: String, $faceGroupId: String, $accountUserId: String, $photoKind: String, $takenAfter: DateTime, $takenBefore: DateTime, $nearLatitude: Float, $nearLongitude: Float, $nearDistanceKilometers: Float) { ListPhotos(offset: $offset, pageSize: $pageSize, isFavorite: $isFavorite, isTrashed: $isTrashed, searchText: $searchText, photoKind: $photoKind, albumId: $albumId, faceGroupId: $faceGroupId, accountUserId: $accountUserId, takenAfter: $takenAfter, takenBefore: $takenBefore, nearLatitude: $nearLatitude, nearLongitude: $nearLongitude, nearDistanceKilometers: $nearDistanceKilometers) { ${fields} } }`
+  return `query ($offset: Int, $pageSize: Int, $isFavorite: Boolean, $isTrashed: Boolean, $isDocument: Boolean, $searchText: String, $albumId: String, $faceGroupId: String, $accountUserId: String, $photoKind: String, $takenAfter: DateTime, $takenBefore: DateTime, $nearLatitude: Float, $nearLongitude: Float, $nearDistanceKilometers: Float) { ListPhotos(offset: $offset, pageSize: $pageSize, isFavorite: $isFavorite, isTrashed: $isTrashed, isDocument: $isDocument, searchText: $searchText, photoKind: $photoKind, albumId: $albumId, faceGroupId: $faceGroupId, accountUserId: $accountUserId, takenAfter: $takenAfter, takenBefore: $takenBefore, nearLatitude: $nearLatitude, nearLongitude: $nearLongitude, nearDistanceKilometers: $nearDistanceKilometers) { ${fields} } }`
 }
 
 export const PHOTO_DOCUMENTS = {
   ListPhotos: listPhotosDocument(PHOTO_FIELDS),
   ListPhotosOfSearch: listPhotosDocument(`${PHOTO_FIELDS} photoDescription photoDocumentKind descriptionVisibleText`),
   CountPhotos:
-    'query ($isFavorite: Boolean, $isTrashed: Boolean, $searchText: String, $albumId: String, $faceGroupId: String, $accountUserId: String, $photoKind: String, $takenAfter: DateTime, $takenBefore: DateTime, $nearLatitude: Float, $nearLongitude: Float, $nearDistanceKilometers: Float) { CountPhotos(isFavorite: $isFavorite, isTrashed: $isTrashed, searchText: $searchText, photoKind: $photoKind, albumId: $albumId, faceGroupId: $faceGroupId, accountUserId: $accountUserId, takenAfter: $takenAfter, takenBefore: $takenBefore, nearLatitude: $nearLatitude, nearLongitude: $nearLongitude, nearDistanceKilometers: $nearDistanceKilometers) }',
+    'query ($isFavorite: Boolean, $isTrashed: Boolean, $isDocument: Boolean, $searchText: String, $albumId: String, $faceGroupId: String, $accountUserId: String, $photoKind: String, $takenAfter: DateTime, $takenBefore: DateTime, $nearLatitude: Float, $nearLongitude: Float, $nearDistanceKilometers: Float) { CountPhotos(isFavorite: $isFavorite, isTrashed: $isTrashed, isDocument: $isDocument, searchText: $searchText, photoKind: $photoKind, albumId: $albumId, faceGroupId: $faceGroupId, accountUserId: $accountUserId, takenAfter: $takenAfter, takenBefore: $takenBefore, nearLatitude: $nearLatitude, nearLongitude: $nearLongitude, nearDistanceKilometers: $nearDistanceKilometers) }',
   ReadPhoto: `query ($photoId: String!) { ReadPhoto(photoId: $photoId) { photo { ${PHOTO_DETAIL_FIELDS} } photoFiles { photoFileRole contentType fileSizeBytes originalFilename fileUrl } albums { id albumTitle } faces { ${PHOTO_FACE_FIELDS} } } }`,
   ReadPhotoLibrary:
     'query { ReadPhotoLibrary { photoCount videoCount favoriteCount trashedCount usedBytes maximumFileBytes maximumAccountBytes trashRetentionDays uploadPath uploadPartBytes isDescriptionAvailable descriptionUnavailableMessage isPhotoReadingEnabled isFaceRecognitionAvailable faceRecognitionUnavailableMessage isPhotoFaceRecognitionEnabled } }',
@@ -307,6 +315,7 @@ function filterVariables(filter: PhotoFilter) {
   return {
     isFavorite: filter.listKind === 'favorites' ? true : null,
     isTrashed: filter.listKind === 'trash' ? true : null,
+    isDocument: filter.listKind === 'documents' ? true : null,
     searchText: filter.searchText || null,
     albumId: filter.photoAlbumId || null,
     faceGroupId: filter.photoFaceGroupId || null,

@@ -49,11 +49,26 @@ final class PhotoPeopleTests: XCTestCase {
         XCTAssertEqual(detail.photo.id, "p1")
     }
 
+    func testAKeptDocumentCarriesItsTitleAndTranscription() throws {
+        let json =
+            #"{"photo":{\#(photoFields("p1")),"photoDescription":"A whiteboard of plans.","descriptionVisibleText":"PLAN","describedAt":"2026-03-02T10:00:00Z","isDescriptionRequested":false,"photoDocumentKind":"whiteboard","documentTitle":"Kite festival plan","documentText":"Plan\n\n- Order string","documentKeptAt":"2026-03-02T10:05:00Z"},"photoFiles":[],"photoPreviews":[]}"#
+        let detail = try JSONDecoder().decode(PhotoDetail.self, from: Data(json.utf8))
+        XCTAssertEqual(detail.photoDescription.photoDocumentKind, "whiteboard")
+        XCTAssertEqual(detail.photoDescription.documentTitle, "Kite festival plan")
+        XCTAssertEqual(detail.photoDescription.documentText, "Plan\n\n- Order string")
+        XCTAssertTrue(detail.photoDescription.isKeptAsDocument)
+        XCTAssertTrue(Documents.readPhoto.contains("documentKeptAt"))
+        XCTAssertTrue(Documents.describePhoto.contains("documentText"))
+    }
+
     func testAnOlderServerSaysNothingOfDescriptionsOrFaces() throws {
         let json = #"{"photo":{\#(photoFields("p1"))},"photoFiles":[],"photoPreviews":[]}"#
         let detail = try JSONDecoder().decode(PhotoDetail.self, from: Data(json.utf8))
         XCTAssertEqual(detail.photoDescription, PhotoDescription())
         XCTAssertEqual(detail.photoDescription.photoDocumentKind, "")
+        XCTAssertEqual(detail.photoDescription.documentTitle, "")
+        XCTAssertNil(detail.photoDescription.documentKeptAt)
+        XCTAssertFalse(detail.photoDescription.isKeptAsDocument)
         XCTAssertFalse(detail.photoDescription.isDescribed)
         XCTAssertEqual(detail.faces, [])
     }
@@ -116,6 +131,7 @@ final class PhotoPeopleTests: XCTestCase {
 
     func testReadingAStatementPhotoIsAKindOfRunTheFilterKnows() {
         XCTAssertTrue(AgentRunSummary.jobKinds.contains("statement_photo"))
+        XCTAssertTrue(AgentRunSummary.jobKinds.contains("transcribe_photo_document"))
     }
 
     func testTheQueriesAskForTheDocumentKindAndTheReadingSwitch() {

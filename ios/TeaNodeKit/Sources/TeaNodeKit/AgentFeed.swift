@@ -121,6 +121,9 @@ public struct AgentFeedMedia: Codable, Hashable, Sendable, Identifiable {
     public let videoUrl: String
     /// The page a picture came from; for a picture only.
     public let linkUrl: String
+    /// The photo of the person's library this is, when the server says so; a
+    /// tap on it opens that photo in Photos, with all it says about it.
+    public let photoId: String?
     public let siteName: String
     public let mediaCaption: String
     public let widthPixels: Int
@@ -153,7 +156,7 @@ public struct AgentFeedMedia: Codable, Hashable, Sendable, Identifiable {
 
     public init(
         mediaKey: String, feedMediaKind: String = "picture", imageUrl: String = "", videoUrl: String = "", linkUrl: String = "",
-        siteName: String = "", mediaCaption: String = "", widthPixels: Int = 0, heightPixels: Int = 0, listRowIndex: Int? = nil,
+        photoId: String? = nil, siteName: String = "", mediaCaption: String = "", widthPixels: Int = 0, heightPixels: Int = 0, listRowIndex: Int? = nil,
         cameraName: String = "", capturedAt: String = "", stillReason: String = "", playbackUrl: String = "", liveUrl: String = "",
         fileAttachmentId: String = "", fileName: String = "", fileContentType: String = "", fileSize: Int? = nil, fileUrl: String = ""
     ) {
@@ -162,6 +165,7 @@ public struct AgentFeedMedia: Codable, Hashable, Sendable, Identifiable {
         self.imageUrl = imageUrl
         self.videoUrl = videoUrl
         self.linkUrl = linkUrl
+        self.photoId = photoId
         self.siteName = siteName
         self.mediaCaption = mediaCaption
         self.widthPixels = widthPixels
@@ -187,6 +191,7 @@ public struct AgentFeedMedia: Codable, Hashable, Sendable, Identifiable {
         imageUrl = (try? container.decodeIfPresent(String.self, forKey: .imageUrl)) ?? ""
         videoUrl = (try? container.decodeIfPresent(String.self, forKey: .videoUrl)) ?? ""
         linkUrl = (try? container.decodeIfPresent(String.self, forKey: .linkUrl)) ?? ""
+        photoId = ((try? container.decodeIfPresent(String.self, forKey: .photoId)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
         siteName = (try? container.decodeIfPresent(String.self, forKey: .siteName)) ?? ""
         mediaCaption = (try? container.decodeIfPresent(String.self, forKey: .mediaCaption)) ?? ""
         widthPixels = (try? container.decodeIfPresent(Int.self, forKey: .widthPixels)) ?? 0
@@ -205,7 +210,7 @@ public struct AgentFeedMedia: Codable, Hashable, Sendable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case mediaKey, feedMediaKind, imageUrl, videoUrl, linkUrl, siteName, mediaCaption, widthPixels, heightPixels, listRowIndex
+        case mediaKey, feedMediaKind, imageUrl, videoUrl, linkUrl, photoId, siteName, mediaCaption, widthPixels, heightPixels, listRowIndex
         case cameraName, capturedAt, stillReason, playbackUrl, liveUrl
         case fileAttachmentId, fileName, fileContentType, fileSize, fileUrl
     }
@@ -636,7 +641,7 @@ extension Documents {
         chosenChoiceKey chosenAt outcomeText isOutcomePending feedUrgency isLiked isRead isDismissed postedAt updatedAt
         feedStackKey stackItemCount stackUnreadCount feedStackTitle stackPosition feedCardLayout layoutContent dismissedAt
         feedMedia {
-          mediaKey feedMediaKind imageUrl videoUrl linkUrl siteName mediaCaption widthPixels heightPixels listRowIndex
+          mediaKey feedMediaKind imageUrl videoUrl linkUrl photoId siteName mediaCaption widthPixels heightPixels listRowIndex
           cameraName capturedAt stillReason playbackUrl liveUrl
           fileAttachmentId fileName fileContentType fileSize fileUrl
         }

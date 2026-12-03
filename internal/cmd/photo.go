@@ -46,6 +46,7 @@ func NewPhotoCommand() *cli.Command {
 					JSONFlag(),
 					&cli.BoolFlag{Name: "favorites", Usage: "only the favorites"},
 					&cli.BoolFlag{Name: "trash", Usage: "list the Trash instead of the library"},
+					&cli.BoolFlag{Name: "documents", Usage: "only the photos kept as documents: a whiteboard, notes or a paper document that was transcribed"},
 					&cli.StringFlag{Name: "search", Usage: "photos matching these words, best match first: the place, file name, camera, album titles, and the description and the text in the picture of a photo that has been described (a photo nobody described is found by the rest)"},
 					&cli.StringFlag{Name: "after", Usage: "only photos taken on or after this date (2025-07-12 or an RFC 3339 time)"},
 					&cli.StringFlag{Name: "before", Usage: "only photos taken before this date"},
@@ -209,6 +210,10 @@ func photoFilterOf(command *cli.Command) (*client.PhotoFilter, error) {
 	if command.Bool("favorites") {
 		isFavorite := true
 		filter.IsFavorite = &isFavorite
+	}
+	if command.Bool("documents") {
+		isDocument := true
+		filter.IsDocument = &isDocument
 	}
 	var err error
 	if filter.NearLatitude, filter.NearLongitude, filter.NearDistanceKilometers, err = parsePhotoNear(command.String("near")); err != nil {
@@ -431,6 +436,16 @@ func runPhotoRead(ctx context.Context, command *cli.Command) error {
 		}
 		if words := photoDocumentText(photo.PhotoDocumentKind); words != "" {
 			fields = append(fields, [2]string{"document", words})
+		}
+		if photo.DocumentKeptAt != nil {
+			fields = append(fields, [2]string{"title", forTerminal(photo.DocumentTitle)})
+			for index, line := range strings.Split(photo.DocumentText, "\n") {
+				name := ""
+				if index == 0 {
+					name = "transcription"
+				}
+				fields = append(fields, [2]string{name, forTerminal(line)})
+			}
 		}
 	case photo.IsDescriptionRequested:
 		fields = append(fields, [2]string{"description", "on its way"})

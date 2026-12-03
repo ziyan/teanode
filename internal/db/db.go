@@ -243,6 +243,7 @@ type Transaction interface {
 	TravelOperation
 	LocationNotificationMuteOperation
 	LocationKnowledgeOperation
+	PhotoKnowledgeOperation
 	LocationShareOperation
 	HealthOperation
 	JournalOperation

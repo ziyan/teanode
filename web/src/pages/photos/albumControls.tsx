@@ -17,11 +17,12 @@ import { useSession } from '../../session'
 // between the library's views, the question that asks for an album's title,
 // and the menu that puts photos in an album.
 
-export type PhotoSection = 'library' | 'favorites' | 'albums' | 'people' | 'trash'
+export type PhotoSection = 'library' | 'favorites' | 'documents' | 'albums' | 'people' | 'trash'
 
 const SECTIONS: { section: PhotoSection; label: TabItem['label'] }[] = [
   { section: 'library', label: 'photos.listLibrary' },
   { section: 'favorites', label: 'photos.listFavorites' },
+  { section: 'documents', label: 'photos.listDocuments' },
   { section: 'albums', label: 'photos.listAlbums' },
   { section: 'people', label: 'photos.listPeople' },
   { section: 'trash', label: 'photos.listTrash' },

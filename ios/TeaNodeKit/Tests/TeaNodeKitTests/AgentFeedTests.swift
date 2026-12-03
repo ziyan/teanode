@@ -280,6 +280,13 @@ final class AgentFeedTests: XCTestCase {
         XCTAssertNil(picture.videoPhotoId)
     }
 
+    func testAPhotoDecodesItsPhotoIdAndAnOlderServerWithoutOneStillDecodes() throws {
+        let card = try mediaCard(
+            #"[{"mediaKey":"p1","feedMediaKind":"photo","imageUrl":"/api/v1/photos/photo-9/previews/large","photoId":"photo-9"},{"mediaKey":"p2","feedMediaKind":"photo","imageUrl":"/p","photoId":null},{"mediaKey":"p3","feedMediaKind":"photo","imageUrl":"/p"},{"mediaKey":"p4","feedMediaKind":"photo","imageUrl":"/p","photoId":""}]"#)
+        XCTAssertEqual(card.feedMedia.map(\.photoId), ["photo-9", nil, nil, nil])
+        XCTAssertEqual(card.feedMedia[0].mediaKind, .photo)
+    }
+
     func testACardWithoutMediaOrWithOddMediaStillDecodes() throws {
         let plain = try JSONDecoder().decode(AgentFeedItem.self, from: Data(#"{"feedItemId":"card-14","title":"Plain"}"#.utf8))
         XCTAssertTrue(plain.feedMedia.isEmpty)
@@ -339,7 +346,7 @@ final class AgentFeedTests: XCTestCase {
     }
 
     func testTheDocumentAsksForTheMedia() {
-        for field in ["mediaKey", "feedMediaKind", "imageUrl", "videoUrl", "linkUrl", "siteName", "mediaCaption", "widthPixels", "heightPixels", "listRowIndex", "cameraName", "capturedAt", "stillReason", "playbackUrl", "liveUrl", "fileAttachmentId", "fileName", "fileContentType", "fileSize", "fileUrl"] {
+        for field in ["mediaKey", "feedMediaKind", "imageUrl", "videoUrl", "linkUrl", "photoId", "siteName", "mediaCaption", "widthPixels", "heightPixels", "listRowIndex", "cameraName", "capturedAt", "stillReason", "playbackUrl", "liveUrl", "fileAttachmentId", "fileName", "fileContentType", "fileSize", "fileUrl"] {
             XCTAssertTrue(Documents.agentFeed.contains(field), field)
         }
         XCTAssertTrue(Documents.agentFeedStack.contains("feedMedia {"))

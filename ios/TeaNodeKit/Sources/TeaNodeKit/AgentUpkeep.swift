@@ -1229,7 +1229,7 @@ public struct AgentRunSummary: Codable, Hashable, Sendable, Identifiable {
         "triage", "reply", "research", "summarize", "remember", "ingest", "recording", "dream", "schedule", "extract", "draft", "describe", "compact",
         "evaluate", "survey", "subagent", "mcp", "goal", "background", "speak_first", "alert", "categorize", "statement_import",
         "read_receipt", "describe_photo", "statement_photo", "tax_document", "tax_mail", "watch", "follow_up_sweep", "nearby", "journal",
-        "match_shopping", "shopping_picture", "shopping_import",
+        "match_shopping", "shopping_picture", "shopping_import", "transcribe_photo_document",
     ]
 
     /// Every token it used: read fresh, read from the cache, and written.

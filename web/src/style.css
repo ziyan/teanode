@@ -12469,6 +12469,16 @@ main.content:has(> .knowledge-frame) {
   overflow-wrap: anywhere;
 }
 
+.photo-document {
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.photo-document-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-body);
+}
+
 .photo-description-label {
   margin: var(--space-2) 0 2px;
   font-size: var(--text-label);
@@ -25735,11 +25745,6 @@ button.voice-bubble-transcribe {
   right: var(--space-2);
   z-index: 1;
 }
-/* Over a picture the cross needs a ground of its own. */
-.feed-dismiss.is-over-media,
-.feed-fold.is-over-media {
-  background: color-mix(in srgb, var(--surface) 80%, transparent);
-}
 /* Dismissed and Dismiss read, above the first card, at the column's end. */
 
 /* A newer dashboard, offered as the first card of the feed. */
@@ -26085,12 +26090,6 @@ button.voice-bubble-transcribe {
   font-size: 13px;
 }
 
-.feed-stack-title {
-  margin: 0 0 var(--space-1) var(--space-1);
-  font-size: 12px;
-  font-weight: 650;
-}
-
 /* Card layouts: rows, the weather and a day's agenda. */
 .feed-rows,
 .feed-agenda {
@@ -26238,13 +26237,6 @@ a.feed-agenda-body:hover .feed-agenda-title {
   font-size: 12px;
   font-weight: 650;
 }
-.feed-kicker-symbol {
-  display: inline-flex;
-}
-.feed-kicker-symbol svg {
-  width: 14px;
-  height: 14px;
-}
 .feed-media {
   /* A row of its own, running out to the card's edges: as wide as the card's
      content and both side paddings, which the negative margins take back. */
@@ -26253,6 +26245,13 @@ a.feed-agenda-body:hover .feed-agenda-title {
   margin: calc(-1 * var(--space-4)) calc(-1 * var(--card-padding-inline)) 0;
   overflow: hidden;
   border-radius: var(--radius-3) var(--radius-3) 0 0;
+}
+/* Pictures sit in the card's column under its title, beside the symbol like
+   every card's words, not across the card's top. */
+.feed-content .feed-media {
+  flex: none;
+  margin: var(--space-2) 0;
+  border-radius: var(--radius-2);
 }
 .feed-media-tile {
   position: relative;

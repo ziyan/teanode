@@ -12,6 +12,9 @@ export interface FeedMedia {
   imageUrl: string
   videoUrl: string
   linkUrl: string
+  // The photo of the person's library a photo or a video is, which a click
+  // opens in Photos; absent from an older server and for other pictures.
+  photoId?: string
   siteName: string
   mediaCaption: string
   widthPixels: number | null

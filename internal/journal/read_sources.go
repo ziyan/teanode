@@ -61,7 +61,7 @@ func (self *dayReader) loadSources() error {
 }
 
 // isOtherwiseRead says the source of a document is read by another section
-// of the day, or is not the person's doing: where they went (the visits),
+// of the day, or is not the person's doing: where they went (the visits), photos kept as documents (the photos),
 // the recordings, their sent mail (the mail), and the circle chats (the
 // chats).
 func isOtherwiseRead(source *models.AgentKnowledgeSource) bool {
@@ -69,7 +69,7 @@ func isOtherwiseRead(source *models.AgentKnowledgeSource) bool {
 		return false
 	}
 	switch source.Kind {
-	case models.SourceLocation, models.SourceRecording, models.SourceSent, models.SourceChat:
+	case models.SourceLocation, models.SourcePhoto, models.SourceRecording, models.SourceSent, models.SourceChat:
 		return true
 	}
 	return false

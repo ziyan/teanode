@@ -50,10 +50,11 @@ struct PhotoViewer: View {
         self.canShowNearby = canShowNearby
         _currentPlace = State(initialValue: model.listing(listKey)?.window.place(of: openedPhotoId))
         #if DEBUG
-            // `-TeaNodeScreen photos-viewer-described`, `photos-viewer-info`, `photos-viewer-failed` and `photos-shared-info` open Info over the viewer.
+            // `-TeaNodeScreen photos-viewer-described`, `photos-viewer-info`, `photos-viewer-failed`, `photos-document-viewer` and `photos-shared-info` open Info over the viewer.
             if DemoServer.isRequested,
                 DemoServer.screen == "photos-viewer-described" || DemoServer.screen == "photos-viewer-info" || DemoServer.screen == "photos-viewer-failed"
                     || DemoServer.screen == "photos-change-date" || DemoServer.screen == "photos-location" || DemoServer.screen == "photos-shared-info"
+                    || DemoServer.screen == "photos-document-viewer"
             {
                 _isShowingInfo = State(initialValue: true)
             }
@@ -984,6 +985,11 @@ struct PhotoInfoView: View {
     var body: some View {
         NavigationStack {
             List {
+                // A kept document is what the person opened the photo for,
+                // so its transcription comes first, above the date.
+                if detail != nil, description.isKeptAsDocument {
+                    documentSection
+                }
                 if shownPhoto.isFailed {
                     failureSection
                 }
@@ -1358,8 +1364,39 @@ struct PhotoInfoView: View {
             Label("This was read as a tax document", systemImage: "doc.text")
                 .foregroundStyle(.primary)
                 .fullWidthRowSeparator()
+        case "whiteboard":
+            Label("This was read as a whiteboard", systemImage: "rectangle.and.pencil.and.ellipsis")
+                .foregroundStyle(.primary)
+                .fullWidthRowSeparator()
+        case "notes":
+            Label("This was read as handwritten notes", systemImage: "pencil.and.scribble")
+                .foregroundStyle(.primary)
+                .fullWidthRowSeparator()
+        case "document":
+            Label("This was read as a document", systemImage: "doc.text.viewfinder")
+                .foregroundStyle(.primary)
+                .fullWidthRowSeparator()
+        case "paymentCard":
+            Label("This was read as a payment card and is not kept", systemImage: "creditcard")
+                .foregroundStyle(.primary)
+                .fullWidthRowSeparator()
         default:
             EmptyView()
+        }
+    }
+
+    /// The title and the transcription of a photo kept as a document. The
+    /// transcription is Markdown a model wrote from the picture: shown, never
+    /// obeyed.
+    private var documentSection: some View {
+        Section {
+            if !description.documentTitle.isEmpty {
+                Text(description.documentTitle)
+                    .font(.headline)
+            }
+            MarkdownView(text: description.documentText)
+        } header: {
+            Text("Kept document")
         }
     }
 

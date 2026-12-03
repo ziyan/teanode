@@ -53,7 +53,8 @@
                 kind == "file" ? "" : (photoId.isEmpty ? "/api/v1/feed/items/\(feedItemId)/media/\(mediaKey)" : "/api/v1/photos/\(photoId)/previews/large")
             return [
                 "mediaKey": mediaKey, "feedMediaKind": kind, "imageUrl": imageUrl,
-                "videoUrl": kind == "video" ? "/api/v1/photos/\(photoId)/previews/video" : "", "linkUrl": linkUrl, "siteName": siteName,
+                "videoUrl": kind == "video" ? "/api/v1/photos/\(photoId)/previews/video" : "", "linkUrl": linkUrl,
+                "photoId": kind == "photo" ? photoId as Any : NSNull(), "siteName": siteName,
                 "mediaCaption": caption, "widthPixels": widthPixels, "heightPixels": heightPixels, "listRowIndex": row.map { $0 as Any } ?? NSNull(),
                 "cameraName": cameraName, "capturedAt": capturedAt, "stillReason": stillReason, "playbackUrl": playbackUrl, "liveUrl": liveUrl,
                 "fileAttachmentId": fileUrl.isEmpty ? "" : demoFileAttachmentId, "fileName": fileName, "fileContentType": fileContentType,

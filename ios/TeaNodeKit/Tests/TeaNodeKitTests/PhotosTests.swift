@@ -70,6 +70,22 @@ final class PhotosTests: XCTestCase {
         XCTAssertNil(variables[1]["isFavorite"])
     }
 
+    func testTheDocumentsListAsksForKeptDocumentsOnly() async throws {
+        let (connection, fake) = try connection(answering: #"{"data":{"ListPhotos":[]}}"#)
+        _ = try await connection.photos(in: PhotoListQuery(collection: .documents), offset: 0)
+        _ = try await connection.photos(in: PhotoListQuery(), offset: 0)
+        let variables = try fake.sent.map { request -> [String: Any] in
+            let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(request.httpBody)) as? [String: Any])
+            return try XCTUnwrap(sent["variables"] as? [String: Any])
+        }
+        XCTAssertEqual(variables[0]["isDocument"] as? Bool, true)
+        XCTAssertNil(variables[0]["isTrashed"])
+        XCTAssertNil(variables[0]["isFavorite"])
+        XCTAssertNil(variables[1]["isDocument"])
+        XCTAssertTrue(Documents.listPhotos.contains("isDocument: $isDocument"))
+        XCTAssertTrue(Documents.countPhotos.contains("isDocument: $isDocument"))
+    }
+
     func testADetailAnswerIsDecoded() throws {
         let json =
             #"{"photo":"# + photoJSON(id: "p1")

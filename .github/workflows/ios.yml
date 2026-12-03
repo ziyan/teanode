@@ -622,6 +622,12 @@ jobs:
           # People section, one person, and the switch for finding faces.
           shoot photos-viewer-described-light light large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-viewer-described
           shoot photos-viewer-described-dark dark large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-viewer-described
+          shoot photos-documents-light light large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-documents
+          shoot photos-documents-dark dark large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-documents
+          shoot photos-documents-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-documents
+          shoot photos-document-viewer-light light large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-document-viewer
+          shoot photos-document-viewer-dark dark large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-document-viewer
+          shoot photos-document-viewer-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-document-viewer
           shoot photos-people-light light large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-people
           shoot photos-people-dark dark large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-people
           shoot photos-people-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab photos -TeaNodeScreen photos-people

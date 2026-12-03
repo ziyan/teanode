@@ -33,6 +33,20 @@ class PhotosTest {
     }
 
     @Test
+    fun aKeptDocumentCarriesItsTitleAndTranscriptionAndAnOlderServerLeavesThemOut() {
+        val kept = TeaNodeJson.decodeFromString(
+            Photo.serializer(),
+            """{"id":"p1","createdAt":"2026-02-01T00:00:00Z","photoKind":"picture","photoDocumentKind":"whiteboard","documentTitle":"Kite festival plan","documentText":"Plan\n\n- Order string","documentKeptAt":"2026-02-02T00:05:00Z"}""",
+        )
+        assertEquals("Kite festival plan", kept.description.documentTitle)
+        assertEquals("Plan\n\n- Order string", kept.description.documentText)
+        assertTrue(kept.description.isKeptAsDocument)
+        val older = TeaNodeJson.decodeFromString(Photo.serializer(), """{"id":"p2","createdAt":"2026-02-01T00:00:00Z","photoKind":"picture","photoDocumentKind":"none"}""")
+        assertFalse(older.description.isKeptAsDocument)
+        assertEquals("", older.documentText)
+    }
+
+    @Test
     fun daysAreReadInTheZoneThePhotoWasTakenIn() {
         // 23:30 on the 1st in UTC is already the 2nd at +02:00.
         val abroad = photo("a", "2026-03-01T23:30:00Z", 120)

@@ -159,6 +159,8 @@ type Agent struct {
 	lastFollowUpBackfill                 time.Time
 	lastLocationJournal                  time.Time
 	lastPhotoReading                     time.Time
+	lastPhotoDocumentBackfill            time.Time
+	photoDocumentBackfills               map[string]*photoDocumentBackfillProgress
 	lastJournalRefresh                   time.Time
 	lastJournalEveningQuestion           time.Time
 	lastVoiceMessageSweep                time.Time
@@ -377,6 +379,7 @@ func New(settings *Settings) *Agent {
 	self.Register(models.AgentJobMatchShopping, self.runMatchShopping)
 	self.Register(models.AgentJobShoppingPicture, self.runShoppingPicture)
 	self.Register(models.AgentJobDescribePhoto, self.runDescribePhoto)
+	self.Register(models.AgentJobTranscribePhotoDocument, self.runTranscribePhotoDocument)
 	self.Register(models.AgentJobTaxDocument, self.runReadTaxDocument)
 	self.Register(models.AgentJobStatementPhoto, self.runReadStatementPhoto)
 	self.Register(models.AgentJobTaxMail, self.runTaxMail)
@@ -589,6 +592,7 @@ func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	self.queueFollowUpBackfills(ctx, now)
 	self.queueLocationJournals(ctx, now)
 	self.queuePhotoReading(ctx, now)
+	self.queuePhotoDocumentBackfills(ctx, now)
 	self.refreshJournals(ctx, now)
 	self.askJournalEveningQuestions(ctx, now)
 	self.queueEvaluating(ctx, now)
