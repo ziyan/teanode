@@ -8331,7 +8331,6 @@ export const ja: Catalog = {
   'appPromo.androidStore': 'Google Play で入手',
   'appPromo.testNote':
     'iPhone のテストは TestFlight で開きます。Android のテストでは最初にメールアドレスを入力します。',
-  'appPromo.dismiss': 'このカードを隠す',
   'feed.update.title': 'ダッシュボードの新しいバージョンがあります',
   'feed.update.body': 'ページを再読み込みすると使えます。',
   'feed.update.reload': '再読み込み',

@@ -25728,24 +25728,6 @@ button.voice-bubble-transcribe {
   font-size: 0.8rem;
   color: rgba(255, 255, 255, 0.75);
 }
-.app-promo-dismiss {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  color: #ffffff;
-  background: rgba(0, 0, 0, 0.25);
-  border: none;
-  border-radius: 50%;
-}
-.app-promo-dismiss:hover {
-  background: rgba(0, 0, 0, 0.4);
-}
 .app-promo-phones {
   position: relative;
   align-self: stretch;

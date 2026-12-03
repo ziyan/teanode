@@ -8021,7 +8021,6 @@ export const zh: Catalog = {
   'appPromo.iphoneStore': '在 App Store 下载',
   'appPromo.androidStore': '在 Google Play 下载',
   'appPromo.testNote': 'iPhone 测试在 TestFlight 中打开；Android 测试会先请你填写邮箱。',
-  'appPromo.dismiss': '隐藏此卡片',
   'feed.update.title': '控制台有新版本',
   'feed.update.body': '重新加载页面即可使用。',
   'feed.update.reload': '重新加载',

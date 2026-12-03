@@ -8390,7 +8390,6 @@ export const en = {
   'appPromo.iphoneStore': 'Get it on the App Store',
   'appPromo.androidStore': 'Get it on Google Play',
   'appPromo.testNote': 'The iPhone test opens in TestFlight; the Android test asks for your email first.',
-  'appPromo.dismiss': 'Hide this card',
   'feed.update.title': 'A new version of the dashboard is ready',
   'feed.update.body': 'Reload the page to use it.',
   'feed.update.reload': 'Reload',
