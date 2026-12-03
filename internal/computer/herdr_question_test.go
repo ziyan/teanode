@@ -165,6 +165,29 @@ func TestAFormWithoutNumbersIsAnsweredWithTheArrows(t *testing.T) {
 	}
 }
 
+// Claude Code holds a message another session sent when the two run with
+// different permissions, and asks whether to deliver it: a form without
+// numbers, whose footer names the key that always delivers rather than
+// Enter. Unrecognized, the phone showed the screen with nothing to answer.
+func TestAHeldMessageFromAnotherSessionIsAQuestion(t *testing.T) {
+	question := recognizeQuestion(CodingAgentKindClaude, readHerdrFixture(t, "claude-held-message"))
+	if question == nil {
+		t.Fatal("no question recognized")
+	}
+	if got := strings.Join(optionLabels(question), " | "); got != "Deny — drop it and tell the sender it was declined | Deliver this message to Claude" || question.CursorOptionNumber != 1 || !question.IsNumberless {
+		t.Fatalf("%s, cursor on %d", got, question.CursorOptionNumber)
+	}
+	for _, said := range []string{"Held message from another session", "From docs-12: the release branch is mine"} {
+		if !strings.Contains(question.QuestionText, said) {
+			t.Errorf("question text %q lacks %q", question.QuestionText, said)
+		}
+	}
+	steps, answeredWith, err := answerSteps(question, []int{2}, "")
+	if err != nil || len(steps) != 1 || strings.Join(steps[0].keys, " ") != "down enter" || answeredWith != "2. Deliver this message to Claude" {
+		t.Errorf("%+v %q %v", steps, answeredWith, err)
+	}
+}
+
 // Claude Code counts down under a request it will deny on its own. The
 // countdown is not part of the question, and the same request a second
 // later is the same question: a fingerprint that followed the clock told

@@ -178,11 +178,14 @@ func recognizeNumberless(lines []string) *HerdrQuestion {
 }
 
 // hasNumberlessFooter says a line is the footer of a form without numbers,
-// which says how to confirm it: a composer's own line never does.
+// which says how to confirm it, or, under Claude Code's question whether
+// to deliver a message another session sent, the key that always delivers
+// them: a composer's own line never says either.
 func hasNumberlessFooter(line string) bool {
 	collapsed := strings.Join(strings.Fields(line), " ")
 	return strings.Contains(collapsed, "Enter to confirm") || strings.Contains(collapsed, "enter to confirm") ||
-		strings.Contains(collapsed, "Enter to select") || strings.Contains(collapsed, "enter continue")
+		strings.Contains(collapsed, "Enter to select") || strings.Contains(collapsed, "enter continue") ||
+		strings.Contains(collapsed, "to always deliver")
 }
 
 // recognizeNumbered finds a form whose options are numbered.

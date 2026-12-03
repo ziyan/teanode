@@ -1,0 +1,22 @@
+● The tests pass on the branch. Shall I open the merge request?
+
+✻ Cooked for 6s · done 4:02 PM
+
+● Held peer message — from uds:/run/user/1000/cc-socks/4242.sock [verified pid 4242] (peer claims name: docs-12); preview: «From docs-12: the release branch is mine, please wait before pushing» …[1 line, 82 chars total — expand to review before approving] — not delivered to Claude (1 held).
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Held message from another session
+
+ Another Claude session sent a message: from uds:/run/user/1000/cc-socks/4242.sock [verified pid 4242] (peer claims name: docs-12)
+
+ The sending session's permission mode class doesn't match this session's, so it wasn't delivered automatically.
+
+ Message body (this is what will be delivered):
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ │ From docs-12: the release branch is mine, please wait before pushing
+ │ …[1 line, 82 chars total — full body will be delivered on approve]
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Deliver by default: /config → Messaging → Messages from your other sessions
+ ❯ Deny — drop it and tell the sender it was declined
+   Deliver this message to Claude
+ ctrl+x a to always deliver ›
