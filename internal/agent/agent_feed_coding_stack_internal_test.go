@@ -16,7 +16,7 @@ func TestCodingStackTitleSaysTheDayInEachLanguage(t *testing.T) {
 		push.LanguageChinese:  "编程会话，3月5日 周四",
 		push.LanguageJapanese: "コーディングセッション、3月5日(木)",
 	} {
-		if got := codingStackTitle(day, language); got != expected {
+		if got := dayStackTitle(phraseCodingStack, day, language); got != expected {
 			t.Errorf("%s: %q, expected %q", language, got, expected)
 		}
 	}

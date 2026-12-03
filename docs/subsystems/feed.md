@@ -48,19 +48,29 @@ what is wrong.
 ## Stacks, brief order and layouts
 
 Cards of one source pile up, so the list shows one entry per stack: the top
-card, with `stackItemCount` and `stackUnreadCount`. The stack key defaults to
-`goal:<id>` for a goal and `speak_first:<reason>` for the agent speaking
-first; a turn of a goal on set times stacks under `goal:<id>:<job id>`, so each
-morning's brief is a stack of its own. A card with a button that acts, dismisses or opens,
-and an alert never stack, because each needs the person on its own. A coding
-session's questions are the exception: a busy day of sessions asks many, so
-they stack by the day on the person's clock, `coding:<date>`, titled
-"Coding sessions, <day>" in the person's language, and each card still answers
-its own session once the stack is open. Inside a stack the cards with a `stack_position` come first,
-the lowest first, and the rest newest first; the top of a stack is its lowest
-position, else its newest card. `ListAgentFeedStack` pages one stack with an
-offset, since its order is not by time alone. `feed_stack_title` is the first
-title any card of the stack gave.
+card, with `stackItemCount` and `stackUnreadCount`. A stack holds only cards
+the person has read: an unread card is an entry of its own, whatever its stack,
+so nothing new is hidden under a card already seen, and it joins its stack the
+next time the feed is read after it was (reading a card announces nothing, so a
+card never moves while it is on screen). `stackUnreadCount` is therefore 0; it
+is kept for the apps that read it. Dismissing a stack closes its read cards.
+
+A stack holds one day's cards, the day on the person's clock: the key is the
+source's with `@<date>` added when the card is posted, so a source's cards of
+two days are two stacks, and a card posted to yesterday's key goes in today's.
+The source's key defaults to `idea` for an idea, whatever suggested it,
+`goal:<id>` for a goal and `speak_first:<reason>` for the agent speaking first;
+a turn of a goal on set times stacks under `goal:<id>:<job id>`, so each
+morning's brief is a stack of its own. A card with a button that acts,
+dismisses or opens, and an alert never stack, because each needs the person on
+its own. A coding session's questions and ideas are the exceptions: a busy day
+asks many, so they stack by the day, `coding:<date>` and `idea@<date>`,
+titled "Coding sessions, <day>" and "Ideas, <day>" in the person's language,
+and each card keeps its own buttons once the stack is open. Inside a stack the
+cards with a `stack_position` come first, the lowest first, and the rest
+newest first; the top of a stack is its lowest position, else its newest card.
+`ListAgentFeedStack` pages one stack with an offset, since its order is not by
+time alone. `feed_stack_title` is the first title any card of the stack gave.
 
 A card has a layout and, for the layouts but text, structured content that
 every app draws natively: `list` (at most 10 rows, `rowUrl` http or https),

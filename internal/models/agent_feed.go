@@ -537,7 +537,8 @@ type FeedSettlement struct {
 }
 
 // FeedStackCounts is what a stack holds: how many cards, and how many of
-// them are unread.
+// them are unread, which is none now that a stack holds only read cards; it
+// is kept for the apps that read it.
 type FeedStackCounts struct {
 	ItemCount   int
 	UnreadCount int
@@ -550,12 +551,14 @@ type FeedStackCounts struct {
 // person on its own never stacks: one with a button that acts, dismisses or
 // opens, and an alert. A coding session's questions do stack, a day of them
 // in one stack, since a busy day of sessions asks many, and each card still
-// answers its own session once the stack is open.
+// answers its own session once the stack is open. So do ideas, a day of them
+// in one stack: each still has its own buttons once the stack is open, and an
+// idea is only ever in a stack after the person has read it.
 func (self *AgentFeedItem) CanStack() bool {
 	if self.FeedItemKind == FeedItemAlert {
 		return false
 	}
-	if self.FeedSourceKind == FeedSourceCodingSession {
+	if self.FeedSourceKind == FeedSourceCodingSession || self.FeedItemKind == FeedItemIdea {
 		return true
 	}
 	for _, choice := range self.Choices {
@@ -566,10 +569,18 @@ func (self *AgentFeedItem) CanStack() bool {
 	return true
 }
 
+// FeedStackKeyIdeas is the stack every idea goes in when its poster named
+// none, whatever suggested it, before the day is added to it.
+const FeedStackKeyIdeas = "idea"
+
 // DefaultFeedStackKey is the stack a card goes in when its poster named
-// none: its source for a goal, the reason for the agent speaking first, and
-// for a schedule the run, so that each morning's brief is a stack of its own.
+// none: the ideas' stack for an idea, its source for a goal, the reason for
+// the agent speaking first, and for a schedule the run, so that each
+// morning's brief is a stack of its own.
 func (self *AgentFeedItem) DefaultFeedStackKey() string {
+	if self.FeedItemKind == FeedItemIdea {
+		return FeedStackKeyIdeas
+	}
 	switch self.FeedSourceKind {
 	case FeedSourceGoal, FeedSourceSpeakFirst:
 		if self.FeedSourceID != "" {
@@ -579,10 +590,33 @@ func (self *AgentFeedItem) DefaultFeedStackKey() string {
 	return ""
 }
 
+// feedStackKeyCodingPrefix begins the key of a day's coding questions, which
+// names its day already.
+const feedStackKeyCodingPrefix = "coding:"
+
 // FeedStackKeyCodingDay is the stack of the coding sessions' questions of one
 // day, the day as the person's clock tells it.
 func FeedStackKeyCodingDay(day time.Time) string {
-	return "coding:" + day.Format(time.DateOnly)
+	return feedStackKeyCodingPrefix + day.Format(time.DateOnly)
+}
+
+// feedStackDaySeparator joins a stack's key and the day it holds.
+const feedStackDaySeparator = "@"
+
+// FeedStackKeyOnDay is a stack's key for the cards of one day, the day as
+// the person's clock tells it, so that no stack holds two days' cards: a
+// card posted to yesterday's stack starts today's. A key that names a day
+// already has it replaced; a coding key is a day's already.
+func FeedStackKeyOnDay(feedStackKey string, day time.Time) string {
+	if feedStackKey == "" || strings.HasPrefix(feedStackKey, feedStackKeyCodingPrefix) {
+		return feedStackKey
+	}
+	if position := strings.LastIndex(feedStackKey, feedStackDaySeparator); position >= 0 {
+		if _, err := time.Parse(time.DateOnly, feedStackKey[position+len(feedStackDaySeparator):]); err == nil {
+			feedStackKey = feedStackKey[:position]
+		}
+	}
+	return feedStackKey + feedStackDaySeparator + day.Format(time.DateOnly)
 }
 
 // FeedCursor is how far a page of the feed got: the time the page is

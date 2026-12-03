@@ -49,7 +49,7 @@ func init() {
 					"stack_title":     tools.StringProperty("names the stack, once, on any of its cards: \"Morning brief, Wed Nov 19\""),
 					"card_layout":     tools.EnumProperty("how the card is drawn; the body is still filled in", "text", "list", "weather", "agenda"),
 					"layout_content":  map[string]any{"type": "object", "description": "the layout's content: for list {listRows}, for weather {placeName, currentTemperature, temperatureUnit, conditionText, ...}, for agenda {agendaEntries}; see the tool's description"},
-					"stack_key":       tools.StringProperty("for stack: the stack to read, by the feedStackKey list gave. For dismiss: the stack to close. For post: cards of one source pile into a stack shown as one entry; a goal's cards stack by their source on their own, so name one only to stack cards of your own posting; a card with choices that act never stacks"),
+					"stack_key":       tools.StringProperty("for stack: the stack to read, by the feedStackKey list gave. For dismiss: the stack to close. For post: cards of one source pile into a stack shown as one entry once the person has read them, one stack a day; a goal's cards and ideas stack on their own, so name one only to stack cards of your own posting; a card with choices that act never stacks, except an idea"),
 					"chart_blocks": tools.ArrayProperty("for post and update: at most two charts, each with a provenance", tools.Object(map[string]any{
 						"chartKind":  tools.EnumProperty("a series over time, or bars", "series", "bars"),
 						"chartTitle": tools.StringProperty("what the chart shows"),
@@ -108,7 +108,7 @@ func init() {
 					"every_read":        tools.BooleanProperty("for dismiss: every card the person has read, except a decision still waiting for an answer"),
 					"include_dismissed": tools.BooleanProperty("for list: the dismissed cards too"),
 					"dismissed_only":    tools.BooleanProperty("for list: only the dismissed cards, the most recently dismissed first"),
-					"unread_only":       tools.BooleanProperty("for list: only the cards the person has not read, and the stacks that hold one"),
+					"unread_only":       tools.BooleanProperty("for list: only the cards the person has not read, each on its own: a card joins its stack once read"),
 				}, "action"),
 				Guidance: "feed: post to the feed what the person did not ask for (news, a report, an idea, something they should decide) and keep the main conversation for answering them. One card per subject; `list` first when you may have posted it already; `resolve` a card when its problem clears instead of posting an all clear. Write the card for them to read: plain words, no ids or tool names, links in the body. A choice is something you can carry out when pressed, not a way to end the card. When they ask you to tend their feed (answer, like, read, less, dismiss, restore), do it here.",
 				Run:      run,

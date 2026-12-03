@@ -138,7 +138,7 @@ type ListAgentFeedArguments struct {
 	// folded). Wins over includeDismissed.
 	IsDismissedOnly *bool `json:"isDismissedOnly" graphapi:"nullable"`
 
-	// Only the cards not yet read, and the stacks that hold one, newest
+	// Only the cards not yet read, each on its own, newest
 	// first; never a dismissed card.
 	IsUnreadOnly *bool `json:"isUnreadOnly" graphapi:"nullable"`
 }
@@ -665,8 +665,9 @@ func (self *graph) ListAgentFeed(ctx context.Context, arguments ListAgentFeedArg
 	}
 	stackKeys := []string{}
 	for _, item := range items {
-		// A dismissed card is an entry alone, whatever its stack holds.
-		if item.FeedStackKey != "" && !isDismissedOnly {
+		// A dismissed card is an entry alone, whatever its stack holds, and
+		// so is an unread one until it is read.
+		if item.FeedStackKey != "" && !isDismissedOnly && item.ReadAt != nil {
 			stackKeys = append(stackKeys, item.FeedStackKey)
 		}
 	}
@@ -680,7 +681,7 @@ func (self *graph) ListAgentFeed(ctx context.Context, arguments ListAgentFeedArg
 		if err != nil {
 			return nil, err
 		}
-		if counts := stackCounts[item.FeedStackKey]; item.FeedStackKey != "" && counts != nil {
+		if counts := stackCounts[item.FeedStackKey]; item.FeedStackKey != "" && item.ReadAt != nil && counts != nil {
 			view.StackItemCount, view.StackUnreadCount = counts.ItemCount, counts.UnreadCount
 			if counts.StackTitle != "" {
 				view.FeedStackTitle = counts.StackTitle
@@ -718,7 +719,7 @@ func (self *graph) ListAgentFeedStack(ctx context.Context, arguments ListAgentFe
 	}
 	now := time.Now()
 	tx := self.transaction(ctx)
-	items, next, err := tx.ListAgentFeedStackItems(found.UserID, stackKey, offset, limit, false, now)
+	items, next, err := tx.ListAgentFeedStackItems(found.UserID, stackKey, offset, limit, nil, now)
 	if err != nil {
 		return nil, err
 	}
