@@ -767,7 +767,7 @@ func TestAReplyQuotesAMessageOfItsOwnChat(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		question := say(t, tx, chat.ID, alice, "which day?")
+		question := say(t, tx, chat.ID, alice, "**which** day?")
 		foreign := say(t, tx, other.ID, alice, "a secret")
 		if _, err := tx.AppendChatMessage(&models.ChatMessage{ChatID: chat.ID, AuthorUserID: bob.ID, AuthorName: "Bob", Body: "no", ReplyToMessageID: foreign.ID}); !errors.Is(err, db.ErrNotFound) {
 			t.Errorf("a reply to a message of another chat: %v", err)

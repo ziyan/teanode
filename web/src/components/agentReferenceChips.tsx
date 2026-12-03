@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { AgentReference } from '../api'
 import { useTranslation } from '../i18n/i18n'
 import { photoSmallPreviewPath } from '../photos/api'
+import { plainText } from '../suggestions'
 import { formatMoney } from './common'
 import { mailPath, memoryPath } from './dashboardPath'
 import { CloseIcon, ReplyIcon, SparkIcon } from './icons'
@@ -107,7 +108,7 @@ export function ReplyQuote({
       <ReplyIcon size={14} />
       <div className="agent-reply-quote-body">
         <div className="agent-reply-quote-title">{title}</div>
-        <div className="agent-reply-quote-text">{reference.quotedText}</div>
+        <div className="agent-reply-quote-text">{plainText(reference.quotedText ?? '')}</div>
       </div>
       <IconButton size="compact" label={t('agentDrawer.cancelReply')} icon={<CloseIcon />} onClick={onRemove} />
     </div>

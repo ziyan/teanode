@@ -78,3 +78,26 @@ func TestAReplyIsReadFromTheConversation(t *testing.T) {
 		t.Errorf("the turn does not say whose message it answers:\n%s", turn.Content)
 	}
 }
+
+// A reply to an answer written in Markdown is kept as plain text, so the
+// quote above the reply shows no asterisks or link targets.
+func TestAReplyToMarkdownIsKeptAsPlainText(t *testing.T) {
+	fixture := newFinanceFixture(t, "")
+	conversation := fixture.conversation(t)
+	var answer *models.AgentMessage
+	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
+		var err error
+		if answer, err = tx.AppendAgentMessage(&models.AgentMessage{ConversationID: conversation.ID, Role: "assistant", Content: "Got it, the **teapot is already packed**, see [the list](https://example.com/list)."}); err != nil {
+			t.Fatalf("AppendAgentMessage: %s", err)
+		}
+	})
+	settings := &AskSettings{Agent: fixture.agent, Conversation: conversation, Message: "Thanks", Surface: "phone", References: []models.AgentReference{{AgentMessageID: answer.ID}}}
+	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
+		if _, err := keepPersonTurn(t.Context(), tx, nil, settings); err != nil {
+			t.Fatalf("keepPersonTurn: %s", err)
+		}
+	})
+	if len(settings.References) != 1 || settings.References[0].QuotedText != "Got it, the teapot is already packed, see the list." {
+		t.Errorf("the quote is not plain text: %+v", settings.References)
+	}
+}

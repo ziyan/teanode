@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { suggestedRepliesOf, withoutHiddenComments, withoutPartialMarker } from './suggestions'
+import { plainText, suggestedRepliesOf, withoutHiddenComments, withoutPartialMarker } from './suggestions'
 
 describe('suggestedRepliesOf', () => {
   it('leaves an answer without the line alone', () => {
@@ -53,5 +53,19 @@ describe('withoutHiddenComments', () => {
     const fenced = 'Use:\n```html\n<!-- a note -->\n```\nOkay.'
     expect(withoutHiddenComments(fenced)).toBe(fenced)
     expect(withoutHiddenComments('Write `<!-- a note -->` to comment.')).toBe('Write `<!-- a note -->` to comment.')
+  })
+})
+
+describe('plainText', () => {
+  it('takes the marks off an answer', () => {
+    expect(plainText('Got it, the **tea set is ready**, see [the list](https://example.com/list) and `code`.')).toBe(
+      'Got it, the tea set is ready, see the list and code.',
+    )
+  })
+
+  it('reads a picture as its words and drops the hidden line', () => {
+    expect(
+      plainText('![a kettle](https://example.com/kettle.png) __Boiled__\n<!--suggestions:["Thanks","Later"]-->'),
+    ).toBe('a kettle Boiled')
   })
 })

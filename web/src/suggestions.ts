@@ -65,3 +65,14 @@ const COMMENT_PATTERN = /```[\s\S]*?(?:```|$)|`[^`\n]*`|<!--[\s\S]*?(?:-->|$)/g
 export function withoutHiddenComments(text: string): string {
   return text.replace(COMMENT_PATTERN, (found) => (found.startsWith('<!--') ? '' : found))
 }
+
+// plainText is Markdown as a place that draws none shows it, such as the
+// quote above a reply: the hidden comments are gone, a link or a picture
+// reads as its words, and no bold or code marks are left. The same rules as
+// the apps (PlainText) and the server (models.PlainText), kept short.
+export function plainText(markdown: string): string {
+  let text = withoutHiddenComments(markdown)
+  text = text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+  for (const mark of ['**', '__', '`']) text = text.split(mark).join('')
+  return text.trim()
+}

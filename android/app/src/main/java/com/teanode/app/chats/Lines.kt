@@ -78,6 +78,7 @@ import com.teanode.kit.chats.AgentUsage
 import com.teanode.kit.chats.ChatAuthor
 import com.teanode.kit.chats.ChatMember
 import com.teanode.kit.chats.CheckInOrigin
+import com.teanode.kit.chats.PlainText
 import com.teanode.kit.chats.TranscriptLine
 import kotlinx.serialization.Serializable
 import java.text.NumberFormat
@@ -524,7 +525,7 @@ fun ReferenceBar(reference: AgentReference, model: ConversationModel, agentTitle
         else -> {
             val title = if (reference.quotedRole == "user") stringResource(R.string.chats_replying_to_own)
             else stringResource(R.string.chats_replying_to, model.replyAuthorName(reference) ?: agentTitle)
-            ReferenceStrip(Icons.AutoMirrored.Outlined.Reply, title, reference.quotedText.orEmpty(), drop)
+            ReferenceStrip(Icons.AutoMirrored.Outlined.Reply, title, PlainText.of(reference.quotedText.orEmpty()), drop)
         }
     }
 }
