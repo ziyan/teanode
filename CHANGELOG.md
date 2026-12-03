@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.252.0] - 2026-12-03
+
+### Added
+
+- Photos of whiteboards, handwritten notes and paper documents are transcribed and kept as documents your assistant can find, shown in a new Documents view of Photos; a payment card in a photo is never stored as text. (#857)
+
 ## [0.251.1] - 2026-12-03
 
 ### Fixed
