@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.251.1] - 2026-12-03
+
+### Fixed
+
+- The message a reply quotes no longer shows Markdown marks such as asterisks. (#854)
+
 ## [0.251.0] - 2026-12-03
 
 ### Added
