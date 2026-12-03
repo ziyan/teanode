@@ -71,7 +71,12 @@ func TestAWhiteboardPhotoIsTranscribedKeptAndAnnouncedOnce(test *testing.T) {
 		}
 	}
 	card := dbtest.QueryString(test, fixture.database, `SELECT "title" || '|' || "body" || '|' || "feed_urgency" || '|' || "feed_stack_key" || '|' || "feed_stack_title" || '|' || "picture_symbol" FROM "agent_feed_item" WHERE "coalesce_key" = 'photo-document:`+fixture.photo.ID+`'`)
-	if card != "Kayak launch plan|A whiteboard covered in a plan for a kayak launch, with an arrow between two boxes.|whenever|photo-documents|Kept documents|doc.text.viewfinder" {
+	// The stack key carries the day the card was posted on, so a day's kept
+	// documents stack together and never with another day's.
+	cardParts := strings.Split(card, "|")
+	if len(cardParts) != 6 || !strings.HasPrefix(cardParts[3], "photo-documents@") {
+		test.Errorf("the card's stack key: %q", card)
+	} else if cardParts[3] = "photo-documents"; strings.Join(cardParts, "|") != "Kayak launch plan|A whiteboard covered in a plan for a kayak launch, with an arrow between two boxes.|whenever|photo-documents|Kept documents|doc.text.viewfinder" {
 		test.Errorf("the card: %q", card)
 	}
 	media := dbtest.QueryString(test, fixture.database, `SELECT "feed_media"::text FROM "agent_feed_item" WHERE "coalesce_key" = 'photo-document:`+fixture.photo.ID+`'`)
