@@ -6,6 +6,24 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.251.0] - 2026-12-03
+
+### Added
+
+- A coding session's turns on the Coding page, the iPhone and Android show the pictures the session looked at as previews that open full size, and the files it read, wrote or named (PDFs, pictures, videos, sounds, text documents) as rows that open in place, read from its computer only when looked at. `teanode computer herdr file` saves one. (#850)
+- A prompt sent to a coding session through TeaNode shows at once, marked queued, until the session takes it. (#850)
+- The dashboard's feed offers the iPhone and Android apps in a card with links to join their tests, which can be hidden. (#856)
+- The iPhone and Android apps ask once for each sign-in before the assistant is used, naming each AI service the server uses, what it is used for and its privacy policy, which each provider's settings can now give. (#852)
+
+### Changed
+
+- The feed shows a new card on its own until you have read it, then puts it in its stack; ideas stack together; and a stack holds one day's cards. (#853)
+
+### Fixed
+
+- iPad: with the iPad upright, the groups of parts no longer show as tabs whose page never loaded; Goals and Ideas say when they cannot load and offer to try again. (#851)
+- The last line of a folded feed card is no longer cut off at the bottom of the card on the iPhone and Android apps. (#855)
+
 ## [0.250.0] - 2026-12-01
 
 ### Added
