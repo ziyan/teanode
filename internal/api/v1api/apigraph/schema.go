@@ -68,6 +68,7 @@ type Query interface {
 	AgentPhoneQuery
 	AgentTabQuery
 	AgentBillingQuery
+	AIConsentQuery
 	RecordingTextCorrectionQuery
 	RecordingSpeakerQuery
 	RecordingQuery

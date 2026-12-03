@@ -99978,6 +99978,358 @@
           }
         }
       }
+    },
+    "Allow your assistant to use an AI service?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントにAIサービスの利用を許可しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许你的助手使用 AI 服务吗？"
+          }
+        }
+      }
+    },
+    "What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送られるもの：入力した文章、添付したファイルや写真、そしてリクエストへの回答や作業のためにアシスタントが読む内容（メール、カレンダー、連絡先、メモ、書類、写真、家計の記録、訪れた場所、健康記録、文字起こしする録音）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送的内容：你输入的文字、你附加的文件和照片，以及助手为回答请求或完成工作而读取的内容：邮件、日历、联系人、笔记、文档、照片、财务记录、位置到访记录、健康记录，以及它转写的录音。"
+          }
+        }
+      }
+    },
+    "a model run by this server's operator": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーの管理者が運用するモデル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由此服务器运营者自行运行的模型"
+          }
+        }
+      }
+    },
+    "Allow your assistant to use an AI service to continue.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "続けるには、アシスタントにAIサービスの利用を許可してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要继续，请允许你的助手使用 AI 服务。"
+          }
+        }
+      }
+    },
+    "Not allowed": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可していません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未允许"
+          }
+        }
+      }
+    },
+    "AI service": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AIサービス"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 服务"
+          }
+        }
+      }
+    },
+    "Your assistant works by sending data to AI services. This server uses these, and sends them your data for the purposes listed:": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントはAIサービスにデータを送って動作します。このサーバーは次のサービスを使い、記載の目的であなたのデータを送ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的助手通过向 AI 服务发送数据来工作。此服务器使用以下服务，并为所列用途向它们发送你的数据："
+          }
+        }
+      }
+    },
+    "This server now uses an AI service you have not agreed to. It uses these, and sends them your data for the purposes listed:": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーは、まだ許可していないAIサービスを使うようになりました。次のサービスを使い、記載の目的であなたのデータを送ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此服务器现在使用了一项你尚未同意的 AI 服务。它使用以下服务，并为所列用途向它们发送你的数据："
+          }
+        }
+      }
+    },
+    "new": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新規"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增"
+          }
+        }
+      }
+    },
+    "Privacy policy": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシーポリシー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐私政策"
+          }
+        }
+      }
+    },
+    "conversations": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对话"
+          }
+        }
+      }
+    },
+    "background work such as sorting and summaries": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仕分けや要約などのバックグラウンド作業"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理、摘要等后台工作"
+          }
+        }
+      }
+    },
+    "classifying": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分類"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分类"
+          }
+        }
+      }
+    },
+    "search by meaning": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "意味による検索"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按含义搜索"
+          }
+        }
+      }
+    },
+    "transcribing recordings": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録音の文字起こし"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转写录音"
+          }
+        }
+      }
+    },
+    "voice": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语音"
+          }
+        }
+      }
+    },
+    "The service's privacy policy, linked when a person is asked whether their data may be sent to it. Optional.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサービスのプライバシーポリシー。データの送信に同意するかを尋ねる画面からリンクされます。任意。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该服务的隐私政策，在询问用户是否同意将其数据发送给该服务时提供链接。可选。"
+          }
+        }
+      }
+    },
+    "AI services": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI サービス"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 服务"
+          }
+        }
+      }
+    },
+    "a new AI service": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI サービス"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一项新的 AI 服务"
+          }
+        }
+      }
+    },
+    "Your assistant uses": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたのアシスタントが使う"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的助理使用"
+          }
+        }
+      }
+    },
+    "Your assistant now uses": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたのアシスタントが新しく使う"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的助理现在还使用"
+          }
+        }
+      }
+    },
+    "Nothing is sent for advertising. Continue allows your assistant to send this to the services above.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "広告のために送信されることはありません。「続ける」をタップすると、アシスタントが上記のサービスにこれらを送信することを許可します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不会为广告发送任何内容。点按“继续”即表示允许你的助理将这些内容发送给上述服务。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

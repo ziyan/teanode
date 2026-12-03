@@ -200,3 +200,33 @@ func TestABillingKeyIsStoredAndKeptOnAnOpenAIProvider(t *testing.T) {
 		}
 	}
 }
+
+// A provider's privacy policy is stored as given and read back, kept by an
+// app that does not send it (one older than the field), carried over a
+// rename, and cleared by sending it empty.
+func TestAPrivacyPolicyIsStoredAndKeptByAnAppThatDoesNotSendIt(t *testing.T) {
+	configuration := &config.Configuration{}
+	policy := " https://models.example.com/privacy "
+	providers := []*AgentProviderParameters{{Name: "keyed", Kind: config.AgentProviderKindOpenAI, Enabled: true, PrivacyURL: &policy}}
+	if err := applyAgentSettings(configuration, &AgentParameters{Providers: &providers}); err != nil {
+		t.Fatal(err)
+	}
+	if read := describeAgentSettings(configuration).Providers[0]; read.PrivacyURL != "https://models.example.com/privacy" {
+		t.Fatalf("stored and read back: %+v", read)
+	}
+	providers = []*AgentProviderParameters{{Name: "renamed", PreviousName: "keyed", Kind: config.AgentProviderKindOpenAI, Enabled: true}}
+	if err := applyAgentSettings(configuration, &AgentParameters{Providers: &providers}); err != nil {
+		t.Fatal(err)
+	}
+	if got := configuration.Agent.Providers[0].PrivacyURL; got != "https://models.example.com/privacy" {
+		t.Fatalf("an app that does not send it lost it: %q", got)
+	}
+	empty := ""
+	providers = []*AgentProviderParameters{{Name: "renamed", Kind: config.AgentProviderKindOpenAI, Enabled: true, PrivacyURL: &empty}}
+	if err := applyAgentSettings(configuration, &AgentParameters{Providers: &providers}); err != nil {
+		t.Fatal(err)
+	}
+	if got := configuration.Agent.Providers[0].PrivacyURL; got != "" {
+		t.Fatalf("sending it empty kept it: %q", got)
+	}
+}

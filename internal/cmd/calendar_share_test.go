@@ -125,7 +125,9 @@ func TestCalendarSharingParity(test *testing.T) {
 // stdoutLock keeps tests that take over standard output from doing so at once.
 var stdoutLock sync.Mutex
 
-// captureStandardOutput runs a function and returns what it printed.
+// captureStandardOutput runs a function and returns what it printed. A test
+// that calls it must not be parallel: os.Stdout is swapped for the whole
+// process, and every command another parallel test runs reads it.
 func captureStandardOutput(test *testing.T, run func()) string {
 	test.Helper()
 	stdoutLock.Lock()

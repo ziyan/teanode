@@ -11,7 +11,7 @@ import kotlinx.serialization.json.booleanOrNull
 private const val AGENT_SETTINGS = """{
   "enabled":true,"instructions":"Never answer a parent automatically.","allowPrivateAddresses":["192.0.2.10"],"skipCertificateCheck":[],
   "providers":[
-    {"name":"main","kind":"openai","baseUrl":"","hasApiKey":true,"hasBillingApiKey":true,"hasRefreshToken":false,"account":"","enabled":true,
+    {"name":"main","kind":"openai","baseUrl":"","hasApiKey":true,"hasBillingApiKey":true,"hasRefreshToken":false,"account":"","privacyUrl":"https://openai.example.com/privacy","enabled":true,
      "models":[
        {"model":"model-large","name":"Large","contextWindow":0,"reportedContextWindow":200000,"isEnabled":true,"usedFor":["default","research"],
         "pricing":{"input":2,"output":8,"cacheRead":0.5,"cacheWrite":0,"audioInput":4.5}},

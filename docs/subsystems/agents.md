@@ -159,6 +159,47 @@ A feature has to pass all three:
 An operator can also switch one person's agent off (`OperatorDisabledAt`),
 which they cannot undo themselves, and give them a budget of their own.
 
+## Telling the phone apps which AI services are used
+
+The three switches say whether a feature may run. Separately, the server
+sends a person's words, attachments and what the assistant reads for a request
+(mail, calendar, contacts, notes, documents, photos, finance, location visits,
+health records, recordings) to the AI services the operator configured, and
+the apps never talk to a provider themselves. Apple's review asks for explicit
+consent before personal data goes to a third-party AI service, so the iPhone
+and Android apps ask once for each sign-in, with a Continue-only welcome screen.
+There is no Decline and nothing in Settings to take the answer back: the
+assistant is most of the app, so a person who does not agree closes it.
+Signing out forgets the answer, and turning the assistant off in its settings
+stops anything more being sent.
+
+The server keeps no agreement and enforces none (an earlier version stored it
+on the account in migration 0288 and held turns and jobs until it was given;
+migration 0290 drops those columns). Each app remembers on its own device that
+the person tapped Continue, together with the identities of the services it
+listed. The server only says what to ask: `ReadAIConsent` returns
+`isConsentNeeded` and `providers`, the enabled providers that a model role or
+voice names, the company's name once each, `isSelfHosted` for a model at the
+operator's own address, `usedFor` the roles it has here, the `privacyUrl` the
+operator configured on the provider, and `providerKeys`, the identities the
+app stores. A service the operator adds later has a key the app has not
+stored, so it asks again; removing a service asks nobody.
+
+`isConsentNeeded` is true when the server uses at least one AI service, the
+caller may use the assistant (the agent is enabled and the person holds
+`agent:use`) and the caller's own agent is not switched off. It does not
+depend on anything stored. A person who may not use the assistant, or whose
+agent is off, is never asked.
+
+The dashboard does not ask. Whoever runs a server configures its AI services
+themselves, so its use of them is already clear to its operator and people,
+and only the phone apps, which are reviewed by Apple, need the screen. The
+command line only lists the services (`teanode user ai-consent`).
+
+Because nothing is enforced on the server, background work such as triage,
+summaries and dreams does not wait for anybody's agreement: it runs as soon as
+the assistant is on. The owner accepted that trade-off on 2026-12-02.
+
 ## What a message carries that belongs somewhere else
 
 An invitation with a `text/calendar` part in it is read at delivery and

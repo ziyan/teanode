@@ -156,6 +156,8 @@
                 answer = Self.demoCreditUsage
             } else if query.contains("ReportingCurrency") {
                 answer = #"{"data":{"ReportingCurrency":{"reportingCurrencyCode":"USD","isChosen":true}}}"#
+            } else if query.contains("ReadAIConsent") {
+                answer = Self.aiConsent(isConsentNeeded: Self.screen == "ai-consent")
             } else if query.contains("ReadAgentVoice") {
                 // The conversation and the journal ask whether dictation and voice messages are offered (the document that names
                 // isVoiceMessageAvailable): they are, so the screens show the microphone, the call button and the voice mode. The
@@ -836,6 +838,15 @@
               "evidenceRecords":[{"factId":"f1","evidenceIndex":0,"recordKind":"mail","recordId":"item-1","passageStartMS":0,"passageEndMS":0,"transcriptRunId":"","recordTitle":"Venue options for the offsite","dashboardPath":"/mailbox/starred/item-1","isUnavailable":false}]
             }}}
             """#
+
+        /// The AI services the server uses, as it answers: the person is asked
+        /// only in `-TeaNodeScreen ai-consent`, where the sheet that asks is up
+        /// as soon as the app opens. Every other demo screen answers that
+        /// nobody needs asking, so nothing covers it.
+        static func aiConsent(isConsentNeeded: Bool) -> String {
+            let providers = #"[{"providerName":"OpenAI","isSelfHosted":false,"usedFor":["conversation","background","embeddings"],"privacyUrl":"https://openai.com/policies/privacy-policy","providerKeys":["demo-openai"]},{"providerName":"Anthropic","isSelfHosted":false,"usedFor":["conversation"],"privacyUrl":"https://www.anthropic.com/legal/privacy","providerKeys":["demo-anthropic"]},{"providerName":"local","isSelfHosted":true,"usedFor":["embeddings","transcription"],"privacyUrl":"","providerKeys":["demo-local"]}]"#
+            return #"{"data":{"ReadAIConsent":{"isConsentNeeded":\#(isConsentNeeded),"providers":\#(providers)}}}"#
+        }
 
         /// Whether a screenshot opens on the main conversation instead of the
         /// list of conversations: `-TeaNodeScreen conversation`, `conversation-link`

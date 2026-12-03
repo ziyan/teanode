@@ -31,6 +31,9 @@ final class AppModel {
     private(set) var connection: Connection?
     /// Whether a newer app can be installed.
     let appUpdates = AppUpdateModel()
+    /// Whether the person agreed that their assistant may send their data to
+    /// the AI service, and the sheet that asks.
+    let aiConsent = AIConsentModel()
 
     private(set) var services: ServiceCapabilities?
     /// What the person may do on this server, as the access pages read it;
@@ -843,6 +846,7 @@ final class AppModel {
         unreadFeedCount = 0
         isAgentEnabledByPerson = true
         hasAgent = true
+        aiConsent.reset()
     }
 
     private func use(_ account: Account) {
@@ -1273,6 +1277,7 @@ final class AppModel {
         if let account {
             try? PayloadKey.keyring.forget(for: account.accountKey)
             ConversationDraft.forget(accountKey: account.accountKey)
+            AIConsentAgreementStore.forget(accountKey: account.accountKey)
             forgetProfile(accountKey: account.accountKey)
             LocationRecorder.shared.accountWasRemoved(accountKey: account.accountKey)
             HealthSync.shared.accountWasRemoved(accountKey: account.accountKey)
@@ -1327,6 +1332,7 @@ final class AppModel {
         forgetProfile(accountKey: other.accountKey)
         try? PayloadKey.keyring.forget(for: other.accountKey)
         ConversationDraft.forget(accountKey: other.accountKey)
+        AIConsentAgreementStore.forget(accountKey: other.accountKey)
         LocationRecorder.shared.accountWasRemoved(accountKey: other.accountKey)
         HealthSync.shared.accountWasRemoved(accountKey: other.accountKey)
         await PasswordsAccountStorage.accountWasRemoved(signInAccountKey: other.accountKey, isInUse: false, end: .removedByPerson)

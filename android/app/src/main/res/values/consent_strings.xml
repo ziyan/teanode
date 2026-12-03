@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="consent_self_hosted">a model run by this server\'s operator</string>
+    <string name="consent_what_is_sent">What is sent: what you type, the files and photos you attach, and what your assistant reads to answer a request or do its work: your mail, calendar, contacts, notes, documents, photos, finance records, location visits, health records, and recordings it transcribes.</string>
+    <string name="consent_no_ads">Nothing is sent for advertising.</string>
+    <string name="consent_new">new</string>
+    <string name="consent_privacy_policy">Privacy policy</string>
+    <string name="consent_use_conversation">conversations</string>
+    <string name="consent_use_background">background work such as sorting and summaries</string>
+    <string name="consent_use_decisions">classifying</string>
+    <string name="consent_use_embeddings">search by meaning</string>
+    <string name="consent_use_transcription">transcribing recordings</string>
+    <string name="consent_use_voice">voice</string>
+    <string name="consent_continue">Continue</string>
+    <string name="consent_continue_allows">Continue allows your assistant to send this to the services above.</string>
+    <string name="consent_title_lead">Your assistant uses</string>
+    <string name="consent_title_rest">AI services</string>
+    <string name="consent_title_again_lead">Your assistant now uses</string>
+    <string name="consent_title_again_rest">a new AI service</string>
+</resources>

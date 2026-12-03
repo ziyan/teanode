@@ -38,6 +38,8 @@
     <string name="manage_base_url_prompt">empty for the public service</string>
     <string name="manage_billing_key">Billing key</string>
     <string name="manage_billing_key_hint">An OpenAI admin key, used only to read what the organization was billed, so the prices below can follow the bill. Never sent with a model call.</string>
+    <string name="manage_privacy_url">Privacy policy</string>
+    <string name="manage_privacy_url_hint">The service\'s privacy policy, linked when a person is asked whether their data may be sent to it. Optional.</string>
     <string name="manage_browser">Browser</string>
     <string name="manage_browser_footer">A headless Chrome the operator runs beside the server, reached over the DevTools protocol. Every run starts as a clean visitor.</string>
     <string name="manage_cannot_be_read">cannot be read</string>

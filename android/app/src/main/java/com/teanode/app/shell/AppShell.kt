@@ -26,6 +26,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import com.teanode.app.calls.callsRoutes
+import com.teanode.app.consent.AIConsentHost
 import com.teanode.app.notifications.AppUpdateHost
 import com.teanode.app.notifications.NotificationOpening
 import com.teanode.app.search.searchRoutes
@@ -158,6 +159,8 @@ fun AppShell(
                 }
             }
         }
+        // Asked as soon as the app opens on the account: whether the assistant may send the person's data to its AI service.
+        AIConsentHost()
         if (isEditingTabBar) {
             TabBarEditor(
                 chosen = barSections,

@@ -1798,6 +1798,9 @@ export const en = {
   'agentSettings.providerBaseUrlPlaceholder': 'empty for the public service',
   'agentSettings.providerApiKey': 'API key',
   'agentSettings.providerBillingApiKey': 'Billing key',
+  'agentSettings.providerPrivacyUrl': 'Privacy policy',
+  'agentSettings.providerPrivacyUrlHint':
+    "The service's privacy policy, linked when a person is asked whether their data may be sent to it. Optional.",
   'agentSettings.providerBillingApiKeyHint':
     'An OpenAI admin key, used only to read what the organization was billed, so the prices below can follow the bill. Never sent with a model call.',
   'agentSettings.priceCheckLine': 'Prices checked against the bill {time}: {count} changed',
