@@ -41,6 +41,12 @@ const (
 	// person's computer through.
 	PathAgentComputer = Prefix + "/agent/computer"
 
+	// PathAgentHerdrFile is a picture or a file of a coding session's
+	// turns, read from the computer the session is on when it is asked for:
+	// whole, or as a preview with thumbnail=1. The query names the
+	// computer, the pane and the reference a read gave.
+	PathAgentHerdrFile = Prefix + "/agent/herdr/file"
+
 	// PathAgentAttachments takes files for a conversation with the agent,
 	// as a multipart body; PathAgentAttachment hands one back to its owner.
 	// Recording media has its own bounded uploads and private playback.
@@ -289,6 +295,16 @@ func BimiLogoPath(fileId string) string {
 // SenderLogoPath is PathSenderLogo with its parameter filled in.
 func SenderLogoPath(domain string) string {
 	return Prefix + "/logo/" + url.PathEscape(domain)
+}
+
+// AgentHerdrFilePath is PathAgentHerdrFile for one picture or file of a
+// session's turns, or its preview.
+func AgentHerdrFilePath(computerName, paneId, herdrFileReference string, isThumbnail bool) string {
+	query := url.Values{"computer": {computerName}, "paneId": {paneId}, "reference": {herdrFileReference}}
+	if isThumbnail {
+		query.Set("thumbnail", "1")
+	}
+	return PathAgentHerdrFile + "?" + query.Encode()
 }
 
 // AgentAttachmentPath is PathAgentAttachment with its parameter filled in.

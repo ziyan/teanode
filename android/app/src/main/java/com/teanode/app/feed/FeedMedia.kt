@@ -212,24 +212,30 @@ fun FeedFileRows(files: List<AgentFeedMediaView>, modifier: Modifier = Modifier)
             }
             val typeText = file.fileTypeText.ifEmpty { stringResource(R.string.feed_file_type_unknown) }
             val detailText = if (file.fileSize != null) stringResource(R.string.feed_file_type_and_size, typeText, byteCountText(file.fileSize ?: 0)) else typeText
-            val opensFile = stringResource(R.string.feed_file_opens)
-            Row(
-                Modifier.fillMaxWidth()
-                    .clickable(role = Role.Button, onClickLabel = opensFile) {
-                        if (connection != null) scope.launch { runCatching { openServerFile(context, connection, attachmentId, file.fileLabel, file.fileContentType.orEmpty()) }.onFailure { failure -> snackbar.showError(failure) } }
-                    }
-                    .padding(vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Outlined.Description, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(file.fileLabel, style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-                    Text(detailText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp))
+            ServerFileRow(file.fileLabel, detailText) {
+                if (connection != null) scope.launch { runCatching { openServerFile(context, connection, attachmentId, file.fileLabel, file.fileContentType.orEmpty()) }.onFailure { failure -> snackbar.showError(failure) } }
             }
         }
+    }
+}
+
+/** One file as a Material row: a document symbol, the name on one line (cut in the middle when long), the type and size under it, and a chevron; [onOpen] opens it. */
+@Composable
+fun ServerFileRow(fileLabel: String, detailText: String, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+    val opensFile = stringResource(R.string.feed_file_opens)
+    Row(
+        modifier.fillMaxWidth()
+            .clickable(role = Role.Button, onClickLabel = opensFile, onClick = onOpen)
+            .padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Description, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(fileLabel, style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+            Text(detailText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp))
     }
 }
 

@@ -43,6 +43,7 @@
     <string name="coding_closed">Closed %1$s</string>
     <string name="coding_tool_input">Input</string>
     <string name="coding_tool_result">Result</string>
+    <string name="coding_queued">Queued</string>
     <string name="coding_details">Details</string>
     <string name="coding_hide_details">Hide details</string>
     <string name="coding_answer_with_these">Answer with these</string>

@@ -1398,6 +1398,7 @@ export const en = {
   'herdr.showTurns': 'Show the turns',
   'herdr.toolInput': 'Input',
   'herdr.toolResult': 'Result',
+  'herdr.queued': 'Queued',
   'herdr.chooseSession': 'Choose a session to read it.',
   'herdr.askingCount': '{count} asking',
   'herdr.workingCount': '{count} working',

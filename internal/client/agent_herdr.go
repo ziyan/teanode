@@ -63,6 +63,28 @@ type AgentHerdrTurn struct {
 	TurnAt         *time.Time `json:"turnAt"`
 	ToolInputText  string     `json:"toolInputText"`
 	ToolResultText string     `json:"toolResultText"`
+	// TurnFiles are the pictures the turn holds and the files it names.
+	TurnFiles []*AgentHerdrTurnFile `json:"turnFiles"`
+	// IsQueued says the session has not taken this prompt yet.
+	IsQueued bool `json:"isQueued"`
+}
+
+// AgentHerdrTurnFile is a picture a turn holds or a file it names, read
+// with ReadAgentHerdrFile by its reference.
+type AgentHerdrTurnFile struct {
+	HerdrFileReference string `json:"herdrFileReference"`
+	FileName           string `json:"fileName"`
+	FileContentType    string `json:"fileContentType"`
+	FileByteCount      int64  `json:"fileByteCount"`
+	FilePath           string `json:"filePath"`
+}
+
+// AgentHerdrFile is one, bytes and all.
+type AgentHerdrFile struct {
+	FileName          string `json:"fileName"`
+	FileContentType   string `json:"fileContentType"`
+	FileByteCount     int64  `json:"fileByteCount"`
+	FileContentBase64 string `json:"fileContentBase64"`
 }
 
 // AgentHerdrRead is a session's last turns.
@@ -143,13 +165,18 @@ const (
 	}`
 	DocumentReadAgentHerdrSession = `query ($computer: String, $paneId: String!, $turnCount: Int, $offset: Int, $shouldIncludeToolDetail: Boolean) {
 		ReadAgentHerdrSession(computer: $computer, paneId: $paneId, turnCount: $turnCount, offset: $offset, shouldIncludeToolDetail: $shouldIncludeToolDetail) {
-			herdrSession { ` + HerdrSessionFields + ` } turns { herdrTurnRole turnText turnAt toolInputText toolResultText } isTruncated nextOffset
+			herdrSession { ` + HerdrSessionFields + ` } turns { herdrTurnRole turnText turnAt toolInputText toolResultText isQueued turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath } } isTruncated nextOffset
 		}
 	}`
 	DocumentReadAgentHerdrSubagents = `query ($computer: String, $paneId: String!, $offset: Int) {
 		ReadAgentHerdrSubagents(computer: $computer, paneId: $paneId, offset: $offset) {
 			herdrSession { ` + HerdrSessionFields + ` } sessionModelName requestStartedAt isTruncated leftCount nextOffset
 			subagents { subagentId parentSubagentId subagentType subagentName taskText modelName subagentState spawnDepth startedAt endedAt toolNames toolCallCount }
+		}
+	}`
+	DocumentReadAgentHerdrFile = `query ($computer: String, $paneId: String!, $herdrFileReference: String!, $isThumbnail: Boolean) {
+		ReadAgentHerdrFile(computer: $computer, paneId: $paneId, herdrFileReference: $herdrFileReference, isThumbnail: $isThumbnail) {
+			fileName fileContentType fileByteCount fileContentBase64
 		}
 	}`
 	DocumentReadAgentHerdrScreen = `query ($computer: String, $paneId: String!, $lineCount: Int, $shouldKeepColor: Boolean) {
@@ -247,6 +274,22 @@ func ReadAgentHerdrSubagents(ctx context.Context, connection *Client, computer, 
 		return nil, err
 	}
 	return result.ReadAgentHerdrSubagents, nil
+}
+
+// ReadAgentHerdrFile is a picture or a file of a session's turns by the
+// reference a read gave, or its preview.
+func ReadAgentHerdrFile(ctx context.Context, connection *Client, computer, paneId, herdrFileReference string, isThumbnail bool) (*AgentHerdrFile, error) {
+	var result struct {
+		ReadAgentHerdrFile *AgentHerdrFile `json:"ReadAgentHerdrFile"`
+	}
+	variables := herdrVariables(computer, map[string]any{"paneId": paneId, "herdrFileReference": herdrFileReference})
+	if isThumbnail {
+		variables["isThumbnail"] = true
+	}
+	if err := connection.Execute(ctx, DocumentReadAgentHerdrFile, variables, &result); err != nil {
+		return nil, err
+	}
+	return result.ReadAgentHerdrFile, nil
 }
 
 // ReadAgentHerdrScreen is a session's screen, or its last lineCount lines,

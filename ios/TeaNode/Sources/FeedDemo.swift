@@ -94,6 +94,32 @@
 
         /// A picture for `/api/v1/feed/items/<card>/media/<key>`: a sky, hills and a
         /// building, its colors from the key so each picture differs.
+        /// A picture a coding session looked at: a page with a header, three
+        /// lines of text and a footer of links, drawn here.
+        static func herdrFilePicture(for request: URLRequest) -> Data? {
+            guard request.url?.path == "/api/v1/agent/herdr/file", request.url?.query?.contains("thumbnail=1") == true else { return nil }
+            let size = CGSize(width: 480, height: 300)
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            return UIGraphicsImageRenderer(size: size, format: format).pngData { context in
+                let drawing = context.cgContext
+                drawing.setFillColor(UIColor(white: 0.97, alpha: 1).cgColor)
+                drawing.fill(CGRect(origin: .zero, size: size))
+                drawing.setFillColor(UIColor(red: 0.18, green: 0.45, blue: 0.32, alpha: 1).cgColor)
+                drawing.fill(CGRect(x: 0, y: 0, width: 480, height: 48))
+                drawing.setFillColor(UIColor(white: 0.78, alpha: 1).cgColor)
+                for row in 0..<3 {
+                    drawing.fill(CGRect(x: 32, y: 80 + row * 36, width: row == 2 ? 260 : 400, height: 14))
+                }
+                drawing.setFillColor(UIColor(white: 0.86, alpha: 1).cgColor)
+                drawing.fill(CGRect(x: 0, y: 236, width: 480, height: 64))
+                drawing.setFillColor(UIColor(red: 0.18, green: 0.45, blue: 0.32, alpha: 1).cgColor)
+                for column in 0..<3 {
+                    drawing.fill(CGRect(x: 32 + column * 110, y: 262, width: 80, height: 12))
+                }
+            }
+        }
+
         static func feedMediaPicture(for request: URLRequest) -> Data? {
             guard let path = request.url?.path, path.hasPrefix("/api/v1/feed/items/") else { return nil }
             let hue = CGFloat(path.utf8.reduce(0) { ($0 &* 31 &+ Int($1)) % 360 }) / 360

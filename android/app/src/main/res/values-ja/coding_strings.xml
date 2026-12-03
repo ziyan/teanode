@@ -43,6 +43,7 @@
     <string name="coding_closed">%1$s を閉じました</string>
     <string name="coding_tool_input">入力</string>
     <string name="coding_tool_result">結果</string>
+    <string name="coding_queued">待機中</string>
     <string name="coding_details">詳細</string>
     <string name="coding_hide_details">詳細を隠す</string>
     <string name="coding_answer_with_these">これで答える</string>

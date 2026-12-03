@@ -146,16 +146,45 @@ public struct HerdrTurn: Decodable, Hashable, Sendable {
     /// Whether the server said the tool call has an input or a result to
     /// show, which a read asking for the detail brings.
     let isToolDetailed: Bool?
+    /// The pictures the turn holds and the files on its computer it named,
+    /// without their bytes; nil from a server or a computer that predates
+    /// them.
+    public let turnFiles: [HerdrTurnFile]?
+    /// Whether this is a prompt typed through TeaNode that the session has
+    /// not taken yet.
+    public let isQueued: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case herdrTurnRole, turnText, turnAt, toolInputText, toolResultText
+        case herdrTurnRole, turnText, turnAt, toolInputText, toolResultText, turnFiles, isQueued
         case isToolDetailed = "hasToolDetail"
     }
+
+    /// The turn's files, none when there are none.
+    public var files: [HerdrTurnFile] { turnFiles ?? [] }
 
     /// Whether the tool call has an input or a result to show.
     public var hasToolDetail: Bool { isToolDetailed == true || isToolDetailLoaded }
     /// Whether this read brought the input or the result.
     public var isToolDetailLoaded: Bool { !(toolInputText ?? "").isEmpty || !(toolResultText ?? "").isEmpty }
+}
+
+/// HerdrTurnFile is a picture a turn holds or a file it names. fileUrl
+/// reads it whole from its computer; thumbnailUrl, for a picture, a small
+/// preview.
+public struct HerdrTurnFile: Decodable, Hashable, Sendable, Identifiable {
+    public let herdrFileReference: String
+    public let fileName: String
+    public let fileContentType: String
+    public let fileByteCount: Int
+    /// Where the file is on the computer; empty for a picture the history
+    /// holds.
+    public let filePath: String
+    public let fileUrl: String
+    public let thumbnailUrl: String
+
+    public var id: String { herdrFileReference }
+    /// Whether it is a picture, shown as its preview.
+    public var isPicture: Bool { !thumbnailUrl.isEmpty }
 }
 
 /// HerdrRead is a session's last turns.
@@ -294,7 +323,7 @@ extension Documents {
     public static let readHerdrSession = """
         query ($computer: String, $paneId: String!, $turnCount: Int, $shouldIncludeToolDetail: Boolean) {
           ReadAgentHerdrSession(computer: $computer, paneId: $paneId, turnCount: $turnCount, shouldIncludeToolDetail: $shouldIncludeToolDetail) {
-            herdrSession { \(herdrSessionFields) } turns { herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail } isTruncated
+            herdrSession { \(herdrSessionFields) } turns { herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail isQueued turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath fileUrl thumbnailUrl } } isTruncated
           }
         }
         """

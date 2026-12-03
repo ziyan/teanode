@@ -2,11 +2,13 @@ package apigraph
 
 import (
 	"context"
+	"encoding/base64"
 	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/agent/tools"
+	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/computer"
 )
 
@@ -36,6 +38,13 @@ type AgentHerdrQuery interface {
 	// One session's screen as it stands, or its last lineCount lines.
 	// Needs agent:use.
 	ReadAgentHerdrScreen(ctx context.Context, arguments ReadAgentHerdrScreenArguments) (*AgentHerdrScreenView, error)
+
+	// One picture or file of a session's turns, by the herdrFileReference
+	// a read gave it, as base64: read from the computer when asked, kept
+	// nowhere on the server. isThumbnail asks for a picture's preview, a
+	// JPEG of at most 480 pixels a side. The apps load the same from each
+	// file's fileUrl and thumbnailUrl. Needs agent:use.
+	ReadAgentHerdrFile(ctx context.Context, arguments ReadAgentHerdrFileArguments) (*AgentHerdrFileView, error)
 
 	// Wait for a session to stop working, waitSeconds at most, 30 by
 	// default and 600 at most. A query, though it waits: it changes
@@ -110,6 +119,23 @@ type ReadAgentHerdrSubagentsArguments struct {
 	PaneID   string `json:"paneId"`
 	// Offset skips that many of the newest agents, to read older ones.
 	Offset int `json:"offset" graphapi:"nullable"`
+}
+
+// ReadAgentHerdrFileArguments name a session and one of its turns' files.
+type ReadAgentHerdrFileArguments struct {
+	Computer           string `json:"computer" graphapi:"nullable"`
+	PaneID             string `json:"paneId"`
+	HerdrFileReference string `json:"herdrFileReference"`
+	IsThumbnail        bool   `json:"isThumbnail" graphapi:"nullable"`
+}
+
+// AgentHerdrFileView is a picture or a file of a session's turns, its bytes
+// as base64.
+type AgentHerdrFileView struct {
+	FileName          string `json:"fileName"`
+	FileContentType   string `json:"fileContentType"`
+	FileByteCount     int    `json:"fileByteCount"`
+	FileContentBase64 string `json:"fileContentBase64"`
 }
 
 // ReadAgentHerdrScreenArguments name a session, and how many lines.
@@ -269,6 +295,30 @@ type AgentHerdrTurnView struct {
 	// HasToolDetail says a tool turn has an input or a result, which a read
 	// asking for the detail brings.
 	HasToolDetail bool `json:"hasToolDetail"`
+	// TurnFiles are the pictures the turn holds and the files on its
+	// computer it names, without their bytes.
+	TurnFiles []*AgentHerdrTurnFileView `json:"turnFiles"`
+	// IsQueued says this is a prompt typed through TeaNode that the
+	// session has not taken yet.
+	IsQueued bool `json:"isQueued"`
+}
+
+// AgentHerdrTurnFileView is a picture a turn holds or a file it names.
+type AgentHerdrTurnFileView struct {
+	// HerdrFileReference reads it with ReadAgentHerdrFile.
+	HerdrFileReference string `json:"herdrFileReference"`
+	FileName           string `json:"fileName"`
+	FileContentType    string `json:"fileContentType"`
+	FileByteCount      int    `json:"fileByteCount"`
+	// FilePath is where a file is on the computer; empty for a picture
+	// the history holds.
+	FilePath string `json:"filePath"`
+	// FileURL is where it is read whole, on this server, with the
+	// person's sign-in, served to be looked at rather than downloaded.
+	FileURL string `json:"fileUrl"`
+	// ThumbnailURL is where its preview is read, for a picture; empty
+	// otherwise.
+	ThumbnailURL string `json:"thumbnailUrl"`
 }
 
 // AgentHerdrReadView is a session's last turns.
@@ -397,12 +447,49 @@ func (self *graph) ReadAgentHerdrSession(ctx context.Context, arguments ReadAgen
 	}
 	view := &AgentHerdrReadView{HerdrSession: herdrSessionView(read.ComputerName, read.HerdrSession), Turns: []*AgentHerdrTurnView{}, IsTruncated: read.IsTruncated, NextOffset: read.NextOffset}
 	for _, turn := range read.Turns {
-		view.Turns = append(view.Turns, &AgentHerdrTurnView{
+		turnView := &AgentHerdrTurnView{
 			HerdrTurnRole: turn.HerdrTurnRole, TurnText: turn.TurnText, TurnAt: turn.TurnAt,
 			ToolInputText: turn.ToolInputText, ToolResultText: turn.ToolResultText, HasToolDetail: turn.HasToolDetail,
-		})
+			TurnFiles: []*AgentHerdrTurnFileView{}, IsQueued: turn.IsQueued,
+		}
+		for _, file := range turn.TurnFiles {
+			turnView.TurnFiles = append(turnView.TurnFiles, herdrTurnFileView(read.ComputerName, read.HerdrSession.PaneID, file))
+		}
+		view.Turns = append(view.Turns, turnView)
 	}
 	return view, nil
+}
+
+// herdrTurnFileView is a file of a turn, with where each surface reads it.
+func herdrTurnFileView(computerName, paneId string, file *computer.HerdrTurnFile) *AgentHerdrTurnFileView {
+	view := &AgentHerdrTurnFileView{
+		HerdrFileReference: file.HerdrFileReference, FileName: file.FileName, FileContentType: file.FileContentType,
+		FileByteCount: int(file.FileByteCount), FilePath: file.FilePath,
+		FileURL: api.AgentHerdrFilePath(computerName, paneId, file.HerdrFileReference, false),
+	}
+	if file.HasThumbnail {
+		view.ThumbnailURL = api.AgentHerdrFilePath(computerName, paneId, file.HerdrFileReference, true)
+	}
+	return view
+}
+
+func (self *graph) ReadAgentHerdrFile(ctx context.Context, arguments ReadAgentHerdrFileArguments) (*AgentHerdrFileView, error) {
+	_, found, err := self.requireAgentPerson(ctx)
+	if err != nil {
+		return nil, err
+	}
+	worker := self.agentWorker()
+	if worker == nil {
+		return nil, agent.ErrUnavailable
+	}
+	read, err := worker.ReadHerdrFile(ctx, found.ID, arguments.Computer, arguments.PaneID, arguments.HerdrFileReference, arguments.IsThumbnail)
+	if err != nil {
+		return nil, err
+	}
+	return &AgentHerdrFileView{
+		FileName: read.FileName, FileContentType: read.FileContentType, FileByteCount: len(read.FileContent),
+		FileContentBase64: base64.StdEncoding.EncodeToString(read.FileContent),
+	}, nil
 }
 
 func (self *graph) ReadAgentHerdrSubagents(ctx context.Context, arguments ReadAgentHerdrSubagentsArguments) (*AgentHerdrSubagentsView, error) {

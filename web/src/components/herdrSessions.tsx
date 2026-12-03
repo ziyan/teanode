@@ -4,7 +4,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { graphql } from '../api'
 import { Loading, Tag, formatBytes } from './common'
 import { isSendKey } from './composerKeys'
-import { ArrowUpIcon, CheckIcon, CloseIcon, MicrophoneIcon, PaperclipIcon } from './icons'
+import { ArrowUpIcon, CheckIcon, CloseIcon, DocumentIcon, MicrophoneIcon, PaperclipIcon, PictureIcon } from './icons'
+import { fileTypeLabelOf } from './feedMediaLayout'
+import { FilePreviewLink } from './filePreview'
 import { ConfirmDialog, FormDialog } from './dialog'
 import { Markdown } from './markdown'
 import { SettingsEmpty, SettingsSection } from './settingsList'
@@ -90,6 +92,25 @@ export interface HerdrTurn {
   // Whether a tool call has an input or a result, which a read asking for
   // the detail brings.
   hasToolDetail?: boolean
+  // The pictures the turn holds and the files on its computer it named,
+  // without their bytes; left out by a computer whose program predates them.
+  turnFiles?: HerdrTurnFile[]
+  // A prompt typed through TeaNode that the session has not taken yet.
+  isQueued?: boolean
+}
+
+// HerdrTurnFile is a picture a turn holds or a file it names. fileUrl reads
+// it whole from its computer, served to be looked at; thumbnailUrl, for a
+// picture, a small preview.
+export interface HerdrTurnFile {
+  herdrFileReference: string
+  fileName: string
+  fileContentType: string
+  fileByteCount: number
+  // Where the file is on the computer; empty for a picture the history holds.
+  filePath: string
+  fileUrl: string
+  thumbnailUrl: string
 }
 
 export type HerdrSubagentState = 'running' | 'done' | 'stopped'
@@ -132,7 +153,15 @@ export const HERDR_DOCUMENTS = {
   }`,
   ReadAgentHerdrSession: `query ($computer: String, $paneId: String!, $turnCount: Int, $shouldIncludeToolDetail: Boolean) {
     ReadAgentHerdrSession(computer: $computer, paneId: $paneId, turnCount: $turnCount, shouldIncludeToolDetail: $shouldIncludeToolDetail) {
-      herdrSession { ${SESSION_FIELDS} } turns { herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail } isTruncated
+      herdrSession { ${SESSION_FIELDS} } turns { herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail isQueued
+        turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath fileUrl thumbnailUrl } } isTruncated
+    }
+  }`,
+  // The page loads a turn's files from their fileUrl and thumbnailUrl; this
+  // is the same file for a caller that wants its bytes in an answer.
+  ReadAgentHerdrFile: `query ($computer: String, $paneId: String!, $herdrFileReference: String!, $isThumbnail: Boolean) {
+    ReadAgentHerdrFile(computer: $computer, paneId: $paneId, herdrFileReference: $herdrFileReference, isThumbnail: $isThumbnail) {
+      fileName fileContentType fileByteCount fileContentBase64
     }
   }`,
   ReadAgentHerdrScreen: `query ($computer: String, $paneId: String!, $lineCount: Int, $shouldKeepColor: Boolean) {
@@ -424,9 +453,16 @@ const PICTURE_EXTENSIONS: Record<string, string> = {
   'image/svg+xml': 'svg',
 }
 
+// PICTURE_STAND_IN is what the history's reader writes for a picture the
+// person sent (internal/computer/herdr_transcript.go); the picture itself is
+// shown instead.
+const PICTURE_STAND_IN = '(a picture)'
+
 // HerdrTurnsList is what a session said and was told, as the conversation
 // page draws a conversation: what the person typed as bubbles on the right,
-// what the agent wrote as text, and each tool call as one muted line.
+// what the agent wrote as text, and each tool call as one muted line. A
+// prompt the session has not taken yet is a paler bubble marked queued. The
+// pictures and files of a turn are under it.
 export function HerdrTurnsList({
   turns,
   onWantToolDetail,
@@ -438,46 +474,126 @@ export function HerdrTurnsList({
   const { t } = useTranslation()
   return (
     <ol className="herdr-turns">
-      {turns.map((turn, index) => (
-        <li key={index} className={`herdr-turn ${turn.herdrTurnRole}`}>
-          {turn.herdrTurnRole === 'person' ? (
-            <div className="agent-line user">{turn.turnText}</div>
-          ) : turn.herdrTurnRole === 'agent' ? (
-            <div className="agent-line assistant">
-              <Markdown text={turn.turnText} />
-            </div>
-          ) : turn.hasToolDetail || turn.toolInputText || turn.toolResultText ? (
-            // A tool call opens to its whole input and what it answered.
-            <details
-              className="herdr-tool"
-              onToggle={(event) => {
-                if (event.currentTarget.open && !turn.toolInputText && !turn.toolResultText) onWantToolDetail?.()
-              }}
-            >
-              <summary className="agent-line tool herdr-tool-line">{turn.turnText}</summary>
-              <div className="herdr-tool-detail">
-                {!turn.toolInputText && !turn.toolResultText ? <Loading /> : null}
-                {turn.toolInputText ? (
-                  <>
-                    <h5>{t('herdr.toolInput')}</h5>
-                    <pre>{turn.toolInputText}</pre>
-                  </>
-                ) : null}
-                {turn.toolResultText ? (
-                  <>
-                    <h5>{t('herdr.toolResult')}</h5>
-                    <pre>{turn.toolResultText}</pre>
-                  </>
-                ) : null}
+      {turns.map((turn, index) => {
+        const files = turn.turnFiles ?? []
+        const isTextShown = turn.turnText !== '' && !(turn.turnText === PICTURE_STAND_IN && files.length > 0)
+        return (
+          <li key={index} className={`herdr-turn ${turn.herdrTurnRole}`}>
+            {turn.herdrTurnRole === 'person' ? (
+              isTextShown ? (
+                <div className={turn.isQueued ? 'agent-line user is-queued' : 'agent-line user'}>{turn.turnText}</div>
+              ) : null
+            ) : turn.herdrTurnRole === 'agent' ? (
+              <div className="agent-line assistant">
+                <Markdown text={turn.turnText} />
               </div>
-            </details>
-          ) : (
-            <div className="agent-line tool herdr-tool-line">{turn.turnText}</div>
-          )}
-        </li>
-      ))}
+            ) : turn.hasToolDetail || turn.toolInputText || turn.toolResultText ? (
+              // A tool call opens to its whole input and what it answered.
+              <details
+                className="herdr-tool"
+                onToggle={(event) => {
+                  if (event.currentTarget.open && !turn.toolInputText && !turn.toolResultText) onWantToolDetail?.()
+                }}
+              >
+                <summary className="agent-line tool herdr-tool-line">{turn.turnText}</summary>
+                <div className="herdr-tool-detail">
+                  {!turn.toolInputText && !turn.toolResultText ? <Loading /> : null}
+                  {turn.toolInputText ? (
+                    <>
+                      <h5>{t('herdr.toolInput')}</h5>
+                      <pre>{turn.toolInputText}</pre>
+                    </>
+                  ) : null}
+                  {turn.toolResultText ? (
+                    <>
+                      <h5>{t('herdr.toolResult')}</h5>
+                      <pre>{turn.toolResultText}</pre>
+                    </>
+                  ) : null}
+                </div>
+              </details>
+            ) : (
+              <div className="agent-line tool herdr-tool-line">{turn.turnText}</div>
+            )}
+            {files.length > 0 ? <HerdrTurnFiles files={files} /> : null}
+            {turn.isQueued ? <span className="muted herdr-queued">{t('herdr.queued')}</span> : null}
+          </li>
+        )
+      })}
     </ol>
   )
+}
+
+// HerdrTurnFiles are a turn's pictures, as previews that open in the
+// lightbox, and its files, as rows that open in place (a PDF in the
+// browser's viewer, a video in a player, text as its words). Only the
+// previews load with the turn, each as it scrolls into view; a file is read
+// from its computer when it is opened.
+function HerdrTurnFiles({ files }: { files: HerdrTurnFile[] }) {
+  const { t } = useTranslation()
+  const pictures = files.filter((file) => file.thumbnailUrl)
+  const others = files.filter((file) => !file.thumbnailUrl)
+  return (
+    <div className="herdr-turn-files">
+      {pictures.length > 0 ? (
+        <div className="herdr-turn-pictures">
+          {pictures.map((file) => (
+            <FilePreviewLink
+              key={file.herdrFileReference}
+              className="herdr-turn-picture"
+              address={file.fileUrl}
+              name={file.fileName}
+              contentType={file.fileContentType}
+              ariaLabel={t('feed.openFile', { name: file.fileName })}
+            >
+              <HerdrThumbnail file={file} />
+            </FilePreviewLink>
+          ))}
+        </div>
+      ) : null}
+      {others.map((file) => (
+        <FilePreviewLink
+          key={file.herdrFileReference}
+          className="feed-file-row herdr-turn-file"
+          address={file.fileUrl}
+          name={file.fileName}
+          contentType={file.fileContentType}
+          ariaLabel={t('feed.openFile', { name: file.fileName })}
+          isDownloadedOtherwise
+        >
+          <span className="feed-file-icon" aria-hidden="true">
+            <DocumentIcon size={22} />
+          </span>
+          <span className="feed-file-words">
+            <span className="feed-file-name">{file.fileName}</span>
+            <span className="muted feed-file-detail">
+              {[
+                fileTypeLabelOf(file.fileName, file.fileContentType) || t('feed.fileTypeUnknown'),
+                formatBytes(file.fileByteCount),
+              ]
+                .filter(Boolean)
+                .join(', ')}
+            </span>
+          </span>
+        </FilePreviewLink>
+      ))}
+    </div>
+  )
+}
+
+// HerdrThumbnail is a picture's preview, loaded as it scrolls into view; one
+// that cannot be read (its computer gone, the history moved on) is a tile with
+// the picture symbol, still a link to the picture.
+function HerdrThumbnail({ file }: { file: HerdrTurnFile }) {
+  const [isBroken, setIsBroken] = useState(false)
+  if (isBroken) {
+    return (
+      <span className="herdr-turn-picture-missing" aria-hidden="true">
+        <PictureIcon size={22} />
+      </span>
+    )
+  }
+  return <img src={file.thumbnailUrl} alt="" loading="lazy" onError={() => setIsBroken(true)} />
 }
 
 // HerdrDraft is what has been typed into a send form and not sent yet.

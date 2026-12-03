@@ -213,12 +213,35 @@ data class HerdrTurn(
     val toolResultText: String? = null,
     /** Whether the server said the tool call has an input or a result to show, which a read asking for the detail brings. */
     @kotlinx.serialization.SerialName("hasToolDetail") val isToolDetailed: Boolean? = null,
+    /** The pictures the turn holds and the files on its computer it named, without their bytes; null from a computer that predates them. */
+    val turnFiles: List<HerdrTurnFile>? = null,
+    /** Whether this is a prompt typed through TeaNode that the session has not taken yet. */
+    val isQueued: Boolean? = null,
 ) {
+    /** The turn's files, none when there are none. */
+    val files: List<HerdrTurnFile> get() = turnFiles.orEmpty()
+
     /** Whether the tool call has an input or a result to show. */
     val hasToolDetail: Boolean get() = isToolDetailed == true || isToolDetailLoaded
 
     /** Whether this read brought the input or the result. */
     val isToolDetailLoaded: Boolean get() = !toolInputText.isNullOrEmpty() || !toolResultText.isNullOrEmpty()
+}
+
+/** A picture a turn holds or a file it names: [fileUrl] reads it whole from its computer, [thumbnailUrl], for a picture, a small preview. */
+@Serializable
+data class HerdrTurnFile(
+    val herdrFileReference: String,
+    val fileName: String,
+    val fileContentType: String,
+    val fileByteCount: Long = 0,
+    /** Where the file is on the computer; empty for a picture the history holds. */
+    val filePath: String = "",
+    val fileUrl: String,
+    val thumbnailUrl: String = "",
+) {
+    /** Whether it is a picture, shown as its preview. */
+    val isPicture: Boolean get() = thumbnailUrl.isNotEmpty()
 }
 
 /** A session's last turns. */
@@ -346,7 +369,7 @@ object HerdrDocuments {
     const val READ_HERDR_SESSION =
         "query (\$computer: String, \$paneId: String!, \$turnCount: Int, \$shouldIncludeToolDetail: Boolean) {\n" +
             "  ReadAgentHerdrSession(computer: \$computer, paneId: \$paneId, turnCount: \$turnCount, shouldIncludeToolDetail: \$shouldIncludeToolDetail) {\n" +
-            "    herdrSession { $SESSION_FIELDS } turns { herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail } isTruncated\n  }\n}"
+            "    herdrSession { $SESSION_FIELDS } turns { herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail isQueued turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath fileUrl thumbnailUrl } } isTruncated\n  }\n}"
     const val READ_HERDR_SCREEN =
         "query (\$computer: String, \$paneId: String!, \$shouldKeepColor: Boolean) {\n" +
             "  ReadAgentHerdrScreen(computer: \$computer, paneId: \$paneId, shouldKeepColor: \$shouldKeepColor) {\n    herdrSession { $SESSION_FIELDS } screenText\n  }\n}"

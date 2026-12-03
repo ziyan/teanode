@@ -227,23 +227,11 @@ public struct AgentFeedMedia: Codable, Hashable, Sendable, Identifiable {
     /// The SF Symbol for the kind of file: a document with text for a PDF or
     /// an office document, a film, a note for sound, a plain document for
     /// anything else.
-    public var fileSymbolName: String {
-        let contentType = fileContentType.lowercased()
-        if contentType.hasPrefix("video/") { return "film" }
-        if contentType.hasPrefix("audio/") { return "music.note" }
-        if contentType == "application/pdf" || contentType.contains("officedocument") || contentType == "application/msword" || contentType == "application/rtf" {
-            return "doc.richtext"
-        }
-        return "doc"
-    }
+    public var fileSymbolName: String { FileWords.symbolName(contentType: fileContentType) }
 
     /// A short name for the kind of file, "PDF" or "CSV": the name's
     /// extension in capitals, else PDF for a PDF; empty when there is none.
-    public var fileKindText: String {
-        let fileExtension = URL(fileURLWithPath: fileName).pathExtension
-        if !fileExtension.isEmpty { return fileExtension.uppercased() }
-        return fileContentType.lowercased() == "application/pdf" ? "PDF" : ""
-    }
+    public var fileKindText: String { FileWords.kindText(fileName: fileName, contentType: fileContentType) }
 
     /// A kind this app does not know is drawn as a picture.
     public var mediaKind: AgentFeedMediaKind { AgentFeedMediaKind(rawValue: feedMediaKind) ?? .picture }
@@ -847,5 +835,30 @@ extension Connection {
         struct Answer: Decodable, Sendable { let DiscussAgentFeedItem: String }
         return try await execute(Documents.discussAgentFeedItem, variables: ["feedItemId": .string(feedItemId)], as: Answer.self)
             .DiscussAgentFeedItem
+    }
+}
+
+/// FileWords are how a file is shown wherever a file is a row: the symbol
+/// for its kind and a short name for its type.
+public enum FileWords {
+    /// The SF Symbol for the kind of file: a document with text for a PDF or
+    /// an office document, a film, a note for sound, a plain document for
+    /// anything else.
+    public static func symbolName(contentType: String) -> String {
+        let contentType = contentType.lowercased()
+        if contentType.hasPrefix("video/") { return "film" }
+        if contentType.hasPrefix("audio/") { return "music.note" }
+        if contentType == "application/pdf" || contentType.contains("officedocument") || contentType == "application/msword" || contentType == "application/rtf" {
+            return "doc.richtext"
+        }
+        return "doc"
+    }
+
+    /// A short name for the kind of file, "PDF" or "CSV": the name's
+    /// extension in capitals, else PDF for a PDF; empty when there is none.
+    public static func kindText(fileName: String, contentType: String) -> String {
+        let fileExtension = URL(fileURLWithPath: fileName).pathExtension
+        if !fileExtension.isEmpty { return fileExtension.uppercased() }
+        return contentType.lowercased() == "application/pdf" ? "PDF" : ""
     }
 }
