@@ -512,6 +512,8 @@ struct CodingSessionView: View {
     /// input and result; until then they are left out, being most of a
     /// read's size.
     @State private var isToolDetailWanted = false
+    /// The words of the turn opened to select part of them, from its menu.
+    @State private var selectingText: String?
     /// Whether the person closed this session here, and the view is leaving.
     @State private var isClosed = false
     /// The last failure said, so a read failing again every few seconds is
@@ -690,7 +692,7 @@ struct CodingSessionView: View {
                     }
                 }
                 ForEach(Array(turns.enumerated()), id: \.offset) { _, turn in
-                    CodingTurnView(turn: turn) { isToolDetailWanted = true }
+                    CodingTurnView(turn: turn, onSelectText: { text in selectingText = text }) { isToolDetailWanted = true }
                 }
                 // As the agent chat's dots while it answers, for as long as
                 // the session works.
@@ -724,6 +726,11 @@ struct CodingSessionView: View {
         }
         .defaultScrollAnchor(.bottom)
         .scrollDismissesKeyboard(.immediately)
+        // On the scroll view, not on a turn: a sheet on a row of a lazy
+        // stack closes as soon as the row scrolls away.
+        .sheet(item: Binding(get: { selectingText.map(SelectingText.init) }, set: { selectingText = $0?.text })) { selecting in
+            SelectTextSheet(text: selecting.text)
+        }
         .overlay {
             if !isRead {
                 ProgressView()
@@ -1077,6 +1084,8 @@ struct CodingToolTurnView: View {
 /// session has not taken yet is a paler bubble marked queued.
 struct CodingTurnView: View {
     let turn: HerdrTurn
+    /// Opens the turn's words to select part of them.
+    var onSelectText: (String) -> Void = { _ in }
     /// Asks for the tool calls' detail, when one is opened before it came.
     var onWantToolDetail: () -> Void = {}
 
@@ -1110,11 +1119,12 @@ struct CodingTurnView: View {
                 HStack {
                     Spacer(minLength: 56)
                     Text(verbatim: turn.turnText)
-                        .textSelection(.enabled)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                         .background(Color.accentColor.opacity(0.2), in: .rect(cornerRadius: 20, style: .continuous))
                         .opacity(turn.isQueued == true ? 0.6 : 1)
+                        .contentShape(.contextMenuPreview, .rect(cornerRadius: 20, style: .continuous))
+                        .contextMenu { wordsMenu }
                 }
             }
         case "tool":
@@ -1122,9 +1132,33 @@ struct CodingTurnView: View {
         default:
             // The agent writes Markdown (tables, lists, code), drawn as the
             // chat draws an answer.
-            AgentBubble {
+            // The chat's agent bubble, with the menu on the bubble itself
+            // rather than on the row around it, so a long press lifts just
+            // the bubble.
+            HStack {
                 MarkdownView(text: turn.turnText)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 20, style: .continuous))
+                    .contentShape(.contextMenuPreview, .rect(cornerRadius: 20, style: .continuous))
+                    .contextMenu { wordsMenu }
+                Spacer(minLength: 40)
             }
+        }
+    }
+
+    /// What a long press on a turn's words offers, as a chat message does:
+    /// copy them whole, open them to select part, or share them.
+    @ViewBuilder
+    private var wordsMenu: some View {
+        Button("Copy", systemImage: "doc.on.doc") {
+            UIPasteboard.general.string = turn.turnText
+        }
+        Button("Select", systemImage: "selection.pin.in.out") {
+            onSelectText(turn.turnText)
+        }
+        ShareLink(item: turn.turnText) {
+            Label("Share", systemImage: "square.and.arrow.up")
         }
     }
 }
