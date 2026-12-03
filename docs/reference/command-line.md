@@ -126,7 +126,7 @@ so one command serves a person and a script.
 | `alias` | where mail for a domain goes; `alias match` says what an address would hit |
 | `credential` | SMTP credentials for sending through this server |
 | `dkim` | the keys that sign outgoing mail, and the record to publish |
-| `user` | the accounts on this server, and `user avatar` for a person's picture; `user rescue` on `teanode-server` makes one an administrator |
+| `user` | the accounts on this server, `user avatar` for a person's picture, and `user ai-consent` for the AI services the assistant sends your data to; `user rescue` on `teanode-server` makes one an administrator |
 | `group` | who may do what, and over which domains: members, roles, domains |
 | `role` | the named sets of permissions a group holds; `role permissions` lists what may be given |
 | `circle` | the circles you are in and the invitations to join one; see below |
@@ -296,6 +296,21 @@ the file, including where a photo was taken, is dropped. A WebP or HEIC photo
 is refused with the reason; convert it first. Setting a picture replaces the
 one before it. The agent does the same when asked, through the `account` tool's
 `set_avatar` action with a picture from the conversation.
+
+### The AI services your assistant uses
+
+    teanode user ai-consent             # the AI services this server sends to
+
+`show` (the default) lists the services this server's assistant uses, each
+once, by the company's name (a "self-hosted model" for one at the operator's
+own address), with what this server uses it for and a link to its privacy
+policy. A server with no service lists none. What is sent is what you type,
+what you attach and what the assistant reads to answer a request: mail,
+calendar, contacts, notes, documents, photos, finance, location visits, health
+records and recordings. Nothing is sent for advertising. The command only
+reads: the server keeps no agreement. Each phone app asks once for each sign-in
+and remembers the answer there, and the dashboard and the command line do not
+ask.
 
 ### Circles
 
@@ -1002,7 +1017,8 @@ program answers every request as it comes, however many are running.
 | `teanode computer background read <computer> <id> [--tail BYTES] [--stream stdout\|stderr --offset BYTES]` | the last of what one of them wrote: its output on standard output, then its errors on standard error, with a line saying when either was cut and a last line saying where it stands. `--tail` is how much of the end of each stream to print, 64 KiB by default and 256 KiB at most; `--stream stdout\|stderr --offset BYTES [--length BYTES]` reads all of one stream from any byte on, and says where to read on |
 | `teanode computer background stop <computer> <id>` | end one of them. The agent that started it hears that it ended, as it does of any ending it did not ask for |
 | `teanode computer herdr list [--computer NAME]` | the Claude Code and Codex sessions in herdr on your computers: each pane's name as herdr shows it (the workspace, the tab when there are several, and the agent when a tab holds more than one, such as `website › review › Codex`), which every other command takes as `<pane>` as well as its id, then its state (`idle`, `working`, `asking`, `unknown`, as the program on the computer decides it), the directory and the title. Sessions are grouped under a line for each workspace and computer, in workspace order and tab order, and the tab herdr shows on the computer's screen is marked `(on screen)`. Each question waiting with its fingerprint and numbered options |
-| `teanode computer herdr read <pane> [--computer NAME] [--turns N] [--offset N]` | a session's last turns from its history file, whole, 10 by default; `--offset` skips the newest turns to read the older ones |
+| `teanode computer herdr read <pane> [--computer NAME] [--turns N] [--offset N]` | a session's last turns from its history file, whole, 10 by default; `--offset` skips the newest turns to read the older ones. Under a turn, each picture it holds and each file on the computer it named, with the command that saves it; a prompt typed through TeaNode that the session has not taken yet is marked queued |
+| `teanode computer herdr file <pane> <reference> [--computer NAME] [--output PATH] [--thumbnail]` | save one picture or file of a session's turns, by the reference `read` printed: under its own name in this directory (never over a file already there), at `--output`, or to standard output with `--output -`; `--thumbnail` gives a picture's small JPEG preview |
 | `teanode computer herdr subagents <pane> [--computer NAME] [--offset N]` | the agents a Claude Code session started for its current request, as a tree: the session, then each agent on a line with its state (`running`, `done`, `stopped`), kind, task, model and how long it ran, indented under the agent that started it. A Codex session has none |
 | `teanode computer herdr screen <pane> [--computer NAME] [--lines N]` | what the pane shows now, or its last `--lines` lines |
 | `teanode computer herdr send <pane> <text> [--attach FILE]... [--computer NAME]` | type the text into the pane and press enter; a session at work reads it as a message in its turn. `--attach` hands it a file (a picture, a document): uploaded, written on the session's computer, and its path typed before the text; repeatable, and enough without text. Refused while the session asks a question |

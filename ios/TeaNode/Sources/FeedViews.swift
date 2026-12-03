@@ -936,8 +936,9 @@ struct FeedCard: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 14)
                 // The footer's buttons are 44 points tall, which is room enough
-                // under the last line.
-                .padding(.bottom, 2)
+                // under the last line. A folded card has no footer, so its last
+                // line gets the same room as the header has above it.
+                .padding(.bottom, isFolded ? 14 : 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(item.isResolved ? FeedCard.resolvedSurface : FeedCard.surface, in: .rect(cornerRadius: Self.cornerRadius, style: .continuous))

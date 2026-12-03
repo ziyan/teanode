@@ -142,7 +142,13 @@ struct FeedMediaTile: View {
             // conversation; the feed screen shows it (messagePresentations).
             presenter?.present(.agentPhoto(photoId: photoId))
         } else if media.mediaKind == .file {
-            Task { await app.preview(media.fileUrl, name: media.fileName) }
+            Task {
+                if media.fileContentType.lowercased().hasPrefix("image/") {
+                    await app.openPicture(media.fileUrl, name: media.fileName)
+                } else {
+                    await app.preview(media.fileUrl, name: media.fileName)
+                }
+            }
         } else if let address = media.linkAddress {
             openURL(address)
         }
@@ -432,13 +438,38 @@ struct FeedFilePlayer: View {
 /// a button that opens the file as a conversation opens one it was sent
 /// (Quick Look, after the app has read it).
 struct FeedFileRow: View {
-    let media: AgentFeedMedia
+    let fileName: String
+    let fileUrl: String
+    let fileSymbolName: String
+    /// "PDF, 1.2 MB": the kind of file and its size, whichever is known.
+    let detailText: String
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// While the file is read to open, which a large one takes a while to.
+    @State private var isOpening = false
+
+    init(media: AgentFeedMedia) {
+        var parts: [String] = []
+        if !media.fileKindText.isEmpty { parts.append(media.fileKindText) }
+        if let fileSize = media.fileSize, fileSize > 0 { parts.append(fileSize.formatted(.byteCount(style: .file))) }
+        self.init(fileName: media.fileName, fileUrl: media.fileUrl, fileSymbolName: media.fileSymbolName, detailText: parts.joined(separator: ", "))
+    }
+
+    init(fileName: String, fileUrl: String, fileSymbolName: String, detailText: String) {
+        self.fileName = fileName
+        self.fileUrl = fileUrl
+        self.fileSymbolName = fileSymbolName
+        self.detailText = detailText
+    }
 
     var body: some View {
         Button {
-            Task { await app.preview(media.fileUrl, name: media.fileName) }
+            guard !isOpening else { return }
+            isOpening = true
+            Task {
+                await app.preview(fileUrl, name: fileName)
+                isOpening = false
+            }
         } label: {
             // At the accessibility sizes the symbol goes above the words, so
             // the name has the row's whole width rather than a column a few
@@ -447,7 +478,7 @@ struct FeedFileRow: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                 : AnyLayout(HStackLayout(spacing: 12))
             layout {
-                Image(systemName: media.fileSymbolName)
+                Image(systemName: fileSymbolName)
                     .font(.title2)
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(.primary)
@@ -457,7 +488,7 @@ struct FeedFileRow: View {
                     // One line cut in the middle, so the extension stays in
                     // sight; at the accessibility sizes the name wraps
                     // instead, since one line holds only a few words.
-                    Text(verbatim: media.fileName)
+                    Text(verbatim: fileName)
                         .font(.body)
                         .foregroundStyle(.primary)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 1)
@@ -469,7 +500,10 @@ struct FeedFileRow: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                if !dynamicTypeSize.isAccessibilitySize {
+                if isOpening {
+                    Spacer(minLength: 0)
+                    ProgressView()
+                } else if !dynamicTypeSize.isAccessibilitySize {
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
@@ -484,23 +518,15 @@ struct FeedFileRow: View {
             .contentShape(.rect(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
-        .disabled(media.fileUrl.isEmpty)
+        .disabled(fileUrl.isEmpty)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: accessibilityText))
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(Text("Opens the file"))
     }
 
-    /// "PDF, 1.2 MB": the kind of file and its size, whichever the server gave.
-    private var detailText: String {
-        var parts: [String] = []
-        if !media.fileKindText.isEmpty { parts.append(media.fileKindText) }
-        if let fileSize = media.fileSize, fileSize > 0 { parts.append(fileSize.formatted(.byteCount(style: .file))) }
-        return parts.joined(separator: ", ")
-    }
-
     /// What VoiceOver says: the name, then the kind and size.
     private var accessibilityText: String {
-        detailText.isEmpty ? media.fileName : "\(media.fileName), \(detailText)"
+        detailText.isEmpty ? fileName : "\(fileName), \(detailText)"
     }
 }

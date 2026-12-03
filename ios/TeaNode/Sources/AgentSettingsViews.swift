@@ -66,6 +66,7 @@ final class AgentSettingsModel {
 struct AgentSettingsView: View {
     @State private var model: AgentSettingsModel
     @State private var isConfirmingForget = false
+    @Environment(AppModel.self) private var app
     /// The page the Search tab asked for, opened once the settings are read
     /// and only when the person has it.
     private let openedPart: AgentSettingsPart?
@@ -118,6 +119,7 @@ struct AgentSettingsView: View {
             partScreen(part)
         }
         .task {
+            await app.aiConsent.refresh(connection: model.connection)
             if !model.isLoaded {
                 await model.load()
                 if let openedPart, isOffered(openedPart) { shownPart = openedPart }

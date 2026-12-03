@@ -1394,6 +1394,7 @@ export const ja: Catalog = {
   'herdr.showTurns': 'やり取りを表示',
   'herdr.toolInput': '入力',
   'herdr.toolResult': '結果',
+  'herdr.queued': '待機中',
   'herdr.chooseSession': 'セッションを選ぶと表示されます。',
   'herdr.askingCount': '{count} 件が質問中',
   'herdr.workingCount': '{count} 件が作業中',
@@ -1789,6 +1790,9 @@ export const ja: Catalog = {
   'agentSettings.providerBaseUrlPlaceholder': '公開サービスなら空欄',
   'agentSettings.providerApiKey': 'API キー',
   'agentSettings.providerBillingApiKey': '請求用キー',
+  'agentSettings.providerPrivacyUrl': 'プライバシーポリシー',
+  'agentSettings.providerPrivacyUrlHint':
+    'このサービスのプライバシーポリシー。データの送信に同意するかを尋ねる画面からリンクされます。任意。',
   'agentSettings.providerBillingApiKeyHint':
     'OpenAI の管理者キーです。組織に請求された金額を読み取るためだけに使い、下の価格を請求額に合わせます。モデルの呼び出しには送信されません。',
   'agentSettings.priceCheckLine': '価格を請求額と照合しました({time}):{count} 件を変更',
@@ -8331,6 +8335,15 @@ export const ja: Catalog = {
   'feed.view.unread': '未読',
   'feed.view.dismissed': '閉じたカード',
   'feed.unreadEmpty': '未読はありません',
+  'appPromo.title': 'スマートフォンで TeaNode',
+  'appPromo.body':
+    'フィード、チャット、メールをポケットに。通知、写真のバックアップ、パスワードも使えます。iPhone と Android のアプリはテスト中です。参加して先に試せます。',
+  'appPromo.iphoneTest': 'iPhone のテストに参加',
+  'appPromo.androidTest': 'Android のテストに参加',
+  'appPromo.iphoneStore': 'App Store で入手',
+  'appPromo.androidStore': 'Google Play で入手',
+  'appPromo.testNote':
+    'iPhone のテストは TestFlight で開きます。Android のテストでは最初にメールアドレスを入力します。',
   'feed.update.title': 'ダッシュボードの新しいバージョンがあります',
   'feed.update.body': 'ページを再読み込みすると使えます。',
   'feed.update.reload': '再読み込み',

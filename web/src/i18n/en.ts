@@ -1398,6 +1398,7 @@ export const en = {
   'herdr.showTurns': 'Show the turns',
   'herdr.toolInput': 'Input',
   'herdr.toolResult': 'Result',
+  'herdr.queued': 'Queued',
   'herdr.chooseSession': 'Choose a session to read it.',
   'herdr.askingCount': '{count} asking',
   'herdr.workingCount': '{count} working',
@@ -1797,6 +1798,9 @@ export const en = {
   'agentSettings.providerBaseUrlPlaceholder': 'empty for the public service',
   'agentSettings.providerApiKey': 'API key',
   'agentSettings.providerBillingApiKey': 'Billing key',
+  'agentSettings.providerPrivacyUrl': 'Privacy policy',
+  'agentSettings.providerPrivacyUrlHint':
+    "The service's privacy policy, linked when a person is asked whether their data may be sent to it. Optional.",
   'agentSettings.providerBillingApiKeyHint':
     'An OpenAI admin key, used only to read what the organization was billed, so the prices below can follow the bill. Never sent with a model call.',
   'agentSettings.priceCheckLine': 'Prices checked against the bill {time}: {count} changed',
@@ -8390,6 +8394,14 @@ export const en = {
   'feed.view.unread': 'Unread',
   'feed.view.dismissed': 'Dismissed',
   'feed.unreadEmpty': 'Nothing unread',
+  'appPromo.title': 'TeaNode on your phone',
+  'appPromo.body':
+    'Your feed, chats and mail in your pocket, with notifications, photo backup and passwords. The iPhone and Android apps are in testing: join to try them first.',
+  'appPromo.iphoneTest': 'Join the iPhone test',
+  'appPromo.androidTest': 'Join the Android test',
+  'appPromo.iphoneStore': 'Get it on the App Store',
+  'appPromo.androidStore': 'Get it on Google Play',
+  'appPromo.testNote': 'The iPhone test opens in TestFlight; the Android test asks for your email first.',
   'feed.update.title': 'A new version of the dashboard is ready',
   'feed.update.body': 'Reload the page to use it.',
   'feed.update.reload': 'Reload',

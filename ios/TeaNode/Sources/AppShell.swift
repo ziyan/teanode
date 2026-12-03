@@ -190,6 +190,14 @@ struct MainView: View {
             .sheet(isPresented: Bindable(app).isAddingAccount) {
                 ConnectView(isAdding: true)
             }
+            // Asked as soon as the app opens on the account, since nearly
+            // every screen uses the assistant: whether it may send the
+            // person's data to its AI services. Over the whole screen, as
+            // the system's welcome screens are.
+            .fullScreenCover(isPresented: Bindable(app.aiConsent).isAsking) {
+                AIConsentSheet(connection: connection)
+            }
+            .task { await app.aiConsent.askIfNeeded(connection: connection) }
             // A person's card, opened from a chat, the Location map, a circle
             // or the contacts, over whatever was on screen.
             .modifier(PersonCardPresenter(connection: connection))
@@ -371,6 +379,12 @@ struct MainView: View {
                             sectionTab(section)
                         }
                     }
+                    // In the sidebar only. With the iPad upright the sidebar
+                    // folds into a bar along the top, where a group is a tab
+                    // of its own whose page the system draws, and that page
+                    // stayed a spinner: the group's parts are reached from
+                    // the sidebar's button there instead.
+                    .tabPlacement(.sidebarOnly)
                 }
                 sectionTab(.settings)
             }

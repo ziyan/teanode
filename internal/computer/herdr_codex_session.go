@@ -22,7 +22,8 @@ import (
 // Such a session is found from the Codex running in the pane: the session
 // it was resumed with, when its command line names one, or else the newest
 // session started in its directory since the process started that no other
-// pane holds. When two panes herdr knows no session for run Codex in the
+// pane holds, or for a session chosen from Codex's list to resume, the one
+// written to last since then. When two panes herdr knows no session for run Codex in the
 // same directory, which session is whose is not known, and neither is
 // given one: the screen is still there.
 
@@ -125,8 +126,34 @@ func (self *Herdr) findCodexSession(ctx context.Context, paneId string, heldIds 
 	if err != nil || codex.Cwd == "" {
 		return found
 	}
-	found.codingSessionID = newestCodexSessionSince(self.home, codex.Cwd, startedAt.Add(-codexSessionStartSlack), heldIds)
+	since := startedAt.Add(-codexSessionStartSlack)
+	found.codingSessionID = newestCodexSessionSince(self.home, codex.Cwd, since, heldIds)
+	if found.codingSessionID == "" && slices.Contains(codex.Argv, "resume") {
+		found.codingSessionID = newestCodexSessionWrittenSince(self.home, codex.Cwd, since, heldIds)
+	}
 	return found
+}
+
+// newestCodexSessionWrittenSince is the session a person chose from Codex's
+// list to resume ("codex resume" naming none), which started before the
+// process did: of theirs in directory, the one written to last since the
+// process started that no pane holds, or none.
+func newestCodexSessionWrittenSince(home, directory string, since time.Time, heldIds map[string]bool) string {
+	paths, _ := filepath.Glob(filepath.Join(home, ".codex", "sessions", "*", "*", "*", "rollout-*.jsonl"))
+	var newestId string
+	var newestWrittenAt time.Time
+	for _, path := range paths {
+		info, err := os.Stat(path)
+		if err != nil || info.ModTime().Before(since) || !info.ModTime().After(newestWrittenAt) {
+			continue
+		}
+		header := readCodexSessionHeader(path)
+		if header == nil || header.Payload.Cwd != directory || heldIds[header.Payload.ID] || !isPersonsCodexSession(header) {
+			continue
+		}
+		newestId, newestWrittenAt = header.Payload.ID, info.ModTime()
+	}
+	return newestId
 }
 
 // resumedCodexSession is the session a Codex command line resumes by its

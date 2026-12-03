@@ -206,8 +206,8 @@ goal gives is used as given, a minute as a minute, and zero or less is the next
 tick.
 
 What a goal tells the person goes to their feed with the feed tool. The cards
-of one turn of a goal on set times are one stack, keyed by that turn's job, so
-each morning's brief is a stack of its own; with `is_goal_notified_when_posted`
+of one turn of a goal on set times are one stack, keyed by that turn's job and
+the day, so each morning's brief is a stack of its own; with `is_goal_notified_when_posted`
 the first card of a turn sends one quiet notification. A `wait` and a `met` are
 said in the person's main conversation by `surfaceGoals`.
 

@@ -66,6 +66,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import android.Manifest
 import com.teanode.app.chats.Dictation
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import com.teanode.app.chats.PictureLightbox
+import com.teanode.app.chats.ServerFileViewer
+import com.teanode.app.chats.byteCountText
+import com.teanode.app.chats.openServerFileInAnotherApp
+import com.teanode.app.feed.FeedMediaImage
+import com.teanode.app.feed.ServerFileRow
+import com.teanode.kit.feed.fileTypeTextOf
+import com.teanode.kit.coding.HerdrTurnFile
 import com.teanode.kit.chats.voiceAvailability
 import com.teanode.kit.coding.CodingDictation
 import androidx.compose.runtime.getValue
@@ -514,18 +524,69 @@ internal fun CodingQuestionCard(session: HerdrSession, onAnswer: (CodingQuestion
     }
 }
 
-/** One thing said or done in a session: the person's words on the right in a bubble, the agent's on the left, a tool as one quiet line. */
+/** What the history's reader writes for a picture the person sent (internal/computer/herdr_transcript.go); the picture is shown instead. */
+private const val PICTURE_STAND_IN = "(a picture)"
+
+/**
+ * One thing said or done in a session: the person's words on the right in a bubble, the agent's on the left, a tool as
+ * one quiet line, with the turn's pictures and files under it. A prompt the session has not taken yet is a paler bubble
+ * marked queued.
+ */
 @Composable
 private fun CodingTurnView(turn: HerdrTurn, onWantToolDetail: () -> Unit) {
-    when (turn.herdrTurnRole) {
-        "person" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Box(Modifier.padding(start = 56.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                SelectionContainer { Text(turn.turnText, color = MaterialTheme.colorScheme.onPrimaryContainer) }
+    val isPerson = turn.herdrTurnRole == "person"
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (isPerson) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        when (turn.herdrTurnRole) {
+            "person" -> if (turn.turnText.isNotEmpty() && !(turn.turnText == PICTURE_STAND_IN && turn.files.isNotEmpty())) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Box(Modifier.padding(start = 56.dp).alpha(if (turn.isQueued == true) 0.6f else 1f).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        SelectionContainer { Text(turn.turnText, color = MaterialTheme.colorScheme.onPrimaryContainer) }
+                    }
+                }
+            }
+            "tool" -> CodingToolTurnView(turn, onWantToolDetail)
+            else -> SelectionContainer { CodingMarkdown(turn.turnText) }
+        }
+        if (turn.files.isNotEmpty()) CodingTurnFiles(turn.files, isTrailing = isPerson)
+        if (turn.isQueued == true) Text(stringResource(R.string.coding_queued), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * A turn's pictures as previews in a row, which open in the lightbox, and its files as the feed's file rows, which open
+ * in the app's viewer (a PDF, text) or in another app (a video, a sound). A preview is read once its turn is drawn, and
+ * a file only when it is opened: both come from the session's computer.
+ */
+@Composable
+private fun CodingTurnFiles(files: List<HerdrTurnFile>, isTrailing: Boolean) {
+    val connection = LocalConnection.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = LocalSnackbar.current
+    var openPicture by remember { mutableStateOf<HerdrTurnFile?>(null) }
+    val pictures = files.filter { file -> file.isPicture }
+    Column(Modifier.fillMaxWidth().padding(start = if (isTrailing) 56.dp else 4.dp), horizontalAlignment = if (isTrailing) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (pictures.isNotEmpty()) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (file in pictures) {
+                    FeedMediaImage(
+                        file.thumbnailUrl, file.fileName,
+                        Modifier.size(112.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                            .clickable(role = Role.Button) { openPicture = file },
+                    )
+                }
             }
         }
-        "tool" -> CodingToolTurnView(turn, onWantToolDetail)
-        else -> SelectionContainer { CodingMarkdown(turn.turnText) }
+        for (file in files.filter { file -> !file.isPicture }) {
+            val typeText = fileTypeTextOf(file.fileContentType).ifEmpty { stringResource(R.string.feed_file_type_unknown) }
+            val detailText = if (file.fileByteCount > 0) stringResource(R.string.feed_file_type_and_size, typeText, byteCountText(file.fileByteCount.toInt())) else typeText
+            ServerFileRow(file.fileName, detailText) {
+                if (ServerFileViewer.showIfViewable(file.fileUrl, file.fileName, file.fileContentType)) return@ServerFileRow
+                scope.launch { runCatching { openServerFileInAnotherApp(context, connection, file.fileUrl, file.fileName, file.fileContentType) }.onFailure { failure -> snackbar.showError(failure) } }
+            }
+        }
     }
+    openPicture?.let { file -> PictureLightbox(file.fileUrl, file.fileName, file.fileUrl, onClose = { openPicture = null }) }
 }
 
 /** A tool call: one line, which opens, when the read gave them, to the tool's whole input and what it answered. */

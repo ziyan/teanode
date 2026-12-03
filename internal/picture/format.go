@@ -1,6 +1,9 @@
 package picture
 
-import "bytes"
+import (
+	"bytes"
+	"strings"
+)
 
 // FormatBytes is how many of a file's first bytes FormatContentType needs.
 const FormatBytes = 12
@@ -33,4 +36,14 @@ func FormatContentType(firstBytes []byte) string {
 		return heicBrands[string(firstBytes[8:12])]
 	}
 	return ""
+}
+
+// IsDecodable says whether Decode reads pictures of a content type: JPEG,
+// PNG, GIF and WebP, without a child process.
+func IsDecodable(contentType string) bool {
+	switch strings.ToLower(strings.TrimSpace(contentType)) {
+	case "image/jpeg", "image/png", "image/gif", "image/webp":
+		return true
+	}
+	return false
 }

@@ -1,0 +1,272 @@
+package computer
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// pngForTest is a small picture of one color, as PNG bytes.
+func pngForTest(t *testing.T, widthPixels, heightPixels int) []byte {
+	t.Helper()
+	drawn := image.NewRGBA(image.Rect(0, 0, widthPixels, heightPixels))
+	for row := 0; row < heightPixels; row++ {
+		for column := 0; column < widthPixels; column++ {
+			drawn.Set(column, row, color.RGBA{R: 40, G: 160, B: 90, A: 255})
+		}
+	}
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, drawn); err != nil {
+		t.Fatal(err)
+	}
+	return encoded.Bytes()
+}
+
+// claudeSessionForTest is a Claude Code session in a fake herdr pane, with
+// its history written from lines, in a project folder that is its working
+// directory.
+func claudeSessionForTest(t *testing.T, paneId, herdrStatus string, lines []string) (*Herdr, string, string) {
+	t.Helper()
+	home := t.TempDir()
+	project := filepath.Join(home, "project")
+	if err := os.MkdirAll(filepath.Join(project, "out"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	codingSessionId := "11111111-2222-3333-4444-555555555555"
+	history := filepath.Join(home, ".claude", "projects", "-example-project", codingSessionId+".jsonl")
+	if err := os.MkdirAll(filepath.Dir(history), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for index := range lines {
+		lines[index] = strings.ReplaceAll(lines[index], "PROJECT", project)
+	}
+	if err := os.WriteFile(history, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	screen := "claude-idle"
+	if herdrStatus == "working" {
+		screen = "claude-working"
+	}
+	fake := startFakeHerdr(t, home)
+	fake.setAgent(paneId, CodingAgentKindClaude, herdrStatus, codingSessionId, readHerdrFixture(t, screen))
+	return NewHerdr(home), project, history
+}
+
+func fileForTest(t *testing.T, herdr *Herdr, paneId string, file *HerdrTurnFile, isThumbnail bool) (*HerdrFileResult, error) {
+	t.Helper()
+	result, err := RunHerdr(context.Background(), herdr, "herdr_file", &HerdrArguments{PaneID: paneId, HerdrFileReference: file.HerdrFileReference, IsThumbnail: isThumbnail})
+	if err != nil {
+		return nil, err
+	}
+	return result.(*HerdrFileResult), nil
+}
+
+// TestATurnShowsThePicturesItHeldAndTheFilesItNamed checks that a read
+// lists the picture a tool answered with and the files on disk the session
+// named, without their bytes, and that each is read whole, or as a small
+// JPEG, only when asked for.
+func TestATurnShowsThePicturesItHeldAndTheFilesItNamed(t *testing.T) {
+	picture := pngForTest(t, 1200, 600)
+	encoded := base64.StdEncoding.EncodeToString(picture)
+	lines := []string{
+		`{"type":"assistant","cwd":"PROJECT","message":{"content":[{"type":"tool_use","id":"call-1","name":"Read","input":{"file_path":"PROJECT/shot.png"}}]}}`,
+		`{"type":"user","cwd":"PROJECT","message":{"content":[{"type":"tool_result","tool_use_id":"call-1","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + encoded + `"}}]}]}}`,
+		`{"type":"assistant","cwd":"PROJECT","message":{"content":[{"type":"tool_use","id":"call-2","name":"Bash","input":{"command":"python make_report.py"}}]}}`,
+		`{"type":"user","cwd":"PROJECT","message":{"content":[{"type":"tool_result","tool_use_id":"call-2","content":"wrote out/report.pdf and out/missing.pdf"}]}}`,
+		`{"type":"assistant","cwd":"PROJECT","message":{"content":[{"type":"text","text":"The report is at out/report.pdf (see https://example.com/report.pdf for the old one); the key is in ~/.ssh/key.png."}]}}`,
+	}
+	herdr, project, _ := claudeSessionForTest(t, "w1:p1", "idle", lines)
+	report := []byte("%PDF-1.7\nthe report")
+	if err := os.WriteFile(filepath.Join(project, "out", "report.pdf"), report, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project, "shot.png"), picture, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	home := filepath.Dir(project)
+	if err := os.MkdirAll(filepath.Join(home, ".ssh"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".ssh", "key.png"), picture, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	read, err := readTurnsForTest(t, herdr, "w1:p1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(read.Turns) != 3 {
+		t.Fatalf("turns: %+v", read.Turns)
+	}
+	// The picture the tool answered with; the file it read is that picture,
+	// so it is not listed again.
+	shown := read.Turns[0].TurnFiles
+	if len(shown) != 1 || shown[0].FileContentType != "image/png" || shown[0].FilePath != "" || !shown[0].HasThumbnail || shown[0].FileByteCount != int64(len(picture)) {
+		t.Fatalf("the picture of the Read: %+v", shown)
+	}
+	// The PDF the script wrote, named in its answer; the one it did not
+	// write is not there to list.
+	written := read.Turns[1].TurnFiles
+	if len(written) != 1 || written[0].FileName != "report.pdf" || written[0].FileContentType != "application/pdf" || written[0].FileByteCount != int64(len(report)) || written[0].HasThumbnail {
+		t.Fatalf("the PDF of the command: %+v", written)
+	}
+	// The agent's words name it again; an address and a file in a folder of
+	// keys are not listed.
+	said := read.Turns[2].TurnFiles
+	if len(said) != 1 || said[0].FilePath != filepath.Join(project, "out", "report.pdf") {
+		t.Fatalf("the files the words name: %+v", said)
+	}
+	if encoded, _ := json.Marshal(read); bytes.Contains(encoded, []byte(base64.StdEncoding.EncodeToString(picture[:30]))) {
+		t.Error("a read carries the picture's bytes")
+	}
+
+	whole, err := fileForTest(t, herdr, "w1:p1", shown[0], false)
+	if err != nil || !bytes.Equal(whole.FileContent, picture) || !whole.IsUnchanging {
+		t.Fatalf("the picture whole: %v", err)
+	}
+	thumbnail, err := fileForTest(t, herdr, "w1:p1", shown[0], true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, format, err := image.DecodeConfig(bytes.NewReader(thumbnail.FileContent))
+	if err != nil || format != "jpeg" || config.Width != herdrThumbnailPixels || thumbnail.FileContentType != "image/jpeg" {
+		t.Fatalf("the preview: %s %d by %d, %v", format, config.Width, config.Height, err)
+	}
+	document, err := fileForTest(t, herdr, "w1:p1", written[0], false)
+	if err != nil || !bytes.Equal(document.FileContent, report) || document.IsUnchanging {
+		t.Fatalf("the PDF: %v", err)
+	}
+	if _, err := fileForTest(t, herdr, "w1:p1", written[0], true); err == nil {
+		t.Error("a PDF has a preview")
+	}
+}
+
+// TestAReferenceReadsOnlyWhatTheSessionNamed checks that a reference made up,
+// or one to a line the history no longer has where it was, reads nothing.
+func TestAReferenceReadsOnlyWhatTheSessionNamed(t *testing.T) {
+	lines := []string{
+		`{"type":"assistant","cwd":"PROJECT","message":{"content":[{"type":"text","text":"Wrote out/chart.png."}]}}`,
+	}
+	herdr, project, history := claudeSessionForTest(t, "w1:p1", "idle", lines)
+	if err := os.WriteFile(filepath.Join(project, "out", "chart.png"), pngForTest(t, 20, 10), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(project, "notes.pdf")
+	if err := os.WriteFile(other, []byte("%PDF-1.7\nprivate"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	read, err := readTurnsForTest(t, herdr, "w1:p1")
+	if err != nil || len(read.Turns) != 1 || len(read.Turns[0].TurnFiles) != 1 {
+		t.Fatalf("read: %+v, %v", read, err)
+	}
+	named, _ := decodeHerdrFileReference(read.Turns[0].TurnFiles[0].HerdrFileReference)
+
+	forged := *named
+	forged.FilePath = other
+	if _, err := fileForTest(t, herdr, "w1:p1", &HerdrTurnFile{HerdrFileReference: forged.encoded()}, false); err == nil || !strings.Contains(err.Error(), "does not name") {
+		t.Errorf("a file the line does not name: %v", err)
+	}
+	sent := &herdrFileReference{ReferenceKind: herdrReferenceKindSent, FilePath: other}
+	if _, err := fileForTest(t, herdr, "w1:p1", &HerdrTurnFile{HerdrFileReference: sent.encoded()}, false); err == nil {
+		t.Error("a file outside the sent files read as one sent")
+	}
+	if _, err := fileForTest(t, herdr, "w1:p1", &HerdrTurnFile{HerdrFileReference: "not a reference"}, false); err == nil {
+		t.Error("a made-up reference read something")
+	}
+	// The history written again with another line where that one was.
+	if err := os.WriteFile(history, []byte(`{"type":"assistant","cwd":"`+project+`","message":{"content":[{"type":"text","text":"Wrote out/chart.png!"}]}}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fileForTest(t, herdr, "w1:p1", read.Turns[0].TurnFiles[0], false); err == nil || !strings.Contains(err.Error(), "read it again") {
+		t.Errorf("a line that changed: %v", err)
+	}
+}
+
+// TestACodexToolsPicturesAreItsTurns checks that the pictures a Codex tool
+// answered with are listed on its call, and read back by their number.
+func TestACodexToolsPicturesAreItsTurns(t *testing.T) {
+	first, second := pngForTest(t, 8, 8), pngForTest(t, 16, 4)
+	line := fmt.Sprintf(`{"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"call-3","output":[{"type":"input_text","text":"Script completed"},{"type":"input_image","image_url":"data:image/png;base64,%s"},{"type":"input_image","image_url":"data:image/png;base64,%s"}]}}`,
+		base64.StdEncoding.EncodeToString(first), base64.StdEncoding.EncodeToString(second))
+	codex := `{"type":"response_item","payload":{"type":"custom_tool_call","name":"js","input":"await page.screenshot()","call_id":"call-3"}}` + "\n" + line
+	turns, _, err := readTurnsFrom(strings.NewReader(codex), int64(len(codex)), CodingAgentKindCodex, 10, 0)
+	if err != nil || len(turns) != 1 {
+		t.Fatalf("turns: %+v, %v", turns, err)
+	}
+	if len(turns[0].pictures) != 2 || turns[0].ToolResultText != "Script completed\n(a picture)\n(a picture)" {
+		t.Fatalf("pictures %d, result %q", len(turns[0].pictures), turns[0].ToolResultText)
+	}
+	second64 := turns[0].pictures[1]
+	if second64.pictureNumber != 2 || second64.lineHash != hashOfLine([]byte(line)) || second64.lineOffset != int64(strings.Index(codex, line)) {
+		t.Errorf("the second picture is placed at %d, %s, number %d", second64.lineOffset, second64.lineHash, second64.pictureNumber)
+	}
+}
+
+// TestAPromptShowsQueuedUntilTheHistoryHasIt checks that a prompt typed into
+// a session at work is a queued turn of the person's at once, that it goes
+// when the history holds it, and that one an idle session never took goes
+// after a while.
+func TestAPromptShowsQueuedUntilTheHistoryHasIt(t *testing.T) {
+	lines := []string{`{"type":"user","timestamp":"2026-01-01T00:00:00Z","message":{"content":"Fix the footer"}}`}
+	herdr, _, history := claudeSessionForTest(t, "w1:p1", "working", lines)
+	ctx := context.Background()
+	if _, err := RunHerdr(ctx, herdr, "herdr_send", &HerdrArguments{PaneID: "w1:p1", Text: "and  the header too"}); err != nil {
+		t.Fatal(err)
+	}
+	read, err := readTurnsForTest(t, herdr, "w1:p1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := read.Turns[len(read.Turns)-1]
+	if len(read.Turns) != 2 || !last.IsQueued || last.HerdrTurnRole != HerdrTurnRolePerson || last.TurnText != "and  the header too" {
+		t.Fatalf("turns after the send: %+v", read.Turns)
+	}
+	// An older read, of turns before the newest, has none.
+	older, err := RunHerdr(ctx, herdr, "herdr_read", &HerdrArguments{PaneID: "w1:p1", Offset: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, turn := range older.(*HerdrReadResult).Turns {
+		if turn.IsQueued {
+			t.Error("a read of older turns shows the queued prompt")
+		}
+	}
+	// The session takes it at its next step, as a prompt typed during a turn.
+	taken := `{"type":"attachment","timestamp":"` + time.Now().UTC().Format(time.RFC3339Nano) + `","attachment":{"type":"queued_command","humanTurn":true,"prompt":"and the header too"}}`
+	file, err := os.OpenFile(history, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteString(taken + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	_ = file.Close()
+	read, err = readTurnsForTest(t, herdr, "w1:p1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(read.Turns) != 2 || read.Turns[1].IsQueued || read.Turns[1].TurnText != "and the header too" {
+		t.Fatalf("turns once taken: %+v", read.Turns)
+	}
+
+	// An idle session that never took one.
+	sentAt := time.Now()
+	herdr.rememberSent("w1:p1", "never typed", nil, sentAt)
+	idle := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateIdle}
+	if queued := herdr.queuedTurns(idle, nil, sentAt.Add(time.Minute)); len(queued) != 1 {
+		t.Errorf("a minute on: %d queued", len(queued))
+	}
+	if queued := herdr.queuedTurns(idle, nil, sentAt.Add(3*time.Minute)); len(queued) != 0 {
+		t.Errorf("three minutes on, idle: %d queued", len(queued))
+	}
+}

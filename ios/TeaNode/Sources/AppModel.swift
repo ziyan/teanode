@@ -31,6 +31,9 @@ final class AppModel {
     private(set) var connection: Connection?
     /// Whether a newer app can be installed.
     let appUpdates = AppUpdateModel()
+    /// Whether the person agreed that their assistant may send their data to
+    /// the AI service, and the sheet that asks.
+    let aiConsent = AIConsentModel()
 
     private(set) var services: ServiceCapabilities?
     /// What the person may do on this server, as the access pages read it;
@@ -629,6 +632,28 @@ final class AppModel {
         if let address = await downloadedFile(path, name: name) { previewAddress = address }
     }
 
+    /// Shows a picture the server keeps full screen in the lightbox, where a
+    /// drag down closes it, as a picture in a conversation does; Quick Look
+    /// closes only with its Done button. Sharing from there shares the file
+    /// as it was read. What does not read as a picture opens in Quick Look.
+    func openPicture(_ path: String, name: String) async {
+        guard let connection else { return }
+        let data: Data
+        do {
+            data = try await connection.download(path)
+        } catch {
+            previewProblemText = describe(error)
+            return
+        }
+        guard let picture = UIImage(data: data) else {
+            if let address = writtenFile(data, name: name) { previewAddress = address }
+            return
+        }
+        LightboxPresenter.present(picture, name: name) { [weak self] in
+            self?.writtenFile(data, name: name)
+        }
+    }
+
     /// Reads a file the server keeps and writes it, as it is, to a place of
     /// the app's own under its name: Quick Look and the share sheet show the
     /// name, and a file shared this way keeps its own bytes. Nil, with the
@@ -636,7 +661,17 @@ final class AppModel {
     func downloadedFile(_ path: String, name: String) async -> URL? {
         guard let connection else { return nil }
         do {
-            let data = try await connection.download(path)
+            return writtenFile(try await connection.download(path), name: name)
+        } catch {
+            previewProblemText = describe(error)
+            return nil
+        }
+    }
+
+    /// Writes a file's bytes to a folder of its own under its name. Nil,
+    /// with the reason in previewProblemText, when it could not be written.
+    private func writtenFile(_ data: Data, name: String) -> URL? {
+        do {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let safeName = name.isEmpty ? "file" : name.replacingOccurrences(of: "/", with: "-")
@@ -811,6 +846,7 @@ final class AppModel {
         unreadFeedCount = 0
         isAgentEnabledByPerson = true
         hasAgent = true
+        aiConsent.reset()
     }
 
     private func use(_ account: Account) {
@@ -1241,6 +1277,7 @@ final class AppModel {
         if let account {
             try? PayloadKey.keyring.forget(for: account.accountKey)
             ConversationDraft.forget(accountKey: account.accountKey)
+            AIConsentAgreementStore.forget(accountKey: account.accountKey)
             forgetProfile(accountKey: account.accountKey)
             LocationRecorder.shared.accountWasRemoved(accountKey: account.accountKey)
             HealthSync.shared.accountWasRemoved(accountKey: account.accountKey)
@@ -1295,6 +1332,7 @@ final class AppModel {
         forgetProfile(accountKey: other.accountKey)
         try? PayloadKey.keyring.forget(for: other.accountKey)
         ConversationDraft.forget(accountKey: other.accountKey)
+        AIConsentAgreementStore.forget(accountKey: other.accountKey)
         LocationRecorder.shared.accountWasRemoved(accountKey: other.accountKey)
         HealthSync.shared.accountWasRemoved(accountKey: other.accountKey)
         await PasswordsAccountStorage.accountWasRemoved(signInAccountKey: other.accountKey, isInUse: false, end: .removedByPerson)

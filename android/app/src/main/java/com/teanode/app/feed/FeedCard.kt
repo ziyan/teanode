@@ -215,7 +215,8 @@ fun FeedCard(
                     var isFolded by remember(item.feedItemId) { mutableStateOf(item.isAnswerFoldable) }
                     Column(if (item.isResolved) Modifier.alpha(RESOLVED_CONTENT_ALPHA) else Modifier) {
                         if (isFolded && item.isAnswerFoldable) {
-                            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)) { FeedFoldedAnswer(item) { isFolded = false } }
+                            // No footer under a folded card: its last line gets the same room as the header has above it.
+                            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)) { FeedFoldedAnswer(item) { isFolded = false } }
                         } else {
                             // The pictures sit at the card's top edge, edge to edge; the card's own shape rounds their corners.
                             if (item.plainCardMedia.isNotEmpty()) FeedMediaBlock(item.plainCardMedia, actions)

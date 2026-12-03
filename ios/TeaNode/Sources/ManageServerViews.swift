@@ -3159,6 +3159,14 @@ struct AgentProviderForm: View {
                             hint: "An OpenAI admin key, used only to read what the organization was billed, so the prices below can follow the bill. Never sent with a model call.")
                     }
                 }
+                // A server older than the field says nothing of it, and
+                // keeps what it has when nothing is sent.
+                if draft.privacyUrl != nil {
+                    SettingField(
+                        label: "Privacy policy", text: Binding(get: { draft.privacyUrl ?? "" }, set: { draft.privacyUrl = $0 }),
+                        hint: "The service's privacy policy, linked when a person is asked whether their data may be sent to it. Optional.",
+                        prompt: "https://", keyboardType: .URL)
+                }
                 Section {
                     priceField("Input", text: $draft.pricingInputText)
                     priceField("Output", text: $draft.pricingOutputText)

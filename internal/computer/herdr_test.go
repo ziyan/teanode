@@ -1372,6 +1372,46 @@ func TestACodexStartedWithResumeReadsTheSessionItResumed(t *testing.T) {
 	}
 }
 
+func TestACodexResumedFromItsListReadsTheSessionItWrites(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	startedAt := time.Date(2026, 1, 2, 3, 4, 0, 0, time.Local)
+	startCodexAt(t, startedAt)
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "", "")
+	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "session-held", "")
+	fake.processes = map[string][]map[string]any{"w1:p1": codexProcess(200, "/work/example", "--yolo", "resume")}
+	// All started days before this Codex did. One was last written before it
+	// started, one another pane holds, one is a "codex exec" run: the pane's
+	// is the one written to since.
+	writeCodexSession(t, home, "session-untouched", startedAt.Add(-72*time.Hour), nil)
+	writeCodexSession(t, home, "session-held", startedAt.Add(-48*time.Hour), nil)
+	writeCodexSession(t, home, "session-exec", startedAt.Add(-36*time.Hour), map[string]any{"originator": "codex_exec", "source": "exec"})
+	writeCodexSession(t, home, "session-resumed", startedAt.Add(-24*time.Hour), nil)
+	for codingSessionId, writtenAt := range map[string]time.Time{
+		"session-untouched": startedAt.Add(-time.Hour),
+		"session-held":      startedAt.Add(3 * time.Hour),
+		"session-exec":      startedAt.Add(2 * time.Hour),
+		"session-resumed":   startedAt.Add(time.Hour),
+	} {
+		paths, _ := filepath.Glob(filepath.Join(home, ".codex", "sessions", "*", "*", "*", "rollout-*-"+codingSessionId+".jsonl"))
+		if len(paths) != 1 {
+			t.Fatalf("%s: %v", codingSessionId, paths)
+		}
+		if err := os.Chtimes(paths[0], writtenAt, writtenAt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	herdr := NewHerdr(home)
+
+	read, err := readTurnsForTest(t, herdr, "w1:p1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.HerdrSession.CodingSessionID != "session-resumed" {
+		t.Fatalf("the pane read %q", read.HerdrSession.CodingSessionID)
+	}
+}
+
 func TestTwoUnreportedCodexPanesInOneDirectoryGetNone(t *testing.T) {
 	home := t.TempDir()
 	fake := startFakeHerdr(t, home)

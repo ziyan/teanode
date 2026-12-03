@@ -29,7 +29,7 @@ model name contextWindow reportedContextWindow isEnabled usedFor pricing { input
     val MANAGE_AGENT_SETTINGS_FIELDS = """
 agent {
   enabled instructions allowPrivateAddresses skipCertificateCheck
-  providers { name kind baseUrl hasApiKey hasBillingApiKey hasRefreshToken account enabled models { ${MANAGE_MODEL_ENTRY_FIELDS} } pricingInput pricingOutput pricingCacheRead pricingCacheWrite pricingAudioInput planUsage { planName observedAt windows { usedPercent windowMinutes resetsAt } } }
+  providers { name kind baseUrl hasApiKey hasBillingApiKey hasRefreshToken account privacyUrl enabled models { ${MANAGE_MODEL_ENTRY_FIELDS} } pricingInput pricingOutput pricingCacheRead pricingCacheWrite pricingAudioInput planUsage { planName observedAt windows { usedPercent windowMinutes resetsAt } } }
   models { default fast quick embedding triage research summarize reply ask schedule compact scan synthesize decide categorize transcription embeddingDimensions choices }
   features { triage summaries draftReplies search research autoReply ask schedules browser connectedServers computer chatApps skills subagents remember knowledge dreaming }
   limits { dailyTokensPerAgent monthlyTokensPerServer dailyCostPerAgent monthlyCostPerServer }

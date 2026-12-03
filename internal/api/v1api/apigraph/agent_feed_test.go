@@ -89,8 +89,9 @@ func TestAGoalsNewsCardsStackAndNameTheGoal(t *testing.T) {
 		return view
 	}
 	world.within(world.person, func(ctx context.Context) {
+		news := []string{}
 		for _, title := range []string{"one", "two", "three"} {
-			post(ctx, title, nil)
+			news = append(news, post(ctx, title, nil).FeedItemID)
 		}
 		decision := post(ctx, "decide", func(arguments *PostAgentFeedItemArguments) {
 			arguments.FeedItemKind = "decision"
@@ -104,9 +105,22 @@ func TestAGoalsNewsCardsStackAndNameTheGoal(t *testing.T) {
 			t.Fatal("a page already in an open card was posted again")
 		}
 
+		// Unread, each card is an entry of its own and no stack.
 		page, err := world.resolver.ListAgentFeed(ctx, ListAgentFeedArguments{})
-		if err != nil || len(page.FeedItems) != 2 || page.UnreadCount != 4 || page.NextCursor != "" {
-			t.Fatalf("one entry for the stack, one for the decision, four cards unread: %+v %v", page, err)
+		if err != nil || len(page.FeedItems) != 4 || page.UnreadCount != 4 || page.NextCursor != "" {
+			t.Fatalf("four unread cards, four entries: %+v %v", page, err)
+		}
+		for _, view := range page.FeedItems {
+			if view.StackItemCount != 1 {
+				t.Fatalf("an unread card is shown as a stack: %+v", view)
+			}
+		}
+		if readCount, err := world.resolver.MarkAgentFeedRead(ctx, MarkAgentFeedReadArguments{FeedItemIDs: news}); err != nil || readCount != 3 {
+			t.Fatalf("read: %d %v", readCount, err)
+		}
+		page, err = world.resolver.ListAgentFeed(ctx, ListAgentFeedArguments{})
+		if err != nil || len(page.FeedItems) != 2 || page.UnreadCount != 1 {
+			t.Fatalf("one entry for the read stack, one for the decision: %+v %v", page, err)
 		}
 		var top *AgentFeedItemView
 		for _, view := range page.FeedItems {
@@ -114,19 +128,12 @@ func TestAGoalsNewsCardsStackAndNameTheGoal(t *testing.T) {
 				top = view
 			}
 		}
-		if top == nil || top.Title != "three" || top.StackItemCount != 3 || top.StackUnreadCount != 3 || top.FeedSourceTitle != "Warehouse robot news" || top.FeedCardLayout != "text" {
+		if top == nil || top.Title != "three" || top.StackItemCount != 3 || top.StackUnreadCount != 0 || top.FeedSourceTitle != "Warehouse robot news" || top.FeedCardLayout != "text" {
 			t.Fatalf("the stack's top card: %+v", top)
 		}
 		stack, err := world.resolver.ListAgentFeedStack(ctx, ListAgentFeedStackArguments{FeedStackKey: top.FeedStackKey})
 		if err != nil || len(stack.FeedItems) != 3 || stack.FeedItems[0].Title != "three" || stack.FeedItems[1].Title != "two" || stack.FeedItems[2].Title != "one" {
 			t.Fatalf("the stack, newest first: %+v %v", stack, err)
-		}
-		if readCount, err := world.resolver.MarkAgentFeedRead(ctx, MarkAgentFeedReadArguments{FeedItemIDs: []string{stack.FeedItems[0].FeedItemID, stack.FeedItems[1].FeedItemID}}); err != nil || readCount != 2 {
-			t.Fatalf("read: %d %v", readCount, err)
-		}
-		after, _ := world.resolver.ListAgentFeed(ctx, ListAgentFeedArguments{})
-		if after.UnreadCount != 2 {
-			t.Fatalf("unread after reading two: %d", after.UnreadCount)
 		}
 		dismissed, err := world.resolver.DismissAgentFeedItems(ctx, DismissAgentFeedItemsArguments{FeedItemIDs: []string{decision.FeedItemID}})
 		if err != nil || len(dismissed) != 1 || dismissed[0] != decision.FeedItemID {
@@ -195,6 +202,10 @@ func TestDismissingAndRestoringFeedCards(t *testing.T) {
 		}
 		single, read := post("Single", ""), post("Read", "")
 		stackedOne, stackedTwo := post("Stacked one", "evening-brief"), post("Stacked two", "evening-brief")
+		// A stack is its read cards: read these two so that they are one.
+		if _, err := world.resolver.MarkAgentFeedRead(ctx, MarkAgentFeedReadArguments{FeedItemIDs: []string{stackedOne.FeedItemID, stackedTwo.FeedItemID}}); err != nil {
+			t.Fatal(err)
+		}
 		decision, err := world.resolver.PostAgentFeedItem(ctx, PostAgentFeedItemArguments{
 			Title: "Decide", FeedItemKind: "decision", Choices: []models.FeedChoice{{ChoiceKey: "go", ChoiceLabel: "Go", ChoiceRole: models.FeedChoiceAction}},
 		})
@@ -202,7 +213,7 @@ func TestDismissingAndRestoringFeedCards(t *testing.T) {
 			t.Fatal(err)
 		}
 		isTrue := true
-		stackKey := "evening-brief"
+		stackKey := stackedOne.FeedStackKey
 
 		for name, arguments := range map[string]DismissAgentFeedItemsArguments{
 			"none":      {},
@@ -267,7 +278,11 @@ func TestTheDismissedCardsAndAWithdrawnCard(t *testing.T) {
 		}
 		stackedOne, stackedTwo, open := post("Stacked one", "evening-brief"), post("Stacked two", "evening-brief"), post("Still open", "")
 		withdrawn := post("No longer true", "")
-		stackKey := "evening-brief"
+		// A stack is its read cards: read these two so that they are one.
+		if _, err := world.resolver.MarkAgentFeedRead(ctx, MarkAgentFeedReadArguments{FeedItemIDs: []string{stackedOne.FeedItemID, stackedTwo.FeedItemID}}); err != nil {
+			t.Fatal(err)
+		}
+		stackKey := stackedOne.FeedStackKey
 		if _, err := world.resolver.DismissAgentFeedItems(ctx, DismissAgentFeedItemsArguments{FeedStackKey: &stackKey}); err != nil {
 			t.Fatal(err)
 		}

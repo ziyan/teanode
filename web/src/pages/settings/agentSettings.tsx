@@ -40,6 +40,9 @@ export type AgentProvider = {
   // A provider that runs on a person's plan is signed in to, not keyed.
   hasRefreshToken: boolean
   account: string
+  // The service's privacy policy, linked from the phone apps' screen that
+  // asks each person before their data is sent; empty for none.
+  privacyUrl: string
   enabled: boolean
   // What the provider offers, each with its own settings.
   models: AgentModelEntry[]
@@ -158,7 +161,7 @@ export type Agent = {
 
 export const AGENT_SELECTION = `agent {
   enabled instructions allowPrivateAddresses skipCertificateCheck
-  providers { name kind baseUrl hasApiKey hasBillingApiKey hasRefreshToken account enabled pricingInput pricingOutput pricingCacheRead pricingCacheWrite pricingAudioInput models { ${MODEL_ENTRY_FIELDS} } planUsage { planName observedAt windows { usedPercent windowMinutes resetsAt } } }
+  providers { name kind baseUrl hasApiKey hasBillingApiKey hasRefreshToken account privacyUrl enabled pricingInput pricingOutput pricingCacheRead pricingCacheWrite pricingAudioInput models { ${MODEL_ENTRY_FIELDS} } planUsage { planName observedAt windows { usedPercent windowMinutes resetsAt } } }
   models { default fast quick transcription embedding triage research summarize reply ask schedule compact scan synthesize decide categorize embeddingDimensions choices }
   features { triage summaries draftReplies search research autoReply ask schedules browser connectedServers computer chatApps skills subagents remember knowledge dreaming }
   limits { dailyTokensPerAgent monthlyTokensPerServer dailyCostPerAgent monthlyCostPerServer }
@@ -415,6 +418,7 @@ type ProviderDraft = {
   billingApiKey: string
   hasBillingApiKey: boolean
   hasRefreshToken: boolean
+  privacyUrl: string
   enabled: boolean
   pricingInput: string
   pricingOutput: string
@@ -434,6 +438,7 @@ function providerDraft(provider?: AgentProvider): ProviderDraft {
         billingApiKey: '',
         hasBillingApiKey: provider.hasBillingApiKey,
         hasRefreshToken: provider.hasRefreshToken,
+        privacyUrl: provider.privacyUrl,
         enabled: provider.enabled,
         pricingInput: provider.pricingInput ? String(provider.pricingInput) : '',
         pricingOutput: provider.pricingOutput ? String(provider.pricingOutput) : '',
@@ -450,6 +455,7 @@ function providerDraft(provider?: AgentProvider): ProviderDraft {
         billingApiKey: '',
         hasBillingApiKey: false,
         hasRefreshToken: false,
+        privacyUrl: '',
         enabled: true,
         pricingInput: '',
         pricingOutput: '',
@@ -473,6 +479,7 @@ function providerValues(provider: AgentProvider) {
     baseUrl: provider.baseUrl,
     apiKey: '',
     billingApiKey: '',
+    privacyUrl: provider.privacyUrl,
     enabled: provider.enabled,
     pricingInput: provider.pricingInput,
     pricingOutput: provider.pricingOutput,
@@ -489,6 +496,7 @@ function draftValues(draft: ProviderDraft) {
     baseUrl: draft.baseUrl.trim(),
     apiKey: draft.apiKey,
     billingApiKey: draft.billingApiKey,
+    privacyUrl: draft.privacyUrl.trim(),
     enabled: draft.enabled,
     pricingInput: Number(draft.pricingInput) || 0,
     pricingOutput: Number(draft.pricingOutput) || 0,
@@ -842,6 +850,16 @@ function ProviderDialog({
           ) : null}
         </>
       )}
+      <label>
+        <span>{t('agentSettings.providerPrivacyUrl')}</span>
+        <input
+          type="url"
+          value={draft.privacyUrl}
+          placeholder="https://"
+          onChange={(event) => set({ privacyUrl: event.target.value })}
+        />
+        <small className="muted">{t('agentSettings.providerPrivacyUrlHint')}</small>
+      </label>
       <div className="row">
         <label>
           <span>{t('agentSettings.pricingInput')}</span>

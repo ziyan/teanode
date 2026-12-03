@@ -1,5 +1,6 @@
 package com.teanode.app.coding
 
+import com.teanode.app.photos.PhotosDemoData
 import com.teanode.app.demo.DemoAnswerer
 import com.teanode.app.demo.DemoRequest
 import com.teanode.app.demo.DemoResponse
@@ -67,7 +68,7 @@ private fun demoSubagents(): List<String> = listOf(
 )
 
 private const val DEMO_TURNS =
-    """[{"herdrTurnRole":"person","turnText":"Add a Contact link to the footer, after About.","turnAt":null},{"herdrTurnRole":"agent","turnText":"I will look at the footer component first.","turnAt":null},{"herdrTurnRole":"tool","turnText":"Read src/Footer.tsx","turnAt":null,"toolInputText":"{\n  \"file_path\": \"src/Footer.tsx\"\n}","toolResultText":"export const footerLinks = [\"About\", \"Privacy\"]"},{"herdrTurnRole":"tool","turnText":"Bash: npm test -- --runInBand src/components/Footer.test.tsx src/components/Header.test.tsx --coverage","turnAt":null,"toolInputText":"{\n  \"command\": \"npm test -- --runInBand src/components/Footer.test.tsx src/components/Header.test.tsx --coverage\"\n}","toolResultText":"Tests: 12 passed, 12 total"},{"herdrTurnRole":"agent","turnText":"The footer lists its links from one array, so the new link is one more entry.\n\n| File | Change |\n|---|---|\n| `src/Footer.tsx` | Contact after About |\n| `src/Footer.test.tsx` | Snapshot updated |\n\n- The tests pass.\n- Nothing else uses the array.","turnAt":null}]"""
+    """[{"herdrTurnRole":"person","turnText":"Add a Contact link to the footer, after About.","turnAt":null},{"herdrTurnRole":"agent","turnText":"I will look at the footer component first.","turnAt":null},{"herdrTurnRole":"tool","turnText":"Read src/Footer.tsx","turnAt":null,"toolInputText":"{\n  \"file_path\": \"src/Footer.tsx\"\n}","toolResultText":"export const footerLinks = [\"About\", \"Privacy\"]"},{"herdrTurnRole":"tool","turnText":"Bash: npm test -- --runInBand src/components/Footer.test.tsx src/components/Header.test.tsx --coverage","turnAt":null,"toolInputText":"{\n  \"command\": \"npm test -- --runInBand src/components/Footer.test.tsx src/components/Header.test.tsx --coverage\"\n}","toolResultText":"Tests: 12 passed, 12 total"},{"herdrTurnRole":"tool","turnText":"Bash: npm run screenshot -- footer","turnAt":null,"turnFiles":[{"herdrFileReference":"footer-shot","fileName":"picture-1.png","fileContentType":"image/png","fileByteCount":182000,"filePath":"","fileUrl":"/api/v1/agent/herdr/file?paneId=p2&reference=footer-shot","thumbnailUrl":"/api/v1/agent/herdr/file?paneId=p2&reference=footer-shot&thumbnail=1"}]},{"herdrTurnRole":"agent","turnText":"The footer lists its links from one array, so the new link is one more entry.\n\n| File | Change |\n|---|---|\n| `src/Footer.tsx` | Contact after About |\n| `src/Footer.test.tsx` | Snapshot updated |\n\n- The tests pass.\n- Nothing else uses the array.","turnAt":null,"turnFiles":[{"herdrFileReference":"footer-report","fileName":"footer-review.pdf","fileContentType":"application/pdf","fileByteCount":96000,"filePath":"~/src/recipe-box/out/footer-review.pdf","fileUrl":"/api/v1/agent/herdr/file?paneId=p2&reference=footer-report","thumbnailUrl":""}]},{"herdrTurnRole":"person","turnText":"Add it to the header too.","turnAt":null,"isQueued":true}]"""
 
 private const val DEMO_SCREEN = "$ npm test\\n \\u001b[1;42;30m PASS \\u001b[0m src/Footer.test.tsx\\n \\u001b[1mTests:\\u001b[22m \\u001b[32m4 passed\\u001b[39m, 4 total"
 
@@ -84,6 +85,8 @@ val codingDemoAnswerers: List<DemoAnswerer> = listOf(
     graphQLField("ReadAgentHerdrSubagents") { _ ->
         """{"herdrSession":${demoSessions[0]},"sessionModelName":"claude-opus-5-0","requestStartedAt":"${Instant.now().minusSeconds(320)}","isTruncated":false,"subagents":[${demoSubagents().joinToString(",")}]}"""
     },
+    // A picture a session looked at, read by its address.
+    DemoAnswerer { request -> if (request.path == "/api/v1/agent/herdr/file") DemoResponse(PhotosDemoData.pictureBytes(150f, 480)) else null },
     DemoAnswerer { request ->
         when {
             request.document.contains("ListAgentHerdrSessions") ->

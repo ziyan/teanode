@@ -211,17 +211,22 @@ func (self *Agent) PostFeedItem(ctx context.Context, post *FeedPost) (*models.Ag
 		}
 		item.AgentID, item.UserID = found.ID, found.UserID
 		now := time.Now()
+		owner, err := tx.GetUser(found.UserID)
+		if err != nil {
+			return err
+		}
+		// A stack holds one day's cards, the day and its title in the
+		// person's own zone and language.
+		day, language := now.In(Location(owner)), push.PhoneLanguage(Language(found, owner))
 		// A coding session's question goes in the stack of the day's
-		// questions, the day and its title in the person's own zone and
-		// language.
+		// questions.
 		if item.FeedSourceKind == models.FeedSourceCodingSession && item.FeedStackKey == "" {
-			owner, err := tx.GetUser(found.UserID)
-			if err != nil {
-				return err
-			}
-			day := now.In(Location(owner))
 			item.FeedStackKey = models.FeedStackKeyCodingDay(day)
-			item.FeedStackTitle = codingStackTitle(day, push.PhoneLanguage(Language(found, owner)))
+			item.FeedStackTitle = dayStackTitle(phraseCodingStack, day, language)
+		}
+		// An idea goes in the stack of the day's ideas, named for the day.
+		if item.FeedStackKey == models.FeedStackKeyIdeas && item.FeedStackTitle == "" {
+			item.FeedStackTitle = dayStackTitle(phraseIdeaStack, day, language)
 		}
 		previous := (*models.AgentFeedItem)(nil)
 		if item.CoalesceKey != "" {
@@ -245,10 +250,11 @@ func (self *Agent) PostFeedItem(ctx context.Context, post *FeedPost) (*models.Ag
 		// own, so each morning's brief is one; and the first card of a turn
 		// of one that asks for it says the cards are ready, once.
 		if item.FeedSourceKind == models.FeedSourceGoal && item.FeedSourceID != "" {
-			if readyGoal, err = goalTurnStack(tx, found, item, now); err != nil {
+			if readyGoal, err = goalTurnStack(tx, found, item, day, now); err != nil {
 				return err
 			}
 		}
+		item.FeedStackKey = models.FeedStackKeyOnDay(item.FeedStackKey, day)
 		item.InteractionID = ""
 		if post.InteractionConversationID != "" && item.HasChoiceRole(models.FeedChoiceAction) {
 			labels := make([]string, 0, len(item.Choices))
@@ -406,6 +412,15 @@ func (self *Agent) UpdateFeedItem(ctx context.Context, agentId, feedItemId, post
 			if err := NormalizeFeedItem(item); err != nil {
 				return err
 			}
+			// A card moved to another stack goes in that stack's cards of
+			// the day it was posted.
+			if item.FeedStackKey != existing.FeedStackKey {
+				owner, err := tx.GetUser(existing.UserID)
+				if err != nil {
+					return err
+				}
+				item.FeedStackKey = models.FeedStackKeyOnDay(item.FeedStackKey, existing.CreatedAt.In(Location(owner)))
+			}
 			carryFeedStills(existing.FeedMedia, item)
 			if err := resolveFeedPhotos(tx, existing.UserID, item); err != nil {
 				return err
@@ -454,7 +469,7 @@ func (self *Agent) notifyGoalReady(found *models.Agent, goal *models.AgentConver
 // posting it, the goal's running job naming the turn, unless the card named
 // a stack of its own; and answers with the goal when the card is the turn's
 // first and the goal asks to be told.
-func goalTurnStack(tx db.Transaction, found *models.Agent, item *models.AgentFeedItem, now time.Time) (*models.AgentConversation, error) {
+func goalTurnStack(tx db.Transaction, found *models.Agent, item *models.AgentFeedItem, day, now time.Time) (*models.AgentConversation, error) {
 	goal, err := tx.GetAgentConversation(item.FeedSourceID)
 	if err != nil || goal == nil || goal.AgentID != found.ID || !goal.IsGoalOnSetTimes() {
 		return nil, err
@@ -467,7 +482,8 @@ func goalTurnStack(tx db.Transaction, found *models.Agent, item *models.AgentFee
 		return nil, err
 	}
 	turnStackKey := string(models.FeedSourceGoal) + ":" + goal.ID + ":" + running[0].ID
-	if item.CanStack() && (item.FeedStackKey == "" || item.FeedStackKey == item.DefaultFeedStackKey()) {
+	// An idea stays with the day's other ideas.
+	if item.CanStack() && item.FeedItemKind != models.FeedItemIdea && (item.FeedStackKey == "" || item.FeedStackKey == item.DefaultFeedStackKey()) {
 		item.FeedStackKey = turnStackKey
 		if item.FeedStackTitle == "" {
 			item.FeedStackTitle = goalTitleOf(goal)
@@ -476,7 +492,9 @@ func goalTurnStack(tx db.Transaction, found *models.Agent, item *models.AgentFee
 	if !goal.IsGoalNotifiedWhenPosted {
 		return nil, nil
 	}
-	_, postedCount, err := tx.ListAgentFeedStackItems(found.UserID, turnStackKey, 0, 1, true, now)
+	// Counted in the stack of the day the card is posted, which is where it
+	// goes, read or not.
+	_, postedCount, err := tx.ListAgentFeedStackItems(found.UserID, models.FeedStackKeyOnDay(turnStackKey, day), 0, 1, &db.FeedStackSelection{IsDismissedIncluded: true, IsUnreadIncluded: true}, now)
 	if err != nil || postedCount > 0 {
 		return nil, err
 	}
@@ -520,20 +538,22 @@ func (self *Agent) creditFeedSource(ctx context.Context, item *models.AgentFeedI
 	})
 }
 
-// The title of a day's stack of coding sessions' questions, with the day, in
-// the languages the apps are in.
+// The titles of a day's stack of coding sessions' questions and of ideas,
+// with the day, in the languages the apps are in.
 var (
 	phraseCodingStack = push.Phrase{English: "Coding sessions, %s", Chinese: "编程会话，%s", Japanese: "コーディングセッション、%s"}
+	phraseIdeaStack   = push.Phrase{English: "Ideas, %s", Chinese: "想法，%s", Japanese: "アイデア、%s"}
 	chineseWeekdays   = [...]string{"日", "一", "二", "三", "四", "五", "六"}
 	japaneseWeekdays  = [...]string{"日", "月", "火", "水", "木", "金", "土"}
 )
 
-func codingStackTitle(day time.Time, language string) string {
+// dayStackTitle is the title of a day's stack: the phrase with the day.
+func dayStackTitle(phrase push.Phrase, day time.Time, language string) string {
 	switch language {
 	case push.LanguageChinese:
-		return phraseCodingStack.In(language, fmt.Sprintf("%d月%d日 周%s", day.Month(), day.Day(), chineseWeekdays[day.Weekday()]))
+		return phrase.In(language, fmt.Sprintf("%d月%d日 周%s", day.Month(), day.Day(), chineseWeekdays[day.Weekday()]))
 	case push.LanguageJapanese:
-		return phraseCodingStack.In(language, fmt.Sprintf("%d月%d日(%s)", day.Month(), day.Day(), japaneseWeekdays[day.Weekday()]))
+		return phrase.In(language, fmt.Sprintf("%d月%d日(%s)", day.Month(), day.Day(), japaneseWeekdays[day.Weekday()]))
 	}
-	return phraseCodingStack.In(language, day.Format("Mon Jan 2"))
+	return phrase.In(language, day.Format("Mon Jan 2"))
 }

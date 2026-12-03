@@ -1230,6 +1230,9 @@ public struct AgentProviderSettings: Codable, Hashable, Sendable {
     /// A provider on a person's plan is signed in to, not keyed.
     public let hasRefreshToken: Bool
     public let account: String
+    /// The service's privacy policy, linked from the screen that asks each
+    /// person to agree; empty for none, absent from an older server.
+    public let privacyUrl: String?
     public let isEnabled: Bool
     public let pricingInput: Double
     public let pricingOutput: Double
@@ -1242,7 +1245,7 @@ public struct AgentProviderSettings: Codable, Hashable, Sendable {
     public let planUsage: AgentPlanUsage?
 
     enum CodingKeys: String, CodingKey {
-        case name, baseUrl, hasApiKey, hasBillingApiKey, hasRefreshToken, account, pricingInput, pricingOutput, pricingCacheRead
+        case name, baseUrl, hasApiKey, hasBillingApiKey, hasRefreshToken, account, privacyUrl, pricingInput, pricingOutput, pricingCacheRead
         case pricingCacheWrite, pricingAudioInput, planUsage
         case modelEntries = "models"
         case providerKind = "kind"
@@ -1257,6 +1260,7 @@ public struct AgentProviderSettings: Codable, Hashable, Sendable {
         self.hasBillingApiKey = false
         self.hasRefreshToken = false
         self.account = ""
+        self.privacyUrl = ""
         self.isEnabled = isEnabled
         self.pricingInput = 0
         self.pricingOutput = 0
@@ -1279,7 +1283,7 @@ public struct AgentProviderSettings: Codable, Hashable, Sendable {
 
     /// As the API takes it back: the key blank, which keeps the stored one.
     var storedParameters: [String: JSONValue] {
-        [
+        var parameters: [String: JSONValue] = [
             "name": .string(name), "kind": .string(providerKind), "baseUrl": .string(baseUrl), "apiKey": .string(""),
             "billingApiKey": .string(""),
             "enabled": .bool(isEnabled),
@@ -1287,6 +1291,9 @@ public struct AgentProviderSettings: Codable, Hashable, Sendable {
             "pricingCacheRead": .number(pricingCacheRead), "pricingCacheWrite": .number(pricingCacheWrite),
             "pricingAudioInput": .number(pricingAudioInput),
         ]
+        // Left out for a server that did not say, which keeps the one stored.
+        if let privacyUrl { parameters["privacyUrl"] = .string(privacyUrl) }
+        return parameters
     }
 
     /// The provider's models as a list, empty from an older server.
@@ -1842,6 +1849,9 @@ public struct AgentProviderDraft: Hashable, Sendable {
     public var billingApiKey = ""
     public var hasBillingApiKey = false
     public var hasRefreshToken = false
+    /// The service's privacy policy; nil from a server older than it, which
+    /// is then not sent, so the stored one is kept.
+    public var privacyUrl: String? = ""
     public var isEnabled = true
     public var pricingInputText = ""
     public var pricingOutputText = ""
@@ -1858,6 +1868,7 @@ public struct AgentProviderDraft: Hashable, Sendable {
         hasApiKey = provider.hasApiKey
         hasBillingApiKey = provider.hasBillingApiKey ?? false
         hasRefreshToken = provider.hasRefreshToken
+        privacyUrl = provider.privacyUrl
         isEnabled = provider.isEnabled
         pricingInputText = SettingsList.text(provider.pricingInput)
         pricingOutputText = SettingsList.text(provider.pricingOutput)
@@ -1875,7 +1886,7 @@ public struct AgentProviderDraft: Hashable, Sendable {
     }
 
     var parameters: [String: JSONValue] {
-        return [
+        var parameters: [String: JSONValue] = [
             "name": .string(name.trimmingCharacters(in: .whitespaces)), "kind": .string(providerKind),
             "baseUrl": .string(baseUrl.trimmingCharacters(in: .whitespaces)), "apiKey": .string(apiKey), "billingApiKey": .string(billingApiKey),
             "enabled": .bool(isEnabled),
@@ -1885,6 +1896,8 @@ public struct AgentProviderDraft: Hashable, Sendable {
             "pricingCacheWrite": .number(SettingsList.number(pricingCacheWriteText)),
             "pricingAudioInput": .number(SettingsList.number(pricingAudioInputText)),
         ]
+        if let privacyUrl { parameters["privacyUrl"] = .string(privacyUrl.trimmingCharacters(in: .whitespaces)) }
+        return parameters
     }
 
     /// The agent section that saves the provider list with this draft added,
@@ -2817,7 +2830,7 @@ extension Documents {
     static let manageAgentSettingsFields = """
         agent {
           enabled instructions allowPrivateAddresses skipCertificateCheck
-          providers { name kind baseUrl hasApiKey hasBillingApiKey hasRefreshToken account enabled pricingInput pricingOutput pricingCacheRead pricingCacheWrite pricingAudioInput models { model name contextWindow reportedContextWindow pricing { input output cacheRead cacheWrite audioInput } isEnabled usedFor } planUsage { planName observedAt windows { usedPercent windowMinutes resetsAt } } }
+          providers { name kind baseUrl hasApiKey hasBillingApiKey hasRefreshToken account privacyUrl enabled pricingInput pricingOutput pricingCacheRead pricingCacheWrite pricingAudioInput models { model name contextWindow reportedContextWindow pricing { input output cacheRead cacheWrite audioInput } isEnabled usedFor } planUsage { planName observedAt windows { usedPercent windowMinutes resetsAt } } }
           models { default fast quick embedding triage research summarize reply ask schedule compact scan synthesize decide categorize transcription embeddingDimensions choices }
           features { triage summaries draftReplies search research autoReply ask schedules browser connectedServers computer chatApps skills subagents remember knowledge dreaming }
           limits { dailyTokensPerAgent monthlyTokensPerServer dailyCostPerAgent monthlyCostPerServer }

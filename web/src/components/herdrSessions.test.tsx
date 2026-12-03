@@ -273,6 +273,89 @@ it('opens a tool call to its whole input and what it answered', () => {
   ])
 })
 
+it("shows a turn's pictures as previews and its files as rows that open in place", () => {
+  const { container } = render(
+    <HerdrTurnsList
+      turns={[
+        {
+          herdrTurnRole: 'tool',
+          turnText: 'Read: shot.png',
+          turnFiles: [
+            {
+              herdrFileReference: 'picture-reference',
+              fileName: 'picture-1.png',
+              fileContentType: 'image/png',
+              fileByteCount: 2048,
+              filePath: '',
+              fileUrl: '/api/v1/agent/herdr/file?reference=picture-reference',
+              thumbnailUrl: '/api/v1/agent/herdr/file?reference=picture-reference&thumbnail=1',
+            },
+          ],
+        },
+        {
+          herdrTurnRole: 'agent',
+          turnText: 'The report is at out/report.pdf.',
+          turnFiles: [
+            {
+              herdrFileReference: 'report-reference',
+              fileName: 'report.pdf',
+              fileContentType: 'application/pdf',
+              fileByteCount: 1536,
+              filePath: '~/project/out/report.pdf',
+              fileUrl: '/api/v1/agent/herdr/file?reference=report-reference',
+              thumbnailUrl: '',
+            },
+          ],
+        },
+      ]}
+    />,
+  )
+  const preview = container.querySelector('.herdr-turn-picture img') as HTMLImageElement
+  expect(preview.getAttribute('src')).toBe('/api/v1/agent/herdr/file?reference=picture-reference&thumbnail=1')
+  expect(preview.getAttribute('loading')).toBe('lazy')
+  fireEvent.click(container.querySelector('.herdr-turn-picture') as HTMLElement)
+  expect(document.querySelector('.lightbox')).toBeTruthy()
+
+  const row = container.querySelector('a.herdr-turn-file') as HTMLAnchorElement
+  expect(row.getAttribute('href')).toBe('/api/v1/agent/herdr/file?reference=report-reference')
+  expect(row.textContent).toContain('report.pdf')
+  expect(row.textContent).toContain('PDF')
+  fireEvent.click(row)
+  expect(document.querySelector('.file-preview iframe')?.getAttribute('src')).toBe(
+    '/api/v1/agent/herdr/file?reference=report-reference',
+  )
+})
+
+it('shows a prompt the session has not taken yet as queued, and a sent picture as itself', () => {
+  const { container } = render(
+    <HerdrTurnsList
+      turns={[
+        {
+          herdrTurnRole: 'person',
+          turnText: '(a picture)',
+          turnFiles: [
+            {
+              herdrFileReference: 'pasted-reference',
+              fileName: 'picture-1.png',
+              fileContentType: 'image/png',
+              fileByteCount: 10,
+              filePath: '',
+              fileUrl: '/api/v1/agent/herdr/file?reference=pasted-reference',
+              thumbnailUrl: '/api/v1/agent/herdr/file?reference=pasted-reference&thumbnail=1',
+            },
+          ],
+        },
+        { herdrTurnRole: 'person', turnText: 'and the header too', isQueued: true },
+      ]}
+    />,
+  )
+  const bubbles = [...container.querySelectorAll('.agent-line.user')]
+  expect(bubbles.map((bubble) => bubble.textContent)).toEqual(['and the header too'])
+  expect(bubbles[0].classList.contains('is-queued')).toBe(true)
+  expect(screen.getByText('herdr.queued')).toBeTruthy()
+  expect(container.querySelectorAll('.herdr-turn-picture img')).toHaveLength(1)
+})
+
 it('attaches a pasted picture, and leaves pasted text to the box', () => {
   render(<HerdrSendForm session={session} onSent={vi.fn()} />)
   const box = screen.getByLabelText('herdr.sendPlaceholder')

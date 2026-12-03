@@ -27,6 +27,8 @@ import com.teanode.kit.accessSession
 import com.teanode.kit.serviceCapabilities
 import com.teanode.kit.username
 import com.teanode.app.R
+import com.teanode.app.consent.AIConsentAgreementStore
+import com.teanode.app.consent.AIConsentModel
 import com.teanode.app.photos.PhotoBackupSettings
 import com.teanode.app.ui.theme.AppearanceChoice
 import kotlinx.coroutines.CoroutineScope
@@ -63,6 +65,9 @@ class AppSession(
 ) {
     private val store = SecretAccountStore(secrets)
     private val errorWords = ErrorWords(context)
+
+    /** Whether the person agreed on this phone that their assistant may send their data to the AI services, and the sheet that asks. */
+    val aiConsent = AIConsentModel(AIConsentAgreementStore(context.getSharedPreferences(AIConsentAgreementStore.PREFERENCES_NAME, Context.MODE_PRIVATE)))
     private var factsJob: Job? = null
 
     private val accountRing = MutableStateFlow(AccountRing())
@@ -146,6 +151,7 @@ class AppSession(
     /** Puts an account to use: the whole app is drawn again for it. */
     private fun use(account: Account) {
         factsJob?.cancel()
+        aiConsent.reset()
         currentFacts.value = SectionFacts()
         hasReadFactsFlag.value = false
         activeConnection.value = Connection(account, transport, store, subscriptions)

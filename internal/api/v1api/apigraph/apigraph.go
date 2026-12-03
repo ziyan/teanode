@@ -213,6 +213,9 @@ func (self *graph) AddRoutes(router *mux.Router) error {
 	router.Path(api.PathAgentAttachments).Methods(http.MethodPost).HandlerFunc(self.agentAttachmentsView)
 	router.Path(api.PathAgentAttachment).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.agentAttachmentView)
 	router.Path(api.PathAgentAttachmentUpload).Methods(http.MethodPut).HandlerFunc(self.agentAttachmentUploadView)
+	// A picture or a file of a coding session's turns, read from its
+	// computer when it is looked at.
+	router.Path(api.PathAgentHerdrFile).Methods(http.MethodGet, http.MethodHead).HandlerFunc(self.agentHerdrFileView)
 	// And the file behind a document a knowledge source indexed, so that
 	// a page citing a screenshot can show the screenshot.
 	router.Path(api.PathAgentDocumentFile).Methods(http.MethodGet).HandlerFunc(self.agentDocumentFileView)

@@ -267,12 +267,14 @@ func TestADismissedCardCanStillBeAnsweredAndLiked(t *testing.T) {
 	}
 }
 
-// Three news cards from one goal list as one entry with the stack's count, and
-// a decision from the same goal stands alone.
-func TestCardsFromOneGoalStackAndADecisionStandsAlone(t *testing.T) {
+// Three news cards from one goal stand alone while they are unread, so
+// nothing new is hidden under another card; once read they list as one entry
+// with the stack's count, and a decision from the same goal stands alone.
+func TestCardsFromOneGoalStackOnceReadAndADecisionStandsAlone(t *testing.T) {
 	world := newSpeakFirstWorld(t)
+	news := []*models.AgentFeedItem{}
 	for _, title := range []string{"One", "Two", "Three"} {
-		world.post(t, &models.AgentFeedItem{Title: title, FeedItemKind: models.FeedItemNews, FeedSourceKind: models.FeedSourceGoal, FeedSourceID: "goal-1"})
+		news = append(news, world.post(t, &models.AgentFeedItem{Title: title, FeedItemKind: models.FeedItemNews, FeedSourceKind: models.FeedSourceGoal, FeedSourceID: "goal-1"}))
 	}
 	decision := world.post(t, &models.AgentFeedItem{Title: "Archive these?", FeedSourceKind: models.FeedSourceGoal, FeedSourceID: "goal-1", Choices: []models.FeedChoice{
 		{ChoiceKey: "yes", ChoiceLabel: "Archive", ChoiceRole: models.FeedChoiceAction},
@@ -280,20 +282,86 @@ func TestCardsFromOneGoalStackAndADecisionStandsAlone(t *testing.T) {
 	if decision.FeedStackKey != "" {
 		t.Fatalf("a decision never stacks: %q", decision.FeedStackKey)
 	}
+	stackKey := news[0].FeedStackKey
+	if !strings.HasPrefix(stackKey, "goal:goal-1@") {
+		t.Fatalf("the goal's stack of the day: %q", stackKey)
+	}
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		items, _, err := tx.ListAgentFeedItems(world.owner.ID, nil, 10, false, time.Now())
-		if err != nil || len(items) != 2 {
-			t.Fatalf("one entry for the stack and one for the decision: %d %v", len(items), err)
+		if err != nil || len(items) != 4 {
+			t.Fatalf("every unread card is an entry of its own: %d %v", len(items), err)
 		}
-		stack, _, err := tx.ListAgentFeedStackItems(world.owner.ID, "goal:goal-1", 0, 10, false, time.Now())
+		if stack, _, err := tx.ListAgentFeedStackItems(world.owner.ID, stackKey, 0, 10, nil, time.Now()); err != nil || len(stack) != 0 {
+			t.Fatalf("an unread card is not in its stack yet: %+v %v", stack, err)
+		}
+		if _, err := tx.MarkAgentFeedItemsRead(world.owner.ID, []string{news[0].ID, news[1].ID, news[2].ID}, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		items, _, err = tx.ListAgentFeedItems(world.owner.ID, nil, 10, false, time.Now())
+		if err != nil || len(items) != 2 {
+			t.Fatalf("one entry for the read stack and one for the decision: %d %v", len(items), err)
+		}
+		stack, _, err := tx.ListAgentFeedStackItems(world.owner.ID, stackKey, 0, 10, nil, time.Now())
 		if err != nil || len(stack) != 3 || stack[0].Title != "Three" || stack[2].Title != "One" {
 			t.Fatalf("the stack's cards, newest first: %+v %v", stack, err)
 		}
-		counts, err := tx.CountAgentFeedStacks(world.owner.ID, []string{"goal:goal-1"}, time.Now())
-		if err != nil || counts["goal:goal-1"].ItemCount != 3 || counts["goal:goal-1"].UnreadCount != 3 {
+		counts, err := tx.CountAgentFeedStacks(world.owner.ID, []string{stackKey}, time.Now())
+		if err != nil || counts[stackKey].ItemCount != 3 || counts[stackKey].UnreadCount != 0 {
 			t.Fatalf("counts: %+v %v", counts, err)
 		}
 	})
+	// A card posted after the others were read stands alone beside their
+	// stack until it is read too.
+	fourth := world.post(t, &models.AgentFeedItem{Title: "Four", FeedItemKind: models.FeedItemNews, FeedSourceKind: models.FeedSourceGoal, FeedSourceID: "goal-1"})
+	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+		items, _, err := tx.ListAgentFeedItems(world.owner.ID, nil, 10, false, time.Now())
+		if err != nil || len(items) != 3 || items[0].ID != fourth.ID {
+			t.Fatalf("the new card on top, alone: %d %v", len(items), err)
+		}
+		unread, _, err := tx.ListUnreadAgentFeedItems(world.owner.ID, nil, 10, time.Now())
+		if err != nil || len(unread) != 2 {
+			t.Fatalf("the unread cards are the new one and the decision: %d %v", len(unread), err)
+		}
+	})
+}
+
+// A stack holds one day's cards: the same source's cards of another day are
+// another stack, and a card posted to a key that names a day goes in today's.
+func TestAStackHoldsOneDay(t *testing.T) {
+	day := time.Date(2026, 3, 4, 23, 30, 0, 0, time.UTC)
+	if key := models.FeedStackKeyOnDay("goal:goal-1", day); key != "goal:goal-1@2026-03-04" {
+		t.Fatalf("today's stack: %q", key)
+	}
+	if key := models.FeedStackKeyOnDay("goal:goal-1@2026-03-03", day); key != "goal:goal-1@2026-03-04" {
+		t.Fatalf("yesterday's stack named: %q", key)
+	}
+	if key := models.FeedStackKeyOnDay("team@robots", day); key != "team@robots@2026-03-04" {
+		t.Fatalf("a key with the separator in it: %q", key)
+	}
+	if key := models.FeedStackKeyOnDay(models.FeedStackKeyCodingDay(day), day.AddDate(0, 0, 1)); key != "coding:2026-03-04" {
+		t.Fatalf("a coding day keeps its own day: %q", key)
+	}
+	if key := models.FeedStackKeyOnDay("", day); key != "" {
+		t.Fatalf("no stack stays none: %q", key)
+	}
+}
+
+// Ideas stack together, whatever suggested them, in a stack named for the day,
+// and keep their buttons.
+func TestIdeasStackTogether(t *testing.T) {
+	world := newSpeakFirstWorld(t)
+	choices := []models.FeedChoice{
+		{ChoiceKey: "start", ChoiceLabel: "Do it", ChoiceRole: models.FeedChoiceAction},
+		{ChoiceKey: "not_now", ChoiceLabel: "Not now", ChoiceRole: models.FeedChoiceDismiss},
+	}
+	first := world.post(t, &models.AgentFeedItem{Title: "Sort the receipts", FeedItemKind: models.FeedItemIdea, FeedSourceKind: models.FeedSourceSpeakFirst, FeedSourceID: agent.SpeakFirstIdea, Choices: choices})
+	second := world.post(t, &models.AgentFeedItem{Title: "Plan the weekend", FeedItemKind: models.FeedItemIdea, Choices: choices})
+	if first.FeedStackKey == "" || first.FeedStackKey != second.FeedStackKey || !strings.HasPrefix(first.FeedStackKey, models.FeedStackKeyIdeas+"@") {
+		t.Fatalf("one stack of the day's ideas: %q %q", first.FeedStackKey, second.FeedStackKey)
+	}
+	if !strings.HasPrefix(first.FeedStackTitle, "Ideas, ") || len(second.Choices) != 2 {
+		t.Fatalf("named for the day, buttons kept: %q %+v", first.FeedStackTitle, second.Choices)
+	}
 }
 
 // Each turn of a goal on set times is a stack of its own, topped by its
@@ -343,23 +411,30 @@ func TestEachTurnOfAGoalOnSetTimesIsAStackWithTheSummaryOnTop(t *testing.T) {
 		})
 	}
 	zero, one, two := 0, 1, 2
-	card := func(title string, position *int, stackTitle string) {
-		world.post(t, &models.AgentFeedItem{
+	posted := []string{}
+	card := func(title string, position *int, stackTitle string) *models.AgentFeedItem {
+		item := world.post(t, &models.AgentFeedItem{
 			Title: title, FeedItemKind: models.FeedItemReport, FeedSourceKind: models.FeedSourceGoal, FeedSourceID: goal.ID,
 			RunConversationID: goal.ID, StackPosition: position, FeedStackTitle: stackTitle,
 		})
+		posted = append(posted, item.ID)
+		return item
 	}
 	yesterday := turn()
-	card("Yesterday's summary", &zero, "")
+	yesterdayKey := card("Yesterday's summary", &zero, "").FeedStackKey
 	finish(yesterday)
 	today := turn()
 	card("Section: weather", &one, "")
 	card("Section: headlines", &two, "Morning brief, Wed Nov 19")
-	card("Summary", &zero, "")
+	todayKey := card("Summary", &zero, "").FeedStackKey
 	finish(today)
-	todayKey := "goal:" + goal.ID + ":" + today.ID
-	yesterdayKey := "goal:" + goal.ID + ":" + yesterday.ID
+	if !strings.HasPrefix(todayKey, "goal:"+goal.ID+":"+today.ID+"@") || !strings.HasPrefix(yesterdayKey, "goal:"+goal.ID+":"+yesterday.ID+"@") {
+		t.Fatalf("each turn's stack of the day: %q %q", todayKey, yesterdayKey)
+	}
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+		if _, err := tx.MarkAgentFeedItemsRead(world.owner.ID, posted, time.Now()); err != nil {
+			t.Fatal(err)
+		}
 		items, _, err := tx.ListAgentFeedItems(world.owner.ID, nil, 10, false, time.Now())
 		if err != nil || len(items) != 2 {
 			t.Fatalf("two turns are two stacks: %d %v", len(items), err)
@@ -368,7 +443,7 @@ func TestEachTurnOfAGoalOnSetTimesIsAStackWithTheSummaryOnTop(t *testing.T) {
 		if !contains(titles, "Summary") || !contains(titles, "Yesterday's summary") {
 			t.Fatalf("each stack is topped by its summary: %v", titles)
 		}
-		stack, _, err := tx.ListAgentFeedStackItems(world.owner.ID, todayKey, 0, 10, false, time.Now())
+		stack, _, err := tx.ListAgentFeedStackItems(world.owner.ID, todayKey, 0, 10, nil, time.Now())
 		if err != nil || len(stack) != 3 || stack[0].Title != "Summary" || stack[1].Title != "Section: weather" || stack[2].Title != "Section: headlines" {
 			t.Fatalf("by position: %+v %v", stack, err)
 		}
@@ -404,7 +479,7 @@ func TestACardPostedByASubagentIsCreditedToTheGoalBehindIt(t *testing.T) {
 	if posted.FeedSourceKind != models.FeedSourceGoal || posted.FeedSourceID != goal.ID {
 		t.Fatalf("credited to the goal: %s %s", posted.FeedSourceKind, posted.FeedSourceID)
 	}
-	if posted.FeedStackKey != "goal:"+goal.ID {
+	if !strings.HasPrefix(posted.FeedStackKey, "goal:"+goal.ID+"@") {
 		t.Fatalf("stacked with the goal's cards: %s", posted.FeedStackKey)
 	}
 }

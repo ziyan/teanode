@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -29,7 +30,8 @@ func newComputerHerdrCommand() *cli.Command {
 		Description: "Your agent works in the Claude Code and Codex sessions you keep in herdr: it reads\n" +
 			"them, types into them where you can see, and shows you the questions they ask so\n" +
 			"you can answer from anywhere. 'list' says what each is doing and what it asks,\n" +
-			"'read' prints its last turns, 'subagents' the agents it started, 'screen' what its\n" +
+			"'read' prints its last turns with the pictures and files each holds, 'file' saves\n" +
+			"one of those, 'subagents' the agents it started, 'screen' what its\n" +
 			"pane shows, 'send' types into it,\n" +
 			"'wait' waits for it to finish, 'answer' answers its question, 'watch' wakes a\n" +
 			"conversation when it finishes, 'open' starts a session (beside another with\n" +
@@ -51,6 +53,14 @@ func newComputerHerdrCommand() *cli.Command {
 					&cli.IntFlag{Name: "offset", Usage: "skip this many of the newest turns, to read older ones"},
 					&cli.BoolFlag{Name: "detail", Usage: "print each tool call's whole input and what the tool answered"}, JSONFlag()},
 				Action: runComputerHerdrRead,
+			},
+			{
+				Name:      "file",
+				Usage:     "save a picture or a file of a session's turns, by the reference read printed",
+				ArgsUsage: "<pane> <reference>",
+				Flags: []cli.Flag{computerFlag, &cli.StringFlag{Name: "output", Usage: "where to write it; its own name in this directory by default, - for standard output"},
+					&cli.BoolFlag{Name: "thumbnail", Usage: "a picture's small preview rather than the whole picture"}},
+				Action: runComputerHerdrFile,
 			},
 			{
 				Name:      "subagents",
@@ -322,7 +332,19 @@ func runComputerHerdrRead(ctx context.Context, command *cli.Command) error {
 		_, _ = fmt.Fprintf(command.Writer, "(earlier turns not shown: read them with --offset %d)\n", read.NextOffset)
 	}
 	for _, turn := range read.Turns {
-		_, _ = fmt.Fprintf(command.Writer, "%s: %s\n", turn.HerdrTurnRole, forTerminal(turn.TurnText))
+		role := turn.HerdrTurnRole
+		if turn.IsQueued {
+			role += " (queued, not taken yet)"
+		}
+		_, _ = fmt.Fprintf(command.Writer, "%s: %s\n", role, forTerminal(turn.TurnText))
+		for _, file := range turn.TurnFiles {
+			where := file.FilePath
+			if where == "" {
+				where = "in the history"
+			}
+			_, _ = fmt.Fprintf(command.Writer, "  file: %s (%s, %s, %s)\n    teanode computer herdr file %s %s\n", forTerminal(file.FileName), file.FileContentType,
+				describeStorageBytes(file.FileByteCount), forTerminal(where), paneId, file.HerdrFileReference)
+		}
 		if turn.ToolInputText != "" {
 			_, _ = fmt.Fprintf(command.Writer, "  input:\n%s\n", indentLines(forTerminal(turn.ToolInputText), "    "))
 		}
@@ -334,6 +356,51 @@ func runComputerHerdrRead(ctx context.Context, command *cli.Command) error {
 	session := read.HerdrSession
 	_, _ = fmt.Fprintf(command.Writer, "%s: %s\n", herdrPaneWords(session), herdrStateWords(session))
 	printHerdrQuestion(command, session.Question, "")
+	return nil
+}
+
+func runComputerHerdrFile(ctx context.Context, command *cli.Command) error {
+	paneId, err := herdrPane(command, "file <pane> <reference>")
+	if err != nil {
+		return err
+	}
+	reference := strings.TrimSpace(command.Args().Get(1))
+	if reference == "" {
+		return fmt.Errorf("usage: teanode computer herdr file <pane> <reference>, with a reference read printed")
+	}
+	connection, err := openClient(command)
+	if err != nil {
+		return err
+	}
+	file, err := client.ReadAgentHerdrFile(ctx, connection, command.String("computer"), paneId, reference, command.Bool("thumbnail"))
+	if err != nil {
+		return describeError(command, err)
+	}
+	content, err := base64.StdEncoding.DecodeString(file.FileContentBase64)
+	if err != nil {
+		return fmt.Errorf("the server answered a file that cannot be read: %w", err)
+	}
+	output := command.String("output")
+	if output == "-" {
+		_, err := command.Writer.Write(content)
+		return err
+	}
+	if output == "" {
+		output = filepath.Base(file.FileName)
+	}
+	// O_EXCL: a file already there is not written over.
+	written, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return fmt.Errorf("cannot write %s: %w", output, err)
+	}
+	if _, err := written.Write(content); err != nil {
+		_ = written.Close()
+		return fmt.Errorf("cannot write %s: %w", output, err)
+	}
+	if err := written.Close(); err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(command.Writer, "wrote %s (%s, %s)\n", output, file.FileContentType, describeStorageBytes(int64(len(content))))
 	return nil
 }
 

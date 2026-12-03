@@ -295,6 +295,10 @@ jobs:
           shoot conversation-reading-light light large -TeaNodeDemo -TeaNodeScreen conversation-long-message-reading
           shoot conversation-reading-dark dark large -TeaNodeDemo -TeaNodeScreen conversation-long-message-reading
           shoot conversation-long-message-read-light light large -TeaNodeDemo -TeaNodeScreen conversation-long-message-read
+          # The sheet that asks, once, whether the assistant may send the person's data to its AI service.
+          shoot ai-consent-light light large -TeaNodeDemo -TeaNodeScreen ai-consent
+          shoot ai-consent-dark dark large -TeaNodeDemo -TeaNodeScreen ai-consent
+          shoot ai-consent-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeScreen ai-consent
           # The tab bar of icons, and each tab's first screen: Chats' list of conversations, Mail's list
           # of folders and the inbox pushed from it, then Photos and Calendar below, More, and Search.
           shoot chats-light light large -TeaNodeDemo -TeaNodeTab agent

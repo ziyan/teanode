@@ -1,3 +1,4 @@
+import { readAppPromoDismissed, setAppPromoDismissed } from '../components/appPromoCard'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -62,6 +63,9 @@ function listing(feedItems: FeedItem[]) {
 }
 
 beforeEach(() => {
+  // The card offering the phone apps is the dashboard's own, not one of the
+  // feed's: these tests are about the feed's cards, so it starts hidden.
+  setAppPromoDismissed()
   execute.mockReset()
   Object.values(notices).forEach((notice) => notice.mockReset())
   vi.mocked(subscribe).mockImplementation((() => () => {}) as never)
@@ -203,6 +207,8 @@ it('restores a card from its info sheet, where Restore replaces Show less and Di
 })
 
 it('says nothing is dismissed only after a read says so, and keeps a restored card hidden meanwhile', async () => {
+  // With the phone apps card in the feed, Dismissed has nothing of its own.
+  setAppPromoDismissed(false)
   let reread: ((value: unknown) => void) | null = null
   execute.mockImplementation(async (document: string) => {
     if (document.includes('RestoreAgentFeedItems')) return { RestoreAgentFeedItems: ['card-one'] }
@@ -296,4 +302,30 @@ it('offers a newer dashboard as a card that reloads, or is put off', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
   expect(onReload).toHaveBeenCalledTimes(1)
   expect(onSetAside).toHaveBeenCalledTimes(1)
+})
+
+it('lists the dismissed phone apps card first in Dismissed, and Restore puts it back in the feed', async () => {
+  execute.mockImplementation(async () => listing([dismissedItem('card-one')]))
+  drawAt('/feed/dismissed')
+  const restore = await screen.findByRole('button', { name: 'TeaNode on your phone: Restore' })
+  const cards = screen.getAllByRole('article')
+  expect(cards[0].getAttribute('aria-labelledby')).toBe('app-promo-title')
+  fireEvent.click(restore)
+  expect(notices.done).toHaveBeenCalledWith('Card restored')
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'TeaNode on your phone' })).toBeNull())
+  expect(readAppPromoDismissed()).toBe(false)
+})
+
+it('dismisses the phone apps card like any other card, with Undo', async () => {
+  setAppPromoDismissed(false)
+  execute.mockImplementation(async () => listing([]))
+  drawAt('/feed')
+  fireEvent.click(await screen.findByRole('button', { name: 'TeaNode on your phone: Dismiss' }))
+  expect(notices.done).toHaveBeenCalledWith('Dismissed 1 card.', expect.objectContaining({ label: 'Undo' }))
+  expect(readAppPromoDismissed()).toBe(true)
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'TeaNode on your phone' })).toBeNull())
+  const undo = notices.done.mock.calls[notices.done.mock.calls.length - 1][1] as { run: () => Promise<void> }
+  await act(() => undo.run())
+  expect(await screen.findByRole('heading', { name: 'TeaNode on your phone' })).toBeTruthy()
+  expect(readAppPromoDismissed()).toBe(false)
 })

@@ -35,6 +35,10 @@
             if let picture = Self.avatarPicture(for: request) {
                 return (picture, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
             }
+            // So is a picture of a coding session's turn.
+            if let picture = Self.herdrFilePicture(for: request) {
+                return (picture, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
             // So is the picture of a feed card.
             if let picture = Self.feedMediaPicture(for: request) {
                 return (picture, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
@@ -152,6 +156,8 @@
                 answer = Self.demoCreditUsage
             } else if query.contains("ReportingCurrency") {
                 answer = #"{"data":{"ReportingCurrency":{"reportingCurrencyCode":"USD","isChosen":true}}}"#
+            } else if query.contains("ReadAIConsent") {
+                answer = Self.aiConsent(isConsentNeeded: Self.screen == "ai-consent")
             } else if query.contains("ReadAgentVoice") {
                 // The conversation and the journal ask whether dictation and voice messages are offered (the document that names
                 // isVoiceMessageAvailable): they are, so the screens show the microphone, the call button and the voice mode. The
@@ -333,7 +339,7 @@
             } else if query.contains("ListAgentHerdrSessions") {
                 return #"{"data":{"ListAgentHerdrSessions":{"computerNames":["laptop","desk"],"failedComputerNames":[],"sessions":["# + sessions.joined(separator: ",") + "]}}}"
             } else if query.contains("ReadAgentHerdrSession") {
-                return #"{"data":{"ReadAgentHerdrSession":{"herdrSession":"# + named + #","turns":[{"herdrTurnRole":"person","turnText":"Add a Contact link to the footer, after About.","turnAt":null},{"herdrTurnRole":"agent","turnText":"I will look at the footer component first.","turnAt":null},{"herdrTurnRole":"tool","turnText":"Read src/Footer.tsx","turnAt":null,"toolInputText":"{\n  \"file_path\": \"src/Footer.tsx\"\n}","toolResultText":"export const footerLinks = [\"About\", \"Privacy\"]"},{"herdrTurnRole":"tool","turnText":"Bash: npm test -- --runInBand src/components/Footer.test.tsx src/components/Header.test.tsx --coverage","turnAt":null,"toolInputText":"{\n  \"command\": \"npm test -- --runInBand src/components/Footer.test.tsx src/components/Header.test.tsx --coverage\"\n}","toolResultText":"Tests: 12 passed, 12 total"},{"herdrTurnRole":"agent","turnText":"The footer lists its links from one array, so the new link is one more entry.\n\n| File | Change |\n|---|---|\n| `src/Footer.tsx` | Contact after About |\n| `src/Footer.test.tsx` | Snapshot updated |\n\n- The tests pass.\n- Nothing else uses the array.","turnAt":null}],"isTruncated":false}}}"#
+                return #"{"data":{"ReadAgentHerdrSession":{"herdrSession":"# + named + #","turns":[{"herdrTurnRole":"person","turnText":"Add a Contact link to the footer, after About.","turnAt":null},{"herdrTurnRole":"agent","turnText":"I will look at the footer component first.","turnAt":null},{"herdrTurnRole":"tool","turnText":"Read src/Footer.tsx","turnAt":null,"toolInputText":"{\n  \"file_path\": \"src/Footer.tsx\"\n}","toolResultText":"export const footerLinks = [\"About\", \"Privacy\"]"},{"herdrTurnRole":"tool","turnText":"Bash: npm test -- --runInBand src/components/Footer.test.tsx src/components/Header.test.tsx --coverage","turnAt":null,"toolInputText":"{\n  \"command\": \"npm test -- --runInBand src/components/Footer.test.tsx src/components/Header.test.tsx --coverage\"\n}","toolResultText":"Tests: 12 passed, 12 total"},{"herdrTurnRole":"tool","turnText":"Bash: npm run screenshot -- footer","turnAt":null,"turnFiles":[{"herdrFileReference":"footer-shot","fileName":"picture-1.png","fileContentType":"image/png","fileByteCount":182000,"filePath":"","fileUrl":"/api/v1/agent/herdr/file?paneId=w1%3Ap1&reference=footer-shot","thumbnailUrl":"/api/v1/agent/herdr/file?paneId=w1%3Ap1&reference=footer-shot&thumbnail=1"}]},{"herdrTurnRole":"agent","turnText":"The footer lists its links from one array, so the new link is one more entry.\n\n| File | Change |\n|---|---|\n| `src/Footer.tsx` | Contact after About |\n| `src/Footer.test.tsx` | Snapshot updated |\n\n- The tests pass.\n- Nothing else uses the array.","turnAt":null,"turnFiles":[{"herdrFileReference":"footer-report","fileName":"footer-review.pdf","fileContentType":"application/pdf","fileByteCount":96000,"filePath":"~/site/out/footer-review.pdf","fileUrl":"/api/v1/agent/herdr/file?paneId=w1%3Ap1&reference=footer-report","thumbnailUrl":""}]},{"herdrTurnRole":"person","turnText":"Add it to the header too.","turnAt":null,"isQueued":true}],"isTruncated":false}}}"#
             } else if query.contains("ReadAgentHerdrScreen") {
                 return #"{"data":{"ReadAgentHerdrScreen":{"herdrSession":"# + named + #","screenText":"$ npm test\n \u001b[1;42;30m PASS \u001b[0m src/Footer.test.tsx\n \u001b[1mTests:\u001b[22m \u001b[32m4 passed\u001b[39m, 4 total"}}}"#
             }
@@ -832,6 +838,15 @@
               "evidenceRecords":[{"factId":"f1","evidenceIndex":0,"recordKind":"mail","recordId":"item-1","passageStartMS":0,"passageEndMS":0,"transcriptRunId":"","recordTitle":"Venue options for the offsite","dashboardPath":"/mailbox/starred/item-1","isUnavailable":false}]
             }}}
             """#
+
+        /// The AI services the server uses, as it answers: the person is asked
+        /// only in `-TeaNodeScreen ai-consent`, where the sheet that asks is up
+        /// as soon as the app opens. Every other demo screen answers that
+        /// nobody needs asking, so nothing covers it.
+        static func aiConsent(isConsentNeeded: Bool) -> String {
+            let providers = #"[{"providerName":"OpenAI","isSelfHosted":false,"usedFor":["conversation","background","embeddings"],"privacyUrl":"https://openai.com/policies/privacy-policy","providerKeys":["demo-openai"]},{"providerName":"Anthropic","isSelfHosted":false,"usedFor":["conversation"],"privacyUrl":"https://www.anthropic.com/legal/privacy","providerKeys":["demo-anthropic"]},{"providerName":"local","isSelfHosted":true,"usedFor":["embeddings","transcription"],"privacyUrl":"","providerKeys":["demo-local"]}]"#
+            return #"{"data":{"ReadAIConsent":{"isConsentNeeded":\#(isConsentNeeded),"providers":\#(providers)}}}"#
+        }
 
         /// Whether a screenshot opens on the main conversation instead of the
         /// list of conversations: `-TeaNodeScreen conversation`, `conversation-link`
