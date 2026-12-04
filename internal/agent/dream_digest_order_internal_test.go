@@ -24,7 +24,7 @@ func TestADigestPageKeepsItsTiersAndGroupsBySourceInsideOne(test *testing.T) {
 		unit("journal", "source-b", models.DocumentJournal),
 		unit("session-b2", "source-b", models.DocumentChat, "Coding Agent"),
 		unit("session-a2", "source-a", models.DocumentChat, "Coding Agent"),
-		unit("with-the-person", "source-b", models.DocumentChat, "Fixture-Person", "someone else"),
+		unit("with-the-person", "source-b", models.DocumentChat, "fixture-person", "someone else"),
 	}
 	sortDigestPage(waiting, []string{"fixture-person"})
 	var order []string

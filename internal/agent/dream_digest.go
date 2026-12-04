@@ -98,7 +98,9 @@ func takesPart(document *models.AgentDocument, names []string) bool {
 		}
 	}
 	for _, participant := range participants {
-		if slices.Contains(names, strings.ToLower(strings.TrimSpace(participant))) {
+		// Exactly as the query that listed the page matches them
+		// (jsonb_exists_any), so the two never rank a unit differently.
+		if slices.Contains(names, participant) {
 			return true
 		}
 	}
