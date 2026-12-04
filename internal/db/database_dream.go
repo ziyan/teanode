@@ -408,12 +408,15 @@ func (self *transaction) ListAgentDocumentsToDigest(agentId string, names []stri
 		SELECT * FROM "agent_document"
 		WHERE `+eligible+`
 		ORDER BY
-			CASE "kind" WHEN 'chat' THEN 0 WHEN 'journal' THEN 1 WHEN 'commit' THEN 2
-				WHEN 'file' THEN CASE WHEN lower("title") ~ ? THEN 3 ELSE 5 END
-				ELSE 4 END,
-			CASE WHEN "kind" = 'chat' AND jsonb_exists_any("metadata"->'participants', ?::text[]) THEN 0 ELSE 1 END,
+			CASE
+				WHEN "kind" = 'chat' AND jsonb_exists_any("metadata"->'participants', ?::text[]) THEN 0
+				WHEN "kind" = 'journal' THEN 1
+				WHEN "kind" = 'commit' THEN 2
+				WHEN "kind" = 'chat' THEN 3
+				WHEN "kind" = 'file' THEN CASE WHEN lower("title") ~ ? THEN 4 ELSE 6 END
+				ELSE 5 END,
 			"happened_at" DESC NULLS LAST
-		LIMIT ?`, agentId, pq.Array(names), proseFile, pq.Array(names), limit))
+		LIMIT ?`, agentId, pq.Array(names), pq.Array(names), proseFile, limit))
 	return documents, backlog, err
 }
 

@@ -579,6 +579,13 @@ func TestACodingSessionIsReadWithoutThePersonInIt(test *testing.T) {
 		put(coding, "agent-alone", now, map[string]any{"participants": []string{"Coding Agent"}, "posts": 1, "assistant": "Coding Agent"})
 		put(archive, "archive-with-assistant-field", now, map[string]any{"participants": []string{"Coding Agent"}, "posts": 1, "assistant": "Coding Agent"})
 		put(archive, "channel-without-the-person", now, map[string]any{"participants": []string{"someone else"}, "posts": 4})
+		journalAt := now.Add(-72 * time.Hour)
+		if _, err := transaction.PutAgentDocument(&models.AgentDocument{
+			AgentID: archive.AgentID, SourceID: archive.ID, ExternalID: "journal-entry-of-the-person",
+			Kind: models.DocumentJournal, Title: "journal", Hash: "journal-hash", HappenedAt: &journalAt,
+		}); err != nil {
+			test.Fatalf("PutAgentDocument journal: %s", err)
+		}
 		put(archive, "with-the-person", now.Add(-48*time.Hour), map[string]any{"participants": []string{"fixture-person", "someone else"}, "posts": 2})
 
 		documents, backlog, err := transaction.ListAgentDocumentsToDigest(archive.AgentID, []string{"fixture-person"}, 10)
@@ -589,8 +596,9 @@ func TestACodingSessionIsReadWithoutThePersonInIt(test *testing.T) {
 		for _, document := range documents {
 			offered = append(offered, document.ExternalID)
 		}
-		// The unit the person took part in comes first, though it is older.
-		if strings.Join(offered, " ") != "with-the-person agent-alone" || backlog != 2 {
+		// The person's own material comes first, though it is older: the chat
+		// they took part in, then their journal, then the coding session.
+		if strings.Join(offered, " ") != "with-the-person journal-entry-of-the-person agent-alone" || backlog != 3 {
 			test.Fatalf("offered %v, %d in the backlog", offered, backlog)
 		}
 		// And the reading's progress counts the same units as waiting.
@@ -598,8 +606,8 @@ func TestACodingSessionIsReadWithoutThePersonInIt(test *testing.T) {
 		if err != nil {
 			test.Fatalf("CountAgentDocumentsReading: %s", err)
 		}
-		if counts.Waiting != 2 {
-			test.Fatalf("progress counts %d waiting, want 2", counts.Waiting)
+		if counts.Waiting != 3 {
+			test.Fatalf("progress counts %d waiting, want 3", counts.Waiting)
 		}
 	})
 }

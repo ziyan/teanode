@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"fmt"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -72,16 +71,13 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 	// service metered by the call gets one, a model of the person's own
 	// as many as it can take. Each batch marks its own documents read as
 	// it finishes, so a night that ends between batches loses nothing.
-	// A batch is one source's documents. The night's order puts chat
-	// before notes before code, and where that order crossed from one
-	// source into another inside a batch the model carried the page it
-	// had just filed to across the line: eleven facts about a checkout,
-	// then a chat's news filed to the checkout's page. Sorted by source
-	// behind the night's order, and cut where the source changes, a
-	// batch holds things that belong together.
-	sort.SliceStable(waiting, func(left, right int) bool {
-		return waiting[left].SourceID < waiting[right].SourceID
-	})
+	// A batch is a run of one source's documents, in the night's order.
+	// The order puts the person's own material before a coding agent's
+	// sessions, so it is not sorted by source: that would read a session
+	// ahead of the person's journal. A batch is cut where the source
+	// changes, so what it holds belongs together: where the order crossed
+	// from one source into another inside a batch the model carried the
+	// page it had just filed to across the line.
 	var mutex sync.Mutex
 	complete := dreamDigestCompletion(record, budget, &mutex)
 	var group sync.WaitGroup

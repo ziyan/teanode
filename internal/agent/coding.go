@@ -64,10 +64,6 @@ const codingLessonFloor = 0.45
 // again from its own recital would confirm itself.
 const CodingMemoryTag = "teanode-memory"
 
-// CodingAssistants are the source types whose transcripts are coding
-// sessions, which a capture asks to read again.
-var CodingAssistants = models.CodingAssistantTypes
-
 // CodingRequest is where a coding session is and what it asks.
 type CodingRequest struct {
 	// Directory is the session's working directory, absolute, on the
@@ -328,8 +324,8 @@ func (self *Agent) CodingPromptRecall(ctx context.Context, found *models.Agent, 
 // while a pass runs reads again after it (see markSource), and a burst of
 // short answers before a pass begins is that one pass.
 func CaptureCodingSession(tx db.Transaction, agentId, computerName, assistant string) (bool, error) {
-	if !slices.Contains(CodingAssistants, assistant) {
-		return false, fmt.Errorf("a coding tool is one of %s, not %q", strings.Join(CodingAssistants, ", "), assistant)
+	if !slices.Contains(models.CodingAssistantTypes, assistant) {
+		return false, fmt.Errorf("a coding tool is one of %s, not %q", strings.Join(models.CodingAssistantTypes, ", "), assistant)
 	}
 	sources, err := tx.ListAgentSources(agentId)
 	if err != nil {
