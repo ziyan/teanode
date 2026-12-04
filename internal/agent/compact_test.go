@@ -427,3 +427,107 @@ func TestAQuietConversationIsCompactedAfterTheTurnNotBeforeIt(t *testing.T) {
 		t.Fatalf("the next turn starts from the note (%v) without the oldest turn (%v)", hasNote, hasOldest)
 	}
 }
+
+// A compaction of a long conversation reads it in parts, and keeps each
+// part's note as it is written: cut short after two parts, by a provider
+// that stops answering, it has stored a note and moved the conversation's
+// mark past what those parts read, so the next compaction goes on from
+// there instead of starting over.
+func TestACompactionCutShortKeepsThePartsItRead(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+
+	var notesAsked int
+	var mutex sync.Mutex
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Method == http.MethodGet && strings.HasSuffix(request.URL.Path, "/models") {
+			writer.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprint(writer, `{"data":[{"id":"thinker"}]}`)
+			return
+		}
+		var body map[string]any
+		_ = json.NewDecoder(request.Body).Decode(&body)
+		said := "The answer."
+		if strings.Contains(lastThingAsked(body), "Write a note that stands in for it") {
+			mutex.Lock()
+			notesAsked++
+			asked := notesAsked
+			mutex.Unlock()
+			if asked > 2 {
+				http.Error(writer, `{"error":{"message":"the provider is down"}}`, http.StatusBadRequest)
+				return
+			}
+			said = "Note after part " + strconv.Itoa(asked) + "."
+		}
+		content, _ := json.Marshal(said)
+		if stream, _ := body["stream"].(bool); !stream {
+			writer.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(writer, `{"id":"d","model":"m","choices":[{"message":{"role":"assistant","content":%s},"finish_reason":"stop"}],"usage":{"prompt_tokens":50,"completion_tokens":10}}`, content)
+			return
+		}
+		writer.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprintf(writer, "data: {\"id\":\"s1\",\"model\":\"m\",\"choices\":[{\"delta\":{\"content\":%s},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":50,\"completion_tokens\":10}}\n\ndata: [DONE]\n\n", content)
+	}))
+	defer server.Close()
+	configuration := config.Default()
+	configuration.Agent.Enabled = true
+	configuration.Agent.Features.Dreaming = new(bool)
+	configuration.Agent.Providers = []config.AgentProvider{{Name: "fake", Kind: "openai", BaseURL: server.URL, APIKey: "k"}}
+	configuration.Agent.Models.Default = "fake:thinker"
+	registry, err := llm.Open(&configuration.Agent)
+	if err != nil {
+		t.Fatalf("llm.Open: %s", err)
+	}
+	store, err := storage.Open(&storage.Settings{Directory: t.TempDir()})
+	if err != nil {
+		t.Fatalf("storage.Open: %s", err)
+	}
+	worker := agent.New(&agent.Settings{Database: database, Storage: store, Registry: registry, Configuration: func() *config.Configuration { return configuration }, Instance: "test", Tick: time.Hour})
+	worker.SetOperationsFactory(func(context.Context, *models.User) (agent.Operations, error) {
+		return &fakeOperations{permissions: models.NewEffectivePermissions(nil)}, nil
+	})
+	var owner *models.User
+	var found *models.Agent
+	var conversation *models.AgentConversation
+	filler := strings.Repeat("The plumber's invoice, the mooring fee, the regatta on the 21st. ", 60)
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		var err error
+		if owner, err = tx.CreateUser(&models.User{Username: "alice", Name: "Alice Example"}); err != nil {
+			t.Fatalf("CreateUser: %s", err)
+		}
+		if found, err = tx.CreateAgent(&models.Agent{UserID: owner.ID, Enabled: true, Name: "Bertie"}); err != nil {
+			t.Fatalf("CreateAgent: %s", err)
+		}
+		if conversation, err = tx.CreateAgentConversation(&models.AgentConversation{AgentID: found.ID, Kind: models.AgentConversationMain, LastAt: time.Now()}); err != nil {
+			t.Fatalf("CreateAgentConversation: %s", err)
+		}
+		for turn := 1; turn <= 30; turn++ {
+			for _, message := range []*models.AgentMessage{
+				{ConversationID: conversation.ID, Role: "user", Content: "turn " + strconv.Itoa(turn) + ": " + filler},
+				{ConversationID: conversation.ID, Role: "assistant", Content: "reply " + strconv.Itoa(turn) + ": " + filler},
+			} {
+				if _, err := tx.AppendAgentMessage(message); err != nil {
+					t.Fatalf("AppendAgentMessage: %s", err)
+				}
+			}
+		}
+	})
+	operations := &fakeOperations{permissions: models.NewEffectivePermissions(nil)}
+	run, err := worker.Ask(&agent.AskSettings{Agent: found, Owner: owner, Operations: operations, Conversation: conversation, Message: "and the regatta?", Surface: "cli"})
+	if err != nil {
+		t.Fatalf("Ask: %s", err)
+	}
+	collect(run)
+
+	if notesAsked < 3 {
+		t.Fatalf("the compaction asked for %d notes; the conversation is meant to need more than two parts", notesAsked)
+	}
+	kept := dbtest.QueryString(t, database, `SELECT coalesce(string_agg("content", '|' ORDER BY "created_at"), '') FROM "agent_message" WHERE "conversation_id" = '`+conversation.ID+`' AND "role" = 'compaction'`)
+	if !strings.Contains(kept, "Note after part 2.") {
+		t.Fatalf("the parts read before the provider stopped left no note: %q", kept)
+	}
+	through := dbtest.QueryString(t, database, `SELECT coalesce("compacted_through", '') FROM "agent_conversation" WHERE "id" = '`+conversation.ID+`'`)
+	if through == "" {
+		t.Fatal("the conversation's mark did not move")
+	}
+}

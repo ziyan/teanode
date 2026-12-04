@@ -325,8 +325,9 @@ func (self *AskRun) compact(ctx context.Context, provider llm.Provider, model, m
 	if !self.isQuietCompaction {
 		self.sayNote(models.NoteCompacting, "")
 	}
-	note := ""
-	for _, chunk := range chunkHistory(older, compactChunkTokens) {
+	note, noteId := "", ""
+	chunks := chunkHistory(older, compactChunkTokens)
+	for index, chunk := range chunks {
 		prompt, err := render("compact.txt", map[string]any{"Previous": note, "Conversation": renderMessages(chunk)})
 		if err != nil {
 			return nil, err
@@ -340,14 +341,51 @@ func (self *AskRun) compact(ctx context.Context, provider llm.Provider, model, m
 		if note == "" {
 			return nil, errors.New("the model wrote no note")
 		}
+		// Each part's note is kept as it is written, with the last message
+		// it stands in for, so a compaction cut short by a restart or a
+		// stopped turn keeps what it did and the next one goes on from
+		// there. One that kept nothing until its last part, of a long
+		// conversation, could be cut short every time and start over each
+		// time from further back. A message read in parts is kept only once
+		// its last part is in the note.
+		isLast := index == len(chunks)-1
+		if !isLast {
+			partThrough := lastSourceID(chunk)
+			if partThrough == "" || partThrough == firstSourceID(chunks[index+1]) {
+				continue
+			}
+			if err := self.keepCompaction(ctx, &noteId, note, partThrough); err != nil {
+				return nil, err
+			}
+		}
 	}
 	for _, shared := range sharedNotices {
 		if readsMarker(older, shared.marker) && !strings.Contains(note, shared.marker) {
 			note += "\n\n" + shared.notice
 		}
 	}
+	if err := self.keepCompaction(ctx, &noteId, note, through); err != nil {
+		return nil, err
+	}
+	self.settings.Conversation.CompactedThrough = through
+	if !self.isQuietCompaction {
+		self.sayNote(models.NoteCompacted, note)
+	}
+	return append([]llm.ChatMessage{compactionNote(note)}, tail...), nil
+}
+
+// keepCompaction stores a note and the last message it stands in for. The
+// parts of one compaction share one stored note, written over as each part
+// is read.
+func (self *AskRun) keepCompaction(ctx context.Context, noteId *string, note, through string) error {
 	if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-		if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: self.settings.Conversation.ID, Role: roleCompaction, Content: note}); err != nil {
+		if *noteId == "" {
+			kept, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: self.settings.Conversation.ID, Role: roleCompaction, Content: note})
+			if err != nil {
+				return err
+			}
+			*noteId = kept.ID
+		} else if err := tx.ReplaceAgentMessageContent(self.settings.Conversation.ID, *noteId, note); err != nil {
 			return err
 		}
 		_, err := tx.UpdateAgentConversation(self.settings.Conversation.ID, func(conversation *models.AgentConversation) error {
@@ -356,11 +394,28 @@ func (self *AskRun) compact(ctx context.Context, provider llm.Provider, model, m
 		})
 		return err
 	}); err != nil {
-		return nil, err
+		return err
 	}
 	self.settings.Conversation.CompactedThrough = through
-	if !self.isQuietCompaction {
-		self.sayNote(models.NoteCompacted, note)
+	return nil
+}
+
+// lastSourceID and firstSourceID are the stored message a part of the
+// history ends and begins with, or empty when it holds none.
+func lastSourceID(part []llm.ChatMessage) string {
+	for index := len(part) - 1; index >= 0; index-- {
+		if part[index].SourceID != "" {
+			return part[index].SourceID
+		}
 	}
-	return append([]llm.ChatMessage{compactionNote(note)}, tail...), nil
+	return ""
+}
+
+func firstSourceID(part []llm.ChatMessage) string {
+	for _, message := range part {
+		if message.SourceID != "" {
+			return message.SourceID
+		}
+	}
+	return ""
 }
