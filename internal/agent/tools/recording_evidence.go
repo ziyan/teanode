@@ -94,6 +94,24 @@ func WithRecordingRevisionEvidence(ctx context.Context, run Run, result *Result,
 	return WithRecordingMemoryEvidence(ctx, run, result, []*models.AgentNode{node}, nil, evidence)
 }
 
+// recordingEvidenceChunkSize is how many ids one lookup carries. PostgreSQL
+// refuses a statement with more than 65535 parameters, and a page can be
+// cited by any number of facts.
+const recordingEvidenceChunkSize = 5000
+
+// recordingEvidenceChunks splits ids into lists a single query may carry.
+func recordingEvidenceChunks(ids []string) [][]string {
+	var chunks [][]string
+	for len(ids) > recordingEvidenceChunkSize {
+		chunks = append(chunks, ids[:recordingEvidenceChunkSize])
+		ids = ids[recordingEvidenceChunkSize:]
+	}
+	if len(ids) > 0 {
+		chunks = append(chunks, ids)
+	}
+	return chunks
+}
+
 // RecordingEvidenceOf says whether evidence rests on recorded words, by
 // following each citation to the document or the page it names and, for a
 // page, to whatever its facts and overview cite in turn.
@@ -102,13 +120,13 @@ func WithRecordingRevisionEvidence(ctx context.Context, run Run, result *Result,
 // deleted or replaced, another agent's, a page that is gone -- counts as
 // recorded: the turn is held to lookups, as it is after it sees a
 // recording, and still sees what it looked up. Refusing the lookup
-// instead left a dream unable to read any page that cited one deleted
-// document, and with thousands of those it read a few dozen documents a
-// night while its backlog grew. Only a failed read of the database is an
-// error.
+// instead would leave a dream unable to read any page that cites one
+// deleted document, since such a citation can never be resolved.
+// Only a failed read of the database is an error.
 //
 // Every citation is followed, however many: documents and pages are read
-// a wave at a time, and each is read once.
+// a wave at a time, in chunks that stay under the database's limit on the
+// parameters of one statement, and each is read once.
 func RecordingEvidenceOf(transaction db.Transaction, agentId string, evidence []models.Evidence) (bool, error) {
 	visited := map[string]bool{}
 	sources := map[string]*models.AgentKnowledgeSource{}
@@ -137,9 +155,13 @@ func RecordingEvidenceOf(transaction db.Transaction, agentId string, evidence []
 		}
 		pending = nil
 		if len(documentIds) > 0 {
-			documents, err := transaction.GetAgentDocuments(agentId, documentIds)
-			if err != nil {
-				return true, err
+			var documents []*models.AgentDocument
+			for _, chunk := range recordingEvidenceChunks(documentIds) {
+				found, err := transaction.GetAgentDocuments(agentId, chunk)
+				if err != nil {
+					return true, err
+				}
+				documents = append(documents, found...)
 			}
 			if len(documents) < len(documentIds) {
 				return true, nil
@@ -153,6 +175,7 @@ func RecordingEvidenceOf(transaction db.Transaction, agentId string, evidence []
 				}
 				source, isRead := sources[document.SourceID]
 				if !isRead {
+					var err error
 					source, err = transaction.GetAgentSource(agentId, document.SourceID)
 					if err != nil {
 						return true, err
@@ -166,9 +189,13 @@ func RecordingEvidenceOf(transaction db.Transaction, agentId string, evidence []
 		}
 		if len(memoryIds) > 0 {
 			// A memory citation names a fact or a page.
-			facts, err := transaction.GetAgentFacts(agentId, memoryIds)
-			if err != nil {
-				return true, err
+			var facts []*models.AgentFact
+			for _, chunk := range recordingEvidenceChunks(memoryIds) {
+				found, err := transaction.GetAgentFacts(agentId, chunk)
+				if err != nil {
+					return true, err
+				}
+				facts = append(facts, found...)
 			}
 			isFact := map[string]bool{}
 			for _, fact := range facts {
@@ -182,9 +209,13 @@ func RecordingEvidenceOf(transaction db.Transaction, agentId string, evidence []
 				}
 			}
 			if len(pageIds) > 0 {
-				nodes, err := transaction.GetAgentNodes(agentId, pageIds)
-				if err != nil {
-					return true, err
+				var nodes []*models.AgentNode
+				for _, chunk := range recordingEvidenceChunks(pageIds) {
+					found, err := transaction.GetAgentNodes(agentId, chunk)
+					if err != nil {
+						return true, err
+					}
+					nodes = append(nodes, found...)
 				}
 				if len(nodes) < len(pageIds) {
 					return true, nil
@@ -192,11 +223,13 @@ func RecordingEvidenceOf(transaction db.Transaction, agentId string, evidence []
 				for _, node := range nodes {
 					pending = append(pending, node.OverviewEvidence...)
 				}
-				citations, err := transaction.ListAgentFactEvidenceOn(agentId, pageIds)
-				if err != nil {
-					return true, err
+				for _, chunk := range recordingEvidenceChunks(pageIds) {
+					citations, err := transaction.ListAgentFactEvidenceOn(agentId, chunk)
+					if err != nil {
+						return true, err
+					}
+					pending = append(pending, citations...)
 				}
-				pending = append(pending, citations...)
 			}
 		}
 	}

@@ -189,3 +189,29 @@ func TestRecordingEvidenceFollowsEveryFactOfALargePage(test *testing.T) {
 		}
 	})
 }
+
+// A list of ids longer than one statement may carry is split, whole and in
+// order, so no lookup passes the database's limit on parameters.
+func TestRecordingEvidenceChunksStayUnderTheLimit(test *testing.T) {
+	ids := make([]string, 2*recordingEvidenceChunkSize+3)
+	for index := range ids {
+		ids[index] = fmt.Sprint(index)
+	}
+	chunks := recordingEvidenceChunks(ids)
+	if len(chunks) != 3 {
+		test.Fatalf("%d chunks, want 3", len(chunks))
+	}
+	total := 0
+	for _, chunk := range chunks {
+		if len(chunk) > recordingEvidenceChunkSize {
+			test.Errorf("a chunk of %d ids", len(chunk))
+		}
+		total += len(chunk)
+	}
+	if total != len(ids) || chunks[2][2] != ids[len(ids)-1] {
+		test.Errorf("chunks hold %d of %d ids", total, len(ids))
+	}
+	if len(recordingEvidenceChunks(nil)) != 0 {
+		test.Error("no ids made a chunk")
+	}
+}

@@ -1,0 +1,83 @@
+package agent
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/models"
+)
+
+// A reading cut off by the end of its time is not a model that stopped
+// answering: several batches in flight when the deadline passes come back
+// unanswered together, and none of them is a silence to blame on the model.
+func TestAReadingCutByItsDeadlineRecordsNoSilence(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+
+	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		// Never answers within the reading's time; gives up shortly after so
+		// the test can close the server.
+		select {
+		case <-request.Context().Done():
+		case <-time.After(5 * time.Second):
+		}
+	}))
+	defer provider.Close()
+
+	worker, run := digestSplitWorld(t, database, provider.URL)
+	var files []tinyDocument
+	for _, name := range []string{"first", "second", "third", "fourth"} {
+		files = append(files, tinyDocument{name: name, kind: models.DocumentFile, text: strings.Repeat("words ", 4000)})
+	}
+	fileTinyDocuments(t, database, run, files)
+
+	record := &models.AgentDream{}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	worker.dreamDigest(ctx, run, record, &dreamBudget{})
+
+	if record.LastError != "" {
+		t.Errorf("a reading that ran out of time recorded %q", record.LastError)
+	}
+}
+
+// A reading that cannot start because the day's allowance is spent says so
+// on the night's row, with what was waiting, so the nights that follow can
+// be seen to stop.
+func TestAReadingThatCannotStartSaysWhy(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+
+	provider, prompts := tinyProvider()
+	defer provider.Close()
+
+	worker, run := digestSplitWorld(t, database, provider.URL)
+	fileTinyDocuments(t, database, run, []tinyDocument{{name: "a file", kind: models.DocumentFile, text: "A few lines that say something worth reading."}})
+
+	record := &models.AgentDream{}
+	worker.dreamDigest(context.Background(), run, record, &dreamBudget{exhausted: true})
+
+	if made := prompts(); len(made) > 0 {
+		t.Fatalf("an exhausted allowance still made %d calls", len(made))
+	}
+	if !isStalledDream(&models.AgentDream{FinishedAt: &time.Time{}, LastError: record.LastError, Backlog: record.Backlog}) {
+		t.Errorf("the row says %q with a backlog of %d, which the stall check does not see", record.LastError, record.Backlog)
+	}
+	var documents int
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		counts, err := tx.CountAgentDocumentsReading(run.Agent.ID, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		documents = int(counts.Waiting)
+	})
+	if documents != 1 {
+		t.Errorf("%d documents waiting, want 1", documents)
+	}
+}
