@@ -695,3 +695,37 @@ func TestThePostsOfChatUnitsAreTheirClocksAndAuthors(test *testing.T) {
 		}
 	})
 }
+
+// The last session in a directory is the session's own unit: a subagent it
+// started works in the same directory and is newer, but it is not the
+// session a new one should be shown.
+func TestTheLastCodingSessionInADirectoryIsNotASubagent(test *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		source := knowledgeSource(test, transaction)
+		now := time.Now()
+		put := func(externalId string, happenedAt time.Time, metadata map[string]any) {
+			metadata["assistant"] = "Coding Agent"
+			metadata["directory"] = "/work/garden-app"
+			if _, err := transaction.PutAgentDocument(&models.AgentDocument{
+				AgentID: source.AgentID, SourceID: source.ID, ExternalID: externalId,
+				Kind: models.DocumentChat, Title: externalId, Hash: externalId + "-hash", Metadata: metadata,
+				HappenedAt: &happenedAt,
+			}); err != nil {
+				test.Fatalf("PutAgentDocument %q: %s", externalId, err)
+			}
+		}
+		put("session", now.Add(-time.Hour), map[string]any{})
+		put("subagent", now, map[string]any{"subagentOf": "session"})
+
+		documents, err := transaction.ListAgentCodingDocuments(source.AgentID, "/work/garden-app", nil, 10)
+		if err != nil {
+			test.Fatalf("ListAgentCodingDocuments: %s", err)
+		}
+		if len(documents) != 1 || documents[0].ExternalID != "session" {
+			test.Fatalf("only the session's own unit is listed: %+v", documents)
+		}
+	})
+}

@@ -136,6 +136,9 @@ func TestTheClaudeCodeTypeKeepsOnlyWhatWasSaid(t *testing.T) {
 	}
 	var unit, subagent ScanEntry
 	for _, each := range units {
+		if strings.Contains(each.ExternalID, "session-seven") || strings.Contains(each.Text, "REVIEWRUN") {
+			t.Fatalf("a review run is not read: %+v", each)
+		}
 		switch {
 		case strings.HasPrefix(each.ExternalID, "projects/-work-garden-app/session-two.jsonl#"):
 			if each.Metadata["channel"] != "Renaming the config file" {
@@ -239,6 +242,10 @@ func TestTheCodexTypeKeepsOnlyWhatWasSaid(t *testing.T) {
 			`{"timestamp":"2026-08-15T10:05:03Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Fetching dependencies takes most of it."}]}}` + "\n",
 		"sessions/2026/08/15/rollout-2026-08-15T10-06-00-session-five.jsonl": `{"timestamp":"2026-08-15T10:06:00Z","type":"session_meta","payload":{"id":"session-five","cwd":"/work/garden-app","source":"exec"}}` + "\n" +
 			`{"timestamp":"2026-08-15T10:06:01Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"SCRIPTED summarize the log"}]}}` + "\n",
+		// Codex's own review run: a string under subagent, not a subagent a
+		// session started, so it is not read.
+		"sessions/2026/08/15/rollout-2026-08-15T10-07-00-session-seven.jsonl": `{"timestamp":"2026-08-15T10:07:00Z","type":"session_meta","payload":{"id":"session-seven","cwd":"/work/garden-app","source":{"subagent":"review"}}}` + "\n" +
+			`{"timestamp":"2026-08-15T10:07:01Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"REVIEWRUN check the diff"}]}}` + "\n",
 		// Never named.
 		"sessions/2026/08/16/rollout-2026-08-16T09-00-00-session-six.jsonl": `{"timestamp":"2026-08-16T09:00:00Z","type":"session_meta","payload":{"id":"session-six","cwd":"/work/garden-app","source":"cli"}}` + "\n" +
 			`{"timestamp":"2026-08-16T09:00:01Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Add a  changelog\nentry for the cache fix and nothing else, please, before the release goes out"}]}}` + "\n",
@@ -252,7 +259,7 @@ func TestTheCodexTypeKeepsOnlyWhatWasSaid(t *testing.T) {
 		t.Fatalf("AGENTS.md and the memory file are pages: %+v", pages)
 	}
 	if len(units) != 3 {
-		t.Fatalf("two sessions and a subagent; a script's session is not read: %+v", units)
+		t.Fatalf("two sessions and a subagent; a script's session and a review run are not read: %+v", units)
 	}
 	var unit, subagent ScanEntry
 	for _, each := range units {

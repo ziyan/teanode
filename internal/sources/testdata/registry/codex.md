@@ -67,7 +67,9 @@ records:
           # A session a script ran with codex exec is left out: its prompts
           # are a program's. A subagent another session started is read,
           # its instructions written by the session that gave them.
-          | (($meta.source // "cli" | type) == "object" and ($meta.source | has("subagent"))) as $isSubagent
+          # Only a subagent a session started has thread_spawn; Codex's own
+          # review runs name a string under subagent and are left out.
+          | (($meta.source // "cli" | type) == "object" and (($meta.source.subagent? | type) == "object") and ($meta.source.subagent | has("thread_spawn"))) as $isSubagent
           | select($isSubagent or (($meta.source // "cli" | type) == "string" and $meta.source != "exec" and ($meta.parent_thread_id // "") == ""))
           | ($meta.cwd // "") as $directory
           | select(($directory | excluded) | not)
