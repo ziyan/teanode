@@ -231,6 +231,9 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	// worth more than the last minute of it.
 	finishing, stopFinishing := graceAfter(ctx, time.Minute)
 	defer stopFinishing()
+	// Once the night's row is written, whether this and the nights before
+	// it stopped reading is told in the feed (dream_stall.go).
+	defer self.noteDreamStall(finishing, run)
 	return run.Database().TransactionContext(finishing, func(tx db.Transaction) error {
 		if err := tx.FinishAgentDream(record); err != nil {
 			return err

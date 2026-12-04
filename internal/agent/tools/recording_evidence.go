@@ -3,7 +3,6 @@ package tools
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/db"
@@ -29,7 +28,7 @@ func WithRecordingDocumentEvidence(ctx context.Context, run Run, result *Result,
 	return WithRecordingMemoryEvidence(ctx, run, result, nil, nil, evidence)
 }
 
-// WithRecordingMemoryEvidence follows owned facts and overview citations, with bounded traversal.
+// WithRecordingMemoryEvidence follows owned facts and overview citations.
 func WithRecordingMemoryEvidence(ctx context.Context, run Run, result *Result, nodes []*models.AgentNode, facts []*models.AgentFact, evidence []models.Evidence) (*Result, error) {
 	guard, isGuarded := run.(interface{ GuardRecordingEvidence() bool })
 	if !isGuarded || !guard.GuardRecordingEvidence() {
@@ -95,83 +94,109 @@ func WithRecordingRevisionEvidence(ctx context.Context, run Run, result *Result,
 	return WithRecordingMemoryEvidence(ctx, run, result, []*models.AgentNode{node}, nil, evidence)
 }
 
-// RecordingEvidenceOf refuses missing or unreadable provenance instead of treating it as trusted authority.
+// RecordingEvidenceOf says whether evidence rests on recorded words, by
+// following each citation to the document or the page it names and, for a
+// page, to whatever its facts and overview cite in turn.
+//
+// A citation whose origin cannot be established -- a document since
+// deleted or replaced, another agent's, a page that is gone -- counts as
+// recorded: the turn is held to lookups, as it is after it sees a
+// recording, and still sees what it looked up. Refusing the lookup
+// instead left a dream unable to read any page that cited one deleted
+// document, and with thousands of those it read a few dozen documents a
+// night while its backlog grew. Only a failed read of the database is an
+// error.
+//
+// Every citation is followed, however many: documents and pages are read
+// a wave at a time, and each is read once.
 func RecordingEvidenceOf(transaction db.Transaction, agentId string, evidence []models.Evidence) (bool, error) {
-	pending := append([]models.Evidence{}, evidence...)
 	visited := map[string]bool{}
+	sources := map[string]*models.AgentKnowledgeSource{}
+	pending := evidence
 	for len(pending) > 0 {
-		citation := pending[0]
-		pending = pending[1:]
-		evidenceId := strings.Split(strings.Trim(citation.ID, "[]"), "#")[0]
-		// A passage of a recording is recorded words by definition.
-		if citation.Kind == models.EvidenceRecordingPassage {
-			return true, nil
+		var documentIds, memoryIds []string
+		for _, citation := range pending {
+			// A passage of a recording is recorded words by definition.
+			if citation.Kind == models.EvidenceRecordingPassage {
+				return true, nil
+			}
+			if citation.Kind != models.EvidenceDocument && citation.Kind != models.EvidenceMemory {
+				continue
+			}
+			evidenceId := strings.Split(strings.Trim(citation.ID, "[]"), "#")[0]
+			key := string(citation.Kind) + ":" + evidenceId
+			if visited[key] {
+				continue
+			}
+			visited[key] = true
+			if citation.Kind == models.EvidenceDocument {
+				documentIds = append(documentIds, evidenceId)
+			} else {
+				memoryIds = append(memoryIds, evidenceId)
+			}
 		}
-		if citation.Kind != models.EvidenceDocument && citation.Kind != models.EvidenceMemory {
-			continue
-		}
-		key := string(citation.Kind) + ":" + evidenceId
-		if visited[key] {
-			continue
-		}
-		visited[key] = true
-		if len(visited) > 1000 {
-			return true, fmt.Errorf("recording evidence provenance exceeded its traversal bound")
-		}
-		switch citation.Kind {
-		case models.EvidenceDocument:
-			document, err := transaction.GetAgentDocument(agentId, evidenceId)
+		pending = nil
+		if len(documentIds) > 0 {
+			documents, err := transaction.GetAgentDocuments(agentId, documentIds)
 			if err != nil {
 				return true, err
 			}
-			if document == nil {
-				return true, fmt.Errorf("recording evidence provenance is unavailable")
-			}
-			if isRecording, _ := document.Metadata["isUntrustedRecording"].(bool); isRecording {
+			if len(documents) < len(documentIds) {
 				return true, nil
 			}
-			if document.SourceID != "" {
-				source, err := transaction.GetAgentSource(agentId, document.SourceID)
-				if err != nil {
-					return true, err
+			for _, document := range documents {
+				if isRecording, _ := document.Metadata["isUntrustedRecording"].(bool); isRecording {
+					return true, nil
 				}
-				if source == nil {
-					return true, fmt.Errorf("recording source provenance is unavailable")
+				if document.SourceID == "" {
+					continue
 				}
-				if source.Kind == models.SourceRecording {
+				source, isRead := sources[document.SourceID]
+				if !isRead {
+					source, err = transaction.GetAgentSource(agentId, document.SourceID)
+					if err != nil {
+						return true, err
+					}
+					sources[document.SourceID] = source
+				}
+				if source == nil || source.Kind == models.SourceRecording {
 					return true, nil
 				}
 			}
-		case models.EvidenceMemory:
-			facts, err := transaction.GetAgentFacts(agentId, []string{evidenceId})
+		}
+		if len(memoryIds) > 0 {
+			// A memory citation names a fact or a page.
+			facts, err := transaction.GetAgentFacts(agentId, memoryIds)
 			if err != nil {
 				return true, err
 			}
-			if len(facts) > 0 {
-				for _, fact := range facts {
-					pending = append(pending, fact.Evidence...)
+			isFact := map[string]bool{}
+			for _, fact := range facts {
+				isFact[fact.ID] = true
+				pending = append(pending, fact.Evidence...)
+			}
+			var pageIds []string
+			for _, memoryId := range memoryIds {
+				if !isFact[memoryId] {
+					pageIds = append(pageIds, memoryId)
 				}
-				continue
 			}
-			nodes, err := transaction.GetAgentNodes(agentId, []string{evidenceId})
-			if err != nil {
-				return true, err
-			}
-			if len(nodes) == 0 {
-				return true, fmt.Errorf("recording memory provenance is unavailable")
-			}
-			for _, node := range nodes {
-				pending = append(pending, node.OverviewEvidence...)
-				facts, err := transaction.ListAgentFacts(agentId, node.ID, true, 1000)
+			if len(pageIds) > 0 {
+				nodes, err := transaction.GetAgentNodes(agentId, pageIds)
 				if err != nil {
 					return true, err
 				}
-				if len(facts) >= 1000 {
-					return true, fmt.Errorf("recording memory provenance exceeded its page bound")
+				if len(nodes) < len(pageIds) {
+					return true, nil
 				}
-				for _, fact := range facts {
-					pending = append(pending, fact.Evidence...)
+				for _, node := range nodes {
+					pending = append(pending, node.OverviewEvidence...)
 				}
+				citations, err := transaction.ListAgentFactEvidenceOn(agentId, pageIds)
+				if err != nil {
+					return true, err
+				}
+				pending = append(pending, citations...)
 			}
 		}
 	}

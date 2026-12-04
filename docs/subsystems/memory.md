@@ -725,6 +725,29 @@ agent say it does not know. Gaps are written down, never filled: a run
 with nobody present inventing answers to its own questions is how a graph
 fills with fiction.
 
+### Recorded words and lookups in a dream
+
+A dream that sees recorded words (a meeting recording, or a page whose
+facts cite one) is held to lookups for the rest of its turn:
+`internal/agent/tools/recording_evidence.go` follows each citation of what a
+lookup returns, through facts and pages, to the documents underneath. A
+citation whose origin cannot be established, such as a document deleted or
+replaced since a fact cited it, counts as recorded: the turn is held to
+lookups and still sees the result. Only a failed database read refuses the
+lookup. Every citation is followed, a batch at a time, with no count that
+refuses a large page.
+
+### When the reading stops
+
+Each night's row says why its reading stopped. When the last two finished
+nights both stopped on a fault (the model went quiet, the day's allowance
+ran out, or the provider refused) with documents still waiting, the feed
+gets an alert, "Dreams have stopped reading", with what they read and how
+much waits (`internal/agent/dream_stall.go`). The card is replaced while
+the nights keep stopping and resolved by the first night that reads again.
+A night the server restarted under, or one that ran out of time, does not
+count.
+
 ## The big picture
 
 Facts answer questions a fact is close to. A question about a whole, "what
