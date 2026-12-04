@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
@@ -209,8 +210,18 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 		stopReading()
 		reading, stopReading = context.WithDeadline(ctx, deadline.Add(-dreamGrace))
 	}
+	// A fault the first pass stopped on is cleared if this pass reads
+	// again, so a night that recovered is not counted as stalled; if this
+	// pass reads nothing, what the first said stands.
+	firstStop, digestedBefore := record.LastError, record.Digested
+	if strings.HasSuffix(firstStop, "the reading stops here") {
+		record.LastError = ""
+	}
 	self.dreamDigest(reading, run, record, budget)
 	stopReading()
+	if record.LastError == "" && record.Digested == digestedBefore {
+		record.LastError = firstStop
+	}
 	// Given time of its own when the night has run out: what was filed
 	// tonight and has no vector cannot be found by meaning, and a run of
 	// nights that each ran out before this point left a day of filing

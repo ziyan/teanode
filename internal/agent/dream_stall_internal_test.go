@@ -115,8 +115,13 @@ func TestDreamStallCardResolvesOnlyWhenNothingIsWaitingOrSomethingWasRead(test *
 		test.Fatalf("two stopped nights left %s cards, want 1", got)
 	}
 	dbtest.Exec(test, database, `DELETE FROM agent_document`)
+	// Nothing waiting resolves the card even when the latest nights stopped.
+	night(silent, 0)
+	if got := resolved(); got != "1" {
+		test.Fatalf("nothing waiting left the card open: %s", got)
+	}
 	night("", 0)
 	if got := resolved(); got != "1" {
-		test.Fatalf("a night that found nothing waiting left the card open: %s", got)
+		test.Fatalf("a healthy night disturbed the resolved card: %s", got)
 	}
 }

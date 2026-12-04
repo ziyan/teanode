@@ -20,7 +20,9 @@ func TestAReadingCutByItsDeadlineRecordsNoSilence(t *testing.T) {
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
+	arrived := make(chan struct{}, 16)
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		arrived <- struct{}{}
 		// Never answers within the reading's time; gives up shortly after so
 		// the test can close the server.
 		select {
@@ -38,9 +40,23 @@ func TestAReadingCutByItsDeadlineRecordsNoSilence(t *testing.T) {
 	fileTinyDocuments(t, database, run, files)
 
 	record := &models.AgentDream{}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	// The deadline passes only once at least dreamSilences batches are
+	// waiting on the model, so the cut-off path is the one exercised.
+	go func() {
+		for range dreamSilences {
+			select {
+			case <-arrived:
+			case <-time.After(30 * time.Second):
+			}
+		}
+		cancel()
+	}()
 	worker.dreamDigest(ctx, run, record, &dreamBudget{})
+	if ctx.Err() == nil {
+		t.Fatal("the reading ended before the deadline was reached")
+	}
 
 	if record.LastError != "" {
 		t.Errorf("a reading that ran out of time recorded %q", record.LastError)
@@ -79,5 +95,45 @@ func TestAReadingThatCannotStartSaysWhy(t *testing.T) {
 	})
 	if documents != 1 {
 		t.Errorf("%d documents waiting, want 1", documents)
+	}
+}
+
+// A reading that answered nothing from a small queue still says so: fewer
+// batches than dreamSilences never reach the count of silences.
+func TestASmallQueueThatIsNeverAnsweredRecordsAFault(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+
+	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		http.Error(writer, "unavailable", http.StatusServiceUnavailable)
+	}))
+	defer provider.Close()
+
+	worker, run := digestSplitWorld(t, database, provider.URL)
+	fileTinyDocuments(t, database, run, []tinyDocument{{name: "a file", kind: models.DocumentFile, text: "A few lines that say something worth reading."}})
+
+	record := &models.AgentDream{}
+	worker.dreamDigest(context.Background(), run, record, &dreamBudget{})
+	if !strings.HasSuffix(record.LastError, "the reading stops here") {
+		t.Errorf("one unanswered batch recorded %q", record.LastError)
+	}
+}
+
+// Running out of allowance after a night has read something is not a night
+// that stopped reading.
+func TestAnAllowanceSpentAfterReadingRecordsNoFault(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+
+	provider, _ := tinyProvider()
+	defer provider.Close()
+
+	worker, run := digestSplitWorld(t, database, provider.URL)
+	fileTinyDocuments(t, database, run, []tinyDocument{{name: "a file", kind: models.DocumentFile, text: "A few lines that say something worth reading."}})
+
+	record := &models.AgentDream{Digested: 5}
+	worker.dreamDigest(context.Background(), run, record, &dreamBudget{exhausted: true})
+	if record.LastError != "" {
+		t.Errorf("a night that had read recorded %q", record.LastError)
 	}
 }

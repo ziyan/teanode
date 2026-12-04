@@ -55,6 +55,14 @@ func (self *Agent) noteDreamStall(ctx context.Context, run *Run) {
 		log.Warningf("cannot check whether agent %q's dreams have stopped reading: %s", run.Agent.ID, err)
 		return
 	}
+	// What is waiting now decides first: with nothing waiting there is
+	// nothing to be stalled on, whatever the nights before said.
+	if counts.Waiting == 0 {
+		if open != nil && !open.IsResolved() {
+			self.resolveDreamStall(ctx, run, open)
+		}
+		return
+	}
 	var stalled []*models.AgentDream
 	var latest *models.AgentDream
 	for _, dream := range dreams {
@@ -74,12 +82,9 @@ func (self *Agent) noteDreamStall(ctx context.Context, run *Run) {
 	}
 	if len(stalled) < dreamStallNights {
 		isLatestStalled := len(stalled) > 0
-		if open != nil && !isLatestStalled && (latest.Digested > 0 || counts.Waiting == 0) {
+		if open != nil && !open.IsResolved() && !isLatestStalled && latest.Digested > 0 {
 			self.resolveDreamStall(ctx, run, open)
 		}
-		return
-	}
-	if counts.Waiting == 0 {
 		return
 	}
 	read := 0
