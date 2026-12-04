@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.253.1] - 2026-12-04
+
+### Changed
+
+- Dreams now read every part of a Claude Code or Codex session, including what the agent did on its own after your instruction, not only the parts where you spoke. (#861)
+
 ## [0.253.0] - 2026-12-04
 
 ### Added
