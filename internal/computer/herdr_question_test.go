@@ -165,6 +165,67 @@ func TestAFormWithoutNumbersIsAnsweredWithTheArrows(t *testing.T) {
 	}
 }
 
+// Claude Code holds a message another session sent when the two run with
+// different permissions, and asks whether to deliver it: a form without
+// numbers, whose footer names the key that always delivers rather than
+// Enter. Unrecognized, the phone showed the screen with nothing to answer.
+func TestAHeldMessageFromAnotherSessionIsAQuestion(t *testing.T) {
+	question := recognizeQuestion(CodingAgentKindClaude, readHerdrFixture(t, "claude-held-message"))
+	if question == nil {
+		t.Fatal("no question recognized")
+	}
+	if got := strings.Join(optionLabels(question), " | "); got != "Deny — drop it and tell the sender it was declined | Deliver this message to Claude" || question.CursorOptionNumber != 1 || !question.IsNumberless {
+		t.Fatalf("%s, cursor on %d", got, question.CursorOptionNumber)
+	}
+	for _, said := range []string{"Held message from another session", "From docs-12: the release branch is mine"} {
+		if !strings.Contains(question.QuestionText, said) {
+			t.Errorf("question text %q lacks %q", question.QuestionText, said)
+		}
+	}
+	steps, answeredWith, err := answerSteps(question, []int{2}, "")
+	if err != nil || len(steps) != 1 || strings.Join(steps[0].keys, " ") != "down enter" || answeredWith != "2. Deliver this message to Claude" {
+		t.Errorf("%+v %q %v", steps, answeredWith, err)
+	}
+}
+
+// The footer says "To always deliver in this session, see /config." when
+// the key is not bound, so the match must not depend on its case.
+func TestAHeldMessageFooterIsMatchedWhateverItsCase(t *testing.T) {
+	screen := strings.Replace(readHerdrFixture(t, "claude-held-message"), "ctrl+x a to always deliver", "To always deliver in this session, see /config.", 1)
+	if !strings.Contains(screen, "To always deliver") {
+		t.Fatal("the footer was not replaced")
+	}
+	question := recognizeQuestion(CodingAgentKindClaude, screen)
+	if question == nil || len(question.Options) != 2 || question.CursorOptionNumber != 1 {
+		t.Fatalf("%+v", question)
+	}
+}
+
+// A narrow pane wraps a long label onto a line indented deeper than the
+// labels. That line belongs to the option above it, not to a new option.
+func TestAWrappedLabelInAFormWithoutNumbersIsOneOption(t *testing.T) {
+	screen := strings.Join([]string{
+		" Held message from another session",
+		"",
+		" ❯ Deny — drop it and tell the",
+		"     sender it was declined",
+		"   Deliver this message to Claude and",
+		"     keep going",
+		" ctrl+x a to always deliver ›",
+	}, "\n")
+	question := recognizeQuestion(CodingAgentKindClaude, screen)
+	if question == nil {
+		t.Fatal("no question recognized")
+	}
+	if got := strings.Join(optionLabels(question), " | "); got != "Deny — drop it and tell the sender it was declined | Deliver this message to Claude and keep going" || question.CursorOptionNumber != 1 || !question.IsNumberless {
+		t.Fatalf("%s, cursor on %d", got, question.CursorOptionNumber)
+	}
+	steps, answeredWith, err := answerSteps(question, []int{2}, "")
+	if err != nil || len(steps) != 1 || strings.Join(steps[0].keys, " ") != "down enter" || answeredWith != "2. Deliver this message to Claude and keep going" {
+		t.Errorf("%+v %q %v", steps, answeredWith, err)
+	}
+}
+
 // Claude Code counts down under a request it will deny on its own. The
 // countdown is not part of the question, and the same request a second
 // later is the same question: a fingerprint that followed the clock told
