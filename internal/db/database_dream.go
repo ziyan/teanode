@@ -358,6 +358,14 @@ func (self *transaction) ListAgentDocumentsToDigest(agentId string, names []stri
 	// own; reading it at four hundred a night would take years and file
 	// other people's business.
 	//
+	// A coding agent's session is read whoever is in the unit: after one
+	// instruction an agent works on its own for hours, and a subagent's
+	// conversation is with the session that started it, so most of what
+	// a session did never names the person. It is their work all the
+	// same, done for them, and what was decided and built is in it. The
+	// readers of Claude Code and Codex mark such a unit with the
+	// assistant's name.
+	//
 	// A file with no passages is not offered either. An attachment is
 	// filed before anything can read it -- that is the point of keeping
 	// its bytes -- and a night handed one would show the model a heading
@@ -365,7 +373,7 @@ func (self *transaction) ListAgentDocumentsToDigest(agentId string, names []stri
 	// state it must not reach: read means read. It becomes eligible the
 	// moment something gives it passages.
 	const eligible = `"agent_id" = ? AND NOT jsonb_exists("metadata", 'digested')
-		AND ("kind" <> 'chat' OR (
+		AND ("kind" <> 'chat' OR coalesce("metadata"->>'assistant', '') <> '' OR (
 			jsonb_exists_any("metadata"->'participants', ?::text[])
 			AND coalesce(("metadata"->>'posts')::int, 0) >= 2))
 		AND ("kind" <> 'attachment' OR EXISTS (

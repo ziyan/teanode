@@ -1,6 +1,7 @@
 package db_test
 
 import (
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -542,6 +543,43 @@ func TestAFileNothingHasReadYetIsNotOfferedToANight(t *testing.T) {
 		}
 		if len(documents) != 1 || backlog != 1 {
 			t.Fatalf("and once it has passages it is: %d offered, %d in the backlog", len(documents), backlog)
+		}
+	})
+}
+
+// A chat unit is read only when the person was in it, except a coding
+// agent's: after one instruction the agent works on its own, and a
+// subagent talks only with the session that started it, so those units
+// name only the agent and are read all the same.
+func TestACodingSessionIsReadWithoutThePersonInIt(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		source := knowledgeSource(t, tx)
+		put := func(externalId string, metadata map[string]any) {
+			if _, err := tx.PutAgentDocument(&models.AgentDocument{
+				AgentID: source.AgentID, SourceID: source.ID, ExternalID: externalId,
+				Kind: models.DocumentChat, Title: externalId, Hash: externalId + "-hash", Metadata: metadata,
+			}); err != nil {
+				t.Fatalf("PutAgentDocument %q: %s", externalId, err)
+			}
+		}
+		put("agent-alone", map[string]any{"participants": []string{"Coding Agent"}, "posts": 1, "assistant": "Coding Agent"})
+		put("channel-without-the-person", map[string]any{"participants": []string{"someone else"}, "posts": 4})
+		put("with-the-person", map[string]any{"participants": []string{"fixture-person", "someone else"}, "posts": 2})
+
+		documents, backlog, err := tx.ListAgentDocumentsToDigest(source.AgentID, []string{"fixture-person"}, 10)
+		if err != nil {
+			t.Fatalf("ListAgentDocumentsToDigest: %s", err)
+		}
+		var offered []string
+		for _, document := range documents {
+			offered = append(offered, document.ExternalID)
+		}
+		sort.Strings(offered)
+		if strings.Join(offered, " ") != "agent-alone with-the-person" || backlog != 2 {
+			t.Fatalf("offered %v, %d in the backlog", offered, backlog)
 		}
 	})
 }
