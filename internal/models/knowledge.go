@@ -117,6 +117,11 @@ const (
 	FormatTyped = "typed"
 )
 
+// CodingAssistantTypes are the source types whose transcripts are coding
+// sessions: the Specification.Type of a source that reads a coding
+// agent's own record of its work.
+var CodingAssistantTypes = []string{"claude-code", "codex"}
+
 // AgentKnowledgeFormats is every format a source may be read in.
 var AgentKnowledgeFormats = []string{FormatFiles, FormatJournal, FormatRecords, FormatTyped}
 

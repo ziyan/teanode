@@ -1,7 +1,6 @@
 package db_test
 
 import (
-	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -550,44 +549,57 @@ func TestAFileNothingHasReadYetIsNotOfferedToANight(t *testing.T) {
 // A chat unit is read only when the person was in it, except a coding
 // agent's: after one instruction the agent works on its own, and a
 // subagent talks only with the session that started it, so those units
-// name only the agent and are read all the same.
-func TestACodingSessionIsReadWithoutThePersonInIt(t *testing.T) {
-	database, closeDatabase := dbtest.AcquireDatabase(t)
+// name only the agent and are read all the same. Only a source of a coding
+// agent's type counts: the same metadata in an ordinary archive does not.
+func TestACodingSessionIsReadWithoutThePersonInIt(test *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
-	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		source := knowledgeSource(t, tx)
-		put := func(externalId string, metadata map[string]any) {
-			if _, err := tx.PutAgentDocument(&models.AgentDocument{
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		archive := knowledgeSource(test, transaction)
+		coding, err := transaction.PutAgentSource(&models.AgentKnowledgeSource{
+			AgentID: archive.AgentID, Kind: models.SourceComputer, Name: "coding transcripts", Enabled: true,
+			Specification: models.AgentKnowledgeSpecification{
+				Computer: "laptop", Format: models.FormatTyped, Type: "codex",
+			},
+		})
+		if err != nil {
+			test.Fatalf("PutAgentSource: %s", err)
+		}
+		put := func(source *models.AgentKnowledgeSource, externalId string, happenedAt time.Time, metadata map[string]any) {
+			if _, err := transaction.PutAgentDocument(&models.AgentDocument{
 				AgentID: source.AgentID, SourceID: source.ID, ExternalID: externalId,
 				Kind: models.DocumentChat, Title: externalId, Hash: externalId + "-hash", Metadata: metadata,
+				HappenedAt: &happenedAt,
 			}); err != nil {
-				t.Fatalf("PutAgentDocument %q: %s", externalId, err)
+				test.Fatalf("PutAgentDocument %q: %s", externalId, err)
 			}
 		}
-		put("agent-alone", map[string]any{"participants": []string{"Coding Agent"}, "posts": 1, "assistant": "Coding Agent"})
-		put("channel-without-the-person", map[string]any{"participants": []string{"someone else"}, "posts": 4})
-		put("with-the-person", map[string]any{"participants": []string{"fixture-person", "someone else"}, "posts": 2})
+		now := time.Now()
+		put(coding, "agent-alone", now, map[string]any{"participants": []string{"Coding Agent"}, "posts": 1, "assistant": "Coding Agent"})
+		put(archive, "archive-with-assistant-field", now, map[string]any{"participants": []string{"Coding Agent"}, "posts": 1, "assistant": "Coding Agent"})
+		put(archive, "channel-without-the-person", now, map[string]any{"participants": []string{"someone else"}, "posts": 4})
+		put(archive, "with-the-person", now.Add(-48*time.Hour), map[string]any{"participants": []string{"fixture-person", "someone else"}, "posts": 2})
 
-		documents, backlog, err := tx.ListAgentDocumentsToDigest(source.AgentID, []string{"fixture-person"}, 10)
+		documents, backlog, err := transaction.ListAgentDocumentsToDigest(archive.AgentID, []string{"fixture-person"}, 10)
 		if err != nil {
-			t.Fatalf("ListAgentDocumentsToDigest: %s", err)
+			test.Fatalf("ListAgentDocumentsToDigest: %s", err)
 		}
 		var offered []string
 		for _, document := range documents {
 			offered = append(offered, document.ExternalID)
 		}
-		sort.Strings(offered)
-		if strings.Join(offered, " ") != "agent-alone with-the-person" || backlog != 2 {
-			t.Fatalf("offered %v, %d in the backlog", offered, backlog)
+		// The unit the person took part in comes first, though it is older.
+		if strings.Join(offered, " ") != "with-the-person agent-alone" || backlog != 2 {
+			test.Fatalf("offered %v, %d in the backlog", offered, backlog)
 		}
 		// And the reading's progress counts the same units as waiting.
-		counts, err := tx.CountAgentDocumentsReading(source.AgentID, []string{"fixture-person"})
+		counts, err := transaction.CountAgentDocumentsReading(archive.AgentID, []string{"fixture-person"})
 		if err != nil {
-			t.Fatalf("CountAgentDocumentsReading: %s", err)
+			test.Fatalf("CountAgentDocumentsReading: %s", err)
 		}
 		if counts.Waiting != 2 {
-			t.Fatalf("progress counts %d waiting, want 2", counts.Waiting)
+			test.Fatalf("progress counts %d waiting, want 2", counts.Waiting)
 		}
 	})
 }

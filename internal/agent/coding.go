@@ -66,7 +66,7 @@ const CodingMemoryTag = "teanode-memory"
 
 // CodingAssistants are the source types whose transcripts are coding
 // sessions, which a capture asks to read again.
-var CodingAssistants = []string{"claude-code", "codex"}
+var CodingAssistants = models.CodingAssistantTypes
 
 // CodingRequest is where a coding session is and what it asks.
 type CodingRequest struct {
