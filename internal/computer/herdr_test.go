@@ -170,6 +170,17 @@ func (self *fakeHerdr) serve(connection net.Conn) {
 	_, _ = connection.Write(append(data, '\n'))
 }
 
+// setAgentDirectory says which directory herdr reports a pane's agent in.
+func (self *fakeHerdr) setAgentDirectory(paneId, directory string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	for _, agent := range self.agents {
+		if agent["pane_id"] == paneId {
+			agent["cwd"] = directory
+		}
+	}
+}
+
 func (self *fakeHerdr) setAgent(paneId, codingAgentKind, herdrStatus, codingSessionId, screen string) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
@@ -1374,6 +1385,38 @@ func TestACodexInARenamedDirectoryReadsTheSessionItStarted(t *testing.T) {
 	}
 	if read.HerdrSession.CodingSessionID != "session-pane" || len(read.Turns) == 0 {
 		t.Fatalf("the pane read %q: %+v", read.HerdrSession.CodingSessionID, read.Turns)
+	}
+}
+
+// Herdr can file one pane's Codex session under another, when Codex reports
+// it from a process it shares between sessions. The session belongs to the
+// pane whose directory it started in: that pane reads it, and the pane it was
+// filed under is not given it.
+func TestACodexSessionHerdrFiledUnderAnotherPaneIsReadByItsOwn(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	startedAt := time.Date(2026, 1, 2, 3, 4, 0, 0, time.Local)
+	startCodexAt(t, startedAt)
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "", "")
+	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "session-pane", "")
+	fake.setAgentDirectory("w1:p1", "/work/example")
+	fake.setAgentDirectory("w2:p1", "/work/other")
+	fake.processes = map[string][]map[string]any{
+		"w1:p1": codexProcess(200, "/work/example"),
+		"w2:p1": codexProcess(300, "/work/other"),
+	}
+	writeCodexSession(t, home, "session-pane", startedAt.Add(time.Second), nil)
+	herdr := NewHerdr(home)
+
+	read, err := readTurnsForTest(t, herdr, "w1:p1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.HerdrSession.CodingSessionID != "session-pane" || len(read.Turns) == 0 {
+		t.Fatalf("the pane read %q: %+v", read.HerdrSession.CodingSessionID, read.Turns)
+	}
+	if other, err := readTurnsForTest(t, herdr, "w2:p1"); err == nil && other.HerdrSession.CodingSessionID == "session-pane" {
+		t.Fatal("the pane herdr filed it under still reads it")
 	}
 }
 

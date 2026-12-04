@@ -70,6 +70,7 @@ type codexSessionHeader struct {
 // findCodexSessions gives each Codex pane herdr knows no session for the
 // session found for it. It is called with refreshes held.
 func (self *Herdr) findCodexSessions(ctx context.Context, agents []*herdrAgent) {
+	self.dropMisreportedCodexSessions(ctx, agents)
 	heldIds := map[string]bool{}
 	unknownCounts := map[string]int{}
 	for _, agent := range agents {
@@ -243,3 +244,75 @@ func isPersonsCodexSession(header *codexSessionHeader) bool {
 // codexTerminalOriginators are what Codex's terminal interface calls itself
 // in a session's history, by version.
 var codexTerminalOriginators = []string{"codex-tui", "codex_cli_rs"}
+
+// herdrCheckedSession is whether the session herdr reports for a pane is the
+// pane's own, as last checked.
+type herdrCheckedSession struct {
+	codingSessionID string
+	isPanes         bool
+}
+
+// dropMisreportedCodexSessions forgets a Codex session herdr reports for a
+// pane when its history says it started in another directory. Codex can
+// report a session from a background process it shares between sessions,
+// whose environment names the pane it was first started from, so herdr can
+// file one pane's session under another; the pane it belongs to then finds
+// it held and reads nothing. A session is the pane's when it started in the
+// directory the pane's Codex runs in, or in the one that Codex was started
+// in, for a directory renamed since. A session whose history is not there
+// yet is left as reported. Each pane's verdict is kept until herdr reports
+// another session for it.
+func (self *Herdr) dropMisreportedCodexSessions(ctx context.Context, agents []*herdrAgent) {
+	seen := map[string]bool{}
+	for _, agent := range agents {
+		if agent.Agent != CodingAgentKindCodex || agent.AgentSession == nil || agent.AgentSession.Value == "" {
+			continue
+		}
+		seen[agent.PaneID] = true
+		codingSessionId := agent.AgentSession.Value
+		checked := self.checkedSessions[agent.PaneID]
+		if checked == nil || checked.codingSessionID != codingSessionId {
+			checked = &herdrCheckedSession{codingSessionID: codingSessionId, isPanes: self.isPanesCodexSession(ctx, agent, codingSessionId)}
+			self.checkedSessions[agent.PaneID] = checked
+		}
+		if !checked.isPanes {
+			agent.AgentSession = nil
+		}
+	}
+	for paneId := range self.checkedSessions {
+		if !seen[paneId] {
+			delete(self.checkedSessions, paneId)
+		}
+	}
+}
+
+// isPanesCodexSession says whether a session started where a pane's Codex
+// runs or was started.
+func (self *Herdr) isPanesCodexSession(ctx context.Context, agent *herdrAgent, codingSessionId string) bool {
+	path := findTranscript(self.home, CodingAgentKindCodex, codingSessionId)
+	if path == "" {
+		return true
+	}
+	header := readCodexSessionHeader(path)
+	if header == nil || header.Payload.Cwd == "" || header.Payload.Cwd == agentDirectory(agent) || header.Payload.Cwd == agent.Cwd {
+		return true
+	}
+	processes, err := self.client.paneProcesses(ctx, agent.PaneID)
+	if err != nil {
+		// Unknown: herdr is believed.
+		return true
+	}
+	// Only a Codex seen running in the pane, in neither directory, says
+	// the report is wrong; a pane whose Codex is not seen keeps it.
+	isCodexSeen := false
+	for _, process := range processes {
+		if process.Name != "codex" {
+			continue
+		}
+		isCodexSeen = true
+		if header.Payload.Cwd == process.Cwd || header.Payload.Cwd == processLaunchDirectory(process.ProcessID) {
+			return true
+		}
+	}
+	return !isCodexSeen
+}
