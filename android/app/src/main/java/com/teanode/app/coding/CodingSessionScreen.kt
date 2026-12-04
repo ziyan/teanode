@@ -139,6 +139,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import com.teanode.app.chats.ActionRow
 import com.teanode.app.chats.SelectTextSheet
 import com.teanode.app.chats.shareText
@@ -537,10 +539,18 @@ private fun CodingTranscript(
 private fun CodingTurnActionsSheet(turn: HerdrTurn, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val snackbar = LocalSnackbar.current
+    // A very large turn can overflow the Binder transaction limit when it goes to the clipboard or a share intent; that
+    // throws from the click handler, so say so instead of crashing.
+    val tooLargeWords = stringResource(R.string.coding_turn_too_large)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
             ActionRow(Icons.Outlined.ContentCopy, stringResource(R.string.chats_copy)) {
-                clipboard.setText(AnnotatedString(turn.turnText))
+                try {
+                    clipboard.setText(AnnotatedString(turn.turnText))
+                } catch (failure: Exception) {
+                    snackbar.showProblem(tooLargeWords)
+                }
                 onDismiss()
             }
             ActionRow(Icons.Outlined.TextFields, stringResource(R.string.chats_select)) {
@@ -548,7 +558,11 @@ private fun CodingTurnActionsSheet(turn: HerdrTurn, onSelect: (String) -> Unit, 
                 onSelect(turn.turnText)
             }
             ActionRow(Icons.Outlined.Share, stringResource(R.string.chats_share)) {
-                shareText(context, turn.turnText)
+                try {
+                    shareText(context, turn.turnText)
+                } catch (failure: Exception) {
+                    snackbar.showProblem(tooLargeWords)
+                }
                 onDismiss()
             }
         }
@@ -579,7 +593,11 @@ private const val PICTURE_STAND_IN = "(a picture)"
 private fun CodingTurnView(turn: HerdrTurn, onWantToolDetail: () -> Unit, onHold: (HerdrTurn) -> Unit) {
     val isPerson = turn.herdrTurnRole == "person"
     // A long press on the words opens their actions, as on a chat message.
-    val holdable = Modifier.pointerInput(turn) { detectTapGestures(onLongPress = { onHold(turn) }) }
+    // The same hold is a custom action for TalkBack, which has no long press to make.
+    val actionsLabel = stringResource(R.string.coding_turn_actions)
+    val holdable = Modifier
+        .pointerInput(turn) { detectTapGestures(onLongPress = { onHold(turn) }) }
+        .semantics { onLongClick(label = actionsLabel) { onHold(turn); true } }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (isPerson) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         when (turn.herdrTurnRole) {
             "person" -> if (turn.turnText.isNotEmpty() && !(turn.turnText == PICTURE_STAND_IN && turn.files.isNotEmpty())) {

@@ -1136,7 +1136,9 @@ struct CodingTurnView: View {
             // rather than on the row around it, so a long press lifts just
             // the bubble.
             HStack {
-                MarkdownView(text: turn.turnText)
+                // Selecting is off, so the long press reaches the menu rather
+                // than the system's text selection; Select opens the sheet.
+                MarkdownView(text: turn.turnText, isSelectable: false)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 20, style: .continuous))
