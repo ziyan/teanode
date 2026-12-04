@@ -44,6 +44,8 @@
     <string name="coding_tool_input">输入</string>
     <string name="coding_tool_result">结果</string>
     <string name="coding_queued">排队中</string>
+    <string name="coding_turn_actions">消息操作</string>
+    <string name="coding_turn_too_large">此消息太大，无法复制或分享</string>
     <string name="coding_details">详情</string>
     <string name="coding_hide_details">隐藏详情</string>
     <string name="coding_answer_with_these">用这些回答</string>

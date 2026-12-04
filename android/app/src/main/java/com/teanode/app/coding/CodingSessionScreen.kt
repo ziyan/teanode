@@ -129,6 +129,21 @@ import com.teanode.kit.chats.terminalRuns
 import com.teanode.kit.coding.watchHerdrSession
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
+import com.teanode.app.chats.ActionRow
+import com.teanode.app.chats.SelectTextSheet
+import com.teanode.app.chats.shareText
 
 /** What a session shows: what was said, the agents it started, or its screen. */
 internal enum class CodingPart { Turns, Agents, Screen }
@@ -481,6 +496,10 @@ private fun CodingTranscript(
 ) {
     val listState = rememberLazyListState()
     val itemCount = turns.size + 3
+    // The turn whose words were held, and the words opened to select part of them: the sheets are the list's, not a
+    // row's, so neither closes when its turn scrolls away.
+    var holdingTurn by remember { mutableStateOf<HerdrTurn?>(null) }
+    var selectingText by remember { mutableStateOf<String?>(null) }
     // New turns keep the view at the end only when the person was there; one reading earlier turns is not pulled away.
     val isAtEnd by remember { androidx.compose.runtime.derivedStateOf { val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0; last >= listState.layoutInfo.totalItemsCount - 2 } }
     LaunchedEffect(turns.size, session.question, session.isWorking, isRead) {
@@ -491,7 +510,7 @@ private fun CodingTranscript(
             if (isTruncated && turnCount < GREATEST_TURN_COUNT) {
                 item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { OutlinedButton(onClick = onShowEarlier) { Text(stringResource(R.string.coding_show_earlier_turns)) } } }
             }
-            items(turns.size) { index -> CodingTurnView(turns[index], onWantToolDetail) }
+            items(turns.size) { index -> CodingTurnView(turns[index], onWantToolDetail, onHold = { turn -> holdingTurn = turn }) }
             item {
                 if (session.isWorking && isRead) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -509,6 +528,44 @@ private fun CodingTranscript(
             item { CodingQuestionCard(session, onAnswer) }
         }
         if (!isRead) LoadingState()
+    }
+    holdingTurn?.let { turn -> CodingTurnActionsSheet(turn, onSelect = { text -> selectingText = text }, onDismiss = { holdingTurn = null }) }
+    selectingText?.let { text -> SelectTextSheet(text, onDismiss = { selectingText = null }) }
+}
+
+/** What holding a turn's words offers, as a chat message does: copy them whole, open them to select part, or share them. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CodingTurnActionsSheet(turn: HerdrTurn, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val snackbar = LocalSnackbar.current
+    // A very large turn can overflow the Binder transaction limit when it goes to the clipboard or a share intent; that
+    // throws from the click handler, so say so instead of crashing.
+    val tooLargeWords = stringResource(R.string.coding_turn_too_large)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
+            ActionRow(Icons.Outlined.ContentCopy, stringResource(R.string.chats_copy)) {
+                try {
+                    clipboard.setText(AnnotatedString(turn.turnText))
+                } catch (failure: Exception) {
+                    snackbar.showProblem(tooLargeWords)
+                }
+                onDismiss()
+            }
+            ActionRow(Icons.Outlined.TextFields, stringResource(R.string.chats_select)) {
+                onDismiss()
+                onSelect(turn.turnText)
+            }
+            ActionRow(Icons.Outlined.Share, stringResource(R.string.chats_share)) {
+                try {
+                    shareText(context, turn.turnText)
+                } catch (failure: Exception) {
+                    snackbar.showProblem(tooLargeWords)
+                }
+                onDismiss()
+            }
+        }
     }
 }
 
@@ -533,19 +590,25 @@ private const val PICTURE_STAND_IN = "(a picture)"
  * marked queued.
  */
 @Composable
-private fun CodingTurnView(turn: HerdrTurn, onWantToolDetail: () -> Unit) {
+private fun CodingTurnView(turn: HerdrTurn, onWantToolDetail: () -> Unit, onHold: (HerdrTurn) -> Unit) {
     val isPerson = turn.herdrTurnRole == "person"
+    // A long press on the words opens their actions, as on a chat message.
+    // The same hold is a custom action for TalkBack, which has no long press to make.
+    val actionsLabel = stringResource(R.string.coding_turn_actions)
+    val holdable = Modifier
+        .pointerInput(turn) { detectTapGestures(onLongPress = { onHold(turn) }) }
+        .semantics { onLongClick(label = actionsLabel) { onHold(turn); true } }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (isPerson) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         when (turn.herdrTurnRole) {
             "person" -> if (turn.turnText.isNotEmpty() && !(turn.turnText == PICTURE_STAND_IN && turn.files.isNotEmpty())) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Box(Modifier.padding(start = 56.dp).alpha(if (turn.isQueued == true) 0.6f else 1f).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                        SelectionContainer { Text(turn.turnText, color = MaterialTheme.colorScheme.onPrimaryContainer) }
+                    Box(Modifier.padding(start = 56.dp).alpha(if (turn.isQueued == true) 0.6f else 1f).clip(RoundedCornerShape(20.dp)).then(holdable).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text(turn.turnText, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                 }
             }
             "tool" -> CodingToolTurnView(turn, onWantToolDetail)
-            else -> SelectionContainer { CodingMarkdown(turn.turnText) }
+            else -> Box(holdable) { CodingMarkdown(turn.turnText) }
         }
         if (turn.files.isNotEmpty()) CodingTurnFiles(turn.files, isTrailing = isPerson)
         if (turn.isQueued == true) Text(stringResource(R.string.coding_queued), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

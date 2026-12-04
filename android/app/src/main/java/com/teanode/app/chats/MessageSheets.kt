@@ -183,8 +183,9 @@ fun MessageActionsSheet(line: TranscriptLine, model: ConversationModel, reader: 
 @Composable
 private fun Modifier.verticalScrollBox(): Modifier = this.verticalScroll(rememberScrollState())
 
+/** One action of a message's sheet: its symbol and its words, the whole row pressable. */
 @Composable
-private fun ActionRow(icon: ImageVector, title: String, isDestructive: Boolean = false, onClick: () -> Unit) {
+internal fun ActionRow(icon: ImageVector, title: String, isDestructive: Boolean = false, onClick: () -> Unit) {
     val color = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically,
