@@ -142,6 +142,11 @@ type GraphOperation interface {
 
 	// ListAgentFacts is a page's facts, live ones first by use.
 	ListAgentFacts(agentId, nodeId string, includeDormant bool, limit int) ([]*models.AgentFact, error)
+	// ListAgentFactEvidenceOn is what every fact on these pages cites,
+	// dormant and replaced ones included, however many there are: it is
+	// all a provenance check needs of them, so the rest of each fact is
+	// not read.
+	ListAgentFactEvidenceOn(agentId string, nodeIds []string) ([]models.Evidence, error)
 	// ListAgentFactsLively is the same, most recently wanted or changed
 	// first, for a reader that has room for only some of them.
 	ListAgentFactsLively(agentId, nodeId string, limit int) ([]*models.AgentFact, error)
@@ -1291,6 +1296,31 @@ func (self *transaction) ListAgentFacts(agentId, nodeId string, includeDormant b
 		query = query.Where(`NOT "dormant" AND "superseded_by" IS NULL`)
 	}
 	return self.factsFrom(query.Order(`"number" ASC`).Limit(limit))
+}
+
+func (self *transaction) ListAgentFactEvidenceOn(agentId string, nodeIds []string) ([]models.Evidence, error) {
+	if agentId == "" || len(nodeIds) == 0 {
+		return nil, nil
+	}
+	var rows []struct {
+		Evidence []byte `gorm:"column:evidence"`
+	}
+	if err := self.tx.Raw(`SELECT "evidence" FROM "agent_fact" WHERE "agent_id" = ? AND "node_id" IN ? AND "evidence" IS NOT NULL`, agentId, nodeIds).
+		Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	var evidence []models.Evidence
+	for _, row := range rows {
+		if len(row.Evidence) == 0 {
+			continue
+		}
+		var citations []models.Evidence
+		if err := json.Unmarshal(row.Evidence, &citations); err != nil {
+			return nil, err
+		}
+		evidence = append(evidence, citations...)
+	}
+	return evidence, nil
 }
 
 func (self *transaction) ListAgentFactsOfKindNewestFirst(agentId, nodeId string, factKind models.AgentFactKind, limit int) ([]*models.AgentFact, error) {

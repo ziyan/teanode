@@ -52,6 +52,34 @@ func (self *Agent) dreamDigest(ctx context.Context, run *Run, record *models.Age
 			return
 		}
 	}
+	self.noteReadingNeverStarted(ctx, run, record, budget)
+}
+
+// noteReadingNeverStarted writes on the night's row why the reading stopped
+// when it could not read at all (nothing was read tonight), because the day's allowance was already
+// spent or the provider refused, while documents are waiting. The loop above
+// records the reason itself once a batch goes unanswered; with no batch ever
+// sent, nothing else would say so, and the night would look like one that
+// caught up.
+func (self *Agent) noteReadingNeverStarted(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget) {
+	if ctx.Err() != nil || budget.left() || record.LastError != "" || record.Digested > 0 {
+		return
+	}
+	var backlog int64
+	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		_, backlog, err = tx.ListAgentDocumentsToDigest(run.Agent.ID, chatNamesOf(run.Owner), 1)
+		return err
+	}); err != nil {
+		log.Warningf("cannot count what is waiting to be read: %s", err)
+		return
+	}
+	if backlog == 0 {
+		return
+	}
+	if record.Backlog == 0 {
+		record.Backlog = int(backlog)
+	}
+	record.LastError = budget.whyItStopped()
 }
 
 // digestTier mirrors the priority tiers of ListAgentDocumentsToDigest: a
@@ -147,6 +175,9 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 	// two hundred and forty it had time for. Three in a row is a model
 	// that is not answering tonight.
 	silent := 0
+	// Whether any batch of this page was answered, and whether any was left
+	// unanswered while the reading still had its time and its allowance.
+	hasAnswered, hasUnanswered := false, false
 	for start := 0; start < len(waiting); {
 		mutex.Lock()
 		halt := stopped
@@ -207,6 +238,14 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 					stopped = true
 					return
 				}
+				// A batch cut off by the end of the reading's time
+				// is not a silence either: a night that used all of
+				// its reading time is healthy, and the next night
+				// carries on from where it was.
+				if ctx.Err() != nil {
+					return
+				}
+				hasUnanswered = true
 				silent++
 				if silent >= dreamSilences {
 					record.LastError = readingStopReason(self.budgetNow(ctx, run))
@@ -214,10 +253,18 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 				}
 				return
 			}
+			hasAnswered = true
 			silent = 0
 		}()
 	}
 	group.Wait()
+	// A page with fewer batches than dreamSilences never reaches the
+	// count above, so every batch failing would leave the row saying
+	// nothing was wrong. Said as the loop says it when the model is quiet.
+	if hasUnanswered && !hasAnswered && !stopped && ctx.Err() == nil && record.LastError == "" {
+		record.LastError = readingStopReason(self.budgetNow(ctx, run))
+		stopped = true
+	}
 	return stopped
 }
 

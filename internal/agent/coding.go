@@ -388,12 +388,16 @@ func (self *Agent) codingMemory(ctx context.Context, found *models.Agent, owner 
 		if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
 			for _, page := range shown.Pages {
 				node, err := transaction.GetAgentNode(found.ID, page.Path)
-				if err != nil || node == nil {
+				if err != nil {
 					recordingEvidenceSafetyOf(ctx).restrict()
-					if err == nil {
-						err = fmt.Errorf("recording checkout provenance is unavailable")
-					}
 					return err
+				}
+				if node == nil {
+					// A page gone since it was shown cannot say where its
+					// facts came from: held to lookups, as for a recording,
+					// rather than refused.
+					recordingEvidenceSafetyOf(ctx).restrict()
+					continue
 				}
 				if err := checkRecordingPromptEvidence(ctx, transaction, found.ID, []*models.AgentNode{node}, page.Facts, nil); err != nil {
 					return err
