@@ -39,7 +39,8 @@ type KnowledgeOperation interface {
 
 	// ListAgentCodingDocuments is the newest chat units a coding tool's
 	// session in a directory was filed as, newest first: the documents
-	// whose metadata names that working directory and an assistant.
+	// whose metadata names that working directory and an assistant, leaving
+	// out a subagent's, which is not the session itself.
 	// Where sourceIds is not empty, only theirs.
 	ListAgentCodingDocuments(agentId, directory string, sourceIds []string, limit int) ([]*models.AgentDocument, error)
 
@@ -448,7 +449,7 @@ func (self *transaction) ListAgentCodingDocuments(agentId, directory string, sou
 		limit = 40
 	}
 	return self.documentsFrom(self.tx.
-		Where(`"agent_id" = ? AND "kind" = 'chat' AND "metadata"->>'directory' = ? AND COALESCE("metadata"->>'assistant', '') <> ''`, agentId, directory).
+		Where(`"agent_id" = ? AND "kind" = 'chat' AND "metadata"->>'directory' = ? AND COALESCE("metadata"->>'assistant', '') <> '' AND COALESCE("metadata"->>'subagentOf', '') = ''`, agentId, directory).
 		Where(`? OR "source_id" = ANY(?)`, len(sourceIds) == 0, pq.Array(sourceIds)).
 		Order(`"happened_at" DESC NULLS LAST, "id" DESC`).Limit(limit))
 }

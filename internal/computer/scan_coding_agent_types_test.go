@@ -90,6 +90,17 @@ var claudeCodeSession = strings.Join([]string{
 	`{"type":"user","uuid":"u5","timestamp":"2026-08-14T09:04:00Z","message":{"role":"user","content":[{"type":"text","text":"<system-reminder>REMINDER injected</system-reminder>Thanks, ship it."},{"type":"image","source":{"type":"base64","data":"IMAGEDATA"}}]}}`,
 }, "\n") + "\n"
 
+// A subagent's conversation as Claude Code writes it, in the folder of the
+// session that started it: every line marked as a side conversation, the
+// session's instruction as the "user", with a reminder the tool put in.
+var claudeCodeSubagent = strings.Join([]string{
+	`{"type":"user","uuid":"b1","timestamp":"2026-08-14T09:00:20Z","isSidechain":true,"agentId":"one","cwd":"/work/garden-app","gitBranch":"retry-upload","message":{"role":"user","content":"Find where the upload retries are configured."}}`,
+	`{"type":"user","uuid":"b2","timestamp":"2026-08-14T09:00:21Z","isSidechain":true,"agentId":"one","message":{"role":"user","content":"<system-reminder>SUBAGENTREMINDER report when done</system-reminder>"}}`,
+	`{"type":"assistant","uuid":"b3","timestamp":"2026-08-14T09:00:22Z","isSidechain":true,"agentId":"one","message":{"role":"assistant","content":[{"type":"thinking","thinking":"SUBAGENTTHINKING"},{"type":"tool_use","id":"t9","name":"Grep","input":{"pattern":"SUBAGENTTOOL"}}]}}`,
+	`{"type":"user","uuid":"b4","timestamp":"2026-08-14T09:00:23Z","isSidechain":true,"agentId":"one","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t9","content":"SUBAGENTTOOL upload.go:12"}]}}`,
+	`{"type":"assistant","uuid":"b5","timestamp":"2026-08-14T09:00:24Z","isSidechain":true,"agentId":"one","message":{"role":"assistant","content":[{"type":"text","text":"The retries are set in upload.go."}]}}`,
+}, "\n") + "\n"
+
 // A Codex session as the tool writes it: its own context put into the
 // person's turn, the developer's instructions, reasoning and tool traffic
 // beside what was said.
@@ -110,27 +121,48 @@ func TestTheClaudeCodeTypeKeepsOnlyWhatWasSaid(t *testing.T) {
 	folder := filepath.Join(t.TempDir(), ".claude")
 	writeFiles(t, folder, map[string]string{
 		"CLAUDE.md": "Prefer small commits.\n",
-		"projects/-work-garden-app/memory/testing.md":                 "Run the tests before pushing.\n",
-		"projects/-work-garden-app/session-one.jsonl":                 claudeCodeSession,
-		"projects/-work-garden-app/session-one/subagents/agent.jsonl": `{"type":"assistant","uuid":"x1","timestamp":"2026-08-14T09:00:00Z","message":{"content":[{"type":"text","text":"SUBAGENTFILE"}]}}`,
+		"projects/-work-garden-app/memory/testing.md":                         "Run the tests before pushing.\n",
+		"projects/-work-garden-app/session-one.jsonl":                         claudeCodeSession,
+		"projects/-work-garden-app/session-one/subagents/agent-one.jsonl":     claudeCodeSubagent,
+		"projects/-work-garden-app/session-one/subagents/agent-one.meta.json": `{"agentType":"general-purpose","description":"METAFILE"}`,
 		// Titled only by the tool.
 		"projects/-work-garden-app/session-two.jsonl": `{"type":"user","uuid":"v1","timestamp":"2026-08-16T09:00:00Z","cwd":"/work/garden-app","message":{"role":"user","content":"Rename the config file."}}` + "\n" +
 			`{"type":"ai-title","aiTitle":"Renaming the config file","sessionId":"session-two"}` + "\n",
 		"settings.json": `{"theme":"dark"}`,
 	})
 	pages, units := entriesByKind(scanRegistryType(t, "claude-code", folder, nil, "claude01"))
-	if len(units) != 2 {
-		t.Fatalf("two conversations, one unit each: %+v", units)
+	if len(units) != 3 {
+		t.Fatalf("two sessions and a subagent, one unit each: %+v", units)
 	}
-	var unit ScanEntry
+	var unit, subagent ScanEntry
 	for _, each := range units {
-		if strings.HasPrefix(each.ExternalID, "projects/-work-garden-app/session-two.jsonl#") {
+		if strings.Contains(each.ExternalID, "session-seven") || strings.Contains(each.Text, "REVIEWRUN") {
+			t.Fatalf("a review run is not read: %+v", each)
+		}
+		switch {
+		case strings.HasPrefix(each.ExternalID, "projects/-work-garden-app/session-two.jsonl#"):
 			if each.Metadata["channel"] != "Renaming the config file" {
 				t.Fatalf("a session the person did not title is named by the tool's title: %+v", each.Metadata)
 			}
-		} else {
+		case strings.HasPrefix(each.ExternalID, "projects/-work-garden-app/session-one/subagents/agent-one.jsonl#"):
+			subagent = each
+		default:
 			unit = each
 		}
+	}
+	// A subagent's conversation is the session's instruction and the
+	// subagent's replies, without its tool traffic or the reminders the
+	// tool puts in, named by what it was asked.
+	if subagent.Text == "" || !strings.Contains(subagent.Text, "Claude Code: Find where the upload retries are configured.") || !strings.Contains(subagent.Text, "Claude Code subagent: The retries are set in upload.go.") {
+		t.Fatalf("a subagent's conversation, with who said what: %q", subagent.Text)
+	}
+	for _, dropped := range []string{"SUBAGENTREMINDER", "SUBAGENTTOOL", "SUBAGENTTHINKING", "METAFILE"} {
+		if strings.Contains(subagent.Text, dropped) {
+			t.Fatalf("%s is left out of a subagent's conversation: %q", dropped, subagent.Text)
+		}
+	}
+	if subagent.Metadata["channel"] != "Subagent: Find where the upload retries are configured." || subagent.Metadata["subagentOf"] != "session-one" || subagent.Metadata["directory"] != "/work/garden-app" {
+		t.Fatalf("a subagent is named by its instruction and says which session started it: %+v", subagent.Metadata)
 	}
 	if len(pages) != 2 {
 		t.Fatalf("the standing instructions and the project memory are pages: %+v", pages)
@@ -145,7 +177,7 @@ func TestTheClaudeCodeTypeKeepsOnlyWhatWasSaid(t *testing.T) {
 			t.Fatalf("what was said is kept (%q): %q", said, unit.Text)
 		}
 	}
-	for _, dropped := range []string{"THINKING", "TOOLCALL", "TOOLRESULT", "METALINE", "/clear", "SIDECHAIN", "COMPACTSUMMARY", "SYSTEMLINE", "REMINDER", "IMAGEDATA", "SUBAGENTFILE", "TASKNOTICE", "PEERMESSAGE", "AUTOCONTINUE", "HOOKOUTPUT"} {
+	for _, dropped := range []string{"THINKING", "TOOLCALL", "TOOLRESULT", "METALINE", "/clear", "SIDECHAIN", "COMPACTSUMMARY", "SYSTEMLINE", "REMINDER", "IMAGEDATA", "SUBAGENTREMINDER", "TASKNOTICE", "PEERMESSAGE", "AUTOCONTINUE", "HOOKOUTPUT"} {
 		if strings.Contains(unit.Text, dropped) {
 			t.Fatalf("%s is left out: %q", dropped, unit.Text)
 		}
@@ -203,10 +235,17 @@ func TestTheCodexTypeKeepsOnlyWhatWasSaid(t *testing.T) {
 		"AGENTS.md":                   "Answer briefly.\n",
 		"memories/topics/building.md": "The build uses a remote cache.\n",
 		"sessions/2026/08/15/rollout-2026-08-15T10-00-00-session-three.jsonl": codexSession,
-		"sessions/2026/08/15/rollout-2026-08-15T10-05-00-session-four.jsonl": `{"timestamp":"2026-08-15T10:05:00Z","type":"session_meta","payload":{"id":"session-four","cwd":"/work/garden-app","source":{"subagent":"review"}}}` + "\n" +
-			`{"timestamp":"2026-08-15T10:05:01Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"SUBAGENTTASK read the log"}]}}` + "\n",
+		// A subagent session-three started.
+		"sessions/2026/08/15/rollout-2026-08-15T10-05-00-session-four.jsonl": `{"timestamp":"2026-08-15T10:05:00Z","type":"session_meta","payload":{"id":"session-four","cwd":"/work/garden-app","source":{"subagent":{"thread_spawn":{"parent_thread_id":"session-three","depth":1,"agent_nickname":"Robin"}}}}}` + "\n" +
+			`{"timestamp":"2026-08-15T10:05:01Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Read the build log and say what is slow."}]}}` + "\n" +
+			`{"timestamp":"2026-08-15T10:05:02Z","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"SUBAGENTCALL cat build.log"}}` + "\n" +
+			`{"timestamp":"2026-08-15T10:05:03Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Fetching dependencies takes most of it."}]}}` + "\n",
 		"sessions/2026/08/15/rollout-2026-08-15T10-06-00-session-five.jsonl": `{"timestamp":"2026-08-15T10:06:00Z","type":"session_meta","payload":{"id":"session-five","cwd":"/work/garden-app","source":"exec"}}` + "\n" +
 			`{"timestamp":"2026-08-15T10:06:01Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"SCRIPTED summarize the log"}]}}` + "\n",
+		// Codex's own review run: a string under subagent, not a subagent a
+		// session started, so it is not read.
+		"sessions/2026/08/15/rollout-2026-08-15T10-07-00-session-seven.jsonl": `{"timestamp":"2026-08-15T10:07:00Z","type":"session_meta","payload":{"id":"session-seven","cwd":"/work/garden-app","source":{"subagent":"review"}}}` + "\n" +
+			`{"timestamp":"2026-08-15T10:07:01Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"REVIEWRUN check the diff"}]}}` + "\n",
 		// Never named.
 		"sessions/2026/08/16/rollout-2026-08-16T09-00-00-session-six.jsonl": `{"timestamp":"2026-08-16T09:00:00Z","type":"session_meta","payload":{"id":"session-six","cwd":"/work/garden-app","source":"cli"}}` + "\n" +
 			`{"timestamp":"2026-08-16T09:00:01Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Add a  changelog\nentry for the cache fix and nothing else, please, before the release goes out"}]}}` + "\n",
@@ -219,25 +258,36 @@ func TestTheCodexTypeKeepsOnlyWhatWasSaid(t *testing.T) {
 	if len(pages) != 2 {
 		t.Fatalf("AGENTS.md and the memory file are pages: %+v", pages)
 	}
-	if len(units) != 2 {
-		t.Fatalf("two conversations; a subagent's session and a script's are not: %+v", units)
+	if len(units) != 3 {
+		t.Fatalf("two sessions and a subagent; a script's session and a review run are not read: %+v", units)
 	}
-	var unit ScanEntry
+	var unit, subagent ScanEntry
 	for _, each := range units {
-		if strings.Contains(each.ExternalID, "session-six") {
+		switch {
+		case strings.Contains(each.ExternalID, "session-six"):
 			if each.Metadata["channel"] != "Add a changelog entry for the cache fix and nothing else, pl…" {
 				t.Fatalf("an unnamed session is named by its first words, cut to a line: %+v", each.Metadata)
 			}
-		} else {
+		case strings.Contains(each.ExternalID, "session-four"):
+			subagent = each
+		default:
 			unit = each
 		}
+	}
+	// A subagent's instructions are the session's that gave them, not the
+	// person's; it is named by its nickname and what it was asked.
+	if !strings.Contains(subagent.Text, "Codex: Read the build log and say what is slow.") || !strings.Contains(subagent.Text, "Codex subagent: Fetching dependencies takes most of it.") || strings.Contains(subagent.Text, PersonAuthor) || strings.Contains(subagent.Text, "SUBAGENTCALL") {
+		t.Fatalf("a subagent's conversation, with who said what: %q", subagent.Text)
+	}
+	if subagent.Metadata["channel"] != "Subagent Robin: Read the build log and say what is slow." || subagent.Metadata["subagentOf"] != "session-three" {
+		t.Fatalf("a subagent is named and says which session started it: %+v", subagent.Metadata)
 	}
 	for _, said := range []string{"Why is the build slow?", "The cache is cleared on every run."} {
 		if !strings.Contains(unit.Text, said) {
 			t.Fatalf("what was said is kept (%q): %q", said, unit.Text)
 		}
 	}
-	for _, dropped := range []string{"DEVELOPER", "INSTRUCTIONS", "ENVIRONMENT", "REASONING", "FUNCTIONCALL", "FUNCTIONOUTPUT", "EVENTMESSAGE", "SUBAGENTTASK", "SCRIPTED"} {
+	for _, dropped := range []string{"DEVELOPER", "INSTRUCTIONS", "ENVIRONMENT", "REASONING", "FUNCTIONCALL", "FUNCTIONOUTPUT", "EVENTMESSAGE", "SUBAGENTCALL", "SCRIPTED"} {
 		if strings.Contains(unit.Text, dropped) {
 			t.Fatalf("%s is left out: %q", dropped, unit.Text)
 		}
