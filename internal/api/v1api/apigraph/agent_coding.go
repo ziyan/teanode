@@ -214,8 +214,8 @@ func (self *graph) CaptureAgentCodingSession(ctx context.Context, arguments Capt
 	if err != nil {
 		return false, err
 	}
-	if !slices.Contains(agent.CodingAssistants, arguments.Assistant) {
-		return false, fmt.Errorf("%w: the assistant is one of %s", api.ErrInvalidArguments, strings.Join(agent.CodingAssistants, ", "))
+	if !slices.Contains(models.CodingAssistantTypes, arguments.Assistant) {
+		return false, fmt.Errorf("%w: the assistant is one of %s", api.ErrInvalidArguments, strings.Join(models.CodingAssistantTypes, ", "))
 	}
 	if strings.TrimSpace(arguments.ComputerName) == "" {
 		return false, fmt.Errorf("%w: a computer name is needed", api.ErrInvalidArguments)

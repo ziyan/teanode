@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -53,6 +54,59 @@ func (self *Agent) dreamDigest(ctx context.Context, run *Run, record *models.Age
 	}
 }
 
+// digestTier mirrors the priority tiers of ListAgentDocumentsToDigest: a
+// chat the person took part in, a journal entry, a commit, any other chat
+// (a coding agent's session, which is only offered when the person is not
+// in it), and everything else. The order inside the last tier is not the
+// query's file ranks.
+func digestTier(document *models.AgentDocument, names []string) int {
+	switch document.Kind {
+	case models.DocumentChat:
+		if takesPart(document, names) {
+			return 0
+		}
+		return 3
+	case models.DocumentJournal:
+		return 1
+	case models.DocumentCommit:
+		return 2
+	}
+	return 4
+}
+
+// sortDigestPage orders a page by tier, then by source inside a tier.
+func sortDigestPage(waiting []*models.AgentDocument, names []string) {
+	sort.SliceStable(waiting, func(left, right int) bool {
+		leftTier, rightTier := digestTier(waiting[left], names), digestTier(waiting[right], names)
+		if leftTier != rightTier {
+			return leftTier < rightTier
+		}
+		return waiting[left].SourceID < waiting[right].SourceID
+	})
+}
+
+// takesPart says whether one of the names is among a chat unit's participants.
+func takesPart(document *models.AgentDocument, names []string) bool {
+	var participants []string
+	switch listed := document.Metadata["participants"].(type) {
+	case []string:
+		participants = listed
+	case []any:
+		for _, participant := range listed {
+			name, _ := participant.(string)
+			participants = append(participants, name)
+		}
+	}
+	for _, participant := range participants {
+		// Exactly as the query that listed the page matches them
+		// (jsonb_exists_any), so the two never rank a unit differently.
+		if slices.Contains(names, participant) {
+			return true
+		}
+	}
+	return false
+}
+
 // digestPage reads one page of what is waiting, and says whether the reading
 // has to stop: the allowance is gone, or the model has gone quiet.
 func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget, waiting []*models.AgentDocument) bool {
@@ -72,16 +126,15 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 	// service metered by the call gets one, a model of the person's own
 	// as many as it can take. Each batch marks its own documents read as
 	// it finishes, so a night that ends between batches loses nothing.
-	// A batch is one source's documents. The night's order puts chat
-	// before notes before code, and where that order crossed from one
-	// source into another inside a batch the model carried the page it
-	// had just filed to across the line: eleven facts about a checkout,
-	// then a chat's news filed to the checkout's page. Sorted by source
-	// behind the night's order, and cut where the source changes, a
-	// batch holds things that belong together.
-	sort.SliceStable(waiting, func(left, right int) bool {
-		return waiting[left].SourceID < waiting[right].SourceID
-	})
+	// A batch is one source's documents. The night's order puts the
+	// person's own material before a coding agent's sessions, and where
+	// that order crossed from one source into another inside a batch the
+	// model carried the page it had just filed to across the line. So the
+	// page is sorted by the order's tier and then by source: the tiers
+	// keep their order, and inside one the documents of a source come
+	// together, which matters for coding sources that interleave heavily
+	// newest first. A batch is cut where the source changes.
+	sortDigestPage(waiting, chatNamesOf(run.Owner))
 	var mutex sync.Mutex
 	complete := dreamDigestCompletion(record, budget, &mutex)
 	var group sync.WaitGroup

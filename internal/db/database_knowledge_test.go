@@ -546,6 +546,72 @@ func TestAFileNothingHasReadYetIsNotOfferedToANight(t *testing.T) {
 	})
 }
 
+// A chat unit is read only when the person was in it, except a coding
+// agent's: after one instruction the agent works on its own, and a
+// subagent talks only with the session that started it, so those units
+// name only the agent and are read all the same. Only a source of a coding
+// agent's type counts: the same metadata in an ordinary archive does not.
+func TestACodingSessionIsReadWithoutThePersonInIt(test *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		archive := knowledgeSource(test, transaction)
+		coding, err := transaction.PutAgentSource(&models.AgentKnowledgeSource{
+			AgentID: archive.AgentID, Kind: models.SourceComputer, Name: "coding transcripts", Enabled: true,
+			Specification: models.AgentKnowledgeSpecification{
+				Computer: "laptop", Format: models.FormatTyped, Type: "codex",
+			},
+		})
+		if err != nil {
+			test.Fatalf("PutAgentSource: %s", err)
+		}
+		put := func(source *models.AgentKnowledgeSource, externalId string, happenedAt time.Time, metadata map[string]any) {
+			if _, err := transaction.PutAgentDocument(&models.AgentDocument{
+				AgentID: source.AgentID, SourceID: source.ID, ExternalID: externalId,
+				Kind: models.DocumentChat, Title: externalId, Hash: externalId + "-hash", Metadata: metadata,
+				HappenedAt: &happenedAt,
+			}); err != nil {
+				test.Fatalf("PutAgentDocument %q: %s", externalId, err)
+			}
+		}
+		now := time.Now()
+		put(coding, "agent-alone", now, map[string]any{"participants": []string{"Coding Agent"}, "posts": 1, "assistant": "Coding Agent"})
+		put(archive, "archive-with-assistant-field", now, map[string]any{"participants": []string{"Coding Agent"}, "posts": 1, "assistant": "Coding Agent"})
+		put(archive, "channel-without-the-person", now, map[string]any{"participants": []string{"someone else"}, "posts": 4})
+		journalAt := now.Add(-72 * time.Hour)
+		if _, err := transaction.PutAgentDocument(&models.AgentDocument{
+			AgentID: archive.AgentID, SourceID: archive.ID, ExternalID: "journal-entry-of-the-person",
+			Kind: models.DocumentJournal, Title: "journal", Hash: "journal-hash", HappenedAt: &journalAt,
+		}); err != nil {
+			test.Fatalf("PutAgentDocument journal: %s", err)
+		}
+		put(archive, "with-the-person", now.Add(-48*time.Hour), map[string]any{"participants": []string{"fixture-person", "someone else"}, "posts": 2})
+
+		documents, backlog, err := transaction.ListAgentDocumentsToDigest(archive.AgentID, []string{"fixture-person"}, 10)
+		if err != nil {
+			test.Fatalf("ListAgentDocumentsToDigest: %s", err)
+		}
+		var offered []string
+		for _, document := range documents {
+			offered = append(offered, document.ExternalID)
+		}
+		// The person's own material comes first, though it is older: the chat
+		// they took part in, then their journal, then the coding session.
+		if strings.Join(offered, " ") != "with-the-person journal-entry-of-the-person agent-alone" || backlog != 3 {
+			test.Fatalf("offered %v, %d in the backlog", offered, backlog)
+		}
+		// And the reading's progress counts the same units as waiting.
+		counts, err := transaction.CountAgentDocumentsReading(archive.AgentID, []string{"fixture-person"})
+		if err != nil {
+			test.Fatalf("CountAgentDocumentsReading: %s", err)
+		}
+		if counts.Waiting != 3 {
+			test.Fatalf("progress counts %d waiting, want 3", counts.Waiting)
+		}
+	})
+}
+
 // Reading a document reads every copy of what it says: the same page from
 // a template, the same file in two places. Each copy used to be read and
 // filed again under its own name.
