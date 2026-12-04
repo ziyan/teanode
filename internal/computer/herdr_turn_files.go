@@ -576,13 +576,22 @@ type herdrSentPrompt struct {
 	wordsText string
 	filePaths []string
 	sentAt    time.Time
+	// codingSessionID is the session the pane ran when it was typed: a
+	// prompt typed into a session since restarted or left is not waiting.
+	codingSessionID string
 }
 
-// rememberSent keeps a prompt just typed into a pane.
-func (self *Herdr) rememberSent(paneId, wordsText string, filePaths []string, sentAt time.Time) {
+// rememberSent keeps a prompt just typed into a pane. A slash command is
+// not kept: the coding agent takes it itself, and it never becomes a turn
+// of the person's to wait for.
+func (self *Herdr) rememberSent(paneId, codingSessionId, wordsText string, filePaths []string, sentAt time.Time) {
+	wordsText = strings.TrimSpace(wordsText)
+	if strings.HasPrefix(wordsText, "/") && len(filePaths) == 0 {
+		return
+	}
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
-	kept := append(self.sentPrompts[paneId], &herdrSentPrompt{wordsText: strings.TrimSpace(wordsText), filePaths: filePaths, sentAt: sentAt})
+	kept := append(self.sentPrompts[paneId], &herdrSentPrompt{wordsText: wordsText, filePaths: filePaths, sentAt: sentAt, codingSessionID: codingSessionId})
 	if len(kept) > herdrSentMost {
 		kept = kept[len(kept)-herdrSentMost:]
 	}
@@ -592,8 +601,11 @@ func (self *Herdr) rememberSent(paneId, wordsText string, filePaths []string, se
 // queuedTurns are the prompts typed into a session that the turns read do
 // not hold yet, as turns of the person's, oldest first. A prompt is
 // forgotten once a turn of the person's holds its words (any turn of the
-// person's, for files sent alone), once the session has sat idle a while
-// after it, or once it is old.
+// person's, for files sent alone), once a prompt typed after it has been
+// taken (a session takes what waits in order, so what was typed before was
+// taken as something else, such as the answer to a form or a key), once the
+// pane runs another session than the one it was typed into, once the
+// session has sat idle a while after it, or once it is old.
 func (self *Herdr) queuedTurns(session *HerdrSession, turns []*HerdrTurn, now time.Time) []*HerdrTurn {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
@@ -602,17 +614,26 @@ func (self *Herdr) queuedTurns(session *HerdrSession, turns []*HerdrTurn, now ti
 		return nil
 	}
 	isTaken := make([]bool, len(turns))
-	var kept []*herdrSentPrompt
-	var queued []*HerdrTurn
+	var waiting []*herdrSentPrompt
 	for _, prompt := range sent {
 		age := now.Sub(prompt.sentAt)
 		if age > herdrSentKept || (session.HerdrSessionState == HerdrSessionStateIdle && age > herdrSentIdleGone) {
 			continue
 		}
-		if takenAt := takingTurn(prompt, turns, isTaken); takenAt >= 0 {
-			isTaken[takenAt] = true
+		if prompt.codingSessionID != "" && session.CodingSessionID != "" && prompt.codingSessionID != session.CodingSessionID {
 			continue
 		}
+		if takenAt := takingTurn(prompt, turns, isTaken); takenAt >= 0 {
+			isTaken[takenAt] = true
+			// What was typed before it is not waiting any more.
+			waiting = nil
+			continue
+		}
+		waiting = append(waiting, prompt)
+	}
+	var kept []*herdrSentPrompt
+	var queued []*HerdrTurn
+	for _, prompt := range waiting {
 		kept = append(kept, prompt)
 		sentAt := prompt.sentAt
 		turn := &HerdrTurn{HerdrTurnRole: HerdrTurnRolePerson, TurnText: prompt.wordsText, TurnAt: &sentAt, IsQueued: true}

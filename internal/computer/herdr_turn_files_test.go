@@ -261,12 +261,36 @@ func TestAPromptShowsQueuedUntilTheHistoryHasIt(t *testing.T) {
 
 	// An idle session that never took one.
 	sentAt := time.Now()
-	herdr.rememberSent("w1:p1", "never typed", nil, sentAt)
+	herdr.rememberSent("w1:p1", "", "never typed", nil, sentAt)
 	idle := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateIdle}
 	if queued := herdr.queuedTurns(idle, nil, sentAt.Add(time.Minute)); len(queued) != 1 {
 		t.Errorf("a minute on: %d queued", len(queued))
 	}
 	if queued := herdr.queuedTurns(idle, nil, sentAt.Add(3*time.Minute)); len(queued) != 0 {
 		t.Errorf("three minutes on, idle: %d queued", len(queued))
+	}
+}
+
+// What never becomes a turn of the person's is not shown as waiting: a slash
+// command, what was typed before a prompt the session has taken since (an
+// answer to a form, a key's name), and what was typed into a session the
+// pane has since left.
+func TestPromptsThatNeverBecomeTurnsAreNotShownWaiting(t *testing.T) {
+	herdr := NewHerdr(t.TempDir())
+	working := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking, CodingSessionID: "session-one"}
+	sentAt := time.Now()
+	herdr.rememberSent("w1:p1", "session-one", "/restart", nil, sentAt)
+	herdr.rememberSent("w1:p1", "session-one", "an answer typed into a form", nil, sentAt.Add(time.Second))
+	herdr.rememberSent("w1:p1", "session-one", "then a real message", nil, sentAt.Add(2*time.Second))
+	herdr.rememberSent("w1:p1", "session-one", "and one still waiting", nil, sentAt.Add(3*time.Second))
+	takenAt := sentAt.Add(4 * time.Second)
+	turns := []*HerdrTurn{{HerdrTurnRole: HerdrTurnRolePerson, TurnText: "then a real message", TurnAt: &takenAt}}
+	queued := herdr.queuedTurns(working, turns, sentAt.Add(5*time.Second))
+	if len(queued) != 1 || queued[0].TurnText != "and one still waiting" {
+		t.Fatalf("waiting: %+v", queued)
+	}
+	restarted := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking, CodingSessionID: "session-two"}
+	if queued := herdr.queuedTurns(restarted, nil, sentAt.Add(6*time.Second)); len(queued) != 0 {
+		t.Fatalf("after the pane moved to another session: %+v", queued)
 	}
 }
