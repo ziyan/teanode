@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.252.1] - 2026-12-04
+
+### Fixed
+
+- Claude Code's question whether to deliver a message from another of your sessions can be answered from the phone, as Deny or Deliver. (#859)
+
 ## [0.252.0] - 2026-12-03
 
 ### Added
