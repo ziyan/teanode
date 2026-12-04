@@ -1352,6 +1352,31 @@ func TestAnUnreportedCodexPaneReadsTheSessionItStarted(t *testing.T) {
 	}
 }
 
+// A directory renamed while Codex runs in it: the process follows the new
+// name, and the session it started is written down under the old one, which
+// the process's environment still says.
+func TestACodexInARenamedDirectoryReadsTheSessionItStarted(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	startedAt := time.Date(2026, 1, 2, 3, 4, 0, 0, time.Local)
+	startCodexAt(t, startedAt)
+	previous := processLaunchDirectory
+	processLaunchDirectory = func(int) string { return "/work/example" }
+	t.Cleanup(func() { processLaunchDirectory = previous })
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "", "")
+	fake.processes = map[string][]map[string]any{"w1:p1": codexProcess(200, "/work/example-renamed")}
+	writeCodexSession(t, home, "session-pane", startedAt.Add(time.Second), nil)
+	herdr := NewHerdr(home)
+
+	read, err := readTurnsForTest(t, herdr, "w1:p1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.HerdrSession.CodingSessionID != "session-pane" || len(read.Turns) == 0 {
+		t.Fatalf("the pane read %q: %+v", read.HerdrSession.CodingSessionID, read.Turns)
+	}
+}
+
 func TestACodexStartedWithResumeReadsTheSessionItResumed(t *testing.T) {
 	home := t.TempDir()
 	fake := startFakeHerdr(t, home)

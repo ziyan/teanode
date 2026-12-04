@@ -43,6 +43,10 @@ const codexSessionDayCount = 31
 // processStartedAt is when a process started; a variable so a test can say.
 var processStartedAt = startTimeOfProcess
 
+// processLaunchDirectory is the directory a process was started in; a
+// variable so a test can say.
+var processLaunchDirectory = launchDirectoryOfProcess
+
 // herdrFoundSession is the session found for one pane, and when.
 type herdrFoundSession struct {
 	processID       int
@@ -127,18 +131,25 @@ func (self *Herdr) findCodexSession(ctx context.Context, paneId string, heldIds 
 		return found
 	}
 	since := startedAt.Add(-codexSessionStartSlack)
-	found.codingSessionID = newestCodexSessionSince(self.home, codex.Cwd, since, heldIds)
+	// Codex writes down the directory it started in by name. Renamed while
+	// Codex runs, the directory has a new name the process follows, and the
+	// session is found under the one it started with.
+	directories := []string{codex.Cwd}
+	if launchDirectory := processLaunchDirectory(codex.ProcessID); launchDirectory != "" && launchDirectory != codex.Cwd {
+		directories = append(directories, launchDirectory)
+	}
+	found.codingSessionID = newestCodexSessionSince(self.home, directories, since, heldIds)
 	if found.codingSessionID == "" && slices.Contains(codex.Argv, "resume") {
-		found.codingSessionID = newestCodexSessionWrittenSince(self.home, codex.Cwd, since, heldIds)
+		found.codingSessionID = newestCodexSessionWrittenSince(self.home, directories, since, heldIds)
 	}
 	return found
 }
 
 // newestCodexSessionWrittenSince is the session a person chose from Codex's
 // list to resume ("codex resume" naming none), which started before the
-// process did: of theirs in directory, the one written to last since the
+// process did: of theirs in one of the directories, the one written to last since the
 // process started that no pane holds, or none.
-func newestCodexSessionWrittenSince(home, directory string, since time.Time, heldIds map[string]bool) string {
+func newestCodexSessionWrittenSince(home string, directories []string, since time.Time, heldIds map[string]bool) string {
 	paths, _ := filepath.Glob(filepath.Join(home, ".codex", "sessions", "*", "*", "*", "rollout-*.jsonl"))
 	var newestId string
 	var newestWrittenAt time.Time
@@ -148,7 +159,7 @@ func newestCodexSessionWrittenSince(home, directory string, since time.Time, hel
 			continue
 		}
 		header := readCodexSessionHeader(path)
-		if header == nil || header.Payload.Cwd != directory || heldIds[header.Payload.ID] || !isPersonsCodexSession(header) {
+		if header == nil || !slices.Contains(directories, header.Payload.Cwd) || heldIds[header.Payload.ID] || !isPersonsCodexSession(header) {
 			continue
 		}
 		newestId, newestWrittenAt = header.Payload.ID, info.ModTime()
@@ -172,9 +183,9 @@ func resumedCodexSession(argv []string) string {
 }
 
 // newestCodexSessionSince is the newest session a person started in Codex
-// in directory since a time that no pane holds already, or none. Codex
+// in one of the directories since a time that no pane holds already, or none. Codex
 // files a session under the day it started on, by the local clock.
-func newestCodexSessionSince(home, directory string, since time.Time, heldIds map[string]bool) string {
+func newestCodexSessionSince(home string, directories []string, since time.Time, heldIds map[string]bool) string {
 	var newest *codexSessionHeader
 	day := since.Local()
 	for dayIndex := 0; dayIndex < codexSessionDayCount && !day.After(time.Now()); dayIndex++ {
@@ -182,7 +193,7 @@ func newestCodexSessionSince(home, directory string, since time.Time, heldIds ma
 		paths, _ := filepath.Glob(filepath.Join(folder, "rollout-*.jsonl"))
 		for _, path := range paths {
 			header := readCodexSessionHeader(path)
-			if header == nil || header.Payload.Cwd != directory || header.Payload.Timestamp.Before(since) ||
+			if header == nil || !slices.Contains(directories, header.Payload.Cwd) || header.Payload.Timestamp.Before(since) ||
 				heldIds[header.Payload.ID] || !isPersonsCodexSession(header) {
 				continue
 			}
