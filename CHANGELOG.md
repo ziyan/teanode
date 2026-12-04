@@ -6,6 +6,16 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.254.0] - 2026-12-04
+
+### Added
+
+- The feed says when dreams have stopped reading two nights in a row. (#860)
+
+### Fixed
+
+- Dreams no longer stop reading when a memory page cites a document that has since been deleted. (#860)
+
 ## [0.253.1] - 2026-12-04
 
 ### Changed
