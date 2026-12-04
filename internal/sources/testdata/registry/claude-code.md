@@ -20,9 +20,13 @@ containers:
   - files: {in: "{{settings.path}}", match: "projects/*/memory/*.md"}
     name: "{{item.path}}"
     fields: {path: "{{item.path}}", absolute: "{{item.absolute}}", modifiedAt: "{{item.modifiedAt}}"}
-  # Only the files directly in a project's folder are conversations; a
-  # session's own folder holds its subagents, which are left out.
+  # The files directly in a project's folder are its sessions; a
+  # session's own folder holds the conversations of the subagents it
+  # started, each read as a conversation of its own.
   - files: {in: "{{settings.path}}", match: "projects/*/*.jsonl"}
+    name: "{{item.path}}"
+    fields: {path: "{{item.path}}", absolute: "{{item.absolute}}", modifiedAt: "{{item.modifiedAt}}"}
+  - files: {in: "{{settings.path}}", match: "projects/*/*/subagents/*.jsonl"}
     name: "{{item.path}}"
     fields: {path: "{{item.path}}", absolute: "{{item.absolute}}", modifiedAt: "{{item.modifiedAt}}"}
 
@@ -54,7 +58,12 @@ records:
           | trimmed
           | if test("^(Caveat: The messages below were generated|\\[Request interrupted)") then "" else . end;
         def excluded: $exclude != "()" and test($exclude);
-        if ($file | endswith(".md")) then
+        # A subagent's conversation is with the session that started it:
+        # its "user" is that session's instruction and its lines are all
+        # marked as a side conversation. The session's own id names it.
+        ([$file | capture("(?<session>[^/]+)/subagents/[^/]+$") | .session] | first) as $subagentOf
+        | ($subagentOf != null) as $isSubagent
+        | if ($file | endswith(".md")) then
           [inputs] | join("\n") as $text
           | select(($text | test("\\S")) and (($file | excluded) | not))
           | {id: $file, kind: "page", title: ("Claude Code memory: " + $file), text: $text}
@@ -63,9 +72,10 @@ records:
             | if .type == "custom-title" then {title: .customTitle}
               elif .type == "ai-title" then {aiTitle: .aiTitle}
               elif .type == "pr-link" then {pullRequest: .prUrl}
-              elif (.type == "user" or .type == "assistant") and (.isSidechain | not) and (.isMeta | not) and (.isCompactSummary | not) then
+              elif (.type == "user" or .type == "assistant") and ((.isSidechain | not) or $isSubagent) and (.isMeta | not) and (.isCompactSummary | not) then
                 {id: (.uuid // "line-\(input_line_number)"), at: .timestamp, directory: .cwd, branch: .gitBranch,
-                 author: (if .type == "user" then "@you" else "Claude Code" end),
+                 author: (if $isSubagent then (if .type == "user" then "Claude Code" else "Claude Code subagent" end)
+                          elif .type == "user" then "@you" else "Claude Code" end),
                  text: (if .type == "user" then .message.content | said | spoken else .message.content | said | trimmed end)}
               # A message the person sent while the assistant was working
               # is kept as an attachment line, not a user line. Only the
@@ -78,14 +88,17 @@ records:
               else empty end] as $items
           | ([$items[] | .directory // empty] | first // "") as $directory
           | select(($directory | excluded) | not)
-          # The title the person gave it, or else the one the tool made up.
-          | ([$items[] | .title // empty] | last // ([$items[] | .aiTitle // empty] | last)) as $title
+          # The title the person gave it, or else the one the tool made up;
+          # a subagent's, the start of what it was asked.
+          | ([$items[] | select(.author == "Claude Code" and $isSubagent) | .text | select(test("\\S"))] | first // "" | gsub("\\s+"; " ")) as $brief
+          | (if $isSubagent then "Subagent: " + (if ($brief | length) > 60 then $brief[0:60] + "…" else $brief end)
+             else ([$items[] | .title // empty] | last // ([$items[] | .aiTitle // empty] | last)) end) as $title
           | ([$items[] | .branch // empty | select(. != "HEAD")] | last // "") as $branch
           | ([$items[] | .pullRequest // empty] | unique | join(" ")) as $pullRequests
           | $items[] | select(.author and (.text | test("\\S")))
           | {id, kind: "chat", at, author, text,
              channel: ($title // ("Claude Code in " + $directory)),
-             directory: $directory, branch: $branch, pullRequests: $pullRequests}
+             directory: $directory, branch: $branch, pullRequests: $pullRequests, subagentOf: ($subagentOf // "")}
         end
       - "{{container.absolute}}"
     parse: jsonl
@@ -104,11 +117,14 @@ records:
       directory: "{{item.directory}}"
       branch: "{{item.branch}}"
       pullRequests: "{{item.pullRequests}}"
+      subagentOf: "{{item.subagentOf}}"
 ---
 
 # Claude Code
 
-Reads what the person said to Claude Code and what it answered, from the folder it keeps on their computer, with `jq`. Only the conversation is kept: the person's typed messages, including those sent while the assistant was working, and the assistant's visible replies. Tool calls and their output, thinking, images, hook and system messages, what the tool puts into the person's turn, subagents and the tool's own compaction summaries are left out; they are most of a session's size and little of what was said.
+Reads what the person said to Claude Code and what it answered, from the folder it keeps on their computer, with `jq`. Only the conversation is kept: the person's typed messages, including those sent while the assistant was working, and the assistant's visible replies. Tool calls and their output, thinking, images, hook and system messages, what the tool puts into the person's turn and the tool's own compaction summaries are left out; they are most of a session's size and little of what was said.
+
+Each subagent a session started (`projects/<project>/<session>/subagents/`) is read as a conversation of its own, cut the same way: the session's instruction, written by `Claude Code`, and the subagent's visible replies, by `Claude Code subagent`. It is named `Subagent:` and the start of its instruction, and its `subagentOf` is the session's id.
 
 A conversation is read the way a chat is: cut at a half hour of silence or at a size, so a session that runs for days sends only its newest part on each pass. It is named by the session's title (the one the person gave it, or else the one Claude Code made up), and carries its working directory, branch and the pull requests it opened. The person's own turns are written by `@you`, which TeaNode files under the person's own name.
 
