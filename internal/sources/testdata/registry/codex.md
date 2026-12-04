@@ -64,18 +64,26 @@ records:
                  text: (.payload.role as $role | .payload.content | said($role))}
               else empty end] as $items
           | ([$items[] | .meta // empty] | first // {}) as $meta
-          # A session another session started, or one a script ran with
-          # codex exec: its prompts are a program's, not the person's.
-          | select(($meta.source // "cli" | type) == "string" and $meta.source != "exec" and ($meta.parent_thread_id // "") == "")
+          # A session a script ran with codex exec is left out: its prompts
+          # are a program's. A subagent another session started is read,
+          # its instructions written by the session that gave them.
+          # Only a subagent a session started has thread_spawn; Codex's own
+          # review runs name a string under subagent and are left out.
+          | (($meta.source // "cli" | type) == "object" and (($meta.source.subagent? | type) == "object") and ($meta.source.subagent | has("thread_spawn"))) as $isSubagent
+          | select($isSubagent or (($meta.source // "cli" | type) == "string" and $meta.source != "exec" and ($meta.parent_thread_id // "") == ""))
           | ($meta.cwd // "") as $directory
           | select(($directory | excluded) | not)
-          | [$items[] | select(.author and (.text | test("\\S")))] as $posts
-          # A session nobody named is named by the person's first words.
-          | ([$posts[] | select(.author == "@you") | .text] | first // "" | gsub("\\s+"; " ")) as $opening
-          | (if ($opening | length) > 60 then $opening[0:60] + "…" elif $opening == "" then "Codex in " + $directory else $opening end) as $title
+          | [$items[] | select(.author and (.text | test("\\S")))
+             | if $isSubagent then .author |= (if . == "@you" then "Codex" else "Codex subagent" end) else . end] as $posts
+          # A session nobody named is named by the person's first words; a
+          # subagent by its nickname and the start of what it was asked.
+          | ([$posts[] | select(.author == (if $isSubagent then "Codex" else "@you" end)) | .text] | first // "" | gsub("\\s+"; " ")) as $opening
+          | (if ($opening | length) > 60 then $opening[0:60] + "…" elif $opening == "" then "Codex in " + $directory else $opening end) as $shortened
+          | (if $isSubagent then "Subagent " + ($meta.source.subagent.thread_spawn.agent_nickname // "") + ": " + $shortened else $shortened end) as $title
           | $posts[]
           | {id, kind: "chat", at, author, text, channel: $title, session: ($meta.id // ""),
-             directory: $directory, branch: ($meta.git.branch // "")}
+             directory: $directory, branch: ($meta.git.branch // ""),
+             subagentOf: (if $isSubagent then $meta.source.subagent.thread_spawn.parent_thread_id // "" else "" end)}
         end
       - "{{container.absolute}}"
     parse: jsonl
@@ -93,11 +101,14 @@ records:
       assistant: Codex
       directory: "{{item.directory}}"
       branch: "{{item.branch}}"
+      subagentOf: "{{item.subagentOf}}"
 ---
 
 # Codex
 
-Reads what the person said to Codex and what it answered, from the folder it keeps on their computer, with `jq`. Only the conversation is kept: the person's typed messages and the assistant's visible replies. Reasoning, tool calls and their output, developer instructions and the context Codex puts into the person's turn (the repository's `AGENTS.md`, the environment, skills and plugins) are left out, and so are sessions another session started and sessions a script ran with `codex exec`.
+Reads what the person said to Codex and what it answered, from the folder it keeps on their computer, with `jq`. Only the conversation is kept: the person's typed messages and the assistant's visible replies. Reasoning, tool calls and their output, developer instructions and the context Codex puts into the person's turn (the repository's `AGENTS.md`, the environment, skills and plugins) are left out, and so are sessions a script ran with `codex exec`.
+
+A subagent another session started is read as a conversation of its own: that session's instructions, written by `Codex`, and the subagent's replies, by `Codex subagent`. It is named by its nickname and the start of what it was asked, and its `subagentOf` is the session that started it.
 
 A conversation is read the way a chat is: cut at a half hour of silence or at a size, so a session that runs for days sends only its newest part on each pass. It is named by the session's name in `session_index.jsonl`, or else by the person's first words, and carries its working directory and branch. The person's own turns are written by `@you`, which TeaNode files under the person's own name.
 

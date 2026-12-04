@@ -332,6 +332,23 @@ func (self *transaction) ListAgentDreams(agentId string, limit int) ([]*models.A
 	return dreams, nil
 }
 
+// codingTranscriptUnit is the SQL condition for a unit of a coding agent's
+// transcript: it carries the assistant's name and its source is one of the
+// coding source types, so an archive that happens to carry an assistant
+// field is not taken for one. The two queries that decide what is read
+// share it so that they cannot drift. table is the document table's
+// prefix, with its dot.
+func codingTranscriptUnit(table string) string {
+	quoted := make([]string, len(models.CodingAssistantTypes))
+	for index, assistant := range models.CodingAssistantTypes {
+		quoted[index] = "'" + assistant + "'"
+	}
+	return `(coalesce(` + table + `"metadata"->>'assistant', '') <> '' AND EXISTS (
+			SELECT 1 FROM "agent_source" AS "coding_source"
+			WHERE "coding_source"."id" = ` + table + `"source_id"
+			AND "coding_source"."specification"->>'type' IN (` + strings.Join(quoted, ", ") + `)))`
+}
+
 // ListAgentDocumentsToDigest is what is waiting to be read, best first.
 //
 // "Best" is the person's own priority: what they wrote, then what they
@@ -358,14 +375,22 @@ func (self *transaction) ListAgentDocumentsToDigest(agentId string, names []stri
 	// own; reading it at four hundred a night would take years and file
 	// other people's business.
 	//
+	// A coding agent's session is read whoever is in the unit: after one
+	// instruction an agent works on its own for hours, and a subagent's
+	// conversation is with the session that started it, so most of what
+	// a session did never names the person. It is their work all the
+	// same, done for them, and what was decided and built is in it. The
+	// readers of Claude Code and Codex mark such a unit with the
+	// assistant's name.
+	//
 	// A file with no passages is not offered either. An attachment is
 	// filed before anything can read it -- that is the point of keeping
 	// its bytes -- and a night handed one would show the model a heading
 	// and silence, learn nothing, and mark it read, which is the one
 	// state it must not reach: read means read. It becomes eligible the
 	// moment something gives it passages.
-	const eligible = `"agent_id" = ? AND NOT jsonb_exists("metadata", 'digested')
-		AND ("kind" <> 'chat' OR (
+	eligible := `"agent_id" = ? AND NOT jsonb_exists("metadata", 'digested')
+		AND ("kind" <> 'chat' OR ` + codingTranscriptUnit(`"agent_document".`) + ` OR (
 			jsonb_exists_any("metadata"->'participants', ?::text[])
 			AND coalesce(("metadata"->>'posts')::int, 0) >= 2))
 		AND ("kind" <> 'attachment' OR EXISTS (
@@ -383,11 +408,15 @@ func (self *transaction) ListAgentDocumentsToDigest(agentId string, names []stri
 		SELECT * FROM "agent_document"
 		WHERE `+eligible+`
 		ORDER BY
-			CASE "kind" WHEN 'chat' THEN 0 WHEN 'journal' THEN 1 WHEN 'commit' THEN 2
-				WHEN 'file' THEN CASE WHEN lower("title") ~ ? THEN 3 ELSE 5 END
-				ELSE 4 END,
+			CASE
+				WHEN "kind" = 'chat' AND jsonb_exists_any("metadata"->'participants', ?::text[]) THEN 0
+				WHEN "kind" = 'journal' THEN 1
+				WHEN "kind" = 'commit' THEN 2
+				WHEN "kind" = 'chat' THEN 3
+				WHEN "kind" = 'file' THEN CASE WHEN lower("title") ~ ? THEN 4 ELSE 6 END
+				ELSE 5 END,
 			"happened_at" DESC NULLS LAST
-		LIMIT ?`, agentId, pq.Array(names), proseFile, limit))
+		LIMIT ?`, agentId, pq.Array(names), pq.Array(names), proseFile, limit))
 	return documents, backlog, err
 }
 
@@ -451,7 +480,8 @@ func (self *transaction) CountAgentDocumentsReading(agentId string, names []stri
 					SELECT 1 FROM "agent_chunk" WHERE "document_id" = d."id")) AS "aside"
 			FROM "agent_document" d
 			WHERE d."agent_id" = ?
-			AND (d."kind" <> 'chat' OR (
+			-- The same units ListAgentDocumentsToDigest reads.
+			AND (d."kind" <> 'chat' OR `+codingTranscriptUnit(`d.`)+` OR (
 				jsonb_exists_any(d."metadata"->'participants', ?::text[])
 				AND coalesce((d."metadata"->>'posts')::int, 0) >= 2))) AS "documents"`,
 		string(models.DocumentAttachment), string(models.DocumentAttachment),

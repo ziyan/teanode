@@ -143,34 +143,60 @@ func recognizeNumberless(lines []string) *HerdrQuestion {
 	for last >= 0 && strings.TrimSpace(lines[last]) == "" {
 		last--
 	}
-	first, labelColumn, cursorIndex := -1, -1, -1
+	// The label column is where the cursor's line puts its label. A line
+	// indented deeper than it, under an option, is that option's label
+	// wrapped by a narrow pane.
+	labelColumn, cursorIndex := -1, -1
+	for index := last; index >= max(last-8, 0); index-- {
+		match := herdrCursorPattern.FindStringSubmatch(lines[index])
+		if match == nil || strings.TrimSpace(lines[index]) == "" {
+			break
+		}
+		if match[2] != "" {
+			labelColumn, cursorIndex = len([]rune(match[1]+match[2]+match[3])), index
+			break
+		}
+	}
+	if cursorIndex < 0 {
+		return nil
+	}
+	first := -1
 	for index := last; index >= 0; index-- {
 		match := herdrCursorPattern.FindStringSubmatch(lines[index])
 		if match == nil || strings.TrimSpace(lines[index]) == "" {
 			break
 		}
 		column := len([]rune(match[1] + match[2] + match[3]))
-		if labelColumn >= 0 && column != labelColumn {
+		if column < labelColumn {
 			break
 		}
-		labelColumn, first = column, index
-		if match[2] != "" {
-			if cursorIndex >= 0 {
-				return nil
-			}
-			cursorIndex = index
+		if column > labelColumn {
+			continue
 		}
+		if match[2] != "" && index != cursorIndex {
+			return nil
+		}
+		first = index
 	}
-	if first < 0 || cursorIndex < 0 || last-first < 1 || last-first > 8 {
+	if first < 0 || last-first < 1 || last-first > 8 {
 		return nil
 	}
 	question := &HerdrQuestion{HerdrQuestionKind: HerdrQuestionKindQuestion, IsNumberless: true}
 	for index := first; index <= last; index++ {
-		label := strings.TrimSpace(herdrCursorPattern.FindStringSubmatch(lines[index])[4])
-		question.Options = append(question.Options, HerdrQuestionOption{OptionNumber: index - first + 1, OptionLabel: label, HerdrOptionKind: HerdrOptionKindChoice})
-		if index == cursorIndex {
-			question.CursorOptionNumber = index - first + 1
+		match := herdrCursorPattern.FindStringSubmatch(lines[index])
+		label := strings.TrimSpace(match[4])
+		if len([]rune(match[1]+match[2]+match[3])) > labelColumn {
+			optionIndex := len(question.Options) - 1
+			question.Options[optionIndex].OptionLabel += " " + label
+			continue
 		}
+		question.Options = append(question.Options, HerdrQuestionOption{OptionNumber: len(question.Options) + 1, OptionLabel: label, HerdrOptionKind: HerdrOptionKindChoice})
+		if index == cursorIndex {
+			question.CursorOptionNumber = len(question.Options)
+		}
+	}
+	if len(question.Options) < 2 {
+		return nil
 	}
 	question.QuestionText = questionTextAbove(lines, first)
 	question.QuestionFingerprint = questionFingerprint(question)
@@ -178,10 +204,12 @@ func recognizeNumberless(lines []string) *HerdrQuestion {
 }
 
 // hasNumberlessFooter says a line is the footer of a form without numbers,
-// which says how to confirm it: a composer's own line never does.
+// which says how to confirm it, or, under Claude Code's question whether
+// to deliver a message another session sent, the key that always delivers
+// them: a composer's own line never says either.
 func hasNumberlessFooter(line string) bool {
 	collapsed := strings.Join(strings.Fields(line), " ")
-	return strings.Contains(collapsed, "Enter to confirm") || strings.Contains(collapsed, "enter to confirm") ||
+	return strings.Contains(strings.ToLower(collapsed), "to always deliver") || strings.Contains(collapsed, "Enter to confirm") || strings.Contains(collapsed, "enter to confirm") ||
 		strings.Contains(collapsed, "Enter to select") || strings.Contains(collapsed, "enter continue")
 }
 

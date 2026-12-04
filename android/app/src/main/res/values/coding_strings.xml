@@ -44,6 +44,8 @@
     <string name="coding_tool_input">Input</string>
     <string name="coding_tool_result">Result</string>
     <string name="coding_queued">Queued</string>
+    <string name="coding_turn_actions">Message actions</string>
+    <string name="coding_turn_too_large">This message is too large to copy or share</string>
     <string name="coding_details">Details</string>
     <string name="coding_hide_details">Hide details</string>
     <string name="coding_answer_with_these">Answer with these</string>
