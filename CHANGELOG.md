@@ -6,6 +6,13 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.253.0] - 2026-12-04
+
+### Added
+
+- A coding session's turns on the iPhone and Android apps can be copied, selected or shared with a long press, as chat messages can. (#858)
+- Claude Code and Codex subagents are read as conversations of their own, once the updated registry types are installed. (#862)
+
 ## [0.252.1] - 2026-12-04
 
 ### Fixed
