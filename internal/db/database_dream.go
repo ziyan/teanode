@@ -459,7 +459,8 @@ func (self *transaction) CountAgentDocumentsReading(agentId string, names []stri
 					SELECT 1 FROM "agent_chunk" WHERE "document_id" = d."id")) AS "aside"
 			FROM "agent_document" d
 			WHERE d."agent_id" = ?
-			AND (d."kind" <> 'chat' OR (
+			-- The same units ListAgentDocumentsToDigest reads.
+			AND (d."kind" <> 'chat' OR coalesce(d."metadata"->>'assistant', '') <> '' OR (
 				jsonb_exists_any(d."metadata"->'participants', ?::text[])
 				AND coalesce((d."metadata"->>'posts')::int, 0) >= 2))) AS "documents"`,
 		string(models.DocumentAttachment), string(models.DocumentAttachment),

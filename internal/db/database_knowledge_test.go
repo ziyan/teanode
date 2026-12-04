@@ -581,6 +581,14 @@ func TestACodingSessionIsReadWithoutThePersonInIt(t *testing.T) {
 		if strings.Join(offered, " ") != "agent-alone with-the-person" || backlog != 2 {
 			t.Fatalf("offered %v, %d in the backlog", offered, backlog)
 		}
+		// And the reading's progress counts the same units as waiting.
+		counts, err := tx.CountAgentDocumentsReading(source.AgentID, []string{"fixture-person"})
+		if err != nil {
+			t.Fatalf("CountAgentDocumentsReading: %s", err)
+		}
+		if counts.Waiting != 2 {
+			t.Fatalf("progress counts %d waiting, want 2", counts.Waiting)
+		}
 	})
 }
 
