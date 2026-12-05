@@ -12,3 +12,9 @@ import (
 func startTimeOfProcess(processId int) (time.Time, error) {
 	return time.Time{}, errors.New("a process's start is not read on this system")
 }
+
+// launchDirectoryOfProcess is not read here: a session is then matched by
+// the process's working directory alone.
+func launchDirectoryOfProcess(processId int) string {
+	return ""
+}

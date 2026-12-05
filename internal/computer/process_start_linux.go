@@ -62,3 +62,21 @@ func bootTime() (time.Time, error) {
 	}
 	return time.Time{}, errors.New("cannot read when the machine started")
 }
+
+// launchDirectoryOfProcess is the directory a process was started in, as its
+// environment's PWD says, or empty when that cannot be read. Unlike the
+// process's working directory it keeps the name the directory had then: a
+// directory renamed later is still found under its old name, which is the
+// one a program wrote down when it started.
+func launchDirectoryOfProcess(processId int) string {
+	environment, err := os.ReadFile(fmt.Sprintf("/proc/%d/environ", processId))
+	if err != nil {
+		return ""
+	}
+	for _, variable := range bytes.Split(environment, []byte{0}) {
+		if value, isPWD := strings.CutPrefix(string(variable), "PWD="); isPWD {
+			return value
+		}
+	}
+	return ""
+}
