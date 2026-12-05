@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,11 +28,13 @@ import (
 //
 // Writing the note is a turn of the loop in its own right now, so which
 // call this is cannot be told from how many came before it: the older
-// conversation is read in as many parts as it takes.
-func compactingModel(note, answer string, contextLength int) (*httptest.Server, *[]map[string]any) {
+// conversation is read in as many parts as it takes. sent reads the
+// requests so far under the lock that records them: a quiet compaction may
+// still be asking while a test reads.
+func compactingModel(note, answer string, contextLength int) (server *httptest.Server, sent func() []map[string]any) {
 	var requests []map[string]any
 	var mutex sync.Mutex
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	server = httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method == http.MethodGet && strings.HasSuffix(request.URL.Path, "/models") {
 			writer.Header().Set("Content-Type", "application/json")
 			if contextLength > 0 {
@@ -63,7 +66,11 @@ func compactingModel(note, answer string, contextLength int) (*httptest.Server, 
 			"data: {\"id\":\"s1\",\"model\":\"m\",\"choices\":[{\"delta\":{\"content\":%s},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":50,\"completion_tokens\":10}}\n\ndata: [DONE]\n\n",
 			content)
 	}))
-	return server, &requests
+	return server, func() []map[string]any {
+		mutex.Lock()
+		defer mutex.Unlock()
+		return slices.Clone(requests)
+	}
 }
 
 // lastThingAsked is the last message the person's side sent, which is
@@ -87,7 +94,7 @@ func lastThingAsked(body map[string]any) string {
 // longConversation is an agent whose main conversation holds thirty long
 // exchanges, well past what a round carries on a small window, talking to
 // a model whose window is contextLength.
-func longConversation(t *testing.T, note, answer string, contextLength int) (ask func(string), requests *[]map[string]any, notes func() int) {
+func longConversation(t *testing.T, note, answer string, contextLength int) (ask func(string), requests func() []map[string]any, notes func() int) {
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	t.Cleanup(closeDatabase)
 
@@ -264,12 +271,12 @@ func TestCompactionKeepsTheRecentTurns(t *testing.T) {
 	// The round that carried a question, which is the turn itself rather
 	// than one of the calls that wrote the note.
 	roundAsking := func(question string) []string {
-		for _, request := range *requests {
+		for _, request := range requests() {
 			if texts := contents(request); has(texts, question) {
 				return texts
 			}
 		}
-		t.Fatalf("no round carried %q; %d were asked", question, len(*requests))
+		t.Fatalf("no round carried %q; %d were asked", question, len(requests()))
 		return nil
 	}
 
@@ -348,7 +355,7 @@ func TestLargeWindowIsNotCompactedEarly(t *testing.T) {
 		t.Fatalf("a conversation that fits the window is not compacted, got %d notes", count)
 	}
 	carried := false
-	for _, request := range *requests {
+	for _, request := range requests() {
 		for _, message := range request["messages"].([]any) {
 			if strings.Contains(toString(message.(map[string]any)["content"]), "turn 1: ") {
 				carried = true
@@ -400,7 +407,7 @@ func TestAQuietConversationIsCompactedAfterTheTurnNotBeforeIt(t *testing.T) {
 	ask, requests, notes := longConversation(t, note, "Noted.", 100000)
 
 	ask("and the regatta?")
-	for _, request := range *requests {
+	for _, request := range requests() {
 		if strings.Contains(lastThingAsked(request), "Write a note that stands in for it") {
 			t.Fatal("the turn waited on a compaction it did not need")
 		}
@@ -413,10 +420,10 @@ func TestAQuietConversationIsCompactedAfterTheTurnNotBeforeIt(t *testing.T) {
 		t.Fatalf("the quiet conversation is compacted once, got %d notes", count)
 	}
 
-	sentBefore := len(*requests)
+	sentBefore := len(requests())
 	ask("and the invoice?")
 	hasNote, hasOldest := false, false
-	for _, request := range (*requests)[sentBefore:] {
+	for _, request := range requests()[sentBefore:] {
 		for _, message := range request["messages"].([]any) {
 			content := toString(message.(map[string]any)["content"])
 			hasNote = hasNote || strings.Contains(content, note)
@@ -425,5 +432,112 @@ func TestAQuietConversationIsCompactedAfterTheTurnNotBeforeIt(t *testing.T) {
 	}
 	if !hasNote || hasOldest {
 		t.Fatalf("the next turn starts from the note (%v) without the oldest turn (%v)", hasNote, hasOldest)
+	}
+}
+
+// A compaction of a long conversation reads it in parts, and keeps each
+// part's note as it is written: cut short after two parts, by a provider
+// that stops answering, it has stored a note and moved the conversation's
+// mark past what those parts read, so the next compaction goes on from
+// there instead of starting over.
+func TestACompactionCutShortKeepsThePartsItRead(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+
+	var notesAsked int
+	var mutex sync.Mutex
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Method == http.MethodGet && strings.HasSuffix(request.URL.Path, "/models") {
+			writer.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprint(writer, `{"data":[{"id":"thinker"}]}`)
+			return
+		}
+		var body map[string]any
+		_ = json.NewDecoder(request.Body).Decode(&body)
+		said := "The answer."
+		if strings.Contains(lastThingAsked(body), "Write a note that stands in for it") {
+			mutex.Lock()
+			notesAsked++
+			asked := notesAsked
+			mutex.Unlock()
+			if asked > 2 {
+				http.Error(writer, `{"error":{"message":"the provider is down"}}`, http.StatusBadRequest)
+				return
+			}
+			said = "Note after part " + strconv.Itoa(asked) + "."
+		}
+		content, _ := json.Marshal(said)
+		if stream, _ := body["stream"].(bool); !stream {
+			writer.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(writer, `{"id":"d","model":"m","choices":[{"message":{"role":"assistant","content":%s},"finish_reason":"stop"}],"usage":{"prompt_tokens":50,"completion_tokens":10}}`, content)
+			return
+		}
+		writer.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprintf(writer, "data: {\"id\":\"s1\",\"model\":\"m\",\"choices\":[{\"delta\":{\"content\":%s},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":50,\"completion_tokens\":10}}\n\ndata: [DONE]\n\n", content)
+	}))
+	defer server.Close()
+	configuration := config.Default()
+	configuration.Agent.Enabled = true
+	configuration.Agent.Features.Dreaming = new(bool)
+	configuration.Agent.Providers = []config.AgentProvider{{Name: "fake", Kind: "openai", BaseURL: server.URL, APIKey: "k"}}
+	configuration.Agent.Models.Default = "fake:thinker"
+	registry, err := llm.Open(&configuration.Agent)
+	if err != nil {
+		t.Fatalf("llm.Open: %s", err)
+	}
+	store, err := storage.Open(&storage.Settings{Directory: t.TempDir()})
+	if err != nil {
+		t.Fatalf("storage.Open: %s", err)
+	}
+	worker := agent.New(&agent.Settings{Database: database, Storage: store, Registry: registry, Configuration: func() *config.Configuration { return configuration }, Instance: "test", Tick: time.Hour})
+	worker.SetOperationsFactory(func(context.Context, *models.User) (agent.Operations, error) {
+		return &fakeOperations{permissions: models.NewEffectivePermissions(nil)}, nil
+	})
+	var owner *models.User
+	var found *models.Agent
+	var conversation *models.AgentConversation
+	filler := strings.Repeat("The plumber's invoice, the mooring fee, the regatta on the 21st. ", 60)
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		var err error
+		if owner, err = tx.CreateUser(&models.User{Username: "alice", Name: "Alice Example"}); err != nil {
+			t.Fatalf("CreateUser: %s", err)
+		}
+		if found, err = tx.CreateAgent(&models.Agent{UserID: owner.ID, Enabled: true, Name: "Bertie"}); err != nil {
+			t.Fatalf("CreateAgent: %s", err)
+		}
+		if conversation, err = tx.CreateAgentConversation(&models.AgentConversation{AgentID: found.ID, Kind: models.AgentConversationMain, LastAt: time.Now()}); err != nil {
+			t.Fatalf("CreateAgentConversation: %s", err)
+		}
+		for turn := 1; turn <= 30; turn++ {
+			for _, message := range []*models.AgentMessage{
+				{ConversationID: conversation.ID, Role: "user", Content: "turn " + strconv.Itoa(turn) + ": " + filler},
+				{ConversationID: conversation.ID, Role: "assistant", Content: "reply " + strconv.Itoa(turn) + ": " + filler},
+			} {
+				if _, err := tx.AppendAgentMessage(message); err != nil {
+					t.Fatalf("AppendAgentMessage: %s", err)
+				}
+			}
+		}
+	})
+	operations := &fakeOperations{permissions: models.NewEffectivePermissions(nil)}
+	run, err := worker.Ask(&agent.AskSettings{Agent: found, Owner: owner, Operations: operations, Conversation: conversation, Message: "and the regatta?", Surface: "cli"})
+	if err != nil {
+		t.Fatalf("Ask: %s", err)
+	}
+	collect(run)
+
+	mutex.Lock()
+	asked := notesAsked
+	mutex.Unlock()
+	if asked < 3 {
+		t.Fatalf("the compaction asked for %d notes; the conversation is meant to need more than two parts", asked)
+	}
+	kept := dbtest.QueryString(t, database, `SELECT coalesce(string_agg("content", '|' ORDER BY "created_at"), '') FROM "agent_message" WHERE "conversation_id" = '`+conversation.ID+`' AND "role" = 'compaction'`)
+	if !strings.Contains(kept, "Note after part 2.") {
+		t.Fatalf("the parts read before the provider stopped left no note: %q", kept)
+	}
+	through := dbtest.QueryString(t, database, `SELECT coalesce("compacted_through", '') FROM "agent_conversation" WHERE "id" = '`+conversation.ID+`'`)
+	if through == "" {
+		t.Fatal("the conversation's mark did not move")
 	}
 }

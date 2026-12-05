@@ -95,7 +95,7 @@ func TestCompactionDoesNotCarryAPrivateNote(t *testing.T) {
 		}
 	}
 	summarizerSaw := 0
-	for _, request := range *requests {
+	for _, request := range requests() {
 		raw, _ := json.Marshal(request["messages"])
 		if strings.Contains(string(raw), "Write a note that stands in for it") {
 			summarizerSaw++

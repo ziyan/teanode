@@ -137,6 +137,9 @@ type InsightOperation interface {
 	ScavengeAgentConversations(kind models.AgentConversationKind, before time.Time) (int64, error)
 
 	AppendAgentMessage(message *models.AgentMessage) (*models.AgentMessage, error)
+	// ReplaceAgentMessageContent rewrites one message's text, in a
+	// conversation, such as a compaction's note as it reads further.
+	ReplaceAgentMessageContent(conversationId, messageId, content string) error
 	// RedactAgentConversationMessages rewrites the text of a conversation's
 	// messages through redact, answering how many changed: a run that read
 	// a person's taxpayer number off a picture keeps no more of it than its
@@ -1119,6 +1122,11 @@ func (self *transaction) ScavengeAgentConversations(kind models.AgentConversatio
 	}
 	result := self.tx.Where("\"kind\" = ? AND \"last_at\" < ?", string(kind), before).Delete(&agentConversationModel{})
 	return result.RowsAffected, result.Error
+}
+
+func (self *transaction) ReplaceAgentMessageContent(conversationId, messageId, content string) error {
+	return self.tx.Model(&agentMessageModel{}).Where(`"id" = ? AND "conversation_id" = ?`, messageId, conversationId).
+		Update("content", strings.ToValidUTF8(content, "\uFFFD")).Error
 }
 
 func (self *transaction) AppendAgentMessage(message *models.AgentMessage) (*models.AgentMessage, error) {
