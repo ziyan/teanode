@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,11 +28,13 @@ import (
 //
 // Writing the note is a turn of the loop in its own right now, so which
 // call this is cannot be told from how many came before it: the older
-// conversation is read in as many parts as it takes.
-func compactingModel(note, answer string, contextLength int) (*httptest.Server, *[]map[string]any) {
+// conversation is read in as many parts as it takes. sent reads the
+// requests so far under the lock that records them: a quiet compaction may
+// still be asking while a test reads.
+func compactingModel(note, answer string, contextLength int) (server *httptest.Server, sent func() []map[string]any) {
 	var requests []map[string]any
 	var mutex sync.Mutex
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	server = httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method == http.MethodGet && strings.HasSuffix(request.URL.Path, "/models") {
 			writer.Header().Set("Content-Type", "application/json")
 			if contextLength > 0 {
@@ -63,7 +66,11 @@ func compactingModel(note, answer string, contextLength int) (*httptest.Server, 
 			"data: {\"id\":\"s1\",\"model\":\"m\",\"choices\":[{\"delta\":{\"content\":%s},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":50,\"completion_tokens\":10}}\n\ndata: [DONE]\n\n",
 			content)
 	}))
-	return server, &requests
+	return server, func() []map[string]any {
+		mutex.Lock()
+		defer mutex.Unlock()
+		return slices.Clone(requests)
+	}
 }
 
 // lastThingAsked is the last message the person's side sent, which is
@@ -87,7 +94,7 @@ func lastThingAsked(body map[string]any) string {
 // longConversation is an agent whose main conversation holds thirty long
 // exchanges, well past what a round carries on a small window, talking to
 // a model whose window is contextLength.
-func longConversation(t *testing.T, note, answer string, contextLength int) (ask func(string), requests *[]map[string]any, notes func() int) {
+func longConversation(t *testing.T, note, answer string, contextLength int) (ask func(string), requests func() []map[string]any, notes func() int) {
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	t.Cleanup(closeDatabase)
 
@@ -264,12 +271,12 @@ func TestCompactionKeepsTheRecentTurns(t *testing.T) {
 	// The round that carried a question, which is the turn itself rather
 	// than one of the calls that wrote the note.
 	roundAsking := func(question string) []string {
-		for _, request := range *requests {
+		for _, request := range requests() {
 			if texts := contents(request); has(texts, question) {
 				return texts
 			}
 		}
-		t.Fatalf("no round carried %q; %d were asked", question, len(*requests))
+		t.Fatalf("no round carried %q; %d were asked", question, len(requests()))
 		return nil
 	}
 
@@ -348,7 +355,7 @@ func TestLargeWindowIsNotCompactedEarly(t *testing.T) {
 		t.Fatalf("a conversation that fits the window is not compacted, got %d notes", count)
 	}
 	carried := false
-	for _, request := range *requests {
+	for _, request := range requests() {
 		for _, message := range request["messages"].([]any) {
 			if strings.Contains(toString(message.(map[string]any)["content"]), "turn 1: ") {
 				carried = true
@@ -400,7 +407,7 @@ func TestAQuietConversationIsCompactedAfterTheTurnNotBeforeIt(t *testing.T) {
 	ask, requests, notes := longConversation(t, note, "Noted.", 100000)
 
 	ask("and the regatta?")
-	for _, request := range *requests {
+	for _, request := range requests() {
 		if strings.Contains(lastThingAsked(request), "Write a note that stands in for it") {
 			t.Fatal("the turn waited on a compaction it did not need")
 		}
@@ -413,10 +420,10 @@ func TestAQuietConversationIsCompactedAfterTheTurnNotBeforeIt(t *testing.T) {
 		t.Fatalf("the quiet conversation is compacted once, got %d notes", count)
 	}
 
-	sentBefore := len(*requests)
+	sentBefore := len(requests())
 	ask("and the invoice?")
 	hasNote, hasOldest := false, false
-	for _, request := range (*requests)[sentBefore:] {
+	for _, request := range requests()[sentBefore:] {
 		for _, message := range request["messages"].([]any) {
 			content := toString(message.(map[string]any)["content"])
 			hasNote = hasNote || strings.Contains(content, note)
