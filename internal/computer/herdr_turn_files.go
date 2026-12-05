@@ -576,9 +576,9 @@ type herdrSentPrompt struct {
 	wordsText string
 	filePaths []string
 	sentAt    time.Time
-	// codingSessionID is the session the pane ran when it was typed: a
+	// codingSessionId is the session the pane ran when it was typed: a
 	// prompt typed into a session since restarted or left is not waiting.
-	codingSessionID string
+	codingSessionId string
 }
 
 // rememberSent keeps a prompt just typed into a pane. A slash command is
@@ -586,16 +586,33 @@ type herdrSentPrompt struct {
 // of the person's to wait for.
 func (self *Herdr) rememberSent(paneId, codingSessionId, wordsText string, filePaths []string, sentAt time.Time) {
 	wordsText = strings.TrimSpace(wordsText)
-	if strings.HasPrefix(wordsText, "/") && len(filePaths) == 0 {
+	if len(filePaths) == 0 && isSlashCommand(wordsText) {
 		return
 	}
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
-	kept := append(self.sentPrompts[paneId], &herdrSentPrompt{wordsText: wordsText, filePaths: filePaths, sentAt: sentAt, codingSessionID: codingSessionId})
+	// Sends to one pane can reach here out of order, each having captured
+	// its send time before typing: keep the list ordered by that time, which
+	// the first-taken reset relies on.
+	kept := append(self.sentPrompts[paneId], nil)
+	position := len(kept) - 1
+	for position > 0 && kept[position-1].sentAt.After(sentAt) {
+		kept[position] = kept[position-1]
+		position--
+	}
+	kept[position] = &herdrSentPrompt{wordsText: wordsText, filePaths: filePaths, sentAt: sentAt, codingSessionId: codingSessionId}
 	if len(kept) > herdrSentMost {
 		kept = kept[len(kept)-herdrSentMost:]
 	}
 	self.sentPrompts[paneId] = kept
+}
+
+// isSlashCommand is whether text is a slash command such as "/compact" or
+// "/model name": its first word starts with a slash and holds no other, so a
+// prompt that opens with a path is ordinary text.
+func isSlashCommand(text string) bool {
+	fields := strings.Fields(text)
+	return len(fields) > 0 && strings.HasPrefix(fields[0], "/") && !strings.Contains(fields[0][1:], "/")
 }
 
 // queuedTurns are the prompts typed into a session that the turns read do
@@ -615,23 +632,32 @@ func (self *Herdr) queuedTurns(session *HerdrSession, turns []*HerdrTurn, now ti
 	}
 	isTaken := make([]bool, len(turns))
 	var waiting []*herdrSentPrompt
+	// otherSessions are the prompts of another session of the pane than the
+	// one this read saw: a read may hold an older view of the pane than a
+	// send that just ran, so they are left as they are, neither shown nor
+	// forgotten. They age out like the rest.
+	var otherSessions []*herdrSentPrompt
 	for _, prompt := range sent {
 		age := now.Sub(prompt.sentAt)
 		if age > herdrSentKept || (session.HerdrSessionState == HerdrSessionStateIdle && age > herdrSentIdleGone) {
 			continue
 		}
-		if prompt.codingSessionID != "" && session.CodingSessionID != "" && prompt.codingSessionID != session.CodingSessionID {
+		if prompt.codingSessionId != "" && session.CodingSessionID != "" && prompt.codingSessionId != session.CodingSessionID {
+			otherSessions = append(otherSessions, prompt)
 			continue
 		}
-		if takenAt := takingTurn(prompt, turns, isTaken); takenAt >= 0 {
+		if takenAt, isOwnTurn := takingTurn(prompt, turns, isTaken); takenAt >= 0 {
 			isTaken[takenAt] = true
-			// What was typed before it is not waiting any more.
-			waiting = nil
+			// What was typed before it is not waiting any more, when the
+			// turn is this prompt's own and not one that was there already.
+			if isOwnTurn {
+				waiting = nil
+			}
 			continue
 		}
 		waiting = append(waiting, prompt)
 	}
-	var kept []*herdrSentPrompt
+	kept := otherSessions
 	var queued []*HerdrTurn
 	for _, prompt := range waiting {
 		kept = append(kept, prompt)
@@ -663,8 +689,10 @@ func (self *Herdr) queuedTurns(session *HerdrSession, turns []*HerdrTurn, now ti
 }
 
 // takingTurn is the index of the turn of the person's that took a prompt,
-// or -1.
-func takingTurn(prompt *herdrSentPrompt, turns []*HerdrTurn, isTaken []bool) int {
+// or -1. isOwnTurn says the turn is surely this prompt's: it holds its words,
+// or it began after the prompt was typed. Files sent alone match any turn in
+// the grace window, which may be one that was there before.
+func takingTurn(prompt *herdrSentPrompt, turns []*HerdrTurn, isTaken []bool) (int, bool) {
 	words := strings.Join(strings.Fields(prompt.wordsText), " ")
 	for index, turn := range turns {
 		if isTaken[index] || turn.HerdrTurnRole != HerdrTurnRolePerson || turn.IsQueued {
@@ -673,9 +701,12 @@ func takingTurn(prompt *herdrSentPrompt, turns []*HerdrTurn, isTaken []bool) int
 		if turn.TurnAt != nil && turn.TurnAt.Before(prompt.sentAt.Add(-herdrSentSlack)) {
 			continue
 		}
-		if words == "" || strings.Contains(strings.Join(strings.Fields(turn.TurnText), " "), words) {
-			return index
+		if words != "" && strings.Contains(strings.Join(strings.Fields(turn.TurnText), " "), words) {
+			return index, true
+		}
+		if words == "" {
+			return index, turn.TurnAt != nil && !turn.TurnAt.Before(prompt.sentAt)
 		}
 	}
-	return -1
+	return -1, false
 }
