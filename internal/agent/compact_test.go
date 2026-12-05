@@ -519,8 +519,11 @@ func TestACompactionCutShortKeepsThePartsItRead(t *testing.T) {
 	}
 	collect(run)
 
-	if notesAsked < 3 {
-		t.Fatalf("the compaction asked for %d notes; the conversation is meant to need more than two parts", notesAsked)
+	mutex.Lock()
+	asked := notesAsked
+	mutex.Unlock()
+	if asked < 3 {
+		t.Fatalf("the compaction asked for %d notes; the conversation is meant to need more than two parts", asked)
 	}
 	kept := dbtest.QueryString(t, database, `SELECT coalesce(string_agg("content", '|' ORDER BY "created_at"), '') FROM "agent_message" WHERE "conversation_id" = '`+conversation.ID+`' AND "role" = 'compaction'`)
 	if !strings.Contains(kept, "Note after part 2.") {
