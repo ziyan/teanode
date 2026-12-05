@@ -170,6 +170,17 @@ func (self *fakeHerdr) serve(connection net.Conn) {
 	_, _ = connection.Write(append(data, '\n'))
 }
 
+// setAgentDirectory says which directory herdr reports a pane's agent in.
+func (self *fakeHerdr) setAgentDirectory(paneId, directory string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	for _, agent := range self.agents {
+		if agent["pane_id"] == paneId {
+			agent["cwd"] = directory
+		}
+	}
+}
+
 func (self *fakeHerdr) setAgent(paneId, codingAgentKind, herdrStatus, codingSessionId, screen string) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
@@ -1330,7 +1341,7 @@ func TestAnUnreportedCodexPaneReadsTheSessionItStarted(t *testing.T) {
 	startCodexAt(t, startedAt)
 	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "", "")
 	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "session-held", "")
-	fake.processes = map[string][]map[string]any{"w1:p1": codexProcess(200, "/work/example")}
+	fake.processes = map[string][]map[string]any{"w1:p1": codexProcess(200, "/work/example"), "w2:p1": codexProcess(300, "/work/example")}
 	// One from before this Codex started, one another pane holds, a run of
 	// "codex exec", one of the Codex app, an agent a session started and one
 	// in another directory: none of them is the pane's.
@@ -1349,6 +1360,63 @@ func TestAnUnreportedCodexPaneReadsTheSessionItStarted(t *testing.T) {
 	}
 	if read.HerdrSession.CodingSessionID != "session-pane" || len(read.Turns) == 0 || read.Turns[len(read.Turns)-1].TurnText != "answer of session-pane" {
 		t.Fatalf("the pane read %q: %+v", read.HerdrSession.CodingSessionID, read.Turns)
+	}
+}
+
+// A directory renamed while Codex runs in it: the process follows the new
+// name, and the session it started is written down under the old one, which
+// the process's environment still says.
+func TestACodexInARenamedDirectoryReadsTheSessionItStarted(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	startedAt := time.Date(2026, 1, 2, 3, 4, 0, 0, time.Local)
+	startCodexAt(t, startedAt)
+	previous := processLaunchDirectory
+	processLaunchDirectory = func(int) string { return "/work/example" }
+	t.Cleanup(func() { processLaunchDirectory = previous })
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "", "")
+	fake.processes = map[string][]map[string]any{"w1:p1": codexProcess(200, "/work/example-renamed")}
+	writeCodexSession(t, home, "session-pane", startedAt.Add(time.Second), nil)
+	herdr := NewHerdr(home)
+
+	read, err := readTurnsForTest(t, herdr, "w1:p1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.HerdrSession.CodingSessionID != "session-pane" || len(read.Turns) == 0 {
+		t.Fatalf("the pane read %q: %+v", read.HerdrSession.CodingSessionID, read.Turns)
+	}
+}
+
+// Herdr can file one pane's Codex session under another, when Codex reports
+// it from a process it shares between sessions. The session belongs to the
+// pane whose directory it started in: that pane reads it, and the pane it was
+// filed under is not given it.
+func TestACodexSessionHerdrFiledUnderAnotherPaneIsReadByItsOwn(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	startedAt := time.Date(2026, 1, 2, 3, 4, 0, 0, time.Local)
+	startCodexAt(t, startedAt)
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "", "")
+	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "session-pane", "")
+	fake.setAgentDirectory("w1:p1", "/work/example")
+	fake.setAgentDirectory("w2:p1", "/work/other")
+	fake.processes = map[string][]map[string]any{
+		"w1:p1": codexProcess(200, "/work/example"),
+		"w2:p1": codexProcess(300, "/work/other"),
+	}
+	writeCodexSession(t, home, "session-pane", startedAt.Add(time.Second), nil)
+	herdr := NewHerdr(home)
+
+	read, err := readTurnsForTest(t, herdr, "w1:p1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.HerdrSession.CodingSessionID != "session-pane" || len(read.Turns) == 0 {
+		t.Fatalf("the pane read %q: %+v", read.HerdrSession.CodingSessionID, read.Turns)
+	}
+	if other, err := readTurnsForTest(t, herdr, "w2:p1"); err == nil && other.HerdrSession.CodingSessionID == "session-pane" {
+		t.Fatal("the pane herdr filed it under still reads it")
 	}
 }
 
@@ -1379,7 +1447,7 @@ func TestACodexResumedFromItsListReadsTheSessionItWrites(t *testing.T) {
 	startCodexAt(t, startedAt)
 	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "", "")
 	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "session-held", "")
-	fake.processes = map[string][]map[string]any{"w1:p1": codexProcess(200, "/work/example", "--yolo", "resume")}
+	fake.processes = map[string][]map[string]any{"w1:p1": codexProcess(200, "/work/example", "--yolo", "resume"), "w2:p1": codexProcess(300, "/work/example")}
 	// All started days before this Codex did. One was last written before it
 	// started, one another pane holds, one is a "codex exec" run: the pane's
 	// is the one written to since.
@@ -1431,5 +1499,110 @@ func TestTwoUnreportedCodexPanesInOneDirectoryGetNone(t *testing.T) {
 	}
 	if _, err := readTurnsForTest(t, herdr, "w1:p1"); err == nil || !strings.Contains(err.Error(), "no history file") {
 		t.Fatalf("read answered %v", err)
+	}
+}
+
+// noLaunchDirectoryForTest says no process has a launch directory that
+// differs from where it runs, so the machine's own processes are not read.
+func noLaunchDirectoryForTest(t *testing.T) {
+	t.Helper()
+	previous := processLaunchDirectory
+	processLaunchDirectory = func(int) string { return "" }
+	t.Cleanup(func() { processLaunchDirectory = previous })
+}
+
+func sessionOfPaneForTest(t *testing.T, herdr *Herdr, paneId string) string {
+	t.Helper()
+	for _, session := range listForTest(t, herdr) {
+		if session.PaneID == paneId {
+			return session.CodingSessionID
+		}
+	}
+	t.Fatalf("no pane %s", paneId)
+	return ""
+}
+
+// Herdr can report a session before Codex has written its history. That is
+// not a verdict: once the history is there and says another pane's directory,
+// the report is dropped.
+func TestAReportedCodexSessionWithoutHistoryYetIsCheckedAgain(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	startedAt := time.Date(2026, 1, 2, 3, 4, 0, 0, time.Local)
+	startCodexAt(t, startedAt)
+	noLaunchDirectoryForTest(t)
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "session-pane", "")
+	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "session-held", "")
+	fake.setAgentDirectory("w1:p1", "/work/example")
+	fake.setAgentDirectory("w2:p1", "/work/other")
+	fake.processes = map[string][]map[string]any{
+		"w1:p1": codexProcess(200, "/work/example"),
+		"w2:p1": codexProcess(300, "/work/other"),
+	}
+	herdr := NewHerdr(home)
+
+	if got := sessionOfPaneForTest(t, herdr, "w1:p1"); got != "session-pane" {
+		t.Fatalf("before its history exists the pane has %q", got)
+	}
+	writeCodexSession(t, home, "session-pane", startedAt.Add(time.Second), map[string]any{"cwd": "/work/other"})
+	if got := sessionOfPaneForTest(t, herdr, "w1:p1"); got != "" {
+		t.Fatalf("after its history says another pane's directory the pane has %q", got)
+	}
+}
+
+// "codex resume" can pick a session from another directory: nothing says the
+// report is wrong, so it stays. It goes only when the command line names a
+// different session, which the pane then reads instead.
+func TestACodexResumedFromAnotherDirectoryKeepsItsReportedSession(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	startedAt := time.Date(2026, 1, 2, 3, 4, 0, 0, time.Local)
+	startCodexAt(t, startedAt)
+	noLaunchDirectoryForTest(t)
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "session-picked", "")
+	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "session-other", "")
+	fake.setAgentDirectory("w1:p1", "/work/example")
+	fake.setAgentDirectory("w2:p1", "/work/example")
+	fake.processes = map[string][]map[string]any{
+		"w1:p1": codexProcess(200, "/work/example", "resume", "--all"),
+		"w2:p1": codexProcess(300, "/work/example", "resume", "session-named"),
+	}
+	writeCodexSession(t, home, "session-picked", startedAt.Add(-time.Hour), map[string]any{"cwd": "/work/elsewhere"})
+	writeCodexSession(t, home, "session-other", startedAt.Add(-time.Hour), map[string]any{"cwd": "/work/elsewhere"})
+	herdr := NewHerdr(home)
+
+	if got := sessionOfPaneForTest(t, herdr, "w1:p1"); got != "session-picked" {
+		t.Fatalf("the pane that picked from the list has %q", got)
+	}
+	if got := sessionOfPaneForTest(t, herdr, "w2:p1"); got != "session-named" {
+		t.Fatalf("the pane resuming a named session has %q", got)
+	}
+}
+
+// Two panes whose Codex runs in different directories but was started in the
+// same one would find the same session: neither is given it.
+func TestTwoUnreportedCodexPanesStartedInOneDirectoryGetNone(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	startedAt := time.Date(2026, 1, 2, 3, 4, 0, 0, time.Local)
+	startCodexAt(t, startedAt)
+	previous := processLaunchDirectory
+	processLaunchDirectory = func(int) string { return "/work/example" }
+	t.Cleanup(func() { processLaunchDirectory = previous })
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "", "")
+	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "", "")
+	fake.setAgentDirectory("w1:p1", "/work/example-one")
+	fake.setAgentDirectory("w2:p1", "/work/example-two")
+	fake.processes = map[string][]map[string]any{
+		"w1:p1": codexProcess(200, "/work/example-one"),
+		"w2:p1": codexProcess(300, "/work/example-two"),
+	}
+	writeCodexSession(t, home, "session-one", startedAt.Add(time.Second), nil)
+	herdr := NewHerdr(home)
+
+	for _, session := range listForTest(t, herdr) {
+		if session.CodingSessionID != "" {
+			t.Fatalf("%s was given %q", session.PaneID, session.CodingSessionID)
+		}
 	}
 }
