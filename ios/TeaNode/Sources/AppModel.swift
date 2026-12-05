@@ -849,6 +849,39 @@ final class AppModel {
         aiConsent.reset()
     }
 
+    /// Drops every request to open something that was made while another account, or none, was in
+    /// use: its ids mean nothing to the account that is used next, and a recording shortcut pressed
+    /// while signed out must not start the microphone at the next sign-in. Requests made after the
+    /// account is in use, such as a pressed notification, are set after this runs.
+    private func forgetOpenedRequests() {
+        openedKnowledgePath = nil
+        openedSharedKnowledge = nil
+        openedRecordingLink = nil
+        openedRecordingAccountKey = nil
+        openedMailItemId = nil
+        openedMailThreadId = nil
+        openedContactId = nil
+        openedPhotoPerson = nil
+        openedPhotoSection = nil
+        openedPhotoFilter = nil
+        openedSearchedPhoto = nil
+        openedSection = nil
+        openedSettingsPages = nil
+        openedLocationRoute = nil
+        openedPasswordsDestination = nil
+        openedMailPlace = nil
+        openedCalendarViewMode = nil
+        openedLocationUserId = nil
+        openedShopping = nil
+        openedCodingTarget = nil
+        openedLocationDay = nil
+        openedJournalDay = nil
+        openedHealthLink = nil
+        openedFinancePart = nil
+        openedFinanceSharerId = nil
+        isRecordingRequested = false
+    }
+
     private func use(_ account: Account) {
         if let local = MeetingRecorder.shared.localRecording, local.accountKey == account.accountKey,
             !local.belongsTo(accountKey: account.accountKey, recordingUserId: account.cachedRecordingUserId) {
@@ -862,8 +895,7 @@ final class AppModel {
             codingAskingCount = 0
             accessSession = nil
             forgetAccountFacts()
-            openedRecordingLink = nil
-            openedRecordingAccountKey = nil
+            forgetOpenedRequests()
         }
         self.account = account
         connection = otherConnections.removeValue(forKey: account.accountKey) ?? Connection(account: account, transport: transport, store: store)
@@ -1301,6 +1333,7 @@ final class AppModel {
         accounts = []
         connection = nil
         forgetAccountFacts()
+        forgetOpenedRequests()
         self.signedOutText = signedOutText
         LocationRecorder.shared.accountDidChange(accountKey: nil)
         HealthSync.shared.accountDidChange(accountKey: nil)

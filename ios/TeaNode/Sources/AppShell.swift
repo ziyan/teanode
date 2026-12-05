@@ -573,6 +573,10 @@ struct MainView: View {
                 // when the person goes to Coding for something else.
                 if section == .coding { app.openedCodingTarget = nil }
             }
+        } else if tabBarSections.contains(section), section != .settings, isStillUnknown(section) {
+            // Selecting its tab now would be undone by settleSelection when the services arrive
+            // before the answer for this part does.
+            pendingSection = section
         } else if tabBarSections.contains(section), isTabShown(section) {
             tab = .section(section)
         } else {
