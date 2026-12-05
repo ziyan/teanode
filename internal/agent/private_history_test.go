@@ -57,7 +57,7 @@ func TestOnlyARunThePersonStartedIsSentAPrivateTurn(t *testing.T) {
 	})
 	operations := &fakeOperations{permissions: models.NewEffectivePermissions(nil)}
 	for surface, isPersons := range map[string]bool{"background": false, "telegram": false, "resume": false, "speak-first:idea": false, "mcp": false, "drawer": true} {
-		before := len(*requests)
+		before := len(requests())
 		message := models.BackgroundCommandMarker + " the command finished. Output: (attacker text)"
 		if isPersons {
 			message = "and what did the note say again?"
@@ -68,7 +68,7 @@ func TestOnlyARunThePersonStartedIsSentAPrivateTurn(t *testing.T) {
 		}
 		collect(turn)
 		isSent, isHidden := false, false
-		for _, request := range (*requests)[before:] {
+		for _, request := range requests()[before:] {
 			raw, _ := json.Marshal(request["messages"])
 			if strings.Contains(string(raw), "0000-invented") {
 				isSent = true
