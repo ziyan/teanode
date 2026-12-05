@@ -1154,7 +1154,7 @@ func (self *Herdr) send(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	if err != nil {
 		return nil, fmt.Errorf("the text may not have been typed into %s; look at its screen before sending again: %w", session.named(), err)
 	}
-	self.rememberSent(session.PaneID, arguments.Text, filePaths, sentAt)
+	self.rememberSent(session.PaneID, session.CodingSessionID, arguments.Text, filePaths, sentAt)
 	if isEnterPressedAgain {
 		time.Sleep(herdrKeyGap)
 		if err := self.client.sendKeys(ctx, session.PaneID, []string{"enter"}); err != nil {
