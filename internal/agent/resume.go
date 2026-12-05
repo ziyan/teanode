@@ -271,6 +271,10 @@ func isTurnCutShort(tx db.Transaction, conversation *models.AgentConversation, s
 // isTurnProgressNote says a message is a note a turn writes while it
 // works, which a turn cut short can end on.
 func isTurnProgressNote(message *models.AgentMessage) bool {
+	// A compaction's note is kept as the compaction reads, ahead of the answer.
+	if message.Role == roleCompaction {
+		return true
+	}
 	if message.Role != models.AgentMessageNote {
 		return false
 	}
