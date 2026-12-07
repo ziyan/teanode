@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.254.2] - 2026-12-07
+
+### Fixed
+
+- A coding session on the phones no longer keeps slash commands, answers to forms or messages to a restarted session marked as queued. (#865)
+
 ## [0.254.1] - 2026-12-07
 
 ### Fixed
