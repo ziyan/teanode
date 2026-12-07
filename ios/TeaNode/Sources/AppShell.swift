@@ -237,19 +237,19 @@ struct MainView: View {
                 // The conversation on screen takes it; with the list showing, the main one opens to.
                 if chatPath.isEmpty { chatPath = [ChatPlace.main] }
             }
-            .onChange(of: app.openedKnowledgePath) { _, knowledgePath in
+            .onChange(of: app.openedKnowledgePath, initial: true) { _, knowledgePath in
                 if knowledgePath != nil { show(.knowledge) }
             }
-            .onChange(of: app.openedSharedKnowledge) { _, link in
+            .onChange(of: app.openedSharedKnowledge, initial: true) { _, link in
                 if link != nil { show(.knowledge) }
             }
-            .onChange(of: app.openedMailItemId) { _, itemId in
+            .onChange(of: app.openedMailItemId, initial: true) { _, itemId in
                 if itemId != nil { show(.mail) }
             }
-            .onChange(of: app.openedContactId) { _, contactId in
+            .onChange(of: app.openedContactId, initial: true) { _, contactId in
                 if contactId != nil { show(.contacts) }
             }
-            .onChange(of: app.openedPhotoPerson) { _, person in
+            .onChange(of: app.openedPhotoPerson, initial: true) { _, person in
                 guard person != nil else { return }
                 // Photos takes the request when it is drawn; when it cannot be shown the request ends here.
                 if app.isSectionAvailable(.photos) {
@@ -258,7 +258,7 @@ struct MainView: View {
                     app.openedPhotoPerson = nil
                 }
             }
-            .onChange(of: app.openedSearchedPhoto) { _, searchedPhoto in
+            .onChange(of: app.openedSearchedPhoto, initial: true) { _, searchedPhoto in
                 if searchedPhoto != nil { show(.photos) }
             }
     }
@@ -266,36 +266,36 @@ struct MainView: View {
     /// The requests that set something of the part they open as well.
     private var routedWithState: some View {
         selectable
-            .onChange(of: app.openedSection) { _, opened in
+            .onChange(of: app.openedSection, initial: true) { _, opened in
                 guard let opened else { return }
                 app.openedSection = nil
                 show(opened)
             }
-            .onChange(of: app.openedPhotoFilter) { _, photoFilter in
+            .onChange(of: app.openedPhotoFilter, initial: true) { _, photoFilter in
                 guard let photoFilter else { return }
                 app.openedPhotoFilter = nil
                 photos.section = .library
                 photos.photoFilter = photoFilter
                 show(.photos)
             }
-            .onChange(of: app.openedPhotoSection) { _, section in
+            .onChange(of: app.openedPhotoSection, initial: true) { _, section in
                 guard let section else { return }
                 app.openedPhotoSection = nil
                 photos.section = section
                 show(.photos)
             }
-            .onChange(of: app.openedFinancePart) { _, part in
+            .onChange(of: app.openedFinancePart, initial: true) { _, part in
                 guard let part else { return }
                 app.openedFinancePart = nil
                 financePart = part
             }
-            .onChange(of: app.openedSettingsPages) { _, pages in
+            .onChange(of: app.openedSettingsPages, initial: true) { _, pages in
                 guard let pages else { return }
                 app.openedSettingsPages = nil
                 settingsPath = pages
                 show(.settings)
             }
-            .onChange(of: app.openedFinanceSharerId) { _, userId in
+            .onChange(of: app.openedFinanceSharerId, initial: true) { _, userId in
                 guard let userId else { return }
                 app.openedFinanceSharerId = nil
                 // What they share is read first: the screen shows them only while they still do.
@@ -441,6 +441,8 @@ struct MainView: View {
             get: { tab },
             set: { chosen in
                 if chosen == .more, tab == .more { moreSection = nil }
+                // Going somewhere on purpose drops an open still waiting for its answer.
+                pendingSection = nil
                 tab = chosen
             })
     }
@@ -494,7 +496,10 @@ struct MainView: View {
     private var moreTab: some View {
         ZStack {
             // Kept under the part, so a swipe back shows it.
-            MoreList { opened in moreSection = opened }
+            MoreList { opened in
+                pendingSection = nil
+                moreSection = opened
+            }
                 .allowsHitTesting(moreSection == nil)
                 .accessibilityHidden(moreSection != nil)
             if let moreSection {
@@ -562,8 +567,12 @@ struct MainView: View {
     /// Opens a part: on its tab where it has one, under the More tab on the
     /// phone where it has not.
     private func show(_ section: AppSection) {
+        // A newer request replaces one still waiting for its answer.
+        pendingSection = nil
         if isWide {
-            if isTabShown(section) {
+            if shouldWaitForAnswer(section) {
+                pendingSection = section
+            } else if isTabShown(section) {
                 tab = .section(section)
             } else if isStillUnknown(section) {
                 pendingSection = section
@@ -573,12 +582,23 @@ struct MainView: View {
                 // when the person goes to Coding for something else.
                 if section == .coding { app.openedCodingTarget = nil }
             }
+        } else if shouldWaitForAnswer(section) {
+            pendingSection = section
         } else if tabBarSections.contains(section), isTabShown(section) {
             tab = .section(section)
         } else {
             moreSection = section
             tab = .more
         }
+    }
+
+    /// Whether a pinned tab is still unanswered, so that selecting it now
+    /// would be undone by settleSelection when the services arrive before the
+    /// answer for this part does. A part that is already available is opened
+    /// at once, as Recordings is without the services.
+    private func shouldWaitForAnswer(_ section: AppSection) -> Bool {
+        tabBarSections.contains(section) && section != .settings
+            && !app.isSectionAvailable(section) && isStillUnknown(section)
     }
 
     /// Whether the server has yet to say if the account has a part.
