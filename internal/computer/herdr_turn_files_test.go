@@ -261,12 +261,147 @@ func TestAPromptShowsQueuedUntilTheHistoryHasIt(t *testing.T) {
 
 	// An idle session that never took one.
 	sentAt := time.Now()
-	herdr.rememberSent("w1:p1", "never typed", nil, sentAt)
+	herdr.rememberSent("w1:p1", "", "never typed", nil, sentAt)
 	idle := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateIdle}
 	if queued := herdr.queuedTurns(idle, nil, sentAt.Add(time.Minute)); len(queued) != 1 {
 		t.Errorf("a minute on: %d queued", len(queued))
 	}
 	if queued := herdr.queuedTurns(idle, nil, sentAt.Add(3*time.Minute)); len(queued) != 0 {
 		t.Errorf("three minutes on, idle: %d queued", len(queued))
+	}
+}
+
+// What never becomes a turn of the person's is not shown as waiting: a slash
+// command, what was typed before a prompt the session has taken since (an
+// answer to a form, a key's name), and what was typed into a session the
+// pane has since left.
+func TestPromptsThatNeverBecomeTurnsAreNotShownWaiting(t *testing.T) {
+	herdr := NewHerdr(t.TempDir())
+	working := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking, CodingSessionID: "session-one"}
+	sentAt := time.Now()
+	herdr.rememberSent("w1:p1", "session-one", "/restart", nil, sentAt)
+	herdr.rememberSent("w1:p1", "session-one", "an answer typed into a form", nil, sentAt.Add(time.Second))
+	herdr.rememberSent("w1:p1", "session-one", "then a real message", nil, sentAt.Add(2*time.Second))
+	herdr.rememberSent("w1:p1", "session-one", "and one still waiting", nil, sentAt.Add(3*time.Second))
+	takenAt := sentAt.Add(4 * time.Second)
+	turns := []*HerdrTurn{{HerdrTurnRole: HerdrTurnRolePerson, TurnText: "then a real message", TurnAt: &takenAt}}
+	queued := herdr.queuedTurns(working, turns, sentAt.Add(5*time.Second))
+	if len(queued) != 1 || queued[0].TurnText != "and one still waiting" {
+		t.Fatalf("waiting: %+v", queued)
+	}
+	restarted := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking, CodingSessionID: "session-two"}
+	if queued := herdr.queuedTurns(restarted, nil, sentAt.Add(6*time.Second)); len(queued) != 0 {
+		t.Fatalf("after the pane moved to another session: %+v", queued)
+	}
+}
+
+// Only a slash command is left out: a prompt that opens with a path is text.
+func TestOnlySlashCommandsAreNotShownWaiting(t *testing.T) {
+	herdr := NewHerdr(t.TempDir())
+	working := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking}
+	sentAt := time.Now()
+	herdr.rememberSent("w1:p1", "", "/compact", nil, sentAt)
+	herdr.rememberSent("w1:p1", "", "/model small", nil, sentAt)
+	herdr.rememberSent("w1:p1", "", "/example/project/README.md needs a shorter introduction", nil, sentAt.Add(time.Second))
+	queued := herdr.queuedTurns(working, nil, sentAt.Add(2*time.Second))
+	if len(queued) != 1 || !strings.HasPrefix(queued[0].TurnText, "/example/project/README.md") {
+		t.Fatalf("waiting: %+v", queued)
+	}
+}
+
+// Files sent alone match a turn already in the history, which is no proof
+// that the text typed before them was taken.
+func TestFilesSentAloneDoNotClearAnEarlierPromptByAnOldTurn(t *testing.T) {
+	herdr := NewHerdr(t.TempDir())
+	working := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking}
+	sentAt := time.Now()
+	oldAt := sentAt.Add(-2 * time.Second)
+	turns := []*HerdrTurn{{HerdrTurnRole: HerdrTurnRolePerson, TurnText: "an older request", TurnAt: &oldAt}}
+	herdr.rememberSent("w1:p1", "", "a text prompt", nil, sentAt)
+	herdr.rememberSent("w1:p1", "", "", []string{"/example/one.png"}, sentAt.Add(time.Second))
+	queued := herdr.queuedTurns(working, turns, sentAt.Add(2*time.Second))
+	if len(queued) != 1 || queued[0].TurnText != "a text prompt" {
+		t.Fatalf("waiting: %+v", queued)
+	}
+}
+
+// A read that saw an older session leaves the prompts of the newer one alone,
+// and prompts arriving out of order are kept in send order.
+func TestStaleReadKeepsOtherSessionsPromptsAndOrder(t *testing.T) {
+	herdr := NewHerdr(t.TempDir())
+	sentAt := time.Now()
+	herdr.rememberSent("w1:p1", "session-two", "second", nil, sentAt.Add(time.Second))
+	herdr.rememberSent("w1:p1", "session-two", "first", nil, sentAt)
+	stale := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking, CodingSessionID: "session-one"}
+	if queued := herdr.queuedTurns(stale, nil, sentAt.Add(2*time.Second)); len(queued) != 0 {
+		t.Fatalf("stale read shows: %+v", queued)
+	}
+	current := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking, CodingSessionID: "session-two"}
+	queued := herdr.queuedTurns(current, nil, sentAt.Add(3*time.Second))
+	if len(queued) != 2 || queued[0].TurnText != "first" || queued[1].TurnText != "second" {
+		t.Fatalf("waiting: %+v", queued)
+	}
+}
+
+// A turn that holds a prompt's words but began before it was typed, inside the
+// grace window, is taken by that prompt without proving that an earlier prompt
+// was taken too.
+func TestTextMatchOlderThanTheSendDoesNotClearAnEarlierPrompt(t *testing.T) {
+	herdr := NewHerdr(t.TempDir())
+	working := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking}
+	sentAt := time.Now()
+	olderAt := sentAt.Add(time.Second - herdrSentSlack/2)
+	turns := []*HerdrTurn{{HerdrTurnRole: HerdrTurnRolePerson, TurnText: "repeat the last step", TurnAt: &olderAt}}
+	herdr.rememberSent("w1:p1", "", "an earlier request", nil, sentAt)
+	herdr.rememberSent("w1:p1", "", "repeat the last step", nil, sentAt.Add(time.Second))
+	queued := herdr.queuedTurns(working, turns, sentAt.Add(2*time.Second))
+	if len(queued) != 1 || queued[0].TurnText != "an earlier request" {
+		t.Fatalf("waiting: %+v", queued)
+	}
+}
+
+// Prompts of another session of the pane stay in send order beside the
+// waiting ones, even when they were sent later than a waiting one.
+func TestKeptPromptsStayInSendOrderAcrossSessions(t *testing.T) {
+	herdr := NewHerdr(t.TempDir())
+	sentAt := time.Now()
+	herdr.rememberSent("w1:p1", "session-one", "oldest", nil, sentAt)
+	herdr.rememberSent("w1:p1", "session-two", "newest", nil, sentAt.Add(2*time.Second))
+	one := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking, CodingSessionID: "session-one"}
+	if queued := herdr.queuedTurns(one, nil, sentAt.Add(3*time.Second)); len(queued) != 1 {
+		t.Fatalf("session one: %+v", queued)
+	}
+	sent := herdr.sentPrompts["w1:p1"]
+	if len(sent) != 2 || sent[0].wordsText != "oldest" || sent[1].wordsText != "newest" {
+		t.Fatalf("kept order: %+v", sent)
+	}
+}
+
+// A slash command is a name after the slash that is not a path on this
+// computer: a lone slash and an existing directory are prompts.
+func TestIsSlashCommand(t *testing.T) {
+	existing := t.TempDir()
+	cases := map[string]bool{
+		"/compact":                      true,
+		"/model small":                  true,
+		"/":                             false,
+		existing:                        false,
+		existing + " needs a clean-up":  false,
+		"/example/project/README.md hi": false,
+		"plain words":                   false,
+		"":                              false,
+	}
+	for text, expected := range cases {
+		if observed := isSlashCommand(text); observed != expected {
+			t.Errorf("isSlashCommand(%q) = %v, expected %v", text, observed, expected)
+		}
+	}
+	// A single-component path that exists is a path.
+	if entries, err := os.ReadDir("/"); err == nil && len(entries) > 0 {
+		for _, entry := range entries {
+			if name := "/" + entry.Name(); slashCommandPattern.MatchString(name) && isSlashCommand(name) {
+				t.Errorf("isSlashCommand(%q) is true for an existing path", name)
+			}
+		}
 	}
 }
