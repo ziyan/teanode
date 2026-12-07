@@ -258,11 +258,14 @@ Codex pane herdr has no session for, the program finds one itself
 (`herdr_codex_session.go`): the session its command line resumes, or else the
 newest session of Codex's terminal interface started in the pane's directory
 since the pane's Codex started (read from `/proc`, so on Linux only) that no
-other pane holds, in the directory it runs in or the one it was started in.
+other pane holds, in the directory it runs in, or only when nothing is found there, the one it
+was started in (a hint for a renamed directory).
 Two such panes sharing either are given none, since which is whose is not
 known. A session herdr does report is dropped only on evidence it is another
-pane's: its command line resumes a different session, or another Codex pane
-runs or was started in the directory the session started in. A directory that
+pane's: its command line resumes a different session (whatever the
+directories say), or another Codex pane herdr reports no session for, whose
+command line names none, runs or was started in the directory the session
+started in. A directory that
 merely differs proves nothing, since "codex resume" can pick a session from
 anywhere, and a session whose history is not written yet is kept and checked
 again.

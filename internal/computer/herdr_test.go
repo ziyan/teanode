@@ -1532,7 +1532,7 @@ func TestAReportedCodexSessionWithoutHistoryYetIsCheckedAgain(t *testing.T) {
 	startCodexAt(t, startedAt)
 	noLaunchDirectoryForTest(t)
 	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "session-pane", "")
-	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "session-held", "")
+	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "", "")
 	fake.setAgentDirectory("w1:p1", "/work/example")
 	fake.setAgentDirectory("w2:p1", "/work/other")
 	fake.processes = map[string][]map[string]any{
@@ -1604,5 +1604,96 @@ func TestTwoUnreportedCodexPanesStartedInOneDirectoryGetNone(t *testing.T) {
 		if session.CodingSessionID != "" {
 			t.Fatalf("%s was given %q", session.PaneID, session.CodingSessionID)
 		}
+	}
+}
+
+// A command line resuming a session other than the reported one settles it
+// even when the directories match; one naming the reported session keeps it.
+func TestConflictingResumeBeatsDirectoryMatch(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	startedAt := time.Date(2026, 1, 2, 3, 4, 0, 0, time.Local)
+	startCodexAt(t, startedAt)
+	noLaunchDirectoryForTest(t)
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "session-reported", "")
+	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "session-same", "")
+	fake.setAgentDirectory("w1:p1", "/work/example")
+	fake.setAgentDirectory("w2:p1", "/work/example")
+	fake.processes = map[string][]map[string]any{
+		"w1:p1": codexProcess(200, "/work/example", "resume", "session-named"),
+		"w2:p1": codexProcess(300, "/work/example", "resume", "session-same"),
+	}
+	writeCodexSession(t, home, "session-reported", startedAt.Add(-time.Hour), nil)
+	writeCodexSession(t, home, "session-same", startedAt.Add(-time.Hour), nil)
+	herdr := NewHerdr(home)
+
+	if got := sessionOfPaneForTest(t, herdr, "w1:p1"); got == "session-reported" {
+		t.Fatalf("the pane resuming another session kept %q", got)
+	}
+	if got := sessionOfPaneForTest(t, herdr, "w2:p1"); got != "session-same" {
+		t.Fatalf("the pane resuming the reported session has %q", got)
+	}
+}
+
+// Another pane sharing the session's directory is evidence against the report
+// only when that pane has no session reported and names no other in its
+// command line.
+func TestAnotherPaneInTheDirectoryOnlyCountsWhenItHasNoSession(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	startedAt := time.Date(2026, 1, 2, 3, 4, 0, 0, time.Local)
+	startCodexAt(t, startedAt)
+	noLaunchDirectoryForTest(t)
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "session-one", "")
+	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "session-two", "")
+	fake.setAgent("w3:p1", CodingAgentKindCodex, "idle", "session-three", "")
+	fake.setAgent("w4:p1", CodingAgentKindCodex, "idle", "", "")
+	fake.setAgentDirectory("w1:p1", "/work/one")
+	fake.setAgentDirectory("w2:p1", "/work/shared")
+	fake.setAgentDirectory("w3:p1", "/work/three")
+	fake.setAgentDirectory("w4:p1", "/work/shared")
+	fake.processes = map[string][]map[string]any{
+		"w1:p1": codexProcess(200, "/work/one"),
+		"w2:p1": codexProcess(300, "/work/shared"),
+		"w3:p1": codexProcess(400, "/work/three"),
+		"w4:p1": codexProcess(500, "/work/shared", "resume", "session-named"),
+	}
+	// Pane one's session started in the directory of pane two, which has a
+	// session of its own, and of pane four, which names another.
+	writeCodexSession(t, home, "session-one", startedAt.Add(time.Second), map[string]any{"cwd": "/work/shared"})
+	writeCodexSession(t, home, "session-three", startedAt.Add(time.Second), map[string]any{"cwd": "/work/shared"})
+	herdr := NewHerdr(home)
+
+	if got := sessionOfPaneForTest(t, herdr, "w1:p1"); got != "session-one" {
+		t.Fatalf("a pane whose neighbors have sessions or name another has %q", got)
+	}
+	if got := sessionOfPaneForTest(t, herdr, "w3:p1"); got != "session-three" {
+		t.Fatalf("a pane whose neighbors have sessions or name another has %q", got)
+	}
+}
+
+// The directory a Codex was started in is a hint for a renamed directory:
+// the one it runs in is looked in first.
+func TestCodexSessionInTheRunningDirectoryWinsOverTheLaunchDirectory(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	startedAt := time.Date(2026, 1, 2, 3, 4, 0, 0, time.Local)
+	startCodexAt(t, startedAt)
+	previous := processLaunchDirectory
+	processLaunchDirectory = func(int) string { return "/work/launched" }
+	t.Cleanup(func() { processLaunchDirectory = previous })
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "", "")
+	fake.setAgentDirectory("w1:p1", "/work/running")
+	fake.processes = map[string][]map[string]any{"w1:p1": codexProcess(200, "/work/running")}
+	writeCodexSession(t, home, "session-launched", startedAt.Add(2*time.Second), map[string]any{"cwd": "/work/launched"})
+	herdr := NewHerdr(home)
+
+	if got := sessionOfPaneForTest(t, herdr, "w1:p1"); got != "session-launched" {
+		t.Fatalf("with nothing in the running directory the pane has %q", got)
+	}
+	writeCodexSession(t, home, "session-running", startedAt.Add(time.Second), map[string]any{"cwd": "/work/running"})
+	herdr = NewHerdr(home)
+	if got := sessionOfPaneForTest(t, herdr, "w1:p1"); got != "session-running" {
+		t.Fatalf("with a session in the running directory the pane has %q", got)
 	}
 }
