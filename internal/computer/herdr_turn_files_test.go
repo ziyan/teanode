@@ -342,3 +342,66 @@ func TestStaleReadKeepsOtherSessionsPromptsAndOrder(t *testing.T) {
 		t.Fatalf("waiting: %+v", queued)
 	}
 }
+
+// A turn that holds a prompt's words but began before it was typed, inside the
+// grace window, is taken by that prompt without proving that an earlier prompt
+// was taken too.
+func TestTextMatchOlderThanTheSendDoesNotClearAnEarlierPrompt(t *testing.T) {
+	herdr := NewHerdr(t.TempDir())
+	working := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking}
+	sentAt := time.Now()
+	olderAt := sentAt.Add(time.Second - herdrSentSlack/2)
+	turns := []*HerdrTurn{{HerdrTurnRole: HerdrTurnRolePerson, TurnText: "repeat the last step", TurnAt: &olderAt}}
+	herdr.rememberSent("w1:p1", "", "an earlier request", nil, sentAt)
+	herdr.rememberSent("w1:p1", "", "repeat the last step", nil, sentAt.Add(time.Second))
+	queued := herdr.queuedTurns(working, turns, sentAt.Add(2*time.Second))
+	if len(queued) != 1 || queued[0].TurnText != "an earlier request" {
+		t.Fatalf("waiting: %+v", queued)
+	}
+}
+
+// Prompts of another session of the pane stay in send order beside the
+// waiting ones, even when they were sent later than a waiting one.
+func TestKeptPromptsStayInSendOrderAcrossSessions(t *testing.T) {
+	herdr := NewHerdr(t.TempDir())
+	sentAt := time.Now()
+	herdr.rememberSent("w1:p1", "session-one", "oldest", nil, sentAt)
+	herdr.rememberSent("w1:p1", "session-two", "newest", nil, sentAt.Add(2*time.Second))
+	one := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking, CodingSessionID: "session-one"}
+	if queued := herdr.queuedTurns(one, nil, sentAt.Add(3*time.Second)); len(queued) != 1 {
+		t.Fatalf("session one: %+v", queued)
+	}
+	sent := herdr.sentPrompts["w1:p1"]
+	if len(sent) != 2 || sent[0].wordsText != "oldest" || sent[1].wordsText != "newest" {
+		t.Fatalf("kept order: %+v", sent)
+	}
+}
+
+// A slash command is a name after the slash that is not a path on this
+// computer: a lone slash and an existing directory are prompts.
+func TestIsSlashCommand(t *testing.T) {
+	existing := t.TempDir()
+	cases := map[string]bool{
+		"/compact":                      true,
+		"/model small":                  true,
+		"/":                             false,
+		existing:                        false,
+		existing + " needs a clean-up":  false,
+		"/example/project/README.md hi": false,
+		"plain words":                   false,
+		"":                              false,
+	}
+	for text, expected := range cases {
+		if observed := isSlashCommand(text); observed != expected {
+			t.Errorf("isSlashCommand(%q) = %v, expected %v", text, observed, expected)
+		}
+	}
+	// A single-component path that exists is a path.
+	if entries, err := os.ReadDir("/"); err == nil && len(entries) > 0 {
+		for _, entry := range entries {
+			if name := "/" + entry.Name(); slashCommandPattern.MatchString(name) && isSlashCommand(name) {
+				t.Errorf("isSlashCommand(%q) is true for an existing path", name)
+			}
+		}
+	}
+}

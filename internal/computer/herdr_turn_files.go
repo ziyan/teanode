@@ -13,6 +13,8 @@ import (
 	"mime"
 	"os"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -608,12 +610,18 @@ func (self *Herdr) rememberSent(paneId, codingSessionId, wordsText string, fileP
 }
 
 // isSlashCommand is whether text is a slash command such as "/compact" or
-// "/model name": its first word starts with a slash and holds no other, so a
-// prompt that opens with a path is ordinary text.
+// "/model name": its first word is a slash and a name, and is not a path that
+// exists on this computer, so a prompt that opens with a path is ordinary text.
 func isSlashCommand(text string) bool {
 	fields := strings.Fields(text)
-	return len(fields) > 0 && strings.HasPrefix(fields[0], "/") && !strings.Contains(fields[0][1:], "/")
+	if len(fields) == 0 || !slashCommandPattern.MatchString(fields[0]) {
+		return false
+	}
+	_, err := os.Stat(fields[0])
+	return err != nil
 }
+
+var slashCommandPattern = regexp.MustCompile(`^/[A-Za-z][A-Za-z0-9_:-]*$`)
 
 // queuedTurns are the prompts typed into a session that the turns read do
 // not hold yet, as turns of the person's, oldest first. A prompt is
@@ -680,6 +688,8 @@ func (self *Herdr) queuedTurns(session *HerdrSession, turns []*HerdrTurn, now ti
 		}
 		queued = append(queued, turn)
 	}
+	// The list stays ordered by sentAt, which the first-taken reset relies on.
+	sort.SliceStable(kept, func(first, second int) bool { return kept[first].sentAt.Before(kept[second].sentAt) })
 	if len(kept) == 0 {
 		delete(self.sentPrompts, session.PaneID)
 	} else {
@@ -702,7 +712,7 @@ func takingTurn(prompt *herdrSentPrompt, turns []*HerdrTurn, isTaken []bool) (in
 			continue
 		}
 		if words != "" && strings.Contains(strings.Join(strings.Fields(turn.TurnText), " "), words) {
-			return index, true
+			return index, turn.TurnAt == nil || !turn.TurnAt.Before(prompt.sentAt)
 		}
 		if words == "" {
 			return index, turn.TurnAt != nil && !turn.TurnAt.Before(prompt.sentAt)
