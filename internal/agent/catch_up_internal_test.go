@@ -261,17 +261,104 @@ func TestTheCatchUpSweepQueuesNothingWhileTheProviderIsHeld(test *testing.T) {
 	}
 }
 
+// embedFirst gives a message the vector delivery would have written, written
+// the given number of hours ago: the mailbox's first vector is what the
+// catch-up takes for the time the mailbox began to search by meaning.
+func (self *catchUpFixture) embedFirst(test *testing.T, mail *models.Mail, hoursAgo int) {
+	test.Helper()
+	dbtest.RunTransactionOn(test, self.database, func(tx db.Transaction) {
+		if err := tx.PutMailEmbedding(self.mailbox.ID, mail.ID, "p:embedder", []float32{0, 1, 0}); err != nil {
+			test.Fatal(err)
+		}
+	})
+	dbtest.Exec(test, self.database, fmt.Sprintf(`UPDATE mail_embedding SET created_at = now() - interval '%d hours' WHERE mail_id = '%s'`, hoursAgo, mail.ID))
+}
+
 // Mail with no vector is queued for one, newest first, unless an embed job of
-// it already ended.
+// it already ended; and mail from before the mailbox's first vector is only
+// reached when the mailbox was granted with "all", so that a first look does
+// not embed a whole archive.
 func TestTheCatchUpSweepQueuesVectorsForMailWithNone(test *testing.T) {
 	fixture := newCatchUpFixture(test, "none")
+	anchor := fixture.addMail(test, "Embedded at the grant", 100)
+	fixture.embedFirst(test, anchor, 100)
+	beforeGrant := fixture.addMail(test, "From before the grant", 200)
 	waiting := fixture.addMail(test, "Waiting for a vector", 30)
 	givenUp := fixture.addMail(test, "Embedding died on it", 40)
 	fixture.endJob(test, models.AgentJobEmbed, givenUp, models.AgentJobDead)
-	fixture.worker.queueCatchUp(context.Background(), time.Now())
+	now := time.Now()
+	fixture.worker.queueCatchUp(context.Background(), now)
 	if got := fixture.queuedSubjects(test, models.AgentJobEmbed); !sameIds(got, waiting.ID) {
-		test.Fatalf("only the message with no ended job should be queued, got %v", got)
+		test.Fatalf("only the message after the first vector with no ended job should be queued, got %v", got)
 	}
+
+	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
+		if _, err := tx.UpdateMailbox(fixture.mailbox.ID, func(mailbox *models.Mailbox) error {
+			mailbox.Agent.Triage.Backfill = "all"
+			return nil
+		}); err != nil {
+			test.Fatal(err)
+		}
+	})
+	fixture.worker.queueCatchUp(context.Background(), now.Add(2*catchUpEvery))
+	if got := fixture.queuedSubjects(test, models.AgentJobEmbed); !sameIds(got, waiting.ID, beforeGrant.ID) {
+		test.Fatalf("mode all should reach the mail from before the grant too, got %v", got)
+	}
+}
+
+// A mailbox that searches but has no vector yet has no time to bound the
+// sweep by, so it is left to the jobs queued on delivery and the grant's
+// backfill; and a mailbox that does not triage is bounded the same way.
+func TestTheCatchUpSweepLeavesAMailboxWithNoVectorToDelivery(test *testing.T) {
+	fixture := newCatchUpFixture(test, "none")
+	fixture.addMail(test, "Waiting", 5)
+	fixture.worker.queueCatchUp(context.Background(), time.Now())
+	if got := fixture.queuedSubjects(test, models.AgentJobEmbed); len(got) != 0 {
+		test.Fatalf("nothing should be queued, got %v", got)
+	}
+}
+
+// A message filed in two mailboxes of one person is looked at for each: a job
+// that ended for the first mailbox does not hide it from the second.
+func TestTheCatchUpSweepScopesEndedJobsToTheMailboxBeingScanned(test *testing.T) {
+	fixture := newCatchUpFixture(test, "all")
+	mail := fixture.addMail(test, "Filed twice", 5)
+	var second *models.Mailbox
+	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
+		var err error
+		second, err = tx.CreateMailbox(&models.Mailbox{UserID: fixture.owner.ID, Name: "Shared", Agent: &models.AgentMailbox{
+			Granted: true, Search: true, Triage: &models.AgentTriage{Enabled: true, Backfill: "all"},
+		}})
+		if err != nil {
+			test.Fatal(err)
+		}
+		inbox, err := tx.GetFolderByKind(second.ID, models.MailboxFolderKindInbox)
+		if err != nil || inbox == nil {
+			test.Fatalf("GetFolderByKind: %v %v", inbox, err)
+		}
+		if _, err := tx.AddItem(inbox.ID, mail.ID, "", models.MailboxItemFlags{}); err != nil {
+			test.Fatal(err)
+		}
+	})
+	fixture.endJob(test, models.AgentJobTriage, mail, models.AgentJobDone)
+	fixture.endJob(test, models.AgentJobEmbed, mail, models.AgentJobDone)
+	fixture.worker.queueCatchUp(context.Background(), time.Now())
+	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
+		jobs, err := tx.ListAgentJobs(&db.AgentJobFilter{AgentID: fixture.agent.ID, Statuses: []models.AgentJobStatus{models.AgentJobQueued}}, nil)
+		if err != nil {
+			test.Fatal(err)
+		}
+		kinds := map[models.AgentJobKind]bool{}
+		for _, job := range jobs {
+			if job.MailboxID != second.ID {
+				test.Errorf("a %s job was queued for mailbox %q, not the second", job.Kind, job.MailboxID)
+			}
+			kinds[job.Kind] = true
+		}
+		if !kinds[models.AgentJobTriage] || !kinds[models.AgentJobEmbed] {
+			test.Fatalf("the second mailbox should have triage and embedding queued: %v", kinds)
+		}
+	})
 }
 
 // A photo described while the embedding model refused keeps its description
@@ -327,6 +414,8 @@ func TestTheCatchUpSweepGivesDescribedPhotosTheirVector(test *testing.T) {
 	}
 	fixture.worker.settings.Registry = registry
 	fixture.worker.queueCatchUp(context.Background(), time.Now().Add(2*catchUpEvery))
+	// The vectors are made beside the tick, not in it.
+	fixture.worker.Wait()
 	if photos := listWithout(); len(photos) != 0 {
 		test.Fatalf("the sweep should have given the photo its vector: %d left", len(photos))
 	}
@@ -337,4 +426,37 @@ func TestTheCatchUpSweepGivesDescribedPhotosTheirVector(test *testing.T) {
 	if strings.Contains(strings.Join(fixture.provider.embedded, "\n"), "unused") {
 		test.Fatal("the vector was made of the wrong words")
 	}
+}
+
+// Making photo vectors is a call to another service for each photo, so the
+// sweep starts it beside the tick and returns: a slow embedding model must
+// not keep the worker from claiming jobs.
+func TestTheCatchUpSweepDoesNotWaitForPhotoVectors(test *testing.T) {
+	fixture := newPhotoJobFixture(test, true, "unused")
+	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
+		if err := tx.SetPhotoDescription(fixture.owner.ID, fixture.photo.ID, &db.PhotoDescription{PhotoDescription: "A white lighthouse on a rock", ModelName: "p:thinker"}); err != nil {
+			test.Fatal(err)
+		}
+	})
+	release := make(chan struct{})
+	fixture.provider.onEmbed = func() { <-release }
+	returned := make(chan struct{})
+	go func() {
+		fixture.worker.queueCatchUp(context.Background(), time.Now())
+		close(returned)
+	}()
+	select {
+	case <-returned:
+	case <-time.After(10 * time.Second):
+		close(release)
+		test.Fatal("the sweep waited for the embedding model")
+	}
+	close(release)
+	fixture.worker.Wait()
+	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
+		photos, err := tx.ListDescribedPhotosWithoutVector(fixture.owner.ID, "p:embedder", 10)
+		if err != nil || len(photos) != 0 {
+			test.Fatalf("the photo should have its vector once the model answered: %d left, %v", len(photos), err)
+		}
+	})
 }

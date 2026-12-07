@@ -266,6 +266,7 @@
     <string name="manage_runkind_evaluate">Evaluation</string>
     <string name="manage_runkind_extract">Extraction</string>
     <string name="manage_runkind_follow_up_sweep">Check follow-ups</string>
+    <string name="manage_runkind_answer_later">Answer after a limit</string>
     <string name="manage_runkind_goal">Goal</string>
     <string name="manage_runkind_ingest">Reading a source</string>
     <string name="manage_runkind_journal">Journal</string>

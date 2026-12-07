@@ -338,6 +338,10 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 		}
 	}
 
+	// Whether the scan itself has unread pages, before the embedding step
+	// adds its own reasons to come back.
+	hasUnreadPages := more
+
 	// Embed what is waiting, bounded.
 	embedded, left, err := self.embedChunks(ctx, run.Agent, ingestChunksPerRun)
 	limit, isLimit := llm.LimitOf(err)
@@ -355,12 +359,7 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 	if more && failure == "" {
 		nextRun = time.Now().Add(ingestAgain)
 	}
-	// Chunks wait for vectors the embedding model refused to make: the next
-	// slot is when it takes requests again, not in twenty seconds, when it
-	// would be asked, and refuse, once more.
-	if isLimit && failure == "" && limit.Until.After(nextRun) {
-		nextRun = limit.Until
-	}
+	nextRun = nextRunAfterEmbeddingLimit(nextRun, limit, isLimit, hasUnreadPages, failure != "")
 	// A failure with the cursor mid-tree is tried again in a few
 	// minutes, not at the next scheduled hour: the page that failed is
 	// named in the error and the person can see it, and most such
@@ -379,6 +378,21 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 		return nil
 	}
 	return err
+}
+
+// nextRunAfterEmbeddingLimit is when a source runs again after the embedding
+// model refused for want of allowance. When the only work left is chunks
+// waiting for vectors, the next slot is when the model takes requests again,
+// not in twenty seconds, when it would be asked, and refuse, once more. When
+// the scan still has pages to read, or the run failed, the normal schedule
+// stands: reading pages needs no embedding model, and pausing the scan until
+// the reset would hold it for hours (the next run's embedding step is refused
+// by the hold without a request, so it costs nothing).
+func nextRunAfterEmbeddingLimit(nextRun time.Time, limit *llm.LimitError, isLimit, hasUnreadPages, hasFailed bool) time.Time {
+	if isLimit && !hasFailed && !hasUnreadPages && limit.Until.After(nextRun) {
+		return limit.Until
+	}
+	return nextRun
 }
 
 // requestsAnsweredBefore is the moment before which the requests to read

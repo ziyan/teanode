@@ -290,7 +290,11 @@ func (self *codex) read(response *http.Response, model string, events chan<- Str
 					} `json:"input_tokens_details"`
 				} `json:"usage"`
 				Error *struct {
-					Message string `json:"message"`
+					Message         string          `json:"message"`
+					Type            string          `json:"type"`
+					Code            streamErrorCode `json:"code"`
+					ResetsAt        int64           `json:"resets_at"`
+					ResetsInSeconds int64           `json:"resets_in_seconds"`
 				} `json:"error"`
 			} `json:"response"`
 			Message string `json:"message"`
@@ -298,8 +302,12 @@ func (self *codex) read(response *http.Response, model string, events chan<- Str
 			// Error is what an error event says went wrong, and with which
 			// field of the request.
 			Error *struct {
-				Message string `json:"message"`
-				Param   string `json:"param"`
+				Message         string          `json:"message"`
+				Param           string          `json:"param"`
+				Type            string          `json:"type"`
+				Code            streamErrorCode `json:"code"`
+				ResetsAt        int64           `json:"resets_at"`
+				ResetsInSeconds int64           `json:"resets_in_seconds"`
 			} `json:"error"`
 		}
 		if err := json.Unmarshal([]byte(data), &event); err != nil {
@@ -371,6 +379,19 @@ func (self *codex) read(response *http.Response, model string, events chan<- Str
 				message = event.Response.Error.Message
 			}
 			param := ""
+			// What kind of error it was, and when the allowance returns,
+			// from the error that said the message.
+			var errorType string
+			var errorCode streamErrorCode
+			var resetsAt, resetsInSeconds int64
+			if event.Response != nil && event.Response.Error != nil {
+				failure := event.Response.Error
+				errorType, errorCode, resetsAt, resetsInSeconds = failure.Type, failure.Code, failure.ResetsAt, failure.ResetsInSeconds
+			}
+			if event.Error != nil {
+				failure := event.Error
+				errorType, errorCode, resetsAt, resetsInSeconds = failure.Type, failure.Code, failure.ResetsAt, failure.ResetsInSeconds
+			}
 			if event.Error != nil && event.Error.Message != "" {
 				message = event.Error.Message
 				param = event.Error.Param
@@ -380,6 +401,12 @@ func (self *codex) read(response *http.Response, model string, events chan<- Str
 			}
 			if message == "" {
 				message = "the service ended the answer without saying why"
+			}
+			// An allowance spent is told by what the event names, and keeps
+			// it, so that the plan is held back as it is for an HTTP 429.
+			if limit := streamLimitError(message, errorType, errorCode, resetsAt, resetsInSeconds); limit != nil {
+				events <- StreamEvent{Kind: StreamError, Err: limit}
+				return
 			}
 			// A refusal of the request is the request's, not an outage:
 			// told apart, so that it is not taken for the service being down.

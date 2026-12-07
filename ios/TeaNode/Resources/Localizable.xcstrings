@@ -100538,6 +100538,22 @@
           }
         }
       }
+    },
+    "Answer after a limit": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "制限明けの返答"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限额恢复后回答"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

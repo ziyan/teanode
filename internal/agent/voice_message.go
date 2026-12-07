@@ -221,6 +221,12 @@ func (self *Agent) hearVoiceMessage(ctx context.Context, message *models.ChatMes
 		VocabularyPrompt: strings.Join(names, ", "),
 	})
 	if err != nil {
+		// Before the permanent refusals: the first 402 from the provider is a
+		// LimitError that wraps its APIError, and it is the account that is
+		// refused, not the recording.
+		if _, isLimit := llm.LimitOf(err); isLimit {
+			return nil, err
+		}
 		var apiError *llm.APIError
 		// A refusal of the recording itself (not a limit, not the provider
 		// being down) would be refused again.
@@ -384,10 +390,16 @@ func (self *Agent) sweepVoiceMessages(ctx context.Context, now time.Time) {
 		self.lastVoiceMessageHold = now
 	}
 	isRecentlyHeld := now.Sub(self.lastVoiceMessageHold) < voiceMessageGiveUpAfter
+	// After a restart both the registry's hold and lastVoiceMessageHold are
+	// empty, so a message that waited out a limit looks as old as one that
+	// failed. No message is given up on before this instance has tried the
+	// waiting ones once: a limit then comes back and re-establishes the hold,
+	// and a success writes the words.
+	hasTried := self.hasTriedVoiceMessages.Load()
 	var failed []*models.ChatMessage
 	var waitingIds []string
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		if !isRecentlyHeld {
+		if !isRecentlyHeld && hasTried {
 			if failed, err = tx.FailStaleVoiceMessages(now.Add(-voiceMessageGiveUpAfter)); err != nil {
 				return err
 			}
@@ -416,7 +428,15 @@ func (self *Agent) sweepVoiceMessages(ctx context.Context, now time.Time) {
 		}
 		self.publishEditedVoiceMessage(message, chat, author)
 	}
-	if len(waitingIds) == 0 || !self.transcribingVoiceMessages.CompareAndSwap(false, true) {
+	if len(waitingIds) == 0 {
+		// Nothing was left to try, apart from what other instances are
+		// working on: the next sweep may give up on what waited too long.
+		if !isHeld {
+			self.hasTriedVoiceMessages.Store(true)
+		}
+		return
+	}
+	if !self.transcribingVoiceMessages.CompareAndSwap(false, true) {
 		return
 	}
 	self.waitGroup.Add(1)
@@ -424,6 +444,7 @@ func (self *Agent) sweepVoiceMessages(ctx context.Context, now time.Time) {
 		defer deferutil.Recover()
 		defer self.waitGroup.Done()
 		defer self.transcribingVoiceMessages.Store(false)
+		defer self.hasTriedVoiceMessages.Store(true)
 		for _, messageId := range waitingIds {
 			if ctx.Err() != nil {
 				return

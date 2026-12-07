@@ -1856,6 +1856,7 @@ export const zh: Catalog = {
   'agent.runKinds.tax_mail': '邮件送来的税务文件',
   'agent.runKinds.watch': '关注',
   'agent.runKinds.follow_up_sweep': '检查跟进事项',
+  'agent.runKinds.answer_later': '限额恢复后回答',
   'agent.runKinds.nearby': '查看附近动态',
   'agent.runKinds.match_shopping': '把收据与购物清单对应',
   'agent.runKinds.shopping_picture': '为购物清单商品找图片',

@@ -24,6 +24,11 @@ const (
 	// by what it says: a reset time a month away is a mistake or a
 	// misreading, and trusting it would silence the provider for as long.
 	maximumHoldLifetime = 8 * 24 * time.Hour
+
+	// cancelledDeliveryWait is how long the terminal event of a cancelled
+	// stream is offered to a reader that has not taken it yet. A reader that
+	// is gone must not keep the forwarding goroutine alive.
+	cancelledDeliveryWait = time.Second
 )
 
 // limitFor is the LimitError for an error that is a provider refusing for
@@ -41,24 +46,30 @@ func limitFor(provider string, err error, now time.Time) *LimitError {
 		return nil
 	}
 	var apiError *APIError
-	hasAPIError := errors.As(err, &apiError)
-	if hasAPIError {
-		switch {
-		case apiError.Status == http.StatusUnauthorized, apiError.Status == http.StatusForbidden, apiError.Status >= 500:
-			return nil
-		}
-	}
+	var decideError *decide.Error
+	var status int
+	var errorType string
 	var resetsAt time.Time
 	var retryAfter time.Duration
-	if hasAPIError {
-		resetsAt, retryAfter = apiError.ResetsAt, apiError.RetryAfter
+	switch {
+	case errors.As(err, &apiError):
+		status, errorType, resetsAt, retryAfter = apiError.Status, apiError.Type, apiError.ResetsAt, apiError.RetryAfter
+	case errors.As(err, &decideError):
+		// TypeSafe's client has its own error type, which says the status
+		// and carries the headers; read the same way, so that its 429 holds
+		// the provider back as any other does.
+		status, retryAfter = decideError.Status, retryAfterOf(decideError.Header, now)
+	}
+	switch {
+	case status == http.StatusUnauthorized, status == http.StatusForbidden, status >= 500:
+		return nil
 	}
 	var until time.Time
 	isOutOfCredit := IsOutOfCreditError(err)
 	switch {
 	case isOutOfCredit:
 		until = now.Add(outOfCreditHoldLifetime)
-	case hasAPIError && (apiError.Status == http.StatusTooManyRequests || apiError.Type == usageLimitReached):
+	case status == http.StatusTooManyRequests || errorType == usageLimitReached:
 		until = now.Add(unsaidLimitHoldLifetime)
 		if retryAfter > 0 {
 			until = now.Add(retryAfter)
@@ -82,6 +93,11 @@ type providerHold struct {
 	until         time.Time
 	isOutOfCredit bool
 	errorMessage  string
+
+	// setCount is how many times a refusal has set or extended the hold. A
+	// call remembers it when it is admitted, so that a success can tell
+	// whether the hold it would lift was set after the call began.
+	setCount uint64
 }
 
 // holdGuard is one provider's hold, with the clock and name it is read by,
@@ -106,13 +122,15 @@ func (self *Registry) clock() time.Time {
 }
 
 // check refuses a call while the provider is held back, without a request.
-func (self *holdGuard) check() error {
+// A call that is let through gets the hold's setCount as it stood, to give
+// back to observe.
+func (self *holdGuard) check() (uint64, error) {
 	self.hold.mutex.Lock()
 	defer self.hold.mutex.Unlock()
 	if !self.now().Before(self.hold.until) {
-		return nil
+		return self.hold.setCount, nil
 	}
-	return &LimitError{
+	return 0, &LimitError{
 		Provider:      self.provider,
 		Until:         self.hold.until,
 		IsOutOfCredit: self.hold.isOutOfCredit,
@@ -120,14 +138,20 @@ func (self *holdGuard) check() error {
 	}
 }
 
-// observe is what a call answered. A success lifts the hold, since the
-// provider is evidently taking requests; a refusal for want of allowance
-// sets it and comes back as a LimitError around the original error; any
-// other error is returned as it is.
-func (self *holdGuard) observe(err error) error {
+// observe is what a call answered, with the setCount check gave it. A
+// success lifts the hold, since the provider is evidently taking requests,
+// but only a hold that was already set when the call was admitted: a call
+// that began before another one was refused says nothing about whether the
+// provider takes requests now, and lifting that hold would send new requests
+// out before the time the provider named. A refusal for want of allowance
+// sets the hold and comes back as a LimitError around the original error;
+// any other error is returned as it is.
+func (self *holdGuard) observe(admittedSetCount uint64, err error) error {
 	if err == nil {
 		self.hold.mutex.Lock()
-		self.hold.until = time.Time{}
+		if self.hold.setCount == admittedSetCount {
+			self.hold.until = time.Time{}
+		}
 		self.hold.mutex.Unlock()
 		return nil
 	}
@@ -143,6 +167,7 @@ func (self *holdGuard) observe(err error) error {
 	isExtended := limit.Until.After(self.hold.until)
 	if isExtended {
 		self.hold.until = limit.Until
+		self.hold.setCount++
 		self.hold.isOutOfCredit = limit.IsOutOfCredit
 		self.hold.errorMessage = err.Error()
 	}
@@ -184,43 +209,75 @@ type limitedProvider struct {
 }
 
 func (self *limitedProvider) Chat(ctx context.Context, request *ChatRequest) (*ChatResponse, error) {
-	if err := self.guard.check(); err != nil {
+	admittedSetCount, err := self.guard.check()
+	if err != nil {
 		return nil, err
 	}
 	response, err := self.Provider.Chat(ctx, request)
-	if err := self.guard.observe(err); err != nil {
+	if err := self.guard.observe(admittedSetCount, err); err != nil {
 		return nil, err
 	}
 	return response, nil
 }
 
 func (self *limitedProvider) ChatStream(ctx context.Context, request *ChatRequest) (<-chan StreamEvent, error) {
-	if err := self.guard.check(); err != nil {
+	admittedSetCount, err := self.guard.check()
+	if err != nil {
 		return nil, err
 	}
 	source, err := self.Provider.ChatStream(ctx, request)
 	if err != nil {
-		return nil, self.guard.observe(err)
+		return nil, self.guard.observe(admittedSetCount, err)
+	}
+	observed := func(event StreamEvent) StreamEvent {
+		switch event.Kind {
+		case StreamError:
+			event.Err = self.guard.observe(admittedSetCount, event.Err)
+		case StreamDone:
+			_ = self.guard.observe(admittedSetCount, nil)
+		}
+		return event
 	}
 	events := make(chan StreamEvent, 16)
 	go func() {
 		defer close(events)
 		for event := range source {
-			switch event.Kind {
-			case StreamError:
-				event.Err = self.guard.observe(event.Err)
-			case StreamDone:
-				_ = self.guard.observe(nil)
-			}
+			event = observed(event)
 			select {
 			case events <- event:
+				continue
 			case <-ctx.Done():
-				// Nobody is reading any more; the source still has to be
-				// drained, or it would wait forever to send.
-				for range source {
-				}
-				return
 			}
+			// Nobody may be reading any more, but a reader that stopped
+			// the stream is waiting to hear how it ended: without the
+			// provider's terminal event it sees a closed stream with no
+			// answer and reports a generic failure instead of the
+			// cancellation, and loses the text it had so far. So the
+			// terminal event is still delivered, for a limited time.
+			terminal := event
+			isTerminal := event.Kind == StreamError || event.Kind == StreamDone
+			for !isTerminal {
+				next, isOpen := <-source
+				if !isOpen {
+					break
+				}
+				terminal = observed(next)
+				isTerminal = terminal.Kind == StreamError || terminal.Kind == StreamDone
+			}
+			if !isTerminal {
+				terminal = StreamEvent{Kind: StreamError, Err: ctx.Err()}
+			}
+			timer := time.NewTimer(cancelledDeliveryWait)
+			select {
+			case events <- terminal:
+			case <-timer.C:
+			}
+			timer.Stop()
+			// The source still has to be drained, or it would wait
+			// forever to send.
+			for range source {
+			}
+			return
 		}
 	}()
 	return events, nil
@@ -232,11 +289,12 @@ type limitedEmbedder struct {
 }
 
 func (self *limitedEmbedder) Embed(ctx context.Context, request EmbedRequest) ([][]float32, Usage, error) {
-	if err := self.guard.check(); err != nil {
+	admittedSetCount, err := self.guard.check()
+	if err != nil {
 		return nil, Usage{}, err
 	}
 	vectors, usage, err := self.Embedder.Embed(ctx, request)
-	if err := self.guard.observe(err); err != nil {
+	if err := self.guard.observe(admittedSetCount, err); err != nil {
 		return nil, usage, err
 	}
 	return vectors, usage, nil
@@ -248,11 +306,12 @@ type limitedTranscriber struct {
 }
 
 func (self *limitedTranscriber) Transcribe(ctx context.Context, request *TranscriptionRequest) (*TranscriptionResponse, error) {
-	if err := self.guard.check(); err != nil {
+	admittedSetCount, err := self.guard.check()
+	if err != nil {
 		return nil, err
 	}
 	response, err := self.Transcriber.Transcribe(ctx, request)
-	if err := self.guard.observe(err); err != nil {
+	if err := self.guard.observe(admittedSetCount, err); err != nil {
 		return nil, err
 	}
 	return response, nil
@@ -264,11 +323,12 @@ type limitedDecider struct {
 }
 
 func (self *limitedDecider) Decide(ctx context.Context, state string, questions map[string]decide.Question) (decide.Answers, error) {
-	if err := self.guard.check(); err != nil {
+	admittedSetCount, err := self.guard.check()
+	if err != nil {
 		return nil, err
 	}
 	answers, err := self.Decider.Decide(ctx, state, questions)
-	if err := self.guard.observe(err); err != nil {
+	if err := self.guard.observe(admittedSetCount, err); err != nil {
 		return nil, err
 	}
 	return answers, nil

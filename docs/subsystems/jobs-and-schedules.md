@@ -57,7 +57,10 @@ and terminal timestamp, while retaining the claim attempt count for diagnostics.
 
 Every dead job, or every dead job of one kind, can be put back at once
 (`RetryAgentJobs`, `teanode agent admin retry --all [--kind K]`, and "Retry
-all" beside the list on the dashboard, iPhone and Android).
+all" beside the list on the dashboard, iPhone and Android). A key (agent,
+kind and subject) that has open work is skipped, and one with several dead rows
+comes back once, from the newest, because the database allows one open job for
+each key.
 
 ### A provider out of allowance
 
@@ -74,9 +77,13 @@ What came in meanwhile is caught up after the reset:
 
 - Mail without triage, and mail without vectors, is queued again by a sweep
   every ten minutes (`catch_up.go`), newest first, skipping mail whose triage
-  already ended (done, dead or cancelled) and, unless the mailbox's backfill is
-  `all`, mail older than its first triage. Photos described without a vector
-  get one from the same sweep. The sweep waits while the provider is held.
+  already ended for that mailbox (done, dead or cancelled) and, unless the
+  mailbox's backfill is `all`, mail older than its first triage (for vectors,
+  older than the mailbox's first vector, since a mailbox that searches need not
+  triage; one with no vector yet is left to delivery and the grant's backfill).
+  Photos described without a vector get one from the same sweep, run beside the
+  tick so that a slow embedding model does not stop the worker claiming jobs.
+  The sweep waits while the provider is held.
 - A person's message refused for a limit gets a note saying when it will be
   answered, and an `answer_later` job carries the turn on then, if the
   conversation still ends on that person's message.
@@ -282,8 +289,8 @@ dropped and the turn is told more may have come.
   something sent or deleted can only prepare it and call `goal` with `wait`.
 - **Day and weekday are ANDed**, not ORed as in classic cron: a line naming both
   runs only when both match.
-- **Embedding catch-up skips mail older than the first triage** unless the
-  backfill is `all`, and changing the embedding model schedules nothing.
+- **Embedding catch-up skips mail older than the mailbox's first vector** unless
+  the backfill is `all`, and changing the embedding model schedules nothing.
 - **A deferral spends a retry**, as above.
 - **The describer takes no claim**, so two instances can describe the same
   conversation and pay for both calls.

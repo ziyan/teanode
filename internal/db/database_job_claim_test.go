@@ -231,3 +231,57 @@ func TestRetryAgentJobsPutsBackDeadJobs(test *testing.T) {
 		}
 	})
 }
+
+// Recurring work leaves a dead row for each failed run, and may have been
+// queued again since. Putting them all back would break the unique index on
+// open jobs and roll the whole retry back: each agent, kind and subject comes
+// back once, and not at all while it has open work.
+func TestRetryAgentJobsReopensOneDeadJobForEachKeyAndSkipsOpenWork(test *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		user, err := transaction.CreateUser(&models.User{Username: "retry-duplicates-fixture"})
+		if err != nil {
+			test.Fatal(err)
+		}
+		owner, err := transaction.CreateAgent(&models.Agent{UserID: user.ID, Enabled: true})
+		if err != nil {
+			test.Fatal(err)
+		}
+		now := time.Now()
+		// dieOnce queues the job and lets it die, as a run that failed for good.
+		dieOnce := func(kind models.AgentJobKind, subjectID string) {
+			if _, err := transaction.EnqueueAgentJob(&models.AgentJob{AgentID: owner.ID, Kind: kind, SubjectID: subjectID}); err != nil {
+				test.Fatal(err)
+			}
+			claimed, err := transaction.ClaimAgentJobs("retry-duplicates", 10, now)
+			if err != nil || len(claimed) != 1 {
+				test.Fatalf("claimed %d: %v", len(claimed), err)
+			}
+			outcome := &db.AgentJobOutcome{JobStatus: models.AgentJobDead, FinishedAt: now.Add(time.Duration(len(claimed[0].ID)) * time.Nanosecond)}
+			if hasFinished, err := transaction.FinishAgentJob(claimed[0].ID, claimed[0].ClaimID, outcome); err != nil || !hasFinished {
+				test.Fatalf("finish: %v", err)
+			}
+		}
+		// Two dead rows of one key, and two of another that was queued again.
+		dieOnce(models.AgentJobTriage, "message-one")
+		dieOnce(models.AgentJobTriage, "message-one")
+		dieOnce(models.AgentJobEmbed, "message-two")
+		dieOnce(models.AgentJobEmbed, "message-two")
+		if _, err := transaction.EnqueueAgentJob(&models.AgentJob{AgentID: owner.ID, Kind: models.AgentJobEmbed, SubjectID: "message-two"}); err != nil {
+			test.Fatal(err)
+		}
+		retriedCount, err := transaction.RetryAgentJobs("")
+		if err != nil || retriedCount != 1 {
+			test.Fatalf("retry put back %d, want the one key with no open work: %v", retriedCount, err)
+		}
+		queued, err := transaction.ListAgentJobs(&db.AgentJobFilter{AgentID: owner.ID, Statuses: []models.AgentJobStatus{models.AgentJobQueued}}, nil)
+		if err != nil || len(queued) != 2 {
+			test.Fatalf("%d queued jobs, want the reopened one and the one already open: %v", len(queued), err)
+		}
+		dead, err := transaction.ListAgentJobs(&db.AgentJobFilter{AgentID: owner.ID, Statuses: []models.AgentJobStatus{models.AgentJobDead}}, nil)
+		if err != nil || len(dead) != 3 {
+			test.Fatalf("%d dead jobs left, want 3: %v", len(dead), err)
+		}
+	})
+}

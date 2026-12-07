@@ -39,6 +39,9 @@ type photoProvider struct {
 	embeddingStatus int
 	// onChat runs while the model is being asked, before it answers.
 	onChat func()
+	// onEmbed runs while the embedding model is being asked, before it
+	// answers.
+	onEmbed func()
 }
 
 func (self *photoProvider) serve(test *testing.T) *httptest.Server {
@@ -52,6 +55,9 @@ func (self *photoProvider) serve(test *testing.T) *httptest.Server {
 		_, _ = raw.ReadFrom(request.Body)
 		_ = json.Unmarshal(raw.Bytes(), &body)
 		if strings.HasSuffix(request.URL.Path, "/embeddings") {
+			if self.onEmbed != nil {
+				self.onEmbed()
+			}
 			self.mutex.Lock()
 			self.embedded = append(self.embedded, body.Input...)
 			status := self.embeddingStatus

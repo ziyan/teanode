@@ -1928,6 +1928,7 @@ export const en = {
   'agent.runKinds.tax_mail': 'Tax documents mailed in',
   'agent.runKinds.watch': 'Watching',
   'agent.runKinds.follow_up_sweep': 'Check follow-ups',
+  'agent.runKinds.answer_later': 'Answer after a limit',
   'agent.runKinds.nearby': 'Look around town',
   'agent.runKinds.match_shopping': 'Match a receipt to shopping lists',
   'agent.runKinds.shopping_picture': 'Find a picture for a shopping item',

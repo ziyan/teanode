@@ -266,6 +266,7 @@
     <string name="manage_runkind_evaluate">评估</string>
     <string name="manage_runkind_extract">提取</string>
     <string name="manage_runkind_follow_up_sweep">检查跟进事项</string>
+    <string name="manage_runkind_answer_later">限额恢复后回答</string>
     <string name="manage_runkind_goal">目标</string>
     <string name="manage_runkind_ingest">读取来源</string>
     <string name="manage_runkind_journal">日记</string>

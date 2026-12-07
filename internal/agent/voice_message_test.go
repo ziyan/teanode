@@ -393,7 +393,9 @@ func TestAVoiceMessageWaitsForAProviderThatIsDownAndFailsForOneThatRefuses(t *te
 }
 
 // The tick starts the messages nobody is working on, and gives up on those
-// that have waited half an hour, telling the members.
+// that have waited half an hour, telling the members; but not before it has
+// tried the waiting ones once, since after a restart nothing remembers that
+// the provider was out of allowance.
 func TestTheSweepTranscribesWaitingVoiceMessagesAndGivesUpOnOldOnes(t *testing.T) {
 	fixture := newVoiceFixture(t, true, true)
 	old := fixture.post(t, models.VoiceTranscriptWaiting)
@@ -406,14 +408,29 @@ func TestTheSweepTranscribesWaitingVoiceMessagesAndGivesUpOnOldOnes(t *testing.T
 		t.Fatalf("Tick: %s", err)
 	}
 	fixture.worker.Wait()
-	if got := fixture.message(t, old.ID); got.TranscriptState != models.VoiceTranscriptFailed {
-		t.Errorf("a message that waited over half an hour is %q", got.TranscriptState)
+	if got := fixture.message(t, old.ID); got.TranscriptState != models.VoiceTranscriptDone || got.TranscriptText == "" {
+		t.Errorf("a message that waited over half an hour is tried before it is given up on: %q", got.TranscriptState)
 	}
 	if got := fixture.message(t, fresh.ID); got.TranscriptState != models.VoiceTranscriptDone || got.TranscriptText == "" {
 		t.Errorf("a message nobody was working on is %q %q", got.TranscriptState, got.TranscriptText)
 	}
 	if told := len(fixture.recorder.eventsOf(agent.EventEdited)); told != 4 {
 		t.Errorf("%d events were published, want two members for each of the two messages", told)
+	}
+
+	// Once tried, one that has waited too long is given up on.
+	stale := fixture.post(t, models.VoiceTranscriptWaiting)
+	dbtest.Exec(t, fixture.database, `UPDATE "chat_message" SET "created_at" = now() - interval '31 minutes' WHERE "id" = '`+stale.ID+`'`)
+	fixture.provider.mutex.Lock()
+	fixture.provider.status = http.StatusBadGateway
+	fixture.provider.mutex.Unlock()
+	fixture.worker.ForgetLastVoiceMessageSweep()
+	if err := fixture.worker.Tick(t.Context()); err != nil {
+		t.Fatalf("Tick: %s", err)
+	}
+	fixture.worker.Wait()
+	if got := fixture.message(t, stale.ID); got.TranscriptState != models.VoiceTranscriptFailed {
+		t.Errorf("a message that waited over half an hour is %q", got.TranscriptState)
 	}
 }
 
@@ -470,5 +487,50 @@ func TestAVoiceMessageWaitsOutAProviderThatIsOutOfAllowance(t *testing.T) {
 	}
 	if err := fixture.worker.TranscribeVoiceMessage(t.Context(), message.ID); err != nil || fixture.provider.count.Load() != requests {
 		t.Errorf("a held provider is not asked and not an error: %v", err)
+	}
+}
+
+// The first 402 from the transcription provider is a LimitError that wraps
+// the API's 4xx error: it is the account that is refused, not the recording,
+// so the message keeps waiting instead of failing for good.
+func TestAVoiceMessageRefusedForCreditWaitsInsteadOfFailing(t *testing.T) {
+	fixture := newVoiceFixture(t, true, true)
+	message := fixture.post(t, models.VoiceTranscriptWaiting)
+	fixture.provider.mutex.Lock()
+	fixture.provider.status = http.StatusPaymentRequired
+	fixture.provider.mutex.Unlock()
+	err := fixture.worker.TranscribeVoiceMessage(t.Context(), message.ID)
+	if _, isLimit := llm.LimitOf(err); !isLimit {
+		t.Fatalf("the refusal should come back as a LimitError, got %v", err)
+	}
+	if got := fixture.message(t, message.ID); got.TranscriptState != models.VoiceTranscriptWaiting {
+		t.Errorf("the message is %q, it should wait for the credit", got.TranscriptState)
+	}
+}
+
+// After a restart nothing remembers that the provider was out of allowance, so
+// a message that waited more than half an hour must not be given up on by the
+// first sweep: the sweep tries it, meets the refusal again and holds.
+func TestARestartDoesNotGiveUpOnVoiceMessagesThatWaitedOutALimit(t *testing.T) {
+	fixture := newVoiceFixture(t, true, true)
+	message := fixture.post(t, models.VoiceTranscriptWaiting)
+	dbtest.Exec(t, fixture.database, `UPDATE "chat_member" SET "joined_at" = now() - interval '2 hours'`)
+	dbtest.Exec(t, fixture.database, `UPDATE "chat_message" SET "created_at" = now() - interval '3 hours' WHERE "id" = '`+message.ID+`'`)
+	fixture.provider.mutex.Lock()
+	fixture.provider.status = http.StatusTooManyRequests
+	fixture.provider.mutex.Unlock()
+
+	for round := 0; round < 2; round++ {
+		fixture.worker.ForgetLastVoiceMessageSweep()
+		if err := fixture.worker.Tick(t.Context()); err != nil {
+			t.Fatalf("Tick: %s", err)
+		}
+		fixture.worker.Wait()
+		if got := fixture.message(t, message.ID); got.TranscriptState != models.VoiceTranscriptWaiting {
+			t.Fatalf("round %d: the message is %q, it should still be waiting for the reset", round, got.TranscriptState)
+		}
+	}
+	if fixture.provider.count.Load() != 1 {
+		t.Errorf("%d requests: the first sweep asks once and meets the limit, and the hold keeps the rest from asking", fixture.provider.count.Load())
 	}
 }

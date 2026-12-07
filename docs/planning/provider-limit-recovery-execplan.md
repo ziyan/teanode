@@ -41,13 +41,14 @@ model; catch up on everything missed, not a recent window.
 
 - Observation: when a mailbox was granted is not recorded anywhere.
   Evidence: no field on the mailbox's agent source; the catch-up takes the
-  mailbox's first insight as the grant for backfill modes other than `all`.
+  mailbox's first insight as the grant for backfill modes other than `all`
+  (its first vector, for embedding).
 - Observation: nothing stopped an automatic reply to old mail.
   Evidence: `replyRefusal` had no age check; a long limit would have ended in
   replies to mail days old. Unasked replies now stop at two days.
-- Observation: the first look of the catch-up on the maintainer's server would
-  queue 24 triage and 41 embedding jobs across six mailboxes, in about a third
-  of a second of queries.
+- Observation: the embedding catch-up has no grant time to bound it by on a
+  mailbox that searches but does not triage, so it uses the mailbox's first
+  vector instead (see `queueEmbeddingCatchUp`).
 
 ## Decision Log
 
@@ -68,6 +69,13 @@ model; catch up on everything missed, not a recent window.
   otherwise use the six attempts up in three hours.
 - Decision: the note to a person whose message waits is written by the server
   in their time zone, as prose with no note kind, so every client shows it.
+- Decision: the answer after a limit runs on the model the message was refused
+  on, with the permissions, read-only flag and tool lists of that request, and
+  never on another model. They are kept on the note (`Usage.AnswerLaterTurn`,
+  not sent to clients), since a job row has nowhere to carry them. A message
+  with no such record is not answered: the person is told to ask again.
+  Rationale: a deferred answer must not gain rights or go to a paid model the
+  person chose not to fall back to.
 
 ## Context and Orientation
 

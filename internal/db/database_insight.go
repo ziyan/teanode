@@ -511,10 +511,10 @@ func (self *transaction) ListMailToTriageAgain(mailboxId, agentId string, addedS
 		  AND "mail"."kind" <> 'note'
 		  AND "mailbox_item"."added_at" >= ?
 		  AND NOT EXISTS (SELECT 1 FROM "mail_insight" WHERE "mail_insight"."mail_id" = "mailbox_item"."mail_id" AND "mail_insight"."mailbox_id" = ?)
-		  AND NOT EXISTS (SELECT 1 FROM "agent_job" WHERE "agent_job"."agent_id" = ? AND "agent_job"."kind" = ? AND "agent_job"."subject_id" = "mailbox_item"."mail_id" AND "agent_job"."status" IN ?)
+		  AND NOT EXISTS (SELECT 1 FROM "agent_job" WHERE "agent_job"."agent_id" = ? AND "agent_job"."kind" = ? AND "agent_job"."mailbox_id" = ? AND "agent_job"."subject_id" = "mailbox_item"."mail_id" AND "agent_job"."status" IN ?)
 		GROUP BY "mailbox_item"."mail_id"
 		ORDER BY MAX("mailbox_item"."added_at") DESC LIMIT ?`,
-		mailboxId, since, mailboxId, agentId, string(models.AgentJobTriage),
+		mailboxId, since, mailboxId, agentId, string(models.AgentJobTriage), mailboxId,
 		[]string{string(models.AgentJobDone), string(models.AgentJobDead), string(models.AgentJobCancelled)}, limit).Scan(&ids).Error
 	if ids == nil {
 		ids = []string{}

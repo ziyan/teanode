@@ -44,6 +44,11 @@ const (
 	// preparedIsAsked is set in what a check-in is handed when the person
 	// asked for the turn.
 	preparedIsAsked = "isAsked"
+
+	// preparedToldBefore is set in what a check-in is handed by a reason
+	// whose check-in marks something as told, to what it was before, so that
+	// giveBackClaim can put it back.
+	preparedToldBefore = "toldBefore"
 )
 
 // The reasons the agent speaks first, which are also the subjects of its
@@ -90,6 +95,12 @@ type speakFirstReason struct {
 	// already written (an idea). It runs where checkIn runs and has the same
 	// effects on the reason's own records.
 	feedCard func(ctx context.Context, tx db.Transaction, agent *models.Agent, owner *models.User, now time.Time) (*models.AgentFeedItem, error)
+
+	// giveBackClaim, when set, undoes what checkIn marked as told, for a turn
+	// the provider refused for want of allowance before it began: without
+	// it the retry would find the subject already told and skip it. It runs
+	// in the transaction that puts back when the agent last spoke first.
+	giveBackClaim func(tx db.Transaction, agent *models.Agent, prepared map[string]string) error
 
 	// checkIn is the turn's message, given what prepare returned.
 	checkIn func(ctx context.Context, tx db.Transaction, agent *models.Agent, owner *models.User, now time.Time, prepared map[string]string) (string, error)
@@ -421,6 +432,11 @@ func (self *Agent) runSpeakFirst(ctx context.Context, run *Run) error {
 	err = took(message)
 	if err == nil && limitError != nil && !hasSaidAnything {
 		if restoreError := run.Database().TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
+			if reason.giveBackClaim != nil {
+				if err := reason.giveBackClaim(tx, run.Agent, prepared); err != nil {
+					return err
+				}
+			}
 			return tx.RestoreAgentSpokeFirstAt(run.Agent.ID, previousSpokeFirstAt)
 		}); restoreError != nil {
 			log.Warningf("cannot put back when agent %q last spoke first: %s", run.Agent.ID, restoreError)

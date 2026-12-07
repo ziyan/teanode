@@ -32,8 +32,13 @@ type EmbeddingOperation interface {
 	// ListMailToEmbedAgain is ListMailWithoutEmbedding for the sweep that
 	// catches up after an outage and so runs over and over: it leaves out a
 	// message that already has an embed job of the agent that ended (done,
-	// dead or cancelled), which would otherwise be offered every time.
-	ListMailToEmbedAgain(mailboxId, agentId, model string, limit int) ([]string, error)
+	// dead or cancelled), which would otherwise be offered every time, and,
+	// when addedSince is not zero, one added to the mailbox before then.
+	ListMailToEmbedAgain(mailboxId, agentId, model string, addedSince time.Time, limit int) ([]string, error)
+
+	// GetFirstMailEmbeddingAt is when the first vector of a mailbox, of any
+	// model, was written, and false when it has none.
+	GetFirstMailEmbeddingAt(mailboxId string) (time.Time, bool, error)
 
 	// DeleteMailEmbeddings forgets a mailbox's vectors.
 	DeleteMailEmbeddings(mailboxId string) (int64, error)
@@ -109,7 +114,24 @@ func (self *transaction) ListMailWithoutEmbedding(mailboxId, model string, limit
 	return ids, err
 }
 
-func (self *transaction) ListMailToEmbedAgain(mailboxId, agentId, model string, limit int) ([]string, error) {
+func (self *transaction) GetFirstMailEmbeddingAt(mailboxId string) (time.Time, bool, error) {
+	var rows []struct {
+		FirstAt *time.Time `gorm:"column:first_at"`
+	}
+	if err := self.tx.Raw(`SELECT MIN("created_at") AS first_at FROM "mail_embedding" WHERE "mailbox_id" = ?`, mailboxId).Scan(&rows).Error; err != nil {
+		return time.Time{}, false, err
+	}
+	if len(rows) == 0 || rows[0].FirstAt == nil {
+		return time.Time{}, false, nil
+	}
+	return rows[0].FirstAt.UTC(), true, nil
+}
+
+func (self *transaction) ListMailToEmbedAgain(mailboxId, agentId, model string, addedSince time.Time, limit int) ([]string, error) {
+	since := time.Unix(0, 0).UTC()
+	if !addedSince.IsZero() {
+		since = addedSince
+	}
 	var ids []string
 	err := self.tx.Raw(`SELECT DISTINCT ON ("mail"."received_at", "mail"."id") "mail"."id"
 		FROM "mailbox_item"
@@ -118,9 +140,10 @@ func (self *transaction) ListMailToEmbedAgain(mailboxId, agentId, model string, 
 		LEFT JOIN "mail_embedding" ON "mail_embedding"."mail_id" = "mail"."id" AND "mail_embedding"."mailbox_id" = "mailbox_folder"."mailbox_id" AND "mail_embedding"."model" = ?
 		WHERE "mailbox_folder"."mailbox_id" = ? AND "mail_embedding"."mail_id" IS NULL AND "mailbox_folder"."kind" NOT IN ('trash', 'junk')
 		  AND "mail"."kind" <> 'note'
-		  AND NOT EXISTS (SELECT 1 FROM "agent_job" WHERE "agent_job"."agent_id" = ? AND "agent_job"."kind" = ? AND "agent_job"."subject_id" = "mail"."id" AND "agent_job"."status" IN ?)
+		  AND "mailbox_item"."added_at" >= ?
+		  AND NOT EXISTS (SELECT 1 FROM "agent_job" WHERE "agent_job"."agent_id" = ? AND "agent_job"."kind" = ? AND "agent_job"."mailbox_id" = ? AND "agent_job"."subject_id" = "mail"."id" AND "agent_job"."status" IN ?)
 		ORDER BY "mail"."received_at" DESC, "mail"."id" DESC
-		LIMIT ?`, model, mailboxId, agentId, string(models.AgentJobEmbed),
+		LIMIT ?`, model, mailboxId, since, agentId, string(models.AgentJobEmbed), mailboxId,
 		[]string{string(models.AgentJobDone), string(models.AgentJobDead), string(models.AgentJobCancelled)}, limitOrAll(limit)).Scan(&ids).Error
 	return ids, err
 }

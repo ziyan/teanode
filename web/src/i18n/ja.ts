@@ -1920,6 +1920,7 @@ export const ja: Catalog = {
   'agent.runKinds.tax_mail': 'メールで届いた税務書類',
   'agent.runKinds.watch': '見守り',
   'agent.runKinds.follow_up_sweep': 'フォローアップの確認',
+  'agent.runKinds.answer_later': '制限明けの返答',
   'agent.runKinds.nearby': '近所の情報を調べる',
   'agent.runKinds.match_shopping': 'レシートを買い物リストに照合する',
   'agent.runKinds.shopping_picture': '買い物リストの品物の写真を探す',

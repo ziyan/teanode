@@ -266,6 +266,7 @@
     <string name="manage_runkind_evaluate">評価</string>
     <string name="manage_runkind_extract">抽出</string>
     <string name="manage_runkind_follow_up_sweep">フォローアップの確認</string>
+    <string name="manage_runkind_answer_later">制限明けの返答</string>
     <string name="manage_runkind_goal">目標</string>
     <string name="manage_runkind_ingest">ソースの読み取り</string>
     <string name="manage_runkind_journal">ジャーナル</string>

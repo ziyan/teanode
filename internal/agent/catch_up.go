@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Catching up after an outage. A provider that refuses for want of allowance
@@ -60,6 +61,7 @@ func (self *Agent) queueCatchUp(ctx context.Context, now time.Time) {
 		log.Warningf("cannot list the agents to catch up: %s", err)
 		return
 	}
+	var photoAgents []*models.Agent
 	for _, agent := range agents {
 		if ctx.Err() != nil {
 			return
@@ -70,10 +72,35 @@ func (self *Agent) queueCatchUp(ctx context.Context, now time.Time) {
 		if err := self.queueMailCatchUp(ctx, configuration, agent, isTriageHeld, isEmbeddingHeld); err != nil {
 			log.Warningf("cannot queue the mail agent %q missed: %s", agent.ID, err)
 		}
-		if !isEmbeddingHeld {
+		photoAgents = append(photoAgents, agent)
+	}
+	if !isEmbeddingHeld {
+		self.fillPhotoVectorsInBackground(ctx, photoAgents)
+	}
+}
+
+// fillPhotoVectorsInBackground runs fillPhotoVectors beside the tick rather
+// than in it, as describeInBackground does: it makes up to catchUpPhotoBatch
+// calls to the embedding model for each person, one after the other, and a
+// slow model would otherwise keep the worker from claiming jobs for minutes.
+// One run at a time; a sweep that finds the last still going leaves its
+// photos for the next sweep, which lists them again.
+func (self *Agent) fillPhotoVectorsInBackground(ctx context.Context, agents []*models.Agent) {
+	if len(agents) == 0 || !self.fillingPhotoVectors.CompareAndSwap(false, true) {
+		return
+	}
+	self.waitGroup.Add(1)
+	go func() {
+		defer deferutil.Recover()
+		defer self.waitGroup.Done()
+		defer self.fillingPhotoVectors.Store(false)
+		for _, agent := range agents {
+			if ctx.Err() != nil {
+				return
+			}
 			self.fillPhotoVectors(ctx, agent)
 		}
-	}
+	}()
 }
 
 // queueMailCatchUp queues triage and embedding for what the agent's mailboxes
@@ -103,19 +130,47 @@ func (self *Agent) queueMailCatchUp(ctx context.Context, configuration *config.C
 				}
 			}
 			if selection != nil && source.Search {
-				ids, err := tx.ListMailToEmbedAgain(mailbox.ID, agent.ID, selection.Name, backfillBatch)
-				if err != nil {
+				if err := self.queueEmbeddingCatchUp(tx, agent, mailbox, selection.Name); err != nil {
 					return err
-				}
-				for _, id := range ids {
-					if _, err := self.Enqueue(tx, models.AgentJobEmbed, agent.ID, mailbox.ID, id); err != nil {
-						return err
-					}
 				}
 			}
 		}
 		return nil
 	})
+}
+
+// queueEmbeddingCatchUp queues vectors for the mailbox's mail that has none,
+// with the same respect for what the person chose about old mail as triage
+// has: unless the mailbox's backfill is "all", only mail added since the
+// mailbox first had a vector. Without that boundary the first look would
+// embed a whole archive, and a change of embedding model would embed it
+// again, which nobody asked for and which costs money.
+//
+// The boundary is the mailbox's first vector, of any model, and not its first
+// insight as for triage: a mailbox that searches by meaning but does not
+// triage has no insight. The grant's backfill job embeds what was already
+// there, so the first vector is written within minutes of the grant. A
+// mailbox with no vector yet is left alone; what arrives has its embedding
+// queued on delivery, and waits for the provider there.
+func (self *Agent) queueEmbeddingCatchUp(tx db.Transaction, agent *models.Agent, mailbox *models.Mailbox, modelName string) error {
+	var addedSince time.Time
+	if mailbox.Agent.Triage == nil || mailbox.Agent.Triage.Backfill != "all" {
+		firstAt, hasEmbedding, err := tx.GetFirstMailEmbeddingAt(mailbox.ID)
+		if err != nil || !hasEmbedding {
+			return err
+		}
+		addedSince = firstAt
+	}
+	ids, err := tx.ListMailToEmbedAgain(mailbox.ID, agent.ID, modelName, addedSince, backfillBatch)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if _, err := self.Enqueue(tx, models.AgentJobEmbed, agent.ID, mailbox.ID, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // queueTriageCatchUp queues triage for the mailbox's mail with no insight,

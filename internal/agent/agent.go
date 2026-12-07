@@ -189,6 +189,16 @@ type Agent struct {
 	// of voice messages, so that a slow provider is not asked by two sweeps.
 	transcribingVoiceMessages atomic.Bool
 
+	// hasTriedVoiceMessages is set once this instance has tried the voice
+	// messages that were waiting, or found none: until then the sweep does
+	// not give up on one for its age, because after a restart nothing
+	// remembers that the provider was held.
+	hasTriedVoiceMessages atomic.Bool
+
+	// fillingPhotoVectors is set while photo vectors are being made beside
+	// the tick.
+	fillingPhotoVectors atomic.Bool
+
 	// refreshingJournals is set while the journals' numbers are brought up
 	// to date in the background.
 	refreshingJournals atomic.Bool

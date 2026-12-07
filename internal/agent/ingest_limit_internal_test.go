@@ -87,3 +87,26 @@ func TestEmbeddingChunksReturnsTheLimitAndThenAsksNothing(test *testing.T) {
 		test.Fatalf("a held provider must not be asked again: %d", rounds)
 	}
 }
+
+// A source waits for the embedding model's reset only when embedding is all it
+// has left: with pages still to read, or after a failure, its normal schedule
+// stands, or a scan would be paused for hours by a model it does not need.
+func TestASourceWaitsForTheEmbeddingResetOnlyWhenEmbeddingIsAllThatIsLeft(test *testing.T) {
+	now := time.Now()
+	soon := now.Add(20 * time.Second)
+	reset := now.Add(3 * time.Hour)
+	limit := &llm.LimitError{Until: reset}
+	for name, testCase := range map[string]struct {
+		isLimit, hasUnreadPages, hasFailed bool
+		want                               time.Time
+	}{
+		"only embedding is left": {true, false, false, reset},
+		"pages are still unread": {true, true, false, soon},
+		"the run failed":         {true, false, true, soon},
+		"no limit":               {false, false, false, soon},
+	} {
+		if got := nextRunAfterEmbeddingLimit(soon, limit, testCase.isLimit, testCase.hasUnreadPages, testCase.hasFailed); !got.Equal(testCase.want) {
+			test.Errorf("%s: next run %s, want %s", name, got, testCase.want)
+		}
+	}
+}

@@ -1259,7 +1259,15 @@ func (self *AskRun) loop() {
 // isCutShortByStop says the server stopping ended this turn, which a
 // person is reading: not the person pressing Stop, and not a run with
 // nobody there.
+//
+// The turn that answers after a limit is also cut short when its job is
+// stopped for the job's own time running out, and not only for the server:
+// the queue puts the job back to answer again, and a note that it was
+// stopped would tell the person something they did not do.
 func (self *AskRun) isCutShortByStop() bool {
+	if self.settings.Surface == answerLaterSurface && self.ctx.Err() != nil && !self.isStoppedByPerson.Load() {
+		return true
+	}
 	return self.agent.ctx.Err() != nil && !self.isStoppedByPerson.Load() && !self.settings.Headless && !self.settings.isUnattended
 }
 
@@ -2025,10 +2033,22 @@ func (self *AskRun) askModelName(configuration *config.Configuration, registry *
 		return registry.Configuration().Models.ForWork(settings.Work)
 	case starting != "":
 		return starting
-	case settings.Agent.AskModel != "":
-		return settings.Agent.AskModel
+	case chosenAskModel(configuration, settings.Agent) != "":
+		return chosenAskModel(configuration, settings.Agent)
 	}
 	return registry.Configuration().Models.ForWork(config.AgentWorkAsk)
+}
+
+// chosenAskModel is the model the person chose for their conversations, when
+// the operator still offers it, and "" otherwise. A turn is run on it only
+// then (chooseModel), so the name a turn is recorded under, and the one the
+// answer after a limit waits for, must be the same.
+func chosenAskModel(configuration *config.Configuration, found *models.Agent) string {
+	chosen := strings.TrimSpace(found.AskModel)
+	if chosen != "" && slices.Contains(configuration.Agent.Models.Choices, chosen) {
+		return chosen
+	}
+	return ""
 }
 
 func (self *AskRun) chooseModel(configuration *config.Configuration, registry *llm.Registry) (llm.Provider, string, error) {
@@ -2041,12 +2061,8 @@ func (self *AskRun) chooseModel(configuration *config.Configuration, registry *l
 	if starting := startingModel(configuration, self.settings); starting != "" {
 		return registry.ForModel(starting)
 	}
-	if chosen := strings.TrimSpace(self.settings.Agent.AskModel); chosen != "" {
-		for _, choice := range configuration.Agent.Models.Choices {
-			if choice == chosen {
-				return registry.ForModel(chosen)
-			}
-		}
+	if chosen := chosenAskModel(configuration, self.settings.Agent); chosen != "" {
+		return registry.ForModel(chosen)
 	}
 	return registry.ForWork(config.AgentWorkAsk)
 }

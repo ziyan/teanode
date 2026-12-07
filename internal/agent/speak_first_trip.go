@@ -153,14 +153,32 @@ func (self *Agent) tripReason() speakFirstReason {
 		},
 		feedLines: "This note is not a conversation: post it as ONE card with the feed tool instead of writing it here: feed_item_kind update, title the trip as a line, body the note as you would have said it, pictureSymbol airplane, coalesce_key trip:<the trip's event id from the note above>, so that the note before leaving replaces the first. Write nothing else in this turn.",
 		prepare:   self.prepareTrip,
+		giveBackClaim: func(tx db.Transaction, agent *models.Agent, prepared map[string]string) error {
+			if prepared[preparedToldBefore] == "" {
+				return nil
+			}
+			var trip tripNote
+			var before tripToldBefore
+			if err := json.Unmarshal([]byte(prepared[preparedTrip]), &trip); err != nil {
+				return err
+			}
+			if err := json.Unmarshal([]byte(prepared[preparedToldBefore]), &before); err != nil {
+				return err
+			}
+			return giveBackTripTold(tx, agent.ID, &trip, &before)
+		},
 		checkIn: func(ctx context.Context, tx db.Transaction, agent *models.Agent, owner *models.User, now time.Time, prepared map[string]string) (string, error) {
 			var trip tripNote
 			if err := json.Unmarshal([]byte(prepared[preparedTrip]), &trip); err != nil {
 				return "", err
 			}
-			isClaimed, err := noteTripTold(tx, agent.ID, &trip, Location(owner), now, prepared[preparedIsAsked] == "true")
+			isClaimed, before, err := claimTripTold(tx, agent.ID, &trip, Location(owner), now, prepared[preparedIsAsked] == "true")
 			if err != nil || !isClaimed {
 				return "", err
+			}
+			// Kept in what the turn hands around, for giveBackClaim.
+			if kept, err := json.Marshal(before); err == nil {
+				prepared[preparedToldBefore] = string(kept)
 			}
 			self.clearTripDue(agent.ID)
 			if trip.IsToldBefore {
@@ -251,28 +269,67 @@ func (self *Agent) prepareTrip(ctx context.Context, run *Run, now time.Time) (ma
 // follow-up's row, is what makes the message go out once, as goal_surfaced_at
 // does for a goal.
 func noteTripTold(tx db.Transaction, agentId string, trip *tripNote, location *time.Location, now time.Time, isAsked bool) (bool, error) {
+	isClaimed, _, err := claimTripTold(tx, agentId, trip, location, now, isAsked)
+	return isClaimed, err
+}
+
+// tripToldBefore is what a trip's follow-up said about being told before the
+// claim overwrote it, kept to put back when the turn never began.
+type tripToldBefore struct {
+	ToldState models.AgentFollowUpToldState `json:"toldState"`
+	ToldAt    *time.Time                    `json:"toldAt,omitempty"`
+}
+
+// claimTripTold is noteTripTold that also returns what it overwrote.
+func claimTripTold(tx db.Transaction, agentId string, trip *tripNote, location *time.Location, now time.Time, isAsked bool) (bool, *tripToldBefore, error) {
 	followUp, _, err := tx.UpsertAgentFollowUp(&models.AgentFollowUp{
 		AgentID: agentId, FollowUpKind: models.AgentFollowUpEvent, FollowUpKey: followUpKeyOfTrip(trip.EventID),
 		FollowUpTitle: cutRunes(trip.Summary, 200), Place: cutRunes(trip.Place, 200), DueOn: trip.FirstOn,
 		FollowUpState: models.AgentFollowUpOpen, SourceItemIDs: []string{},
 	})
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	firstDay, err := time.Parse(time.DateOnly, trip.FirstOn)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	isClaimed := false
+	var before *tripToldBefore
 	_, err = tx.UpdateAgentFollowUp(followUp.ID, func(locked *models.AgentFollowUp) error {
 		if !isAsked && locked.ToldState != "" && isTripTold(locked.ToldAt, firstDay, location, now) {
 			return nil
 		}
 		isClaimed = true
+		before = &tripToldBefore{ToldState: locked.ToldState}
+		if locked.ToldAt != nil {
+			previous := *locked.ToldAt
+			before.ToldAt = &previous
+		}
 		locked.ToldState, locked.ToldAt = models.AgentFollowUpToldReminded, &now
 		return nil
 	})
-	return isClaimed, err
+	return isClaimed, before, err
+}
+
+// giveBackTripTold puts a trip's follow-up back as it was before the turn
+// claimed it, for a turn the provider refused for want of allowance before
+// it began: left claimed, the retry would find the trip already told and
+// skip it.
+func giveBackTripTold(tx db.Transaction, agentId string, trip *tripNote, before *tripToldBefore) error {
+	followUp, _, err := tx.UpsertAgentFollowUp(&models.AgentFollowUp{
+		AgentID: agentId, FollowUpKind: models.AgentFollowUpEvent, FollowUpKey: followUpKeyOfTrip(trip.EventID),
+		FollowUpTitle: cutRunes(trip.Summary, 200), Place: cutRunes(trip.Place, 200), DueOn: trip.FirstOn,
+		FollowUpState: models.AgentFollowUpOpen, SourceItemIDs: []string{},
+	})
+	if err != nil {
+		return err
+	}
+	_, err = tx.UpdateAgentFollowUp(followUp.ID, func(locked *models.AgentFollowUp) error {
+		locked.ToldState, locked.ToldAt = before.ToldState, before.ToldAt
+		return nil
+	})
+	return err
 }
 
 // tripLookingUp is what a good assistant reads before somebody leaves.

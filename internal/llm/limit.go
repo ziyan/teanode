@@ -1,8 +1,12 @@
 package llm
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -63,4 +67,56 @@ type ProviderLimit struct {
 
 	// ErrorMessage is what the provider last said when it refused.
 	ErrorMessage string
+}
+
+// streamErrorCode is the code of an error event, which providers write as a
+// string or as a number.
+type streamErrorCode string
+
+func (self *streamErrorCode) UnmarshalJSON(data []byte) error {
+	var text string
+	if err := json.Unmarshal(data, &text); err == nil {
+		*self = streamErrorCode(text)
+		return nil
+	}
+	var number json.Number
+	if err := json.Unmarshal(data, &number); err == nil {
+		*self = streamErrorCode(number.String())
+	}
+	// Anything else is a code this package does not read, not a stream
+	// that cannot be read.
+	return nil
+}
+
+// streamLimitError is the APIError for an error event inside a stream that
+// opened, when the event is a provider refusing for want of allowance, and
+// nil when it is anything else. A stream that opened has already answered
+// 200, so the event's own type and code are all there is to tell it by, and
+// they are kept so that the registry classifies it as it does an HTTP 429.
+//
+// resetsAt is a Unix time and resetsInSeconds a delay, either of which is
+// zero when the event does not say.
+func streamLimitError(message string, errorType string, errorCode streamErrorCode, resetsAt int64, resetsInSeconds int64) *APIError {
+	code := string(errorCode)
+	isLimit := false
+	for _, name := range []string{errorType, code} {
+		switch name {
+		case usageLimitReached, "rate_limit_exceeded", "insufficient_quota", strconv.Itoa(http.StatusTooManyRequests):
+			isLimit = true
+		}
+	}
+	if !isLimit {
+		return nil
+	}
+	// IsOutOfCreditError reads words, so the code is put where it can.
+	if code != "" && !strings.Contains(message, code) {
+		message += " (" + code + ")"
+	}
+	apiError := &APIError{Status: http.StatusTooManyRequests, Message: message, Type: errorType}
+	if resetsAt > 0 {
+		apiError.ResetsAt = time.Unix(resetsAt, 0)
+	} else if resetsInSeconds > 0 {
+		apiError.RetryAfter = time.Duration(resetsInSeconds) * time.Second
+	}
+	return apiError
 }

@@ -61,3 +61,9 @@ func SetEmbedPage(count int) int {
 	embedPage = count
 	return previous
 }
+
+// ForgetLastVoiceMessageSweep lets the next tick sweep the voice messages
+// again at once.
+func (self *Agent) ForgetLastVoiceMessageSweep() {
+	self.lastVoiceMessageSweep = time.Time{}
+}
