@@ -330,8 +330,8 @@ github.com/lib/pq/internal/proto
 github.com/lib/pq/oid
 github.com/lib/pq/pqerror
 github.com/lib/pq/scram
-# github.com/miekg/dns v1.1.73
-## explicit; go 1.25.0
+# github.com/miekg/dns v1.1.74
+## explicit; go 1.26.0
 github.com/miekg/dns
 # github.com/oklog/ulid/v2 v2.1.2
 ## explicit; go 1.15
