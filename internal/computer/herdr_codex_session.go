@@ -169,11 +169,11 @@ func codexProcessDirectories(codex *herdrProcess) []string {
 // found there, the one it was started in.
 func codexSearchDirectories(codex *herdrProcess) [][]string {
 	directories := codexProcessDirectories(codex)
-	result := make([][]string, 0, len(directories))
+	searchDirectories := make([][]string, 0, len(directories))
 	for _, directory := range directories {
-		result = append(result, []string{directory})
+		searchDirectories = append(searchDirectories, []string{directory})
 	}
-	return result
+	return searchDirectories
 }
 
 // agentDirectory is the directory an agent runs in, as herdr says it.
@@ -349,9 +349,9 @@ type herdrCheckedSession struct {
 // may still be the pane's: "codex resume" can pick a session from another
 // directory, so the directory alone proves nothing. The report is then
 // dropped only when another Codex pane, one herdr reports no session for and
-// whose command line names no other, has that directory. A session whose history is not there yet,
-// or whose pane's processes cannot be read, is left as reported and checked
-// again at the next refresh.
+// whose command line names no other, has that directory. A session whose
+// history is not there yet, or whose pane's processes cannot be read, is left
+// as reported and checked again at the next refresh.
 func (self *Herdr) dropMisreportedCodexSessions(ctx context.Context, agents []*herdrAgent) {
 	seen := map[string]bool{}
 	for _, agent := range agents {
