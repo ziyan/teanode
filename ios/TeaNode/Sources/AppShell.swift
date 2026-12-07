@@ -441,6 +441,8 @@ struct MainView: View {
             get: { tab },
             set: { chosen in
                 if chosen == .more, tab == .more { moreSection = nil }
+                // Going somewhere on purpose drops an open still waiting for its answer.
+                pendingSection = nil
                 tab = chosen
             })
     }
@@ -494,7 +496,10 @@ struct MainView: View {
     private var moreTab: some View {
         ZStack {
             // Kept under the part, so a swipe back shows it.
-            MoreList { opened in moreSection = opened }
+            MoreList { opened in
+                pendingSection = nil
+                moreSection = opened
+            }
                 .allowsHitTesting(moreSection == nil)
                 .accessibilityHidden(moreSection != nil)
             if let moreSection {
@@ -562,8 +567,12 @@ struct MainView: View {
     /// Opens a part: on its tab where it has one, under the More tab on the
     /// phone where it has not.
     private func show(_ section: AppSection) {
+        // A newer request replaces one still waiting for its answer.
+        pendingSection = nil
         if isWide {
-            if isTabShown(section) {
+            if shouldWaitForAnswer(section) {
+                pendingSection = section
+            } else if isTabShown(section) {
                 tab = .section(section)
             } else if isStillUnknown(section) {
                 pendingSection = section
@@ -573,9 +582,7 @@ struct MainView: View {
                 // when the person goes to Coding for something else.
                 if section == .coding { app.openedCodingTarget = nil }
             }
-        } else if tabBarSections.contains(section), section != .settings, isStillUnknown(section) {
-            // Selecting its tab now would be undone by settleSelection when the services arrive
-            // before the answer for this part does.
+        } else if shouldWaitForAnswer(section) {
             pendingSection = section
         } else if tabBarSections.contains(section), isTabShown(section) {
             tab = .section(section)
@@ -583,6 +590,15 @@ struct MainView: View {
             moreSection = section
             tab = .more
         }
+    }
+
+    /// Whether a pinned tab is still unanswered, so that selecting it now
+    /// would be undone by settleSelection when the services arrive before the
+    /// answer for this part does. A part that is already available is opened
+    /// at once, as Recordings is without the services.
+    private func shouldWaitForAnswer(_ section: AppSection) -> Bool {
+        tabBarSections.contains(section) && section != .settings
+            && !app.isSectionAvailable(section) && isStillUnknown(section)
     }
 
     /// Whether the server has yet to say if the account has a part.
