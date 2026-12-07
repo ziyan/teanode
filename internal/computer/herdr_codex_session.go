@@ -43,6 +43,10 @@ const codexSessionDayCount = 31
 // processStartedAt is when a process started; a variable so a test can say.
 var processStartedAt = startTimeOfProcess
 
+// processLaunchDirectory is the directory a process was started in; a
+// variable so a test can say.
+var processLaunchDirectory = launchDirectoryOfProcess
+
 // herdrFoundSession is the session found for one pane, and when.
 type herdrFoundSession struct {
 	processID       int
@@ -66,18 +70,20 @@ type codexSessionHeader struct {
 // findCodexSessions gives each Codex pane herdr knows no session for the
 // session found for it. It is called with refreshes held.
 func (self *Herdr) findCodexSessions(ctx context.Context, agents []*herdrAgent) {
+	self.dropMisreportedCodexSessions(ctx, agents)
 	heldIds := map[string]bool{}
-	unknownCounts := map[string]int{}
+	var unreportedAgents []*herdrAgent
 	for _, agent := range agents {
 		if agent.AgentSession != nil {
 			heldIds[agent.AgentSession.Value] = true
 		} else if agent.Agent == CodingAgentKindCodex {
-			unknownCounts[agentDirectory(agent)]++
+			unreportedAgents = append(unreportedAgents, agent)
 		}
 	}
+	ambiguousPaneIds := self.ambiguousCodexPanes(ctx, unreportedAgents)
 	seen := map[string]bool{}
 	for _, agent := range agents {
-		if agent.AgentSession != nil || agent.Agent != CodingAgentKindCodex || unknownCounts[agentDirectory(agent)] > 1 {
+		if agent.AgentSession != nil || agent.Agent != CodingAgentKindCodex || ambiguousPaneIds[agent.PaneID] {
 			continue
 		}
 		seen[agent.PaneID] = true
@@ -95,6 +101,79 @@ func (self *Herdr) findCodexSessions(ctx context.Context, agents []*herdrAgent) 
 			delete(self.foundSessions, paneId)
 		}
 	}
+}
+
+// ambiguousCodexPanes are the panes, of those herdr knows no session for,
+// that share a directory with another of them. The directories are those a
+// pane's session is looked for in: where herdr says its agent runs, and
+// where its Codex runs and was started, so two panes that would find the
+// same session are both named, though their current directories differ.
+func (self *Herdr) ambiguousCodexPanes(ctx context.Context, agents []*herdrAgent) map[string]bool {
+	ambiguousPaneIds := map[string]bool{}
+	if len(agents) < 2 {
+		return ambiguousPaneIds
+	}
+	directoriesByPaneId := map[string][]string{}
+	for _, agent := range agents {
+		directoriesByPaneId[agent.PaneID] = self.codexPaneDirectories(ctx, agent)
+	}
+	for index, agent := range agents {
+		for _, other := range agents[index+1:] {
+			if slices.ContainsFunc(directoriesByPaneId[agent.PaneID], func(directory string) bool {
+				return slices.Contains(directoriesByPaneId[other.PaneID], directory)
+			}) {
+				ambiguousPaneIds[agent.PaneID] = true
+				ambiguousPaneIds[other.PaneID] = true
+			}
+		}
+	}
+	return ambiguousPaneIds
+}
+
+// codexPaneDirectories are the directories a Codex pane's session may have
+// been started in: where herdr says its agent runs, and where the pane's
+// Codex process runs and was started.
+func (self *Herdr) codexPaneDirectories(ctx context.Context, agent *herdrAgent) []string {
+	directories := []string{}
+	for _, directory := range []string{agentDirectory(agent), agent.Cwd} {
+		if directory != "" && !slices.Contains(directories, directory) {
+			directories = append(directories, directory)
+		}
+	}
+	processes, err := self.client.paneProcesses(ctx, agent.PaneID)
+	if err != nil {
+		return directories
+	}
+	if index := slices.IndexFunc(processes, func(process *herdrProcess) bool { return process.Name == "codex" }); index >= 0 {
+		for _, directory := range codexProcessDirectories(processes[index]) {
+			if !slices.Contains(directories, directory) {
+				directories = append(directories, directory)
+			}
+		}
+	}
+	return directories
+}
+
+// codexProcessDirectories are the directory a Codex process runs in and the
+// one it was started in, which differ when the directory was renamed since.
+func codexProcessDirectories(codex *herdrProcess) []string {
+	directories := []string{codex.Cwd}
+	if launchDirectory := processLaunchDirectory(codex.ProcessID); launchDirectory != "" && launchDirectory != codex.Cwd {
+		directories = append(directories, launchDirectory)
+	}
+	return directories
+}
+
+// codexSearchDirectories are the directories a Codex process's session is
+// looked for in, in order: the one it runs in, then, only when nothing is
+// found there, the one it was started in.
+func codexSearchDirectories(codex *herdrProcess) [][]string {
+	directories := codexProcessDirectories(codex)
+	searchDirectories := make([][]string, 0, len(directories))
+	for _, directory := range directories {
+		searchDirectories = append(searchDirectories, []string{directory})
+	}
+	return searchDirectories
 }
 
 // agentDirectory is the directory an agent runs in, as herdr says it.
@@ -127,18 +206,28 @@ func (self *Herdr) findCodexSession(ctx context.Context, paneId string, heldIds 
 		return found
 	}
 	since := startedAt.Add(-codexSessionStartSlack)
-	found.codingSessionID = newestCodexSessionSince(self.home, codex.Cwd, since, heldIds)
-	if found.codingSessionID == "" && slices.Contains(codex.Argv, "resume") {
-		found.codingSessionID = newestCodexSessionWrittenSince(self.home, codex.Cwd, since, heldIds)
+	// Codex writes down the directory it started in by name. Renamed while
+	// Codex runs, the directory has a new name the process follows, and the
+	// session is found under the one it started with. The directory it runs
+	// in is looked in first: the one it started in is only a hint for a
+	// renamed directory, and another session may have started there since.
+	for _, directories := range codexSearchDirectories(codex) {
+		found.codingSessionID = newestCodexSessionSince(self.home, directories, since, heldIds)
+		if found.codingSessionID == "" && slices.Contains(codex.Argv, "resume") {
+			found.codingSessionID = newestCodexSessionWrittenSince(self.home, directories, since, heldIds)
+		}
+		if found.codingSessionID != "" {
+			break
+		}
 	}
 	return found
 }
 
 // newestCodexSessionWrittenSince is the session a person chose from Codex's
 // list to resume ("codex resume" naming none), which started before the
-// process did: of theirs in directory, the one written to last since the
+// process did: of theirs in one of the directories, the one written to last since the
 // process started that no pane holds, or none.
-func newestCodexSessionWrittenSince(home, directory string, since time.Time, heldIds map[string]bool) string {
+func newestCodexSessionWrittenSince(home string, directories []string, since time.Time, heldIds map[string]bool) string {
 	paths, _ := filepath.Glob(filepath.Join(home, ".codex", "sessions", "*", "*", "*", "rollout-*.jsonl"))
 	var newestId string
 	var newestWrittenAt time.Time
@@ -148,7 +237,7 @@ func newestCodexSessionWrittenSince(home, directory string, since time.Time, hel
 			continue
 		}
 		header := readCodexSessionHeader(path)
-		if header == nil || header.Payload.Cwd != directory || heldIds[header.Payload.ID] || !isPersonsCodexSession(header) {
+		if header == nil || !slices.Contains(directories, header.Payload.Cwd) || heldIds[header.Payload.ID] || !isPersonsCodexSession(header) {
 			continue
 		}
 		newestId, newestWrittenAt = header.Payload.ID, info.ModTime()
@@ -172,9 +261,9 @@ func resumedCodexSession(argv []string) string {
 }
 
 // newestCodexSessionSince is the newest session a person started in Codex
-// in directory since a time that no pane holds already, or none. Codex
+// in one of the directories since a time that no pane holds already, or none. Codex
 // files a session under the day it started on, by the local clock.
-func newestCodexSessionSince(home, directory string, since time.Time, heldIds map[string]bool) string {
+func newestCodexSessionSince(home string, directories []string, since time.Time, heldIds map[string]bool) string {
 	var newest *codexSessionHeader
 	day := since.Local()
 	for dayIndex := 0; dayIndex < codexSessionDayCount && !day.After(time.Now()); dayIndex++ {
@@ -182,7 +271,7 @@ func newestCodexSessionSince(home, directory string, since time.Time, heldIds ma
 		paths, _ := filepath.Glob(filepath.Join(folder, "rollout-*.jsonl"))
 		for _, path := range paths {
 			header := readCodexSessionHeader(path)
-			if header == nil || header.Payload.Cwd != directory || header.Payload.Timestamp.Before(since) ||
+			if header == nil || !slices.Contains(directories, header.Payload.Cwd) || header.Payload.Timestamp.Before(since) ||
 				heldIds[header.Payload.ID] || !isPersonsCodexSession(header) {
 				continue
 			}
@@ -232,3 +321,125 @@ func isPersonsCodexSession(header *codexSessionHeader) bool {
 // codexTerminalOriginators are what Codex's terminal interface calls itself
 // in a session's history, by version.
 var codexTerminalOriginators = []string{"codex-tui", "codex_cli_rs"}
+
+// herdrCheckedSession is whether the session herdr reports for a pane is the
+// pane's own, as last checked. A verdict resting on evidence, that the
+// session started in a directory of the pane or that it belongs to another
+// pane, is kept until herdr reports another session for the pane. A verdict
+// of "no evidence against it" is looked at again every codexSessionLookEvery,
+// for the other pane may start later.
+type herdrCheckedSession struct {
+	codingSessionID string
+	isPanes         bool
+	isFinal         bool
+	checkedAt       time.Time
+}
+
+// dropMisreportedCodexSessions forgets a Codex session herdr reports for a
+// pane when there is evidence it belongs to another pane. Codex can report a
+// session from a background process it shares between sessions, whose
+// environment names the pane it was first started from, so herdr can file
+// one pane's session under another; the pane it belongs to then finds it
+// held and reads nothing.
+//
+// A session is not the pane's when the pane's Codex command line resumes a
+// different one, whatever the directories say. Otherwise it is the pane's
+// when it started in a directory of the pane (where herdr says the agent
+// runs, or where the pane's Codex runs or was started). When it did not, it
+// may still be the pane's: "codex resume" can pick a session from another
+// directory, so the directory alone proves nothing. The report is then
+// dropped only when another Codex pane, one herdr reports no session for and
+// whose command line names no other, has that directory. A session whose
+// history is not there yet, or whose pane's processes cannot be read, is left
+// as reported and checked again at the next refresh.
+func (self *Herdr) dropMisreportedCodexSessions(ctx context.Context, agents []*herdrAgent) {
+	seen := map[string]bool{}
+	for _, agent := range agents {
+		if agent.Agent != CodingAgentKindCodex || agent.AgentSession == nil || agent.AgentSession.Value == "" {
+			continue
+		}
+		seen[agent.PaneID] = true
+		codingSessionId := agent.AgentSession.Value
+		checked := self.checkedSessions[agent.PaneID]
+		if checked == nil || checked.codingSessionID != codingSessionId || (!checked.isFinal && time.Since(checked.checkedAt) >= codexSessionLookEvery) {
+			isPanes, isFinal, isConclusive := self.isPanesCodexSession(ctx, agents, agent, codingSessionId)
+			checked = &herdrCheckedSession{codingSessionID: codingSessionId, isPanes: isPanes, isFinal: isFinal, checkedAt: time.Now()}
+			if isConclusive {
+				self.checkedSessions[agent.PaneID] = checked
+			} else {
+				delete(self.checkedSessions, agent.PaneID)
+			}
+		}
+		if !checked.isPanes {
+			agent.AgentSession = nil
+		}
+	}
+	for paneId := range self.checkedSessions {
+		if !seen[paneId] {
+			delete(self.checkedSessions, paneId)
+		}
+	}
+}
+
+// isPanesCodexSession says whether a session reported for a pane is the
+// pane's. isFinal is whether the verdict rests on evidence, and isConclusive
+// is whether it may be kept at all: false while the session's history or the
+// pane's processes cannot be read.
+func (self *Herdr) isPanesCodexSession(ctx context.Context, agents []*herdrAgent, agent *herdrAgent, codingSessionId string) (isPanes, isFinal, isConclusive bool) {
+	path := findTranscript(self.home, CodingAgentKindCodex, codingSessionId)
+	if path == "" {
+		return true, false, false
+	}
+	header := readCodexSessionHeader(path)
+	if header == nil || header.Payload.Cwd == "" {
+		return true, false, false
+	}
+	processes, err := self.client.paneProcesses(ctx, agent.PaneID)
+	if err != nil {
+		return true, false, false
+	}
+	// A command line naming another session settles it, whatever the
+	// directories say; one naming this session settles it the other way.
+	for _, process := range processes {
+		if resumed := resumedCodexSession(process.Argv); process.Name == "codex" && resumed != "" {
+			return resumed == codingSessionId, true, true
+		}
+	}
+	if header.Payload.Cwd == agentDirectory(agent) || header.Payload.Cwd == agent.Cwd {
+		return true, true, true
+	}
+	for _, process := range processes {
+		if process.Name == "codex" && slices.Contains(codexProcessDirectories(process), header.Payload.Cwd) {
+			return true, true, true
+		}
+	}
+	// Another pane sharing the directory is weak evidence: only a Codex pane
+	// herdr reports no session for, which is looking for its session and
+	// would find this one, and whose command line names no other session.
+	for _, other := range agents {
+		if other.PaneID != agent.PaneID && other.Agent == CodingAgentKindCodex &&
+			(other.AgentSession == nil || other.AgentSession.Value == "") &&
+			slices.Contains(self.codexPaneDirectories(ctx, other), header.Payload.Cwd) &&
+			self.resumedCodexSessionOfPane(ctx, other.PaneID) == "" {
+			return false, true, true
+		}
+	}
+	return true, false, true
+}
+
+// resumedCodexSessionOfPane is the session the Codex of a pane resumes by
+// its command line, or none.
+func (self *Herdr) resumedCodexSessionOfPane(ctx context.Context, paneId string) string {
+	processes, err := self.client.paneProcesses(ctx, paneId)
+	if err != nil {
+		return ""
+	}
+	for _, process := range processes {
+		if process.Name == "codex" {
+			if resumed := resumedCodexSession(process.Argv); resumed != "" {
+				return resumed
+			}
+		}
+	}
+	return ""
+}

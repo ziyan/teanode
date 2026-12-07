@@ -304,7 +304,10 @@ type Herdr struct {
 	// foundSessions are the Codex sessions found for panes herdr knows no
 	// session for, by pane, held with refreshes.
 	foundSessions map[string]*herdrFoundSession
-	watches       map[string][]*herdrWatch
+	// checkedSessions say, by pane, whether the Codex session herdr reports
+	// for it is the pane's own, held with refreshes.
+	checkedSessions map[string]*herdrCheckedSession
+	watches         map[string][]*herdrWatch
 	// sentPrompts are the prompts typed through TeaNode that the
 	// sessions' histories may not hold yet, by pane (herdr_turn_files.go).
 	sentPrompts map[string][]*herdrSentPrompt
@@ -402,7 +405,7 @@ func NewHerdr(home string) *Herdr {
 	return &Herdr{client: newHerdrClient(home), home: home, sessions: map[string]*HerdrSession{},
 		appearances: loadAppearances(home), watches: loadWatches(home), answers: map[string]string{},
 		answering: map[string]*sync.Mutex{}, screens: map[string]*herdrKeptScreen{},
-		foundSessions: map[string]*herdrFoundSession{}, sentPrompts: map[string][]*herdrSentPrompt{}}
+		foundSessions: map[string]*herdrFoundSession{}, checkedSessions: map[string]*herdrCheckedSession{}, sentPrompts: map[string][]*herdrSentPrompt{}}
 }
 
 // Start looks at every pane from now until Close.
