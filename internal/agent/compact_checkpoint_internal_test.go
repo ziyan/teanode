@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,20 +17,180 @@ import (
 
 // A checkpoint is not made where a tool call's answers are split: the
 // answers left behind would be dropped as orphans when the history loads.
-func TestCheckpointThroughKeepsToolCallsWithTheirAnswers(t *testing.T) {
+func TestCheckpointThroughsKeepToolCallsWithTheirAnswers(t *testing.T) {
 	part := []llm.ChatMessage{
 		{Role: llm.RoleUser, SourceID: "m1"},
 		{Role: llm.RoleAssistant, SourceID: "m2", ToolCalls: []llm.ToolCall{{ID: "call-1"}, {ID: "call-2"}}},
 		{Role: llm.RoleTool, SourceID: "m3", ToolCallID: "call-1"},
 	}
-	if through := checkpointThrough(part, []llm.ChatMessage{{Role: llm.RoleTool, SourceID: "m4", ToolCallID: "call-2"}}); through != "" {
-		t.Fatalf("a checkpoint before a tool's answer would orphan it, got %q", through)
+	next := []llm.ChatMessage{{Role: llm.RoleTool, SourceID: "m4", ToolCallID: "call-2"}}
+	if throughs := checkpointThroughs([][]llm.ChatMessage{part, next}); throughs[0] != "" {
+		t.Fatalf("a checkpoint before a tool's answer would orphan it, got %q", throughs[0])
 	}
-	if through := checkpointThrough(part, []llm.ChatMessage{{Role: llm.RoleAssistant, SourceID: "m4"}}); through != "m3" {
-		t.Fatalf("a checkpoint between whole exchanges stands in through the last message, got %q", through)
+	if throughs := checkpointThroughs([][]llm.ChatMessage{part, {{Role: llm.RoleAssistant, SourceID: "m4"}}}); throughs[0] != "m3" {
+		t.Fatalf("a checkpoint between whole exchanges stands in through the last message, got %q", throughs[0])
 	}
-	if through := checkpointThrough(part, []llm.ChatMessage{{Role: llm.RoleTool, SourceID: "m3"}}); through != "" {
-		t.Fatalf("a message read in parts is kept only once its last part is in, got %q", through)
+	if throughs := checkpointThroughs([][]llm.ChatMessage{part, {{Role: llm.RoleTool, SourceID: "m3"}}}); throughs[0] != "" {
+		t.Fatalf("a message read in parts is kept only once its last part is in, got %q", throughs[0])
+	}
+}
+
+// In a group chat other people's messages can come between a tool call and
+// its answer, so the part after a checkpoint need not open with the answer.
+func TestCheckpointThroughsRefuseAnAnswerAfterOtherMessages(t *testing.T) {
+	chunks := [][]llm.ChatMessage{
+		{
+			{Role: llm.RoleUser, SourceID: "m1"},
+			{Role: llm.RoleAssistant, SourceID: "m2", ToolCalls: []llm.ToolCall{{ID: "call-1"}}},
+		},
+		{
+			{Role: llm.RoleUser, SourceID: "m3"},
+			{Role: llm.RoleTool, SourceID: "m4", ToolCallID: "call-1"},
+		},
+		{
+			{Role: llm.RoleAssistant, SourceID: "m5", ToolCalls: []llm.ToolCall{{ID: "call-never-answered"}}},
+		},
+		{
+			{Role: llm.RoleUser, SourceID: "m6"},
+		},
+	}
+	throughs := checkpointThroughs(chunks)
+	if throughs[0] != "" {
+		t.Fatalf("a call answered two messages later holds the checkpoint back, got %q", throughs[0])
+	}
+	if throughs[1] != "m4" {
+		t.Fatalf("once the answer is in the checkpoint may be made, got %q", throughs[1])
+	}
+	if throughs[2] != "m5" {
+		t.Fatalf("a call nothing answers does not hold a checkpoint back, got %q", throughs[2])
+	}
+}
+
+func newCheckpointTestRun(t *testing.T, database db.Database, quiet bool) (*AskRun, *models.AgentConversation) {
+	t.Helper()
+	var conversation *models.AgentConversation
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		owner, err := tx.CreateUser(&models.User{Username: "alice", Name: "Alice Example"})
+		if err != nil {
+			t.Fatalf("CreateUser: %s", err)
+		}
+		found, err := tx.CreateAgent(&models.Agent{UserID: owner.ID, Enabled: true, Name: "Bertie"})
+		if err != nil {
+			t.Fatalf("CreateAgent: %s", err)
+		}
+		if conversation, err = tx.CreateAgentConversation(&models.AgentConversation{AgentID: found.ID, Kind: models.AgentConversationMain, LastAt: time.Now()}); err != nil {
+			t.Fatalf("CreateAgentConversation: %s", err)
+		}
+	})
+	run := &AskRun{agent: &Agent{settings: &Settings{Database: database}}, settings: &AskSettings{Conversation: &models.AgentConversation{ID: conversation.ID}}, isQuietCompaction: quiet}
+	return run, conversation
+}
+
+// A turn that waits on its compaction, and finds another compaction moved
+// the mark first, is given the history from the stored mark, with the
+// notice it holds that was never stored, not the history that was too long.
+func TestASupersededForegroundCompactionReloadsFromTheStoredMark(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+	run, conversation := newCheckpointTestRun(t, database, false)
+
+	var first, last *models.AgentMessage
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		var stored []*models.AgentMessage
+		for _, text := range []string{"first question", "first answer", "second question"} {
+			role := "user"
+			if strings.HasSuffix(text, "answer") {
+				role = "assistant"
+			}
+			message, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: conversation.ID, Role: role, Content: text})
+			if err != nil {
+				t.Fatalf("AppendAgentMessage: %s", err)
+			}
+			stored = append(stored, message)
+		}
+		first, last = stored[0], stored[2]
+		if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: conversation.ID, Role: roleCompaction, Content: "Note on the first exchange."}); err != nil {
+			t.Fatalf("AppendAgentMessage: %s", err)
+		}
+		if _, err := tx.UpdateAgentConversation(conversation.ID, func(row *models.AgentConversation) error {
+			row.CompactedThrough = stored[1].ID
+			return nil
+		}); err != nil {
+			t.Fatalf("UpdateAgentConversation: %s", err)
+		}
+	})
+	stale := []llm.ChatMessage{
+		{Role: llm.RoleUser, Content: "first question", SourceID: first.ID},
+		{Role: llm.RoleAssistant, Content: "first answer", SourceID: "unused"},
+		{Role: llm.RoleUser, Content: "second question", SourceID: last.ID},
+		{Role: llm.RoleUser, Content: "Keep going."},
+	}
+	reloaded, err := run.historyAfterSupersede(context.Background(), stale)
+	if err != nil {
+		t.Fatalf("historyAfterSupersede: %s", err)
+	}
+	if len(reloaded) != 3 || !strings.Contains(reloaded[0].Content, "Note on the first exchange.") || reloaded[1].Content != "second question" || reloaded[2].Content != "Keep going." {
+		t.Fatalf("the history must be the note, the stored rest and the unstored notice, got %+v", reloaded)
+	}
+	if run.settings.Conversation.CompactedThrough == "" {
+		t.Fatal("the run did not take the stored mark")
+	}
+
+	quiet := &AskRun{agent: run.agent, settings: &AskSettings{Conversation: &models.AgentConversation{ID: conversation.ID}}, isQuietCompaction: true}
+	if kept, err := quiet.historyAfterSupersede(context.Background(), stale); err != nil || len(kept) != len(stale) {
+		t.Fatalf("a quiet compaction returns quietly, got %d messages, %v", len(kept), err)
+	}
+}
+
+// A later attempt that reads the history it had before an earlier part of
+// the same run moved the mark does not read the summarized messages again and
+// does not write a checkpoint before the stored mark.
+func TestACompactionStartsFromTheStoredMark(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+	run, conversation := newCheckpointTestRun(t, database, true)
+
+	var history []llm.ChatMessage
+	var markID string
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		for index := 0; index < 8; index++ {
+			role := "user"
+			if index%2 == 1 {
+				role = "assistant"
+			}
+			message, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: conversation.ID, Role: role, Content: "message " + strconv.Itoa(index)})
+			if err != nil {
+				t.Fatalf("AppendAgentMessage: %s", err)
+			}
+			history = append(history, llm.ChatMessage{Role: llm.Role(role), Content: message.Content, SourceID: message.ID})
+			if index == 5 {
+				markID = message.ID
+			}
+		}
+		if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: conversation.ID, Role: roleCompaction, Content: "Note through the sixth message."}); err != nil {
+			t.Fatalf("AppendAgentMessage: %s", err)
+		}
+		if _, err := tx.UpdateAgentConversation(conversation.ID, func(row *models.AgentConversation) error {
+			row.CompactedThrough = markID
+			return nil
+		}); err != nil {
+			t.Fatalf("UpdateAgentConversation: %s", err)
+		}
+	})
+	run.settings.Conversation.CompactedThrough = markID
+
+	// The tail the retry keeps starts before the mark: everything it would
+	// read is in the stored note, so no model is asked and the mark stays.
+	compacted, err := run.compact(context.Background(), nil, "", "", history, 4)
+	if err != nil {
+		t.Fatalf("compact: %s", err)
+	}
+	if len(compacted) != 3 || !strings.Contains(compacted[0].Content, "Note through the sixth message.") || compacted[1].Content != "message 6" {
+		t.Fatalf("the stored note and what follows the mark are what is left, got %+v", compacted)
+	}
+	through := dbtest.QueryString(t, database, `SELECT coalesce("compacted_through", '') FROM "agent_conversation" WHERE "id" = '`+conversation.ID+`'`)
+	if through != markID {
+		t.Fatalf("the mark moved backward or at all: %q, want %q", through, markID)
 	}
 }
 
