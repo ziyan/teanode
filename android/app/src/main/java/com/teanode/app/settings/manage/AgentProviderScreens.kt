@@ -178,6 +178,12 @@ fun AgentProvidersScreen(onBack: () -> Unit, onOpenProvider: (Int?) -> Unit, onO
                         }
                     },
                 )
+                provider.heldUntil(Instant.now())?.let { until ->
+                    Text(
+                        stringResource(if (provider.isOutOfCredit) R.string.manage_provider_out_of_credit else R.string.manage_provider_out_of_allowance, shortDateTime(until)),
+                        Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary,
+                    )
+                }
                 provider.planUsage?.takeIf { usage -> usage.windows.isNotEmpty() }?.let { usage -> PlanUsageRows(usage, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                 provider.models.forEach { entry ->
                     TeaNodeNavigationRow(

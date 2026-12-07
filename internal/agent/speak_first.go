@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -43,6 +44,11 @@ const (
 	// preparedIsAsked is set in what a check-in is handed when the person
 	// asked for the turn.
 	preparedIsAsked = "isAsked"
+
+	// preparedToldBefore is set in what a check-in is handed by a reason
+	// whose check-in marks something as told, to what it was before, so that
+	// giveBackClaim can put it back.
+	preparedToldBefore = "toldBefore"
 )
 
 // The reasons the agent speaks first, which are also the subjects of its
@@ -89,6 +95,12 @@ type speakFirstReason struct {
 	// already written (an idea). It runs where checkIn runs and has the same
 	// effects on the reason's own records.
 	feedCard func(ctx context.Context, tx db.Transaction, agent *models.Agent, owner *models.User, now time.Time) (*models.AgentFeedItem, error)
+
+	// giveBackClaim, when set, undoes what checkIn marked as told, for a turn
+	// the provider refused for want of allowance before it began: without
+	// it the retry would find the subject already told and skip it. It runs
+	// in the transaction that puts back when the agent last spoke first.
+	giveBackClaim func(tx db.Transaction, agent *models.Agent, prepared map[string]string) error
 
 	// checkIn is the turn's message, given what prepare returned.
 	checkIn func(ctx context.Context, tx db.Transaction, agent *models.Agent, owner *models.User, now time.Time, prepared map[string]string) (string, error)
@@ -324,6 +336,9 @@ func (self *Agent) runSpeakFirst(ctx context.Context, run *Run) error {
 	var conversation *models.AgentConversation
 	var message string
 	var card *models.AgentFeedItem
+	// previousSpokeFirstAt is what the mark below overwrites, kept to put
+	// back when the provider is out of allowance and the turn never began.
+	var previousSpokeFirstAt *time.Time
 	isFed := wantsFeed(run.Agent) && (reason.feedLines != "" || reason.feedCard != nil)
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if isFed && reason.feedLines != "" {
@@ -341,6 +356,10 @@ func (self *Agent) runSpeakFirst(ctx context.Context, run *Run) error {
 		isSpent := false
 		if _, err := tx.UpdateAgent(run.Agent.ID, func(found *models.Agent) error {
 			isSpent = !isAsked && isSpeakingFirstSpent(found.SpokeFirstAt, run.Job.CreatedAt)
+			if found.SpokeFirstAt != nil {
+				previous := *found.SpokeFirstAt
+				previousSpokeFirstAt = &previous
+			}
 			return nil
 		}); err != nil || isSpent {
 			return err
@@ -375,6 +394,12 @@ func (self *Agent) runSpeakFirst(ctx context.Context, run *Run) error {
 	if isFed {
 		surface = "schedule"
 	}
+	// A provider out of allowance refused before the model said anything:
+	// the person was not interrupted. The mark is put back, so that the job,
+	// run again at the reset, is not taken for one that already spoke (see
+	// isSpeakingFirstSpent), and the limit is returned so the queue waits.
+	var limitError *llm.LimitError
+	hasSaidAnything := false
 	took := func(message string) error {
 		turn, err := self.Ask(&AskSettings{
 			Agent: run.Agent, Owner: run.Owner, Operations: operations, Conversation: conversation,
@@ -391,14 +416,34 @@ func (self *Agent) runSpeakFirst(ctx context.Context, run *Run) error {
 				turn.Stop()
 				break
 			}
+			if event.Kind == EventToolCall || event.Kind == EventText || event.Kind == EventMessage {
+				hasSaidAnything = true
+			}
 			if event.Kind == EventError {
 				log.Warningf("the %s turn of agent %q failed: %s", reason.name, run.Agent.ID, event.Error)
+				if limit, isLimit := llm.LimitOf(event.Err); isLimit {
+					limitError = limit
+				}
 			}
 		}
 		return nil
 	}
 	started := time.Now()
-	if err := took(message); err != nil || ctx.Err() != nil || reason.didNothing == nil || isFed {
+	err = took(message)
+	if err == nil && limitError != nil && !hasSaidAnything {
+		if restoreError := run.Database().TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
+			if reason.giveBackClaim != nil {
+				if err := reason.giveBackClaim(tx, run.Agent, prepared); err != nil {
+					return err
+				}
+			}
+			return tx.RestoreAgentSpokeFirstAt(run.Agent.ID, previousSpokeFirstAt)
+		}); restoreError != nil {
+			log.Warningf("cannot put back when agent %q last spoke first: %s", run.Agent.ID, restoreError)
+		}
+		return limitError
+	}
+	if err != nil || ctx.Err() != nil || reason.didNothing == nil || isFed {
 		return err
 	}
 	// Once more, when the turn ended having done nothing it was for. A

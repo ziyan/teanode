@@ -136,7 +136,9 @@ func (self *Agent) dreamCall(ctx context.Context, run *Run, budget *dreamBudget,
 	// An account that cannot pay refuses the next call too, and every
 	// stage of the night walks a list: without this the night asked once
 	// per page, per document and per person, and failed every time.
-	if llm.IsOutOfCreditError(err) {
+	if limit, isLimit := llm.LimitOf(err); isLimit {
+		budget.refuseForLimit(limit)
+	} else if llm.IsOutOfCreditError(err) {
 		budget.refuse()
 	}
 	return thinking, err

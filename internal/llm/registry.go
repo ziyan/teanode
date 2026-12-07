@@ -32,11 +32,19 @@ type Registry struct {
 	// replaced whole and never changed in place, so a reader that has
 	// taken it under the read lock may keep using it after letting go.
 	entriesMutex sync.RWMutex
+
+	// now is the clock the providers' holds are judged by; nil is the real
+	// one. A test sets it to step past a hold without waiting.
+	now func() time.Time
 }
 
 type providerEntry struct {
 	configuration config.AgentProvider
 	service       Service
+
+	// hold is set when the provider refuses for want of allowance. See
+	// hold.go.
+	hold providerHold
 }
 
 // offered is the provider's configuration with the model entries as they
@@ -226,7 +234,7 @@ func (self *Registry) ForWork(work config.AgentWork) (Provider, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	return chatting(entry, model)
+	return self.chatting(entry, model)
 }
 
 // ForModel is the provider behind an explicit "provider:model", for the
@@ -236,19 +244,19 @@ func (self *Registry) ForModel(name string) (Provider, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	return chatting(entry, model)
+	return self.chatting(entry, model)
 }
 
 // chatting is the entry as something that holds a conversation, or the
 // reason it is not. A provider that only decides is the case: it is a
 // mistake to have assigned it to work that writes, and the configuration
 // check refuses it, so this is what is left if one ever gets past.
-func chatting(entry *providerEntry, model string) (Provider, string, error) {
+func (self *Registry) chatting(entry *providerEntry, model string) (Provider, string, error) {
 	provider, ok := entry.service.(Provider)
 	if !ok {
 		return nil, "", fmt.Errorf("llm: provider %q decides between answers and does not write", entry.configuration.Name)
 	}
-	return provider, model, nil
+	return &limitedProvider{Provider: provider, guard: self.guardOf(entry)}, model, nil
 }
 
 // EmbeddingSelection keeps the request and stored vector identity tied to the
@@ -283,7 +291,7 @@ func (self *Registry) Embedding() (*EmbeddingSelection, error) {
 	if dimensions > 0 {
 		name += "@" + strconv.Itoa(dimensions)
 	}
-	return &EmbeddingSelection{Embedder: embedder, Model: model, Name: name, Dimensions: dimensions}, nil
+	return &EmbeddingSelection{Embedder: &limitedEmbedder{Embedder: embedder, guard: self.guardOf(entry)}, Model: model, Name: name, Dimensions: dimensions}, nil
 }
 
 // Deciding is the decider and model for a question whose answers are known
@@ -318,7 +326,7 @@ func (self *Registry) DecidingFor(name string) (Decider, string, error) {
 	if bound, ok := decider.(interface{ forModel(string) Decider }); ok {
 		decider = bound.forModel(model)
 	}
-	return decider, model, nil
+	return &limitedDecider{Decider: decider, guard: self.guardOf(entry)}, model, nil
 }
 
 // Pricing is what a provider charges, for the usage view.

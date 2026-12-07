@@ -126,7 +126,7 @@ func runSettingsAgentModelList(ctx context.Context, command *cli.Command) error 
 			}
 			rows = append(rows, []string{
 				provider.ProviderName, forTerminal(name), forTerminal(entry.Model), formatContextWindow(entry),
-				inputPrice, outputPrice, state, strings.Join(entry.UsedFor, ", "),
+				inputPrice, outputPrice, state, formatProviderHold(provider), strings.Join(entry.UsedFor, ", "),
 			})
 		}
 	}
@@ -134,7 +134,20 @@ func runSettingsAgentModelList(ctx context.Context, command *cli.Command) error 
 		_, _ = fmt.Fprintln(command.Writer, "no provider offers a model; add one with 'teanode settings agent model add PROVIDER MODEL'")
 		return nil
 	}
-	return printTable([]string{"provider", "name", "id", "window", "input", "output", "state", "used for"}, rows)
+	return printTable([]string{"provider", "name", "id", "window", "input", "output", "state", "held", "used for"}, rows)
+}
+
+// formatProviderHold says whether a provider is held back for want of
+// allowance, and until when: "-" when it is not.
+func formatProviderHold(provider *client.AgentProviderModels) string {
+	if provider.LimitedUntil == nil {
+		return "-"
+	}
+	until := provider.LimitedUntil.Local().Format("2006-01-02 15:04")
+	if provider.IsOutOfCredit {
+		return "out of credit, next try " + until
+	}
+	return "until " + until
 }
 
 // formatContextWindow is the override where there is one, else the

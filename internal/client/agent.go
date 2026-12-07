@@ -181,6 +181,8 @@ const (
 		SetAgentDisabled(agentId: $agentId, disabled: $disabled) ` + agentSummarySelection + `
 	}`
 
+	DocumentRetryAgentJobs = `mutation ($kind: String) { RetryAgentJobs(kind: $kind) }`
+
 	DocumentRetryAgentJob = `mutation ($jobId: String!) { RetryAgentJob(jobId: $jobId) ` + agentJobSelection + ` }`
 )
 
@@ -434,6 +436,22 @@ func RetryAgentJob(ctx context.Context, connection *Client, jobId string) (*Agen
 		return nil, err
 	}
 	return result.RetryAgentJob, nil
+}
+
+// RetryAgentJobs puts every dead job back, of one kind when it is not empty,
+// and says how many went back.
+func RetryAgentJobs(ctx context.Context, connection *Client, kind string) (int, error) {
+	var result struct {
+		RetryAgentJobs int `json:"RetryAgentJobs"`
+	}
+	variables := map[string]any{}
+	if kind != "" {
+		variables["kind"] = kind
+	}
+	if err := connection.Execute(ctx, DocumentRetryAgentJobs, variables, &result); err != nil {
+		return 0, err
+	}
+	return result.RetryAgentJobs, nil
 }
 
 // DocumentDraftReply asks the agent to write a reply to a message.

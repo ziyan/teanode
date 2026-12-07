@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import com.teanode.kit.manage.ServerAgentRunFilter
 import com.teanode.kit.manage.agentAdminOverview
 import com.teanode.kit.manage.deadJobConversationId
 import com.teanode.kit.manage.retryAgentJob
+import com.teanode.kit.manage.retryAllAgentJobs
 import com.teanode.kit.manage.failedAgentTurns
 import com.teanode.kit.manage.serverAgentRuns
 import com.teanode.kit.manage.usageBounds
@@ -149,6 +151,17 @@ fun AgentRunsAdminScreen(onBack: () -> Unit, onOpenConversation: (String) -> Uni
         val deadJobs = overview?.deadJobs.orEmpty()
         if (tab == OversightTab.Failed && deadJobs.isNotEmpty()) {
             item { TeaNodeSectionHeader(stringResource(R.string.manage_jobs_given_up)) }
+            item {
+                TeaNodeRow(
+                    headline = stringResource(R.string.manage_retry_all), leadingIcon = Icons.Outlined.Refresh,
+                    onClick = {
+                        actions.run(onSuccess = { overviewReadCount += 1 }) {
+                            val retriedCount = connection.retryAllAgentJobs()
+                            snackbar.show(resources.getString(R.string.manage_queued_again_count, retriedCount))
+                        }
+                    },
+                )
+            }
             items(deadJobs.size) { index ->
                 val job = deadJobs[index]
                 DeadJobRow(

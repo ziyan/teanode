@@ -356,6 +356,10 @@ type Event struct {
 	NoteKind   string `json:"noteKind,omitempty"`
 	NoteDetail string `json:"noteDetail,omitempty"`
 	Error      string `json:"error,omitempty"`
+	// Err is the error Error words, kept for a subscriber in this process
+	// that needs its type, such as a provider's limit. It is not sent: what
+	// crosses the wire is the words.
+	Err error `json:"-"`
 	// DrawerID is, on a locate event, the drawer that is to answer it
 	// (AskSettings.DrawerID).
 	DrawerID string `json:"drawerId,omitempty"`
@@ -1217,12 +1221,23 @@ func (self *AskRun) loop() {
 			// prompt and nothing else, and the reason was in the server
 			// log where the person never looks.
 			log.Warningf("the agent of %q failed a turn: %s", self.settings.Owner.Username, err)
-			self.tellAskerItFailed()
-			_ = self.agent.settings.Database.Transaction(func(tx db.Transaction) error {
-				_, err := tx.AppendAgentMessage(models.NewAgentNote(self.settings.Conversation.ID, models.NoteFailed, err.Error()))
-				return err
-			})
-			self.emit(Event{Kind: EventError, Error: err.Error()})
+			// A provider out of allowance is not the turn going wrong: the
+			// person is told when it will be answered, and it is (answer_later.go).
+			limitWords := ""
+			if limit, isLimit := llm.LimitOf(err); isLimit {
+				limitWords = self.failOnLimit(limit)
+			}
+			if limitWords != "" {
+				self.tellAskerItFailed(limitWords)
+				self.emit(Event{Kind: EventError, Error: limitWords, Err: err})
+			} else {
+				self.tellAskerItFailed("")
+				_ = self.agent.settings.Database.Transaction(func(tx db.Transaction) error {
+					_, err := tx.AppendAgentMessage(models.NewAgentNote(self.settings.Conversation.ID, models.NoteFailed, err.Error()))
+					return err
+				})
+				self.emit(Event{Kind: EventError, Error: err.Error(), Err: err})
+			}
 		}
 	}
 	// A goal that was waiting for the person has had its answer: it goes
@@ -1244,7 +1259,15 @@ func (self *AskRun) loop() {
 // isCutShortByStop says the server stopping ended this turn, which a
 // person is reading: not the person pressing Stop, and not a run with
 // nobody there.
+//
+// The turn that answers after a limit is also cut short when its job is
+// stopped for the job's own time running out, and not only for the server:
+// the queue puts the job back to answer again, and a note that it was
+// stopped would tell the person something they did not do.
 func (self *AskRun) isCutShortByStop() bool {
+	if self.settings.Surface == answerLaterSurface && self.ctx.Err() != nil && !self.isStoppedByPerson.Load() {
+		return true
+	}
 	return self.agent.ctx.Err() != nil && !self.isStoppedByPerson.Load() && !self.settings.Headless && !self.settings.isUnattended
 }
 
@@ -2010,10 +2033,22 @@ func (self *AskRun) askModelName(configuration *config.Configuration, registry *
 		return registry.Configuration().Models.ForWork(settings.Work)
 	case starting != "":
 		return starting
-	case settings.Agent.AskModel != "":
-		return settings.Agent.AskModel
+	case chosenAskModel(configuration, settings.Agent) != "":
+		return chosenAskModel(configuration, settings.Agent)
 	}
 	return registry.Configuration().Models.ForWork(config.AgentWorkAsk)
+}
+
+// chosenAskModel is the model the person chose for their conversations, when
+// the operator still offers it, and "" otherwise. A turn is run on it only
+// then (chooseModel), so the name a turn is recorded under, and the one the
+// answer after a limit waits for, must be the same.
+func chosenAskModel(configuration *config.Configuration, found *models.Agent) string {
+	chosen := strings.TrimSpace(found.AskModel)
+	if chosen != "" && slices.Contains(configuration.Agent.Models.Choices, chosen) {
+		return chosen
+	}
+	return ""
 }
 
 func (self *AskRun) chooseModel(configuration *config.Configuration, registry *llm.Registry) (llm.Provider, string, error) {
@@ -2026,12 +2061,8 @@ func (self *AskRun) chooseModel(configuration *config.Configuration, registry *l
 	if starting := startingModel(configuration, self.settings); starting != "" {
 		return registry.ForModel(starting)
 	}
-	if chosen := strings.TrimSpace(self.settings.Agent.AskModel); chosen != "" {
-		for _, choice := range configuration.Agent.Models.Choices {
-			if choice == chosen {
-				return registry.ForModel(chosen)
-			}
-		}
+	if chosen := chosenAskModel(configuration, self.settings.Agent); chosen != "" {
+		return registry.ForModel(chosen)
 	}
 	return registry.ForWork(config.AgentWorkAsk)
 }

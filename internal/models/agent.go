@@ -587,6 +587,13 @@ const (
 	// it was granted.
 	AgentJobBackfill AgentJobKind = "backfill"
 
+	// AgentJobAnswerLater carries on a person's message that went
+	// unanswered because the model's provider was out of allowance, once
+	// the provider takes requests again. Its subject is the conversation,
+	// so that every message written while the provider was held back
+	// shares the one job and is answered by one turn.
+	AgentJobAnswerLater AgentJobKind = "answer_later"
+
 	// AgentJobNoop does nothing and records that it ran; it proves the
 	// queue end to end before any kind that costs tokens exists.
 	AgentJobNoop AgentJobKind = "noop"

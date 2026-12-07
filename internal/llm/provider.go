@@ -6,8 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ziyan/teanode/internal/config"
 )
@@ -140,7 +143,7 @@ func doJSON(ctx context.Context, client *http.Client, method, url string, header
 		return fmt.Errorf("llm: reading the answer: %w", err)
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return &APIError{Status: response.StatusCode, Message: errorMessage(payload)}
+		return answerError(response, payload)
 	}
 	if result == nil {
 		return nil
@@ -175,9 +178,61 @@ func openStream(ctx context.Context, client *http.Client, url string, headers ma
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		payload, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
 		_ = response.Body.Close()
-		return nil, &APIError{Status: response.StatusCode, Message: errorMessage(payload)}
+		return nil, answerError(response, payload)
 	}
 	return response.Body, nil
+}
+
+// answerError is the APIError for a refused request, with how long the
+// provider asked to wait, from the Retry-After header or, failing that, the
+// retry delay Gemini puts in the body's error details.
+func answerError(response *http.Response, payload []byte) *APIError {
+	apiError := &APIError{Status: response.StatusCode, Message: errorMessage(payload)}
+	apiError.RetryAfter = retryAfterOf(response.Header, time.Now())
+	if apiError.RetryAfter <= 0 {
+		apiError.RetryAfter = retryDelayOf(payload)
+	}
+	return apiError
+}
+
+// retryAfterOf reads a Retry-After header, which is a number of seconds or an
+// HTTP date. A value that is neither, or is not in the future, is not said.
+func retryAfterOf(header http.Header, now time.Time) time.Duration {
+	value := strings.TrimSpace(header.Get("Retry-After"))
+	if value == "" {
+		return 0
+	}
+	if seconds, err := strconv.ParseFloat(value, 64); err == nil {
+		if seconds <= 0 || math.IsNaN(seconds) || math.IsInf(seconds, 0) || seconds > 365*24*3600 {
+			return 0
+		}
+		return time.Duration(seconds * float64(time.Second))
+	}
+	if at, err := http.ParseTime(value); err == nil && at.After(now) {
+		return at.Sub(now)
+	}
+	return 0
+}
+
+// retryDelayOf reads the RetryInfo Gemini adds to an error's details, whose
+// retryDelay is written like "34s".
+func retryDelayOf(payload []byte) time.Duration {
+	var envelope struct {
+		Error struct {
+			Details []struct {
+				RetryDelay string `json:"retryDelay"`
+			} `json:"details"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(payload, &envelope); err != nil {
+		return 0
+	}
+	for _, detail := range envelope.Error.Details {
+		if delay, err := time.ParseDuration(detail.RetryDelay); err == nil && delay > 0 {
+			return delay
+		}
+	}
+	return 0
 }
 
 // errorMessage digs the human-readable part out of an error body. The

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
-import { PlanUsageBars } from './planUsage'
+import { PlanUsageBars, ProviderLimitLine } from './planUsage'
 import { TranslationProvider } from '../i18n/i18n'
 
 afterEach(cleanup)
@@ -72,5 +72,30 @@ describe('PlanUsageBars', () => {
   it('draws nothing for a plan that reports no window', () => {
     const { container } = renderBars({ planName: 'plus', observedAt: '2026-01-05T12:00:00Z', windows: [] })
     expect(container.textContent).toBe('')
+  })
+})
+
+describe('ProviderLimitLine', () => {
+  const renderLine = (props: Parameters<typeof ProviderLimitLine>[0]) =>
+    render(
+      <TranslationProvider>
+        <ProviderLimitLine now={NOW} {...props} />
+      </TranslationProvider>,
+    )
+
+  it('says an allowance that turns over by itself, until when', () => {
+    renderLine({ limitedUntil: '2026-01-05T14:05:00Z' })
+    expect(screen.getByText(/^Out of allowance until .*; work waits and catches up then$/)).toBeTruthy()
+  })
+
+  it('says an account out of credit is asked again after a time', () => {
+    renderLine({ limitedUntil: '2026-01-05T13:30:00Z', isOutOfCredit: true })
+    expect(screen.getByText(/^Out of credit; asking again after /)).toBeTruthy()
+  })
+
+  it('says nothing for no hold, or one that has ended', () => {
+    renderLine({ limitedUntil: null })
+    renderLine({ limitedUntil: '2026-01-05T12:30:00Z' })
+    expect(screen.queryByText(/^Out of /)).toBeNull()
   })
 })

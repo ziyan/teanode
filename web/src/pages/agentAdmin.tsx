@@ -83,6 +83,7 @@ const ADMIN = `query ($by: String, $since: DateTime, $until: DateTime) {
 }`
 const SET_LIMIT = `mutation ($agentId: String!, $dailyTokens: Int64, $dailyCost: Float) { SetAgentLimit(agentId: $agentId, dailyTokens: $dailyTokens, dailyCost: $dailyCost) ${SUMMARY} }`
 const SET_DISABLED = `mutation ($agentId: String!, $disabled: Boolean!) { SetAgentDisabled(agentId: $agentId, disabled: $disabled) ${SUMMARY} }`
+const RETRY_ALL = `mutation { RetryAgentJobs }`
 const RETRY = `mutation ($jobId: String!) { RetryAgentJob(jobId: $jobId) { id } }`
 
 // dayOf is a date as a date input wants it, in the person's own zone.
@@ -171,6 +172,17 @@ export function AgentAdminPage() {
     try {
       await work()
       toast.done(done)
+      await reload()
+    } catch (caught) {
+      toast.failed(caught instanceof Error ? caught.message : String(caught))
+    }
+  }
+
+  // retryAll puts every dead job back and says how many went back.
+  async function retryAll() {
+    try {
+      const answer = await graphql<{ RetryAgentJobs: number }>(RETRY_ALL)
+      toast.done(t('agentAdmin.retriedAll', { count: String(answer.RetryAgentJobs) }))
       await reload()
     } catch (caught) {
       toast.failed(caught instanceof Error ? caught.message : String(caught))
@@ -362,7 +374,17 @@ export function AgentAdminPage() {
       ) : null}
       {tab === 'oversight' ? (
         <>
-          <SettingsSection card title={t('agentAdmin.deadLetters')}>
+          <SettingsSection
+            card
+            title={t('agentAdmin.deadLetters')}
+            action={
+              dead.length > 0 ? (
+                <button type="button" onClick={() => void retryAll()}>
+                  {t('agentAdmin.retryAll')}
+                </button>
+              ) : undefined
+            }
+          >
             {dead.length === 0 ? (
               <SettingsEmpty>{t('agentAdmin.noDeadLetters')}</SettingsEmpty>
             ) : (

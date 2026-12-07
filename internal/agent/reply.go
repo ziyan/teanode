@@ -78,6 +78,10 @@ func ReplyPrompt(input *DraftInput, guidance string) ([]llm.ChatMessage, error) 
 	}, nil
 }
 
+// autoReplyWithin is how old a message may be for the agent to answer it
+// unasked.
+const autoReplyWithin = 2 * 24 * time.Hour
+
 // replyRefusal is why the agent must not answer this message, or empty
 // when it may: the out-of-office ladder first, then the source's policy.
 // A refusal is a reason, never an error.
@@ -96,6 +100,14 @@ func (self *Agent) replyRefusal(tx db.Transaction, run *Run, policy *models.Agen
 	}
 	if insight == nil || !insight.NeedsReply {
 		return "the message does not need a reply", nil
+	}
+	// Triage that ran late, after an outage, sorts mail that has waited
+	// days. An answer nobody asked for, written to a message that old, reads
+	// as the person having ignored it and then remembered; the person reads
+	// the message and decides. A reply being sent was held on purpose, and
+	// the person's approval, not the age of the mail, decides it.
+	if !atSend && !mail.ReceivedAt.IsZero() && now.Sub(mail.ReceivedAt) > autoReplyWithin {
+		return "the message is too old to be answered unasked", nil
 	}
 	sender := strings.ToLower(strings.TrimSpace(mail.Sender))
 	for _, never := range policy.Never {

@@ -260,6 +260,7 @@ enum UpkeepWords {
         case "tax_mail": String(localized: "Tax documents mailed in")
         case "watch": String(localized: "Watching")
         case "follow_up_sweep": String(localized: "Check follow-ups")
+        case "answer_later": String(localized: "Answer after a limit")
         case "nearby": String(localized: "Look around town")
         case "match_shopping": String(localized: "Match a receipt to shopping lists")
         case "shopping_picture": String(localized: "Find a picture for a shopping item")

@@ -16,6 +16,31 @@ export interface PlanWindow {
   resetsAt?: string | null
 }
 
+// ProviderLimitLine says a provider is held back: out of allowance until a
+// time its plan or rate limit gives, or out of credit, which gives no time,
+// so the time is when the server next asks. Nothing is drawn once that time
+// has passed, since the next call goes through.
+export function ProviderLimitLine({
+  limitedUntil,
+  isOutOfCredit,
+  now = Date.now(),
+}: {
+  limitedUntil?: string | null
+  isOutOfCredit?: boolean
+  now?: number
+}) {
+  const { t } = useTranslation()
+  if (!limitedUntil) return null
+  const until = new Date(limitedUntil).getTime()
+  if (Number.isNaN(until) || until <= now) return null
+  const at = formatObserved(limitedUntil, now)
+  return (
+    <div className="provider-limit-line">
+      {t(isOutOfCredit ? 'agentSettings.limitOutOfCredit' : 'agentSettings.limitOutOfAllowance', { at })}
+    </div>
+  )
+}
+
 // PlanUsageBars draws each window as a bar of what is used, in the colour of
 // how near the end it is, with what is left and when it starts over beside
 // it. The numbers are from the plan's last answer to this server, which the

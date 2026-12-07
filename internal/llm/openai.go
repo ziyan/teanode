@@ -378,7 +378,11 @@ type openAIChunk struct {
 	// Error is what a gateway sends inside a 200 stream when the model
 	// fails midway: no choices, and a stream that must not end as "stop".
 	Error *struct {
-		Message string `json:"message"`
+		Message         string          `json:"message"`
+		Type            string          `json:"type"`
+		Code            streamErrorCode `json:"code"`
+		ResetsAt        int64           `json:"resets_at"`
+		ResetsInSeconds int64           `json:"resets_in_seconds"`
 	} `json:"error"`
 	ID      string `json:"id"`
 	Model   string `json:"model"`
@@ -451,6 +455,11 @@ func (self *openAI) ChatStream(ctx context.Context, request *ChatRequest) (<-cha
 			}
 			if chunk.Error != nil {
 				failed = fmt.Errorf("llm: the provider answered mid-stream: %s", chunk.Error.Message)
+				// An allowance spent keeps its type, code and reset time,
+				// so that it is held back as an HTTP 429 is.
+				if limit := streamLimitError(chunk.Error.Message, chunk.Error.Type, chunk.Error.Code, chunk.Error.ResetsAt, chunk.Error.ResetsInSeconds); limit != nil {
+					failed = limit
+				}
 				return false
 			}
 			if chunk.ID != "" {
