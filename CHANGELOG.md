@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.254.3] - 2026-12-07
+
+### Fixed
+
+- On the iPhone, pressing a notification while the app is closed opens what it is about, such as the coding session that asked a question. (#863)
+
 ## [0.254.2] - 2026-12-07
 
 ### Fixed
