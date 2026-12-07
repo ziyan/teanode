@@ -356,6 +356,10 @@ type Event struct {
 	NoteKind   string `json:"noteKind,omitempty"`
 	NoteDetail string `json:"noteDetail,omitempty"`
 	Error      string `json:"error,omitempty"`
+	// Err is the error Error words, kept for a subscriber in this process
+	// that needs its type, such as a provider's limit. It is not sent: what
+	// crosses the wire is the words.
+	Err error `json:"-"`
 	// DrawerID is, on a locate event, the drawer that is to answer it
 	// (AskSettings.DrawerID).
 	DrawerID string `json:"drawerId,omitempty"`
@@ -1217,12 +1221,23 @@ func (self *AskRun) loop() {
 			// prompt and nothing else, and the reason was in the server
 			// log where the person never looks.
 			log.Warningf("the agent of %q failed a turn: %s", self.settings.Owner.Username, err)
-			self.tellAskerItFailed()
-			_ = self.agent.settings.Database.Transaction(func(tx db.Transaction) error {
-				_, err := tx.AppendAgentMessage(models.NewAgentNote(self.settings.Conversation.ID, models.NoteFailed, err.Error()))
-				return err
-			})
-			self.emit(Event{Kind: EventError, Error: err.Error()})
+			// A provider out of allowance is not the turn going wrong: the
+			// person is told when it will be answered, and it is (answer_later.go).
+			limitWords := ""
+			if limit, isLimit := llm.LimitOf(err); isLimit {
+				limitWords = self.failOnLimit(limit)
+			}
+			if limitWords != "" {
+				self.tellAskerItFailed(limitWords)
+				self.emit(Event{Kind: EventError, Error: limitWords, Err: err})
+			} else {
+				self.tellAskerItFailed("")
+				_ = self.agent.settings.Database.Transaction(func(tx db.Transaction) error {
+					_, err := tx.AppendAgentMessage(models.NewAgentNote(self.settings.Conversation.ID, models.NoteFailed, err.Error()))
+					return err
+				})
+				self.emit(Event{Kind: EventError, Error: err.Error(), Err: err})
+			}
 		}
 	}
 	// A goal that was waiting for the person has had its answer: it goes

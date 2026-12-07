@@ -109,6 +109,10 @@ type AgentAdminMutation interface {
 
 	// Put a dead job back in the queue. Needs agent:audit.
 	RetryAgentJob(ctx context.Context, arguments RetryAgentJobArguments) (*models.AgentJob, error)
+
+	// Put every dead job back in the queue, of one kind when given, and
+	// answer how many went back. Needs agent:audit.
+	RetryAgentJobs(ctx context.Context, arguments RetryAgentJobsArguments) (int, error)
 }
 
 // AgentView is the caller's agent as the page shows it.
@@ -327,6 +331,12 @@ type SetAgentDisabledArguments struct {
 // RetryAgentJobArguments name the job.
 type RetryAgentJobArguments struct {
 	JobID string `json:"jobId"`
+}
+
+// RetryAgentJobsArguments say which dead jobs to put back: every one, or
+// those of one kind.
+type RetryAgentJobsArguments struct {
+	Kind string `json:"kind" graphapi:"nullable"`
 }
 
 func (self *graph) allowed() *AgentAllowed {
@@ -1041,6 +1051,17 @@ func (self *graph) RetryAgentJob(ctx context.Context, arguments RetryAgentJobArg
 		return nil, api.ErrInvalidArguments
 	}
 	return tx.GetAgentJob(job.ID)
+}
+
+func (self *graph) RetryAgentJobs(ctx context.Context, arguments RetryAgentJobsArguments) (int, error) {
+	if _, err := self.requirePermission(ctx, models.PermissionAgentAudit); err != nil {
+		return 0, err
+	}
+	retriedCount, err := self.transaction(ctx).RetryAgentJobs(models.AgentJobKind(arguments.Kind))
+	if err != nil {
+		return 0, err
+	}
+	return int(retriedCount), nil
 }
 
 func contains(values []string, value string) bool {

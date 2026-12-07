@@ -303,7 +303,8 @@ final class ManageServerTests: XCTestCase {
            {"name":"decider","kind":"typesafe","baseUrl":"","hasApiKey":true,"hasRefreshToken":false,"account":"","enabled":true,
             "pricingInput":0,"pricingOutput":0,"pricingCacheRead":0,"pricingCacheWrite":0,"pricingAudioInput":0,
             "models":[{"model":"judge","name":"","contextWindow":0,"reportedContextWindow":0,"pricing":null,"isEnabled":true,"usedFor":["decide"]}],
-            "planUsage":{"planName":"plus","observedAt":"2030-01-02T03:04:05Z","windows":[{"usedPercent":140,"windowMinutes":300,"resetsAt":"2030-01-02T05:00:00Z"}]}}
+            "planUsage":{"planName":"plus","observedAt":"2030-01-02T03:04:05Z","windows":[{"usedPercent":140,"windowMinutes":300,"resetsAt":"2030-01-02T05:00:00Z"}]},
+            "limitedUntil":"2030-01-02T06:00:00Z","isOutOfCredit":true}
          ],
          "models":{"default":"main:model-large","fast":"main:model-small","quick":"main:model-small","embedding":"","triage":"main:model-small","research":"","summarize":"",
            "reply":"","ask":"","schedule":"","compact":"","scan":"","synthesize":"","decide":"decider:judge","categorize":"","embeddingDimensions":0,
@@ -521,6 +522,16 @@ final class ManageServerTests: XCTestCase {
         let before = ServerTime.date("2030-01-02T04:00:00Z")!
         XCTAssertEqual(window.shownUsedPercent(now: before), 100, "clamped to the whole allowance")
         XCTAssertEqual(window.shownUsedPercent(now: before.addingTimeInterval(7200)), 0, "a window whose reset has passed is whole again")
+    }
+
+    func testAHeldProviderSaysUntilWhen() throws {
+        let providers = try agentSettings().providers
+        XCTAssertNil(providers[0].limitedUntil, "a provider that is not held back says nothing")
+        XCTAssertNil(providers[0].heldUntil(now: Date()))
+        XCTAssertEqual(providers[1].isOutOfCredit, true)
+        let before = ServerTime.date("2030-01-02T05:00:00Z")!
+        XCTAssertEqual(providers[1].heldUntil(now: before), ServerTime.date("2030-01-02T06:00:00Z"))
+        XCTAssertNil(providers[1].heldUntil(now: before.addingTimeInterval(7200)), "a hold that has ended is not shown")
     }
 
     func testTheToolPolicyIsOneWordPerName() throws {

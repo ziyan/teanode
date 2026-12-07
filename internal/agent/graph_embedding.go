@@ -59,19 +59,31 @@ func (self *Agent) meaningOf(ctx context.Context, agentId, kind, text string) *m
 // not wait on the daily budget: embedding stays outside the daily allowance
 // (see ingest_embedding.go).
 func (self *Agent) embed(ctx context.Context, agentId, kind string, texts []string) ([][]float32, string, bool) {
+	vectors, modelName, err := self.embedOrError(ctx, agentId, kind, texts)
+	if err != nil {
+		log.Warningf("cannot embed: %s", err)
+		return nil, modelName, false
+	}
+	return vectors, modelName, len(vectors) > 0
+}
+
+// embedOrError is embed for a caller that has to tell the embedding model
+// refusing for want of allowance (a LimitError, which is a reason to wait
+// for the reset) from the other ways a call fails. There being no embedding
+// model, or nothing to embed, is no error and no vectors.
+func (self *Agent) embedOrError(ctx context.Context, agentId, kind string, texts []string) ([][]float32, string, error) {
 	embedder, model, modelName, dimensions, ok := self.embedderFor()
 	if !ok || len(texts) == 0 {
-		return nil, "", false
+		return nil, "", nil
 	}
 	vectors, usage, err := embedder.Embed(ctx, llm.EmbedRequest{
 		Model: model, Inputs: texts, Dimensions: dimensions,
 	})
 	RecordUsage(self.settings.Database, agentId, "", modelName, kind, usage)
 	if err != nil {
-		log.Warningf("cannot embed: %s", err)
-		return nil, modelName, false
+		return nil, modelName, err
 	}
-	return vectors, modelName, len(vectors) > 0
+	return vectors, modelName, nil
 }
 
 // meaningOfQuestion is some words as a vector, worked out at most once a

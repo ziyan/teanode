@@ -2648,6 +2648,23 @@ private struct PlanUsageRows: View {
     }
 }
 
+/// ProviderLimitRow says a provider is held back: out of allowance until a
+/// time its plan or rate limit gives, or out of credit, which gives none, so
+/// the time is when the server next asks. Nothing once that time has passed.
+private struct ProviderLimitRow: View {
+    let provider: AgentProviderSettings
+
+    var body: some View {
+        if let untilDate = provider.heldUntil(now: Date()) {
+            let atText = Calendar.current.isDateInToday(untilDate) ? untilDate.formatted(.dateTime.hour().minute()) : untilDate.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+            let isOutOfCredit = provider.isOutOfCredit ?? false
+            Text(isOutOfCredit ? LocalizedStringKey("Out of credit; asking again after \(atText)") : LocalizedStringKey("Out of allowance until \(atText); work waits and catches up then"))
+                .font(.footnote)
+                .foregroundStyle(Color.orange)
+        }
+    }
+}
+
 /// ProviderEditing is which provider is being edited: one in the list, or
 /// a new one.
 private struct ProviderEditing: Identifiable {
@@ -2750,6 +2767,7 @@ private struct AgentProvidersView: View {
                     }
                 }
                 Text(verbatim: details(provider)).font(.footnote).foregroundStyle(Color(.secondaryLabel))
+                ProviderLimitRow(provider: provider)
                 if let planUsage = provider.planUsage, !planUsage.windows.isEmpty {
                     PlanUsageRows(usage: planUsage)
                 }

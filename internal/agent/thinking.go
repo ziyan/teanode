@@ -188,6 +188,7 @@ func (self *Agent) thinkingOn(ctx context.Context, run *Run, title, prompt strin
 	events, unsubscribe := turn.Subscribe()
 	defer unsubscribe()
 	said, failure := "", ""
+	var failureError error
 	for waiting := true; waiting; {
 		select {
 		case event, isOpen := <-events:
@@ -200,6 +201,7 @@ func (self *Agent) thinkingOn(ctx context.Context, run *Run, title, prompt strin
 				said = event.Text
 			case EventError:
 				failure = event.Error
+				failureError = event.Err
 			}
 		case <-ctx.Done():
 			// The job's own deadline, not the agent's: a turn past its
@@ -214,7 +216,12 @@ func (self *Agent) thinkingOn(ctx context.Context, run *Run, title, prompt strin
 	}
 	if failure != "" {
 		// The run comes back with the error, so a caller can say on its
-		// transcript what became of it.
+		// transcript what became of it. The error itself is kept in the
+		// chain where there is one, so that a provider's limit is still
+		// found by the queue.
+		if failureError != nil {
+			return &thought{Conversation: conversation, Usage: turn.Usage()}, fmt.Errorf("the %s turn failed: %w", kind, failureError)
+		}
 		return &thought{Conversation: conversation, Usage: turn.Usage()}, fmt.Errorf("the %s turn failed: %s", kind, failure)
 	}
 	return &thought{Conversation: conversation, Text: strings.TrimSpace(said), Usage: turn.Usage()}, nil

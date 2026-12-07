@@ -104,5 +104,5 @@ func (self *Registry) TranscribingFor(name string, isSpeakerDiarizationRequired,
 	if hasSpeakerReferences && !capabilities.HasSpeakerReferences {
 		return nil, fmt.Errorf("llm: model %q cannot use speaker references", model)
 	}
-	return &TranscriptionSelection{Transcriber: transcriber, Model: model, Name: name, Capabilities: capabilities}, nil
+	return &TranscriptionSelection{Transcriber: &limitedTranscriber{Transcriber: transcriber, guard: self.guardOf(entry)}, Model: model, Name: name, Capabilities: capabilities}, nil
 }

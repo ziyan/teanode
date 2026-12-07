@@ -426,4 +426,8 @@
     <string name="manage_remove_model">移除此模型？</string>
     <string name="manage_remove_model_detail">要从 %1$s 移除 %2$s 吗？只要还有任务在使用它，服务器就会拒绝。</string>
     <string name="manage_provider_prices_footer">模型没有自己的价格时按此计费。</string>
+    <string name="manage_retry_all">全部重试</string>
+    <string name="manage_queued_again_count">已重新排队的失败任务：%1$d</string>
+    <string name="manage_provider_out_of_allowance">额度已用完，%1$s 前不可用；任务会先等待，届时再补上</string>
+    <string name="manage_provider_out_of_credit">余额不足；%1$s 之后会再次尝试</string>
 </resources>

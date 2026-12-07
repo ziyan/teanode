@@ -100474,6 +100474,70 @@
           }
         }
       }
+    },
+    "Retry All": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて再試行"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部重试"
+          }
+        }
+      }
+    },
+    "Queued again: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再び待機列に入れた件数：%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已重新排队：%@"
+          }
+        }
+      }
+    },
+    "Out of allowance until %@; work waits and catches up then": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用枠を使い切りました。%@ まで待ち、その後にまとめて処理します"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "额度已用完，%@ 前不可用；任务会先等待，届时再补上"
+          }
+        }
+      }
+    },
+    "Out of credit; asking again after %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クレジット不足です。%@ 以降にもう一度確認します"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "余额不足；%@ 之后会再次尝试"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

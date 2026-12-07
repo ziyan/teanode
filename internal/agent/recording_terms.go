@@ -285,6 +285,12 @@ func (self *Agent) runRecordingTerms(ctx context.Context, run *Run) error {
 		if errors.Is(err, db.ErrNotFound) || errors.Is(err, db.ErrRecordingDeleted) {
 			return nil
 		}
+		// A provider out of allowance would refuse the next try as well; the
+		// job waits for the reset and corrects the terms then, instead of
+		// leaving the recording with its first spellings.
+		if _, isLimit := llm.LimitOf(err); isLimit {
+			return err
+		}
 		log.Warningf("cannot correct the terms of recording %q: %s", recordingId, err)
 	}
 	return nil

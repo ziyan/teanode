@@ -181,3 +181,53 @@ func TestAQueuedJobIsPostponedOnlyLater(test *testing.T) {
 		}
 	})
 }
+
+// Retrying every dead job puts back the ones of the kind asked for, or all
+// of them, and leaves a job that is not dead alone.
+func TestRetryAgentJobsPutsBackDeadJobs(test *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		user, err := transaction.CreateUser(&models.User{Username: "retry-all-fixture"})
+		if err != nil {
+			test.Fatal(err)
+		}
+		owner, err := transaction.CreateAgent(&models.Agent{UserID: user.ID, Enabled: true})
+		if err != nil {
+			test.Fatal(err)
+		}
+		kinds := []models.AgentJobKind{models.AgentJobNoop, models.AgentJobBackground, models.AgentJobTriage}
+		for _, kind := range kinds {
+			if _, err := transaction.EnqueueAgentJob(&models.AgentJob{AgentID: owner.ID, Kind: kind}); err != nil {
+				test.Fatal(err)
+			}
+		}
+		now := time.Now()
+		var claimed []*models.AgentJob
+		for len(claimed) < 3 {
+			more, err := transaction.ClaimAgentJobs("retry-instance", 3, now)
+			if err != nil || len(more) == 0 {
+				test.Fatalf("claimed %d of 3: %v", len(claimed), err)
+			}
+			claimed = append(claimed, more...)
+		}
+		for _, job := range claimed[:2] {
+			outcome := &db.AgentJobOutcome{JobStatus: models.AgentJobDead, FinishedAt: now}
+			if hasFinished, err := transaction.FinishAgentJob(job.ID, job.ClaimID, outcome); err != nil || !hasFinished {
+				test.Fatalf("finish: %v", err)
+			}
+		}
+		retriedCount, err := transaction.RetryAgentJobs(models.AgentJobKind("no-such-kind"))
+		if err != nil || retriedCount != 0 {
+			test.Fatalf("a kind with no dead job retried %d: %v", retriedCount, err)
+		}
+		retriedCount, err = transaction.RetryAgentJobs("")
+		if err != nil || retriedCount != 2 {
+			test.Fatalf("retry all put back %d, want 2: %v", retriedCount, err)
+		}
+		again, err := transaction.RetryAgentJobs("")
+		if err != nil || again != 0 {
+			test.Fatalf("a second retry put back %d: %v", again, err)
+		}
+	})
+}

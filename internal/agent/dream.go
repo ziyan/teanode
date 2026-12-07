@@ -230,6 +230,12 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	self.dreamEmbed(embedding, run, record)
 	stopEmbedding()
 
+	// A night that stopped because the provider was out of allowance did not
+	// finish its work, whichever phase it was in, and its row says so.
+	limit := budget.limitReached()
+	if limit != nil && record.LastError == "" {
+		record.LastError = budget.whyItStopped()
+	}
 	finished := time.Now()
 	record.FinishedAt = &finished
 	record.Tokens = budget.spent
@@ -247,7 +253,12 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 			return err
 		}
 		_, err := tx.UpdateAgent(run.Agent.ID, func(agent *models.Agent) error {
-			agent.DreamedAt = &finished
+			// Not for a night the provider's limit cut short: it comes
+			// back at the reset to carry on, and the six hours between
+			// nights must not start before it has.
+			if limit == nil {
+				agent.DreamedAt = &finished
+			}
 			// Catching up ends by itself when the reading has caught up:
 			// nothing left waiting, or nothing read tonight, which is the
 			// same thing said by a night that could not.
@@ -267,6 +278,13 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	// Once the night's row is written, whether this and the nights before
 	// it stopped reading is told in the feed (dream_stall.go).
 	self.noteDreamStall(finishing, run)
+	// The job waits for the reset and the reading goes on from the
+	// documents not yet marked read. The person's window is only looked at
+	// when a night is queued (dreamDue), not when it runs, so a job put back
+	// past the end of the window still runs.
+	if limit != nil {
+		return limit
+	}
 	return nil
 }
 

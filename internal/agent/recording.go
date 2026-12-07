@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"strings"
 	"time"
 
@@ -490,6 +491,12 @@ func (self *Agent) transcribeRecordingChunk(ctx context.Context, run *Run, trans
 			return false, err
 		}
 	}
+	// A provider that is held back refuses without a request. Asking would
+	// only use up one of the chunk's six attempts, so the job waits for the
+	// reset before it makes one.
+	if limit := self.heldRecordingProvider(transcriptRun.ProviderModelName); limit != nil {
+		return false, limit
+	}
 	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		attempt, err = transaction.CreateRecordingTranscriptionAttempt(run.Agent.UserID, transcriptRun.ID, chunk.ID, claim, configuration.Agent.CurrencyOf(), referenceBlobIds)
 		if err != nil {
@@ -548,6 +555,16 @@ func (self *Agent) transcribeRecordingChunk(ctx context.Context, run *Run, trans
 	}
 	response, providerError := selection.Transcriber.Transcribe(ctx, &llm.TranscriptionRequest{Model: selection.Model, MediaFilename: "recording.wav", MediaContentType: "audio/wav", MediaBytes: audioBytes, MediaDurationMS: chunk.AudioDurationMS, IsSpeakerDiarizationRequired: !media.HasKnownSpeaker(), SpeakerReferences: speakerReferences, VocabularyPrompt: vocabularyPrompt})
 	finished := &models.RecordingTranscriptionAttempt{RecordingAttemptState: models.RecordingAttemptUncertain, AttemptErrorMessage: "provider request did not return a verified transcript; it was not repeated"}
+	// A provider answers a refusal for want of allowance (429, 402) before it
+	// does any work, so nothing was billed and the chunk may be sent again.
+	// The attempt is refused rather than uncertain, which keeps the run in
+	// transcribing; the job returns the limit and the next run makes a new
+	// attempt for this chunk at the reset.
+	isRefusedBeforeWork := providerError != nil && isRecordingRequestRefusedBeforeWork(providerError)
+	if isRefusedBeforeWork {
+		finished.RecordingAttemptState = models.RecordingAttemptRefused
+		finished.AttemptErrorMessage = "provider refused the request for want of allowance; it was not billed and will be sent again"
+	}
 	var segments []*models.RecordingTranscriptSegment
 	var usage llm.Usage
 	if providerError == nil && response != nil {
@@ -615,10 +632,38 @@ func (self *Agent) transcribeRecordingChunk(ctx context.Context, run *Run, trans
 	if currentRun.RecordingProcessingState == models.RecordingProcessingCanceled {
 		return false, nil
 	}
+	if isRefusedBeforeWork {
+		return false, providerError
+	}
 	if finished.RecordingAttemptState != models.RecordingAttemptComplete {
 		return false, self.recordingProgress(completionContext, run, transcriptRun, models.RecordingProcessingUncertain, finished.AttemptErrorMessage, transcriptRun.DerivedDurationMS)
 	}
 	return true, nil
+}
+
+// isRecordingRequestRefusedBeforeWork says a provider error is certainly not a
+// billed request: a limit the registry named, or an answer of 429 or 402.
+func isRecordingRequestRefusedBeforeWork(err error) bool {
+	if _, isLimit := llm.LimitOf(err); isLimit {
+		return true
+	}
+	var apiError *llm.APIError
+	return errors.As(err, &apiError) && (apiError.Status == http.StatusTooManyRequests || apiError.Status == http.StatusPaymentRequired)
+}
+
+// heldRecordingProvider is the limit of the provider a transcription model
+// belongs to, or nil when it takes requests.
+func (self *Agent) heldRecordingProvider(providerModelName string) *llm.LimitError {
+	if self.settings.Registry == nil {
+		return nil
+	}
+	providerName, _, _ := strings.Cut(providerModelName, ":")
+	for _, held := range self.settings.Registry.ProviderLimits(time.Now()) {
+		if held.Provider == providerName {
+			return &llm.LimitError{Provider: held.Provider, Until: held.Until, IsOutOfCredit: held.IsOutOfCredit, Err: errors.New(held.ErrorMessage)}
+		}
+	}
+	return nil
 }
 
 // CancelRecordingTranscription stops local work only after its durable state commits.

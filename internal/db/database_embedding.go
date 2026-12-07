@@ -6,6 +6,8 @@ import (
 
 	"github.com/lib/pq"
 	"gorm.io/gorm/clause"
+
+	"github.com/ziyan/teanode/internal/models"
 )
 
 // EmbeddingOperation is the meaning of messages, as vectors.
@@ -26,6 +28,12 @@ type EmbeddingOperation interface {
 	// have no vector for the model yet, for a backfill. A limit of zero or
 	// less lists every one.
 	ListMailWithoutEmbedding(mailboxId, model string, limit int) ([]string, error)
+
+	// ListMailToEmbedAgain is ListMailWithoutEmbedding for the sweep that
+	// catches up after an outage and so runs over and over: it leaves out a
+	// message that already has an embed job of the agent that ended (done,
+	// dead or cancelled), which would otherwise be offered every time.
+	ListMailToEmbedAgain(mailboxId, agentId, model string, limit int) ([]string, error)
 
 	// DeleteMailEmbeddings forgets a mailbox's vectors.
 	DeleteMailEmbeddings(mailboxId string) (int64, error)
@@ -98,6 +106,22 @@ func (self *transaction) ListMailWithoutEmbedding(mailboxId, model string, limit
 		  AND "mail"."kind" <> 'note'
 		ORDER BY "mail"."received_at" DESC, "mail"."id" DESC
 		LIMIT ?`, model, mailboxId, limitOrAll(limit)).Scan(&ids).Error
+	return ids, err
+}
+
+func (self *transaction) ListMailToEmbedAgain(mailboxId, agentId, model string, limit int) ([]string, error) {
+	var ids []string
+	err := self.tx.Raw(`SELECT DISTINCT ON ("mail"."received_at", "mail"."id") "mail"."id"
+		FROM "mailbox_item"
+		JOIN "mailbox_folder" ON "mailbox_folder"."id" = "mailbox_item"."folder_id"
+		JOIN "mail" ON "mail"."id" = "mailbox_item"."mail_id"
+		LEFT JOIN "mail_embedding" ON "mail_embedding"."mail_id" = "mail"."id" AND "mail_embedding"."mailbox_id" = "mailbox_folder"."mailbox_id" AND "mail_embedding"."model" = ?
+		WHERE "mailbox_folder"."mailbox_id" = ? AND "mail_embedding"."mail_id" IS NULL AND "mailbox_folder"."kind" NOT IN ('trash', 'junk')
+		  AND "mail"."kind" <> 'note'
+		  AND NOT EXISTS (SELECT 1 FROM "agent_job" WHERE "agent_job"."agent_id" = ? AND "agent_job"."kind" = ? AND "agent_job"."subject_id" = "mail"."id" AND "agent_job"."status" IN ?)
+		ORDER BY "mail"."received_at" DESC, "mail"."id" DESC
+		LIMIT ?`, model, mailboxId, agentId, string(models.AgentJobEmbed),
+		[]string{string(models.AgentJobDone), string(models.AgentJobDead), string(models.AgentJobCancelled)}, limitOrAll(limit)).Scan(&ids).Error
 	return ids, err
 }
 

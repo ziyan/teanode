@@ -34,6 +34,9 @@ type photoProvider struct {
 	answers    []string
 	chatBodies []string
 	embedded   []string
+	// embeddingStatus, when not zero, is the HTTP status the embedding
+	// endpoint answers with instead of a vector.
+	embeddingStatus int
 	// onChat runs while the model is being asked, before it answers.
 	onChat func()
 }
@@ -51,7 +54,13 @@ func (self *photoProvider) serve(test *testing.T) *httptest.Server {
 		if strings.HasSuffix(request.URL.Path, "/embeddings") {
 			self.mutex.Lock()
 			self.embedded = append(self.embedded, body.Input...)
+			status := self.embeddingStatus
 			self.mutex.Unlock()
+			if status != 0 {
+				writer.WriteHeader(status)
+				_, _ = writer.Write([]byte(`{"error":{"message":"rate limit reached"}}`))
+				return
+			}
 			data := make([]map[string]any, 0, len(body.Input))
 			for index, input := range body.Input {
 				vector := []float32{0, 1, 0}

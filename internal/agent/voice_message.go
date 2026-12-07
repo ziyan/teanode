@@ -140,6 +140,11 @@ func (self *Agent) TranscribeVoiceMessageSoon(messageId string) {
 // out; a message that cannot be transcribed by any retry ends failed or off
 // instead, with no error.
 func (self *Agent) TranscribeVoiceMessage(ctx context.Context, messageId string) error {
+	// Not claimed while the provider refuses: the claim would keep the
+	// message from the sweep for eleven minutes after the reset.
+	if self.isModelHeld(self.voiceMessageModelName()) {
+		return nil
+	}
 	var message *models.ChatMessage
 	var payer *models.Agent
 	var chat *models.Chat
@@ -368,11 +373,27 @@ func (self *Agent) sweepVoiceMessages(ctx context.Context, now time.Time) {
 	if self.settings.CallRecorder != nil {
 		self.sweepChatCallTranscripts(ctx)
 	}
+	// While the transcription provider is out of allowance a message is
+	// neither tried nor given up on, and the time it waited for the reset
+	// does not count toward the give-up: it is given the same time again once
+	// the provider takes requests, rather than failing all at once the
+	// moment it does. Only a restart forgets that the provider was held; the
+	// first request after it meets the refusal again.
+	isHeld := self.isModelHeld(self.voiceMessageModelName())
+	if isHeld {
+		self.lastVoiceMessageHold = now
+	}
+	isRecentlyHeld := now.Sub(self.lastVoiceMessageHold) < voiceMessageGiveUpAfter
 	var failed []*models.ChatMessage
 	var waitingIds []string
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		if failed, err = tx.FailStaleVoiceMessages(now.Add(-voiceMessageGiveUpAfter)); err != nil {
-			return err
+		if !isRecentlyHeld {
+			if failed, err = tx.FailStaleVoiceMessages(now.Add(-voiceMessageGiveUpAfter)); err != nil {
+				return err
+			}
+		}
+		if isHeld {
+			return nil
 		}
 		waitingIds, err = tx.ListWaitingVoiceMessageIDs(voiceMessageClaimLifetime, voiceMessageSweepBatch)
 		return err

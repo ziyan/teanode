@@ -28,7 +28,8 @@ class AgentServerSettingsTest {
            {"name":"decider","kind":"typesafe","baseUrl":"","hasApiKey":true,"hasRefreshToken":false,"account":"","enabled":true,
             "models":[{"model":"judge","name":"Judge","contextWindow":0,"reportedContextWindow":0,"isEnabled":true,"usedFor":["decide"],"pricing":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"audioInput":0}}],
             "pricingInput":0,"pricingOutput":0,"pricingCacheRead":0,"pricingCacheWrite":0,"pricingAudioInput":0,
-            "planUsage":{"planName":"plus","observedAt":"2030-01-02T03:04:05Z","windows":[{"usedPercent":140,"windowMinutes":300,"resetsAt":"2030-01-02T05:00:00Z"}]}}
+            "planUsage":{"planName":"plus","observedAt":"2030-01-02T03:04:05Z","windows":[{"usedPercent":140,"windowMinutes":300,"resetsAt":"2030-01-02T05:00:00Z"}]},
+            "limitedUntil":"2030-01-02T06:00:00Z","isOutOfCredit":true}
          ],
          "models":{"default":"main:model-large","fast":"main:model-small","quick":"main:model-small","embedding":"","triage":"main:model-small","research":"","summarize":"",
            "reply":"","ask":"","schedule":"","compact":"","scan":"","synthesize":"","decide":"decider:judge","categorize":"","embeddingDimensions":0,
@@ -285,6 +286,17 @@ class AgentServerSettingsTest {
         val before = Instant.parse("2030-01-02T04:00:00Z")
         assertEquals(100, window.shownUsedPercent(before))
         assertEquals(0, window.shownUsedPercent(before.plusSeconds(7200)))
+    }
+
+    @Test
+    fun aHeldProviderSaysUntilWhen() {
+        val providers = settings.providers
+        assertNull(providers[0].limitedUntil)
+        assertNull(providers[0].heldUntil(Instant.parse("2030-01-02T05:00:00Z")))
+        assertTrue(providers[1].isOutOfCredit)
+        val before = Instant.parse("2030-01-02T05:00:00Z")
+        assertEquals(Instant.parse("2030-01-02T06:00:00Z"), providers[1].heldUntil(before))
+        assertNull(providers[1].heldUntil(before.plusSeconds(7200)))
     }
 
     @Test

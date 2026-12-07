@@ -122,6 +122,12 @@ type AgentProviderSettings struct {
 	// its allowance; absent for one paid by the token, and until the plan
 	// has answered once since the server started.
 	PlanUsage *AgentPlanUsageSettings `json:"planUsage" graphapi:"nullable"`
+	// LimitedUntil is when a provider that refused for want of allowance is
+	// expected to take requests again; absent when it is not held back.
+	LimitedUntil *time.Time `json:"limitedUntil" graphapi:"nullable"`
+	// IsOutOfCredit says the hold is an account that cannot pay, so
+	// LimitedUntil is when it is next worth asking, not a reset time.
+	IsOutOfCredit bool `json:"isOutOfCredit"`
 	// ModelPricing is deprecated and answers empty: a model's prices are
 	// on its entry in Models.
 	ModelPricing []*AgentModelPricingSettings `json:"modelPricing"`
@@ -1372,6 +1378,26 @@ func (self *graph) withPlanUsage(settings *AgentSettings) {
 			view.Windows = append(view.Windows, windowView)
 		}
 		provider.PlanUsage = view
+	}
+}
+
+// withProviderLimits adds to each provider the registry holds back until
+// when it is expected to take requests again, and whether that is an
+// account out of credit.
+func (self *graph) withProviderLimits(settings *AgentSettings) {
+	worker := self.agentWorker()
+	if worker == nil || settings == nil {
+		return
+	}
+	for _, limit := range worker.ProviderLimits() {
+		for _, provider := range settings.Providers {
+			if provider.Name != limit.Provider {
+				continue
+			}
+			limitedUntil := limit.Until
+			provider.LimitedUntil = &limitedUntil
+			provider.IsOutOfCredit = limit.IsOutOfCredit
+		}
 	}
 }
 

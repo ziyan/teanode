@@ -438,3 +438,37 @@ func TestADeletedVoiceMessageGetsNoWords(t *testing.T) {
 		t.Error("something was done for a deleted message")
 	}
 }
+
+// A provider out of allowance leaves a message waiting for its words however
+// long that takes: the sweep neither gives up on it after half an hour nor
+// asks the provider, which would be refused, and the wait is not counted
+// against the message after the reset either.
+func TestAVoiceMessageWaitsOutAProviderThatIsOutOfAllowance(t *testing.T) {
+	fixture := newVoiceFixture(t, true, true)
+	message := fixture.post(t, models.VoiceTranscriptWaiting)
+	dbtest.Exec(t, fixture.database, `UPDATE "chat_member" SET "joined_at" = now() - interval '2 hours'`)
+	dbtest.Exec(t, fixture.database, `UPDATE "chat_message" SET "created_at" = now() - interval '31 minutes' WHERE "id" = '`+message.ID+`'`)
+
+	fixture.provider.mutex.Lock()
+	fixture.provider.status = http.StatusTooManyRequests
+	fixture.provider.mutex.Unlock()
+	err := fixture.worker.TranscribeVoiceMessage(t.Context(), message.ID)
+	if _, isLimit := llm.LimitOf(err); !isLimit {
+		t.Fatalf("the refusal should be a LimitError, got %v", err)
+	}
+	requests := fixture.provider.count.Load()
+
+	if err := fixture.worker.Tick(t.Context()); err != nil {
+		t.Fatalf("Tick: %s", err)
+	}
+	fixture.worker.Wait()
+	if got := fixture.message(t, message.ID); got.TranscriptState != models.VoiceTranscriptWaiting {
+		t.Errorf("a message waiting for the reset is %q, not given up on", got.TranscriptState)
+	}
+	if fixture.provider.count.Load() != requests {
+		t.Errorf("the held provider was asked again: %d requests, want %d", fixture.provider.count.Load(), requests)
+	}
+	if err := fixture.worker.TranscribeVoiceMessage(t.Context(), message.ID); err != nil || fixture.provider.count.Load() != requests {
+		t.Errorf("a held provider is not asked and not an error: %v", err)
+	}
+}

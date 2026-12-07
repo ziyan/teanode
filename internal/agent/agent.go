@@ -164,6 +164,8 @@ type Agent struct {
 	lastJournalRefresh                   time.Time
 	lastJournalEveningQuestion           time.Time
 	lastVoiceMessageSweep                time.Time
+	lastVoiceMessageHold                 time.Time
+	lastCatchUpSweep                     time.Time
 
 	// journalWeather asks the weather service for a day's weather: Open-Meteo,
 	// through the server's safe outbound client. A test hands in its own.
@@ -354,6 +356,7 @@ func New(settings *Settings) *Agent {
 		return nil
 	})
 	self.Register(models.AgentJobTriage, self.runTriage)
+	self.Register(models.AgentJobAnswerLater, self.runAnswerLater)
 	self.Register(models.AgentJobBackfill, self.runBackfill)
 	self.Register(models.AgentJobSummarize, self.runSummarize)
 	self.Register(models.AgentJobReply, self.runReply)
@@ -592,6 +595,7 @@ func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	self.queueFollowUpBackfills(ctx, now)
 	self.queueLocationJournals(ctx, now)
 	self.queuePhotoReading(ctx, now)
+	self.queueCatchUp(ctx, now)
 	self.queuePhotoDocumentBackfills(ctx, now)
 	self.refreshJournals(ctx, now)
 	self.askJournalEveningQuestions(ctx, now)
@@ -745,6 +749,10 @@ func (self *Agent) execute(job *models.AgentJob, now time.Time) {
 	outcome := outcomeForJob(job, err, now.Add(time.Since(startedAt)))
 	if outcome.JobStatus == models.AgentJobDead {
 		log.Errorf("%s job %s gave up after %d failures: %s", job.Kind, job.ID, outcome.FailureCount, outcome.ErrorMessage)
+	} else if _, isLimit := llm.LimitOf(err); isLimit {
+		// Info, not Notice: every job waiting on the same provider reports
+		// it, and the registry already said once that the provider is held.
+		log.Infof("%s job %s waits until %s for a provider's allowance: %s", job.Kind, job.ID, outcome.NotBefore.UTC().Format(time.RFC3339), outcome.ErrorMessage)
 	} else if err != nil && !isQuietDeferral(err) {
 		log.Noticef("%s job %s returned to the queue after %d failures: %s", job.Kind, job.ID, outcome.FailureCount, outcome.ErrorMessage)
 	}

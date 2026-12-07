@@ -25,6 +25,10 @@ type AgentOperation interface {
 	// onboarding ended and until when it keeps quiet; nil leaves one alone.
 	MarkAgentSpokeFirst(agentId string, spokeFirstAt, onboardedAt, snoozedUntil *time.Time) error
 
+	// RestoreAgentSpokeFirstAt puts back the time the agent last spoke
+	// first, nil meaning it never had, for a turn that never started.
+	RestoreAgentSpokeFirstAt(agentId string, spokeFirstAt *time.Time) error
+
 	// ClaimAgentFollowUpBackfill writes that the look back over past mail
 	// for follow-ups runs now, and answers whether this call is the one
 	// that made it: false when it already ran, so it never runs twice.
@@ -67,6 +71,9 @@ type AgentOperation interface {
 
 	// RetryAgentJob returns a terminal job to the queue with a fresh failure allowance.
 	RetryAgentJob(jobId string) (bool, error)
+	// RetryAgentJobs does the same for every dead job, of one kind when it
+	// is given, and says how many went back.
+	RetryAgentJobs(kind models.AgentJobKind) (int64, error)
 
 	// ReleaseStaleAgentJobs puts back jobs claimed before the given time
 	// whose instance never finished them.
@@ -599,6 +606,14 @@ func (self *transaction) MarkAgentSpokeFirst(agentId string, spokeFirstAt, onboa
 	return self.tx.Model(&agentModel{}).Where(`"id" = ?`, agentId).Updates(updates).Error
 }
 
+func (self *transaction) RestoreAgentSpokeFirstAt(agentId string, spokeFirstAt *time.Time) error {
+	var value any
+	if spokeFirstAt != nil {
+		value = *spokeFirstAt
+	}
+	return self.tx.Model(&agentModel{}).Where(`"id" = ?`, agentId).Update("spoke_first_at", value).Error
+}
+
 func (self *transaction) ClaimAgentFollowUpBackfill(agentId string, at time.Time) (bool, error) {
 	result := self.tx.Model(&agentModel{}).Where(`"id" = ? AND "follow_up_backfilled_at" IS NULL`, agentId).Update("follow_up_backfilled_at", at)
 	return result.RowsAffected > 0, result.Error
@@ -852,6 +867,19 @@ func (self *transaction) RetryAgentJob(jobId string) (bool, error) {
 			"failure_count": 0, "claim_id": "", "claimed_at": nil, "claimed_by": "", "finished_at": nil,
 		})
 	return updated.RowsAffected == 1, updated.Error
+}
+
+func (self *transaction) RetryAgentJobs(kind models.AgentJobKind) (int64, error) {
+	query := self.tx.Model(&agentJobModel{}).
+		Where("status = ?", string(models.AgentJobDead))
+	if kind != "" {
+		query = query.Where("kind = ?", string(kind))
+	}
+	updated := query.Updates(map[string]any{
+		"status": string(models.AgentJobQueued), "error": "", "not_before": nil,
+		"failure_count": 0, "claim_id": "", "claimed_at": nil, "claimed_by": "", "finished_at": nil,
+	})
+	return updated.RowsAffected, updated.Error
 }
 
 func (self *transaction) ReleaseStaleAgentJobs(before time.Time) (int64, error) {

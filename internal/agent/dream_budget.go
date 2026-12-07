@@ -43,6 +43,11 @@ type dreamBudget struct {
 	// account it bills cannot pay. Nothing the night does next changes
 	// that, so it counts as having nothing left to spend.
 	refused bool
+
+	// limit is the provider's limit that made the night stop asking, when
+	// it was one: an allowance that turns over at a time, as opposed to an
+	// account that cannot pay. The night's job waits for that time.
+	limit *llm.LimitError
 }
 
 // whyItStopped is what to write on the night's row when the allowance,
@@ -50,6 +55,9 @@ type dreamBudget struct {
 func (self *dreamBudget) whyItStopped() string {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
+	if self.limit != nil {
+		return dreamLimitWords(self.limit) + "; the reading stops here"
+	}
 	if self.refused {
 		return "the provider would not bill this account; the reading stops here"
 	}
@@ -64,6 +72,35 @@ func (self *dreamBudget) refuse() {
 		log.Warningf("the night stops: the provider will not bill this account")
 	}
 	self.refused = true
+}
+
+// refuseForLimit records that the provider is out of allowance until the
+// time the limit names: every call until then would be refused, so the night
+// stops asking at once and its job comes back after it.
+func (self *dreamBudget) refuseForLimit(limit *llm.LimitError) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.limit == nil {
+		log.Warningf("the night stops: %s", limit)
+		self.limit = limit
+	}
+	self.refused = true
+}
+
+// dreamLimitWords says in a night's row why a provider's limit stopped it.
+func dreamLimitWords(limit *llm.LimitError) string {
+	until := limit.Until.UTC().Format(time.RFC3339)
+	if limit.IsOutOfCredit {
+		return "the provider was out of credit; it is asked again after " + until
+	}
+	return "the provider was out of allowance until " + until
+}
+
+// limitReached is the limit the night stopped on, or nil.
+func (self *dreamBudget) limitReached() *llm.LimitError {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.limit
 }
 
 // readingStopReason is what to write on the night's row when the reading

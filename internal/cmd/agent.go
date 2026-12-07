@@ -342,10 +342,14 @@ func newAgentAdminCommand() *cli.Command {
 			},
 			{
 				Name:      "retry",
-				Usage:     "put a dead job back in the queue",
+				Usage:     "put a dead job back in the queue, or every dead job with --all",
 				ArgsUsage: "<job-id>",
-				Flags:     []cli.Flag{JSONFlag()},
-				Action:    runAgentAdminRetry,
+				Flags: []cli.Flag{
+					JSONFlag(),
+					&cli.BoolFlag{Name: "all", Usage: "retry every dead job instead of one"},
+					&cli.StringFlag{Name: "kind", Usage: "with --all, only the dead jobs of this kind"},
+				},
+				Action: runAgentAdminRetry,
 			},
 		},
 	}
@@ -1217,8 +1221,25 @@ func runAgentAdminRetry(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
+	if command.Bool("all") {
+		if command.Args().Len() != 0 {
+			return fmt.Errorf("usage: retry --all [--kind <kind>]")
+		}
+		retriedCount, err := client.RetryAgentJobs(ctx, connection, command.String("kind"))
+		if err != nil {
+			return describeError(command, err)
+		}
+		if command.Bool("json") {
+			return PrintJSON(map[string]int{"retriedCount": retriedCount})
+		}
+		fmt.Printf("%d dead jobs are queued again\n", retriedCount)
+		return nil
+	}
+	if command.String("kind") != "" {
+		return fmt.Errorf("--kind needs --all")
+	}
 	if command.Args().Len() != 1 {
-		return fmt.Errorf("usage: retry <job-id>")
+		return fmt.Errorf("usage: retry <job-id> | retry --all [--kind <kind>]")
 	}
 	job, err := client.RetryAgentJob(ctx, connection, command.Args().First())
 	if err != nil {

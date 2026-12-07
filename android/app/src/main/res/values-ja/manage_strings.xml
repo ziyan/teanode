@@ -426,4 +426,8 @@
     <string name="manage_remove_model">モデルを削除しますか？</string>
     <string name="manage_remove_model_detail">%1$s から %2$s を削除しますか？使用中の処理がある間は、サーバーが拒否します。</string>
     <string name="manage_provider_prices_footer">モデル個別の価格がない場合に使う価格です。</string>
+    <string name="manage_retry_all">すべて再試行</string>
+    <string name="manage_queued_again_count">再び待機列に入れた失敗ジョブ：%1$d 件</string>
+    <string name="manage_provider_out_of_allowance">利用枠を使い切りました。%1$s まで待ち、その後にまとめて処理します</string>
+    <string name="manage_provider_out_of_credit">クレジット不足です。%1$s 以降にもう一度確認します</string>
 </resources>

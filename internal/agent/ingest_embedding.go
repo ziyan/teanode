@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -49,8 +50,18 @@ func (self *Agent) embedChunks(ctx context.Context, agent *models.Agent, most in
 		for _, chunk := range chunks {
 			texts = append(texts, chunk.Text)
 		}
-		vectors, _, ok := self.embed(ctx, agent.ID, "ingest", texts)
-		if !ok {
+		vectors, _, err := self.embedOrError(ctx, agent.ID, "ingest", texts)
+		if _, isLimit := llm.LimitOf(err); isLimit {
+			// Asking again before the reset would be refused, and the caller
+			// is told so that it waits for the reset rather than trying
+			// again at its next slot.
+			return written, 0, err
+		}
+		if err != nil {
+			log.Warningf("cannot embed: %s", err)
+			break
+		}
+		if len(vectors) == 0 {
 			break
 		}
 		writing := make([]db.AgentChunkVector, 0, len(chunks))

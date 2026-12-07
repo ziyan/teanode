@@ -11,6 +11,7 @@ import (
 
 	goaltool "github.com/ziyan/teanode/internal/agent/tools/goal"
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -156,7 +157,7 @@ func (self *Agent) runGoal(ctx context.Context, run *Run) error {
 		// The paragraph is a help to the turn, not a reason to skip it.
 		log.Warningf("cannot read how the cards of goal %s landed: %s", conversation.ID, err)
 	}
-	failure, err := self.goalTurn(ctx, run, operations, conversation,
+	result, err := self.goalTurn(ctx, run, operations, conversation,
 		goalCheckIn(conversation, run.Agent, run.Owner, now, int(today)+1, cardEngagement), nil, 0)
 	if errors.Is(err, errTurnRunning) {
 		return goalBehindTurn(now)
@@ -164,6 +165,15 @@ func (self *Agent) runGoal(ctx context.Context, run *Run) error {
 	if err != nil {
 		return err
 	}
+	// A provider out of allowance refused before the model said or did
+	// anything. The job waits for the reset and takes the turn whole then,
+	// with the occurrence and the mail it was told about still the goal's:
+	// moving on would lose both until the next time, and a working goal would
+	// wait out its interval for nothing.
+	if limit := result.limit(); limit != nil {
+		return limit
+	}
+	failure := result.Failure
 
 	after, err := self.goalAfterTurn(ctx, run, conversation.ID)
 	if err != nil || after == nil {
@@ -191,11 +201,17 @@ func (self *Agent) runGoal(ctx context.Context, run *Run) error {
 	// maintainer's server wrote its table and stopped, and the row said
 	// nothing about when to look again or whether it was done.
 	if failure == "" && after.GoalState == models.GoalWorking && (after.GoalNextAt == nil || !after.GoalNextAt.After(now)) {
-		failure, err = self.goalTurn(ctx, run, operations, after, goalCheckInAgain(), map[string]bool{"goal": true}, 2)
+		// Not deferred for a limit here: the first turn already did its
+		// work, and running it again at the reset would say it twice.
+		again, err := self.goalTurn(ctx, run, operations, after, goalCheckInAgain(), map[string]bool{"goal": true}, 2)
 		// The person started a turn between the two: theirs goes first,
 		// and this one is moved on below as a turn that said nothing.
 		if err != nil && !errors.Is(err, errTurnRunning) {
 			return err
+		}
+		failure = ""
+		if again != nil {
+			failure = again.Failure
 		}
 		after, err = self.goalAfterTurn(ctx, run, conversation.ID)
 		if err != nil || after == nil {
@@ -300,12 +316,35 @@ func protectGoalTurn(settings *AskSettings, goal *models.AgentConversation) {
 	settings.IsPersonOmitted = isLookAroundGoal(goal)
 }
 
+// goalTurnResult is how a goal's turn ended when it was not stopped from
+// outside.
+type goalTurnResult struct {
+	// Failure is what went wrong in words, empty when nothing did.
+	Failure string
+
+	// FailureError is the error Failure words, when the turn kept it, so
+	// that a provider's limit can still be found in it.
+	FailureError error
+
+	// HasCalledTools says the model asked for a tool before the turn ended.
+	// A card it posted or a note it wrote is already out, and the turn
+	// cannot be run again without saying it twice.
+	HasCalledTools bool
+}
+
+// limit is the provider's limit that stopped the turn before the model did
+// anything, or nil. Only such a turn is safe to run again whole at the reset.
+func (self *goalTurnResult) limit() *llm.LimitError {
+	if self.HasCalledTools {
+		return nil
+	}
+	limit, _ := llm.LimitOf(self.FailureError)
+	return limit
+}
+
 // goalTurn runs one headless turn in the person's conversation and waits
 // for it, answering with what went wrong when something did.
-func (self *Agent) goalTurn(ctx context.Context, run *Run, operations Operations, conversation *models.AgentConversation, message string, allow map[string]bool, rounds int) (string, error) {
-	// A goal the person wrote, on times they chose, is the person asking,
-	// as their own standing instruction is; one the agent wrote is not, and
-	// Passwords says how to make it theirs.
+func (self *Agent) goalTurn(ctx context.Context, run *Run, operations Operations, conversation *models.AgentConversation, message string, allow map[string]bool, rounds int) (*goalTurnResult, error) {
 	isPersonsOwn := isPersonsOwnGoal(conversation)
 	settings := &AskSettings{
 		Agent: run.Agent, Owner: run.Owner, Operations: operations, Conversation: conversation,
@@ -317,11 +356,11 @@ func (self *Agent) goalTurn(ctx context.Context, run *Run, operations Operations
 	protectGoalTurn(settings, conversation)
 	turn, err := self.Ask(settings)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	events, unsubscribe := turn.Subscribe()
 	defer unsubscribe()
-	failure := ""
+	result := &goalTurnResult{}
 	for event := range events {
 		// The job's own deadline, not the agent's: a turn past its time
 		// is stopped here, before another instance is handed the job.
@@ -329,11 +368,14 @@ func (self *Agent) goalTurn(ctx context.Context, run *Run, operations Operations
 			turn.Stop()
 			break
 		}
-		if event.Kind == EventError {
-			failure = event.Error
+		switch event.Kind {
+		case EventToolCall:
+			result.HasCalledTools = true
+		case EventError:
+			result.Failure, result.FailureError = event.Error, event.Err
 		}
 	}
-	return failure, nil
+	return result, nil
 }
 
 // goalAfterTurn is the conversation as the turn left it, or nil when the

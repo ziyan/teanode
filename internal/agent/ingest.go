@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -339,10 +340,11 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 
 	// Embed what is waiting, bounded.
 	embedded, left, err := self.embedChunks(ctx, run.Agent, ingestChunksPerRun)
-	if err != nil {
+	limit, isLimit := llm.LimitOf(err)
+	if err != nil && !isLimit {
 		log.Warningf("cannot embed what source %q found: %s", source.ID, err)
 	}
-	if left > 0 {
+	if left > 0 || isLimit {
 		more = true
 	}
 	if embedded > 0 {
@@ -352,6 +354,12 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 	nextRun := self.nextRunOf(source, run.Owner)
 	if more && failure == "" {
 		nextRun = time.Now().Add(ingestAgain)
+	}
+	// Chunks wait for vectors the embedding model refused to make: the next
+	// slot is when it takes requests again, not in twenty seconds, when it
+	// would be asked, and refuse, once more.
+	if isLimit && failure == "" && limit.Until.After(nextRun) {
+		nextRun = limit.Until
 	}
 	// A failure with the cursor mid-tree is tried again in a few
 	// minutes, not at the next scheduled hour: the page that failed is

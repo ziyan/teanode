@@ -2,6 +2,8 @@ package agent_test
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -60,8 +62,16 @@ type goalWorld struct {
 
 func startGoalWorld(t *testing.T, script []string, goal string) *goalWorld {
 	t.Helper()
-	database, closeDatabase := dbtest.AcquireDatabase(t)
 	model, requests := fakeModel(t, script)
+	world := startGoalWorldOn(t, model, goal)
+	world.requests = requests
+	return world
+}
+
+// startGoalWorldOn is startGoalWorld with the model server the caller made.
+func startGoalWorldOn(t *testing.T, model *httptest.Server, goal string) *goalWorld {
+	t.Helper()
+	database, closeDatabase := dbtest.AcquireDatabase(t)
 
 	configuration := config.Default()
 	configuration.Agent.Enabled = true
@@ -85,7 +95,7 @@ func startGoalWorld(t *testing.T, script []string, goal string) *goalWorld {
 	operations := &fakeOperations{permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionMailRead}})}
 	worker.SetOperationsFactory(func(context.Context, *models.User) (agent.Operations, error) { return operations, nil })
 
-	world := &goalWorld{database: database, worker: worker, sender: sender, requests: requests, operations: operations}
+	world := &goalWorld{database: database, worker: worker, sender: sender, operations: operations}
 	world.close = func() {
 		worker.Stop()
 		model.Close()
@@ -656,6 +666,89 @@ func TestGoalWaitsForTheTurnRunningInItsConversation(t *testing.T) {
 			if strings.HasPrefix(message.Content, models.GoalCheckInMarker) {
 				t.Fatalf("no check-in should be in the conversation: %q", message.Content)
 			}
+		}
+	})
+}
+
+// A provider out of allowance refuses before the model says anything. The
+// goal is not moved on to its next time, the mail it was told about is not
+// forgotten, and the job is queued for the reset with no failure against it.
+func TestGoalOnSetTimesKeepsItsOccurrenceAndMailWhenTheProviderIsOutOfAllowance(t *testing.T) {
+	requestCount := 0
+	model := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		requestCount++
+		writer.Header().Set("Retry-After", "600")
+		writer.Header().Set("Content-Type", "application/json")
+		writer.WriteHeader(http.StatusTooManyRequests)
+		_, _ = writer.Write([]byte(`{"error":{"message":"rate limit reached for the fixture","type":"rate_limit_exceeded"}}`))
+	}))
+	defer model.Close()
+	world := startGoalWorldOn(t, model, "send the weekly summary")
+	defer world.close()
+	arrival := models.AgentGoalArrival{MailboxItemID: "item-one", From: "someone@example.net", Subject: "Weekly numbers", ReceivedAt: time.Now()}
+	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+		if _, err := tx.UpdateAgentConversation(world.conversation.ID, func(changing *models.AgentConversation) error {
+			changing.GoalTimes = []string{"0 8 * * *"}
+			changing.GoalMailArrivals = []models.AgentGoalArrival{arrival}
+			return nil
+		}); err != nil {
+			t.Fatalf("UpdateAgentConversation: %s", err)
+		}
+	})
+	before := world.read(t)
+
+	if err := world.worker.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %s", err)
+	}
+	world.worker.Wait()
+
+	after := world.read(t)
+	if len(after.GoalMailArrivals) != 1 || after.GoalMailArrivals[0].MailboxItemID != arrival.MailboxItemID {
+		t.Fatalf("the mail the turn was told about was forgotten: %+v", after.GoalMailArrivals)
+	}
+	if after.GoalNextAt == nil || before.GoalNextAt == nil || !after.GoalNextAt.Equal(*before.GoalNextAt) {
+		t.Fatalf("the occurrence was moved on to its next time: before %v, after %v", before.GoalNextAt, after.GoalNextAt)
+	}
+	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+		jobs, err := tx.ListAgentJobs(&db.AgentJobFilter{AgentID: world.found.ID, Kinds: []models.AgentJobKind{models.AgentJobGoal}}, nil)
+		if err != nil || len(jobs) != 1 {
+			t.Fatalf("one goal job: %v %s", jobs, err)
+		}
+		if jobs[0].Status != models.AgentJobQueued || jobs[0].FailureCount != 0 || jobs[0].NotBefore == nil || jobs[0].NotBefore.Before(time.Now().Add(9*time.Minute)) {
+			t.Fatalf("the job should wait for the reset with no failure: status %q, failures %d, not before %v", jobs[0].Status, jobs[0].FailureCount, jobs[0].NotBefore)
+		}
+	})
+	if requestCount != 1 {
+		t.Fatalf("the provider was asked %d times", requestCount)
+	}
+}
+
+// A goal that keeps its own cadence also waits for the reset, rather than
+// writing the failure note and waiting out its interval.
+func TestWorkingGoalWaitsForTheResetWhenTheProviderIsOutOfAllowance(t *testing.T) {
+	model := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Retry-After", "600")
+		writer.Header().Set("Content-Type", "application/json")
+		writer.WriteHeader(http.StatusTooManyRequests)
+		_, _ = writer.Write([]byte(`{"error":{"message":"rate limit reached for the fixture","type":"rate_limit_exceeded"}}`))
+	}))
+	defer model.Close()
+	world := startGoalWorldOn(t, model, "watch the deploy")
+	defer world.close()
+
+	if err := world.worker.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %s", err)
+	}
+	world.worker.Wait()
+
+	after := world.read(t)
+	if strings.HasPrefix(after.GoalNote, "the last turn failed: ") {
+		t.Fatalf("a limit is not the turn failing: %q", after.GoalNote)
+	}
+	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+		jobs, _ := tx.ListAgentJobs(&db.AgentJobFilter{AgentID: world.found.ID, Kinds: []models.AgentJobKind{models.AgentJobGoal}}, nil)
+		if len(jobs) != 1 || jobs[0].Status != models.AgentJobQueued || jobs[0].FailureCount != 0 || jobs[0].NotBefore == nil {
+			t.Fatalf("the job should be queued for the reset: %+v", jobs)
 		}
 	})
 }

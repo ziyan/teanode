@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
@@ -71,6 +72,17 @@ func outcomeForJob(job *models.AgentJob, err error, finishedAt time.Time) *db.Ag
 		outcome.JobStatus = models.AgentJobQueued
 		outcome.ErrorMessage = deferral.Reason
 		outcome.NotBefore = &deferral.Until
+		return outcome
+	}
+	// A provider that is out of allowance is not the work going wrong, and a
+	// ladder that ends in dead would give the work up for a limit that lasts
+	// longer than the ladder does. The job waits for the time the provider
+	// gave, with no mark against it; the spread keeps every job that was
+	// waiting on the same reset from starting in the same second.
+	if limit, isLimit := llm.LimitOf(err); isLimit {
+		notBefore := limit.Until.Add(time.Duration(rand.Int64N(int64(time.Minute))))
+		outcome.JobStatus = models.AgentJobQueued
+		outcome.NotBefore = &notBefore
 		return outcome
 	}
 	// A job that was stopped, rather than one that went wrong, goes back

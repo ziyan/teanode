@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -324,6 +325,9 @@ func (self *Agent) runSpeakFirst(ctx context.Context, run *Run) error {
 	var conversation *models.AgentConversation
 	var message string
 	var card *models.AgentFeedItem
+	// previousSpokeFirstAt is what the mark below overwrites, kept to put
+	// back when the provider is out of allowance and the turn never began.
+	var previousSpokeFirstAt *time.Time
 	isFed := wantsFeed(run.Agent) && (reason.feedLines != "" || reason.feedCard != nil)
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if isFed && reason.feedLines != "" {
@@ -341,6 +345,10 @@ func (self *Agent) runSpeakFirst(ctx context.Context, run *Run) error {
 		isSpent := false
 		if _, err := tx.UpdateAgent(run.Agent.ID, func(found *models.Agent) error {
 			isSpent = !isAsked && isSpeakingFirstSpent(found.SpokeFirstAt, run.Job.CreatedAt)
+			if found.SpokeFirstAt != nil {
+				previous := *found.SpokeFirstAt
+				previousSpokeFirstAt = &previous
+			}
 			return nil
 		}); err != nil || isSpent {
 			return err
@@ -375,6 +383,12 @@ func (self *Agent) runSpeakFirst(ctx context.Context, run *Run) error {
 	if isFed {
 		surface = "schedule"
 	}
+	// A provider out of allowance refused before the model said anything:
+	// the person was not interrupted. The mark is put back, so that the job,
+	// run again at the reset, is not taken for one that already spoke (see
+	// isSpeakingFirstSpent), and the limit is returned so the queue waits.
+	var limitError *llm.LimitError
+	hasSaidAnything := false
 	took := func(message string) error {
 		turn, err := self.Ask(&AskSettings{
 			Agent: run.Agent, Owner: run.Owner, Operations: operations, Conversation: conversation,
@@ -391,14 +405,29 @@ func (self *Agent) runSpeakFirst(ctx context.Context, run *Run) error {
 				turn.Stop()
 				break
 			}
+			if event.Kind == EventToolCall || event.Kind == EventText || event.Kind == EventMessage {
+				hasSaidAnything = true
+			}
 			if event.Kind == EventError {
 				log.Warningf("the %s turn of agent %q failed: %s", reason.name, run.Agent.ID, event.Error)
+				if limit, isLimit := llm.LimitOf(event.Err); isLimit {
+					limitError = limit
+				}
 			}
 		}
 		return nil
 	}
 	started := time.Now()
-	if err := took(message); err != nil || ctx.Err() != nil || reason.didNothing == nil || isFed {
+	err = took(message)
+	if err == nil && limitError != nil && !hasSaidAnything {
+		if restoreError := run.Database().TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
+			return tx.RestoreAgentSpokeFirstAt(run.Agent.ID, previousSpokeFirstAt)
+		}); restoreError != nil {
+			log.Warningf("cannot put back when agent %q last spoke first: %s", run.Agent.ID, restoreError)
+		}
+		return limitError
+	}
+	if err != nil || ctx.Err() != nil || reason.didNothing == nil || isFed {
 		return err
 	}
 	// Once more, when the turn ended having done nothing it was for. A

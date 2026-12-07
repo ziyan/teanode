@@ -426,4 +426,8 @@
     <string name="manage_remove_model">Remove the model?</string>
     <string name="manage_remove_model_detail">Remove %2$s from %1$s? The server refuses while any work still uses it.</string>
     <string name="manage_provider_prices_footer">What a model costs when it has no price of its own.</string>
+    <string name="manage_retry_all">Retry all</string>
+    <string name="manage_queued_again_count">Dead jobs queued again: %1$d</string>
+    <string name="manage_provider_out_of_allowance">Out of allowance until %1$s; work waits and catches up then</string>
+    <string name="manage_provider_out_of_credit">Out of credit; asking again after %1$s</string>
 </resources>
