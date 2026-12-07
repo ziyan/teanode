@@ -6,6 +6,13 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.254.1] - 2026-12-07
+
+### Fixed
+
+- A Codex session that showed nothing on the Coding screen is read again, when its folder was renamed or another session's pane had been given it. (#864)
+- A long conversation's compaction no longer starts over when it is interrupted, so the main chat stops spending minutes on it every turn. (#866)
+
 ## [0.254.0] - 2026-12-04
 
 ### Added
