@@ -128,6 +128,12 @@ type InsightOperation interface {
 	// the given time with something said since it was last described.
 	ListAgentConversationsToDescribe(quietSince time.Time, limit int) ([]*models.AgentConversation, error)
 
+	// ListAgentConversationsToCompact is every conversation a person talks
+	// in (main, named and goal ones, not archived) last used between
+	// activeSince and quietSince whose messages since its last compaction
+	// hold more than minimumCharacters, the most recently used first.
+	ListAgentConversationsToCompact(activeSince, quietSince time.Time, minimumCharacters, limit int) ([]*models.AgentConversation, error)
+
 	// ListDueAgentGoals is every conversation whose goal is working and
 	// whose next turn is due.
 	ListDueAgentGoals(now time.Time, limit int) ([]*models.AgentConversation, error)
@@ -1016,6 +1022,36 @@ func (self *transaction) ListAgentConversationsToDescribe(quietSince time.Time, 
 	if err := self.tx.Where("\"kind\" IN ? AND \"last_at\" < ? AND (\"described_at\" IS NULL OR \"described_at\" < \"last_at\")",
 		[]string{string(models.AgentConversationMain), string(models.AgentConversationNamed)}, quietSince,
 	).Order("\"last_at\" ASC").Limit(limit).Find(&found).Error; err != nil {
+		return nil, err
+	}
+	conversations := make([]*models.AgentConversation, 0, len(found))
+	for index := range found {
+		conversations = append(conversations, conversationFromModel(&found[index]))
+	}
+	return conversations, nil
+}
+
+// ListAgentConversationsToCompact is the conversations whose history has
+// grown past what a turn should carry, measured in characters of what was
+// said and of the tool calls since the last compaction note. The size is a
+// rough first cut, read in the database so that only a few histories are
+// loaded; the agent measures each one properly before it compacts it.
+func (self *transaction) ListAgentConversationsToCompact(activeSince, quietSince time.Time, minimumCharacters, limit int) ([]*models.AgentConversation, error) {
+	if limit <= 0 {
+		limit = 10
+	}
+	var found []agentConversationModel
+	if err := self.tx.Raw(`
+		SELECT c.* FROM "agent_conversation" c
+		WHERE c."kind" IN ('main', 'named', 'goal') AND c."archived_at" IS NULL
+		  AND c."last_at" >= ? AND c."last_at" < ?
+		  AND (
+			SELECT coalesce(sum(length(coalesce(m."content", '')) + length(coalesce(m."tool_calls"::text, ''))), 0)
+			FROM "agent_message" m
+			WHERE m."conversation_id" = c."id"
+			  AND (coalesce(c."compacted_through", '') = '' OR m."id" > c."compacted_through")
+		  ) > ?
+		ORDER BY c."last_at" DESC LIMIT ?`, activeSince, quietSince, minimumCharacters, limit).Scan(&found).Error; err != nil {
 		return nil, err
 	}
 	conversations := make([]*models.AgentConversation, 0, len(found))

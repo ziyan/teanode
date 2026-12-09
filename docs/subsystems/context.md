@@ -167,6 +167,19 @@ A long conversation is folded into a note so the turn can continue.
   the conversation lets one instance do it at a time. A member's turn and a
   read-then-answer run are not compacted this way; a chat's own turn is, like
   any other conversation.
+- **By a sweep of quiet conversations** (`compactQuietConversations`), every
+  10 minutes, for a conversation no turn asked about: one whose compaction
+  after its last turn failed or was cut short by a restart, or whose history
+  grew by what was written into it without a turn, such as an alert. It looks
+  at main, named and goal conversations, not archived, used in the last 14
+  days and quiet for 5 minutes, the most recently used first, and compacts at
+  most 5 of them each time. The database offers 20, picked by the characters
+  said since the last note at 3 a token, so that none past the soft limit is
+  missed; each is measured properly against its agent's model before it is
+  compacted, and one under the limit does not count toward the 5. A
+  compaction has 5 minutes; one of a long backlog keeps the parts it read and
+  the next sweep goes on from there.
+  A chat's conversation is left to its turns.
 - **Before a round**, only past the hard limit: four fifths of the window, or
   30000 when the window is not known, so the request still fits. The person
   waits on this one, which is why it is the last resort. The window is looked
@@ -224,6 +237,11 @@ can all leave one.
 | window / `askHistoryWindowShare` | half the window | the soft limit, when smaller; the short prompt's line |
 | window × `askHardWindowFifths` / 5 | four fifths | history before a round compacts on the reply's path |
 | `idleCompactionDelay` | 45 s | quiet before a compaction |
+| `quietCompactionEvery` | 10 min | how often the sweep of quiet conversations looks |
+| `quietCompactionQuiet` | 5 min | quiet before the sweep compacts a conversation |
+| `quietCompactionActive` | 14 days | how recently a conversation was used for the sweep to look at it |
+| `quietCompactionBatch` | 5 | conversations one sweep compacts |
+| `quietCompactionCandidates` | 20 | conversations one sweep measures |
 | history limit / 2 | 15000 or more | the short prompt, forced deferral |
 | `askHistoryTokens/2` | 15000 | the tail's ceiling |
 | `askTailMessages` | 12 | messages kept verbatim |
