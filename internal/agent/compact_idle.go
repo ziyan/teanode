@@ -40,8 +40,10 @@ const (
 	idleCompactionAttempts = 8
 
 	// idleCompactionTimeout bounds one compaction, the notes of every chunk
-	// included, and is how long another instance leaves it to this one.
-	idleCompactionTimeout = 5 * time.Minute
+	// included, and is how long another instance leaves it to this one. A
+	// part's note takes a minute or two on a large model, and a compaction
+	// out of time keeps the parts it read, so the next one goes on.
+	idleCompactionTimeout = 15 * time.Minute
 )
 
 // The sweep of quiet conversations: how often it looks, how long a

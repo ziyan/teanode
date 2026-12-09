@@ -177,7 +177,7 @@ A long conversation is folded into a note so the turn can continue.
   said since the last note at 3 a token, so that none past the soft limit is
   missed; each is measured properly against its agent's model before it is
   compacted, and one under the limit does not count toward the 5. A
-  compaction has 5 minutes; one of a long backlog keeps the parts it read and
+  compaction has 15 minutes; one of a long backlog keeps the parts it read and
   the next sweep goes on from there.
   A chat's conversation is left to its turns.
 - **Before a round**, only past the hard limit: four fifths of the window, or
@@ -208,7 +208,12 @@ A long conversation is folded into a note so the turn can continue.
    note is all that remains of the older conversation, and says that only the
    person's own words decide what was decided or preferred.
 4. **Store it** as a `compaction` message and set `CompactedThrough` in the
-   same transaction.
+   same transaction. After each chunk but the last the note so far is stored
+   too, through the last message after which no tool call waits for an answer
+   and which the next chunk does not go on with, so a compaction cut short by
+   a restart or its time limit keeps what it read. That is usually not the
+   chunk's last message: a chunk ends when the next message does not fit,
+   and that is mostly a tool's long answer to the chunk's last call.
 5. **Return** the note plus the tail.
 
 ### Reading it back
