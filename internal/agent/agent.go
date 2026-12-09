@@ -145,6 +145,7 @@ type Agent struct {
 	lastRecordingMediaId                 string
 	lastRecordingReferenceReconciliation time.Time
 	lastDescribe                         time.Time
+	lastQuietCompaction                  time.Time
 	lastPriceCheck                       time.Time
 	lastStorageSample                    time.Time
 	lastPlaceNaming                      time.Time
@@ -182,6 +183,10 @@ type Agent struct {
 	checkingPrices  atomic.Bool
 	samplingStorage atomic.Bool
 	namingPlaces    atomic.Bool
+
+	// compactingQuietly is set while the sweep of quiet conversations
+	// compacts them, so that a slow one is not begun twice.
+	compactingQuietly atomic.Bool
 
 	// transcribingVoiceMessages is set while the sweep is writing the words
 	// of voice messages, so that a slow provider is not asked by two sweeps.
@@ -578,6 +583,7 @@ func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	self.postWaitingFiles(ctx)
 	self.scavenge(ctx, now)
 	self.describeInBackground(ctx, now)
+	self.compactQuietConversationsInBackground(ctx, now)
 	self.checkPricesInBackground(ctx, now)
 	self.queueRemembering(ctx, now)
 	self.queueIngestion(ctx, now)
