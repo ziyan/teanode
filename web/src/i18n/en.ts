@@ -8400,13 +8400,13 @@ export const en = {
   'feed.view.dismissed': 'Dismissed',
   'feed.unreadEmpty': 'Nothing unread',
   'appPromo.title': 'TeaNode on your phone',
-  'appPromo.body':
-    'Your feed, chats and mail in your pocket, with notifications, photo backup and passwords. The iPhone and Android apps are in testing: join to try them first.',
+  'appPromo.body': 'Your feed, chats and mail in your pocket, with notifications, photo backup and passwords.',
   'appPromo.iphoneTest': 'Join the iPhone test',
   'appPromo.androidTest': 'Join the Android test',
   'appPromo.iphoneStore': 'Get it on the App Store',
   'appPromo.androidStore': 'Get it on Google Play',
-  'appPromo.testNote': 'The iPhone test opens in TestFlight; the Android test asks for your email first.',
+  'appPromo.testNote':
+    'The apps are in testing. The iPhone test opens in TestFlight; the Android test asks for your email first.',
   'feed.update.title': 'A new version of the dashboard is ready',
   'feed.update.body': 'Reload the page to use it.',
   'feed.update.reload': 'Reload',
