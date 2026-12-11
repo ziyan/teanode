@@ -57,7 +57,7 @@ module.exports = {
     rules: [
       { test: /\.tsx?$/, use: 'ts-loader', exclude: /node_modules/ },
       { test: /\.css$/, use: [MiniCssExtractPlugin.loader, 'css-loader'] },
-      { test: /\.(png|svg|ico|webp)$/, type: 'asset/resource' },
+      { test: /\.(png|svg|ico)$/, type: 'asset/resource' },
     ],
   },
   resolve: { extensions: ['.tsx', '.ts', '.js'] },
