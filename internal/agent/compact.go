@@ -363,6 +363,11 @@ func (self *AskRun) compact(ctx context.Context, provider llm.Provider, model, m
 		}
 		note = thinking.Text
 		if note == "" {
+			// A compaction out of time ends its call with nothing written,
+			// which is not the model's doing.
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
 			return nil, errors.New("the model wrote no note")
 		}
 		// Each part's note is kept as it is written, with the last message
@@ -405,14 +410,18 @@ func (self *AskRun) compact(ctx context.Context, provider llm.Provider, model, m
 
 // checkpointThroughs is, for each part but the last, the last stored message
 // of the parts so far that a note may stand in for before the next part is
-// read, or empty when it may not: the parts hold none, the next part begins
-// inside the same message, or a tool call made in the parts so far is
-// answered in a later part, which would lose the call once the note has taken
-// it in (the cut keeps a call with its answers, see compactCut, and so does a
-// part's; in a group chat other messages can come between a call and its
-// answer). One pass over the messages: a call counts as open from the part
-// that makes it until the part that answers it, and a call nothing answers
-// never holds a checkpoint back.
+// read, or empty when there is none. That is the last message after which no
+// tool call made so far waits for an answer (the cut keeps a call with its
+// answers, see compactCut, and so does a part's; in a group chat other
+// messages can come between a call and its answer) and which is not read on
+// in the next part. It need not be the part's last message: a part usually
+// ends because the next message, a tool's long answer, does not fit, and that
+// answer is to the part's last call, so a checkpoint only at a part's end was
+// almost never made in a conversation of tool calls. The note then also holds
+// what came after the mark, which the next compaction reads again: said twice,
+// never lost. One pass over the messages: a call counts as open from the
+// message that makes it until the one that answers it, and a call nothing
+// answers never holds a checkpoint back.
 func checkpointThroughs(chunks [][]llm.ChatMessage) []string {
 	answered := map[string]bool{}
 	for _, chunk := range chunks {
@@ -424,28 +433,40 @@ func checkpointThroughs(chunks [][]llm.ChatMessage) []string {
 	}
 	open := map[string]bool{}
 	throughs := make([]string, len(chunks))
+	settled := ""
 	for index, chunk := range chunks {
-		for _, message := range chunk {
+		for position, message := range chunk {
 			if message.Role == llm.RoleTool {
 				delete(open, message.ToolCallID)
-				continue
 			}
 			for _, call := range message.ToolCalls {
 				if answered[call.ID] {
 					open[call.ID] = true
 				}
 			}
+			if len(open) > 0 || message.SourceID == "" || isReadOnAfter(chunks, index, position) {
+				continue
+			}
+			settled = message.SourceID
 		}
-		if index == len(chunks)-1 || len(open) > 0 {
-			continue
+		if index < len(chunks)-1 {
+			throughs[index] = settled
 		}
-		through := lastSourceID(chunk)
-		if through == "" || through == firstSourceID(chunks[index+1]) {
-			continue
-		}
-		throughs[index] = through
 	}
 	return throughs
+}
+
+// isReadOnAfter says the message at position of part index goes on in the
+// message after it, as the next of its parts (partsOfMessage).
+func isReadOnAfter(chunks [][]llm.ChatMessage, index, position int) bool {
+	sourceID := chunks[index][position].SourceID
+	if position+1 < len(chunks[index]) {
+		return chunks[index][position+1].SourceID == sourceID
+	}
+	if index+1 < len(chunks) && len(chunks[index+1]) > 0 {
+		return chunks[index+1][0].SourceID == sourceID
+	}
+	return false
 }
 
 // withSharedNotices adds to a note the notice for each kind of shared words
@@ -495,26 +516,6 @@ func (self *AskRun) keepCompaction(ctx context.Context, noteId *string, note, th
 	}
 	self.settings.Conversation.CompactedThrough = through
 	return nil
-}
-
-// lastSourceID and firstSourceID are the stored message a part of the
-// history ends and begins with, or empty when it holds none.
-func lastSourceID(part []llm.ChatMessage) string {
-	for index := len(part) - 1; index >= 0; index-- {
-		if part[index].SourceID != "" {
-			return part[index].SourceID
-		}
-	}
-	return ""
-}
-
-func firstSourceID(part []llm.ChatMessage) string {
-	for _, message := range part {
-		if message.SourceID != "" {
-			return message.SourceID
-		}
-	}
-	return ""
 }
 
 // positionOfSource is where in the history the stored message is, or -1.

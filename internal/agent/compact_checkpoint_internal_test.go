@@ -16,7 +16,8 @@ import (
 )
 
 // A checkpoint is not made where a tool call's answers are split: the
-// answers left behind would be dropped as orphans when the history loads.
+// answers left behind would be dropped as orphans when the history loads. It
+// is made before the call instead.
 func TestCheckpointThroughsKeepToolCallsWithTheirAnswers(t *testing.T) {
 	part := []llm.ChatMessage{
 		{Role: llm.RoleUser, SourceID: "m1"},
@@ -24,14 +25,40 @@ func TestCheckpointThroughsKeepToolCallsWithTheirAnswers(t *testing.T) {
 		{Role: llm.RoleTool, SourceID: "m3", ToolCallID: "call-1"},
 	}
 	next := []llm.ChatMessage{{Role: llm.RoleTool, SourceID: "m4", ToolCallID: "call-2"}}
-	if throughs := checkpointThroughs([][]llm.ChatMessage{part, next}); throughs[0] != "" {
-		t.Fatalf("a checkpoint before a tool's answer would orphan it, got %q", throughs[0])
+	if throughs := checkpointThroughs([][]llm.ChatMessage{part, next}); throughs[0] != "m1" {
+		t.Fatalf("a checkpoint before a tool's answer would orphan it; it goes before the call, got %q", throughs[0])
 	}
 	if throughs := checkpointThroughs([][]llm.ChatMessage{part, {{Role: llm.RoleAssistant, SourceID: "m4"}}}); throughs[0] != "m3" {
 		t.Fatalf("a checkpoint between whole exchanges stands in through the last message, got %q", throughs[0])
 	}
-	if throughs := checkpointThroughs([][]llm.ChatMessage{part, {{Role: llm.RoleTool, SourceID: "m3"}}}); throughs[0] != "" {
+	if throughs := checkpointThroughs([][]llm.ChatMessage{part, {{Role: llm.RoleTool, SourceID: "m3"}}}); throughs[0] != "m1" {
 		t.Fatalf("a message read in parts is kept only once its last part is in, got %q", throughs[0])
+	}
+}
+
+// A part of a conversation of tool calls usually ends on a call whose long
+// answer did not fit, opening the next part. The checkpoint is then the end
+// of the last whole exchange in the part, not none at all, so a compaction
+// cut short still keeps what it read.
+func TestCheckpointThroughsStopBeforeACallAnsweredInTheNextPart(t *testing.T) {
+	chunks := [][]llm.ChatMessage{
+		{
+			{Role: llm.RoleUser, SourceID: "m1"},
+			{Role: llm.RoleAssistant, SourceID: "m2", ToolCalls: []llm.ToolCall{{ID: "call-1"}}},
+			{Role: llm.RoleTool, SourceID: "m3", ToolCallID: "call-1"},
+			{Role: llm.RoleAssistant, SourceID: "m4", ToolCalls: []llm.ToolCall{{ID: "call-2"}}},
+		},
+		{
+			{Role: llm.RoleTool, SourceID: "m5", ToolCallID: "call-2"},
+			{Role: llm.RoleAssistant, SourceID: "m6", ToolCalls: []llm.ToolCall{{ID: "call-3"}}},
+		},
+		{
+			{Role: llm.RoleTool, SourceID: "m7", ToolCallID: "call-3"},
+		},
+	}
+	throughs := checkpointThroughs(chunks)
+	if throughs[0] != "m3" || throughs[1] != "m5" || throughs[2] != "" {
+		t.Fatalf("each checkpoint is the last whole exchange read, got %q", throughs)
 	}
 }
 
@@ -55,8 +82,8 @@ func TestCheckpointThroughsRefuseAnAnswerAfterOtherMessages(t *testing.T) {
 		},
 	}
 	throughs := checkpointThroughs(chunks)
-	if throughs[0] != "" {
-		t.Fatalf("a call answered two messages later holds the checkpoint back, got %q", throughs[0])
+	if throughs[0] != "m1" {
+		t.Fatalf("a call answered two messages later holds the checkpoint back to before it, got %q", throughs[0])
 	}
 	if throughs[1] != "m4" {
 		t.Fatalf("once the answer is in the checkpoint may be made, got %q", throughs[1])
