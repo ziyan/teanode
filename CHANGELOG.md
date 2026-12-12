@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.254.4] - 2026-12-12
+
+### Fixed
+
+- Codex sessions in herdr keep their history when another pane opens in the same directory, and queued questions can be answered one at a time. (#879)
+
 ## [0.254.3] - 2026-12-07
 
 ### Fixed
