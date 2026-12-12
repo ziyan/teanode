@@ -23,9 +23,10 @@ import (
 // it was resumed with, when its command line names one, or else the newest
 // session started in its directory since the process started that no other
 // pane holds, or for a session chosen from Codex's list to resume, the one
-// written to last since then. When two panes herdr knows no session for run Codex in the
-// same directory, which session is whose is not known, and neither is
-// given one: the screen is still there.
+// written to last since then. When two panes with unknown session IDs run
+// Codex in the same directory, directory matching cannot assign either
+// one. An explicit resume ID or a lookup from before the other pane
+// appeared can still identify a pane.
 
 // codexSessionLookEvery is how often a pane's session is looked for again:
 // a new conversation started inside the same Codex is a newer session.
@@ -80,20 +81,59 @@ func (self *Herdr) findCodexSessions(ctx context.Context, agents []*herdrAgent) 
 			unreportedAgents = append(unreportedAgents, agent)
 		}
 	}
-	ambiguousPaneIds := self.ambiguousCodexPanes(ctx, unreportedAgents)
-	seen := map[string]bool{}
-	for _, agent := range agents {
-		if agent.AgentSession != nil || agent.Agent != CodingAgentKindCodex || ambiguousPaneIds[agent.PaneID] {
-			continue
+	// An explicit resume ID identifies its pane even when another Codex
+	// shares the directory. Settle those before considering directory hints.
+	var unresolvedAgents []*herdrAgent
+	paneProcesses := map[string]*herdrProcess{}
+	resumeIds := map[string]string{}
+	resumeCounts := map[string]int{}
+	if len(unreportedAgents) > 1 {
+		for _, agent := range unreportedAgents {
+			if process := self.codexPaneProcess(ctx, agent.PaneID); process != nil {
+				paneProcesses[agent.PaneID] = process
+				if resumedId := resumedCodexSession(process.Argv); resumedId != "" {
+					resumeIds[agent.PaneID] = resumedId
+					resumeCounts[resumedId]++
+				}
+			}
 		}
+	}
+	for _, agent := range unreportedAgents {
+		resumedId := resumeIds[agent.PaneID]
+		if resumedId == "" {
+			unresolvedAgents = append(unresolvedAgents, agent)
+		} else if resumeCounts[resumedId] == 1 && !heldIds[resumedId] {
+			agent.AgentSession = &herdrAgentSession{Value: resumedId}
+			heldIds[resumedId] = true
+		}
+	}
+	ambiguousPaneIds := ambiguousCodexPanes(unresolvedAgents, paneProcesses)
+	seen := map[string]bool{}
+	for _, agent := range unresolvedAgents {
 		seen[agent.PaneID] = true
 		found := self.foundSessions[agent.PaneID]
-		if found == nil || time.Since(found.lookedAt) >= codexSessionLookEvery {
-			found = self.findCodexSession(ctx, agent.PaneID, heldIds)
+		if ambiguousPaneIds[agent.PaneID] {
+			// Opening another pane should not disconnect a session that
+			// was already found. Check that the original process is there.
+			process := paneProcesses[agent.PaneID]
+			if process == nil {
+				continue
+			}
+			if found == nil || found.processID != process.ProcessID {
+				delete(self.foundSessions, agent.PaneID)
+				continue
+			}
+		} else if process := paneProcesses[agent.PaneID]; found == nil ||
+			(process != nil && process.ProcessID != found.processID) || time.Since(found.lookedAt) >= codexSessionLookEvery {
+			if len(unreportedAgents) == 1 {
+				process = self.codexPaneProcess(ctx, agent.PaneID)
+			}
+			found = self.findCodexSession(process, heldIds)
 			self.foundSessions[agent.PaneID] = found
 		}
 		if found.codingSessionID != "" && !heldIds[found.codingSessionID] {
 			agent.AgentSession = &herdrAgentSession{Value: found.codingSessionID}
+			heldIds[found.codingSessionID] = true
 		}
 	}
 	for paneId := range self.foundSessions {
@@ -103,19 +143,30 @@ func (self *Herdr) findCodexSessions(ctx context.Context, agents []*herdrAgent) 
 	}
 }
 
+func (self *Herdr) codexPaneProcess(ctx context.Context, paneId string) *herdrProcess {
+	processes, err := self.client.paneProcesses(ctx, paneId)
+	if err != nil {
+		return nil
+	}
+	if index := slices.IndexFunc(processes, func(process *herdrProcess) bool { return process.Name == "codex" }); index >= 0 {
+		return processes[index]
+	}
+	return nil
+}
+
 // ambiguousCodexPanes are the panes, of those herdr knows no session for,
 // that share a directory with another of them. The directories are those a
 // pane's session is looked for in: where herdr says its agent runs, and
 // where its Codex runs and was started, so two panes that would find the
 // same session are both named, though their current directories differ.
-func (self *Herdr) ambiguousCodexPanes(ctx context.Context, agents []*herdrAgent) map[string]bool {
+func ambiguousCodexPanes(agents []*herdrAgent, paneProcesses map[string]*herdrProcess) map[string]bool {
 	ambiguousPaneIds := map[string]bool{}
 	if len(agents) < 2 {
 		return ambiguousPaneIds
 	}
 	directoriesByPaneId := map[string][]string{}
 	for _, agent := range agents {
-		directoriesByPaneId[agent.PaneID] = self.codexPaneDirectories(ctx, agent)
+		directoriesByPaneId[agent.PaneID] = codexPaneDirectories(agent, paneProcesses[agent.PaneID])
 	}
 	for index, agent := range agents {
 		for _, other := range agents[index+1:] {
@@ -133,19 +184,15 @@ func (self *Herdr) ambiguousCodexPanes(ctx context.Context, agents []*herdrAgent
 // codexPaneDirectories are the directories a Codex pane's session may have
 // been started in: where herdr says its agent runs, and where the pane's
 // Codex process runs and was started.
-func (self *Herdr) codexPaneDirectories(ctx context.Context, agent *herdrAgent) []string {
+func codexPaneDirectories(agent *herdrAgent, process *herdrProcess) []string {
 	directories := []string{}
 	for _, directory := range []string{agentDirectory(agent), agent.Cwd} {
 		if directory != "" && !slices.Contains(directories, directory) {
 			directories = append(directories, directory)
 		}
 	}
-	processes, err := self.client.paneProcesses(ctx, agent.PaneID)
-	if err != nil {
-		return directories
-	}
-	if index := slices.IndexFunc(processes, func(process *herdrProcess) bool { return process.Name == "codex" }); index >= 0 {
-		for _, directory := range codexProcessDirectories(processes[index]) {
+	if process != nil {
+		for _, directory := range codexProcessDirectories(process) {
 			if !slices.Contains(directories, directory) {
 				directories = append(directories, directory)
 			}
@@ -185,17 +232,11 @@ func agentDirectory(agent *herdrAgent) string {
 }
 
 // findCodexSession is the session of the Codex in one pane, or none.
-func (self *Herdr) findCodexSession(ctx context.Context, paneId string, heldIds map[string]bool) *herdrFoundSession {
+func (self *Herdr) findCodexSession(codex *herdrProcess, heldIds map[string]bool) *herdrFoundSession {
 	found := &herdrFoundSession{lookedAt: time.Now()}
-	processes, err := self.client.paneProcesses(ctx, paneId)
-	if err != nil {
+	if codex == nil {
 		return found
 	}
-	index := slices.IndexFunc(processes, func(process *herdrProcess) bool { return process.Name == "codex" })
-	if index < 0 {
-		return found
-	}
-	codex := processes[index]
 	found.processID = codex.ProcessID
 	if codingSessionId := resumedCodexSession(codex.Argv); codingSessionId != "" {
 		found.codingSessionID = codingSessionId
@@ -419,7 +460,7 @@ func (self *Herdr) isPanesCodexSession(ctx context.Context, agents []*herdrAgent
 	for _, other := range agents {
 		if other.PaneID != agent.PaneID && other.Agent == CodingAgentKindCodex &&
 			(other.AgentSession == nil || other.AgentSession.Value == "") &&
-			slices.Contains(self.codexPaneDirectories(ctx, other), header.Payload.Cwd) &&
+			slices.Contains(codexPaneDirectories(other, self.codexPaneProcess(ctx, other.PaneID)), header.Payload.Cwd) &&
 			self.resumedCodexSessionOfPane(ctx, other.PaneID) == "" {
 			return false, true, true
 		}
