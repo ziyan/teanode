@@ -298,6 +298,12 @@ struct ShoppingItemSheet: View {
             }
             .navigationTitle("Item")
             .navigationBarTitleDisplayMode(.inline)
+            .alert("Remove \(shown.itemDescription) from the list?", isPresented: $isConfirmingRemove) {
+                Button("Remove", role: .destructive) { Task { await remove() } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("It is taken off the list for everyone it is shared with.")
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -443,11 +449,6 @@ struct ShoppingItemSheet: View {
                 .tint(.red)
                 .actionColor(isDestructive: true)
                 .disabled(isWorking)
-                .confirmationDialog("Remove \(shown.itemDescription) from the list?", isPresented: $isConfirmingRemove, titleVisibility: .visible) {
-                    Button("Remove", role: .destructive) { Task { await remove() } }
-                } message: {
-                    Text("It is taken off the list for everyone it is shared with.")
-                }
         }
     }
 

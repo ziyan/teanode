@@ -348,6 +348,15 @@ struct ShoppingListScreen: View {
             .onChange(of: model.isDeleted) { _, isDeleted in
                 if isDeleted { dismiss() }
             }
+            .alert(
+                "Remove from the list", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                presenting: removing
+            ) { chosen in
+                Button("Remove", role: .destructive) { Task { await model.remove(chosen) } }
+                Button("Cancel", role: .cancel) {}
+            } message: { chosen in
+                Text("\(chosen.itemDescription) is taken off the list for everyone it is shared with.")
+            }
             .modifier(sheets)
             .sheet(isPresented: $isShowingCart) {
                 ShoppingCartSheet(
@@ -545,14 +554,6 @@ struct ShoppingListScreen: View {
                 Button("Remove", systemImage: "trash", role: .destructive) { removing = item }
                     .tint(.red)
             }
-            .confirmationDialog(
-                "Remove from the list", isPresented: Binding(get: { removing?.id == item.id }, set: { if !$0 { removing = nil } }),
-                titleVisibility: .visible, presenting: removing
-            ) { chosen in
-                Button("Remove", role: .destructive) { Task { await model.remove(chosen) } }
-            } message: { chosen in
-                Text("\(chosen.itemDescription) is taken off the list for everyone it is shared with.")
-            }
     }
 
     private func row(_ item: ShoppingItem) -> some View {
@@ -574,14 +575,6 @@ struct ShoppingListScreen: View {
                     Label("Remove", systemImage: "trash")
                 }
                 .tint(.red)
-            }
-            .confirmationDialog(
-                "Remove from the list", isPresented: Binding(get: { removing?.id == item.id }, set: { if !$0 { removing = nil } }),
-                titleVisibility: .visible, presenting: removing
-            ) { chosen in
-                Button("Remove", role: .destructive) { Task { await model.remove(chosen) } }
-            } message: { chosen in
-                Text("\(chosen.itemDescription) is taken off the list for everyone it is shared with.")
             }
     }
 
