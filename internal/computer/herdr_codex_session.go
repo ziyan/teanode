@@ -60,11 +60,14 @@ type herdrFoundSession struct {
 type codexSessionHeader struct {
 	Type    string `json:"type"`
 	Payload struct {
-		ID         string          `json:"id"`
-		Timestamp  time.Time       `json:"timestamp"`
-		Cwd        string          `json:"cwd"`
-		Originator string          `json:"originator"`
-		Source     json.RawMessage `json:"source"`
+		ID             string          `json:"id"`
+		Timestamp      time.Time       `json:"timestamp"`
+		Cwd            string          `json:"cwd"`
+		Originator     string          `json:"originator"`
+		Source         json.RawMessage `json:"source"`
+		ParentThreadID string          `json:"parent_thread_id"`
+		AgentNickname  string          `json:"agent_nickname"`
+		AgentRole      string          `json:"agent_role"`
 	} `json:"payload"`
 }
 

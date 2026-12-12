@@ -1057,24 +1057,29 @@ func (self *Herdr) read(ctx context.Context, arguments *HerdrArguments) (*HerdrR
 	return result, nil
 }
 
-// subagents is the agents a Claude Code session started for its current
-// request. A Codex session starts none that its history shows, and a session
-// without a history file has started none yet, so both answer with an empty
-// tree rather than a refusal.
+// subagents reads the agents a coding session started for its current request.
 func (self *Herdr) subagents(ctx context.Context, arguments *HerdrArguments) (*HerdrSubagentsResult, error) {
 	session, err := self.session(ctx, arguments.PaneID)
 	if err != nil {
 		return nil, err
 	}
-	if session.CodingAgentKind != CodingAgentKindClaude || session.TranscriptPath == "" {
+	if session.TranscriptPath == "" {
 		return &HerdrSubagentsResult{HerdrSession: session, Subagents: []*HerdrSubagent{}}, nil
 	}
-	result, err := readSubagents(session.TranscriptPath, session.HerdrSessionState, time.Now(), arguments.Offset)
+	var subagents *HerdrSubagentsResult
+	switch session.CodingAgentKind {
+	case CodingAgentKindClaude:
+		subagents, err = readSubagents(session.TranscriptPath, session.HerdrSessionState, time.Now(), arguments.Offset)
+	case CodingAgentKindCodex:
+		subagents, err = readCodexSubagents(ctx, self.home, session.TranscriptPath, session.CodingSessionID, arguments.Offset)
+	default:
+		return &HerdrSubagentsResult{HerdrSession: session, Subagents: []*HerdrSubagent{}}, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the agents of %s: %w", session.named(), err)
 	}
-	result.HerdrSession = session
-	return result, nil
+	subagents.HerdrSession = session
+	return subagents, nil
 }
 
 func (self *Herdr) screen(ctx context.Context, arguments *HerdrArguments) (*HerdrScreenResult, error) {

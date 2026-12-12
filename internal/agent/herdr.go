@@ -226,8 +226,8 @@ type HerdrSubagents struct {
 }
 
 // ReadHerdrSubagents is the agents a session started, as the program on its
-// computer reads them from the files Claude Code keeps beside the session's
-// history.
+// computer reads them from Claude Code's history files or Codex's parent and
+// matched child rollouts.
 func (self *Agent) ReadHerdrSubagents(ctx context.Context, agentId, computerName, paneId string, offset int) (*HerdrSubagents, error) {
 	attached, err := self.herdrComputer(agentId, computerName)
 	if err != nil {
