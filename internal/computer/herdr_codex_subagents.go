@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -73,6 +74,10 @@ type codexSubagentRecord struct {
 		Type             string                     `json:"type"`
 		ThreadID         string                     `json:"thread_id"`
 		Item             *codexSubagentItem         `json:"item"`
+		EventID          string                     `json:"event_id"`
+		Kind             string                     `json:"kind"`
+		AgentThreadID    string                     `json:"agent_thread_id"`
+		AgentPath        string                     `json:"agent_path"`
 		Error            json.RawMessage            `json:"error"`
 		Name             string                     `json:"name"`
 		CallID           string                     `json:"call_id"`
@@ -184,6 +189,16 @@ func (self *codexSubagentHistory) recordItem(item *codexSubagentItem, ownerId st
 			for _, subagentId := range item.ReceiverThreadIDs {
 				if codingSessionIDPattern.MatchString(subagentId) && subagentId != ownerId {
 					self.child(subagentId).started(recordedAt, spawn, item.Model)
+				}
+			}
+		}
+		if item.Status == "completed" {
+			switch item.Tool {
+			case "send_input", "resume_agent", "send_message", "followup_task":
+				for _, subagentId := range item.ReceiverThreadIDs {
+					if child := self.children[subagentId]; child != nil {
+						child.lastInteractedAt = recordedAt
+					}
 				}
 			}
 		}
@@ -335,6 +350,7 @@ func (self *codexSubagentHistory) recordLine(line []byte, ownerId string, create
 			if payload.Name == "spawn_agent" && payload.CallID != "" {
 				var spawn codexSpawnArguments
 				if json.Unmarshal([]byte(payload.Arguments), &spawn) == nil {
+					spawn.Message = firstCharacters(strings.Join(strings.Fields(spawn.Message), " "), subagentsTaskCharacters)
 					self.spawnCalls[payload.CallID] = spawn
 				}
 			}
@@ -360,6 +376,12 @@ func (self *codexSubagentHistory) recordLine(line []byte, ownerId string, create
 			if payload.Item != nil {
 				self.recordItem(payload.Item, ownerId, record.Timestamp, self.spawnCalls[payload.Item.ID])
 			}
+		case "sub_agent_activity":
+			item := codexSubagentItem{
+				Type: "SubAgentActivity", ID: payload.EventID, Kind: payload.Kind,
+				AgentThreadID: payload.AgentThreadID, AgentPath: payload.AgentPath, Model: payload.Model,
+			}
+			self.recordItem(&item, ownerId, record.Timestamp, self.spawnCalls[payload.EventID])
 		case "collab_agent_spawn_end":
 			if payload.SenderThreadID == ownerId && payload.NewThreadID != ownerId && codingSessionIDPattern.MatchString(payload.NewThreadID) {
 				child := self.child(payload.NewThreadID)
@@ -424,6 +446,19 @@ func codexSubagentMetadata(header *codexSessionHeader) (parentId, nickname, role
 	return parentId, nickname, role
 }
 
+// codexRolloutsBySuffix indexes the session paths once for the tree read.
+// The last part of an ID narrows the file candidates before checking the
+// whole ID.
+func codexRolloutsBySuffix(home string) map[string][]string {
+	rollouts, _ := filepath.Glob(filepath.Join(home, ".codex", "sessions", "*", "*", "*", "rollout-*.jsonl"))
+	bySuffix := map[string][]string{}
+	for _, transcriptPath := range rollouts {
+		suffix := transcriptPath[strings.LastIndexByte(transcriptPath, '-')+1:]
+		bySuffix[suffix] = append(bySuffix[suffix], transcriptPath)
+	}
+	return bySuffix
+}
+
 func readCodexSubagents(ctx context.Context, home, transcriptPath, codingSessionId string, offset int) (*HerdrSubagentsResult, error) {
 	sessionHistory, err := readCodexSubagentHistory(ctx, transcriptPath, codingSessionId, nil)
 	if err != nil {
@@ -433,6 +468,10 @@ func readCodexSubagents(ctx context.Context, home, transcriptPath, codingSession
 		SessionModelName: sessionHistory.sessionModelName, RequestStartedAt: sessionHistory.requestStartedAt,
 		Subagents: []*HerdrSubagent{},
 	}
+	if len(sessionHistory.children) == 0 {
+		return subagents, nil
+	}
+	rollouts := codexRolloutsBySuffix(home)
 	var candidates []*subagentCandidate
 	seenIds := map[string]bool{codingSessionId: true}
 	var addChildren func(history *codexSubagentHistory, parentId string, spawnDepth int)
@@ -447,7 +486,14 @@ func readCodexSubagents(ctx context.Context, home, transcriptPath, codingSession
 				child.subagent.ParentSubagentID = parentId
 			}
 			var childHistory *codexSubagentHistory
-			childPath := findTranscript(home, CodingAgentKindCodex, subagentId)
+			suffix := subagentId[strings.LastIndexByte(subagentId, '-')+1:] + ".jsonl"
+			var matches []string
+			for _, transcriptPath := range rollouts[suffix] {
+				if strings.HasSuffix(transcriptPath, "-"+subagentId+".jsonl") {
+					matches = append(matches, transcriptPath)
+				}
+			}
+			childPath := newestTranscript(matches)
 			if childPath != "" {
 				if header := readCodexSessionHeader(childPath); header != nil && header.Payload.ID == subagentId {
 					reportedParentId, nickname, role := codexSubagentMetadata(header)
@@ -469,6 +515,7 @@ func readCodexSubagents(ctx context.Context, home, transcriptPath, codingSession
 				}
 			}
 			seenIds[subagentId] = true
+			candidateCount := len(candidates)
 			if childHistory != nil {
 				if childHistory.sessionModelName != "" {
 					child.subagent.ModelName = childHistory.sessionModelName
@@ -493,8 +540,11 @@ func readCodexSubagents(ctx context.Context, home, transcriptPath, codingSession
 			if child.lastInteractedAt != nil && (lastUsedAt == nil || child.lastInteractedAt.After(*lastUsedAt)) {
 				lastUsedAt = child.lastInteractedAt
 			}
+			if child.subagent.EndedAt != nil && (lastUsedAt == nil || child.subagent.EndedAt.After(*lastUsedAt)) {
+				lastUsedAt = child.subagent.EndedAt
+			}
 			isFromEarlier := subagents.RequestStartedAt != nil && lastUsedAt != nil && lastUsedAt.Before(*subagents.RequestStartedAt)
-			if !isFromEarlier || child.subagent.SubagentState == HerdrSubagentStateRunning {
+			if !isFromEarlier || child.subagent.SubagentState == HerdrSubagentStateRunning || len(candidates) > candidateCount {
 				candidates = append(candidates, &subagentCandidate{subagent: &child.subagent})
 			}
 		}

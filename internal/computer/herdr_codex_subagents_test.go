@@ -149,3 +149,67 @@ func TestHerdrCodexSubagentsReadsLegacyCollaborationItems(t *testing.T) {
 		t.Errorf("wrong legacy agent: %+v", child)
 	}
 }
+
+func TestHerdrCodexSubagentsKeepsCurrentWorkFromEarlierAgents(t *testing.T) {
+	home := t.TempDir()
+	const rootID = "session-root"
+	const finishingID = "session-finishing"
+	const parentID = "session-parent"
+	const descendantID = "session-descendant"
+	transcriptPath := writeCodexHistory(t, home, rootID, `{"timestamp":"2030-01-02T11:48:00Z","type":"session_meta","payload":{"id":"session-root","source":"cli"}}
+{"timestamp":"2030-01-02T11:49:00Z","type":"event_msg","payload":{"type":"task_started","turn_id":"turn-earlier"}}
+{"timestamp":"2030-01-02T11:49:01Z","type":"event_msg","payload":{"type":"item_completed","thread_id":"session-root","item":{"type":"SubAgentActivity","kind":"started","agent_thread_id":"session-finishing"}}}
+{"timestamp":"2030-01-02T11:49:02Z","type":"event_msg","payload":{"type":"item_completed","thread_id":"session-root","item":{"type":"SubAgentActivity","kind":"started","agent_thread_id":"session-parent"}}}
+{"timestamp":"2030-01-02T11:50:00Z","type":"event_msg","payload":{"type":"item_completed","thread_id":"session-root","item":{"type":"SubAgentActivity","kind":"completed","agent_thread_id":"session-parent"}}}
+{"timestamp":"2030-01-02T11:51:00Z","type":"event_msg","payload":{"type":"task_started","turn_id":"turn-current"}}
+{"timestamp":"2030-01-02T11:51:01Z","type":"event_msg","payload":{"type":"item_completed","thread_id":"session-root","item":{"type":"SubAgentActivity","kind":"completed","agent_thread_id":"session-finishing"}}}
+`)
+	writeCodexHistory(t, home, parentID, `{"timestamp":"2030-01-02T11:49:02Z","type":"session_meta","payload":{"id":"session-parent","timestamp":"2030-01-02T11:49:02Z","source":{"subagent":{"thread_spawn":{"parent_thread_id":"session-root","depth":1}}}}}
+{"timestamp":"2030-01-02T11:49:03Z","type":"event_msg","payload":{"type":"task_started","turn_id":"turn-parent"}}
+{"timestamp":"2030-01-02T11:49:04Z","type":"event_msg","payload":{"type":"item_completed","thread_id":"session-parent","item":{"type":"SubAgentActivity","kind":"started","agent_thread_id":"session-descendant"}}}
+{"timestamp":"2030-01-02T11:49:59Z","type":"event_msg","payload":{"type":"task_complete","turn_id":"turn-parent"}}
+`)
+
+	subagents, err := readCodexSubagents(context.Background(), home, transcriptPath, rootID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finishing := subagentByID(subagents, finishingID)
+	if finishing == nil || finishing.SubagentState != HerdrSubagentStateDone || finishing.EndedAt == nil {
+		t.Errorf("agent that finished during the current request = %+v", finishing)
+	}
+	parent := subagentByID(subagents, parentID)
+	if parent == nil || parent.SubagentState != HerdrSubagentStateDone {
+		t.Errorf("parent of the still running descendant = %+v", parent)
+	}
+	descendant := subagentByID(subagents, descendantID)
+	if descendant == nil || descendant.ParentSubagentID != parentID || descendant.SpawnDepth != 2 || descendant.SubagentState != HerdrSubagentStateRunning {
+		t.Errorf("running descendant = %+v", descendant)
+	}
+}
+
+func TestHerdrCodexSubagentsReadsLegacyActivityForReusedAgents(t *testing.T) {
+	home := t.TempDir()
+	const rootID = "session-root"
+	const childID = "session-child"
+	transcriptPath := writeCodexHistory(t, home, rootID, `{"timestamp":"2030-01-02T11:48:00Z","type":"session_meta","payload":{"id":"session-root","source":"cli"}}
+{"timestamp":"2030-01-02T11:49:00Z","type":"event_msg","payload":{"type":"task_started","turn_id":"turn-earlier"}}
+{"timestamp":"2030-01-02T11:49:01Z","type":"response_item","payload":{"type":"function_call","name":"spawn_agent","call_id":"spawn-child","arguments":"{\"task_name\":\"reviewer\",\"message\":\"Review the outline\"}"}}
+{"timestamp":"2030-01-02T11:49:02Z","type":"event_msg","payload":{"type":"sub_agent_activity","event_id":"spawn-child","agent_thread_id":"session-child","agent_path":"/root/reviewer","kind":"started"}}
+{"timestamp":"2030-01-02T11:51:00Z","type":"event_msg","payload":{"type":"task_started","turn_id":"turn-current"}}
+{"timestamp":"2030-01-02T11:51:01Z","type":"event_msg","payload":{"type":"sub_agent_activity","event_id":"reuse-child","agent_thread_id":"session-child","agent_path":"/root/reviewer","kind":"interacted"}}
+`)
+	writeCodexHistory(t, home, childID, `{"timestamp":"2030-01-02T11:49:02Z","type":"session_meta","payload":{"id":"session-child","timestamp":"2030-01-02T11:49:02Z","source":{"subagent":{"thread_spawn":{"parent_thread_id":"session-root","depth":1}}}}}
+{"timestamp":"2030-01-02T11:49:03Z","type":"event_msg","payload":{"type":"task_started","turn_id":"turn-child"}}
+{"timestamp":"2030-01-02T11:50:00Z","type":"event_msg","payload":{"type":"task_complete","turn_id":"turn-child"}}
+`)
+
+	subagents, err := readCodexSubagents(context.Background(), home, transcriptPath, rootID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := subagentByID(subagents, childID)
+	if child == nil || child.SubagentName != "reviewer" || child.TaskText != "Review the outline" || child.SubagentState != HerdrSubagentStateDone {
+		t.Errorf("reused agent from legacy activity = %+v", child)
+	}
+}
