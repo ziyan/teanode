@@ -234,7 +234,7 @@ func TestAClaudeQuestionHerdrCallsIdleIsAsking(t *testing.T) {
 const codexHistoryAsking = `{"type":"event_msg","payload":{"type":"task_started"}}
 {"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>cwd</environment_context>"}]}}
 {"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Pick a fruit for the example."}]}}
-{"type":"response_item","payload":{"type":"function_call","name":"request_user_input_async","call_id":"call-1","arguments":"{\"questions\":[{\"title\":\"Which fruit should we pick?\",\"options\":[\"Apple\",\"Banana\"]}]}"}}
+{"type":"response_item","payload":{"type":"function_call","name":"request_user_input","call_id":"call-1","arguments":"{\"questions\":[{\"title\":\"Which fruit should we pick?\",\"options\":[\"Apple\",\"Banana\"]}]}"}}
 {"type":"response_item","payload":{"type":"function_call_output","call_id":"call-1","output":"{\"accepted\":true}"}}
 {"type":"event_msg","payload":{"type":"task_complete"}}
 `
@@ -1695,5 +1695,62 @@ func TestCodexSessionInTheRunningDirectoryWinsOverTheLaunchDirectory(t *testing.
 	herdr = NewHerdr(home)
 	if got := sessionOfPaneForTest(t, herdr, "w1:p1"); got != "session-running" {
 		t.Fatalf("with a session in the running directory the pane has %q", got)
+	}
+}
+
+func TestExplicitCodexResumesInOneDirectoryHaveTheirOwnTurns(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	startedAt := time.Now()
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "", "")
+	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "", "")
+	fake.processes = map[string][]map[string]any{
+		"w1:p1": codexProcess(200, "/work/example", "resume", "session-first"),
+		"w2:p1": codexProcess(300, "/work/example", "resume", "session-second"),
+	}
+	writeCodexSession(t, home, "session-first", startedAt, nil)
+	writeCodexSession(t, home, "session-second", startedAt, nil)
+	herdr := NewHerdr(home)
+	for paneId, expectedTurn := range map[string]string{
+		"w1:p1": "answer of session-first",
+		"w2:p1": "answer of session-second",
+	} {
+		read, err := readTurnsForTest(t, herdr, paneId)
+		if err != nil || len(read.Turns) != 1 || read.Turns[0].TurnText != expectedTurn {
+			t.Errorf("pane %s: %+v, error %v", paneId, read, err)
+		}
+	}
+}
+
+func TestCodexKeepsItsTurnsWhenAnotherPaneOpensInItsDirectory(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	startedAt := time.Now()
+	startCodexAt(t, startedAt)
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "idle", "", "")
+	fake.processes = map[string][]map[string]any{"w1:p1": codexProcess(200, "/work/example")}
+	writeCodexSession(t, home, "session-first", startedAt, nil)
+	herdr := NewHerdr(home)
+	if read, err := readTurnsForTest(t, herdr, "w1:p1"); err != nil || read.HerdrSession.CodingSessionID != "session-first" {
+		t.Fatalf("initial session: %+v, error %v", read, err)
+	}
+
+	fake.setAgent("w2:p1", CodingAgentKindCodex, "idle", "", "")
+	fake.mutex.Lock()
+	fake.processes["w2:p1"] = codexProcess(300, "/work/example")
+	fake.mutex.Unlock()
+	writeCodexSession(t, home, "session-second", startedAt.Add(time.Second), nil)
+	if read, err := readTurnsForTest(t, herdr, "w1:p1"); err != nil || read.HerdrSession.CodingSessionID != "session-first" {
+		t.Fatalf("original pane lost its session: %+v, error %v", read, err)
+	}
+	if _, err := readTurnsForTest(t, herdr, "w2:p1"); err == nil {
+		t.Fatal("unidentified pane was given a transcript")
+	}
+
+	fake.mutex.Lock()
+	fake.processes["w1:p1"] = codexProcess(400, "/work/example")
+	fake.mutex.Unlock()
+	if _, err := readTurnsForTest(t, herdr, "w1:p1"); err == nil {
+		t.Fatal("replacement process inherited the original history")
 	}
 }

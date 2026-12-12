@@ -1,0 +1,328 @@
+package computer
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type codexQueuedQuestion struct {
+	Title   string   `json:"title"`
+	Options []string `json:"options"`
+}
+
+func (self codexQueuedQuestion) herdrQuestion(messageId string, questionIndex int) *HerdrQuestion {
+	if messageId == "" || strings.TrimSpace(self.Title) == "" {
+		return nil
+	}
+	// Codex identifies each question by its source message and original index.
+	questionId, _ := json.Marshal([]any{"request_user_input_async", messageId, questionIndex})
+	question := &HerdrQuestion{
+		HerdrQuestionKind: HerdrQuestionKindQuestion, QuestionText: self.Title,
+		codexQueuedQuestionID: string(questionId),
+	}
+	for _, option := range self.Options[:min(len(self.Options), 32)] {
+		if len(option) > 512 {
+			continue
+		}
+		question.Options = append(question.Options, HerdrQuestionOption{
+			OptionNumber: len(question.Options) + 1, OptionLabel: option, HerdrOptionKind: HerdrOptionKindChoice,
+		})
+	}
+	question.Options = append(question.Options, HerdrQuestionOption{
+		OptionNumber: len(question.Options) + 1, OptionLabel: "Type something", HerdrOptionKind: HerdrOptionKindFreeText,
+	})
+	question.QuestionFingerprint = questionFingerprint(question) + ":" + question.codexQueuedQuestionID
+	return question
+}
+
+type codexQuestionReply struct {
+	QuestionItemID string `json:"questionItemId"`
+	Answer         string `json:"answer"`
+}
+
+func codexQuestionReplies(text string) []codexQuestionReply {
+	const opening = "<send_user_message_question_reply>"
+	const closing = "</send_user_message_question_reply>"
+	if strings.HasPrefix(text, "# Context from my IDE setup:\n") {
+		if index := strings.LastIndex(text, "\n## My request for Codex:\n"); index >= 0 {
+			text = text[index+len("\n## My request for Codex:\n"):]
+		}
+	}
+	body, hasOpening := strings.CutPrefix(strings.TrimSpace(text), opening)
+	body, hasClosing := strings.CutSuffix(body, closing)
+	if !hasOpening || !hasClosing {
+		return nil
+	}
+	var replies []codexQuestionReply
+	if json.Unmarshal([]byte(body), &replies) == nil {
+		return replies
+	}
+	var reply codexQuestionReply
+	if json.Unmarshal([]byte(body), &reply) == nil && reply.QuestionItemID != "" {
+		return []codexQuestionReply{reply}
+	}
+	return nil
+}
+
+func (self *codexLifecycle) removeQueuedQuestion(questionId string) {
+	self.queuedQuestions = slices.DeleteFunc(self.queuedQuestions, func(question *HerdrQuestion) bool {
+		if question.codexQueuedQuestionID == questionId {
+			return true
+		}
+		// Early desktop clients identified the entire source message.
+		var identity []json.RawMessage
+		var messageId string
+		return json.Unmarshal([]byte(question.codexQueuedQuestionID), &identity) == nil && len(identity) == 3 &&
+			json.Unmarshal(identity[1], &messageId) == nil && messageId == questionId
+	})
+}
+
+var (
+	codexQuestionSummary      = regexp.MustCompile(`^\? (\d+) questions?(?: · \d+s)?$`)
+	codexQuestionProgress     = regexp.MustCompile(`^\d+ of \d+$`)
+	codexSelectedOptionPrefix = regexp.MustCompile(`^\s*›\s*\d+\.\s*`)
+)
+
+type codexQuestionEditor struct {
+	lines         []string
+	questionCount int
+	openKey       string
+	isExpanded    bool
+}
+
+func codexQuestionEditorOnScreen(screen string) codexQuestionEditor {
+	lines := strings.Split(strings.TrimRight(screen, "\r\n "), "\n")
+	// The footer belongs to the editor only when it is still at the bottom.
+	// Read it before the collapsed indicator, which can also be in scrollback.
+	for index := len(lines) - 1; index >= max(0, len(lines)-5); index-- {
+		footer := strings.Join(strings.Fields(strings.Join(lines[index:], " ")), " ")
+		if strings.HasPrefix(footer, "enter submit") &&
+			(strings.Contains(footer, " main prompt") || strings.Contains(footer, " prev question") || strings.Contains(footer, " skip")) {
+			return codexQuestionEditor{lines: lines[:index], isExpanded: true}
+		}
+	}
+	for index := len(lines) - 2; index >= max(0, len(lines)-14); index-- {
+		summary := codexQuestionSummary.FindStringSubmatch(strings.TrimSpace(lines[index]))
+		if summary == nil {
+			continue
+		}
+		questionCount, _ := strconv.Atoi(summary[1])
+		var openKey string
+		switch strings.TrimSpace(lines[index+1]) {
+		case "⇧← to answer", "Shift+Left to answer":
+			openKey = "shift+left"
+		case "⌥↑ to answer", "Alt+Up to answer":
+			openKey = "alt+up"
+		}
+		return codexQuestionEditor{questionCount: questionCount, openKey: openKey}
+	}
+	return codexQuestionEditor{}
+}
+
+func (self codexQuestionEditor) question(questions []*HerdrQuestion) *HerdrQuestion {
+	if !self.isExpanded {
+		// Codex can remove a question from its screen before its reply
+		// reaches the history. The counts must agree before using the head.
+		if self.openKey != "" && self.questionCount > 0 && self.questionCount == len(questions) {
+			first := questions[0]
+			title := codexScreenText(first.QuestionText)
+			if !slices.ContainsFunc(questions[1:], func(question *HerdrQuestion) bool {
+				return codexScreenText(question.QuestionText) == title
+			}) {
+				return first
+			}
+		}
+		return nil
+	}
+	var matched *HerdrQuestion
+	for _, question := range questions {
+		if self.showsQuestion(question) {
+			if matched != nil {
+				return nil
+			}
+			matched = question
+		}
+	}
+	return matched
+}
+
+func (self codexQuestionEditor) showsQuestion(question *HerdrQuestion) bool {
+	// The text directly above the options or blank answer field is the
+	// question. Compare across line wrapping and Markdown emphasis.
+	if !self.isExpanded {
+		return false
+	}
+	lines := self.lines
+	if len(question.Options) == 1 {
+		end := len(lines)
+		for end > 0 && strings.TrimSpace(lines[end-1]) == "" {
+			end--
+		}
+		if end == 0 || strings.TrimSpace(lines[end-1]) != "Type your answer" {
+			return false
+		}
+		lines = lines[:end-1]
+	} else {
+		// The selected option is always in the editor, possibly after
+		// earlier numbered rows. Stop at the first contiguous option group.
+		lastOptionIndex := -1
+		for index, line := range lines {
+			if codexSelectedOptionPrefix.MatchString(line) {
+				lastOptionIndex = index
+			}
+		}
+		if lastOptionIndex < 0 {
+			return false
+		}
+		firstOptionIndex := lastOptionIndex
+		for index := lastOptionIndex - 1; index >= 0; index-- {
+			line := lines[index]
+			if strings.TrimSpace(line) == "" {
+				break
+			}
+			if herdrOptionPattern.MatchString(line) {
+				firstOptionIndex = index
+			}
+		}
+		lines = lines[:firstOptionIndex]
+	}
+	title := codexScreenText(question.QuestionText)
+	for index := len(lines) - 1; index >= 0; index-- {
+		if codexQuestionProgress.MatchString(strings.TrimSpace(lines[index])) {
+			break
+		}
+		candidate := codexScreenText(strings.Join(lines[index:], " "))
+		if candidate == title {
+			return title != ""
+		}
+		if len(candidate) >= len(title) {
+			break
+		}
+	}
+	return false
+}
+
+var codexScreenFormatting = strings.NewReplacer("**", "", "__", "", "`", "")
+
+func codexScreenText(text string) string {
+	return strings.Join(strings.Fields(codexScreenFormatting.Replace(text)), " ")
+}
+
+func (self codexQuestionEditor) selectedOption() (int, string) {
+	for index := len(self.lines) - 1; index >= 0; index-- {
+		if match := herdrOptionPattern.FindStringSubmatch(self.lines[index]); match != nil && match[2] == "›" {
+			number, _ := strconv.Atoi(match[4])
+			labelLines := []string{match[6]}
+			for _, line := range self.lines[index+1:] {
+				if strings.TrimSpace(line) == "" || !isContinuation(line, optionLabelColumn(match)) || herdrOptionPattern.MatchString(line) {
+					break
+				}
+				labelLines = append(labelLines, line)
+			}
+			return number, codexScreenText(strings.Join(labelLines, " "))
+		}
+	}
+	return 0, ""
+}
+
+func (self *Herdr) answerCodexQueuedQuestion(ctx context.Context, paneId string, question *HerdrQuestion, optionNumbers []int, freeText string) (string, error) {
+	freeText = strings.TrimSpace(freeText)
+	if len(optionNumbers) == 0 && freeText != "" {
+		optionNumbers = []int{len(question.Options)}
+	}
+	if len(optionNumbers) != 1 || optionNumbers[0] < 1 || optionNumbers[0] > len(question.Options) {
+		return "", errors.New("choose one option from the queued question")
+	}
+	option := question.Options[optionNumbers[0]-1]
+	isFreeText := option.HerdrOptionKind == HerdrOptionKindFreeText
+	if isFreeText && freeText == "" {
+		return "", errors.New("the selected option takes text")
+	}
+	readEditor := func() (codexQuestionEditor, error) {
+		screen, err := self.client.readAgent(ctx, paneId, "visible", 0)
+		return codexQuestionEditorOnScreen(screen), err
+	}
+	editor, err := readEditor()
+	if err != nil {
+		return "", err
+	}
+	if editor.openKey != "" {
+		if err := self.client.sendKeys(ctx, paneId, []string{editor.openKey}); err != nil {
+			return "", err
+		}
+	}
+	// Give Codex time to redraw after navigation. The editor title and,
+	// for choices, the selected label must be visible before submitting.
+	waitForEditor := func(optionNumber int) (codexQuestionEditor, error) {
+		deadline := time.Now().Add(herdrAnswerSettle)
+		for {
+			editor, err := readEditor()
+			if err != nil {
+				return editor, err
+			}
+			selected, _ := editor.selectedOption()
+			if editor.showsQuestion(question) && (optionNumber == 0 || selected == optionNumber) {
+				return editor, nil
+			}
+			if time.Now().After(deadline) {
+				return editor, errors.New("the queued question editor could not be verified on screen")
+			}
+			select {
+			case <-ctx.Done():
+				return editor, ctx.Err()
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
+	}
+	editor, err = waitForEditor(0)
+	if err != nil {
+		return "", err
+	}
+	if len(question.Options) > 1 {
+		selected, _ := editor.selectedOption()
+		if selected == 0 || selected > len(question.Options) {
+			return "", errors.New("the queued question has no visible selected option")
+		}
+		if selected != option.OptionNumber {
+			key, distance := "down", option.OptionNumber-selected
+			if distance < 0 {
+				key, distance = "up", -distance
+			}
+			keys := make([]string, distance)
+			for index := range keys {
+				keys[index] = key
+			}
+			if err := self.client.sendKeys(ctx, paneId, keys); err != nil {
+				return "", err
+			}
+			editor, err = waitForEditor(option.OptionNumber)
+			if err != nil {
+				return "", err
+			}
+		}
+		_, selectedLabel := editor.selectedOption()
+		if (!isFreeText && selectedLabel != codexScreenText(option.OptionLabel)) ||
+			(isFreeText && selectedLabel != "Other" && selectedLabel != "Other (write an answer)") {
+			return "", errors.New("the selected option changed or has a draft on screen")
+		}
+	}
+	answeredWith := fmt.Sprintf("%d. %s", option.OptionNumber, option.OptionLabel)
+	if isFreeText {
+		if err := self.client.sendText(ctx, paneId, freeText); err != nil {
+			return "", err
+		}
+		time.Sleep(herdrKeyGap)
+		answeredWith = strconv.Quote(freeText)
+	}
+	if err := self.client.sendKeys(ctx, paneId, []string{"enter"}); err != nil {
+		return "", err
+	}
+	return answeredWith, nil
+}

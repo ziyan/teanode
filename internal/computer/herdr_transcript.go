@@ -440,8 +440,16 @@ func codexTurnsOfLine(line []byte) []*HerdrTurn {
 				}
 				continue
 			}
-			if role == HerdrTurnRolePerson && codexInjected.MatchString(content.Text) {
-				continue
+			if role == HerdrTurnRolePerson {
+				if replies := codexQuestionReplies(content.Text); len(replies) > 0 {
+					for _, reply := range replies {
+						said = append(said, reply.Answer)
+					}
+					continue
+				}
+				if codexInjected.MatchString(content.Text) {
+					continue
+				}
 			}
 			said = append(said, content.Text)
 		}
@@ -595,14 +603,16 @@ func claudeAnswerOf(path, questionText string) string {
 // codexLifecycle is what the end of a Codex history file says about now:
 // whether a turn runs, and the question waiting for the person, if any.
 type codexLifecycle struct {
-	isWorking bool
-	question  *HerdrQuestion
+	isWorking       bool
+	question        *HerdrQuestion
+	queuedQuestions []*HerdrQuestion
 }
 
 // codexLifecycleRead is a lifecycle read from a file as it stood, kept so
 // that a file that has not changed since is not read again at every look.
 type codexLifecycleRead struct {
 	byteCount  int64
+	byteLimit  int64
 	modifiedAt time.Time
 	lifecycle  *codexLifecycle
 }
@@ -612,13 +622,11 @@ var (
 	codexLifecycleReads = map[string]*codexLifecycleRead{}
 )
 
-// readCodexLifecycle reads it from the end of the file. A question is
-// waiting when Codex asked one with request_user_input, the call was taken
-// to wait for the person ({"accepted":true}), and the person has said
-// nothing since: the turn ends at the question, and the answer is the
-// person's next message. A call answered with anything else (refused in
-// this mode, or answered in a picker in the terminal) waits on nobody.
-func readCodexLifecycle(path string) (*codexLifecycle, error) {
+// readCodexLifecycle reads the turn and question records near the end of
+// the file. A legacy question waits for a typed prompt when its tool
+// returned {"accepted":true}. The queued editor records each question and
+// reply separately, and the screen confirms which question is still open.
+func readCodexLifecycle(path string, byteLimit int64) (*codexLifecycle, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -626,10 +634,10 @@ func readCodexLifecycle(path string) (*codexLifecycle, error) {
 	codexLifecycleMutex.Lock()
 	cached := codexLifecycleReads[path]
 	codexLifecycleMutex.Unlock()
-	if cached != nil && cached.byteCount == info.Size() && cached.modifiedAt.Equal(info.ModTime()) {
+	if cached != nil && cached.byteLimit >= byteLimit && cached.byteCount == info.Size() && cached.modifiedAt.Equal(info.ModTime()) {
 		return cached.lifecycle, nil
 	}
-	lifecycle, err := readCodexLifecycleNow(path)
+	lifecycle, err := readCodexLifecycleNow(path, byteLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -637,12 +645,12 @@ func readCodexLifecycle(path string) (*codexLifecycle, error) {
 	if len(codexLifecycleReads) > 256 {
 		codexLifecycleReads = map[string]*codexLifecycleRead{}
 	}
-	codexLifecycleReads[path] = &codexLifecycleRead{byteCount: info.Size(), modifiedAt: info.ModTime(), lifecycle: lifecycle}
+	codexLifecycleReads[path] = &codexLifecycleRead{byteCount: info.Size(), byteLimit: byteLimit, modifiedAt: info.ModTime(), lifecycle: lifecycle}
 	codexLifecycleMutex.Unlock()
 	return lifecycle, nil
 }
 
-func readCodexLifecycleNow(path string) (*codexLifecycle, error) {
+func readCodexLifecycleNow(path string, byteLimit int64) (*codexLifecycle, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -652,7 +660,7 @@ func readCodexLifecycleNow(path string) (*codexLifecycle, error) {
 	if err != nil {
 		return nil, err
 	}
-	lines, _, err := tailLines(file, info.Size(), transcriptLifecycleBytes)
+	lines, _, err := tailLines(file, info.Size(), byteLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -668,7 +676,13 @@ func readCodexLifecycleNow(path string) (*codexLifecycle, error) {
 				Arguments string          `json:"arguments"`
 				CallID    string          `json:"call_id"`
 				Output    json.RawMessage `json:"output"`
-				Content   []struct {
+				Item      struct {
+					Type      string                `json:"type"`
+					ID        string                `json:"id"`
+					Questions []codexQueuedQuestion `json:"questions"`
+				} `json:"item"`
+				Content []struct {
+					Type string `json:"type"`
 					Text string `json:"text"`
 				} `json:"content"`
 			} `json:"payload"`
@@ -682,7 +696,13 @@ func readCodexLifecycleNow(path string) (*codexLifecycle, error) {
 			lifecycle.isWorking = true
 		case record.Type == "event_msg" && (payload.Type == "task_complete" || payload.Type == "turn_aborted"):
 			lifecycle.isWorking = false
-		case record.Type == "response_item" && payload.Type == "function_call" && strings.HasPrefix(payload.Name, "request_user_input"):
+		case record.Type == "event_msg" && payload.Type == "item_completed" && payload.Item.Type == "AgentMessage":
+			for index, queuedQuestion := range payload.Item.Questions {
+				if question := queuedQuestion.herdrQuestion(payload.Item.ID, index); question != nil {
+					lifecycle.queuedQuestions = append(lifecycle.queuedQuestions, question)
+				}
+			}
+		case record.Type == "response_item" && payload.Type == "function_call" && payload.Name == "request_user_input":
 			lifecycle.question = codexQuestionOf(payload.Arguments)
 			questionCallId = payload.CallID
 		case record.Type == "response_item" && payload.Type == "function_call_output" && payload.CallID != "" && payload.CallID == questionCallId:
@@ -695,9 +715,17 @@ func readCodexLifecycleNow(path string) (*codexLifecycle, error) {
 			}
 		case record.Type == "response_item" && payload.Type == "message" && payload.Role == "user":
 			for _, content := range payload.Content {
-				if !codexInjected.MatchString(content.Text) {
+				if replies := codexQuestionReplies(content.Text); len(replies) > 0 {
+					for _, reply := range replies {
+						lifecycle.removeQueuedQuestion(reply.QuestionItemID)
+					}
+					continue
+				}
+				if content.Type == "input_image" || (strings.TrimSpace(content.Text) != "" && !codexInjected.MatchString(content.Text)) {
 					lifecycle.question = nil
-					break
+					// A new prompt dismisses Codex's queued questions. Replies
+					// carry the question ID and dismiss only what they answer.
+					lifecycle.queuedQuestions = nil
 				}
 			}
 		}

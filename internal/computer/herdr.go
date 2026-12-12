@@ -158,7 +158,8 @@ type HerdrSession struct {
 
 	// isScreenUnread says the screen could not be read this time, so what
 	// was seen of the pane before stands.
-	isScreenUnread bool
+	isScreenUnread         bool
+	isCodexQuestionWaiting bool
 }
 
 // HerdrArguments are what every herdr action may be given.
@@ -723,20 +724,36 @@ func (self *Herdr) observe(ctx context.Context, agent *herdrAgent, reports map[s
 	}
 	var lifecycle *codexLifecycle
 	if agent.Agent == CodingAgentKindCodex && session.TranscriptPath != "" {
-		lifecycle, _ = readCodexLifecycle(session.TranscriptPath)
+		lifecycle, _ = readCodexLifecycle(session.TranscriptPath, transcriptLifecycleBytes)
 	}
 	hook := hookStateOf(reports, session.CodingSessionID, time.Now())
 	screen, err := self.visibleScreen(ctx, agent, hook, lifecycle)
 	if err == nil {
-		session.Question = recognizeQuestion(agent.Agent, screen)
+		if agent.Agent == CodingAgentKindCodex {
+			editor := codexQuestionEditorOnScreen(screen)
+			session.isCodexQuestionWaiting = editor.isExpanded || editor.questionCount > 0
+			if session.isCodexQuestionWaiting && lifecycle != nil {
+				session.Question = editor.question(lifecycle.queuedQuestions)
+				if session.Question == nil && len(lifecycle.queuedQuestions) < max(1, editor.questionCount) {
+					// A question may stay in the editor while a turn writes
+					// enough tool output to move it beyond the usual tail.
+					if longer, err := readCodexLifecycle(session.TranscriptPath, transcriptMostChunkBytes); err == nil {
+						session.Question = editor.question(longer.queuedQuestions)
+					}
+				}
+			}
+		}
+		if !session.isCodexQuestionWaiting {
+			session.Question = recognizeQuestion(agent.Agent, screen)
+		}
 	} else {
 		session.isScreenUnread = true
 	}
-	if session.Question == nil && lifecycle != nil && lifecycle.question != nil && !lifecycle.isWorking {
+	if session.Question == nil && !session.isCodexQuestionWaiting && lifecycle != nil && lifecycle.question != nil && !lifecycle.isWorking {
 		session.Question = lifecycle.question
 	}
 	switch {
-	case session.Question != nil:
+	case session.Question != nil || session.isCodexQuestionWaiting:
 		session.HerdrSessionState = HerdrSessionStateAsking
 	case hook == hookStateWorking:
 		session.HerdrSessionState = HerdrSessionStateWorking
@@ -769,7 +786,7 @@ type herdrKeptScreen struct {
 func (self *Herdr) visibleScreen(ctx context.Context, agent *herdrAgent, hook string, lifecycle *codexLifecycle) (string, error) {
 	stateOf := fmt.Sprintf("%d %d %s %s %s", agent.Revision, agent.StateChangeSequence, agent.AgentStatus, agent.TerminalTitleStripped, hook)
 	if lifecycle != nil {
-		stateOf += fmt.Sprintf(" %t %t", lifecycle.isWorking, lifecycle.question != nil)
+		stateOf += fmt.Sprintf(" %t %t %d", lifecycle.isWorking, lifecycle.question != nil, len(lifecycle.queuedQuestions))
 	}
 	now := time.Now()
 	if kept := self.screens[agent.PaneID]; kept != nil && kept.err == nil && kept.stateOf == stateOf && kept.readAt.After(self.client.lastTyped(agent.PaneID)) {
@@ -779,6 +796,12 @@ func (self *Herdr) visibleScreen(ctx context.Context, agent *herdrAgent, hook st
 		}
 		if recognizeQuestion(agent.Agent, kept.screen) != nil {
 			keptFor = 0
+		}
+		if agent.Agent == CodingAgentKindCodex {
+			editor := codexQuestionEditorOnScreen(kept.screen)
+			if editor.isExpanded || editor.questionCount > 0 {
+				keptFor = 0
+			}
 		}
 		if now.Sub(kept.readAt) < keptFor {
 			return kept.screen, nil
@@ -1137,6 +1160,16 @@ func (self *Herdr) send(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 		return nil, fmt.Errorf("%s is asking a question; answer it first", session.named())
 	case session.HerdrAgentStatus == "blocked":
 		return nil, fmt.Errorf("%s shows something waiting for an answer that was not recognized; look at its screen", session.named())
+	}
+	if session.CodingAgentKind == CodingAgentKindCodex {
+		screen, err := self.client.readAgent(ctx, session.PaneID, "visible", 0)
+		if err != nil {
+			return nil, fmt.Errorf("cannot check what %s is waiting for: %w", session.named(), err)
+		}
+		editor := codexQuestionEditorOnScreen(screen)
+		if editor.isExpanded || editor.questionCount > 0 || recognizeQuestion(session.CodingAgentKind, screen) != nil {
+			return nil, fmt.Errorf("%s is asking a question; answer it first", session.named())
+		}
 	}
 	text := strings.TrimSpace(arguments.Text)
 	var filePaths []string
@@ -1588,21 +1621,30 @@ func (self *Herdr) answer(ctx context.Context, arguments *HerdrArguments) (*Herd
 			}
 		}
 	}
-	steps, answeredWith, err := answerSteps(question, arguments.OptionNumbers, arguments.FreeText)
-	if err != nil {
-		return nil, err
-	}
-	for index, step := range steps {
-		if index > 0 {
-			time.Sleep(herdrKeyGap)
-		}
-		if step.text != "" {
-			err = self.client.sendText(ctx, session.PaneID, step.text)
-		} else {
-			err = self.client.sendKeys(ctx, session.PaneID, step.keys)
-		}
+	var answeredWith string
+	if question.codexQueuedQuestionID != "" {
+		answeredWith, err = self.answerCodexQueuedQuestion(ctx, session.PaneID, question, arguments.OptionNumbers, arguments.FreeText)
 		if err != nil {
 			return nil, fmt.Errorf("answering %s stopped partway; look at its screen: %w", session.named(), err)
+		}
+	} else {
+		var steps []herdrStep
+		steps, answeredWith, err = answerSteps(question, arguments.OptionNumbers, arguments.FreeText)
+		if err != nil {
+			return nil, err
+		}
+		for index, step := range steps {
+			if index > 0 {
+				time.Sleep(herdrKeyGap)
+			}
+			if step.text != "" {
+				err = self.client.sendText(ctx, session.PaneID, step.text)
+			} else {
+				err = self.client.sendKeys(ctx, session.PaneID, step.keys)
+			}
+			if err != nil {
+				return nil, fmt.Errorf("answering %s stopped partway; look at its screen: %w", session.named(), err)
+			}
 		}
 	}
 	self.mutex.Lock()
@@ -1633,7 +1675,7 @@ func (self *Herdr) answer(ctx context.Context, arguments *HerdrArguments) (*Herd
 	// on whatever it asks next.
 	if session.CodingAgentKind == CodingAgentKindCodex && after.Question != nil &&
 		after.Question.QuestionFingerprint == question.QuestionFingerprint && !question.IsMultipleChoice &&
-		!question.IsFromTranscript && !question.IsNumberless && len(arguments.OptionNumbers) == 1 &&
+		question.codexQueuedQuestionID == "" && !question.IsFromTranscript && !question.IsNumberless && len(arguments.OptionNumbers) == 1 &&
 		after.Question.CursorOptionNumber == arguments.OptionNumbers[0] && strings.TrimSpace(arguments.FreeText) == "" {
 		if err := self.client.sendKeys(ctx, session.PaneID, []string{"enter"}); err == nil {
 			time.Sleep(herdrAnswerSettle)
@@ -1643,6 +1685,10 @@ func (self *Herdr) answer(ctx context.Context, arguments *HerdrArguments) (*Herd
 		}
 	}
 	isAccepted := after.Question == nil || after.Question.QuestionFingerprint != question.QuestionFingerprint
+	if question.codexQueuedQuestionID != "" && after.Question == nil && after.isCodexQuestionWaiting {
+		// The editor still has a question whose identity is unconfirmed.
+		isAccepted = false
+	}
 	if isAccepted {
 		self.mutex.Lock()
 		self.answers[question.QuestionFingerprint] = answeredWith
