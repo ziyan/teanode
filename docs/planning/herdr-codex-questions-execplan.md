@@ -14,6 +14,7 @@ A person can read the turns in a Codex pane and answer each pending question fro
 - [x] Run the focused regression tests and verify a read against a local herdr socket.
 - [x] Run the computer package with the race detector and complete repository checks.
 - [x] Verify the review changes for a question that already has a draft or closes during paste.
+- [x] Submit a free-text reply and a numbered choice in a real Codex terminal using an isolated test server.
 
 ## Surprises & Discoveries
 
@@ -37,4 +38,4 @@ Run `go test -race ./internal/computer` from the checkout root. The herdr tests 
 
 ## Outcomes & Retrospective
 
-The computer tests passed with the race detector, the command line herdr tests passed, and both binaries built. A read-only check returned turns from live Codex panes. The answer tests exercise the socket requests against recorded screen layouts and invented question text.
+The computer tests passed with the race detector, the command line herdr tests passed, and both binaries built. A read-only check returned turns from live Codex panes. The answer tests exercise the socket requests against recorded screen layouts and invented question text. An isolated Codex run submitted both answer types and showed both replies in its transcript.

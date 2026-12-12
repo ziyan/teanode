@@ -115,10 +115,10 @@ func codexQuestionEditorOnScreen(screen string) codexQuestionEditor {
 		}
 		questionCount, _ := strconv.Atoi(summary[1])
 		var openKey string
-		switch strings.TrimSpace(lines[index+1]) {
-		case "⇧← to answer", "Shift+Left to answer":
+		switch strings.ToLower(strings.TrimSpace(lines[index+1])) {
+		case "⇧← to answer", "shift+← to answer", "shift+left to answer":
 			openKey = "shift+left"
-		case "⌥↑ to answer", "Alt+Up to answer":
+		case "⌥↑ to answer", "alt+↑ to answer", "alt+up to answer":
 			openKey = "alt+up"
 		}
 		return codexQuestionEditor{questionCount: questionCount, openKey: openKey}
