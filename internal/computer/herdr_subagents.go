@@ -203,6 +203,15 @@ func readSubagents(transcriptPath, sessionState string, now time.Time, offset in
 		}
 		candidates = append(candidates, candidate)
 	}
+	// The tools are counted last, from whole files, and only for those kept.
+	for _, candidate := range pageSubagentCandidates(candidates, result, offset) {
+		countSubagentTools(candidate)
+		result.Subagents = append(result.Subagents, candidate.subagent)
+	}
+	return result, nil
+}
+
+func pageSubagentCandidates(candidates []*subagentCandidate, subagents *HerdrSubagentsResult, offset int) []*subagentCandidate {
 	// An agent whose history has no time sorts first, as the oldest.
 	startOf := func(candidate *subagentCandidate) time.Time {
 		if candidate.subagent.StartedAt == nil {
@@ -219,17 +228,12 @@ func readSubagents(transcriptPath, sessionState string, now time.Time, offset in
 	offset = min(max(offset, 0), len(candidates))
 	candidates = candidates[:len(candidates)-offset]
 	if len(candidates) > subagentsPageCount {
-		result.LeftCount = len(candidates) - subagentsPageCount
+		subagents.LeftCount = len(candidates) - subagentsPageCount
 		candidates = candidates[len(candidates)-subagentsPageCount:]
-		result.IsTruncated = true
-		result.NextOffset = offset + len(candidates)
+		subagents.IsTruncated = true
+		subagents.NextOffset = offset + len(candidates)
 	}
-	// The tools are counted last, from whole files, and only for those kept.
-	for _, candidate := range candidates {
-		countSubagentTools(candidate)
-		result.Subagents = append(result.Subagents, candidate.subagent)
-	}
-	return result, nil
+	return candidates
 }
 
 // readSessionRequest is the model the session last answered with and when

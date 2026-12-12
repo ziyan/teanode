@@ -29,10 +29,10 @@ type AgentHerdrQuery interface {
 	// answer's nextOffset reads the turns before them. Needs agent:use.
 	ReadAgentHerdrSession(ctx context.Context, arguments ReadAgentHerdrSessionArguments) (*AgentHerdrReadView, error)
 
-	// The agents one Claude Code session started for its current request, as
-	// a tree: each with its kind, task, model, state, how long it ran and
-	// the tools it used. An agent started by another names it in
-	// parentSubagentId. A Codex session has none. Needs agent:use.
+	// The agents a Claude Code or Codex session used for its current request.
+	// Each entry includes the available kind, task, model, state, duration
+	// and tools. A child agent names its parent in parentSubagentId.
+	// Needs agent:use.
 	ReadAgentHerdrSubagents(ctx context.Context, arguments ReadAgentHerdrSubagentsArguments) (*AgentHerdrSubagentsView, error)
 
 	// One session's screen as it stands, or its last lineCount lines.
