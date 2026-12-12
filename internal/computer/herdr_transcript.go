@@ -151,6 +151,10 @@ func findTranscript(home, codingAgentKind, codingSessionId string) string {
 		return ""
 	}
 	matches, _ := filepath.Glob(pattern)
+	return newestTranscript(matches)
+}
+
+func newestTranscript(matches []string) string {
 	if len(matches) == 0 {
 		return ""
 	}

@@ -8,6 +8,7 @@ This ExecPlan tracks how the computer client reads the agents that an interactiv
 - [x] Read Codex child IDs and activity from the parent history.
 - [x] Enrich confirmed children from their own histories and return nested agents.
 - [x] Verify the result against invented transcripts and the existing computer action.
+- [x] Cover the legacy activity format, reused agents, and parents of agents used by the current request.
 
 ## Surprises & Discoveries
 
