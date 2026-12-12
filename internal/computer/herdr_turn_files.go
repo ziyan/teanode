@@ -581,12 +581,14 @@ type herdrSentPrompt struct {
 	// codingSessionId is the session the pane ran when it was typed: a
 	// prompt typed into a session since restarted or left is not waiting.
 	codingSessionId string
+	// transcriptBeforeSend bounds the history that can contain this prompt.
+	transcriptBeforeSend os.FileInfo
 }
 
 // rememberSent keeps a prompt just typed into a pane. A slash command is
 // not kept: the coding agent takes it itself, and it never becomes a turn
 // of the person's to wait for.
-func (self *Herdr) rememberSent(paneId, codingSessionId, wordsText string, filePaths []string, sentAt time.Time) {
+func (self *Herdr) rememberSent(paneId, codingSessionId, wordsText string, filePaths []string, sentAt time.Time, transcriptBeforeSend os.FileInfo) {
 	wordsText = strings.TrimSpace(wordsText)
 	if len(filePaths) == 0 && isSlashCommand(wordsText) {
 		return
@@ -602,7 +604,9 @@ func (self *Herdr) rememberSent(paneId, codingSessionId, wordsText string, fileP
 		kept[position] = kept[position-1]
 		position--
 	}
-	kept[position] = &herdrSentPrompt{wordsText: wordsText, filePaths: filePaths, sentAt: sentAt, codingSessionId: codingSessionId}
+	kept[position] = &herdrSentPrompt{
+		wordsText: wordsText, filePaths: filePaths, sentAt: sentAt, codingSessionId: codingSessionId, transcriptBeforeSend: transcriptBeforeSend,
+	}
 	if len(kept) > herdrSentMost {
 		kept = kept[len(kept)-herdrSentMost:]
 	}
@@ -622,6 +626,37 @@ func isSlashCommand(text string) bool {
 }
 
 var slashCommandPattern = regexp.MustCompile(`^/[A-Za-z][A-Za-z0-9_:-]*$`)
+
+func (self *herdrSentPrompt) isExpired(session *HerdrSession, now time.Time) bool {
+	age := now.Sub(self.sentAt)
+	return age > herdrSentKept || (session.HerdrSessionState == HerdrSessionStateIdle && age > herdrSentIdleGone)
+}
+
+func (self *herdrSentPrompt) isForSession(session *HerdrSession) bool {
+	return self.codingSessionId == "" || session.CodingSessionID == "" || self.codingSessionId == session.CodingSessionID
+}
+
+// firstPendingPromptFile returns the earliest file position where an
+// outstanding prompt could have been recorded. A missing position or a
+// change of file calls for reading from the start.
+func (self *Herdr) firstPendingPromptFile(session *HerdrSession, now time.Time) (os.FileInfo, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	var firstSend os.FileInfo
+	for _, prompt := range self.sentPrompts[session.PaneID] {
+		if prompt.isExpired(session, now) || !prompt.isForSession(session) {
+			continue
+		}
+		beforeSend := prompt.transcriptBeforeSend
+		if beforeSend == nil || (firstSend != nil && !os.SameFile(firstSend, beforeSend)) {
+			return nil, true
+		}
+		if firstSend == nil || beforeSend.Size() < firstSend.Size() {
+			firstSend = beforeSend
+		}
+	}
+	return firstSend, firstSend != nil
+}
 
 // queuedTurns are the prompts typed into a session that the turns read do
 // not hold yet, as turns of the person's, oldest first. A prompt is
@@ -646,11 +681,10 @@ func (self *Herdr) queuedTurns(session *HerdrSession, turns []*HerdrTurn, now ti
 	// forgotten. They age out like the rest.
 	var otherSessions []*herdrSentPrompt
 	for _, prompt := range sent {
-		age := now.Sub(prompt.sentAt)
-		if age > herdrSentKept || (session.HerdrSessionState == HerdrSessionStateIdle && age > herdrSentIdleGone) {
+		if prompt.isExpired(session, now) {
 			continue
 		}
-		if prompt.codingSessionId != "" && session.CodingSessionID != "" && prompt.codingSessionId != session.CodingSessionID {
+		if !prompt.isForSession(session) {
 			otherSessions = append(otherSessions, prompt)
 			continue
 		}
