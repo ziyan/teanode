@@ -154,21 +154,14 @@ func (self codexQuestionEditor) question(questions []*HerdrQuestion) *HerdrQuest
 }
 
 func (self codexQuestionEditor) showsQuestion(question *HerdrQuestion) bool {
-	// The text directly above the options or blank answer field is the
+	// The text directly above the options or answer field is the
 	// question. Compare across line wrapping and Markdown emphasis.
 	if !self.isExpanded {
 		return false
 	}
 	lines := self.lines
 	if len(question.Options) == 1 {
-		end := len(lines)
-		for end > 0 && strings.TrimSpace(lines[end-1]) == "" {
-			end--
-		}
-		if end == 0 || strings.TrimSpace(lines[end-1]) != "Type your answer" {
-			return false
-		}
-		lines = lines[:end-1]
+		lines, _ = self.freeTextField()
 	} else {
 		// The selected option is always in the editor, possibly after
 		// earlier numbered rows. Stop at the first contiguous option group.
@@ -215,6 +208,23 @@ func codexScreenText(text string) string {
 	return strings.Join(strings.Fields(codexScreenFormatting.Replace(text)), " ")
 }
 
+// freeTextField splits the title from the free-text editor, which puts a
+// blank line above the input even after the person has begun typing.
+func (self codexQuestionEditor) freeTextField() ([]string, string) {
+	end := len(self.lines)
+	for end > 0 && strings.TrimSpace(self.lines[end-1]) == "" {
+		end--
+	}
+	start := end
+	for start > 0 && strings.TrimSpace(self.lines[start-1]) != "" {
+		start--
+	}
+	if start == 0 {
+		return nil, ""
+	}
+	return self.lines[:start-1], strings.Join(strings.Fields(strings.Join(self.lines[start:end], " ")), " ")
+}
+
 func (self codexQuestionEditor) selectedOption() (int, string) {
 	for index := len(self.lines) - 1; index >= 0; index-- {
 		if match := herdrOptionPattern.FindStringSubmatch(self.lines[index]); match != nil && match[2] == "›" {
@@ -226,7 +236,7 @@ func (self codexQuestionEditor) selectedOption() (int, string) {
 				}
 				labelLines = append(labelLines, line)
 			}
-			return number, codexScreenText(strings.Join(labelLines, " "))
+			return number, strings.Join(strings.Fields(strings.Join(labelLines, " ")), " ")
 		}
 	}
 	return 0, ""
@@ -260,15 +270,19 @@ func (self *Herdr) answerCodexQueuedQuestion(ctx context.Context, paneId string,
 	}
 	// Give Codex time to redraw after navigation. The editor title and,
 	// for choices, the selected label must be visible before submitting.
-	waitForEditor := func(optionNumber int) (codexQuestionEditor, error) {
+	waitForEditor := func(optionNumber int, pastedText string) (codexQuestionEditor, error) {
 		deadline := time.Now().Add(herdrAnswerSettle)
 		for {
 			editor, err := readEditor()
 			if err != nil {
 				return editor, err
 			}
-			selected, _ := editor.selectedOption()
-			if editor.showsQuestion(question) && (optionNumber == 0 || selected == optionNumber) {
+			selected, selectedText := editor.selectedOption()
+			if len(question.Options) == 1 {
+				_, selectedText = editor.freeTextField()
+			}
+			if editor.showsQuestion(question) && (optionNumber == 0 || selected == optionNumber) &&
+				(pastedText == "" || selectedText == pastedText) {
 				return editor, nil
 			}
 			if time.Now().After(deadline) {
@@ -281,7 +295,7 @@ func (self *Herdr) answerCodexQueuedQuestion(ctx context.Context, paneId string,
 			}
 		}
 	}
-	editor, err = waitForEditor(0)
+	editor, err = waitForEditor(0, "")
 	if err != nil {
 		return "", err
 	}
@@ -302,23 +316,36 @@ func (self *Herdr) answerCodexQueuedQuestion(ctx context.Context, paneId string,
 			if err := self.client.sendKeys(ctx, paneId, keys); err != nil {
 				return "", err
 			}
-			editor, err = waitForEditor(option.OptionNumber)
+			editor, err = waitForEditor(option.OptionNumber, "")
 			if err != nil {
 				return "", err
 			}
 		}
 		_, selectedLabel := editor.selectedOption()
-		if (!isFreeText && selectedLabel != codexScreenText(option.OptionLabel)) ||
+		if (!isFreeText && codexScreenText(selectedLabel) != codexScreenText(option.OptionLabel)) ||
 			(isFreeText && selectedLabel != "Other" && selectedLabel != "Other (write an answer)") {
 			return "", errors.New("the selected option changed or has a draft on screen")
 		}
 	}
 	answeredWith := fmt.Sprintf("%d. %s", option.OptionNumber, option.OptionLabel)
 	if isFreeText {
+		if len(question.Options) == 1 {
+			if _, draft := editor.freeTextField(); draft != "Type your answer" {
+				return "", errors.New("the queued question already has a draft on screen")
+			}
+		}
 		if err := self.client.sendText(ctx, paneId, freeText); err != nil {
 			return "", err
 		}
-		time.Sleep(herdrKeyGap)
+		// A different client can dismiss the editor while the paste is
+		// being handled. Make sure Enter still goes to this answer.
+		visibleOptionNumber := 0
+		if len(question.Options) > 1 {
+			visibleOptionNumber = option.OptionNumber
+		}
+		if _, err := waitForEditor(visibleOptionNumber, strings.Join(strings.Fields(freeText), " ")); err != nil {
+			return "", err
+		}
 		answeredWith = strconv.Quote(freeText)
 	}
 	if err := self.client.sendKeys(ctx, paneId, []string{"enter"}); err != nil {

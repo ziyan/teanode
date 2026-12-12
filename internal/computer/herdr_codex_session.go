@@ -123,7 +123,7 @@ func (self *Herdr) findCodexSessions(ctx context.Context, agents []*herdrAgent) 
 				delete(self.foundSessions, agent.PaneID)
 				continue
 			}
-		} else if process := paneProcesses[agent.PaneID]; found == nil || found.codingSessionID == "" ||
+		} else if process := paneProcesses[agent.PaneID]; found == nil ||
 			(process != nil && process.ProcessID != found.processID) || time.Since(found.lookedAt) >= codexSessionLookEvery {
 			if len(unreportedAgents) == 1 {
 				process = self.codexPaneProcess(ctx, agent.PaneID)
