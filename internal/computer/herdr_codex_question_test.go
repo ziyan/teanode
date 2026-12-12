@@ -14,7 +14,7 @@ const codexQueuedQuestionHistory = `{"type":"event_msg","payload":{"type":"task_
 `
 
 const codexCollapsedQuestions = `  ? 2 questions · 12s
-    ⇧← to answer
+    shift+← to answer
 
 › Continue with the task
 `
