@@ -13,6 +13,7 @@ A person can read the turns in a Codex pane and answer each pending question fro
 - [x] Read queued questions from Codex history and submit answers through the visible editor.
 - [x] Run the focused regression tests and verify a read against a local herdr socket.
 - [x] Run the computer package with the race detector and complete repository checks.
+- [x] Verify the review changes for a question that already has a draft or closes during paste.
 
 ## Surprises & Discoveries
 
@@ -23,6 +24,8 @@ Codex can run the session hook in a shared app server whose environment names an
 Keep the existing conservative directory matching for unidentified panes. An explicit resume ID or a previously identified session in the same running process can supply a binding while multiple panes share the directory.
 
 Use the visible terminal to confirm which question is active before pressing answer keys. Reading the session leaves the terminal alone. When an answer is requested, open the editor with the shortcut it shows and verify the question before typing.
+
+Check a free-text answer again after pasting, since another client can close the editor while the paste is being handled. Keep a question visible while it has a draft, and leave that draft for the person to finish.
 
 ## Plan of Work
 

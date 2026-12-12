@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 const codexQueuedQuestionHistory = `{"type":"event_msg","payload":{"type":"task_started"}}
@@ -46,6 +47,9 @@ func TestCodexQueuedQuestionsAreAnsweredIndividually(t *testing.T) {
 	path := writeCodexHistory(t, home, "session-example", codexQueuedQuestionHistory)
 	herdr := NewHerdr(home)
 	var enterCount int
+	fake.afterText = func(paneId, pastedText string) {
+		fake.screens[paneId] = strings.Replace(codexSecondQuestion, "Type your answer", pastedText, 1)
+	}
 	fake.afterKeys = func(paneId string, keys []string) {
 		switch strings.Join(keys, " ") {
 		case "shift+left":
@@ -135,5 +139,51 @@ func TestCodexQueuedQuestionWithoutHistoryPreventsSending(t *testing.T) {
 	_, _, prompted := fake.recorded()
 	if err == nil || len(prompted) != 0 {
 		t.Fatalf("send returned %v, prompted %v", err, prompted)
+	}
+}
+
+func TestCodexQueuedFreeTextStopsIfTheEditorClosesAfterPaste(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	paneId := "w1:p1"
+	fake.setAgent(paneId, CodingAgentKindCodex, "idle", "session-example", codexSecondQuestion)
+	writeCodexHistory(t, home, "session-example", codexQueuedQuestionHistory+codexQueuedAnswer)
+	fake.afterText = func(paneId, pastedText string) {
+		fake.screens[paneId] = "› " + pastedText
+	}
+	herdr := NewHerdr(home)
+	question := listForTest(t, herdr)[0].Question
+	if question == nil {
+		t.Fatal("missing queued question")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	_, err := herdr.answer(ctx, &HerdrArguments{
+		PaneID: paneId, QuestionFingerprint: question.QuestionFingerprint, FreeText: "Fruit basket",
+	})
+	pressed, typed, _ := fake.recorded()
+	if err == nil || len(pressed) != 0 || !slices.Equal(typed, []string{"Fruit basket"}) {
+		t.Fatalf("answer returned %v, pressed %v, typed %v", err, pressed, typed)
+	}
+}
+
+func TestCodexQueuedFreeTextKeepsThePersonsDraft(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	paneId := "w1:p1"
+	screen := strings.Replace(codexSecondQuestion, "Type your answer", "A draft answer", 1)
+	fake.setAgent(paneId, CodingAgentKindCodex, "idle", "session-example", screen)
+	writeCodexHistory(t, home, "session-example", codexQueuedQuestionHistory+codexQueuedAnswer)
+	herdr := NewHerdr(home)
+	question := listForTest(t, herdr)[0].Question
+	if question == nil {
+		t.Fatal("missing queued question while editing")
+	}
+	_, err := herdr.answer(context.Background(), &HerdrArguments{
+		PaneID: paneId, QuestionFingerprint: question.QuestionFingerprint, FreeText: "Fruit basket",
+	})
+	pressed, typed, _ := fake.recorded()
+	if err == nil || !strings.Contains(err.Error(), "already has a draft") || len(pressed) != 0 || len(typed) != 0 {
+		t.Fatalf("answer returned %v, pressed %v, typed %v", err, pressed, typed)
 	}
 }

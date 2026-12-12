@@ -39,6 +39,8 @@ type fakeHerdr struct {
 	startRefusals []string
 	// afterKeys, when set, changes the screens once keys are pressed.
 	afterKeys func(paneId string, keys []string)
+	// afterText, when set, changes the screens after a paste.
+	afterText func(paneId, pastedText string)
 	// stateChangeCount is herdr's state_change_seq, moved by every setAgent.
 	stateChangeCount int
 	// readCounts are how many times each pane's screen was read.
@@ -154,7 +156,11 @@ func (self *fakeHerdr) serve(connection net.Conn) {
 		paneId, _ := request.Params["pane_id"].(string)
 		result = map[string]any{"type": "pane_process_info", "process_info": map[string]any{"pane_id": paneId, "foreground_processes": self.processes[paneId]}}
 	case "pane.send_text":
-		self.typed = append(self.typed, request.Params["text"].(string))
+		pastedText := request.Params["text"].(string)
+		self.typed = append(self.typed, pastedText)
+		if self.afterText != nil {
+			self.afterText(request.Params["pane_id"].(string), pastedText)
+		}
 	case "agent.prompt":
 		self.prompted = append(self.prompted, request.Params["text"].(string))
 	default:
