@@ -100,6 +100,8 @@ class CodingScreenshotTest {
         composeRule.onNodeWithText("Files").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("footer-review.pdf").assertExists()
+        composeRule.onNodeWithText("Created", substring = true).assertExists()
+        composeRule.onNodeWithText("Updated", substring = true).assertExists()
         composeRule.photograph("coding-files-light")
     }
 

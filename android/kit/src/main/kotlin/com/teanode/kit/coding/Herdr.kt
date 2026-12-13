@@ -241,6 +241,8 @@ data class HerdrTurnFile(
     val filePath: String = "",
     val fileUrl: String,
     val thumbnailUrl: String = "",
+    val fileCreatedAt: String? = null,
+    val fileModifiedAt: String? = null,
 ) {
     /** Whether it is a picture, shown as its preview. */
     val isPicture: Boolean get() = thumbnailUrl.isNotEmpty()
@@ -368,10 +370,13 @@ object HerdrDocuments {
 
     const val LIST_HERDR_SESSIONS =
         "query (\$computer: String) {\n  ListAgentHerdrSessions(computer: \$computer) { computerNames failedComputerNames sessions { $SESSION_FIELDS } }\n}"
-    const val READ_HERDR_SESSION =
+    private const val READ_HERDR_SESSION_HEAD =
         "query (\$computer: String, \$paneId: String!, \$turnCount: Int, \$shouldIncludeToolDetail: Boolean, \$herdrTurnFilter: String, \$beforeTurnId: String, \$offset: Int) {\n" +
             "  ReadAgentHerdrSession(computer: \$computer, paneId: \$paneId, turnCount: \$turnCount, shouldIncludeToolDetail: \$shouldIncludeToolDetail, herdrTurnFilter: \$herdrTurnFilter, beforeTurnId: \$beforeTurnId, offset: \$offset) {\n" +
-            "    herdrSession { $SESSION_FIELDS } turns { turnId herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail isQueued turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath fileUrl thumbnailUrl } } isTruncated nextOffset\n  }\n}"
+            "    herdrSession { $SESSION_FIELDS } turns { turnId herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail isQueued turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath fileUrl thumbnailUrl"
+    private const val READ_HERDR_SESSION_TAIL = " } } isTruncated nextOffset\n  }\n}"
+    const val READ_HERDR_SESSION = READ_HERDR_SESSION_HEAD + READ_HERDR_SESSION_TAIL
+    const val READ_HERDR_FILES = READ_HERDR_SESSION_HEAD + " fileCreatedAt fileModifiedAt" + READ_HERDR_SESSION_TAIL
     const val READ_HERDR_SCREEN =
         "query (\$computer: String, \$paneId: String!, \$shouldKeepColor: Boolean) {\n" +
             "  ReadAgentHerdrScreen(computer: \$computer, paneId: \$paneId, shouldKeepColor: \$shouldKeepColor) {\n    herdrSession { $SESSION_FIELDS } screenText\n  }\n}"
@@ -421,7 +426,8 @@ suspend fun Connection.readHerdrSession(
     beforeTurnId: String? = null,
     offset: Int = 0,
 ): HerdrRead = field(
-    HerdrDocuments.READ_HERDR_SESSION, "ReadAgentHerdrSession", serializer(),
+    if (herdrTurnFilter == "files") HerdrDocuments.READ_HERDR_FILES else HerdrDocuments.READ_HERDR_SESSION,
+    "ReadAgentHerdrSession", serializer(),
     buildMap {
         put("computer", JsonPrimitive(computer))
         put("paneId", JsonPrimitive(paneId))

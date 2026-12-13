@@ -25,6 +25,8 @@
     <string name="coding_show_earlier_files">以前のファイルを表示</string>
     <string name="coding_show_tool_calls">ツールの呼び出しを表示</string>
     <string name="coding_no_files">このセッションにはまだファイルがありません</string>
+    <string name="coding_file_created_at">作成 %1$s</string>
+    <string name="coding_file_modified_at">更新 %1$s</string>
     <string name="coding_nothing_said_yet">このセッションではまだ何も話していません。</string>
     <string name="coding_session_closed">このセッションはもう開いていません。</string>
     <string name="coding_new_tab">新しいタブ</string>

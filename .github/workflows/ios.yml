@@ -170,9 +170,8 @@ jobs:
           CODE_SIGNING_ALLOWED=NO
           -quiet
 
-      # The UI test that turns the iPad on its side, for its sideways
-      # screens. Only the machine that photographs the iPad needs it.
-      - name: Build the test that turns the iPad
+      # This shard exercises the Coding menu and turns the iPad for screenshots.
+      - name: Build the UI tests
         if: matrix.shard == 3
         working-directory: ios
         run: >
@@ -202,6 +201,13 @@ jobs:
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$app"
+          if [ "$SHARD" = 3 ]; then
+            xcrun simctl ui "$device" appearance dark
+            xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
+            xcodebuild test-without-building -project TeaNode.xcodeproj -scheme TeaNodeTurn \
+              -destination "id=$device" -derivedDataPath build -parallel-testing-enabled NO \
+              -only-testing:TeaNodeTurn/CodingSessionMenuTests CODE_SIGNING_ALLOWED=NO -quiet
+          fi
           mkdir -p screenshots
           # A screen is taken once it has stopped changing: two looks a
           # second apart that are the same, after six seconds at least and
@@ -977,7 +983,8 @@ jobs:
           # the picture's top at its right, so it is turned a quarter
           # anticlockwise to read the right way up.
           xcodebuild test-without-building -project TeaNode.xcodeproj -scheme TeaNodeTurn \
-            -destination "id=$device" -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+            -destination "id=$device" -derivedDataPath build \
+            -only-testing:TeaNodeTurn/TurnSideways CODE_SIGNING_ALLOWED=NO -quiet
           shoot_sideways() {
             shoot "$@"
             file="screenshots/$1.png"

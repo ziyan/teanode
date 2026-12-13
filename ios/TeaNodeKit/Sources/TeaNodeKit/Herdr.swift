@@ -183,6 +183,8 @@ public struct HerdrTurnFile: Decodable, Hashable, Sendable, Identifiable {
     public let filePath: String
     public let fileUrl: String
     public let thumbnailUrl: String
+    public let fileCreatedAt: String?
+    public let fileModifiedAt: String?
 
     public var id: String { herdrFileReference }
     /// Whether it is a picture, shown as its preview.
@@ -343,13 +345,19 @@ extension Documents {
           ListAgentHerdrSessions(computer: $computer) { computerNames failedComputerNames sessions { \(herdrSessionFields) } }
         }
         """
-    public static let readHerdrSession = """
+    public static let readHerdrSession = herdrSessionRead(shouldIncludeFileDates: false)
+    static let readHerdrSessionFiles = herdrSessionRead(shouldIncludeFileDates: true)
+
+    private static func herdrSessionRead(shouldIncludeFileDates: Bool) -> String {
+        let fileDateFields = shouldIncludeFileDates ? "fileCreatedAt fileModifiedAt" : ""
+        return """
         query ($computer: String, $paneId: String!, $turnCount: Int, $offset: Int, $beforeTurnId: String, $herdrTurnFilter: String, $shouldIncludeToolDetail: Boolean) {
           ReadAgentHerdrSession(computer: $computer, paneId: $paneId, turnCount: $turnCount, offset: $offset, beforeTurnId: $beforeTurnId, herdrTurnFilter: $herdrTurnFilter, shouldIncludeToolDetail: $shouldIncludeToolDetail) {
-            herdrSession { \(herdrSessionFields) } turns { turnId herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail isQueued turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath fileUrl thumbnailUrl } } isTruncated nextOffset
+            herdrSession { \(herdrSessionFields) } turns { turnId herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail isQueued turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath fileUrl thumbnailUrl \(fileDateFields) } } isTruncated nextOffset
           }
         }
         """
+    }
     public static let readHerdrScreen = """
         query ($computer: String, $paneId: String!, $shouldKeepColor: Boolean) {
           ReadAgentHerdrScreen(computer: $computer, paneId: $paneId, shouldKeepColor: $shouldKeepColor) {
@@ -415,7 +423,8 @@ extension Connection {
         if offset > 0 { variables["offset"] = .number(Double(offset)) }
         if let beforeTurnId { variables["beforeTurnId"] = .string(beforeTurnId) }
         if let herdrTurnFilter { variables["herdrTurnFilter"] = .string(herdrTurnFilter) }
-        return try await execute(Documents.readHerdrSession, variables: variables, as: Answer.self).ReadAgentHerdrSession
+        let document = herdrTurnFilter == "files" ? Documents.readHerdrSessionFiles : Documents.readHerdrSession
+        return try await execute(document, variables: variables, as: Answer.self).ReadAgentHerdrSession
     }
 
     /// A session's screen as it stands.
