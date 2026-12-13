@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { graphql } from '../api'
@@ -108,6 +108,8 @@ export interface HerdrTurnFile {
   fileName: string
   fileContentType: string
   fileByteCount: number
+  fileCreatedAt?: string | null
+  fileModifiedAt?: string | null
   // Where the file is on the computer; empty for a picture the history holds.
   filePath: string
   fileUrl: string
@@ -147,6 +149,14 @@ export interface HerdrSubagentsRead {
 // client.HerdrSessionFields.
 const SESSION_FIELDS = `computer paneId paneName codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused
   question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }`
+
+// The Files view asks for filesystem dates independently of ordinary turns.
+export const HERDR_SESSION_FILES_DOCUMENT = `query ($computer: String, $paneId: String!, $turnCount: Int, $offset: Int, $beforeTurnId: String, $herdrTurnFilter: String) {
+  ReadAgentHerdrSession(computer: $computer, paneId: $paneId, turnCount: $turnCount, offset: $offset, beforeTurnId: $beforeTurnId, herdrTurnFilter: $herdrTurnFilter) {
+    herdrSession { ${SESSION_FIELDS} } turns { turnId herdrTurnRole turnText turnAt isQueued
+      turnFiles { herdrFileReference fileName fileContentType fileByteCount fileCreatedAt fileModifiedAt filePath fileUrl thumbnailUrl } } isTruncated nextOffset
+  }
+}`
 
 export const HERDR_DOCUMENTS = {
   ListAgentHerdrSessions: `query ($computer: String) {
@@ -531,7 +541,21 @@ export function HerdrTurnsList({
 // previews load with the turn, each as it scrolls into view; a file is read
 // from its computer when it is opened.
 export function HerdrTurnFiles({ files, asRows = false }: { files: HerdrTurnFile[]; asRows?: boolean }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
+  const fileDateFormat = useMemo(
+    () =>
+      asRows
+        ? new Intl.DateTimeFormat(language, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            timeZoneName: 'short',
+          })
+        : null,
+    [asRows, language],
+  )
   const pictures = asRows ? [] : files.filter((file) => file.thumbnailUrl)
   const others = asRows ? files : files.filter((file) => !file.thumbnailUrl)
   return (
@@ -553,7 +577,17 @@ export function HerdrTurnFiles({ files, asRows = false }: { files: HerdrTurnFile
         </div>
       ) : null}
       {others.map((file) => {
-        const label = t('feed.openFile', { name: file.fileName })
+        const fileDates = [
+          { label: 'herdr.fileCreatedAt', timestamp: file.fileCreatedAt },
+          { label: 'herdr.fileModifiedAt', timestamp: file.fileModifiedAt },
+        ] as const
+        const dates = fileDates.flatMap(({ label, timestamp }) => {
+          if (!fileDateFormat || !timestamp) return []
+          const date = new Date(timestamp)
+          if (Number.isNaN(date.getTime())) return []
+          return [{ label, timestamp, text: t(label, { time: fileDateFormat.format(date) }) }]
+        })
+        const label = [t('feed.openFile', { name: file.fileName }), ...dates.map((date) => date.text)].join(', ')
         const contents = (
           <>
             <span className="feed-file-icon" aria-hidden="true">
@@ -569,6 +603,16 @@ export function HerdrTurnFiles({ files, asRows = false }: { files: HerdrTurnFile
                   .filter(Boolean)
                   .join(', ')}
               </span>
+              {dates.map((date) => (
+                <time
+                  key={date.label}
+                  className="muted feed-file-detail herdr-file-date"
+                  dateTime={date.timestamp}
+                  title={date.timestamp}
+                >
+                  {date.text}
+                </time>
+              ))}
             </span>
           </>
         )

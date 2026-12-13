@@ -94,7 +94,8 @@ they scroll into view, open a picture in the lightbox (Quick Look on the
 iPhone) and a file in place.
 
 The session's **Files** view shows recent files and artifacts, newest
-first. TeaNode checks ownership of hosted artifacts and opens them through
+first. It displays creation and modification dates when storage provides
+them. TeaNode checks ownership of hosted artifacts and opens them through
 its attachment viewer. In **Turns**, the session menu can hide tool
 calls. Earlier pages start before the oldest turn already loaded. New
 activity can arrive while someone reads an earlier page.

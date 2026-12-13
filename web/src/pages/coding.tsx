@@ -10,6 +10,7 @@ import { HerdrSubagentsView } from '../components/herdrSubagents'
 import { ConfirmDialog } from '../components/dialog'
 import {
   HERDR_DOCUMENTS,
+  HERDR_SESSION_FILES_DOCUMENT,
   HerdrOpenDialog,
   HerdrQuestionAnswer,
   HerdrSendForm,
@@ -648,6 +649,7 @@ function CodingSession({
   const isTranscriptView = view === 'turns' || view === 'files'
   const herdrTurnFilter =
     view === 'files' ? 'files' : view === 'turns' && !shouldShowToolCalls ? 'conversation' : undefined
+  const historyDocument = view === 'files' ? HERDR_SESSION_FILES_DOCUMENT : HERDR_DOCUMENTS.ReadAgentHerdrSession
   const historyKey = `${session.computer}/${session.paneId}/${session.codingSessionId}:${view}:${herdrTurnFilter ?? ''}`
   const historyKeyRef = useRef(historyKey)
   historyKeyRef.current = historyKey
@@ -712,12 +714,12 @@ function CodingSession({
       if (isTranscriptView) {
         const response = await graphql<{
           ReadAgentHerdrSession: TurnPage & { herdrSession: HerdrSession }
-        }>(HERDR_DOCUMENTS.ReadAgentHerdrSession, {
+        }>(historyDocument, {
           computer: session.computer,
           paneId: session.paneId,
           turnCount: FIRST_TURN_COUNT,
           herdrTurnFilter,
-          shouldIncludeToolDetail: view === 'turns' && shouldShowToolCalls && isToolDetailWanted,
+          shouldIncludeToolDetail: view === 'turns' ? shouldShowToolCalls && isToolDetailWanted : undefined,
         })
         return { ...response.ReadAgentHerdrSession, screenText: '', subagentsRead: null }
       }
@@ -792,7 +794,7 @@ function CodingSession({
     setOlderRequestKey(historyKey)
     try {
       const { ReadAgentHerdrSession: earlier } = await graphql<{ ReadAgentHerdrSession: TurnPage }>(
-        HERDR_DOCUMENTS.ReadAgentHerdrSession,
+        historyDocument,
         {
           computer: session.computer,
           paneId: session.paneId,
@@ -802,7 +804,7 @@ function CodingSession({
             ? undefined
             : (history.nextOffset ?? history.turns.filter((turn) => !turn.isQueued).length),
           herdrTurnFilter,
-          shouldIncludeToolDetail: view === 'turns' && shouldShowToolCalls && isToolDetailWanted,
+          shouldIncludeToolDetail: view === 'turns' ? shouldShowToolCalls && isToolDetailWanted : undefined,
         },
         controller.signal,
       )

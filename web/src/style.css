@@ -16164,6 +16164,10 @@ button.idea-history-title {
   max-width: 360px;
 }
 
+.feed-file-detail.herdr-file-date {
+  white-space: normal;
+}
+
 /* A prompt the session has not taken yet. */
 .herdr-turn .agent-line.user.is-queued {
   opacity: 0.6;

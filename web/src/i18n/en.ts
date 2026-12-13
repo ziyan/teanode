@@ -1477,6 +1477,8 @@ export const en = {
   'herdr.hasQuestion': 'Asking a question',
   'herdr.earlierTurns': 'Show earlier turns',
   'herdr.earlierFiles': 'Show earlier files',
+  'herdr.fileCreatedAt': 'Created {time}',
+  'herdr.fileModifiedAt': 'Updated {time}',
   'herdr.showLatest': 'Show the latest',
   'herdr.noTurns': 'Nothing has been said in this session yet.',
   'herdr.noFiles': 'No files found.',

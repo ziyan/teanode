@@ -1472,6 +1472,8 @@ export const ja: Catalog = {
   'herdr.hasQuestion': '質問しています',
   'herdr.earlierTurns': '以前のやり取りを表示',
   'herdr.earlierFiles': '以前のファイルを表示',
+  'herdr.fileCreatedAt': '作成 {time}',
+  'herdr.fileModifiedAt': '更新 {time}',
   'herdr.showLatest': '最新を表示',
   'herdr.noTurns': 'このセッションではまだ何も話していません。',
   'herdr.noFiles': 'ファイルが見つかりません。',

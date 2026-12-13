@@ -63,15 +63,21 @@ const (
 // gives it: what it is, never its bytes.
 type HerdrTurnFile struct {
 	// HerdrFileReference is what herdr_file is asked with to read it.
-	HerdrFileReference string `json:"herdrFileReference"`
-	FileName           string `json:"fileName"`
-	FileContentType    string `json:"fileContentType"`
-	FileByteCount      int64  `json:"fileByteCount"`
+	HerdrFileReference string     `json:"herdrFileReference"`
+	FileName           string     `json:"fileName"`
+	FileContentType    string     `json:"fileContentType"`
+	FileByteCount      int64      `json:"fileByteCount"`
+	FileCreatedAt      *time.Time `json:"fileCreatedAt,omitempty"`
+	FileModifiedAt     *time.Time `json:"fileModifiedAt,omitempty"`
 	// FilePath is where a file on disk is on this computer; empty for a
 	// picture held in the history.
 	FilePath string `json:"filePath,omitempty"`
 	// HasThumbnail says a small picture of it can be asked for.
 	HasThumbnail bool `json:"hasThumbnail,omitempty"`
+}
+
+func timePointer(value time.Time) *time.Time {
+	return &value
 }
 
 // HerdrFileResult is a picture or a file of a turn, bytes and all, or its
@@ -379,10 +385,12 @@ func (self *Herdr) placeTurnFiles(session *HerdrSession, turns []*HerdrTurn) {
 			if err != nil {
 				continue
 			}
+			modifiedAt := info.ModTime()
 			reference := &herdrFileReference{ReferenceKind: herdrReferenceKindDisk, LineOffset: named.lineOffset, LineHash: named.lineHash, FilePath: path}
 			files = append(files, &HerdrTurnFile{
 				HerdrFileReference: reference.encoded(), FileName: filepath.Base(path), FileContentType: contentType,
 				FileByteCount: info.Size(), FilePath: path, HasThumbnail: picture.IsDecodable(contentType),
+				FileCreatedAt: fileCreationTime(path, info), FileModifiedAt: &modifiedAt,
 			})
 		}
 		turn.TurnFiles = files

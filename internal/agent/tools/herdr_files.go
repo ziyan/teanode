@@ -50,6 +50,8 @@ func ResolveHerdrArtifacts(ctx context.Context, database db.Database, agentId st
 			}
 			file.FileName, file.FileContentType, file.FileByteCount = attachment.Name, attachment.ContentType, attachment.Size
 			file.FilePath, file.HasThumbnail = "", false
+			file.FileCreatedAt = &attachment.CreatedAt
+			file.FileModifiedAt = nil
 			return false
 		})
 	}
