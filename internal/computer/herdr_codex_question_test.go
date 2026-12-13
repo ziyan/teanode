@@ -10,7 +10,7 @@ import (
 )
 
 const codexQueuedQuestionHistory = `{"type":"event_msg","payload":{"type":"task_started"}}
-{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"AgentMessage","id":"question-batch","questions":[{"title":"Which fruit should we pick?","options":["Apple","Banana"]},{"title":"What should the label say?"}]}}}
+{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"AgentMessage","id":"question-batch","questions":[{"title":"Which fruit should we pick?","options":["Apple","Banana"]},{"title":"What should the shelf-label say?"}]}}}
 `
 
 const codexCollapsedQuestions = `  ? 2 questions · 12s
@@ -29,7 +29,8 @@ const codexFirstQuestion = `  1 of 2
   enter submit   ⌃] skip   ⇧→ main prompt   ⇧← next question
 `
 
-const codexSecondQuestion = `  What should the label say?
+const codexSecondQuestion = `  What should the shelf-
+  label say?
 
   Type your answer
 
@@ -80,7 +81,7 @@ func TestCodexQueuedQuestionsAreAnsweredIndividually(t *testing.T) {
 		PaneID: paneId, QuestionFingerprint: session.Question.QuestionFingerprint, OptionNumbers: []int{2},
 	})
 	if err != nil || !firstAnswer.IsAnswerAccepted || firstAnswer.HerdrSession.Question == nil ||
-		firstAnswer.HerdrSession.Question.QuestionText != "What should the label say?" {
+		firstAnswer.HerdrSession.Question.QuestionText != "What should the shelf-label say?" {
 		t.Fatalf("first answer: %+v, error %v", firstAnswer, err)
 	}
 	secondAnswer, err := herdr.answer(context.Background(), &HerdrArguments{
