@@ -941,7 +941,10 @@ struct CodingSessionView: View {
             // A computer program too old to say where the pane is cannot
             // open beside it.
             .disabled(isOpeningTab || session.workspaceId.isEmpty)
-            Toggle("Show tool calls", isOn: $isShowingToolCalls)
+            Button(isShowingToolCalls ? LocalizedStringKey("Hide tool calls") : "Show tool calls",
+                   systemImage: isShowingToolCalls ? "eye.slash" : "eye") {
+                isShowingToolCalls.toggle()
+            }
             Button {
                 Task { await show(session) }
             } label: {
