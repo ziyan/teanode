@@ -212,6 +212,82 @@ func TestACodexToolsPicturesAreItsTurns(t *testing.T) {
 	}
 }
 
+func TestHerdrFiltersHistoryBeforePaging(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	const paneId = "w1:p1"
+	const sessionId = "session-example"
+	fake.setAgent(paneId, CodingAgentKindCodex, "working", sessionId, readHerdrFixture(t, "codex-idle"))
+	filePath := filepath.Join(home, "layout.pdf")
+	if err := os.WriteFile(filePath, []byte("%PDF-1.7"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	message := func(role, words string) string {
+		return fmt.Sprintf(`{"type":"response_item","payload":{"type":"message","role":%q,"content":[{"type":"output_text","text":%q}]}}`+"\n", role, words)
+	}
+	const artifactId = "01aaaaaaaaaaaaaaaaaaaaaaaa"
+	artifactRecord := fmt.Sprintf(
+		`{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"McpToolCall","server":"teanode","tool":"artifact","status":"completed","result":{"content":[{"type":"text","text":%q}]}}}}`+"\n",
+		`{"artifact_id":"`+artifactId+`","title":"Layout notes","kind":"html","url":"/api/v1/agent/attachments/`+artifactId+`"}`,
+	)
+	history := message("assistant", "Earlier answer.") +
+		message("user", "Update the layout.") +
+		artifactRecord +
+		`{"type":"response_item","payload":{"type":"function_call","name":"draw","call_id":"draw-layout","arguments":"{}"}}` + "\n" +
+		message("assistant", "The layout is ready.") +
+		fmt.Sprintf(`{"type":"response_item","payload":{"type":"function_call_output","call_id":"draw-layout","output":%q}}`+"\n", filePath)
+	transcriptPath := writeCodexHistory(t, home, sessionId, history)
+	herdr := NewHerdr(home)
+	read := func(filter, beforeTurnId string, turnCount int) *HerdrReadResult {
+		t.Helper()
+		result, err := herdr.read(context.Background(), &HerdrArguments{
+			PaneID: paneId, TurnCount: turnCount, HerdrTurnFilter: filter, BeforeTurnID: beforeTurnId,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	conversation := read(HerdrTurnFilterConversation, "", 2)
+	if !conversation.IsTruncated || len(conversation.Turns) != 2 ||
+		conversation.Turns[0].TurnText != "Update the layout." || conversation.Turns[1].TurnText != "The layout is ready." {
+		t.Fatalf("unexpected conversation page: %+v", conversation)
+	}
+	if err := os.WriteFile(transcriptPath, []byte(history+message("assistant", "A later answer.")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	older := read(HerdrTurnFilterConversation, conversation.Turns[0].TurnID, 2)
+	if older.IsTruncated || len(older.Turns) != 1 || older.Turns[0].TurnText != "Earlier answer." {
+		t.Fatalf("the older page moved when a turn arrived: %+v", older)
+	}
+	files := read(HerdrTurnFilterFiles, "", 2)
+	if files.IsTruncated || len(files.Turns) != 2 {
+		t.Fatalf("unexpected files page: %+v", files)
+	}
+	artifact := files.Turns[0].TurnFiles[0]
+	if HerdrArtifactID(artifact.HerdrFileReference) != artifactId || artifact.FileName != "Layout notes" ||
+		files.Turns[1].TurnFiles[0].FilePath != filePath {
+		t.Fatalf("unexpected files: artifact %+v, disk file %+v", artifact, files.Turns[1].TurnFiles[0])
+	}
+	beforeAnswer := read("", conversation.Turns[1].TurnID, 1)
+	if len(beforeAnswer.Turns) != 1 || len(beforeAnswer.Turns[0].TurnFiles) != 1 ||
+		beforeAnswer.Turns[0].TurnFiles[0].FilePath != filePath {
+		t.Fatalf("a result after the page boundary was lost: %+v", beforeAnswer)
+	}
+}
+
+func TestClaudeArtifactIsAttachedToItsToolCall(t *testing.T) {
+	const artifactId = "01aaaaaaaaaaaaaaaaaaaaaaaa"
+	artifactJSON := `{"artifact_id":"` + artifactId + `","title":"Layout notes","kind":"html","url":"/api/v1/agent/attachments/` + artifactId + `"}`
+	transcript := `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__teanode__artifact","id":"make-layout","input":{}}]}}` +
+		"\n" + fmt.Sprintf(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"make-layout","content":%q}]}}`, artifactJSON)
+	turns, _, err := readTurnsFrom(strings.NewReader(transcript), int64(len(transcript)), CodingAgentKindClaude, 10, 0)
+	if err != nil || len(turns) != 1 || len(turns[0].TurnFiles) != 1 ||
+		HerdrArtifactID(turns[0].TurnFiles[0].HerdrFileReference) != artifactId {
+		t.Fatalf("the artifact did not follow its tool call: %+v, %v", turns, err)
+	}
+}
+
 // TestAPromptShowsQueuedUntilTheHistoryHasIt checks that a prompt typed into
 // a session at work is a queued turn of the person's at once, that it goes
 // when the history holds it, and that one an idle session never took goes

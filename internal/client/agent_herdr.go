@@ -58,6 +58,7 @@ type AgentHerdrList struct {
 
 // AgentHerdrTurn is one thing said or done in a session.
 type AgentHerdrTurn struct {
+	TurnID         string     `json:"turnId"`
 	HerdrTurnRole  string     `json:"herdrTurnRole"`
 	TurnText       string     `json:"turnText"`
 	TurnAt         *time.Time `json:"turnAt"`
@@ -163,9 +164,9 @@ const (
 	DocumentListAgentHerdrSessions = `query ($computer: String) {
 		ListAgentHerdrSessions(computer: $computer) { computerNames failedComputerNames sessions { ` + HerdrSessionFields + ` } }
 	}`
-	DocumentReadAgentHerdrSession = `query ($computer: String, $paneId: String!, $turnCount: Int, $offset: Int, $shouldIncludeToolDetail: Boolean) {
-		ReadAgentHerdrSession(computer: $computer, paneId: $paneId, turnCount: $turnCount, offset: $offset, shouldIncludeToolDetail: $shouldIncludeToolDetail) {
-			herdrSession { ` + HerdrSessionFields + ` } turns { herdrTurnRole turnText turnAt toolInputText toolResultText isQueued turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath } } isTruncated nextOffset
+	DocumentReadAgentHerdrSession = `query ($computer: String, $paneId: String!, $turnCount: Int, $offset: Int, $beforeTurnId: String, $herdrTurnFilter: String, $shouldIncludeToolDetail: Boolean) {
+		ReadAgentHerdrSession(computer: $computer, paneId: $paneId, turnCount: $turnCount, offset: $offset, beforeTurnId: $beforeTurnId, herdrTurnFilter: $herdrTurnFilter, shouldIncludeToolDetail: $shouldIncludeToolDetail) {
+			herdrSession { ` + HerdrSessionFields + ` } turns { turnId herdrTurnRole turnText turnAt toolInputText toolResultText isQueued turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath } } isTruncated nextOffset
 		}
 	}`
 	DocumentReadAgentHerdrSubagents = `query ($computer: String, $paneId: String!, $offset: Int) {
@@ -235,22 +236,34 @@ func ListAgentHerdrSessions(ctx context.Context, connection *Client, computer st
 	return result.ListAgentHerdrSessions, nil
 }
 
-// ReadAgentHerdrSession is a session's last turnCount turns, ending offset
-// turns before the newest; zero leaves the count to the server.
-// shouldIncludeToolDetail gives each tool turn its whole input and what the
-// tool answered.
-func ReadAgentHerdrSession(ctx context.Context, connection *Client, computer, paneId string, turnCount, offset int, shouldIncludeToolDetail bool) (*AgentHerdrRead, error) {
+// AgentHerdrReadOptions selects a page of coding session history.
+type AgentHerdrReadOptions struct {
+	TurnCount               int
+	Offset                  int
+	BeforeTurnID            string
+	HerdrTurnFilter         string
+	ShouldIncludeToolDetail bool
+}
+
+// ReadAgentHerdrSession reads a coding session's history.
+func ReadAgentHerdrSession(ctx context.Context, connection *Client, computer, paneId string, options AgentHerdrReadOptions) (*AgentHerdrRead, error) {
 	var result struct {
 		ReadAgentHerdrSession *AgentHerdrRead `json:"ReadAgentHerdrSession"`
 	}
 	variables := herdrVariables(computer, map[string]any{"paneId": paneId})
-	if turnCount > 0 {
-		variables["turnCount"] = turnCount
+	if options.TurnCount > 0 {
+		variables["turnCount"] = options.TurnCount
 	}
-	if offset > 0 {
-		variables["offset"] = offset
+	if options.Offset > 0 {
+		variables["offset"] = options.Offset
 	}
-	if shouldIncludeToolDetail {
+	if options.BeforeTurnID != "" {
+		variables["beforeTurnId"] = options.BeforeTurnID
+	}
+	if options.HerdrTurnFilter != "" {
+		variables["herdrTurnFilter"] = options.HerdrTurnFilter
+	}
+	if options.ShouldIncludeToolDetail {
 		variables["shouldIncludeToolDetail"] = true
 	}
 	if err := connection.Execute(ctx, DocumentReadAgentHerdrSession, variables, &result); err != nil {

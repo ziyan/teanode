@@ -207,13 +207,19 @@ type HerdrRead struct {
 }
 
 // ReadHerdrSession is the last turns of a session.
-func (self *Agent) ReadHerdrSession(ctx context.Context, agentId, computerName, paneId string, turnCount, offset int, shouldIncludeToolDetail bool) (*HerdrRead, error) {
+func (self *Agent) ReadHerdrSession(ctx context.Context, agentId, computerName string, arguments *computer.HerdrArguments) (*HerdrRead, error) {
 	attached, err := self.herdrComputer(agentId, computerName)
 	if err != nil {
 		return nil, err
 	}
-	result, err := askHerdr[computer.HerdrReadResult](ctx, attached, "herdr_read", &computer.HerdrArguments{PaneID: paneId, TurnCount: turnCount, Offset: offset, ShouldIncludeToolDetail: shouldIncludeToolDetail}, herdrActionWait)
+	if (arguments.HerdrTurnFilter != "" || arguments.BeforeTurnID != "") && !attached.HasFeature(computer.FeatureHerdrHistoryPages) {
+		return nil, fmt.Errorf("update teanode on %s to read filtered coding history", attached.name)
+	}
+	result, err := askHerdr[computer.HerdrReadResult](ctx, attached, "herdr_read", arguments, herdrActionWait)
 	if err != nil {
+		return nil, err
+	}
+	if err := tools.ResolveHerdrArtifacts(ctx, self.settings.Database, agentId, result.Turns); err != nil {
 		return nil, err
 	}
 	return &HerdrRead{ComputerName: attached.name, HerdrReadResult: result}, nil
@@ -260,6 +266,16 @@ func (self *Agent) ReadHerdrFile(ctx context.Context, agentId, computerName, pan
 	attached, err := self.herdrComputer(agentId, computerName)
 	if err != nil {
 		return nil, err
+	}
+	if artifactId := computer.HerdrArtifactID(herdrFileReference); artifactId != "" {
+		if isThumbnail {
+			return nil, errors.New("coding artifacts have no thumbnail")
+		}
+		file, err := tools.ReadHerdrArtifact(ctx, self.settings.Database, self.settings.Storage, agentId, artifactId)
+		if err != nil {
+			return nil, err
+		}
+		return &HerdrFile{ComputerName: attached.name, HerdrFileResult: file}, nil
 	}
 	if !attached.HasFeature(computer.FeatureHerdrTurnFiles) {
 		return nil, fmt.Errorf("the program on %s is too old to show a session's files; update teanode there and restart it", attached.name)
