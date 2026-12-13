@@ -17224,7 +17224,16 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   width: fit-content;
 }
 
-.coding-earlier {
+.coding-scroll.showing-files,
+.coding-scroll.showing-turns {
+  padding-top: 48px;
+}
+
+.coding-scroll.showing-files .coding-page-button {
+  margin-top: var(--space-3);
+}
+
+.coding-page-button {
   display: block;
   width: 100%;
   min-height: 44px;

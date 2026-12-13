@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -56,6 +57,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,12 +71,15 @@ import com.teanode.app.chats.Dictation
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import com.teanode.app.chats.PictureLightbox
+import com.teanode.app.chats.ArtifactCard
 import com.teanode.app.chats.ServerFileViewer
 import com.teanode.app.chats.byteCountText
 import com.teanode.app.chats.openServerFileInAnotherApp
 import com.teanode.app.feed.FeedMediaImage
 import com.teanode.app.feed.ServerFileRow
 import com.teanode.kit.feed.fileTypeTextOf
+import com.teanode.kit.chats.AgentFile
+import com.teanode.kit.coding.HerdrRead
 import com.teanode.kit.coding.HerdrTurnFile
 import com.teanode.kit.chats.voiceAvailability
 import com.teanode.kit.coding.CodingDictation
@@ -91,6 +96,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -145,18 +151,79 @@ import com.teanode.app.chats.ActionRow
 import com.teanode.app.chats.SelectTextSheet
 import com.teanode.app.chats.shareText
 
-/** What a session shows: what was said, the agents it started, or its screen. */
-internal enum class CodingPart { Turns, Agents, Screen }
+/** What a session shows: its turns, files, agents or terminal. */
+internal enum class CodingPart { Turns, Files, Agents, Screen }
 
-/** How many turns are read at first, and the most the server gives. */
-private const val INITIAL_TURN_COUNT = 50
-private const val GREATEST_TURN_COUNT = 100
+private const val CODING_PAGE_TURN_COUNT = 50
+private const val SHOW_CODING_TOOL_CALLS_KEY = "showToolCalls"
 
 /** The most the files of one message come to, which the server takes. */
 private const val MOST_FILE_BYTES = 25 * 1024 * 1024
 
 /** A file chosen to be sent with the next message. */
 internal class PendingFile(val id: Int, val name: String, val contentType: String, val data: ByteArray)
+
+/** Recorded turns are oldest first. Earlier pages are retained when the newest page refreshes. */
+private class CodingHistory {
+    var turns by mutableStateOf<List<HerdrTurn>>(emptyList())
+        private set
+    var canReadEarlier by mutableStateOf(false)
+        private set
+    var isReadingEarlier by mutableStateOf(false)
+    var nextOffset = 0
+        private set
+    var hasReadEarlier = false
+        private set
+    var codingSessionId = ""
+        private set
+
+    val oldestTurnId: String? get() = turns.firstOrNull()?.turnId?.ifEmpty { null }
+
+    fun reset() {
+        turns = emptyList()
+        canReadEarlier = false
+        isReadingEarlier = false
+        nextOffset = 0
+        hasReadEarlier = false
+        codingSessionId = ""
+    }
+
+    fun showLatest(latest: HerdrRead) {
+        val newestFirstId = latest.turns.firstOrNull()?.turnId.orEmpty()
+        val hasExpandedHistory = hasReadEarlier && latest.herdrSession.codingSessionId == codingSessionId
+        val overlapIndex = if (hasExpandedHistory && newestFirstId.isNotEmpty()) {
+            turns.indexOfFirst { turn -> turn.turnId == newestFirstId }
+        } else {
+            -1
+        }
+        if (hasExpandedHistory && overlapIndex < 0) {
+            // Keep the reader's current pages and their earlier cursor until a newer read reaches them.
+            val previousTurnIds = turns.mapNotNull { turn -> turn.turnId.ifEmpty { null } }.toHashSet()
+            if (latest.isTruncated || latest.turns.none { turn -> turn.turnId in previousTurnIds }) return
+        }
+        codingSessionId = latest.herdrSession.codingSessionId
+        turns = turns.take(overlapIndex.coerceAtLeast(0)) + latest.turns
+        if (overlapIndex < 0) {
+            hasReadEarlier = false
+            canReadEarlier = latest.isTruncated
+            nextOffset = latest.nextOffset
+        }
+    }
+
+    fun prepend(earlier: HerdrRead): Int {
+        val knownTurnIds = turns.mapNotNull { turn -> turn.turnId.ifEmpty { null } }.toHashSet()
+        val earlierTurns = earlier.turns.filter { turn -> turn.turnId.isEmpty() || turn.turnId !in knownTurnIds }
+        turns = earlierTurns + turns
+        hasReadEarlier = true
+        canReadEarlier = earlier.isTruncated
+        nextOffset = earlier.nextOffset
+        return earlierTurns.size
+    }
+
+    fun showToolDetail(detailed: HerdrTurn) {
+        turns = turns.map { turn -> if (turn.turnId == detailed.turnId) detailed else turn }
+    }
+}
 
 /**
  * One coding session: what was said in it, the agents it started or its screen, the question it asks, and a field to type
@@ -171,15 +238,16 @@ fun CodingSessionScreen(initialId: String, onBack: () -> Unit) {
     val model = remember(connection) { CodingModel.of(connection) }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val preferences = remember(context) { context.applicationContext.getSharedPreferences("teanode-coding", Context.MODE_PRIVATE) }
+    val history = remember(initialId, connection) { CodingHistory() }
 
     var selectedId by remember(initialId) { mutableStateOf(initialId) }
     var part by remember { mutableStateOf(CodingPart.Turns) }
-    var turns by remember { mutableStateOf<List<HerdrTurn>>(emptyList()) }
-    var isTruncated by remember { mutableStateOf(false) }
-    var turnCount by remember { mutableIntStateOf(INITIAL_TURN_COUNT) }
+    var isShowingToolCalls by remember(preferences) { mutableStateOf(preferences.getBoolean(SHOW_CODING_TOOL_CALLS_KEY, true)) }
+    var readGeneration by remember(initialId, connection) { mutableIntStateOf(0) }
     var screenText by remember { mutableStateOf("") }
     var agentsRead by remember { mutableStateOf<HerdrSubagents?>(null) }
-    var isRead by remember { mutableStateOf(false) }
+    var isRead by remember(initialId, connection) { mutableStateOf(false) }
     val drafts = remember { mutableStateMapOf<String, String>() }
     val pendingFilesBySession = remember { mutableStateMapOf<String, List<PendingFile>>() }
     var isSending by remember { mutableStateOf(false) }
@@ -194,29 +262,61 @@ fun CodingSessionScreen(initialId: String, onBack: () -> Unit) {
     // slash; a computer's name might.
     val selectedComputer = selectedId.substringBeforeLast('/')
 
+    fun resetRead() {
+        readGeneration++
+        history.reset()
+        screenText = ""
+        agentsRead = null
+        isRead = false
+        failureText = null
+    }
+
+    fun turnFilter(): String? = when {
+        part == CodingPart.Files -> "files"
+        !isShowingToolCalls -> "conversation"
+        else -> null
+    }
+
     suspend fun refresh() {
         // Opened before the list was read (from a link or a notification): read it first.
         if (model.session(selectedId) == null) model.load()
         val current = model.session(selectedId) ?: return
         val reading = current.id
         val readingPart = part
+        val readingGeneration = readGeneration
         // A read for another tab or the other part, finishing late, says nothing about what is on screen now.
-        val isCurrent = { reading == selectedId && readingPart == part }
+        val isCurrent = { reading == selectedId && readingPart == part && readingGeneration == readGeneration }
         try {
             when {
                 // A session that has not said anything yet has no history to read: its transcript is empty, which is not a failure.
-                part == CodingPart.Turns && current.transcriptPath.isEmpty() -> {
-                    turns = emptyList()
-                    isTruncated = false
+                (readingPart == CodingPart.Turns || readingPart == CodingPart.Files) && current.transcriptPath.isEmpty() -> {
+                    history.reset()
                 }
-                part == CodingPart.Turns -> {
-                    val read = connection.readHerdrSession(current.computer, current.paneId, turnCount, isToolDetailWanted)
+                readingPart == CodingPart.Turns || readingPart == CodingPart.Files -> {
+                    val herdrTurnFilter = turnFilter()
+                    val shouldIncludeToolDetail = readingPart == CodingPart.Turns && isShowingToolCalls && isToolDetailWanted
+                    val read = connection.readHerdrSession(
+                        current.computer, current.paneId, CODING_PAGE_TURN_COUNT, shouldIncludeToolDetail, herdrTurnFilter,
+                    )
                     if (!isCurrent()) return
-                    turns = read.turns
-                    isTruncated = read.isTruncated
+                    // If many new turns arrived while earlier pages were open, fill the gap before joining the newest page to them.
+                    var latest = read
+                    if (history.hasReadEarlier && read.herdrSession.codingSessionId == history.codingSessionId) {
+                        val shownTurnIds = history.turns.mapNotNull { turn -> turn.turnId.ifEmpty { null } }.toHashSet()
+                        while (shownTurnIds.isNotEmpty() && latest.isTruncated && latest.turns.none { turn -> turn.turnId in shownTurnIds }) {
+                            val beforeTurnId = latest.turns.firstOrNull()?.turnId?.ifEmpty { null } ?: break
+                            val page = connection.readHerdrSession(
+                                current.computer, current.paneId, CODING_PAGE_TURN_COUNT, shouldIncludeToolDetail, herdrTurnFilter, beforeTurnId,
+                            )
+                            if (!isCurrent()) return
+                            if (page.turns.isEmpty() || page.turns.first().turnId == beforeTurnId || page.herdrSession.codingSessionId != read.herdrSession.codingSessionId) break
+                            latest = latest.copy(turns = page.turns + latest.turns, isTruncated = page.isTruncated)
+                        }
+                    }
+                    history.showLatest(latest)
                     model.upsert(read.herdrSession)
                 }
-                part == CodingPart.Agents -> {
+                readingPart == CodingPart.Agents -> {
                     val read = connection.readHerdrSubagents(current.computer, current.paneId)
                     if (!isCurrent()) return
                     agentsRead = read
@@ -244,16 +344,63 @@ fun CodingSessionScreen(initialId: String, onBack: () -> Unit) {
         }
     }
 
-    // Read while this is on screen and the app is in front: quickly while the session works or asks, slowly while it is
-    // idle. A demo reads once.
-    LaunchedEffect(selectedId, part, turnCount, isToolDetailWanted) {
+    suspend fun readEarlier(current: HerdrSession): Int {
+        if (!history.canReadEarlier || history.isReadingEarlier) return 0
+        val beforeTurnId = history.oldestTurnId
+        val offset = if (beforeTurnId == null) history.nextOffset else 0
+        if (beforeTurnId == null && offset == 0) return 0
+        val readingGeneration = readGeneration
+        val readingPart = part
+        val shouldIncludeToolDetail = readingPart == CodingPart.Turns && isShowingToolCalls && isToolDetailWanted
+        history.isReadingEarlier = true
+        return try {
+            val earlier = connection.readHerdrSession(
+                current.computer, current.paneId, CODING_PAGE_TURN_COUNT, shouldIncludeToolDetail, turnFilter(), beforeTurnId, offset,
+            )
+            if (readingGeneration == readGeneration && selectedId == current.id &&
+                history.codingSessionId == earlier.herdrSession.codingSessionId
+            ) history.prepend(earlier) else 0
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            if (readingGeneration == readGeneration && selectedId == current.id) snackbar.showError(error)
+            0
+        } finally {
+            if (readingGeneration == readGeneration) history.isReadingEarlier = false
+        }
+    }
+
+    fun wantToolDetail(current: HerdrSession, turn: HerdrTurn) {
+        isToolDetailWanted = true
+        val shownTurns = history.turns
+        val turnIndex = shownTurns.indexOfFirst { shown -> shown.turnId == turn.turnId }
+        if (turn.turnId.isEmpty() || turnIndex < 0 || shownTurns.size - turnIndex <= CODING_PAGE_TURN_COUNT) return
+        val nextTurnId = shownTurns[turnIndex + 1].turnId.ifEmpty { return }
+        val readingGeneration = readGeneration
+        scope.launch {
+            try {
+                val page = connection.readHerdrSession(current.computer, current.paneId, 1, true, beforeTurnId = nextTurnId)
+                if (readingGeneration != readGeneration || current.id != selectedId ||
+                    history.codingSessionId != page.herdrSession.codingSessionId
+                ) return@launch
+                page.turns.firstOrNull { detailed -> detailed.turnId == turn.turnId }?.let(history::showToolDetail)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                if (readingGeneration == readGeneration && current.id == selectedId) snackbar.showError(error)
+            }
+        }
+    }
+
+    // Read in the foreground, quickly while the session works or asks. A demo reads once.
+    LaunchedEffect(selectedId, part, isShowingToolCalls, isToolDetailWanted) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 refresh()
                 if (appSession.isDemo) break
                 // The Agents part changes while the session works, and is read every few seconds whatever the session says.
                 val isBusy = model.session(selectedId)?.let { current -> current.isWorking || current.isAsking } == true || part == CodingPart.Agents
-                delay(if (isBusy) 3_000L else 15_000L)
+                delay(if (isBusy && part != CodingPart.Files) 3_000L else 15_000L)
             }
         }
     }
@@ -346,7 +493,7 @@ fun CodingSessionScreen(initialId: String, onBack: () -> Unit) {
                 val opened = connection.openHerdrSession(beside.computer, paneId = beside.paneId, codingAgentKind = codingAgentKind)
                 model.upsert(opened)
                 selectedId = opened.id
-                turns = emptyList(); screenText = ""; agentsRead = null; isRead = false; isTruncated = false; turnCount = INITIAL_TURN_COUNT
+                resetRead()
                 model.load()
             } catch (error: Throwable) {
                 snackbar.showError(error)
@@ -365,11 +512,16 @@ fun CodingSessionScreen(initialId: String, onBack: () -> Unit) {
                     // The other part has not been read yet: a spinner until it is.
                     if (chosen != part) {
                         part = chosen
-                        screenText = ""; agentsRead = null; isRead = false
+                        resetRead()
                     }
                 })
                 CodingActionsMenu(
-                    session, isOpeningTab,
+                    session, isOpeningTab, isShowingToolCalls,
+                    onToggleToolCalls = {
+                        isShowingToolCalls = !isShowingToolCalls
+                        preferences.edit().putBoolean(SHOW_CODING_TOOL_CALLS_KEY, isShowingToolCalls).apply()
+                        if (part == CodingPart.Turns) resetRead()
+                    },
                     onOpenTab = { kind -> openTab(session, kind) }, onShow = { show(session) }, onWatch = { watch(session) },
                     onClose = { isConfirmingClose = true },
                 )
@@ -380,14 +532,17 @@ fun CodingSessionScreen(initialId: String, onBack: () -> Unit) {
             when {
                 isClosed -> Box(Modifier.fillMaxSize())
                 session != null -> Column(Modifier.weight(1f)) {
-                    when (part) {
-                        CodingPart.Turns -> CodingTranscript(
-                            session, turns, isTruncated, turnCount, isRead,
-                            onShowEarlier = { turnCount = GREATEST_TURN_COUNT }, onWantToolDetail = { isToolDetailWanted = true },
-                            onAnswer = { question, options, freeText -> scope.launch { answer(question, options, freeText) } },
-                        )
-                        CodingPart.Agents -> CodingAgentsList(session, agentsRead, isRead)
-                        CodingPart.Screen -> CodingScreenText(session, screenText, isRead, onAnswer = { question, options, freeText -> scope.launch { answer(question, options, freeText) } })
+                    key(initialId, readGeneration, history.codingSessionId) {
+                        when (part) {
+                            CodingPart.Turns -> CodingTranscript(
+                                session, history, isRead, onShowEarlier = { readEarlier(session) },
+                                onWantToolDetail = { turn -> wantToolDetail(session, turn) },
+                                onAnswer = { question, options, freeText -> scope.launch { answer(question, options, freeText) } },
+                            )
+                            CodingPart.Files -> CodingFiles(history, isRead, onShowEarlier = { scope.launch { readEarlier(session) } })
+                            CodingPart.Agents -> CodingAgentsList(session, agentsRead, isRead)
+                            CodingPart.Screen -> CodingScreenText(session, screenText, isRead, onAnswer = { question, options, freeText -> scope.launch { answer(question, options, freeText) } })
+                        }
                     }
                 }
                 model.list != null && !model.list!!.failedComputerNames.contains(selectedComputer) -> Box(Modifier.weight(1f)) {
@@ -440,6 +595,7 @@ private fun CodingPartMenu(part: CodingPart, onChoose: (CodingPart) -> Unit) {
 
 private val CodingPart.icon get() = when (this) {
     CodingPart.Turns -> Icons.Outlined.ChatBubbleOutline
+    CodingPart.Files -> Icons.Outlined.FolderOpen
     CodingPart.Agents -> Icons.Outlined.AccountTree
     CodingPart.Screen -> Icons.Outlined.Terminal
 }
@@ -447,12 +603,22 @@ private val CodingPart.icon get() = when (this) {
 @Composable
 private fun CodingPart.title(): String = when (this) {
     CodingPart.Turns -> stringResource(R.string.coding_part_turns)
+    CodingPart.Files -> stringResource(R.string.coding_part_files)
     CodingPart.Agents -> stringResource(R.string.coding_part_agents)
     CodingPart.Screen -> stringResource(R.string.coding_part_screen)
 }
 
 @Composable
-private fun CodingActionsMenu(session: HerdrSession, isOpeningTab: Boolean, onOpenTab: (String) -> Unit, onShow: () -> Unit, onWatch: () -> Unit, onClose: () -> Unit) {
+private fun CodingActionsMenu(
+    session: HerdrSession,
+    isOpeningTab: Boolean,
+    isShowingToolCalls: Boolean,
+    onToggleToolCalls: () -> Unit,
+    onOpenTab: (String) -> Unit,
+    onShow: () -> Unit,
+    onWatch: () -> Unit,
+    onClose: () -> Unit,
+) {
     var isOpen by remember { mutableStateOf(false) }
     var isChoosingAgent by remember { mutableStateOf(false) }
     IconButton(onClick = { isOpen = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.coding_session_actions)) }
@@ -461,6 +627,11 @@ private fun CodingActionsMenu(session: HerdrSession, isOpeningTab: Boolean, onOp
             DropdownMenuItem(text = { Text("Claude Code") }, onClick = { isOpen = false; isChoosingAgent = false; onOpenTab("claude") })
             DropdownMenuItem(text = { Text("Codex") }, onClick = { isOpen = false; isChoosingAgent = false; onOpenTab("codex") })
         } else {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.coding_show_tool_calls)) },
+                trailingIcon = { Switch(checked = isShowingToolCalls, onCheckedChange = null) },
+                onClick = { isOpen = false; onToggleToolCalls() },
+            )
             // A computer program too old to say where the pane is cannot open beside it.
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.coding_new_tab)) }, leadingIcon = { Icon(Icons.Outlined.Add, null) },
@@ -486,31 +657,59 @@ private fun CodingActionsMenu(session: HerdrSession, isOpeningTab: Boolean, onOp
 @Composable
 private fun CodingTranscript(
     session: HerdrSession,
-    turns: List<HerdrTurn>,
-    isTruncated: Boolean,
-    turnCount: Int,
+    history: CodingHistory,
     isRead: Boolean,
-    onShowEarlier: () -> Unit,
-    onWantToolDetail: () -> Unit,
+    onShowEarlier: suspend () -> Int,
+    onWantToolDetail: (HerdrTurn) -> Unit,
     onAnswer: (CodingQuestion, List<CodingQuestion.Option>, String?) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val itemCount = turns.size + 3
+    val scope = rememberCoroutineScope()
+    val turns = history.turns
+    val itemCount = turns.size + 2 + if (history.canReadEarlier) 1 else 0
+    var hasShownTranscript by remember { mutableStateOf(false) }
+    var lastQuestionFingerprint by remember { mutableStateOf<String?>(null) }
     // The turn whose words were held, and the words opened to select part of them: the sheets are the list's, not a
     // row's, so neither closes when its turn scrolls away.
     var holdingTurn by remember { mutableStateOf<HerdrTurn?>(null) }
     var selectingText by remember { mutableStateOf<String?>(null) }
     // New turns keep the view at the end only when the person was there; one reading earlier turns is not pulled away.
     val isAtEnd by remember { androidx.compose.runtime.derivedStateOf { val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0; last >= listState.layoutInfo.totalItemsCount - 2 } }
-    LaunchedEffect(turns.size, session.question, session.isWorking, isRead) {
-        if (isRead && itemCount > 0 && (isAtEnd || turns.size <= INITIAL_TURN_COUNT)) listState.scrollToItem(itemCount - 1)
+    val questionFingerprint = session.question?.questionFingerprint
+    LaunchedEffect(turns.lastOrNull(), questionFingerprint, session.isWorking, isRead) {
+        val isNewQuestion = questionFingerprint != null && lastQuestionFingerprint != questionFingerprint
+        if (isRead && (!hasShownTranscript || isAtEnd || isNewQuestion)) {
+            listState.scrollToItem(itemCount - 1)
+            hasShownTranscript = true
+        }
+        lastQuestionFingerprint = questionFingerprint
     }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (isTruncated && turnCount < GREATEST_TURN_COUNT) {
-                item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { OutlinedButton(onClick = onShowEarlier) { Text(stringResource(R.string.coding_show_earlier_turns)) } } }
+        LazyColumn(Modifier.fillMaxSize().testTag("coding-transcript"), state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (history.canReadEarlier) {
+                item(key = "earlier-turns") {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        OutlinedButton(
+                            enabled = !history.isReadingEarlier,
+                            onClick = {
+                                scope.launch {
+                                    // Keep the first visible turn in place. The button itself has no turn to keep anchored.
+                                    val isAtEarlierButton = listState.firstVisibleItemIndex == 0
+                                    val addedTurnCount = onShowEarlier()
+                                    if (isAtEarlierButton && addedTurnCount > 0 && listState.firstVisibleItemIndex == 0) {
+                                        val firstPreviousTurnIndex = addedTurnCount + if (history.canReadEarlier) 1 else 0
+                                        listState.requestScrollToItem(firstPreviousTurnIndex)
+                                    }
+                                }
+                            },
+                        ) { Text(stringResource(R.string.coding_show_earlier_turns)) }
+                    }
+                }
             }
-            items(turns.size) { index -> CodingTurnView(turns[index], onWantToolDetail, onHold = { turn -> holdingTurn = turn }) }
+            items(turns.size, key = { index -> turns[index].turnId.ifEmpty { "turn-$index" } }) { index ->
+                val turn = turns[index]
+                CodingTurnView(turn, onWantToolDetail = { onWantToolDetail(turn) }, onHold = { held -> holdingTurn = held })
+            }
             item {
                 if (session.isWorking && isRead) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -531,6 +730,47 @@ private fun CodingTranscript(
     }
     holdingTurn?.let { turn -> CodingTurnActionsSheet(turn, onSelect = { text -> selectingText = text }, onDismiss = { holdingTurn = null }) }
     selectingText?.let { text -> SelectTextSheet(text, onDismiss = { selectingText = null }) }
+}
+
+/** Files are newest first, including files from tool calls hidden in the transcript. */
+@Composable
+private fun CodingFiles(history: CodingHistory, isRead: Boolean, onShowEarlier: () -> Unit) {
+    if (!isRead) {
+        LoadingState()
+        return
+    }
+    val turns = history.turns
+    val files = remember(turns) {
+        turns.asReversed().flatMap { turn -> turn.files }.distinctBy { file -> file.filePath.ifEmpty { file.herdrFileReference } }
+    }
+    if (files.isEmpty() && !history.canReadEarlier) {
+        EmptyState(Icons.Outlined.FolderOpen, stringResource(R.string.coding_no_files))
+        return
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(files.size, key = { index -> files[index].herdrFileReference }) { index ->
+            val file = files[index]
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                CodingTurnFiles(listOf(file), isTrailing = false)
+                if (file.isPicture) {
+                    Text(file.fileName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (history.canReadEarlier) {
+            item(key = "earlier-files") {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    OutlinedButton(enabled = !history.isReadingEarlier, onClick = onShowEarlier) {
+                        Text(stringResource(R.string.coding_show_earlier_files))
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** What holding a turn's words offers, as a chat message does: copy them whole, open them to select part, or share them. */
@@ -618,8 +858,9 @@ private fun CodingTurnView(turn: HerdrTurn, onWantToolDetail: () -> Unit, onHold
 /**
  * A turn's pictures as previews in a row, which open in the lightbox, and its files as the feed's file rows, which open
  * in the app's viewer (a PDF, text) or in another app (a video, a sound). A preview is read once its turn is drawn, and
- * a file only when it is opened: both come from the session's computer.
+ * a file only when it is opened. TeaNode artifacts use the conversation's artifact viewer.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CodingTurnFiles(files: List<HerdrTurnFile>, isTrailing: Boolean) {
     val connection = LocalConnection.current
@@ -627,6 +868,7 @@ private fun CodingTurnFiles(files: List<HerdrTurnFile>, isTrailing: Boolean) {
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
     var openPicture by remember { mutableStateOf<HerdrTurnFile?>(null) }
+    var openArtifact by remember { mutableStateOf<AgentFile?>(null) }
     val pictures = files.filter { file -> file.isPicture }
     Column(Modifier.fillMaxWidth().padding(start = if (isTrailing) 56.dp else 4.dp), horizontalAlignment = if (isTrailing) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (pictures.isNotEmpty()) {
@@ -644,12 +886,36 @@ private fun CodingTurnFiles(files: List<HerdrTurnFile>, isTrailing: Boolean) {
             val typeText = fileTypeTextOf(file.fileContentType).ifEmpty { stringResource(R.string.feed_file_type_unknown) }
             val detailText = if (file.fileByteCount > 0) stringResource(R.string.feed_file_type_and_size, typeText, byteCountText(file.fileByteCount.toInt())) else typeText
             ServerFileRow(file.fileName, detailText) {
+                val artifact = file.artifactFile()
+                if (artifact != null) {
+                    openArtifact = artifact
+                    return@ServerFileRow
+                }
                 if (ServerFileViewer.showIfViewable(file.fileUrl, file.fileName, file.fileContentType)) return@ServerFileRow
                 scope.launch { runCatching { openServerFileInAnotherApp(context, connection, file.fileUrl, file.fileName, file.fileContentType) }.onFailure { failure -> snackbar.showError(failure) } }
             }
         }
     }
     openPicture?.let { file -> PictureLightbox(file.fileUrl, file.fileName, file.fileUrl, onClose = { openPicture = null }) }
+    openArtifact?.let { file ->
+        ModalBottomSheet(onDismissRequest = { openArtifact = null }) {
+            ArtifactCard(file, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        }
+    }
+}
+
+private fun HerdrTurnFile.artifactFile(): AgentFile? {
+    val attachmentId = herdrFileReference.removePrefix("artifact:")
+    if (attachmentId == herdrFileReference || attachmentId.isEmpty() || !attachmentId.all { character -> character.isLetterOrDigit() } ||
+        fileUrl != "/api/v1/agent/attachments/$attachmentId"
+    ) return null
+    val artifactKind = when (fileContentType.substringBefore(';')) {
+        "text/html" -> "html"
+        "image/svg+xml" -> "svg"
+        "text/markdown" -> "markdown"
+        else -> return null
+    }
+    return AgentFile(attachmentId, fileName, fileContentType, fileByteCount.toInt(), "", artifactKind, photoId = null)
 }
 
 /** A tool call: one line, which opens, when the read gave them, to the tool's whole input and what it answered. */

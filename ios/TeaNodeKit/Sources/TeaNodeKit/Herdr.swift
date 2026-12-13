@@ -135,6 +135,8 @@ public struct HerdrList: Decodable, Hashable, Sendable {
 
 /// HerdrTurn is one thing said or done in a session.
 public struct HerdrTurn: Decodable, Hashable, Sendable {
+    /// This turn's position in the transcript, stable as turns are appended.
+    public let turnId: String?
     /// "person", "agent" or "tool".
     public let herdrTurnRole: String
     public let turnText: String
@@ -155,7 +157,7 @@ public struct HerdrTurn: Decodable, Hashable, Sendable {
     public let isQueued: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case herdrTurnRole, turnText, turnAt, toolInputText, toolResultText, turnFiles, isQueued
+        case turnId, herdrTurnRole, turnText, turnAt, toolInputText, toolResultText, turnFiles, isQueued
         case isToolDetailed = "hasToolDetail"
     }
 
@@ -185,6 +187,26 @@ public struct HerdrTurnFile: Decodable, Hashable, Sendable, Identifiable {
     public var id: String { herdrFileReference }
     /// Whether it is a picture, shown as its preview.
     public var isPicture: Bool { !thumbnailUrl.isEmpty }
+
+    /// A stored artifact uses the same attachment viewer as an artifact in chat.
+    public var artifact: AgentFile? {
+        let prefix = "artifact:"
+        guard herdrFileReference.hasPrefix(prefix) else { return nil }
+        let attachmentId = String(herdrFileReference.dropFirst(prefix.count))
+        guard attachmentId.utf8.count == 26, attachmentId.utf8.allSatisfy("0123456789abcdefghjkmnpqrstvwxyz".utf8.contains),
+            fileUrl == "/api/v1/agent/attachments/\(attachmentId)"
+        else { return nil }
+        let artifactKind: String
+        switch fileContentType.split(separator: ";").first {
+        case "text/html": artifactKind = "html"
+        case "image/svg+xml": artifactKind = "svg"
+        case "text/markdown": artifactKind = "markdown"
+        default: return nil
+        }
+        return AgentFile(
+            attachmentId: attachmentId, name: fileName, contentType: fileContentType, size: fileByteCount,
+            caption: "", artifactKind: artifactKind, photoId: nil)
+    }
 }
 
 /// HerdrRead is a session's last turns.
@@ -192,6 +214,7 @@ public struct HerdrRead: Decodable, Hashable, Sendable {
     public let herdrSession: HerdrSession
     public let turns: [HerdrTurn]
     public let isTruncated: Bool
+    public let nextOffset: Int?
 }
 
 /// HerdrSubagent is one agent a session started, or one an agent started.
@@ -321,9 +344,9 @@ extension Documents {
         }
         """
     public static let readHerdrSession = """
-        query ($computer: String, $paneId: String!, $turnCount: Int, $shouldIncludeToolDetail: Boolean) {
-          ReadAgentHerdrSession(computer: $computer, paneId: $paneId, turnCount: $turnCount, shouldIncludeToolDetail: $shouldIncludeToolDetail) {
-            herdrSession { \(herdrSessionFields) } turns { herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail isQueued turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath fileUrl thumbnailUrl } } isTruncated
+        query ($computer: String, $paneId: String!, $turnCount: Int, $offset: Int, $beforeTurnId: String, $herdrTurnFilter: String, $shouldIncludeToolDetail: Boolean) {
+          ReadAgentHerdrSession(computer: $computer, paneId: $paneId, turnCount: $turnCount, offset: $offset, beforeTurnId: $beforeTurnId, herdrTurnFilter: $herdrTurnFilter, shouldIncludeToolDetail: $shouldIncludeToolDetail) {
+            herdrSession { \(herdrSessionFields) } turns { turnId herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail isQueued turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath fileUrl thumbnailUrl } } isTruncated nextOffset
           }
         }
         """
@@ -378,18 +401,21 @@ extension Connection {
         return try await execute(Documents.listHerdrSessions, variables: variables, as: Answer.self).ListAgentHerdrSessions
     }
 
-    /// The last turnCount turns of a session (100 at most), with each tool
-    /// call's input and result when shouldIncludeToolDetail.
-    public func readHerdrSession(computer: String, paneId: String, turnCount: Int, shouldIncludeToolDetail: Bool) async throws -> HerdrRead {
+    /// A page of the session's turns matching the optional filter, oldest first.
+    /// beforeTurnId reads an older page behind a stable transcript position.
+    public func readHerdrSession(
+        computer: String, paneId: String, turnCount: Int, shouldIncludeToolDetail: Bool,
+        offset: Int = 0, beforeTurnId: String? = nil, herdrTurnFilter: String? = nil
+    ) async throws -> HerdrRead {
         struct Answer: Decodable, Sendable { let ReadAgentHerdrSession: HerdrRead }
-        return try await execute(
-            Documents.readHerdrSession,
-            variables: [
-                "computer": .string(computer), "paneId": .string(paneId), "turnCount": .number(Double(turnCount)),
-                "shouldIncludeToolDetail": .bool(shouldIncludeToolDetail),
-            ],
-            as: Answer.self
-        ).ReadAgentHerdrSession
+        var variables: [String: JSONValue] = [
+            "computer": .string(computer), "paneId": .string(paneId), "turnCount": .number(Double(turnCount)),
+            "shouldIncludeToolDetail": .bool(shouldIncludeToolDetail),
+        ]
+        if offset > 0 { variables["offset"] = .number(Double(offset)) }
+        if let beforeTurnId { variables["beforeTurnId"] = .string(beforeTurnId) }
+        if let herdrTurnFilter { variables["herdrTurnFilter"] = .string(herdrTurnFilter) }
+        return try await execute(Documents.readHerdrSession, variables: variables, as: Answer.self).ReadAgentHerdrSession
     }
 
     /// A session's screen as it stands.

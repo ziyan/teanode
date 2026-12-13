@@ -341,7 +341,7 @@ func diskFileAt(path string) (os.FileInfo, error) {
 // with).
 func (self *Herdr) placeTurnFiles(session *HerdrSession, turns []*HerdrTurn) {
 	for _, turn := range turns {
-		var files []*HerdrTurnFile
+		files := turn.TurnFiles
 		for _, held := range turn.pictures {
 			if len(files) >= herdrTurnFilesMost {
 				break
@@ -360,7 +360,7 @@ func (self *Herdr) placeTurnFiles(session *HerdrSession, turns []*HerdrTurn) {
 				HasThumbnail: picture.IsDecodable(held.mediaType),
 			})
 		}
-		isPictureHeld := len(files) > 0
+		isPictureHeld := len(turn.pictures) > 0
 		seen := map[string]bool{}
 		for _, named := range turn.paths {
 			if len(files) >= herdrTurnFilesMost {

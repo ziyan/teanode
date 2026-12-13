@@ -63,6 +63,9 @@ const FeatureHerdrOpenBeside = "herdr_open_beside"
 // action.
 const FeatureHerdrSubagents = "herdr_subagents"
 
+// FeatureHerdrHistoryPages advertises filtered reads and stable page boundaries.
+const FeatureHerdrHistoryPages = "herdr_history_pages"
+
 // The states of a herdr session, as this program decides them.
 const (
 	HerdrSessionStateIdle    = "idle"
@@ -170,6 +173,9 @@ type HerdrArguments struct {
 	// Offset is how many of the newest turns (read) or agents (subagents)
 	// to skip, so that the older ones can be read.
 	Offset int `json:"offset,omitempty"`
+	// BeforeTurnID anchors a page before a recorded turn even as new turns arrive.
+	BeforeTurnID    string `json:"beforeTurnId,omitempty"`
+	HerdrTurnFilter string `json:"herdrTurnFilter,omitempty"`
 	// ShouldIncludeToolDetail asks a read for each tool turn's whole input
 	// and what the tool answered.
 	ShouldIncludeToolDetail bool `json:"shouldIncludeToolDetail,omitempty"`
@@ -1044,11 +1050,28 @@ func (self *Herdr) read(ctx context.Context, arguments *HerdrArguments) (*HerdrR
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the history of %s: %w", session.named(), err)
 	}
-	turns, isTruncated, err := readTurnsFrom(file, transcriptInfo.Size(), session.CodingAgentKind, turnCount, offset)
+	var filter func([]*HerdrTurn) []*HerdrTurn
+	switch arguments.HerdrTurnFilter {
+	case "":
+	case HerdrTurnFilterConversation:
+		filter = func(turns []*HerdrTurn) []*HerdrTurn {
+			return slices.DeleteFunc(turns, func(turn *HerdrTurn) bool { return turn.HerdrTurnRole == HerdrTurnRoleTool })
+		}
+	case HerdrTurnFilterFiles:
+		filter = func(turns []*HerdrTurn) []*HerdrTurn {
+			self.placeTurnFiles(session, turns)
+			return slices.DeleteFunc(turns, func(turn *HerdrTurn) bool { return len(turn.TurnFiles) == 0 })
+		}
+	default:
+		return nil, fmt.Errorf("unknown turn filter %q", arguments.HerdrTurnFilter)
+	}
+	turns, isTruncated, err := readTranscriptPage(file, transcriptInfo.Size(), session.CodingAgentKind, turnCount, offset, arguments.BeforeTurnID, filter)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the history of %s: %w", session.named(), err)
 	}
-	self.placeTurnFiles(session, turns)
+	if arguments.HerdrTurnFilter != HerdrTurnFilterFiles {
+		self.placeTurnFiles(session, turns)
+	}
 	for _, turn := range turns {
 		turn.HasToolDetail = turn.ToolInputText != "" || turn.ToolResultText != ""
 		if !arguments.ShouldIncludeToolDetail {
@@ -1056,7 +1079,7 @@ func (self *Herdr) read(ctx context.Context, arguments *HerdrArguments) (*HerdrR
 		}
 	}
 	queued := []*HerdrTurn{}
-	if offset == 0 {
+	if offset == 0 && arguments.BeforeTurnID == "" && arguments.HerdrTurnFilter != HerdrTurnFilterFiles {
 		now := time.Now()
 		acceptanceTurns := turns
 		if isTruncated {

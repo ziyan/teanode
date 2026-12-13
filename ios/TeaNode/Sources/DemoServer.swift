@@ -20,6 +20,10 @@
             refreshToken: "", expiresAt: .distantFuture, username: "robin")
 
         func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+            if request.url?.path == "/api/v1/agent/attachments/00000000000000000000000001" {
+                let artifact = Data("# Footer notes\n\nKeep each link on one line.".utf8)
+                return (artifact, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
             if let photoAnswer = Self.photoAnswer(request) {
                 return (photoAnswer, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
             }
@@ -319,6 +323,42 @@
             ]
         }
 
+        private static func herdrTurnsAnswer(session: String, variables: [String: Any]) -> String {
+            let turnRecords = [
+                #"{"herdrTurnRole":"person","turnText":"Can you check the footer links?","turnId":"demo-turn-earliest"}"#,
+                #"{"herdrTurnRole":"agent","turnText":"I found the footer navigation.","turnId":"demo-turn-earlier"}"#,
+                #"{"herdrTurnRole":"person","turnText":"Keep the footer easy to navigate.","turnId":"demo-turn-0"}"#,
+                #"{"herdrTurnRole":"agent","turnText":"I checked how the footer is laid out.","turnId":"demo-turn-1"}"#,
+                #"{"herdrTurnRole":"person","turnText":"Add a Contact link to the footer, after About.","turnAt":null,"turnId":"demo-turn-2"}"#,
+                #"{"herdrTurnRole":"agent","turnText":"I will look at the footer component first.","turnAt":null,"turnId":"demo-turn-3"}"#,
+                #"{"herdrTurnRole":"tool","turnText":"Read src/Footer.tsx","turnAt":null,"toolInputText":"{\n  \"file_path\": \"src/Footer.tsx\"\n}","toolResultText":"export const footerLinks = [\"About\", \"Privacy\"]","turnId":"demo-turn-4"}"#,
+                #"{"herdrTurnRole":"tool","turnText":"Bash: npm test -- --runInBand src/components/Footer.test.tsx src/components/Header.test.tsx --coverage","turnAt":null,"toolInputText":"{\n  \"command\": \"npm test -- --runInBand src/components/Footer.test.tsx src/components/Header.test.tsx --coverage\"\n}","toolResultText":"Tests: 12 passed, 12 total","turnId":"demo-turn-5"}"#,
+                #"{"herdrTurnRole":"tool","turnText":"Bash: npm run screenshot -- footer","turnAt":null,"turnFiles":[{"herdrFileReference":"footer-shot","fileName":"picture-1.png","fileContentType":"image/png","fileByteCount":182000,"filePath":"","fileUrl":"/api/v1/agent/herdr/file?paneId=w1%3Ap1&reference=footer-shot","thumbnailUrl":"/api/v1/agent/herdr/file?paneId=w1%3Ap1&reference=footer-shot&thumbnail=1"}],"turnId":"demo-turn-6"}"#,
+                #"{"herdrTurnRole":"agent","turnText":"The footer lists its links from one array, so the new link is one more entry.\n\n| File | Change |\n|---|---|\n| `src/Footer.tsx` | Contact after About |\n| `src/Footer.test.tsx` | Snapshot updated |\n\n- The tests pass.\n- Nothing else uses the array.","turnAt":null,"turnFiles":[{"herdrFileReference":"footer-report","fileName":"footer-review.pdf","fileContentType":"application/pdf","fileByteCount":96000,"filePath":"~/site/out/footer-review.pdf","fileUrl":"/api/v1/agent/herdr/file?paneId=w1%3Ap1&reference=footer-report","thumbnailUrl":""}],"turnId":"demo-turn-7"}"#,
+                #"{"herdrTurnRole":"person","turnText":"Add it to the header too.","turnAt":null,"isQueued":true,"turnId":"demo-turn-8"}"#,
+            ]
+            let filter = variables["herdrTurnFilter"] as? String
+            var filtered = turnRecords.filter { record in
+                switch filter {
+                case "conversation": !record.contains(#""herdrTurnRole":"tool""#)
+                case "files": record.contains(#""turnFiles":"#)
+                default: true
+                }
+            }
+            if filter == "files" {
+                filtered.append(
+                    #"{"herdrTurnRole":"tool","turnText":"artifact: Footer notes","turnId":"demo-artifact","turnFiles":[{"herdrFileReference":"artifact:00000000000000000000000001","fileName":"Footer notes","fileContentType":"text/markdown","fileByteCount":43,"filePath":"","fileUrl":"/api/v1/agent/attachments/00000000000000000000000001","thumbnailUrl":""}]}"#)
+            }
+            let beforeTurnId = variables["beforeTurnId"] as? String
+            let before = beforeTurnId.flatMap { turnId in filtered.firstIndex { $0.contains(#""turnId":"\#(turnId)""#) } }
+            let end = before ?? max(filtered.count - (variables["offset"] as? Int ?? 0), 0)
+            let pageCount = min(variables["turnCount"] as? Int ?? 7, 7)
+            let start = max(0, end - pageCount)
+            let turns = filtered[start..<end].joined(separator: ",")
+            let head = #"{"data":{"ReadAgentHerdrSession":{"herdrSession":"# + session
+            return head + #","turns":[\#(turns)],"isTruncated":\#(start > 0),"nextOffset":\#(filtered.count - start)}}}"#
+        }
+
         /// The coding sessions, their transcripts and the actions on them;
         /// nil for any other query.
         static func herdrAnswer(query: String, body: Data?) -> String? {
@@ -339,7 +379,7 @@
             } else if query.contains("ListAgentHerdrSessions") {
                 return #"{"data":{"ListAgentHerdrSessions":{"computerNames":["laptop","desk"],"failedComputerNames":[],"sessions":["# + sessions.joined(separator: ",") + "]}}}"
             } else if query.contains("ReadAgentHerdrSession") {
-                return #"{"data":{"ReadAgentHerdrSession":{"herdrSession":"# + named + #","turns":[{"herdrTurnRole":"person","turnText":"Add a Contact link to the footer, after About.","turnAt":null},{"herdrTurnRole":"agent","turnText":"I will look at the footer component first.","turnAt":null},{"herdrTurnRole":"tool","turnText":"Read src/Footer.tsx","turnAt":null,"toolInputText":"{\n  \"file_path\": \"src/Footer.tsx\"\n}","toolResultText":"export const footerLinks = [\"About\", \"Privacy\"]"},{"herdrTurnRole":"tool","turnText":"Bash: npm test -- --runInBand src/components/Footer.test.tsx src/components/Header.test.tsx --coverage","turnAt":null,"toolInputText":"{\n  \"command\": \"npm test -- --runInBand src/components/Footer.test.tsx src/components/Header.test.tsx --coverage\"\n}","toolResultText":"Tests: 12 passed, 12 total"},{"herdrTurnRole":"tool","turnText":"Bash: npm run screenshot -- footer","turnAt":null,"turnFiles":[{"herdrFileReference":"footer-shot","fileName":"picture-1.png","fileContentType":"image/png","fileByteCount":182000,"filePath":"","fileUrl":"/api/v1/agent/herdr/file?paneId=w1%3Ap1&reference=footer-shot","thumbnailUrl":"/api/v1/agent/herdr/file?paneId=w1%3Ap1&reference=footer-shot&thumbnail=1"}]},{"herdrTurnRole":"agent","turnText":"The footer lists its links from one array, so the new link is one more entry.\n\n| File | Change |\n|---|---|\n| `src/Footer.tsx` | Contact after About |\n| `src/Footer.test.tsx` | Snapshot updated |\n\n- The tests pass.\n- Nothing else uses the array.","turnAt":null,"turnFiles":[{"herdrFileReference":"footer-report","fileName":"footer-review.pdf","fileContentType":"application/pdf","fileByteCount":96000,"filePath":"~/site/out/footer-review.pdf","fileUrl":"/api/v1/agent/herdr/file?paneId=w1%3Ap1&reference=footer-report","thumbnailUrl":""}]},{"herdrTurnRole":"person","turnText":"Add it to the header too.","turnAt":null,"isQueued":true}],"isTruncated":false}}}"#
+                return herdrTurnsAnswer(session: named, variables: variables)
             } else if query.contains("ReadAgentHerdrScreen") {
                 return #"{"data":{"ReadAgentHerdrScreen":{"herdrSession":"# + named + #","screenText":"$ npm test\n \u001b[1;42;30m PASS \u001b[0m src/Footer.test.tsx\n \u001b[1mTests:\u001b[22m \u001b[32m4 passed\u001b[39m, 4 total"}}}"#
             }

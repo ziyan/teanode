@@ -97,6 +97,18 @@ class HerdrTest {
         )
     }
 
+    @Test fun `earlier conversation turns use the first shown turn as their anchor`() = runBlocking {
+        val (connection, fake) = connection(
+            """{"data":{"ReadAgentHerdrSession":{"herdrSession":$sessionJson,"turns":[{"turnId":"turn-one","herdrTurnRole":"person","turnText":"Earlier words"}],"isTruncated":true,"nextOffset":3}}}""",
+        )
+        val read = connection.readHerdrSession("laptop", "w1-2", 50, false, herdrTurnFilter = "conversation", beforeTurnId = "turn-two")
+        assertEquals("turn-one", read.turns.single().turnId)
+        assertEquals(3, read.nextOffset)
+        assertEquals(JsonPrimitive("conversation"), sentVariables(fake)["herdrTurnFilter"])
+        assertEquals(JsonPrimitive("turn-two"), sentVariables(fake)["beforeTurnId"])
+        assertNull(sentVariables(fake)["offset"])
+    }
+
     @Test fun `the screen is read`() = runBlocking {
         val (connection, fake) = connection("""{"data":{"ReadAgentHerdrScreen":{"herdrSession":$sessionJson,"screenText":"$ ready"}}}""")
         assertEquals("$ ready", connection.readHerdrScreen("laptop", "w1-2").screenText)
