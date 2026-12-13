@@ -20,13 +20,6 @@ struct CodingWorkspace: Identifiable {
     let sessions: [HerdrSession]
 }
 
-/// HerdrTurnsRead is the turns of one session as last read, and whether
-/// there are earlier ones.
-struct HerdrTurnsRead {
-    let turns: [HerdrTurn]
-    let isTruncated: Bool
-}
-
 /// CodingModel is the list of the person's coding sessions, shared by the
 /// list and the session on screen, which keeps the sessions' states.
 @MainActor
@@ -38,7 +31,7 @@ final class CodingModel {
     /// The turns last read of each session, by its id, so a session's screen
     /// made again (SwiftUI can make it again while it is shown) shows them at
     /// once rather than a spinner until its next read.
-    var turnsRead: [String: HerdrTurnsRead] = [:]
+    var turnsRead: [String: HerdrRead] = [:]
 
     init(connection: Connection) { self.connection = connection }
 
@@ -271,13 +264,12 @@ struct CodingScreen: View {
             #if DEBUG
                 // A screenshot of a session with its transcript, asking
                 // (`-TeaNodeScreen coding-session`) or working
-                // (`-TeaNodeScreen coding-session-working`), or its agents
-                // (`-TeaNodeScreen coding-session-agents`).
+                // (`-TeaNodeScreen coding-session-working`), its agents, or its files.
                 .task {
                     guard DemoServer.isRequested, path.isEmpty else { return }
                     if DemoServer.screen == "coding-session" {
                         path.append(CodingTarget(computer: "laptop", paneId: "p2"))
-                    } else if DemoServer.screen == "coding-session-working" || DemoServer.screen == "coding-session-agents" {
+                    } else if ["coding-session-working", "coding-session-agents", "coding-session-files"].contains(DemoServer.screen ?? "") {
                         path.append(CodingTarget(computer: "laptop", paneId: "p1"))
                     }
                 }
@@ -453,10 +445,9 @@ struct CodingStateLabel: View {
     }
 }
 
-/// CodingPart is what a session shows: what was said, the agents it started,
-/// or its screen.
+/// CodingPart is what a session shows: its transcript, agents, files or screen.
 enum CodingPart: String, CaseIterable, Identifiable {
-    case turns, agents, screen
+    case turns, agents, files, screen
 
     var id: String { rawValue }
 
@@ -466,6 +457,7 @@ enum CodingPart: String, CaseIterable, Identifiable {
         switch self {
         case .turns: String(localized: "Turns")
         case .agents: String(localized: "coding-part-agents", defaultValue: "Agents")
+        case .files: String(localized: "Files")
         case .screen: String(localized: "Screen")
         }
     }
@@ -474,14 +466,99 @@ enum CodingPart: String, CaseIterable, Identifiable {
         switch self {
         case .turns: "text.bubble"
         case .agents: "point.3.connected.trianglepath.dotted"
+        case .files: "folder"
         case .screen: "terminal"
         }
     }
 }
 
-/// CodingSessionView is one coding session: what was said in it, the agents
-/// it started or its screen, the question it asks, and a field to type into
-/// it. It reads again while it is on screen.
+/// A live page and the earlier turns the person asked to keep on screen.
+private struct CodingTurnHistory {
+    struct Row: Identifiable {
+        let id: String
+        let turn: HerdrTurn
+    }
+
+    private var earlierTurns: [HerdrTurn] = []
+    private var latestTurns: [HerdrTurn] = []
+    private var unseenPage: HerdrRead?
+    private(set) var nextOffset = 0
+    private(set) var isTruncated = false
+
+    var turns: [HerdrTurn] { earlierTurns + latestTurns }
+    var beforeTurnId: String? { turns.lazy.compactMap(\.turnId).first { !$0.isEmpty } }
+    var canReadEarlier: Bool { isTruncated && (beforeTurnId != nil || nextOffset > 0) }
+    var hasUnseenPage: Bool { unseenPage != nil }
+
+    var rows: [Row] {
+        turns.enumerated().map { index, turn in
+            let turnId = turn.turnId ?? ""
+            return Row(id: turnId.isEmpty ? "page-row-\(index - earlierTurns.count)" : turnId, turn: turn)
+        }
+    }
+
+    var files: [HerdrTurnFile] {
+        var seen: Set<String> = []
+        return turns.reversed().flatMap(\.files).filter { file in
+            let fileKey = file.filePath.isEmpty ? file.herdrFileReference : file.filePath
+            return seen.insert(fileKey).inserted
+        }
+    }
+
+    mutating func receiveLatest(_ page: HerdrRead, isReadingEarlier: Bool = false) {
+        var detailedTurns: [String: HerdrTurn] = [:]
+        for turn in latestTurns where turn.isToolDetailLoaded {
+            if let turnId = turn.turnId, !turnId.isEmpty { detailedTurns[turnId] = turn }
+        }
+        if earlierTurns.isEmpty, !isReadingEarlier || latestTurns.isEmpty {
+            isTruncated = page.isTruncated
+            nextOffset = page.nextOffset ?? 0
+        } else if let firstTurnId = page.turns.first?.turnId, !firstTurnId.isEmpty,
+            let overlapStart = turns.firstIndex(where: { $0.turnId == firstTurnId })
+        {
+            // A moving newest page can push turns above it. Keep them with
+            // the earlier pages so new activity never makes a gap.
+            earlierTurns = Array(turns[..<overlapStart])
+            if !page.isTruncated {
+                isTruncated = false
+                nextOffset = 0
+            }
+        } else {
+            // A page arriving out of reach of the current turns starts its
+            // own history. Keep the anchor until the person opens that page.
+            unseenPage = page
+            return
+        }
+        unseenPage = nil
+        latestTurns = page.turns.map { turn in
+            turn.isToolDetailLoaded ? turn : detailedTurns[turn.turnId ?? ""] ?? turn
+        }
+    }
+
+    mutating func showUnseenPage() {
+        guard let unseenPage else { return }
+        earlierTurns = []
+        receiveLatest(unseenPage)
+    }
+
+    mutating func receiveEarlier(_ page: HerdrRead) {
+        let existingIds = Set(turns.compactMap(\.turnId).filter { !$0.isEmpty })
+        earlierTurns = page.turns.filter { !existingIds.contains($0.turnId ?? "") } + earlierTurns
+        isTruncated = page.isTruncated
+        nextOffset = page.nextOffset ?? 0
+    }
+
+    mutating func updateDetails(_ turn: HerdrTurn) {
+        guard let turnId = turn.turnId, !turnId.isEmpty else { return }
+        if let index = earlierTurns.firstIndex(where: { $0.turnId == turnId }) {
+            earlierTurns[index] = turn
+        } else if let index = latestTurns.firstIndex(where: { $0.turnId == turnId }) {
+            latestTurns[index] = turn
+        }
+    }
+}
+
+/// CodingSessionView shows one session and keeps it up to date while open.
 struct CodingSessionView: View {
     let model: CodingModel
     let initialId: String
@@ -490,11 +567,12 @@ struct CodingSessionView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("showCodingToolCalls") private var isShowingToolCalls = true
     @State private var selectedId: String
     @State private var part = CodingPart.turns
-    @State private var turns: [HerdrTurn] = []
-    @State private var isTruncated = false
-    @State private var turnCount = CodingSessionView.initialTurnCount
+    @State private var history = CodingTurnHistory()
+    @State private var historyGeneration = UUID()
+    @State private var isLoadingEarlier = false
     @State private var screenText = ""
     /// The agents the session started, once read for the Agents part.
     @State private var agentsRead: HerdrSubagents?
@@ -520,10 +598,9 @@ struct CodingSessionView: View {
     /// not said again each time.
     @State private var failureText: String?
     @State private var scrollPosition = ScrollPosition(edge: .bottom)
+    @State private var filesScrollPosition = ScrollPosition(edge: .top)
 
-    /// How many turns are read at first, and the most the server gives.
-    static let initialTurnCount = 50
-    static let greatestTurnCount = 100
+    private static let turnPageCount = 50
 
     init(model: CodingModel, initialId: String, doneText: Binding<String?>, problemText: Binding<String?>) {
         self.model = model
@@ -531,22 +608,24 @@ struct CodingSessionView: View {
         _doneText = doneText
         _problemText = problemText
         _selectedId = State(initialValue: initialId)
-        if let known = model.turnsRead[initialId] {
-            _turns = State(initialValue: known.turns)
-            _isTruncated = State(initialValue: known.isTruncated)
-            _isRead = State(initialValue: true)
-        }
         #if DEBUG
-            // A screenshot of the agents a session started
-            // (`-TeaNodeScreen coding-session-agents`).
+            // The Agents and Files views can be opened directly for screenshots.
             if DemoServer.isRequested, DemoServer.screen == "coding-session-agents" {
                 _part = State(initialValue: .agents)
+            } else if DemoServer.isRequested, DemoServer.screen == "coding-session-files" {
+                _part = State(initialValue: .files)
             }
         #endif
     }
 
     private var connection: Connection { model.connection }
     private var session: HerdrSession? { model.session(id: selectedId) }
+    private var herdrTurnFilter: String? {
+        if part == .files { return "files" }
+        return part == .turns && !isShowingToolCalls ? "conversation" : nil
+    }
+
+    private var historyKey: String { "\(selectedId)-\(session?.codingSessionId ?? "")-\(part.rawValue)-\(herdrTurnFilter ?? "")" }
     /// The computer of the session on screen, from its id, which stands
     /// whether or not the list has it. A pane's id has no slash; a
     /// computer's name might.
@@ -580,31 +659,36 @@ struct CodingSessionView: View {
         }
         // Read while this is on screen and the app is in front: quickly
         // while the session works or asks, slowly while it is idle.
-        .task(id: "\(selectedId)-\(part.rawValue)-\(turnCount)-\(isToolDetailWanted)-\(scenePhase == .active)") {
+        .task(id: "\(historyKey)-\(isToolDetailWanted)-\(scenePhase == .active)") {
             guard scenePhase == .active else { return }
+            if !isRead, part == .turns, herdrTurnFilter == nil, let known = model.turnsRead[selectedId],
+                known.herdrSession.codingSessionId == session?.codingSessionId
+            {
+                history.receiveLatest(known)
+                isRead = true
+            }
             while !Task.isCancelled {
                 await refresh()
                 // The Agents part changes while the session works, and is
                 // read every few seconds whatever the session says.
-                let isBusy = session?.isWorking == true || session?.isAsking == true || part == .agents
+                let isBusy = part != .files && (session?.isWorking == true || session?.isAsking == true || part == .agents)
                 do { try await Task.sleep(for: .seconds(isBusy ? 3 : 15)) } catch { return }
             }
         }
-        .onChange(of: part) {
-            // The other part has not been read yet: a spinner until it is.
+        .onChange(of: historyKey) {
+            history = CodingTurnHistory()
+            historyGeneration = UUID()
+            isLoadingEarlier = false
             screenText = ""
             agentsRead = nil
             isRead = false
+            isToolDetailWanted = false
+            failureText = nil
+            scrollPosition = ScrollPosition(edge: .bottom)
+            filesScrollPosition = ScrollPosition(edge: .top)
+            isAtEnd = true
         }
-        .onChange(of: selectedId) {
-            let known = model.turnsRead[selectedId]
-            turns = known?.turns ?? []
-            screenText = ""
-            agentsRead = nil
-            isRead = known != nil && part == .turns
-            isTruncated = known?.isTruncated ?? false
-            turnCount = Self.initialTurnCount
-        }
+        .messagePresentations()
         .sensoryFeedback(.success, trigger: sentCount)
     }
 
@@ -615,13 +699,14 @@ struct CodingSessionView: View {
         // No strip of the workspace's tabs: the list a step back holds them,
         // and a new tab beside this one is in the actions menu.
         VStack(spacing: 0) {
-            // Turns, agents or the screen, by one round button floating
+            // One round button floating
             // over the top right of what is shown, rather than a row of its
             // own.
             Group {
                 switch part {
                 case .turns: transcript(session)
                 case .agents: CodingAgentsList(session: session, read: agentsRead, isRead: isRead)
+                case .files: sessionFiles(session)
                 case .screen: screen(session)
                 }
             }
@@ -668,38 +753,29 @@ struct CodingSessionView: View {
 
     private func transcript(_ session: HerdrSession) -> some View {
         ScrollView {
-            // Not lazy: a lazy stack places the turns it has not drawn by
-            // estimated heights, and every read moves each turn up a place,
-            // so a jump to the end could land where nothing is drawn. The
-            // read holds at most greatestTurnCount turns, so all of them are
-            // measured.
-            VStack(alignment: .leading, spacing: 12) {
-                if isTruncated, turnCount < Self.greatestTurnCount {
-                    // As the chat's earlier messages: a small capsule in the
-                    // middle, and reaching it after scrolling up reads them.
+            LazyVStack(alignment: .leading, spacing: 12) {
+                if history.canReadEarlier {
                     Button {
-                        turnCount = Self.greatestTurnCount
+                        Task { await readEarlier(session) }
                     } label: {
-                        Text("Show earlier turns")
+                        if isLoadingEarlier { ProgressView() } else { Text("Show earlier turns") }
                     }
+                    .disabled(isLoadingEarlier)
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
                     .frame(maxWidth: .infinity)
-                    // When scrolled into sight: in a stack that is not lazy,
-                    // onAppear comes with the first layout.
-                    .onScrollVisibilityChange { isVisible in
-                        if isVisible, !isAtEnd { turnCount = Self.greatestTurnCount }
-                    }
                 }
-                ForEach(Array(turns.enumerated()), id: \.offset) { _, turn in
-                    CodingTurnView(turn: turn, onSelectText: { text in selectingText = text }) { isToolDetailWanted = true }
+                ForEach(history.rows) { row in
+                    CodingTurnView(turn: row.turn, onSelectText: { text in selectingText = text }) {
+                        Task { await readToolDetails(row.turn, session: session) }
+                    }
                 }
                 // As the agent chat's dots while it answers, for as long as
                 // the session works.
                 if session.isWorking, isRead {
                     TypingBubble(label: Text("Working"))
                 }
-                if turns.isEmpty, isRead {
+                if history.turns.isEmpty, isRead {
                     Text("Nothing has been said in this session yet.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -708,6 +784,7 @@ struct CodingSessionView: View {
                 }
                 questionCard(session)
             }
+            .scrollTargetLayout()
             // Lines of a width that reads well on a wide screen, as the
             // chat's; the scroll view itself still runs from edge to edge.
             .readableWidth()
@@ -736,10 +813,13 @@ struct CodingSessionView: View {
                 ProgressView()
             }
         }
-        // New turns keep the view at the end only when the person was
-        // there; one reading earlier turns is not pulled away.
-        .onChange(of: turns) {
-            if isAtEnd { scrollPosition.scrollTo(edge: .bottom) }
+        .overlay(alignment: .bottom) {
+            if history.hasUnseenPage {
+                newestPageButton("New messages", systemImage: "arrow.down") {
+                    history.showUnseenPage()
+                    scrollPosition.scrollTo(edge: .bottom)
+                }
+            }
         }
         .onChange(of: session.question) {
             if isAtEnd { scrollPosition.scrollTo(edge: .bottom) }
@@ -753,6 +833,58 @@ struct CodingSessionView: View {
         .onChange(of: sentCount) {
             withAnimation { scrollPosition.scrollTo(edge: .bottom) }
         }
+    }
+
+    private func sessionFiles(_ session: HerdrSession) -> some View {
+        let files = history.files
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 8) {
+                ForEach(files) { file in
+                    CodingTurnFileRow(file: file)
+                }
+                if files.isEmpty, isRead, !history.canReadEarlier, failureText == nil {
+                    ContentUnavailableView("No files in this session", systemImage: "folder")
+                }
+                if history.canReadEarlier {
+                    Button {
+                        Task { await readEarlier(session) }
+                    } label: {
+                        if isLoadingEarlier { ProgressView() } else { Text("Show earlier files") }
+                    }
+                    .disabled(isLoadingEarlier)
+                    .buttonStyle(.bordered)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .readableWidth()
+            .padding(.horizontal)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+        }
+        // The part switch floats over the top right of the list.
+        .contentMargins(.top, 56, for: .scrollContent)
+        .scrollPosition($filesScrollPosition)
+        .overlay { if !isRead { ProgressView() } }
+        .overlay(alignment: .bottom) {
+            if history.hasUnseenPage {
+                newestPageButton("Show newest files", systemImage: "arrow.up") {
+                    history.showUnseenPage()
+                    filesScrollPosition.scrollTo(edge: .top)
+                }
+            }
+        }
+    }
+
+    private func newestPageButton(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+        }
+        .disabled(isLoadingEarlier)
+        .background(Color(.systemBackground).opacity(0.85), in: .capsule)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .padding()
     }
 
     /// The screen as the program in the pane colored it, on a terminal's
@@ -820,6 +952,7 @@ struct CodingSessionView: View {
             // A computer program too old to say where the pane is cannot
             // open beside it.
             .disabled(isOpeningTab || session.workspaceId.isEmpty)
+            Toggle("Show tool calls", isOn: $isShowingToolCalls)
             Button {
                 Task { await show(session) }
             } label: {
@@ -877,25 +1010,31 @@ struct CodingSessionView: View {
         // read it first, rather than wait for the next turn of the loop.
         if session == nil { await model.load() }
         guard let session else { return }
-        let reading = session.id
+        let readingKey = historyKey
+        let generation = historyGeneration
         let readingPart = part
         // A read for another tab or the other part, finishing late, says
         // nothing about what is on screen now.
-        let isCurrent = { reading == selectedId && readingPart == part }
+        let isCurrent = { !Task.isCancelled && readingKey == historyKey && generation == historyGeneration }
         do {
-            switch part {
+            switch readingPart {
             // A session that has not said anything yet has no history to
             // read: its transcript is empty, which is not a failure.
-            case .turns where session.transcriptPath.isEmpty:
-                turns = []
-                isTruncated = false
-            case .turns:
+            case .turns, .files:
+                if session.transcriptPath.isEmpty {
+                    history = CodingTurnHistory()
+                    break
+                }
+                let requestedFilter = herdrTurnFilter
                 let read = try await connection.readHerdrSession(
-                    computer: session.computer, paneId: session.paneId, turnCount: turnCount, shouldIncludeToolDetail: isToolDetailWanted)
-                model.turnsRead[reading] = HerdrTurnsRead(turns: read.turns, isTruncated: read.isTruncated)
+                    computer: session.computer, paneId: session.paneId, turnCount: Self.turnPageCount,
+                    shouldIncludeToolDetail: readingPart == .turns && isToolDetailWanted, herdrTurnFilter: requestedFilter)
                 guard isCurrent() else { return }
-                turns = read.turns
-                isTruncated = read.isTruncated
+                if readingPart == .turns, requestedFilter == nil { model.turnsRead[session.id] = read }
+                if !isLoadingEarlier {
+                    history.receiveLatest(read, isReadingEarlier: readingPart == .turns && !isAtEnd)
+                    if readingPart == .turns, isAtEnd, !history.hasUnseenPage { scrollPosition.scrollTo(edge: .bottom) }
+                }
                 model.upsert(read.herdrSession)
             case .agents:
                 let read = try await connection.readHerdrSubagents(computer: session.computer, paneId: session.paneId)
@@ -919,6 +1058,56 @@ struct CodingSessionView: View {
             if described != failureText { problemText = described }
             failureText = described
             isRead = true
+        }
+    }
+
+    private func readEarlier(_ session: HerdrSession) async {
+        guard history.canReadEarlier, !isLoadingEarlier else { return }
+        let readingKey = historyKey
+        let generation = historyGeneration
+        let anchor = scrollPosition.viewID(type: String.self) ?? history.rows.first?.id
+        let beforeTurnId = history.beforeTurnId
+        let requestedFilter = herdrTurnFilter
+        isLoadingEarlier = true
+        defer {
+            if readingKey == historyKey, generation == historyGeneration { isLoadingEarlier = false }
+        }
+        do {
+            let read = try await connection.readHerdrSession(
+                computer: session.computer, paneId: session.paneId, turnCount: Self.turnPageCount, shouldIncludeToolDetail: false,
+                offset: beforeTurnId == nil ? history.nextOffset : 0, beforeTurnId: beforeTurnId, herdrTurnFilter: requestedFilter)
+            guard !Task.isCancelled, readingKey == historyKey, generation == historyGeneration else { return }
+            history.receiveEarlier(read)
+            if part == .turns, let anchor { scrollPosition.scrollTo(id: anchor, anchor: .top) }
+        } catch is CancellationError {
+        } catch {
+            guard readingKey == historyKey, generation == historyGeneration else { return }
+            problemText = app.describe(error)
+        }
+    }
+
+    private func readToolDetails(_ turn: HerdrTurn, session: HerdrSession) async {
+        let turns = history.turns
+        guard let turnId = turn.turnId, !turnId.isEmpty, let index = turns.firstIndex(where: { $0.turnId == turnId }),
+            let followingTurnId = turns[(index + 1)...].compactMap(\.turnId).first(where: { !$0.isEmpty })
+        else {
+            isToolDetailWanted = true
+            await refresh()
+            return
+        }
+        let readingKey = historyKey
+        let generation = historyGeneration
+        do {
+            let read = try await connection.readHerdrSession(
+                computer: session.computer, paneId: session.paneId, turnCount: 1, shouldIncludeToolDetail: true, beforeTurnId: followingTurnId)
+            guard readingKey == historyKey, generation == historyGeneration,
+                let detailed = read.turns.first(where: { $0.turnId == turnId })
+            else { return }
+            history.updateDetails(detailed)
+        } catch is CancellationError {
+        } catch {
+            guard readingKey == historyKey, generation == historyGeneration else { return }
+            problemText = app.describe(error)
         }
     }
 
@@ -1206,27 +1395,62 @@ struct CodingTurnFilesView: View {
                 .defaultScrollAnchor(isTrailing ? .trailing : .leading)
             }
             ForEach(files.filter { !$0.isPicture }) { file in
-                FeedFileRow(
-                    fileName: file.fileName, fileUrl: file.fileUrl,
-                    fileSymbolName: FileWords.symbolName(contentType: file.fileContentType),
-                    detailText: detailText(file))
+                CodingTurnFileRow(file: file)
             }
         }
     }
+}
+
+/// A file in the session can open in Quick Look, the picture viewer, or the
+/// same artifact viewer used in conversations.
+private struct CodingTurnFileRow: View {
+    let file: HerdrTurnFile
+    @Environment(AppModel.self) private var app
+    @Environment(\.messagePresenter) private var presenter
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        FeedFileRow(
+            fileName: file.fileName, fileUrl: file.fileUrl,
+            fileSymbolName: file.artifact == nil ? FileWords.symbolName(contentType: file.fileContentType) : "sparkles",
+            detailText: detailText, onOpen: open)
+    }
 
     /// "PDF, 1.2 MB".
-    private func detailText(_ file: HerdrTurnFile) -> String {
+    private var detailText: String {
         var parts: [String] = []
         let kindText = FileWords.kindText(fileName: file.fileName, contentType: file.fileContentType)
         if !kindText.isEmpty { parts.append(kindText) }
         if file.fileByteCount > 0 { parts.append(Int64(file.fileByteCount).formatted(.byteCount(style: .file))) }
         return parts.joined(separator: ", ")
     }
+
+    private func open() async {
+        if let artifact = file.artifact, let connection = app.connection {
+            do {
+                if artifact.artifactKind == "markdown" {
+                    let content = try await connection.download(artifact.path)
+                    presenter?.present(.artifact(name: artifact.name, markdown: String(decoding: content, as: UTF8.self), address: nil))
+                } else {
+                    let address = try await connection.shareAddress(attachmentId: artifact.attachmentId)
+                    guard var components = URLComponents(url: address, resolvingAgainstBaseURL: false) else { throw TeaNodeError.unreadableAnswer }
+                    components.fragment = "theme=\(colorScheme == .dark ? "dark" : "light")"
+                    guard let address = components.url else { throw TeaNodeError.unreadableAnswer }
+                    presenter?.present(.artifact(name: artifact.name, markdown: nil, address: address))
+                }
+            } catch {
+                app.previewProblemText = app.describe(error)
+            }
+        } else if file.isPicture {
+            await app.openPicture(file.fileUrl, name: file.fileName)
+        } else {
+            await app.preview(file.fileUrl, name: file.fileName)
+        }
+    }
 }
 
 /// CodingThumbnail is one picture's preview, an empty tile until it has
-/// scrolled into sight and been read: the turns are not a lazy stack, so
-/// without the wait every preview of the session would be read at once.
+/// scrolled into sight and been read.
 struct CodingThumbnail: View {
     let path: String
     @State private var isSeen = false

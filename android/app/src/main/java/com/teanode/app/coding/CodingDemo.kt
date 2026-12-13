@@ -5,7 +5,12 @@ import com.teanode.app.demo.DemoAnswerer
 import com.teanode.app.demo.DemoRequest
 import com.teanode.app.demo.DemoResponse
 import com.teanode.app.demo.graphQLField
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
 import java.time.Instant
 
 /** One invented session of the demo: two computers with a workspace each, one session working, one asking, two idle. */
@@ -72,6 +77,31 @@ private const val DEMO_TURNS =
 
 private const val DEMO_SCREEN = "$ npm test\\n \\u001b[1;42;30m PASS \\u001b[0m src/Footer.test.tsx\\n \\u001b[1mTests:\\u001b[22m \\u001b[32m4 passed\\u001b[39m, 4 total"
 
+private fun demoTurnPage(request: DemoRequest): String {
+    val demoTurns = (Json.parseToJsonElement(DEMO_TURNS) as JsonArray).mapIndexed { index, turn ->
+        JsonObject(turn.jsonObject + ("turnId" to JsonPrimitive("demo-turn-$index")))
+    }
+    val herdrTurnFilter = (request.variables["herdrTurnFilter"] as? JsonPrimitive)?.content
+    val turns = when (herdrTurnFilter) {
+        "conversation" -> demoTurns.filter { turn -> turn["herdrTurnRole"] != JsonPrimitive("tool") }
+        "files" -> demoTurns.filter { turn -> "turnFiles" in turn }
+        else -> demoTurns
+    }
+    val beforeTurnId = request.variables["beforeTurnId"] as? JsonPrimitive
+    val offset = (request.variables["offset"] as? JsonPrimitive)?.intOrNull ?: 0
+    val endingIndex = if (beforeTurnId == null) {
+        (turns.size - offset).coerceIn(0, turns.size)
+    } else {
+        turns.indexOfFirst { turn -> turn["turnId"] == beforeTurnId }.coerceAtLeast(0)
+    }
+    // The Codex demo has short pages so it can show the earlier-turn control.
+    val requestedTurnCount = (request.variables["turnCount"] as? JsonPrimitive)?.intOrNull ?: turns.size
+    val pageTurnCount = if (request.variables["paneId"] == JsonPrimitive("p3")) requestedTurnCount.coerceAtMost(3) else requestedTurnCount
+    val startingIndex = (endingIndex - pageTurnCount).coerceIn(0, endingIndex)
+    val page = JsonArray(turns.subList(startingIndex, endingIndex))
+    return """{"herdrSession":${sessionNamed(request)},"turns":$page,"isTruncated":${startingIndex > 0},"nextOffset":${turns.size - startingIndex}}"""
+}
+
 private fun sessionNamed(request: DemoRequest): String {
     val paneId = (request.variables["paneId"] as? JsonPrimitive)?.content ?: "p2"
     return demoSessions.firstOrNull { session -> session.contains("\"paneId\":\"$paneId\"") } ?: demoSessions[1]
@@ -92,7 +122,7 @@ val codingDemoAnswerers: List<DemoAnswerer> = listOf(
             request.document.contains("ListAgentHerdrSessions") ->
                 DemoResponse("""{"data":{"ListAgentHerdrSessions":{"computerNames":["laptop","desk"],"failedComputerNames":[],"sessions":[${demoSessions.joinToString(",")}]}}}""")
             request.document.contains("ReadAgentHerdrSession(") ->
-                DemoResponse("""{"data":{"ReadAgentHerdrSession":{"herdrSession":${sessionNamed(request)},"turns":$DEMO_TURNS,"isTruncated":false}}}""")
+                DemoResponse("""{"data":{"ReadAgentHerdrSession":${demoTurnPage(request)}}}""")
             request.document.contains("ReadAgentHerdrScreen") ->
                 DemoResponse("""{"data":{"ReadAgentHerdrScreen":{"herdrSession":${sessionNamed(request)},"screenText":"$DEMO_SCREEN"}}}""")
             request.document.contains("SetUpAgentHerdrHooks") -> {

@@ -9,9 +9,11 @@ import com.teanode.app.chats.Dictation
 import org.robolectric.RuntimeEnvironment
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import com.teanode.app.demo.DemoHost
 import com.teanode.app.screenshots.Look
 import com.teanode.app.screenshots.PHONE_QUALIFIERS
@@ -91,6 +93,28 @@ class CodingScreenshotTest {
     }
 
     @Test fun `session no longer open`() { draw(Look.Light) { CodingSessionScreen("laptop/gone", {}) }; composeRule.photograph("coding-session-gone-light") }
+
+    @Test fun `files light`() {
+        draw(Look.Light) { CodingSessionScreen("laptop/p1", {}) }
+        composeRule.onNodeWithContentDescription("Choose what to show").performClick()
+        composeRule.onNodeWithText("Files").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("footer-review.pdf").assertExists()
+        composeRule.photograph("coding-files-light")
+    }
+
+    @Test fun `earlier turns are reachable with tool calls hidden`() {
+        draw(Look.Light) { CodingSessionScreen("laptop/p3", {}) }
+        composeRule.onNodeWithContentDescription("Actions").performClick()
+        composeRule.onNodeWithText("Show tool calls").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("coding-transcript").performScrollToIndex(0)
+        composeRule.onNodeWithText("Show earlier turns").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("coding-transcript").performScrollToIndex(0)
+        composeRule.onNodeWithText("Add a Contact link to the footer, after About.").assertExists()
+        composeRule.onNodeWithText("Show earlier turns").assertDoesNotExist()
+    }
 
     @Test fun `agents light`() {
         draw(Look.Light) { CodingSessionScreen("laptop/p1", {}) }

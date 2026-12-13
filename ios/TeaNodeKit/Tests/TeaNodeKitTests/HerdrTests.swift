@@ -100,6 +100,33 @@ final class HerdrTests: XCTestCase {
         XCTAssertEqual(try sentVariables(fake), ["computer": .string("laptop"), "paneId": .string("w1-2"), "shouldKeepColor": .bool(true)])
     }
 
+    func testFilteredHistoryKeepsTheServerAnchorAndOffset() async throws {
+        let (connection, fake) = try connection(
+            answering: #"{"data":{"ReadAgentHerdrSession":{"herdrSession":\#(sessionJSON),"turns":[{"turnId":"turn-example","herdrTurnRole":"agent","turnText":"Here is the answer"}],"isTruncated":true,"nextOffset":36}}}"#)
+        let read = try await connection.readHerdrSession(
+            computer: "laptop", paneId: "w1-2", turnCount: 50, shouldIncludeToolDetail: false,
+            beforeTurnId: "turn-newer", herdrTurnFilter: "conversation")
+        XCTAssertEqual(read.turns.first?.turnId, "turn-example")
+        XCTAssertEqual(read.nextOffset, 36)
+        XCTAssertEqual(
+            try sentVariables(fake),
+            ["computer": .string("laptop"), "paneId": .string("w1-2"), "turnCount": .number(50), "shouldIncludeToolDetail": .bool(false),
+             "beforeTurnId": .string("turn-newer"), "herdrTurnFilter": .string("conversation")])
+    }
+
+    func testAnArtifactUsesItsOwnAttachmentView() throws {
+        let attachmentId = "00000000000000000000000001"
+        let path = "/api/v1/agent/attachments/\(attachmentId)"
+        func file(at address: String) throws -> HerdrTurnFile {
+            try JSONDecoder().decode(HerdrTurnFile.self, from: Data(
+                #"{"herdrFileReference":"artifact:\#(attachmentId)","fileName":"Paper plan","fileContentType":"text/html; charset=utf-8","fileByteCount":80,"filePath":"","fileUrl":"\#(address)","thumbnailUrl":""}"#.utf8))
+        }
+        let artifact = try XCTUnwrap(file(at: path).artifact)
+        XCTAssertEqual(artifact.attachmentId, attachmentId)
+        XCTAssertEqual(artifact.artifactKind, "html")
+        XCTAssertNil(try file(at: "https://example.invalid" + path).artifact)
+    }
+
     func testSendCarriesTheTextAndOnlyTheAttachmentsThereAre() async throws {
         let (connection, fake) = try connection(answering: #"{"data":{"SendAgentHerdrSession":\#(sessionJSON)}}"#)
         try await connection.sendHerdrSession(computer: "laptop", paneId: "w1-2", text: "go on")
