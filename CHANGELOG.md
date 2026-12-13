@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.255.0] - 2026-12-12
+
+### Added
+
+- Coding shows the subagents a Codex session uses, including nested subagents. (#880)
+
 ## [0.254.4] - 2026-12-12
 
 ### Fixed
