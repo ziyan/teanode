@@ -571,6 +571,7 @@ struct CodingSessionView: View {
     @State private var selectedId: String
     @State private var part = CodingPart.turns
     @State private var history = CodingTurnHistory()
+    @State private var activeHistoryKey: String?
     @State private var historyGeneration = UUID()
     @State private var isLoadingEarlier = false
     @State private var screenText = ""
@@ -661,6 +662,7 @@ struct CodingSessionView: View {
         // while the session works or asks, slowly while it is idle.
         .task(id: "\(historyKey)-\(isToolDetailWanted)-\(scenePhase == .active)") {
             guard scenePhase == .active else { return }
+            resetHistoryIfNeeded()
             if !isRead, part == .turns, herdrTurnFilter == nil, let known = model.turnsRead[selectedId],
                 known.herdrSession.codingSessionId == session?.codingSessionId
             {
@@ -674,19 +676,6 @@ struct CodingSessionView: View {
                 let isBusy = part != .files && (session?.isWorking == true || session?.isAsking == true || part == .agents)
                 do { try await Task.sleep(for: .seconds(isBusy ? 3 : 15)) } catch { return }
             }
-        }
-        .onChange(of: historyKey) {
-            history = CodingTurnHistory()
-            historyGeneration = UUID()
-            isLoadingEarlier = false
-            screenText = ""
-            agentsRead = nil
-            isRead = false
-            isToolDetailWanted = false
-            failureText = nil
-            scrollPosition = ScrollPosition(edge: .bottom)
-            filesScrollPosition = ScrollPosition(edge: .top)
-            isAtEnd = true
         }
         .messagePresentations()
         .sensoryFeedback(.success, trigger: sentCount)
@@ -1004,6 +993,23 @@ struct CodingSessionView: View {
     }
 
     // MARK: Reading
+
+    private func resetHistoryIfNeeded() {
+        let readingKey = historyKey
+        guard activeHistoryKey != readingKey else { return }
+        activeHistoryKey = readingKey
+        history = CodingTurnHistory()
+        historyGeneration = UUID()
+        isLoadingEarlier = false
+        screenText = ""
+        agentsRead = nil
+        isRead = false
+        isToolDetailWanted = false
+        failureText = nil
+        scrollPosition = ScrollPosition(edge: .bottom)
+        filesScrollPosition = ScrollPosition(edge: .top)
+        isAtEnd = true
+    }
 
     private func refresh() async {
         // Opened before the list was read (from a link or a notification):
