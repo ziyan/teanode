@@ -3,6 +3,7 @@ package com.teanode.app.coding
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -77,6 +78,7 @@ import com.teanode.app.chats.byteCountText
 import com.teanode.app.chats.openServerFileInAnotherApp
 import com.teanode.app.feed.FeedMediaImage
 import com.teanode.app.feed.ServerFileRow
+import com.teanode.app.feed.feedEpochMS
 import com.teanode.kit.feed.fileTypeTextOf
 import com.teanode.kit.chats.AgentFile
 import com.teanode.kit.coding.HerdrRead
@@ -755,9 +757,13 @@ private fun CodingFiles(history: CodingHistory, isRead: Boolean, onShowEarlier: 
         items(files.size, key = { index -> files[index].herdrFileReference }) { index ->
             val file = files[index]
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CodingTurnFiles(listOf(file), isTrailing = false)
+                CodingTurnFiles(listOf(file), isTrailing = false, shouldShowFileDates = true)
                 if (file.isPicture) {
-                    Text(file.fileName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        (listOf(file.fileName) + codingFileDates(file)).joinToString("\n"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -862,7 +868,7 @@ private fun CodingTurnView(turn: HerdrTurn, onWantToolDetail: () -> Unit, onHold
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CodingTurnFiles(files: List<HerdrTurnFile>, isTrailing: Boolean) {
+private fun CodingTurnFiles(files: List<HerdrTurnFile>, isTrailing: Boolean, shouldShowFileDates: Boolean = false) {
     val connection = LocalConnection.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -885,7 +891,8 @@ private fun CodingTurnFiles(files: List<HerdrTurnFile>, isTrailing: Boolean) {
         for (file in files.filter { file -> !file.isPicture }) {
             val typeText = fileTypeTextOf(file.fileContentType).ifEmpty { stringResource(R.string.feed_file_type_unknown) }
             val detailText = if (file.fileByteCount > 0) stringResource(R.string.feed_file_type_and_size, typeText, byteCountText(file.fileByteCount.toInt())) else typeText
-            ServerFileRow(file.fileName, detailText) {
+            val details = if (shouldShowFileDates) (listOf(detailText) + codingFileDates(file)).joinToString("\n") else detailText
+            ServerFileRow(file.fileName, details) {
                 val artifact = file.artifactFile()
                 if (artifact != null) {
                     openArtifact = artifact
@@ -902,6 +909,23 @@ private fun CodingTurnFiles(files: List<HerdrTurnFile>, isTrailing: Boolean) {
             ArtifactCard(file, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
     }
+}
+
+@Composable
+private fun codingFileDates(file: HerdrTurnFile): List<String> {
+    val context = LocalContext.current
+    fun formattedTimestamp(timestamp: String?): String? = timestamp?.let(::feedEpochMS)?.let { epochMS ->
+        DateUtils.formatDateTime(
+            context, epochMS,
+            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH,
+        )
+    }
+    val createdAt = formattedTimestamp(file.fileCreatedAt)
+    val modifiedAt = formattedTimestamp(file.fileModifiedAt)
+    return listOfNotNull(
+        if (createdAt != null) stringResource(R.string.coding_file_created_at, createdAt) else null,
+        if (modifiedAt != null) stringResource(R.string.coding_file_modified_at, modifiedAt) else null,
+    )
 }
 
 private fun HerdrTurnFile.artifactFile(): AgentFile? {

@@ -21303,6 +21303,22 @@
         }
       }
     },
+    "Hide tool calls": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ツール呼び出しを隠す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏工具调用"
+          }
+        }
+      }
+    },
     "Hides the details": {
       "localizations": {
         "ja": {
@@ -97377,6 +97393,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "更新于"
+          }
+        }
+      }
+    },
+    "Updated %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新于 %@"
           }
         }
       }

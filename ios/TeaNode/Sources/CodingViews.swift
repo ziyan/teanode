@@ -829,7 +829,7 @@ struct CodingSessionView: View {
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 ForEach(files) { file in
-                    CodingTurnFileRow(file: file)
+                    CodingTurnFileRow(file: file, isShowingDates: true)
                 }
                 if files.isEmpty, isRead, !history.canReadEarlier, failureText == nil {
                     ContentUnavailableView("No files in this session", systemImage: "folder")
@@ -941,7 +941,10 @@ struct CodingSessionView: View {
             // A computer program too old to say where the pane is cannot
             // open beside it.
             .disabled(isOpeningTab || session.workspaceId.isEmpty)
-            Toggle("Show tool calls", isOn: $isShowingToolCalls)
+            Button(isShowingToolCalls ? LocalizedStringKey("Hide tool calls") : "Show tool calls",
+                   systemImage: isShowingToolCalls ? "eye.slash" : "eye") {
+                isShowingToolCalls.toggle()
+            }
             Button {
                 Task { await show(session) }
             } label: {
@@ -1411,6 +1414,7 @@ struct CodingTurnFilesView: View {
 /// same artifact viewer used in conversations.
 private struct CodingTurnFileRow: View {
     let file: HerdrTurnFile
+    var isShowingDates = false
     @Environment(AppModel.self) private var app
     @Environment(\.messagePresenter) private var presenter
     @Environment(\.colorScheme) private var colorScheme
@@ -1422,13 +1426,24 @@ private struct CodingTurnFileRow: View {
             detailText: detailText, onOpen: open)
     }
 
-    /// "PDF, 1.2 MB".
     private var detailText: String {
         var parts: [String] = []
         let kindText = FileWords.kindText(fileName: file.fileName, contentType: file.fileContentType)
         if !kindText.isEmpty { parts.append(kindText) }
         if file.fileByteCount > 0 { parts.append(Int64(file.fileByteCount).formatted(.byteCount(style: .file))) }
-        return parts.joined(separator: ", ")
+        var details = [parts.joined(separator: ", ")].filter { !$0.isEmpty }
+        if isShowingDates {
+            if let createdAt = formattedTimestamp(file.fileCreatedAt) { details.append(String(localized: "Created \(createdAt)")) }
+            if let modifiedAt = formattedTimestamp(file.fileModifiedAt) { details.append(String(localized: "Updated \(modifiedAt)")) }
+        }
+        return details.joined(separator: "\n")
+    }
+
+    private func formattedTimestamp(_ timestamp: String?) -> String? {
+        guard let timestamp,
+            let date = try? Date(timestamp, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: timestamp.contains(".")))
+        else { return nil }
+        return date.formatted(date: .abbreviated, time: .shortened)
     }
 
     private func open() async {

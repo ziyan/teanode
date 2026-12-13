@@ -25,6 +25,8 @@
     <string name="coding_show_earlier_files">Show earlier files</string>
     <string name="coding_show_tool_calls">Show tool calls</string>
     <string name="coding_no_files">No files in this session yet</string>
+    <string name="coding_file_created_at">Created %1$s</string>
+    <string name="coding_file_modified_at">Updated %1$s</string>
     <string name="coding_nothing_said_yet">Nothing has been said in this session yet.</string>
     <string name="coding_session_closed">This session is no longer open.</string>
     <string name="coding_new_tab">New tab</string>

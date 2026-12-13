@@ -3,7 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
 import { graphql } from '../api'
-import { HERDR_DOCUMENTS, type HerdrSession, type HerdrSubagent } from '../components/herdrSessions'
+import {
+  HERDR_DOCUMENTS,
+  HERDR_SESSION_FILES_DOCUMENT,
+  type HerdrSession,
+  type HerdrSubagent,
+} from '../components/herdrSessions'
 import { ToastProvider } from '../components/toast'
 import { TranslationProvider } from '../i18n/i18n'
 import { CAPTURE_CODING_SESSION, CodingPage, groupSessions } from './coding'
@@ -294,6 +299,8 @@ it('shows a hosted artifact and the newest reference to a file in the Files view
     fileName: 'chart.pdf',
     fileContentType: 'application/pdf',
     fileByteCount: 128,
+    fileCreatedAt: '2026-04-06T14:12:00Z',
+    fileModifiedAt: '2026-04-07T16:27:00Z',
     filePath: 'reports/chart.pdf',
     thumbnailUrl: '',
   }
@@ -339,6 +346,8 @@ it('shows a hosted artifact and the newest reference to a file in the Files view
                       fileName: 'report.html',
                       fileContentType: 'text/html',
                       fileByteCount: 256,
+                      fileCreatedAt: '2026-04-08T18:43:00Z',
+                      fileModifiedAt: null,
                       filePath: '',
                       fileUrl: '/api/v1/agent/attachments/fixture01',
                       thumbnailUrl: '',
@@ -355,11 +364,25 @@ it('shows a hosted artifact and the newest reference to a file in the Files view
   await screen.findByText('Show the results')
   fireEvent.click(screen.getByRole('button', { name: 'Show recent files' }))
   await screen.findByText('report.html')
+  expect(execute).toHaveBeenCalledWith(
+    HERDR_SESSION_FILES_DOCUMENT,
+    expect.objectContaining({ herdrTurnFilter: 'files' }),
+  )
   const artifact = screen.getByText('report.html').closest('a')
   expect(artifact?.getAttribute('href')).toBe('/api/v1/agent/attachments/fixture01')
   expect(artifact?.getAttribute('target')).toBe('_blank')
   expect(artifact?.hasAttribute('download')).toBe(false)
-  expect(screen.getByText('chart.pdf').closest('a')?.getAttribute('href')).toContain('new-chart')
+  const chart = screen.getByText('chart.pdf').closest('a')
+  expect(chart?.getAttribute('href')).toContain('new-chart')
+  expect([...chart!.querySelectorAll('time')].map((time) => time.dateTime)).toEqual([
+    diskFile.fileCreatedAt,
+    diskFile.fileModifiedAt,
+  ])
+  expect(chart?.textContent).toContain('Created ')
+  expect(chart?.textContent).toContain('Updated ')
+  expect(artifact?.querySelectorAll('time')).toHaveLength(1)
+  expect(artifact?.textContent).toContain('Created ')
+  expect(artifact?.textContent).not.toContain('Updated ')
   expect(screen.getAllByText('chart.pdf')).toHaveLength(1)
   expect(screen.getByTestId('where').textContent).toContain('view=files')
 })

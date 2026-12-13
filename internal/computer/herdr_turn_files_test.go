@@ -87,7 +87,12 @@ func TestATurnShowsThePicturesItHeldAndTheFilesItNamed(t *testing.T) {
 	}
 	herdr, project, _ := claudeSessionForTest(t, "w1:p1", "idle", lines)
 	report := []byte("%PDF-1.7\nthe report")
-	if err := os.WriteFile(filepath.Join(project, "out", "report.pdf"), report, 0o600); err != nil {
+	reportPath := filepath.Join(project, "out", "report.pdf")
+	if err := os.WriteFile(reportPath, report, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	modifiedAt := time.Unix(600, 0)
+	if err := os.Chtimes(reportPath, modifiedAt, modifiedAt); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(project, "shot.png"), picture, 0o600); err != nil {
@@ -119,6 +124,12 @@ func TestATurnShowsThePicturesItHeldAndTheFilesItNamed(t *testing.T) {
 	written := read.Turns[1].TurnFiles
 	if len(written) != 1 || written[0].FileName != "report.pdf" || written[0].FileContentType != "application/pdf" || written[0].FileByteCount != int64(len(report)) || written[0].HasThumbnail {
 		t.Fatalf("the PDF of the command: %+v", written)
+	}
+	if written[0].FileModifiedAt == nil || !written[0].FileModifiedAt.Equal(modifiedAt) {
+		t.Errorf("the PDF's modification date: %v", written[0].FileModifiedAt)
+	}
+	if shown[0].FileCreatedAt != nil || shown[0].FileModifiedAt != nil {
+		t.Error("the picture held in the transcript has no file dates")
 	}
 	// The agent's words name it again; an address and a file in a folder of
 	// keys are not listed.

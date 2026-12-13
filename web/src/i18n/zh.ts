@@ -1421,6 +1421,8 @@ export const zh: Catalog = {
   'herdr.hasQuestion': '正在提问',
   'herdr.earlierTurns': '显示更早的对话',
   'herdr.earlierFiles': '显示更早的文件',
+  'herdr.fileCreatedAt': '创建于 {time}',
+  'herdr.fileModifiedAt': '更新于 {time}',
   'herdr.showLatest': '显示最新内容',
   'herdr.noTurns': '这个会话里还没有对话。',
   'herdr.noFiles': '未找到文件。',

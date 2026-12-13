@@ -109,6 +109,20 @@ class HerdrTest {
         assertNull(sentVariables(fake)["offset"])
     }
 
+    @Test fun `files request and decode available timestamps`() = runBlocking {
+        val (connection, fake) = connection(
+            """{"data":{"ReadAgentHerdrSession":{"herdrSession":$sessionJson,"turns":[{"turnId":"turn-one","herdrTurnRole":"tool","turnText":"Write a file","turnFiles":[{"herdrFileReference":"report","fileName":"report.pdf","fileContentType":"application/pdf","fileUrl":"/files/report","fileCreatedAt":null,"fileModifiedAt":"2030-02-04T11:45:00Z"}]}],"isTruncated":false}}}""",
+        )
+        val read = connection.readHerdrSession("laptop", "w1-2", 50, false, herdrTurnFilter = "files")
+        val file = read.turns.single().files.single()
+        assertNull(file.fileCreatedAt)
+        assertEquals("2030-02-04T11:45:00Z", file.fileModifiedAt)
+        val query = TeaNodeJson.parseToJsonElement(fake.sent.last().body!!.toString(Charsets.UTF_8)) as JsonObject
+        assertTrue(query["query"].toString().contains("fileCreatedAt fileModifiedAt"))
+        assertFalse(HerdrDocuments.READ_HERDR_SESSION.contains("fileCreatedAt"))
+        assertFalse(HerdrDocuments.READ_HERDR_SESSION.contains("fileModifiedAt"))
+    }
+
     @Test fun `the screen is read`() = runBlocking {
         val (connection, fake) = connection("""{"data":{"ReadAgentHerdrScreen":{"herdrSession":$sessionJson,"screenText":"$ ready"}}}""")
         assertEquals("$ ready", connection.readHerdrScreen("laptop", "w1-2").screenText)

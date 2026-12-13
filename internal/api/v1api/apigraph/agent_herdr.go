@@ -311,10 +311,12 @@ type AgentHerdrTurnView struct {
 // AgentHerdrTurnFileView is a picture a turn holds or a file it names.
 type AgentHerdrTurnFileView struct {
 	// HerdrFileReference reads it with ReadAgentHerdrFile.
-	HerdrFileReference string `json:"herdrFileReference"`
-	FileName           string `json:"fileName"`
-	FileContentType    string `json:"fileContentType"`
-	FileByteCount      int    `json:"fileByteCount"`
+	HerdrFileReference string     `json:"herdrFileReference"`
+	FileName           string     `json:"fileName"`
+	FileContentType    string     `json:"fileContentType"`
+	FileByteCount      int        `json:"fileByteCount"`
+	FileCreatedAt      *time.Time `json:"fileCreatedAt,omitempty" graphapi:"nullable"`
+	FileModifiedAt     *time.Time `json:"fileModifiedAt,omitempty" graphapi:"nullable"`
 	// FilePath is where a file is on the computer; empty for a picture
 	// the history holds.
 	FilePath string `json:"filePath"`
@@ -473,6 +475,7 @@ func herdrTurnFileView(computerName, paneId string, file *computer.HerdrTurnFile
 	view := &AgentHerdrTurnFileView{
 		HerdrFileReference: file.HerdrFileReference, FileName: file.FileName, FileContentType: file.FileContentType,
 		FileByteCount: int(file.FileByteCount), FilePath: file.FilePath,
+		FileCreatedAt: file.FileCreatedAt, FileModifiedAt: file.FileModifiedAt,
 		FileURL: api.AgentHerdrFilePath(computerName, paneId, file.HerdrFileReference, false),
 	}
 	if artifactId := computer.HerdrArtifactID(file.HerdrFileReference); artifactId != "" {
