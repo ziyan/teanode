@@ -15,6 +15,7 @@ import {
   type Size,
   type ZoomView,
 } from './zoom'
+import { capturePointer } from '../../components/pointerCapture'
 
 // Zooming the photo in the viewer by hand, around where the pointer or the
 // fingers are: the wheel (and a trackpad pinch, which a browser sends as a wheel
@@ -171,7 +172,7 @@ export function useViewerZoom({
       if (viewRef.current.scale > 1) {
         startPan(event.pointerId, point)
         try {
-          event.currentTarget.setPointerCapture?.(event.pointerId)
+          capturePointer(event.currentTarget, event.pointerId)
         } catch {
           // A pointer that has already gone: the drag ends with its own up.
         }

@@ -20,6 +20,7 @@ import {
   type ClickRecord,
   type PictureView,
 } from './browserInput'
+import { capturePointer } from '../components/pointerCapture'
 
 // The Browser page: the person's browser tab live, with Take over and Hand
 // back. The picture and the input travel over a websocket of their own,
@@ -454,7 +455,7 @@ export function BrowserPage() {
   })
   const onTouchDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'touch') return
-    event.currentTarget.setPointerCapture?.(event.pointerId)
+    capturePointer(event.currentTarget, event.pointerId)
     touches.current.set(event.pointerId, pointInBox(event))
     const points = [...touches.current.values()]
     if (points.length === 1) {
@@ -588,7 +589,7 @@ export function BrowserPage() {
     // A pointer down that is not left to the browser does not focus the
     // picture, and the keys that follow need it focused.
     event.currentTarget.focus()
-    event.currentTarget.setPointerCapture?.(event.pointerId)
+    capturePointer(event.currentTarget, event.pointerId)
     const button = buttonOf(event.button)
     const clickCount = clickCountOf(lastPress.current, event.timeStamp, point.x, point.y, button)
     lastPress.current = { timeMS: event.timeStamp, x: point.x, y: point.y, button, clickCount }

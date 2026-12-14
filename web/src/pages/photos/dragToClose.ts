@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { capturePointer } from '../../components/pointerCapture'
 
 // Dragging a photo down to close the viewer, on a touch screen: the photo
 // follows the finger, shrinks a little, and the black behind it fades; let go
@@ -122,7 +123,7 @@ export function useDragToClose({ isEnabled, onClose }: { isEnabled: boolean; onC
       current.direction = dragDirection(across, down)
       if (current.direction === 'down') {
         try {
-          event.currentTarget.setPointerCapture?.(event.pointerId)
+          capturePointer(event.currentTarget, event.pointerId)
         } catch {
           // A pointer that has already gone: the drag ends with its own up.
         }

@@ -5,6 +5,7 @@ import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExternalIcon, MinusIcon, 
 import { Tooltip } from './tooltip'
 import { useTranslation } from '../i18n/i18n'
 import { IconButton } from './iconButton'
+import { capturePointer } from './pointerCapture'
 
 // A picture in the dashboard used to be a link to its own bytes: clicking
 // it left the page for a tab showing the raw file, and on a phone that is
@@ -268,7 +269,7 @@ export function Lightbox({
   function onPointerDown(event: React.PointerEvent) {
     // A third finger has nothing to say that two are not already saying.
     if (pointers.current.size >= 2) return
-    event.currentTarget.setPointerCapture(event.pointerId)
+    capturePointer(event.currentTarget, event.pointerId)
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     beginGesture()
     setDragging(true)
