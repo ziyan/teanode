@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.255.2] - 2026-12-14
+
+### Fixed
+
+- The iPhone and iPad apps keep the shopping item removal confirmation on screen and use the selected picture tile. (#882)
+
 ## [0.255.1] - 2026-12-14
 
 ### Fixed
