@@ -8,9 +8,9 @@ Coding sessions should offer a Files view and a conversation view that can hide 
 - [x] Read conversation and file pages with a stable boundary.
 - [x] Show Coding files and let people page through older messages on the dashboard and phones.
 - [x] Verify the shared read and the client controls.
-- [ ] Verify that tapping the iPhone menu action hides and restores tool calls.
+- [x] Verify that tapping the iPhone menu action hides and restores tool calls.
 - [x] Expose file creation and modification dates in Coding on the dashboard and both phones.
-- [ ] Check the updated Files rows and deploy the matching server before releasing the phone builds.
+- [x] Check the updated Files rows and deploy the matching server before releasing the phone builds.
 
 ## Decision Log
 
@@ -26,4 +26,4 @@ Read two pages while new turns arrive. Check that the second read starts before 
 
 Go race tests covered the transcript reader. The dashboard and Android tests exercised the file list, the tool toggle, and earlier pages. The iPhone kit tests covered the query and decoding for the new pages.
 
-Exercise the iPhone action while the coding session is working. Check that the action is enabled, hides tool rows, and shows them again on the next tap. Check Files rows with both dates, one date, and no dates.
+The iPhone simulator test tapped Hide tool calls and Show tool calls at the largest text size while the session worked. The dashboard and phone tests exercised file dates. The live Files API returned dates from disk on two Coding clients.
