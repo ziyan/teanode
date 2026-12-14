@@ -51,7 +51,7 @@ type InsightOperation interface {
 	// not offer the same message forever: it leaves out a message that
 	// already has a triage job of the agent that ended (done, dead or
 	// cancelled), and, when addedSince is not zero, one added to the mailbox
-	// before then. A job that is still queued or running is not left out;
+	// or received before then. A job that is still queued or running is not left out;
 	// queueing it again finds it.
 	ListMailToTriageAgain(mailboxId, agentId string, addedSince time.Time, limit int) ([]string, error)
 
@@ -503,23 +503,37 @@ func (self *transaction) ListMailToTriageAgain(mailboxId, agentId string, addedS
 	if !addedSince.IsZero() {
 		since = addedSince
 	}
+	receivedClause, receivedArguments := receivedSinceClause(addedSince)
+	arguments := append([]any{mailboxId, since}, receivedArguments...)
+	arguments = append(arguments, mailboxId, agentId, string(models.AgentJobTriage), mailboxId,
+		[]string{string(models.AgentJobDone), string(models.AgentJobDead), string(models.AgentJobCancelled)}, limit)
 	var ids []string
 	err := self.tx.Raw(`SELECT "mailbox_item"."mail_id" FROM "mailbox_item"
 		JOIN "mailbox_folder" ON "mailbox_folder"."id" = "mailbox_item"."folder_id"
 		JOIN "mail" ON "mail"."id" = "mailbox_item"."mail_id"
 		WHERE "mailbox_folder"."mailbox_id" = ? AND "mailbox_folder"."kind" NOT IN ('junk', 'trash', 'drafts', 'sent') AND "mailbox_item"."deleted" = false
 		  AND "mail"."kind" <> 'note'
-		  AND "mailbox_item"."added_at" >= ?
+		  AND "mailbox_item"."added_at" >= ?`+receivedClause+`
 		  AND NOT EXISTS (SELECT 1 FROM "mail_insight" WHERE "mail_insight"."mail_id" = "mailbox_item"."mail_id" AND "mail_insight"."mailbox_id" = ?)
 		  AND NOT EXISTS (SELECT 1 FROM "agent_job" WHERE "agent_job"."agent_id" = ? AND "agent_job"."kind" = ? AND "agent_job"."mailbox_id" = ? AND "agent_job"."subject_id" = "mailbox_item"."mail_id" AND "agent_job"."status" IN ?)
 		GROUP BY "mailbox_item"."mail_id"
-		ORDER BY MAX("mailbox_item"."added_at") DESC LIMIT ?`,
-		mailboxId, since, mailboxId, agentId, string(models.AgentJobTriage), mailboxId,
-		[]string{string(models.AgentJobDone), string(models.AgentJobDead), string(models.AgentJobCancelled)}, limit).Scan(&ids).Error
+		ORDER BY MAX("mailbox_item"."added_at") DESC LIMIT ?`, arguments...).Scan(&ids).Error
 	if ids == nil {
 		ids = []string{}
 	}
 	return ids, err
+}
+
+// receivedSinceClause leaves out, when addedSince is not zero, mail received
+// before then, and is nothing otherwise. The time a message was added to the
+// mailbox is not enough on its own: moving it to another folder, or
+// importing a folder over IMAP, gives an old message a new mailbox item, and
+// a boundary the person chose would then reach mail from years before it.
+func receivedSinceClause(addedSince time.Time) (string, []any) {
+	if addedSince.IsZero() {
+		return "", nil
+	}
+	return ` AND "mail"."received_at" >= ?`, []any{addedSince}
 }
 
 func (self *transaction) GetFirstMailInsightAt(mailboxId string) (time.Time, bool, error) {

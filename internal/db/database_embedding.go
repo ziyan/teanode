@@ -33,7 +33,8 @@ type EmbeddingOperation interface {
 	// catches up after an outage and so runs over and over: it leaves out a
 	// message that already has an embed job of the agent that ended (done,
 	// dead or cancelled), which would otherwise be offered every time, and,
-	// when addedSince is not zero, one added to the mailbox before then.
+	// when addedSince is not zero, one added to the mailbox or received
+	// before then.
 	ListMailToEmbedAgain(mailboxId, agentId, model string, addedSince time.Time, limit int) ([]string, error)
 
 	// GetFirstMailEmbeddingAt is when the first vector of a mailbox, of any
@@ -132,6 +133,12 @@ func (self *transaction) ListMailToEmbedAgain(mailboxId, agentId, model string, 
 	if !addedSince.IsZero() {
 		since = addedSince
 	}
+	// Mail received before the boundary is left out too; see
+	// receivedSinceClause.
+	receivedClause, receivedArguments := receivedSinceClause(addedSince)
+	arguments := append([]any{model, mailboxId, since}, receivedArguments...)
+	arguments = append(arguments, agentId, string(models.AgentJobEmbed), mailboxId,
+		[]string{string(models.AgentJobDone), string(models.AgentJobDead), string(models.AgentJobCancelled)}, limitOrAll(limit))
 	var ids []string
 	err := self.tx.Raw(`SELECT DISTINCT ON ("mail"."received_at", "mail"."id") "mail"."id"
 		FROM "mailbox_item"
@@ -140,11 +147,10 @@ func (self *transaction) ListMailToEmbedAgain(mailboxId, agentId, model string, 
 		LEFT JOIN "mail_embedding" ON "mail_embedding"."mail_id" = "mail"."id" AND "mail_embedding"."mailbox_id" = "mailbox_folder"."mailbox_id" AND "mail_embedding"."model" = ?
 		WHERE "mailbox_folder"."mailbox_id" = ? AND "mail_embedding"."mail_id" IS NULL AND "mailbox_folder"."kind" NOT IN ('trash', 'junk')
 		  AND "mail"."kind" <> 'note'
-		  AND "mailbox_item"."added_at" >= ?
+		  AND "mailbox_item"."added_at" >= ?`+receivedClause+`
 		  AND NOT EXISTS (SELECT 1 FROM "agent_job" WHERE "agent_job"."agent_id" = ? AND "agent_job"."kind" = ? AND "agent_job"."mailbox_id" = ? AND "agent_job"."subject_id" = "mail"."id" AND "agent_job"."status" IN ?)
 		ORDER BY "mail"."received_at" DESC, "mail"."id" DESC
-		LIMIT ?`, model, mailboxId, since, agentId, string(models.AgentJobEmbed), mailboxId,
-		[]string{string(models.AgentJobDone), string(models.AgentJobDead), string(models.AgentJobCancelled)}, limitOrAll(limit)).Scan(&ids).Error
+		LIMIT ?`, arguments...).Scan(&ids).Error
 	return ids, err
 }
 

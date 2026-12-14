@@ -277,6 +277,49 @@ func TestTheCatchUpSweepQueuesTriageWhileOnlyTheEmbeddingModelIsHeld(test *testi
 	}
 }
 
+// moveMail gives a message a mailbox item added the given number of hours
+// ago, as moving it to another folder or importing a folder does, while the
+// message keeps the time it was received.
+func (self *catchUpFixture) moveMail(test *testing.T, mail *models.Mail, hoursAgo int) {
+	test.Helper()
+	dbtest.Exec(test, self.database, fmt.Sprintf(`UPDATE mailbox_item SET added_at = now() - interval '%d hours' WHERE mail_id = '%s'`, hoursAgo, mail.ID))
+}
+
+// Old mail that was moved or imported after the boundary has a new mailbox
+// item, but it is still mail from before the boundary: the sweep leaves it
+// alone for triage and for vectors, unless the backfill is "all".
+func TestTheCatchUpSweepLeavesOldMailMovedAfterTheBoundary(test *testing.T) {
+	fixture := newCatchUpFixture(test, "none")
+	anchor := fixture.addMail(test, "Sorted and embedded at the grant", 120)
+	fixture.sort(test, anchor, 120)
+	fixture.embedFirst(test, anchor, 120)
+	moved := fixture.addMail(test, "Received long before, moved since", 400)
+	fixture.moveMail(test, moved, 10)
+	fresh := fixture.addMail(test, "Received after the grant", 10)
+
+	now := time.Now()
+	fixture.worker.queueCatchUp(context.Background(), now)
+	if got := fixture.queuedSubjects(test, models.AgentJobTriage); !sameIds(got, fresh.ID) {
+		test.Fatalf("only the mail received after the grant should be sorted, got %v", got)
+	}
+	if got := fixture.queuedSubjects(test, models.AgentJobEmbed); !sameIds(got, fresh.ID) {
+		test.Fatalf("only the mail received after the first vector should be embedded, got %v", got)
+	}
+
+	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
+		if _, err := tx.UpdateMailbox(fixture.mailbox.ID, func(mailbox *models.Mailbox) error {
+			mailbox.Agent.Triage.Backfill = "all"
+			return nil
+		}); err != nil {
+			test.Fatal(err)
+		}
+	})
+	fixture.worker.queueCatchUp(context.Background(), now.Add(2*catchUpEvery))
+	if got := fixture.queuedSubjects(test, models.AgentJobTriage); !sameIds(got, fresh.ID, moved.ID) {
+		test.Fatalf("mode all should reach the moved mail too, got %v", got)
+	}
+}
+
 // embedFirst gives a message the vector delivery would have written, written
 // the given number of hours ago: the mailbox's first vector is what the
 // catch-up takes for the time the mailbox began to search by meaning.
