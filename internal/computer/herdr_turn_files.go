@@ -76,10 +76,6 @@ type HerdrTurnFile struct {
 	HasThumbnail bool `json:"hasThumbnail,omitempty"`
 }
 
-func timePointer(value time.Time) *time.Time {
-	return &value
-}
-
 // HerdrFileResult is a picture or a file of a turn, bytes and all, or its
 // preview.
 type HerdrFileResult struct {
