@@ -65,6 +65,11 @@ const (
 	// worth loading: fewer than a token usually holds, so that none past
 	// the soft limit is missed. Each one is measured properly once loaded.
 	quietCompactionCharactersPerToken = 3
+
+	// quietCompactionWindowWait is how long a sweep waits for the providers
+	// to say how large their models' windows are, all told; past it a window
+	// counts as unknown, which gives the lowest soft limit.
+	quietCompactionWindowWait = 30 * time.Second
 )
 
 // idleCompactionDelay is how long a conversation is quiet before it is
@@ -196,16 +201,36 @@ func (self *Agent) compactQuietConversationsInBackground(ctx context.Context, no
 func (self *Agent) compactQuietConversations(ctx context.Context, now time.Time) {
 	configuration := self.settings.Configuration()
 	registry := self.settings.Registry
-	// The database's first cut is the soft limit of the server's own model
-	// for a turn; each conversation is then measured against its agent's.
-	softLimit := softHistoryLimit(registry.ContextLength(ctx, registry.Configuration().Models.ForWork(config.AgentWorkAsk)))
-	var due []*models.AgentConversation
+	activeSince, quietSince := now.Add(-quietCompactionActive), now.Add(-quietCompactionQuiet)
+	// First the database alone, at the lowest soft limit any window gives:
+	// a sweep with nothing near the line asks no model anything. Asking a
+	// provider for its window can wait on the network, and a sweep that
+	// waits holds up the agent's shutdown.
+	var isAnyDue bool
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		isFree, err := takeSweep(tx, "compact-quiet", quietCompactionEvery, now)
 		if err != nil || !isFree {
 			return err
 		}
-		due, err = tx.ListAgentConversationsToCompact(now.Add(-quietCompactionActive), now.Add(-quietCompactionQuiet), softLimit*quietCompactionCharactersPerToken, quietCompactionCandidates)
+		lowest, err := tx.ListAgentConversationsToCompact(activeSince, quietSince, softHistoryLimit(0)*quietCompactionCharactersPerToken, 1)
+		isAnyDue = len(lowest) > 0
+		return err
+	}); err != nil {
+		log.Warningf("cannot list the quiet conversations to compact: %s", err)
+		return
+	}
+	if !isAnyDue {
+		return
+	}
+	// The windows come from the providers, under a time limit of their own.
+	windowContext, cancel := context.WithTimeout(ctx, quietCompactionWindowWait)
+	defer cancel()
+	// The database's cut is the soft limit of the server's own model for a
+	// turn; each conversation is then measured against its agent's.
+	softLimit := softHistoryLimit(registry.ContextLength(windowContext, registry.Configuration().Models.ForWork(config.AgentWorkAsk)))
+	var due []*models.AgentConversation
+	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		due, err = tx.ListAgentConversationsToCompact(activeSince, quietSince, softLimit*quietCompactionCharactersPerToken, quietCompactionCandidates)
 		return err
 	}); err != nil {
 		log.Warningf("cannot list the quiet conversations to compact: %s", err)
@@ -235,7 +260,7 @@ func (self *Agent) compactQuietConversations(ctx context.Context, now time.Time)
 			continue
 		}
 		run := &AskRun{agent: self, settings: &AskSettings{Agent: found, Owner: owner, Conversation: conversation}}
-		run.lastContextLength = registry.ContextLength(ctx, run.askModelName(configuration, registry, false))
+		run.lastContextLength = registry.ContextLength(windowContext, run.askModelName(configuration, registry, false))
 		isCompacted, err := run.compactQuietly()
 		if err != nil {
 			log.Warningf("cannot compact the quiet conversation %q: %s", conversation.ID, err)

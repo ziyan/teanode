@@ -247,6 +247,7 @@ can all leave one.
 | `quietCompactionActive` | 14 days | how recently a conversation was used for the sweep to look at it |
 | `quietCompactionBatch` | 5 | conversations one sweep compacts |
 | `quietCompactionCandidates` | 20 | conversations one sweep measures |
+| `quietCompactionWindowWait` | 30 s | how long a sweep waits for the providers to say their windows; it asks only once the database has a conversation near the line |
 | history limit / 2 | 15000 or more | the short prompt, forced deferral |
 | `askHistoryTokens/2` | 15000 | the tail's ceiling |
 | `askTailMessages` | 12 | messages kept verbatim |
