@@ -157,6 +157,9 @@ func TestRefusalsThatAreNotLimits(test *testing.T) {
 		{name: "policy refusal", status: 400, body: `{"error":{"message":"Invalid prompt: flagged as potentially violating our usage policy"}}`},
 		{name: "unauthorized", status: 401, body: `{"error":{"message":"bad key"}}`},
 		{name: "forbidden", status: 403, body: `{"error":{"message":"not allowed"}}`},
+		// One request larger than the whole per-minute allowance is refused
+		// with 429 after every reset, so waiting for one would never end.
+		{name: "request larger than the rate limit", status: 429, body: `{"error":{"message":"Request too large for model-one on tokens per min (TPM): Limit 30000, Requested 45000. The input or output tokens must be reduced in order to run successfully.","type":"tokens","code":"rate_limit_exceeded"}}`},
 	}
 	for _, scenario := range cases {
 		test.Run(scenario.name, func(test *testing.T) {

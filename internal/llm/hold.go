@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -50,7 +51,7 @@ func limitFor(provider string, model string, err error, now time.Time) *LimitErr
 	if err == nil {
 		return nil
 	}
-	if IsContextLengthError(err) || IsPolicyRefusal(err) {
+	if IsContextLengthError(err) || IsPolicyRefusal(err) || isLargerThanRateLimit(err) {
 		return nil
 	}
 	var apiError *APIError
@@ -96,6 +97,21 @@ func limitFor(provider string, model string, err error, now time.Time) *LimitErr
 		until = latest
 	}
 	return &LimitError{Provider: provider, Model: heldModel, Until: until, IsOutOfCredit: isOutOfCredit, Err: err}
+}
+
+// isLargerThanRateLimit says a provider refused one request for being larger
+// than its whole per-minute allowance. OpenAI answers that with 429 and the
+// code of a rate limit ("Request too large for ... on tokens per min (TPM):
+// Limit 30000, Requested 45000"), but waiting does not help: the same request
+// is refused after every reset, so held as a limit it would be sent again for
+// ever, and hold back the model each time.
+func isLargerThanRateLimit(err error) bool {
+	message := err.Error()
+	var apiError *APIError
+	if errors.As(err, &apiError) {
+		message = apiError.Message
+	}
+	return strings.Contains(strings.ToLower(message), "request too large")
 }
 
 // providerHold is what the registry remembers of a provider, or of one of
