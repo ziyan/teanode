@@ -186,18 +186,26 @@ func (self codexQuestionEditor) showsQuestion(question *HerdrQuestion) bool {
 		}
 		lines = lines[:firstOptionIndex]
 	}
-	title := codexScreenText(question.QuestionText)
+	remainingTitle := codexScreenText(question.QuestionText)
+	if remainingTitle == "" {
+		return false
+	}
+	// A terminal row can end inside a word, such as after a hyphen.
+	// Only allow a missing space between rows, keeping the text within
+	// each row intact so a different question cannot match.
 	for index := len(lines) - 1; index >= 0; index-- {
 		if codexQuestionProgress.MatchString(strings.TrimSpace(lines[index])) {
 			break
 		}
-		candidate := codexScreenText(strings.Join(lines[index:], " "))
-		if candidate == title {
-			return title != ""
+		var isMatchingRow bool
+		remainingTitle, isMatchingRow = strings.CutSuffix(remainingTitle, codexScreenText(lines[index]))
+		if !isMatchingRow {
+			return false
 		}
-		if len(candidate) >= len(title) {
-			break
+		if remainingTitle == "" {
+			return true
 		}
+		remainingTitle = strings.TrimSuffix(remainingTitle, " ")
 	}
 	return false
 }
