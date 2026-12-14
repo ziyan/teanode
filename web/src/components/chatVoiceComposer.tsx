@@ -14,6 +14,7 @@ import { VoiceMeter } from '../voice/voiceMeter'
 import { KeyboardIcon, MicrophoneIcon } from './icons'
 import { useToast } from './toast'
 import { IconButton } from './iconButton'
+import { capturePointer } from './pointerCapture'
 
 // The composer of a people chat has two modes, like a messaging app's: the
 // keyboard, with the text box, and voice, where the box is replaced by one
@@ -278,7 +279,7 @@ export function ChatVoiceComposer({
         aria-keyshortcuts="Space Enter"
         onPointerDown={(event) => {
           if (event.pointerType === 'mouse' && event.button !== 0) return
-          event.currentTarget.setPointerCapture?.(event.pointerId)
+          capturePointer(event.currentTarget, event.pointerId)
           pressedAtY.current = event.clientY
           void begin('pointer')
         }}

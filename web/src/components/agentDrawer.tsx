@@ -170,6 +170,7 @@ import {
   type Mention,
   type MentionChoice,
 } from './agentChat'
+import { capturePointer, releasePointer } from './pointerCapture'
 
 // DEVICES_EVERY is how often the drawer asks what is attached while it is
 // open. Attaching and detaching happen outside this page, so there is
@@ -1167,7 +1168,7 @@ function usePlacement(isEnabled: boolean) {
     // the pointer from the press; the header waits until it is a move.
     if (edges) {
       if (!pointerEvent.currentTarget.hasPointerCapture(pointerEvent.pointerId)) {
-        pointerEvent.currentTarget.setPointerCapture(pointerEvent.pointerId)
+        capturePointer(pointerEvent.currentTarget, pointerEvent.pointerId)
       }
     }
     // Held down, a pointer would otherwise select the title it drags across.
@@ -1185,7 +1186,7 @@ function usePlacement(isEnabled: boolean) {
       // Captured only once it is a move: captured from the press, the
       // click that follows a still press would go to the header rather
       // than to the title under it, and the list would never open.
-      pointerEvent.currentTarget.setPointerCapture(pointerEvent.pointerId)
+      capturePointer(pointerEvent.currentTarget, pointerEvent.pointerId)
       // From here on the box is placed by its custom properties rather than
       // docked by the stylesheet; they start where it already is.
       writePlacement(current.startPlacement)
@@ -1207,7 +1208,7 @@ function usePlacement(isEnabled: boolean) {
     if (!current || current.pointerId !== pointerEvent.pointerId) return
     gesture.current = null
     if (pointerEvent.currentTarget.hasPointerCapture(pointerEvent.pointerId)) {
-      pointerEvent.currentTarget.releasePointerCapture(pointerEvent.pointerId)
+      releasePointer(pointerEvent.currentTarget, pointerEvent.pointerId)
     }
     if (!current.hasMoved) return
     setIsRepositioning(false)

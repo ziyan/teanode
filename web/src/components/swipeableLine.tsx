@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CheckIcon, CopyIcon, ReplyIcon, SmileIcon } from './icons'
 import { IconButton } from './iconButton'
+import { capturePointer } from './pointerCapture'
 
 // How far a finger has to move sideways before it is a swipe rather than a
 // tap or the start of a scroll (as a mailbox row's), how far a message is
@@ -55,7 +56,7 @@ export function useSwipeAcross(onSwiped: (() => void) | undefined) {
             }
             if (Math.abs(acrossPx) < SWIPE_STARTS_PX) return
             touch.isSwiping = true
-            event.currentTarget.setPointerCapture?.(event.pointerId)
+            capturePointer(event.currentTarget, event.pointerId)
           }
           setSwipeAcrossPx(swipeOffset(acrossPx))
         },
@@ -221,7 +222,7 @@ export function SwipeableLine({
           // Moved on from where it began, not from where it became a
           // swipe, would jump the line by the slack.
           from.x += Math.sign(across) * SWIPE_STARTS_PX
-          event.currentTarget.setPointerCapture?.(event.pointerId)
+          capturePointer(event.currentTarget, event.pointerId)
         }
         move(swipeOffset(event.clientX - from.x))
       }}

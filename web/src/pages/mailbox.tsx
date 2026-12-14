@@ -65,6 +65,7 @@ import { ReadAsReceiptMenuItem, ReadAsTaxDocumentMenuItem } from './mailboxReadR
 import { Select } from '../components/select'
 import { useAgent } from './agent'
 import { InMemory } from '../memoryLinks'
+import { capturePointer } from '../components/pointerCapture'
 
 // The mailbox: one folder's messages beside the one being read.
 //
@@ -1406,7 +1407,7 @@ function useRowSwipe(onLeft?: () => void, onRight?: () => void) {
       }
       if (Math.abs(across) < SWIPE_STARTS) return
       start.isSwiping = true
-      event.currentTarget.setPointerCapture(event.pointerId)
+      capturePointer(event.currentTarget, event.pointerId)
     }
     setOffset((across < 0 && onLeft) || (across > 0 && onRight) ? across : 0)
   }

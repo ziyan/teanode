@@ -23,6 +23,7 @@ import {
   useRecordRelationLabel,
   type RecordLink,
 } from '../memoryLinks'
+import { capturePointer, releasePointer } from '../components/pointerCapture'
 
 // The whole graph, walked rather than read.
 //
@@ -1007,7 +1008,7 @@ export function KnowledgeGraph({
   }
 
   const onPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
-    surface.current?.setPointerCapture(event.pointerId)
+    capturePointer(surface.current, event.pointerId)
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (pointers.current.size === 2) {
       // A second finger turns whatever was happening into a pinch, and the
@@ -1074,7 +1075,7 @@ export function KnowledgeGraph({
   const onPointerUp = (event: React.PointerEvent<SVGSVGElement>) => {
     pointers.current.delete(event.pointerId)
     if (surface.current?.hasPointerCapture(event.pointerId)) {
-      surface.current.releasePointerCapture(event.pointerId)
+      releasePointer(surface.current, event.pointerId)
     }
     if (pointers.current.size < 2) {
       pinching.current = null
