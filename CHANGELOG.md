@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.255.3] - 2026-12-14
+
+### Fixed
+
+- The feed's card offering the iPhone and Android apps is laid out properly on a phone's width, with larger phones and full-width buttons. (#878)
+
 ## [0.255.2] - 2026-12-14
 
 ### Fixed
