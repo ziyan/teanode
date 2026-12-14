@@ -71,9 +71,11 @@ type AgentOperation interface {
 
 	// RetryAgentJob returns a terminal job to the queue with a fresh failure allowance.
 	RetryAgentJob(jobId string) (bool, error)
-	// RetryAgentJobs does the same for every dead job, of one kind when it
-	// is given, and says how many went back.
-	RetryAgentJobs(kind models.AgentJobKind) (int64, error)
+	// RetryAgentJobs does the same for every job that died since diedSince,
+	// of one kind when it is given, and says how many went back. With no
+	// kind, the kinds that act outward (models.AgentJobKindsActingOutward)
+	// are left out.
+	RetryAgentJobs(kind models.AgentJobKind, diedSince time.Time) (int64, error)
 
 	// ReleaseStaleAgentJobs puts back jobs claimed before the given time
 	// whose instance never finished them.
@@ -869,18 +871,29 @@ func (self *transaction) RetryAgentJob(jobId string) (bool, error) {
 	return updated.RowsAffected == 1, updated.Error
 }
 
-func (self *transaction) RetryAgentJobs(kind models.AgentJobKind) (int64, error) {
+func (self *transaction) RetryAgentJobs(kind models.AgentJobKind, diedSince time.Time) (int64, error) {
 	// At most one open job exists for an agent, kind and subject (the unique
 	// index agent_job_open), but dead rows are not bounded the same way:
 	// recurring work leaves one for each failed run, and the work may have
 	// been queued again since. Putting every dead row back would break the
 	// index and roll the whole retry back, so each key is reopened once,
 	// from its newest dead row, and not at all while it has open work.
+	//
+	// A key whose newest dead row died before diedSince is left alone, and
+	// so are the kinds that send something to somebody unless the kind is
+	// named: a send that died weeks ago would otherwise send that mail now.
 	kindFilter := ""
-	arguments := []any{string(models.AgentJobDead)}
+	arguments := []any{string(models.AgentJobDead), diedSince}
 	if kind != "" {
 		kindFilter = " AND dead.kind = ?"
 		arguments = append(arguments, string(kind))
+	} else {
+		outwardKinds := make([]string, 0, len(models.AgentJobKindsActingOutward))
+		for _, outwardKind := range models.AgentJobKindsActingOutward {
+			outwardKinds = append(outwardKinds, string(outwardKind))
+		}
+		kindFilter = " AND dead.kind NOT IN ?"
+		arguments = append(arguments, outwardKinds)
 	}
 	arguments = append(arguments, string(models.AgentJobQueued), string(models.AgentJobRunning))
 	updated := self.tx.Exec(`UPDATE agent_job SET status = 'queued', error = '', not_before = NULL,
@@ -888,7 +901,7 @@ func (self *transaction) RetryAgentJobs(kind models.AgentJobKind) (int64, error)
 		WHERE id IN (
 			SELECT DISTINCT ON (dead.agent_id, dead.kind, dead.subject_id) dead.id
 			FROM agent_job dead
-			WHERE dead.status = ?`+kindFilter+`
+			WHERE dead.status = ? AND dead.finished_at >= ?`+kindFilter+`
 			AND NOT EXISTS (
 				SELECT 1 FROM agent_job open
 				WHERE open.agent_id = dead.agent_id AND open.kind = dead.kind

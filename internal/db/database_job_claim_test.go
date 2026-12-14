@@ -1,6 +1,7 @@
 package db_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -217,15 +218,16 @@ func TestRetryAgentJobsPutsBackDeadJobs(test *testing.T) {
 				test.Fatalf("finish: %v", err)
 			}
 		}
-		retriedCount, err := transaction.RetryAgentJobs(models.AgentJobKind("no-such-kind"))
+		diedSince := now.Add(-models.AgentJobRetryAllWindow)
+		retriedCount, err := transaction.RetryAgentJobs(models.AgentJobKind("no-such-kind"), diedSince)
 		if err != nil || retriedCount != 0 {
 			test.Fatalf("a kind with no dead job retried %d: %v", retriedCount, err)
 		}
-		retriedCount, err = transaction.RetryAgentJobs("")
+		retriedCount, err = transaction.RetryAgentJobs("", diedSince)
 		if err != nil || retriedCount != 2 {
 			test.Fatalf("retry all put back %d, want 2: %v", retriedCount, err)
 		}
-		again, err := transaction.RetryAgentJobs("")
+		again, err := transaction.RetryAgentJobs("", diedSince)
 		if err != nil || again != 0 {
 			test.Fatalf("a second retry put back %d: %v", again, err)
 		}
@@ -271,7 +273,7 @@ func TestRetryAgentJobsReopensOneDeadJobForEachKeyAndSkipsOpenWork(test *testing
 		if _, err := transaction.EnqueueAgentJob(&models.AgentJob{AgentID: owner.ID, Kind: models.AgentJobEmbed, SubjectID: "message-two"}); err != nil {
 			test.Fatal(err)
 		}
-		retriedCount, err := transaction.RetryAgentJobs("")
+		retriedCount, err := transaction.RetryAgentJobs("", now.Add(-models.AgentJobRetryAllWindow))
 		if err != nil || retriedCount != 1 {
 			test.Fatalf("retry put back %d, want the one key with no open work: %v", retriedCount, err)
 		}
@@ -282,6 +284,73 @@ func TestRetryAgentJobsReopensOneDeadJobForEachKeyAndSkipsOpenWork(test *testing
 		dead, err := transaction.ListAgentJobs(&db.AgentJobFilter{AgentID: owner.ID, Statuses: []models.AgentJobStatus{models.AgentJobDead}}, nil)
 		if err != nil || len(dead) != 3 {
 			test.Fatalf("%d dead jobs left, want 3: %v", len(dead), err)
+		}
+	})
+}
+
+// Retrying every dead job at once leaves alone a job that died long ago, and
+// the kinds that send something to somebody, which would act now on what was
+// true when they died. Naming the kind retries a recent one of those.
+func TestRetryAgentJobsLeavesOldAndOutwardJobs(test *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		user, err := transaction.CreateUser(&models.User{Username: "retry-bounds-fixture"})
+		if err != nil {
+			test.Fatal(err)
+		}
+		owner, err := transaction.CreateAgent(&models.Agent{UserID: user.ID, Enabled: true})
+		if err != nil {
+			test.Fatal(err)
+		}
+		now := time.Now()
+		// dieAt queues the job and lets it die at the time.
+		dieAt := func(kind models.AgentJobKind, subjectId string, diedAt time.Time) {
+			if _, err := transaction.EnqueueAgentJob(&models.AgentJob{AgentID: owner.ID, Kind: kind, SubjectID: subjectId}); err != nil {
+				test.Fatal(err)
+			}
+			claimed, err := transaction.ClaimAgentJobs("retry-bounds", 10, now)
+			if err != nil || len(claimed) != 1 {
+				test.Fatalf("claimed %d: %v", len(claimed), err)
+			}
+			outcome := &db.AgentJobOutcome{JobStatus: models.AgentJobDead, FinishedAt: diedAt}
+			if hasFinished, err := transaction.FinishAgentJob(claimed[0].ID, claimed[0].ClaimID, outcome); err != nil || !hasFinished {
+				test.Fatalf("finish: %v", err)
+			}
+		}
+		dieAt(models.AgentJobTriage, "recent-message", now.Add(-time.Hour))
+		dieAt(models.AgentJobTriage, "old-message", now.Add(-30*24*time.Hour))
+		dieAt(models.AgentJobSend, "recent-reply", now.Add(-time.Hour))
+		dieAt(models.AgentJobSend, "old-reply", now.Add(-30*24*time.Hour))
+		dieAt(models.AgentJobSpeakFirst, "recent-reason", now.Add(-time.Hour))
+
+		diedSince := now.Add(-models.AgentJobRetryAllWindow)
+		queuedSubjects := func() []string {
+			queued, err := transaction.ListAgentJobs(&db.AgentJobFilter{AgentID: owner.ID, Statuses: []models.AgentJobStatus{models.AgentJobQueued}}, nil)
+			if err != nil {
+				test.Fatal(err)
+			}
+			var subjects []string
+			for _, job := range queued {
+				subjects = append(subjects, job.SubjectID)
+			}
+			slices.Sort(subjects)
+			return subjects
+		}
+		retriedCount, err := transaction.RetryAgentJobs("", diedSince)
+		if err != nil || retriedCount != 1 {
+			test.Fatalf("retry all put back %d, want only the recent triage: %v", retriedCount, err)
+		}
+		if subjects := queuedSubjects(); !slices.Equal(subjects, []string{"recent-message"}) {
+			test.Fatalf("queued %v, want only the recent triage", subjects)
+		}
+		// Named, a kind that sends is retried, but only what died recently.
+		retriedCount, err = transaction.RetryAgentJobs(models.AgentJobSend, diedSince)
+		if err != nil || retriedCount != 1 {
+			test.Fatalf("retry of send put back %d, want the recent one: %v", retriedCount, err)
+		}
+		if subjects := queuedSubjects(); !slices.Equal(subjects, []string{"recent-message", "recent-reply"}) {
+			test.Fatalf("queued %v, want the recent triage and the recent send", subjects)
 		}
 	})
 }

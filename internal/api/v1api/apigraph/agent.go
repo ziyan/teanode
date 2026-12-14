@@ -110,8 +110,10 @@ type AgentAdminMutation interface {
 	// Put a dead job back in the queue. Needs agent:audit.
 	RetryAgentJob(ctx context.Context, arguments RetryAgentJobArguments) (*models.AgentJob, error)
 
-	// Put every dead job back in the queue, of one kind when given, and
-	// answer how many went back. Needs agent:audit.
+	// Put back in the queue every job that died in the last seven days, of
+	// one kind when given, and answer how many went back. Without a kind,
+	// the kinds that send something to somebody (send, reply, alert,
+	// speak_first, goal, answer_later) are left out. Needs agent:audit.
 	RetryAgentJobs(ctx context.Context, arguments RetryAgentJobsArguments) (int, error)
 }
 
@@ -333,8 +335,8 @@ type RetryAgentJobArguments struct {
 	JobID string `json:"jobId"`
 }
 
-// RetryAgentJobsArguments say which dead jobs to put back: every one, or
-// those of one kind.
+// RetryAgentJobsArguments say which dead jobs to put back: every recent one
+// but those that act outward, or the recent ones of one kind.
 type RetryAgentJobsArguments struct {
 	Kind string `json:"kind" graphapi:"nullable"`
 }
@@ -1057,7 +1059,7 @@ func (self *graph) RetryAgentJobs(ctx context.Context, arguments RetryAgentJobsA
 	if _, err := self.requirePermission(ctx, models.PermissionAgentAudit); err != nil {
 		return 0, err
 	}
-	retriedCount, err := self.transaction(ctx).RetryAgentJobs(models.AgentJobKind(arguments.Kind))
+	retriedCount, err := self.transaction(ctx).RetryAgentJobs(models.AgentJobKind(arguments.Kind), time.Now().Add(-models.AgentJobRetryAllWindow))
 	if err != nil {
 		return 0, err
 	}

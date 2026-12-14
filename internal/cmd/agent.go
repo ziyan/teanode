@@ -342,12 +342,12 @@ func newAgentAdminCommand() *cli.Command {
 			},
 			{
 				Name:      "retry",
-				Usage:     "put a dead job back in the queue, or every dead job with --all",
+				Usage:     "put a dead job back in the queue, or every recent dead job with --all",
 				ArgsUsage: "<job-id>",
 				Flags: []cli.Flag{
 					JSONFlag(),
-					&cli.BoolFlag{Name: "all", Usage: "retry every dead job instead of one"},
-					&cli.StringFlag{Name: "kind", Usage: "with --all, only the dead jobs of this kind"},
+					&cli.BoolFlag{Name: "all", Usage: "retry every job that died in the last 7 days instead of one, except the kinds that send something (" + agentJobKindsActingOutward() + ")"},
+					&cli.StringFlag{Name: "kind", Usage: "with --all, only the jobs of this kind that died in the last 7 days; naming one of the kinds that send something retries it too"},
 				},
 				Action: runAgentAdminRetry,
 			},
@@ -1214,6 +1214,16 @@ func runAgentAdminDeadLetters(ctx context.Context, command *cli.Command) error {
 		rows = append(rows, []string{job.ID, job.Kind, job.AgentID, job.MailboxID, strconv.Itoa(job.Attempts), formatTime(job.FinishedAt), truncate(job.Error, 80)})
 	}
 	return printTable([]string{"JOB", "KIND", "AGENT", "MAILBOX", "ATTEMPTS", "ENDED", "ERROR"}, rows)
+}
+
+// agentJobKindsActingOutward is the kinds a retry of every dead job leaves
+// out unless one is named, as the help lists them.
+func agentJobKindsActingOutward() string {
+	names := make([]string, 0, len(models.AgentJobKindsActingOutward))
+	for _, kind := range models.AgentJobKindsActingOutward {
+		names = append(names, string(kind))
+	}
+	return strings.Join(names, ", ")
 }
 
 func runAgentAdminRetry(ctx context.Context, command *cli.Command) error {

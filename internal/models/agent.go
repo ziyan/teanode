@@ -727,6 +727,21 @@ const (
 	AgentJobFollowUpSweep AgentJobKind = "follow_up_sweep"
 )
 
+// AgentJobKindsActingOutward are the kinds whose run sends something to
+// somebody: mail, an automatic reply, an alert, a message the agent starts
+// in a conversation, a goal's own turn, or the answer to a message sent
+// while the provider was out of allowance. Put back long after it died, such
+// a job would act on what was true then, so retrying every dead job at once
+// leaves them out unless their kind is named.
+var AgentJobKindsActingOutward = []AgentJobKind{
+	AgentJobSend, AgentJobReply, AgentJobAlert, AgentJobSpeakFirst, AgentJobGoal, AgentJobAnswerLater,
+}
+
+// AgentJobRetryAllWindow is how long ago a job may have died and still be
+// put back by a retry of every dead job at once. A job that died earlier is
+// left for an operator to retry by itself, having looked at it.
+const AgentJobRetryAllWindow = 7 * 24 * time.Hour
+
 // AgentJobStatus is where a job is.
 type AgentJobStatus string
 
