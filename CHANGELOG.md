@@ -6,6 +6,16 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.257.0] - 2026-12-14
+
+### Added
+
+- Coding shows recent files and artifacts with their available dates, and can display conversations with tool calls hidden. (#884)
+
+### Fixed
+
+- Coding can load earlier messages beyond the first pages of a session. The iPhone tool-call action works while a session is running. (#884)
+
 ## [0.256.0] - 2026-12-14
 
 ### Added
