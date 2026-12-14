@@ -173,9 +173,9 @@ A long conversation is folded into a note so the turn can continue.
   grew by what was written into it without a turn, such as an alert. It looks
   at main, named and goal conversations, not archived, used in the last 14
   days and quiet for 5 minutes, the most recently used first, and compacts at
-  most 5 of them each time. The database offers 20, picked by the characters
-  said since the last note at 3 a token, so that none past the soft limit is
-  missed; each is measured properly against its agent's model before it is
+  most 5 of them each time. The database offers 20, picked by the bytes said
+  since the last note at 2 a token, so that none past the soft limit is
+  missed in any script; each is measured properly against its agent's model before it is
   compacted, and one under the limit does not count toward the 5. A
   compaction has 15 minutes; one of a long backlog keeps the parts it read and
   the next sweep goes on from there.

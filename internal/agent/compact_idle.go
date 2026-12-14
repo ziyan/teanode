@@ -60,11 +60,14 @@ const (
 	// to be under the soft limit once measured.
 	quietCompactionCandidates = 20
 
-	// quietCompactionCharactersPerToken is the fewest characters a token of
-	// history is taken to hold when the database picks the conversations
-	// worth loading: fewer than a token usually holds, so that none past
-	// the soft limit is missed. Each one is measured properly once loaded.
-	quietCompactionCharactersPerToken = 3
+	// quietCompactionBytesPerToken is the fewest bytes a token of history
+	// is taken to hold when the database picks the conversations worth
+	// loading. Tokens are estimated at four Latin characters (four bytes)
+	// and two thirds of a CJK character (two of its three bytes), so in
+	// bytes no conversation past the soft limit is missed, in any script;
+	// a count of characters missed Chinese and Japanese until well past it.
+	// Each one is measured properly once loaded.
+	quietCompactionBytesPerToken = 2
 
 	// quietCompactionWindowWait is how long a sweep waits for the providers
 	// to say how large their models' windows are, all told; past it a window
@@ -166,8 +169,14 @@ func (self *AskRun) compactQuietly() (bool, error) {
 		return false, nil
 	}
 	self.isQuietCompaction = true
+	compactedBefore := self.settings.Conversation.CompactedThrough
 	if _, err := self.compact(ctx, nil, "", "", history, askTailMessages); err != nil {
 		return false, err
+	}
+	// A history that is mostly its last turn has nothing older to fold
+	// into a note: no note is written, and it does not count as done.
+	if self.settings.Conversation.CompactedThrough == compactedBefore {
+		return false, nil
 	}
 	log.Infof("compacted the quiet conversation %q, about %d tokens of history", self.settings.Conversation.ID, historyTokens)
 	return true, nil
@@ -212,7 +221,7 @@ func (self *Agent) compactQuietConversations(ctx context.Context, now time.Time)
 		if err != nil || !isFree {
 			return err
 		}
-		lowest, err := tx.ListAgentConversationsToCompact(activeSince, quietSince, softHistoryLimit(0)*quietCompactionCharactersPerToken, 1)
+		lowest, err := tx.ListAgentConversationsToCompact(activeSince, quietSince, softHistoryLimit(0)*quietCompactionBytesPerToken, 1)
 		isAnyDue = len(lowest) > 0
 		return err
 	}); err != nil {
@@ -230,7 +239,7 @@ func (self *Agent) compactQuietConversations(ctx context.Context, now time.Time)
 	softLimit := softHistoryLimit(registry.ContextLength(windowContext, registry.Configuration().Models.ForWork(config.AgentWorkAsk)))
 	var due []*models.AgentConversation
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		due, err = tx.ListAgentConversationsToCompact(activeSince, quietSince, softLimit*quietCompactionCharactersPerToken, quietCompactionCandidates)
+		due, err = tx.ListAgentConversationsToCompact(activeSince, quietSince, softLimit*quietCompactionBytesPerToken, quietCompactionCandidates)
 		return err
 	}); err != nil {
 		log.Warningf("cannot list the quiet conversations to compact: %s", err)

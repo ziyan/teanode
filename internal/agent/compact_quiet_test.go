@@ -89,6 +89,27 @@ func TestTheSweepCompactsAQuietConversationNoTurnAskedAbout(t *testing.T) {
 			}
 			conversationIds[shape.name] = conversation.ID
 		}
+		// One whose history is all its last turn: past the limit, with
+		// nothing older to fold into a note.
+		longTurn, err := tx.CreateAgentConversation(&models.AgentConversation{AgentID: found.ID, Kind: models.AgentConversationNamed, Title: "one long turn", LastAt: now.Add(-time.Hour)})
+		if err != nil {
+			t.Fatalf("CreateAgentConversation: %s", err)
+		}
+		for _, message := range []*models.AgentMessage{
+			{ConversationID: longTurn.ID, Role: "user", Content: "Read me everything about the mooring."},
+			{ConversationID: longTurn.ID, Role: "assistant", Content: strings.Repeat(filler, 60)},
+		} {
+			if _, err := tx.AppendAgentMessage(message); err != nil {
+				t.Fatalf("AppendAgentMessage: %s", err)
+			}
+		}
+		if _, err := tx.UpdateAgentConversation(longTurn.ID, func(stored *models.AgentConversation) error {
+			stored.LastAt = now.Add(-time.Hour)
+			return nil
+		}); err != nil {
+			t.Fatalf("UpdateAgentConversation: %s", err)
+		}
+		conversationIds["one long turn"] = longTurn.ID
 	})
 
 	worker.CompactQuietConversations(context.Background(), now)
@@ -103,7 +124,7 @@ func TestTheSweepCompactsAQuietConversationNoTurnAskedAbout(t *testing.T) {
 	if through == "" {
 		t.Fatal("the quiet conversation's mark did not move")
 	}
-	for _, name := range []string{"in use and long", "quiet and short"} {
+	for _, name := range []string{"in use and long", "quiet and short", "one long turn"} {
 		if count := notesOf(name); count != "0" {
 			t.Fatalf("the conversation %q was compacted (%s notes)", name, count)
 		}

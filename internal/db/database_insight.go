@@ -131,8 +131,8 @@ type InsightOperation interface {
 	// ListAgentConversationsToCompact is every conversation a person talks
 	// in (main, named and goal ones, not archived) last used between
 	// activeSince and quietSince whose messages since its last compaction
-	// hold more than minimumCharacters, the most recently used first.
-	ListAgentConversationsToCompact(activeSince, quietSince time.Time, minimumCharacters, limit int) ([]*models.AgentConversation, error)
+	// hold more than minimumBytes, the most recently used first.
+	ListAgentConversationsToCompact(activeSince, quietSince time.Time, minimumBytes, limit int) ([]*models.AgentConversation, error)
 
 	// ListDueAgentGoals is every conversation whose goal is working and
 	// whose next turn is due.
@@ -1032,11 +1032,13 @@ func (self *transaction) ListAgentConversationsToDescribe(quietSince time.Time, 
 }
 
 // ListAgentConversationsToCompact is the conversations whose history has
-// grown past what a turn should carry, measured in characters of what was
-// said and of the tool calls since the last compaction note. The size is a
+// grown past what a turn should carry, measured in bytes of what was said
+// and of the tool calls since the last compaction note: octet_length reads a
+// stored value's size without unpacking it, where length counts its
+// characters. The size is a
 // rough first cut, read in the database so that only a few histories are
 // loaded; the agent measures each one properly before it compacts it.
-func (self *transaction) ListAgentConversationsToCompact(activeSince, quietSince time.Time, minimumCharacters, limit int) ([]*models.AgentConversation, error) {
+func (self *transaction) ListAgentConversationsToCompact(activeSince, quietSince time.Time, minimumBytes, limit int) ([]*models.AgentConversation, error) {
 	if limit <= 0 {
 		limit = 10
 	}
@@ -1046,12 +1048,12 @@ func (self *transaction) ListAgentConversationsToCompact(activeSince, quietSince
 		WHERE c."kind" IN ('main', 'named', 'goal') AND c."archived_at" IS NULL
 		  AND c."last_at" >= ? AND c."last_at" < ?
 		  AND (
-			SELECT coalesce(sum(length(coalesce(m."content", '')) + length(coalesce(m."tool_calls"::text, ''))), 0)
+			SELECT coalesce(sum(octet_length(coalesce(m."content", '')) + octet_length(coalesce(m."tool_calls"::text, ''))), 0)
 			FROM "agent_message" m
 			WHERE m."conversation_id" = c."id"
 			  AND (coalesce(c."compacted_through", '') = '' OR m."id" > c."compacted_through")
 		  ) > ?
-		ORDER BY c."last_at" DESC LIMIT ?`, activeSince, quietSince, minimumCharacters, limit).Scan(&found).Error; err != nil {
+		ORDER BY c."last_at" DESC LIMIT ?`, activeSince, quietSince, minimumBytes, limit).Scan(&found).Error; err != nil {
 		return nil, err
 	}
 	conversations := make([]*models.AgentConversation, 0, len(found))
