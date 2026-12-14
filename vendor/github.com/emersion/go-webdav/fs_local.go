@@ -37,7 +37,8 @@ func (fs LocalFileSystem) externalPath(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return "/" + filepath.ToSlash(rel), nil
+	// Clean turns the root's "/." into "/"
+	return path.Clean("/" + filepath.ToSlash(rel)), nil
 }
 
 func (fs LocalFileSystem) Open(ctx context.Context, name string) (io.ReadCloser, error) {
@@ -66,6 +67,12 @@ func fileInfoFromOS(p string, fi os.FileInfo) *FileInfo {
 }
 
 func errFromOS(err error) error {
+	// Keep the status code of errors that were already classified
+	var herr *internal.HTTPError
+	if errors.As(err, &herr) {
+		return err
+	}
+
 	// Remove path from path errors so it's not returned to the user
 	var perr *fs.PathError
 	if errors.As(err, &perr) {
@@ -163,7 +170,10 @@ func (fs LocalFileSystem) Create(ctx context.Context, name string, body io.ReadC
 	}
 
 	wc, err := os.Create(p)
-	if err != nil {
+	if errors.Is(err, os.ErrNotExist) {
+		// The parent collection doesn't exist, see RFC 4918 section 9.7.1
+		return nil, false, NewHTTPError(http.StatusConflict, err)
+	} else if err != nil {
 		return nil, false, errFromOS(err)
 	}
 	defer wc.Close()
@@ -283,7 +293,9 @@ func (fs LocalFileSystem) Copy(ctx context.Context, src, dst string, options *Co
 		perm := fi.Mode() & os.ModePerm
 
 		if fi.IsDir() {
-			if err := os.Mkdir(target, perm); err != nil {
+			if err := os.Mkdir(target, perm); errors.Is(err, os.ErrNotExist) {
+				return NewHTTPError(http.StatusConflict, err)
+			} else if err != nil {
 				return errFromOS(err)
 			}
 		} else {
@@ -314,6 +326,10 @@ func (fs LocalFileSystem) Move(ctx context.Context, src, dst string, options *Mo
 		return false, err
 	}
 
+	if _, err := os.Stat(srcPath); err != nil {
+		return false, errFromOS(err)
+	}
+
 	if _, err := os.Stat(dstPath); err != nil {
 		if !os.IsNotExist(err) {
 			return false, errFromOS(err)
@@ -328,7 +344,10 @@ func (fs LocalFileSystem) Move(ctx context.Context, src, dst string, options *Mo
 		}
 	}
 
-	if err := os.Rename(srcPath, dstPath); err != nil {
+	if err := os.Rename(srcPath, dstPath); errors.Is(err, os.ErrNotExist) {
+		// The source exists, so the parent of the destination is missing
+		return false, NewHTTPError(http.StatusConflict, err)
+	} else if err != nil {
 		return false, errFromOS(err)
 	}
 

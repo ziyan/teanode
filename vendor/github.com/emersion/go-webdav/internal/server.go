@@ -273,7 +273,7 @@ func (h *Handler) handleCopyMove(w http.ResponseWriter, r *http.Request) error {
 	if s := r.Header.Get("Overwrite"); s != "" {
 		overwrite, err = ParseOverwrite(s)
 		if err != nil {
-			return err
+			return &HTTPError{http.StatusBadRequest, err}
 		}
 	}
 
@@ -281,7 +281,7 @@ func (h *Handler) handleCopyMove(w http.ResponseWriter, r *http.Request) error {
 	if s := r.Header.Get("Depth"); s != "" {
 		depth, err = ParseDepth(s)
 		if err != nil {
-			return err
+			return &HTTPError{http.StatusBadRequest, err}
 		}
 	}
 
@@ -289,6 +289,12 @@ func (h *Handler) handleCopyMove(w http.ResponseWriter, r *http.Request) error {
 	// delete the source.
 	if path.Clean(r.URL.Path) == path.Clean(dest.Path) {
 		return HTTPErrorf(http.StatusForbidden, "webdav: source and destination are the same")
+	}
+
+	// Same reason when the destination is an ancestor of the source: overwriting
+	// it deletes the source along with everything else in it.
+	if overwrite && strings.HasPrefix(path.Clean(r.URL.Path), strings.TrimSuffix(path.Clean(dest.Path), "/")+"/") {
+		return HTTPErrorf(http.StatusForbidden, "webdav: destination is an ancestor of the source")
 	}
 
 	var created bool
