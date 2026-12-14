@@ -345,10 +345,10 @@ github.com/oschwald/maxminddb-golang
 # github.com/philhofer/fwd v1.2.0
 ## explicit; go 1.20
 github.com/philhofer/fwd
-# github.com/pion/datachannel v1.6.3
+# github.com/pion/datachannel v1.6.4
 ## explicit; go 1.24.0
 github.com/pion/datachannel
-# github.com/pion/dtls/v3 v3.1.15
+# github.com/pion/dtls/v3 v3.1.16
 ## explicit; go 1.24.0
 github.com/pion/dtls/v3
 github.com/pion/dtls/v3/internal/ciphersuite
@@ -372,7 +372,7 @@ github.com/pion/dtls/v3/pkg/protocol/alert
 github.com/pion/dtls/v3/pkg/protocol/extension
 github.com/pion/dtls/v3/pkg/protocol/handshake
 github.com/pion/dtls/v3/pkg/protocol/recordlayer
-# github.com/pion/ice/v4 v4.4.8
+# github.com/pion/ice/v4 v4.4.9
 ## explicit; go 1.24.0
 github.com/pion/ice/v4
 github.com/pion/ice/v4/internal/atomic
@@ -413,7 +413,7 @@ github.com/pion/rtp
 github.com/pion/rtp/codecs
 github.com/pion/rtp/codecs/av1/obu
 github.com/pion/rtp/codecs/vp9
-# github.com/pion/sctp v1.12.0
+# github.com/pion/sctp v1.12.1
 ## explicit; go 1.24.0
 github.com/pion/sctp
 # github.com/pion/sdp/v3 v3.0.20
@@ -426,7 +426,7 @@ github.com/pion/srtp/v3
 ## explicit; go 1.24.0
 github.com/pion/stun/v4
 github.com/pion/stun/v4/internal/hmac
-# github.com/pion/transport/v5 v5.1.4
+# github.com/pion/transport/v5 v5.1.5
 ## explicit; go 1.24.0
 github.com/pion/transport/v5
 github.com/pion/transport/v5/deadline
@@ -446,7 +446,7 @@ github.com/pion/turn/v5/internal/client
 github.com/pion/turn/v5/internal/ipnet
 github.com/pion/turn/v5/internal/proto
 github.com/pion/turn/v5/internal/server
-# github.com/pion/webrtc/v4 v4.2.26
+# github.com/pion/webrtc/v4 v4.2.29
 ## explicit; go 1.24.0
 github.com/pion/webrtc/v4
 github.com/pion/webrtc/v4/internal/fmtp
