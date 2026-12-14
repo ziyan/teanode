@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.255.1] - 2026-12-14
+
+### Fixed
+
+- Coding clears accepted prompts from the queue even when they are on an older page. (#881)
+
 ## [0.255.0] - 2026-12-12
 
 ### Added
