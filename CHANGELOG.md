@@ -6,6 +6,34 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.255.4] - 2026-12-14
+
+### Fixed
+
+- Coding can show and answer a queued Codex question whose title wraps inside a word. (#883)
+
+### Security
+
+- The server is built with Go 1.26.12, which fixes flaws in its HTTP and file upload handling. (#894)
+
+## [0.255.3] - 2026-12-14
+
+### Fixed
+
+- The feed's card offering the iPhone and Android apps is laid out properly on a phone's width, with larger phones and full-width buttons. (#878)
+
+## [0.255.2] - 2026-12-14
+
+### Fixed
+
+- The iPhone and iPad apps keep the shopping item removal confirmation on screen and use the selected picture tile. (#882)
+
+## [0.255.1] - 2026-12-14
+
+### Fixed
+
+- Coding clears accepted prompts from the queue even when they are on an older page. (#881)
+
 ## [0.255.0] - 2026-12-12
 
 ### Added
