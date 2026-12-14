@@ -42,9 +42,12 @@ type providerEntry struct {
 	configuration config.AgentProvider
 	service       Service
 
-	// hold is set when the provider refuses for want of allowance. See
+	// hold is set when the provider refuses for want of allowance, and
+	// modelHolds, by model, when one of its models is rate limited. See
 	// hold.go.
-	hold providerHold
+	hold            providerHold
+	modelHoldsMutex sync.Mutex
+	modelHolds      map[string]*providerHold
 }
 
 // offered is the provider's configuration with the model entries as they
@@ -256,7 +259,7 @@ func (self *Registry) chatting(entry *providerEntry, model string) (Provider, st
 	if !ok {
 		return nil, "", fmt.Errorf("llm: provider %q decides between answers and does not write", entry.configuration.Name)
 	}
-	return &limitedProvider{Provider: provider, guard: self.guardOf(entry)}, model, nil
+	return &limitedProvider{Provider: provider, guard: self.guardOf(entry, model)}, model, nil
 }
 
 // EmbeddingSelection keeps the request and stored vector identity tied to the
@@ -291,7 +294,7 @@ func (self *Registry) Embedding() (*EmbeddingSelection, error) {
 	if dimensions > 0 {
 		name += "@" + strconv.Itoa(dimensions)
 	}
-	return &EmbeddingSelection{Embedder: &limitedEmbedder{Embedder: embedder, guard: self.guardOf(entry)}, Model: model, Name: name, Dimensions: dimensions}, nil
+	return &EmbeddingSelection{Embedder: &limitedEmbedder{Embedder: embedder, guard: self.guardOf(entry, model)}, Model: model, Name: name, Dimensions: dimensions}, nil
 }
 
 // Deciding is the decider and model for a question whose answers are known
@@ -326,7 +329,7 @@ func (self *Registry) DecidingFor(name string) (Decider, string, error) {
 	if bound, ok := decider.(interface{ forModel(string) Decider }); ok {
 		decider = bound.forModel(model)
 	}
-	return &limitedDecider{Decider: decider, guard: self.guardOf(entry)}, model, nil
+	return &limitedDecider{Decider: decider, guard: self.guardOf(entry, model)}, model, nil
 }
 
 // Pricing is what a provider charges, for the usage view.

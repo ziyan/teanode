@@ -651,19 +651,10 @@ func isRecordingRequestRefusedBeforeWork(err error) bool {
 	return errors.As(err, &apiError) && (apiError.Status == http.StatusTooManyRequests || apiError.Status == http.StatusPaymentRequired)
 }
 
-// heldRecordingProvider is the limit of the provider a transcription model
-// belongs to, or nil when it takes requests.
+// heldRecordingProvider is the limit standing in the way of a transcription
+// model, its provider's or its own, or nil when it takes requests.
 func (self *Agent) heldRecordingProvider(providerModelName string) *llm.LimitError {
-	if self.settings.Registry == nil {
-		return nil
-	}
-	providerName, _, _ := strings.Cut(providerModelName, ":")
-	for _, held := range self.settings.Registry.ProviderLimits(time.Now()) {
-		if held.Provider == providerName {
-			return &llm.LimitError{Provider: held.Provider, Until: held.Until, IsOutOfCredit: held.IsOutOfCredit, Err: errors.New(held.ErrorMessage)}
-		}
-	}
-	return nil
+	return self.modelLimit(providerModelName)
 }
 
 // CancelRecordingTranscription stops local work only after its durable state commits.

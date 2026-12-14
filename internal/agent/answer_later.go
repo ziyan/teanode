@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"math/rand/v2"
 	"slices"
@@ -220,12 +219,11 @@ func (self *Agent) runAnswerLater(ctx context.Context, run *Run) error {
 		}
 		// Not started while the provider would refuse it again: the turn
 		// would add its opening message to the conversation each time it
-		// failed. The provider is the one of the model the message was
-		// refused on.
-		modelProvider, _, _ := strings.Cut(pending.ranWith.ModelName, ":")
+		// failed. The hold is the one on the model the message was refused
+		// on, or on its provider.
 		for _, held := range self.settings.Registry.ProviderLimits(now) {
-			if held.Provider == modelProvider {
-				return &llm.LimitError{Provider: held.Provider, Until: held.Until, IsOutOfCredit: held.IsOutOfCredit, Err: errors.New(held.ErrorMessage)}
+			if held.HoldsModel(pending.ranWith.ModelName) {
+				return held.LimitError()
 			}
 		}
 		// Out of the local budget the job is deferred to its reset, as any

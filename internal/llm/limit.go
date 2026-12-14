@@ -24,6 +24,10 @@ type LimitError struct {
 	// Provider is the name of the provider in the configuration.
 	Provider string
 
+	// Model is the one model of the provider that is held back, for a plain
+	// rate limit; empty when the whole provider is.
+	Model string
+
 	// Until is when the provider is expected to take requests again. For an
 	// account out of credit, which says no such time, it is when it is next
 	// worth asking.
@@ -42,6 +46,9 @@ func (self *LimitError) Error() string {
 	if self.IsOutOfCredit {
 		return fmt.Sprintf("llm: provider %q is out of credit; asking again after %s: %s", self.Provider, self.Until.UTC().Format(time.RFC3339), self.Err)
 	}
+	if self.Model != "" {
+		return fmt.Sprintf("llm: model %q of provider %q is rate limited until %s: %s", self.Model, self.Provider, self.Until.UTC().Format(time.RFC3339), self.Err)
+	}
 	return fmt.Sprintf("llm: provider %q is out of allowance until %s: %s", self.Provider, self.Until.UTC().Format(time.RFC3339), self.Err)
 }
 
@@ -58,15 +65,33 @@ func LimitOf(err error) (*LimitError, bool) {
 	return nil, false
 }
 
-// ProviderLimit is a provider the registry holds back, as the settings pages
-// show it.
+// ProviderLimit is a provider, or one model of it, that the registry holds
+// back.
 type ProviderLimit struct {
-	Provider      string
+	Provider string
+
+	// Model is the one model held back for a plain rate limit; empty when
+	// the whole provider is.
+	Model string
+
 	Until         time.Time
 	IsOutOfCredit bool
 
 	// ErrorMessage is what the provider last said when it refused.
 	ErrorMessage string
+}
+
+// HoldsModel says whether the hold stands in the way of a model written
+// provider:model: every model of the provider for the provider's own hold,
+// that model alone for a rate limit on it.
+func (self ProviderLimit) HoldsModel(providerModelName string) bool {
+	providerName, model, _ := strings.Cut(providerModelName, ":")
+	return providerName == self.Provider && (self.Model == "" || self.Model == model)
+}
+
+// LimitError is the hold as the error a call refused by it gets.
+func (self ProviderLimit) LimitError() *LimitError {
+	return &LimitError{Provider: self.Provider, Model: self.Model, Until: self.Until, IsOutOfCredit: self.IsOutOfCredit, Err: errors.New(self.ErrorMessage)}
 }
 
 // streamErrorCode is the code of an error event, which providers write as a

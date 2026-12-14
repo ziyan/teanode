@@ -3,7 +3,6 @@ package agent
 import (
 	"time"
 
-	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/llm"
 )
 
@@ -17,19 +16,23 @@ func (self *Agent) ProviderLimits() []llm.ProviderLimit {
 	return self.settings.Registry.ProviderLimits(time.Now())
 }
 
-// isModelHeld says whether the provider behind a model, written
-// provider:model, is held back as of now. A sweep that only exists to queue
-// work for that model asks first, so that an outage does not fill the queue
-// with jobs that would each be refused without a request.
+// isModelHeld says whether a model, written provider:model, is held back as
+// of now: its provider is, or the model itself is rate limited. A sweep that
+// only exists to queue work for that model asks first, so that an outage
+// does not fill the queue with jobs that would each be refused without a
+// request.
 func (self *Agent) isModelHeld(modelName string) bool {
-	providerName, _ := config.SplitModelName(modelName)
-	if providerName == "" {
-		return false
-	}
+	return self.modelLimit(modelName) != nil
+}
+
+// modelLimit is the hold standing in the way of a model, written
+// provider:model, as the error a call to it would get; nil when it takes
+// requests.
+func (self *Agent) modelLimit(modelName string) *llm.LimitError {
 	for _, limit := range self.ProviderLimits() {
-		if limit.Provider == providerName {
-			return true
+		if limit.HoldsModel(modelName) {
+			return limit.LimitError()
 		}
 	}
-	return false
+	return nil
 }

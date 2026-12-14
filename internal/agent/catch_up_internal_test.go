@@ -92,12 +92,13 @@ func newCatchUpFixture(test *testing.T, triageBackfill string) *catchUpFixture {
 	return fixture
 }
 
-// refuseEmbedding makes the provider answer every embedding request with a
-// rate limit, and asks it once so that the registry holds the provider back.
-func (self *catchUpFixture) refuseEmbedding(test *testing.T) {
+// refuseEmbedding makes the provider answer every embedding request with the
+// status, a rate limit or a payment required, and asks it once so that the
+// registry holds back the embedding model or the whole provider.
+func (self *catchUpFixture) refuseEmbedding(test *testing.T, status int) {
 	test.Helper()
 	self.mutex.Lock()
-	self.embeddingStatus = http.StatusTooManyRequests
+	self.embeddingStatus = status
 	self.mutex.Unlock()
 	selection, err := self.worker.settings.Registry.Embedding()
 	if err != nil {
@@ -108,7 +109,7 @@ func (self *catchUpFixture) refuseEmbedding(test *testing.T) {
 		test.Fatalf("the refusal should be a LimitError, got %v", err)
 	}
 	if len(self.worker.ProviderLimits()) != 1 {
-		test.Fatalf("the provider should be held back: %v", self.worker.ProviderLimits())
+		test.Fatalf("the embedding model or the provider should be held back: %v", self.worker.ProviderLimits())
 	}
 }
 
@@ -250,7 +251,7 @@ func TestTheCatchUpSweepLeavesAMailboxThatSortedNothingToDelivery(test *testing.
 func TestTheCatchUpSweepQueuesNothingWhileTheProviderIsHeld(test *testing.T) {
 	fixture := newCatchUpFixture(test, "all")
 	fixture.addMail(test, "Waiting", 30)
-	fixture.refuseEmbedding(test)
+	fixture.refuseEmbedding(test, http.StatusPaymentRequired)
 	now := time.Now()
 	fixture.worker.queueCatchUp(context.Background(), now)
 	if got := fixture.queuedSubjects(test, models.AgentJobTriage); len(got) != 0 {
@@ -258,6 +259,21 @@ func TestTheCatchUpSweepQueuesNothingWhileTheProviderIsHeld(test *testing.T) {
 	}
 	if got := fixture.queuedSubjects(test, models.AgentJobEmbed); len(got) != 0 {
 		test.Fatalf("embedding queued during the outage: %v", got)
+	}
+}
+
+// A rate limit on the embedding model holds back the vectors alone: triage
+// runs on another model of the same provider, and is still queued.
+func TestTheCatchUpSweepQueuesTriageWhileOnlyTheEmbeddingModelIsHeld(test *testing.T) {
+	fixture := newCatchUpFixture(test, "all")
+	waiting := fixture.addMail(test, "Waiting", 30)
+	fixture.refuseEmbedding(test, http.StatusTooManyRequests)
+	fixture.worker.queueCatchUp(context.Background(), time.Now())
+	if got := fixture.queuedSubjects(test, models.AgentJobTriage); !sameIds(got, waiting.ID) {
+		test.Fatalf("triage should be queued while only the embedding model is held, got %v", got)
+	}
+	if got := fixture.queuedSubjects(test, models.AgentJobEmbed); len(got) != 0 {
+		test.Fatalf("embedding queued while its model is held: %v", got)
 	}
 }
 

@@ -1383,13 +1383,18 @@ func (self *graph) withPlanUsage(settings *AgentSettings) {
 
 // withProviderLimits adds to each provider the registry holds back until
 // when it is expected to take requests again, and whether that is an
-// account out of credit.
+// account out of credit. A rate limit on one model is left out: the provider
+// still takes requests for its other models, and such a limit lasts seconds
+// or minutes.
 func (self *graph) withProviderLimits(settings *AgentSettings) {
 	worker := self.agentWorker()
 	if worker == nil || settings == nil {
 		return
 	}
 	for _, limit := range worker.ProviderLimits() {
+		if limit.Model != "" {
+			continue
+		}
 		for _, provider := range settings.Providers {
 			if provider.Name != limit.Provider {
 				continue

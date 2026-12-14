@@ -35,7 +35,7 @@ func newLimitFixture(test *testing.T, handle func(writer http.ResponseWriter, re
 	configuration.Agent.Enabled = true
 	configuration.Agent.Providers = []config.AgentProvider{{
 		Name: "fixture", Kind: "openai", BaseURL: server.URL, APIKey: "fixture",
-		ModelEntries: []config.AgentModelEntry{{Model: "model-one"}},
+		ModelEntries: []config.AgentModelEntry{{Model: "model-one"}, {Model: "embedding-one"}},
 	}}
 	configuration.Agent.Models.Default = "fixture:model-one"
 	registry, err := Open(&configuration.Agent)
@@ -65,13 +65,16 @@ func TestProviderHeldBackUntilItsReset(test *testing.T) {
 		body            string
 		wantUntilOffset time.Duration
 		wantIsOutOfCred bool
+		// wantHeldModel is the model a plain rate limit holds; empty when
+		// the whole provider is held.
+		wantHeldModel string
 	}{
-		{name: "retry after seconds", status: 429, header: map[string]string{"Retry-After": "90"}, body: `{"error":{"message":"slow down"}}`, wantUntilOffset: 90 * time.Second},
-		{name: "retry delay in details", status: 429, body: `{"error":{"message":"quota","details":[{"retryDelay":"34s"}]}}`, wantUntilOffset: 34 * time.Second},
-		{name: "nothing said", status: 429, body: `{"error":{"message":"slow down"}}`, wantUntilOffset: time.Minute},
+		{name: "retry after seconds", status: 429, header: map[string]string{"Retry-After": "90"}, body: `{"error":{"message":"slow down"}}`, wantUntilOffset: 90 * time.Second, wantHeldModel: "model-one"},
+		{name: "retry delay in details", status: 429, body: `{"error":{"message":"quota","details":[{"retryDelay":"34s"}]}}`, wantUntilOffset: 34 * time.Second, wantHeldModel: "model-one"},
+		{name: "nothing said", status: 429, body: `{"error":{"message":"slow down"}}`, wantUntilOffset: time.Minute, wantHeldModel: "model-one"},
 		{name: "out of credit", status: 429, body: `{"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}`, wantUntilOffset: 30 * time.Minute, wantIsOutOfCred: true},
 		{name: "payment required", status: 402, body: `{"error":{"message":"pay up"}}`, wantUntilOffset: 30 * time.Minute, wantIsOutOfCred: true},
-		{name: "absurd retry after is clamped", status: 429, header: map[string]string{"Retry-After": "31536000"}, body: `{"error":{"message":"slow down"}}`, wantUntilOffset: 8 * 24 * time.Hour},
+		{name: "absurd retry after is clamped", status: 429, header: map[string]string{"Retry-After": "31536000"}, body: `{"error":{"message":"slow down"}}`, wantUntilOffset: 8 * 24 * time.Hour, wantHeldModel: "model-one"},
 	}
 	for _, scenario := range cases {
 		test.Run(scenario.name, func(test *testing.T) {
@@ -95,7 +98,7 @@ func TestProviderHeldBackUntilItsReset(test *testing.T) {
 			if !isLimit {
 				test.Fatalf("the refusal is not a LimitError: %v", err)
 			}
-			if !limit.Until.Equal(wantUntil) || limit.IsOutOfCredit != scenario.wantIsOutOfCred || limit.Provider != "fixture" {
+			if !limit.Until.Equal(wantUntil) || limit.IsOutOfCredit != scenario.wantIsOutOfCred || limit.Provider != "fixture" || limit.Model != scenario.wantHeldModel {
 				test.Fatalf("limit = %+v, want until %s, out of credit %v", limit, wantUntil, scenario.wantIsOutOfCred)
 			}
 			var apiError *APIError
@@ -111,7 +114,7 @@ func TestProviderHeldBackUntilItsReset(test *testing.T) {
 				test.Fatalf("a held provider was asked: %d requests", fixture.requestCount.Load())
 			}
 			held := fixture.registry.ProviderLimits(fixture.now)
-			if len(held) != 1 || held[0].Provider != "fixture" || !held[0].Until.Equal(wantUntil) || held[0].IsOutOfCredit != scenario.wantIsOutOfCred || held[0].ErrorMessage == "" {
+			if len(held) != 1 || held[0].Provider != "fixture" || held[0].Model != scenario.wantHeldModel || !held[0].Until.Equal(wantUntil) || held[0].IsOutOfCredit != scenario.wantIsOutOfCred || held[0].ErrorMessage == "" {
 				test.Fatalf("ProviderLimits = %+v", held)
 			}
 			if len(fixture.registry.ProviderLimits(wantUntil)) != 0 {
@@ -175,29 +178,64 @@ func TestRefusalsThatAreNotLimits(test *testing.T) {
 	}
 }
 
-func TestEmbeddingIsHeldWithTheProvider(test *testing.T) {
+// A plain rate limit on the embedding model holds that model alone: chat
+// turns on the provider's other models still go out. An account out of
+// credit holds every model of the provider.
+func TestRateLimitHoldsOnlyItsModel(test *testing.T) {
+	var isOutOfCredit atomic.Bool
 	fixture := newLimitFixture(test, func(writer http.ResponseWriter, request *http.Request) {
+		if !strings.HasSuffix(request.URL.Path, "/embeddings") {
+			_, _ = io.WriteString(writer, `{"choices":[{"message":{"role":"assistant","content":"fine"},"finish_reason":"stop"}]}`)
+			return
+		}
+		if isOutOfCredit.Load() {
+			writer.WriteHeader(429)
+			_, _ = io.WriteString(writer, `{"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}`)
+			return
+		}
 		writer.Header().Set("Retry-After", "60")
 		writer.WriteHeader(429)
 		_, _ = io.WriteString(writer, `{"error":{"message":"slow down"}}`)
 	})
-	fixture.registry.configuration.Models.Embedding = "fixture:model-one"
+	fixture.registry.configuration.Models.Embedding = "fixture:embedding-one"
 	selection, err := fixture.registry.Embedding()
 	if err != nil {
 		test.Fatal(err)
 	}
+	embed := func() error {
+		_, _, err := selection.Embedder.Embed(context.Background(), EmbedRequest{Model: selection.Model, Inputs: []string{"text"}})
+		return err
+	}
 	for attempt := 0; attempt < 2; attempt++ {
-		_, _, err = selection.Embedder.Embed(context.Background(), EmbedRequest{Model: selection.Model, Inputs: []string{"text"}})
-		if _, isLimit := LimitOf(err); !isLimit {
-			test.Fatalf("attempt %d: %v", attempt, err)
+		limit, isLimit := LimitOf(embed())
+		if !isLimit || limit.Model != "embedding-one" {
+			test.Fatalf("attempt %d: %+v", attempt, limit)
 		}
 	}
 	if fixture.requestCount.Load() != 1 {
-		test.Fatalf("requests = %d, want 1", fixture.requestCount.Load())
+		test.Fatalf("requests = %d, want 1: the held model was asked again", fixture.requestCount.Load())
 	}
-	// The chat client of the same provider shares the hold.
-	if _, isLimit := LimitOf(fixture.chat()); !isLimit || fixture.requestCount.Load() != 1 {
-		test.Fatal("the hold is not shared by the provider's clients")
+	if err := fixture.chat(); err != nil {
+		test.Fatalf("a rate limit on the embedding model refused a chat turn: %v", err)
+	}
+	held := fixture.registry.ProviderLimits(fixture.now)
+	if len(held) != 1 || held[0].Model != "embedding-one" || !held[0].HoldsModel("fixture:embedding-one") || held[0].HoldsModel("fixture:model-one") {
+		test.Fatalf("ProviderLimits = %+v", held)
+	}
+
+	// Out of credit, once the rate limit has passed: the whole provider.
+	fixture.now = fixture.now.Add(2 * time.Minute)
+	isOutOfCredit.Store(true)
+	if limit, isLimit := LimitOf(embed()); !isLimit || limit.Model != "" || !limit.IsOutOfCredit {
+		test.Fatalf("out of credit: %+v", limit)
+	}
+	before := fixture.requestCount.Load()
+	if _, isLimit := LimitOf(fixture.chat()); !isLimit || fixture.requestCount.Load() != before {
+		test.Fatal("an account out of credit did not hold the provider's other models")
+	}
+	held = fixture.registry.ProviderLimits(fixture.now)
+	if len(held) != 1 || held[0].Model != "" || !held[0].HoldsModel("fixture:model-one") || held[0].HoldsModel("other:model-one") {
+		test.Fatalf("ProviderLimits = %+v", held)
 	}
 }
 
@@ -218,8 +256,8 @@ func TestStreamErrorIsClassified(test *testing.T) {
 
 	// An error event inside a stream that opened is classified the same way.
 	other := newLimitFixture(test, func(writer http.ResponseWriter, request *http.Request) {})
-	guard := other.registry.guardOf(other.registry.providers["fixture"])
-	err = guard.observe(0, &APIError{Status: 429, Message: "slow down", RetryAfter: 2 * time.Minute})
+	guard := other.registry.guardOf(other.registry.providers["fixture"], "model-one")
+	err = guard.observe(holdAdmission{}, &APIError{Status: 429, Message: "slow down", RetryAfter: 2 * time.Minute})
 	if limit, isLimit := LimitOf(err); !isLimit || !limit.Until.Equal(other.now.Add(2*time.Minute)) {
 		test.Fatalf("stream event: %v", err)
 	}
@@ -240,8 +278,9 @@ func TestCodexRefusalCarriesItsResetTime(test *testing.T) {
 		test.Fatalf("named reset: %+v", named)
 	}
 	now := time.Date(2031, 3, 4, 10, 0, 0, 0, time.UTC)
-	limit := limitFor("plan", named, now)
-	if limit == nil || !limit.Until.Equal(resetsAt) || limit.IsOutOfCredit {
+	limit := limitFor("plan", "model", named, now)
+	// A plan whose window is spent holds every model of the provider.
+	if limit == nil || !limit.Until.Equal(resetsAt) || limit.IsOutOfCredit || limit.Model != "" {
 		test.Fatalf("limit = %+v", limit)
 	}
 
@@ -293,21 +332,21 @@ func TestRetryAfterHeaderForms(test *testing.T) {
 // the refusal set, whenever it finishes.
 func TestEarlierSuccessDoesNotLiftALaterHold(test *testing.T) {
 	fixture := newLimitFixture(test, func(writer http.ResponseWriter, request *http.Request) {})
-	guard := fixture.registry.guardOf(fixture.registry.providers["fixture"])
+	guard := fixture.registry.guardOf(fixture.registry.providers["fixture"], "model-one")
 
-	slowCallSetCount, err := guard.check()
+	slowCallAdmission, err := guard.check()
 	if err != nil {
 		test.Fatal(err)
 	}
-	fastCallSetCount, err := guard.check()
+	fastCallAdmission, err := guard.check()
 	if err != nil {
 		test.Fatal(err)
 	}
-	if _, isLimit := LimitOf(guard.observe(fastCallSetCount, &APIError{Status: 429, Message: "slow down", RetryAfter: time.Minute})); !isLimit {
+	if _, isLimit := LimitOf(guard.observe(fastCallAdmission, &APIError{Status: 429, Message: "slow down", RetryAfter: time.Minute})); !isLimit {
 		test.Fatal("the refusal set no hold")
 	}
 	// The slow call, admitted first, now succeeds.
-	if err := guard.observe(slowCallSetCount, nil); err != nil {
+	if err := guard.observe(slowCallAdmission, nil); err != nil {
 		test.Fatal(err)
 	}
 	if _, err := guard.check(); err == nil {
@@ -316,11 +355,11 @@ func TestEarlierSuccessDoesNotLiftALaterHold(test *testing.T) {
 
 	// A call admitted while the hold stood, after it ran out, lifts it.
 	fixture.now = fixture.now.Add(2 * time.Minute)
-	laterSetCount, err := guard.check()
+	laterAdmission, err := guard.check()
 	if err != nil {
 		test.Fatal(err)
 	}
-	if err := guard.observe(laterSetCount, nil); err != nil {
+	if err := guard.observe(laterAdmission, nil); err != nil {
 		test.Fatal(err)
 	}
 	if len(fixture.registry.ProviderLimits(fixture.now.Add(-time.Second))) != 0 {
@@ -342,7 +381,7 @@ func (self *streamSource) ChatStream(_ context.Context, _ *ChatRequest) (<-chan 
 // event, so that the reader sees the cancellation and not a bare close.
 func TestCancelledStreamStillDeliversItsEnd(test *testing.T) {
 	fixture := newLimitFixture(test, func(writer http.ResponseWriter, request *http.Request) {})
-	guard := fixture.registry.guardOf(fixture.registry.providers["fixture"])
+	guard := fixture.registry.guardOf(fixture.registry.providers["fixture"], "model-one")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -405,15 +444,15 @@ func TestTypeSafeRefusalHoldsTheProvider(test *testing.T) {
 	header := http.Header{}
 	header.Set("Retry-After", "90")
 	err := fmt.Errorf("decide: %w", &decide.Error{Status: 429, Said: "slow down", Header: header})
-	limit := limitFor("typesafe", err, now)
-	if limit == nil || !limit.Until.Equal(now.Add(90*time.Second)) {
+	limit := limitFor("typesafe", "model", err, now)
+	if limit == nil || !limit.Until.Equal(now.Add(90*time.Second)) || limit.Model != "model" {
 		test.Fatalf("limit = %+v", limit)
 	}
 	var refused *decide.Error
 	if !errors.As(limit, &refused) {
 		test.Fatal("the decide.Error is no longer under the LimitError")
 	}
-	if limitFor("typesafe", &decide.Error{Status: 401}, now) != nil || limitFor("typesafe", &decide.Error{Status: 503}, now) != nil {
+	if limitFor("typesafe", "model", &decide.Error{Status: 401}, now) != nil || limitFor("typesafe", "model", &decide.Error{Status: 503}, now) != nil {
 		test.Fatal("a key or an outage was taken for a limit")
 	}
 }
@@ -439,7 +478,7 @@ func TestStreamEventLimitsAreClassified(test *testing.T) {
 			streamed = event.Err
 		}
 	}
-	limit := limitFor("plan", streamed, now)
+	limit := limitFor("plan", "model", streamed, now)
 	if limit == nil || !limit.Until.Equal(resetsAt) {
 		test.Fatalf("codex event: %v, limit %+v", streamed, limit)
 	}
@@ -455,7 +494,7 @@ func TestStreamEventLimitsAreClassified(test *testing.T) {
 		test.Fatal(err)
 	}
 	for event := range events {
-		if event.Kind == StreamError && limitFor("plan", event.Err, now) != nil {
+		if event.Kind == StreamError && limitFor("plan", "model", event.Err, now) != nil {
 			test.Fatalf("an outage was taken for a limit: %v", event.Err)
 		}
 	}
