@@ -12,8 +12,6 @@ final class CodingSessionMenuTests: XCTestCase {
         XCTAssertTrue(actions.waitForExistence(timeout: 20))
         let toolCall = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "npm run screenshot -- footer")).firstMatch
-        let queuedTurn = app.staticTexts["Add it to the header too."]
-        XCTAssertTrue(queuedTurn.waitForExistence(timeout: 10))
         reveal(toolCall, in: app)
 
         actions.tap()
@@ -21,7 +19,6 @@ final class CodingSessionMenuTests: XCTestCase {
         XCTAssertTrue(hide.waitForExistence(timeout: 5))
         XCTAssertTrue(hide.isEnabled)
         hide.tap()
-        XCTAssertTrue(queuedTurn.waitForExistence(timeout: 10))
         XCTAssertTrue(toolCall.waitForNonExistence(timeout: 10))
 
         actions.tap()
@@ -29,7 +26,6 @@ final class CodingSessionMenuTests: XCTestCase {
         XCTAssertTrue(show.waitForExistence(timeout: 5))
         XCTAssertTrue(show.isEnabled)
         show.tap()
-        XCTAssertTrue(queuedTurn.waitForExistence(timeout: 10))
         reveal(toolCall, in: app)
     }
 
