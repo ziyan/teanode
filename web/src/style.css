@@ -14371,6 +14371,14 @@ button.idea-history-title {
   font-size: var(--text-label);
 }
 
+/* A provider held back for want of allowance: one line, in the warning
+   colour, above its plan's bars. */
+.provider-limit-line {
+  margin-top: 6px;
+  color: var(--warn);
+  font-size: var(--text-label);
+}
+
 /* --- the agent's Finance tab ---------------------------------------------- */
 
 /* The line that says where the other half of finance is: the setup on the

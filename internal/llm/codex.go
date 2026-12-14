@@ -554,5 +554,36 @@ func (self *codex) refused(answer *http.Response) error {
 			}
 		}
 	}
-	return &APIError{Status: answer.StatusCode, Message: text, Param: body.Error.Param}
+	apiError := &APIError{Status: answer.StatusCode, Message: text, Param: body.Error.Param, Type: body.Error.Type}
+	apiError.RetryAfter = retryAfterOf(answer.Header, time.Now())
+	if body.Error.ResetsAt > 0 {
+		apiError.ResetsAt = time.Unix(body.Error.ResetsAt, 0)
+	} else if answer.StatusCode == http.StatusTooManyRequests || body.Error.Type == usageLimitReached {
+		// The body names no time, but the headers of this very answer said
+		// which windows are spent: it is back when the one that is used up
+		// and resets last turns over.
+		apiError.ResetsAt = self.spentWindowReset(time.Now())
+	}
+	return apiError
+}
+
+// usageLimitReached is the error type the plan gives when its allowance is
+// spent.
+const usageLimitReached = "usage_limit_reached"
+
+// spentWindowReset is when the plan's allowance is back, taken from what the
+// plan last said: the latest reset among the windows that are fully used and
+// have not yet reset. Zero when no window says so.
+func (self *codex) spentWindowReset(now time.Time) time.Time {
+	usage := self.planUsageNow(now)
+	if usage == nil {
+		return time.Time{}
+	}
+	var latest time.Time
+	for _, window := range usage.Windows {
+		if window.UsedPercent >= 100 && window.ResetsAt.After(now) && window.ResetsAt.After(latest) {
+			latest = window.ResetsAt
+		}
+	}
+	return latest
 }

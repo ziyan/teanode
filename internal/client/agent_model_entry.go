@@ -1,6 +1,9 @@
 package client
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // The models a provider offers, one entry at a time: the same operations as
 // the provider page's "Add model" and a model's own page.
@@ -37,12 +40,19 @@ type AgentModelEntry struct {
 type AgentProviderModels struct {
 	ProviderName string             `json:"name"`
 	Models       []*AgentModelEntry `json:"models"`
+
+	// LimitedUntil is when the provider is expected to take requests again,
+	// nil when it is not held back for want of allowance.
+	LimitedUntil *time.Time `json:"limitedUntil"`
+	// IsOutOfCredit says the hold is an account that cannot pay, so
+	// LimitedUntil is when it is next worth asking, not a reset time.
+	IsOutOfCredit bool `json:"isOutOfCredit"`
 }
 
 const (
 	agentModelEntryFields = `model name contextWindow reportedContextWindow isEnabled usedFor pricing { input output cacheRead cacheWrite audioInput }`
 
-	DocumentAgentProviderModels = `query { GetSettings { agent { providers { name models { ` + agentModelEntryFields + ` } } } } }`
+	DocumentAgentProviderModels = `query { GetSettings { agent { providers { name limitedUntil isOutOfCredit models { ` + agentModelEntryFields + ` } } } } }`
 
 	DocumentSaveAgentModelEntry = `mutation ($providerName: String!, $entry: AgentModelEntryInput!) {
 		SaveAgentModelEntry(providerName: $providerName, entry: $entry) { ` + agentModelEntryFields + ` }

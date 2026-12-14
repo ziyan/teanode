@@ -311,7 +311,7 @@ func (self *Client) post(ctx context.Context, path string, body any, result any)
 		// it. Bounded, because an error page is not a message.
 		said := make([]byte, 2048)
 		read, _ := response.Body.Read(said)
-		return &Error{Status: response.StatusCode, Said: strings.TrimSpace(string(said[:read]))}
+		return &Error{Status: response.StatusCode, Said: strings.TrimSpace(string(said[:read])), Header: response.Header.Clone()}
 	}
 	if err := json.NewDecoder(response.Body).Decode(result); err != nil {
 		return fmt.Errorf("decide: the answer was not readable: %w", err)
@@ -323,6 +323,10 @@ func (self *Client) post(ctx context.Context, path string, body any, result any)
 type Error struct {
 	Status int
 	Said   string
+
+	// Header is what the service answered with, kept so that a caller can
+	// read a Retry-After from a 429 without this package knowing about it.
+	Header http.Header
 }
 
 func (self *Error) Error() string {

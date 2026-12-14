@@ -342,10 +342,14 @@ func newAgentAdminCommand() *cli.Command {
 			},
 			{
 				Name:      "retry",
-				Usage:     "put a dead job back in the queue",
+				Usage:     "put a dead job back in the queue, or every recent dead job with --all",
 				ArgsUsage: "<job-id>",
-				Flags:     []cli.Flag{JSONFlag()},
-				Action:    runAgentAdminRetry,
+				Flags: []cli.Flag{
+					JSONFlag(),
+					&cli.BoolFlag{Name: "all", Usage: "retry every job that died in the last 7 days instead of one, except the kinds that send something (" + agentJobKindsActingOutward() + ")"},
+					&cli.StringFlag{Name: "kind", Usage: "with --all, only the jobs of this kind that died in the last 7 days; naming one of the kinds that send something retries it too"},
+				},
+				Action: runAgentAdminRetry,
 			},
 		},
 	}
@@ -1212,13 +1216,40 @@ func runAgentAdminDeadLetters(ctx context.Context, command *cli.Command) error {
 	return printTable([]string{"JOB", "KIND", "AGENT", "MAILBOX", "ATTEMPTS", "ENDED", "ERROR"}, rows)
 }
 
+// agentJobKindsActingOutward is the kinds a retry of every dead job leaves
+// out unless one is named, as the help lists them.
+func agentJobKindsActingOutward() string {
+	names := make([]string, 0, len(models.AgentJobKindsActingOutward))
+	for _, kind := range models.AgentJobKindsActingOutward {
+		names = append(names, string(kind))
+	}
+	return strings.Join(names, ", ")
+}
+
 func runAgentAdminRetry(ctx context.Context, command *cli.Command) error {
 	connection, err := openClient(command)
 	if err != nil {
 		return err
 	}
+	if command.Bool("all") {
+		if command.Args().Len() != 0 {
+			return fmt.Errorf("usage: retry --all [--kind <kind>]")
+		}
+		retriedCount, err := client.RetryAgentJobs(ctx, connection, command.String("kind"))
+		if err != nil {
+			return describeError(command, err)
+		}
+		if command.Bool("json") {
+			return PrintJSON(map[string]int{"retriedCount": retriedCount})
+		}
+		fmt.Printf("%d dead jobs are queued again\n", retriedCount)
+		return nil
+	}
+	if command.String("kind") != "" {
+		return fmt.Errorf("--kind needs --all")
+	}
 	if command.Args().Len() != 1 {
-		return fmt.Errorf("usage: retry <job-id>")
+		return fmt.Errorf("usage: retry <job-id> | retry --all [--kind <kind>]")
 	}
 	job, err := client.RetryAgentJob(ctx, connection, command.Args().First())
 	if err != nil {

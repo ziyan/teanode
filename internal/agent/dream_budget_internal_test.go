@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -223,5 +224,22 @@ func TestTheBudgetSaysWhichOneStoppedTheReading(t *testing.T) {
 	refused.refuse()
 	if got := refused.whyItStopped(); !strings.Contains(got, "would not bill") {
 		t.Errorf("a provider that refused: %q", got)
+	}
+}
+
+// A provider out of allowance ends the night the same way an account that
+// cannot pay does, and the row says until when.
+func TestALimitedProviderEndsTheNightAndTheRowSaysUntilWhen(t *testing.T) {
+	budget := &dreamBudget{allowed: 1000000}
+	until := time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)
+	budget.refuseForLimit(&llm.LimitError{Provider: "fixture", Until: until, Err: errors.New("rate limit")})
+	if budget.left() || budget.reserve() || budget.reserveBeyondAllowance() {
+		t.Fatal("the night went on asking a provider that is out of allowance")
+	}
+	if limit := budget.limitReached(); limit == nil || !limit.Until.Equal(until) {
+		t.Fatalf("the limit the night stopped on was not kept: %v", limit)
+	}
+	if got := budget.whyItStopped(); got != "the provider was out of allowance until 2030-01-02T03:04:05Z; the reading stops here" {
+		t.Fatalf("the row says %q", got)
 	}
 }

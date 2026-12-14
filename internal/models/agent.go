@@ -587,6 +587,13 @@ const (
 	// it was granted.
 	AgentJobBackfill AgentJobKind = "backfill"
 
+	// AgentJobAnswerLater carries on a person's message that went
+	// unanswered because the model's provider was out of allowance, once
+	// the provider takes requests again. Its subject is the conversation,
+	// so that every message written while the provider was held back
+	// shares the one job and is answered by one turn.
+	AgentJobAnswerLater AgentJobKind = "answer_later"
+
 	// AgentJobNoop does nothing and records that it ran; it proves the
 	// queue end to end before any kind that costs tokens exists.
 	AgentJobNoop AgentJobKind = "noop"
@@ -719,6 +726,21 @@ const (
 	// call.
 	AgentJobFollowUpSweep AgentJobKind = "follow_up_sweep"
 )
+
+// AgentJobKindsActingOutward are the kinds whose run sends something to
+// somebody: mail, an automatic reply, an alert, a message the agent starts
+// in a conversation, a goal's own turn, or the answer to a message sent
+// while the provider was out of allowance. Put back long after it died, such
+// a job would act on what was true then, so retrying every dead job at once
+// leaves them out unless their kind is named.
+var AgentJobKindsActingOutward = []AgentJobKind{
+	AgentJobSend, AgentJobReply, AgentJobAlert, AgentJobSpeakFirst, AgentJobGoal, AgentJobAnswerLater,
+}
+
+// AgentJobRetryAllWindow is how long ago a job may have died and still be
+// put back by a retry of every dead job at once. A job that died earlier is
+// left for an operator to retry by itself, having looked at it.
+const AgentJobRetryAllWindow = 7 * 24 * time.Hour
 
 // AgentJobStatus is where a job is.
 type AgentJobStatus string

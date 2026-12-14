@@ -331,6 +331,10 @@ struct OversightView: View {
 
     private func deadJobsSection(_ overview: AgentAdminOverview) -> some View {
         Section {
+            Button("Retry All", systemImage: "arrow.clockwise") {
+                Task { await retryAll() }
+            }
+            .actionColor()
             ForEach(overview.deadJobs) { job in
                 let usernameText = overview.username(agentId: job.agentId)
                 VStack(alignment: .leading, spacing: 3) {
@@ -448,6 +452,17 @@ struct OversightView: View {
             } else {
                 problemText = String(localized: "This job never got as far as a run.")
             }
+        } catch {
+            problemText = error.localizedDescription
+        }
+    }
+
+    private func retryAll() async {
+        do {
+            let retriedCount = try await connection.retryAllAgentJobs()
+            let countText = retriedCount.formatted()
+            doneText = String(localized: "Queued again: \(countText)")
+            await loadOverview()
         } catch {
             problemText = error.localizedDescription
         }

@@ -682,8 +682,10 @@ func (self *AskRun) announcePostedChatMessage(posted *postedChatMessage) {
 // tellAskerItFailed tells somebody who asked another person's agent in a
 // chat that it could not answer, in a note only they see. Nothing of what went
 // wrong is told: it is the owner's turn they have the use of, not the owner's
-// business.
-func (self *AskRun) tellAskerItFailed() {
+// business. When the model's provider was out of allowance, limitWords is
+// what they are told instead: when to ask again. A chat's turn is not
+// carried on after a limit, so it is the asker who writes again.
+func (self *AskRun) tellAskerItFailed(limitWords string) {
 	settings := self.settings
 	if !settings.isMemberTurn() {
 		return
@@ -692,16 +694,20 @@ func (self *AskRun) tellAskerItFailed() {
 		if member.UserID != settings.Chat.AskerUserID || member.ConversationID == "" {
 			continue
 		}
+		noteKind, noteWords := models.NoteFailed, models.NoteText(models.NoteFailed, "")
+		if limitWords != "" {
+			noteKind, noteWords = "", limitWords
+		}
 		if err := self.agent.settings.Database.Transaction(func(tx db.Transaction) error {
-			_, err := tx.AppendAgentMessage(models.NewAgentNote(member.ConversationID, models.NoteFailed, ""))
+			_, err := tx.AppendAgentMessage(models.NewAgentNote(member.ConversationID, noteKind, limitWords))
 			return err
 		}); err != nil {
 			log.Warningf("cannot tell the person who asked that the answer failed: %s", err)
 			return
 		}
 		self.agent.PublishChatEvents([]Event{{
-			Kind: EventNote, ConversationID: member.ConversationID, Note: models.NoteText(models.NoteFailed, ""),
-			NoteKind: string(models.NoteFailed),
+			Kind: EventNote, ConversationID: member.ConversationID, Note: noteWords,
+			NoteKind: string(noteKind),
 		}})
 		return
 	}

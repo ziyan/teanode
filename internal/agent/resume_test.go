@@ -46,12 +46,22 @@ func newResumeWorld(t *testing.T) *resumeWorld {
 
 func newResumeWorldOn(t *testing.T, database db.Database, model *httptest.Server, requests *[]map[string]any) *resumeWorld {
 	t.Helper()
+	return newConfiguredResumeWorldOn(t, database, model, requests, nil)
+}
+
+// newConfiguredResumeWorldOn is newResumeWorldOn with the configuration
+// changed by adjust first, when there is one.
+func newConfiguredResumeWorldOn(t *testing.T, database db.Database, model *httptest.Server, requests *[]map[string]any, adjust func(*config.Configuration)) *resumeWorld {
+	t.Helper()
 	configuration := config.Default()
 	configuration.Agent.Enabled = true
 	configuration.Agent.Providers = []config.AgentProvider{{Name: "fake", Kind: "openai", BaseURL: model.URL, APIKey: "k"}}
 	configuration.Agent.Models.Default = "fake:thinker"
 	off := false
 	configuration.Agent.Features.Dreaming = &off
+	if adjust != nil {
+		adjust(configuration)
+	}
 	registry, err := llm.Open(&configuration.Agent)
 	if err != nil {
 		t.Fatalf("llm.Open: %s", err)

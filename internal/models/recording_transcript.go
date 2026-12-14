@@ -26,6 +26,10 @@ const (
 	RecordingAttemptSubmitted RecordingAttemptState = "submitted"
 	RecordingAttemptComplete  RecordingAttemptState = "complete"
 	RecordingAttemptFailed    RecordingAttemptState = "failed"
+	// RecordingAttemptRefused is a request the provider turned away for want
+	// of allowance before doing any work: not billed, and not counted toward
+	// the attempts a chunk is given.
+	RecordingAttemptRefused   RecordingAttemptState = "refused"
 	RecordingAttemptUncertain RecordingAttemptState = "uncertain"
 )
 

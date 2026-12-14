@@ -167,6 +167,9 @@ var surfaces = map[string]surface{
 	resumeSurface: {
 		situationLine: "This turn carries on an answer the server's restart cut short; the person wrote their message before it, and reads what you say in the conversation when they look.",
 	},
+	answerLaterSurface: {
+		situationLine: "This turn answers a message the person wrote while the model was out of allowance, which is back; they read what you say in the conversation when they look.",
+	},
 	speakFirstSurfacePrefix: {
 		situationLine:       "You are writing first, before the person has said anything; they read it in the dashboard.",
 		overlay:             dashboardOverlay,
@@ -188,7 +191,7 @@ const voiceOverlay = "<surface>\nVoice: they are listening, not reading, and sil
 // into rather than one the person typed: what asks "did the person just
 // write" must not count it.
 func isWokenSurface(surfaceName string) bool {
-	return surfaceName == backgroundSurface || surfaceName == resumeSurface
+	return surfaceName == backgroundSurface || surfaceName == resumeSurface || surfaceName == answerLaterSurface
 }
 
 // isAppSurface reports whether a turn was asked from the TeaNode app.

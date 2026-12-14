@@ -15,7 +15,7 @@ import { ToolPolicyAccordion } from '../../components/toolPolicy'
 import { ProviderSignIn } from './providerSignIn'
 import { AgentModelEntry, MODEL_ENTRY_FIELDS, ModelOption, ProviderModels, modelOptions } from './providerModels'
 import { BillingCheck, PriceCheckDialog, PriceCheckLine, runPriceCheck, useBillingChecks } from './providerPriceCheck'
-import { PlanUsage, PlanUsageBars } from '../../components/planUsage'
+import { PlanUsage, PlanUsageBars, ProviderLimitLine } from '../../components/planUsage'
 import { useTranslation } from '../../i18n/i18n'
 import { UPDATE, useSaver } from './integrations'
 
@@ -54,6 +54,8 @@ export type AgentProvider = {
   // What a provider that runs on a plan last said of its allowance; null
   // for one paid by the token, and until the plan has answered once.
   planUsage?: PlanUsage | null
+  limitedUntil?: string | null
+  isOutOfCredit?: boolean
 }
 
 export type AgentMCPServer = {
@@ -161,7 +163,7 @@ export type Agent = {
 
 export const AGENT_SELECTION = `agent {
   enabled instructions allowPrivateAddresses skipCertificateCheck
-  providers { name kind baseUrl hasApiKey hasBillingApiKey hasRefreshToken account privacyUrl enabled pricingInput pricingOutput pricingCacheRead pricingCacheWrite pricingAudioInput models { ${MODEL_ENTRY_FIELDS} } planUsage { planName observedAt windows { usedPercent windowMinutes resetsAt } } }
+  providers { name kind baseUrl hasApiKey hasBillingApiKey hasRefreshToken account privacyUrl enabled pricingInput pricingOutput pricingCacheRead pricingCacheWrite pricingAudioInput models { ${MODEL_ENTRY_FIELDS} } planUsage { planName observedAt windows { usedPercent windowMinutes resetsAt } } limitedUntil isOutOfCredit }
   models { default fast quick transcription embedding triage research summarize reply ask schedule compact scan synthesize decide categorize embeddingDimensions choices }
   features { triage summaries draftReplies search research autoReply ask schedules browser connectedServers computer chatApps skills subagents remember knowledge dreaming }
   limits { dailyTokensPerAgent monthlyTokensPerServer dailyCostPerAgent monthlyCostPerServer }
@@ -611,6 +613,7 @@ export function ProvidersSection({ settings, onSaved }: Props) {
                       <PriceCheckLine check={checks[provider.name]} />
                     </div>
                   ) : null}
+                  <ProviderLimitLine limitedUntil={provider.limitedUntil} isOutOfCredit={provider.isOutOfCredit} />
                   {provider.planUsage ? <PlanUsageBars usage={provider.planUsage} /> : null}
                 </>
               }

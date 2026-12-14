@@ -149,10 +149,18 @@ func (self *Agent) runCategorize(ctx context.Context, run *Run) error {
 	// was about is asked again next time.
 	unplacedIds := []string{}
 	unsure := items
+	// A model that is out of allowance until a time: what was placed before
+	// it said so is kept, and the job waits for the reset instead of ending
+	// with the rest uncategorized.
+	var limitError error
 	if decider != nil {
 		var decided []categorizeAnswer
 		var unanswered map[string]bool
-		decided, unsure, unanswered = decideSpendingCategories(ctx, decider, items, choices)
+		var decidedLimit *llm.LimitError
+		decided, unsure, unanswered, decidedLimit = decideSpendingCategories(ctx, decider, items, choices)
+		if decidedLimit != nil {
+			limitError = decidedLimit
+		}
 		writtenIds, err := self.writeCategorizations(ctx, run, decided)
 		if err != nil {
 			return err
@@ -166,13 +174,17 @@ func (self *Agent) runCategorize(ctx context.Context, run *Run) error {
 			}
 		}
 	}
-	if len(unsure) > 0 && isChatAsked {
+	if len(unsure) > 0 && isChatAsked && limitError == nil {
 		for start := 0; start < len(unsure); start += categorizeBatchSize {
 			if ctx.Err() != nil {
 				break
 			}
 			batch := unsure[start:min(start+categorizeBatchSize, len(unsure))]
 			answers, err := self.askSpendingCategories(ctx, run, chatModelName, batch, spendingCategories)
+			if _, isLimit := llm.LimitOf(err); isLimit {
+				limitError = err
+				break
+			}
 			if err != nil {
 				log.Warningf("the categorize model could not categorize %d finance transaction(s) of agent %q: %s", len(batch), agentId, err)
 				continue
@@ -201,6 +213,9 @@ func (self *Agent) runCategorize(ctx context.Context, run *Run) error {
 		}); err != nil {
 			return err
 		}
+	}
+	if limitError != nil {
+		return limitError
 	}
 	// Only when this run got somewhere, placing some or marking what it
 	// could not place so the next run reaches further back: a run that
@@ -297,8 +312,9 @@ func readableAmount(amount string) string {
 // sure enough and what goes to the chat model: an answer below the floor,
 // one off the list, and a call that failed. The last are also named in
 // the map, since a call that failed is not the model failing to place
-// the finance transaction.
-func decideSpendingCategories(ctx context.Context, decider llm.Decider, items []categorizeItem, choices map[string]string) ([]categorizeAnswer, []categorizeItem, map[string]bool) {
+// the finance transaction. The last return is a refusal for want of
+// allowance, when any call met one.
+func decideSpendingCategories(ctx context.Context, decider llm.Decider, items []categorizeItem, choices map[string]string) ([]categorizeAnswer, []categorizeItem, map[string]bool, *llm.LimitError) {
 	type verdict struct {
 		answer     *categorizeAnswer
 		isUnsure   bool
@@ -314,6 +330,8 @@ func decideSpendingCategories(ctx context.Context, decider llm.Decider, items []
 	}
 	gate := make(chan struct{}, decidersAtOnce)
 	var waiting sync.WaitGroup
+	var limitMutex sync.Mutex
+	var limit *llm.LimitError
 	for index, item := range items {
 		waiting.Add(1)
 		go func(index int, item categorizeItem) {
@@ -331,6 +349,11 @@ func decideSpendingCategories(ctx context.Context, decider llm.Decider, items []
 				},
 			})
 			if err != nil {
+				if refusal, isLimit := llm.LimitOf(err); isLimit {
+					limitMutex.Lock()
+					limit = refusal
+					limitMutex.Unlock()
+				}
 				log.Debugf("the decision model could not categorize finance transaction %q: %s", item.financeTransactionId, err)
 				return
 			}
@@ -357,7 +380,7 @@ func decideSpendingCategories(ctx context.Context, decider llm.Decider, items []
 		}
 		decided = append(decided, *itemVerdict.answer)
 	}
-	return decided, unsure, unanswered
+	return decided, unsure, unanswered, limit
 }
 
 // categorizeChatAnswer is the structured answer the chat model is asked

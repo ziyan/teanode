@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/op/go-logging"
 )
@@ -29,6 +30,18 @@ type APIError struct {
 	// Param is the field of the request the provider says it refused,
 	// such as reasoning.effort, when it says.
 	Param string
+
+	// Type is the kind of error the provider names, such as
+	// usage_limit_reached, when it says.
+	Type string
+
+	// ResetsAt is when the provider says it will take requests again, when
+	// it says; zero otherwise.
+	ResetsAt time.Time
+
+	// RetryAfter is how long the provider asks to be left alone, from a
+	// Retry-After header or a retry delay in the body; zero when not said.
+	RetryAfter time.Duration
 }
 
 func (self *APIError) Error() string {

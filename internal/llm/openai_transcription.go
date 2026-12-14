@@ -150,7 +150,7 @@ func (self *openAI) Transcribe(ctx context.Context, request *TranscriptionReques
 		return nil, fmt.Errorf("llm: transcription response exceeds its limit")
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, &APIError{Status: response.StatusCode, Message: errorMessage(responseBytes)}
+		return nil, answerError(response, responseBytes)
 	}
 	return decodeTranscription(request, responseBytes, capabilities)
 }

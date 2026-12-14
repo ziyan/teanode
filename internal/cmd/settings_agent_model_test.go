@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/urfave/cli/v3"
 
@@ -108,5 +109,25 @@ func TestModelFlagsSetOrDropTheModelsOwnPrice(test *testing.T) {
 	}
 	if entry := run(&client.AgentModelEntry{Model: "alpha", Pricing: &client.AgentPricing{Input: 1}}, "--provider-price"); entry.Pricing != nil {
 		test.Fatalf("--provider-price drops the prices: %+v", entry.Pricing)
+	}
+}
+
+// The listing says whether a provider is held back, and for an account out of
+// credit that the time is when to try again, not a reset.
+func TestTheModelListSaysWhenAHeldProviderTakesRequestsAgain(test *testing.T) {
+	test.Parallel()
+
+	until := time.Date(2030, 3, 1, 9, 30, 0, 0, time.Local)
+	for name, testCase := range map[string]struct {
+		provider *client.AgentProviderModels
+		want     string
+	}{
+		"not held":      {&client.AgentProviderModels{}, "-"},
+		"a plan's wait": {&client.AgentProviderModels{LimitedUntil: &until}, "until 2030-03-01 09:30"},
+		"out of credit": {&client.AgentProviderModels{LimitedUntil: &until, IsOutOfCredit: true}, "out of credit, next try 2030-03-01 09:30"},
+	} {
+		if got := formatProviderHold(testCase.provider); got != testCase.want {
+			test.Errorf("%s: %q, want %q", name, got, testCase.want)
+		}
 	}
 }

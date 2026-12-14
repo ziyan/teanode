@@ -1243,13 +1243,27 @@ public struct AgentProviderSettings: Codable, Hashable, Sendable {
     /// from a server older than model entries.
     public let modelEntries: [AgentModelEntry]?
     public let planUsage: AgentPlanUsage?
+    /// When a provider that refused for want of allowance is expected to
+    /// take requests again; absent when it is not held back, and from a
+    /// server older than the hold.
+    public let limitedUntil: String?
+    /// Whether the hold is an account that cannot pay, so limitedUntil is
+    /// when it is next worth asking, not a reset time.
+    public let isOutOfCredit: Bool?
+
+    /// The moment the hold ends, while it has not yet.
+    public func heldUntil(now: Date) -> Date? {
+        guard let untilDate = ServerTime.date(limitedUntil), untilDate > now else { return nil }
+        return untilDate
+    }
 
     enum CodingKeys: String, CodingKey {
         case name, baseUrl, hasApiKey, hasBillingApiKey, hasRefreshToken, account, privacyUrl, pricingInput, pricingOutput, pricingCacheRead
-        case pricingCacheWrite, pricingAudioInput, planUsage
+        case pricingCacheWrite, pricingAudioInput, planUsage, limitedUntil
         case modelEntries = "models"
         case providerKind = "kind"
         case isEnabled = "enabled"
+        case isOutOfCredit
     }
 
     public init(name: String, providerKind: String, hasApiKey: Bool = true, isEnabled: Bool = true) {
@@ -1269,6 +1283,8 @@ public struct AgentProviderSettings: Codable, Hashable, Sendable {
         self.pricingAudioInput = 0
         self.modelEntries = []
         self.planUsage = nil
+        self.limitedUntil = nil
+        self.isOutOfCredit = nil
     }
 
     /// The kind that runs on a person's plan and is signed in to rather
@@ -2830,7 +2846,7 @@ extension Documents {
     static let manageAgentSettingsFields = """
         agent {
           enabled instructions allowPrivateAddresses skipCertificateCheck
-          providers { name kind baseUrl hasApiKey hasBillingApiKey hasRefreshToken account privacyUrl enabled pricingInput pricingOutput pricingCacheRead pricingCacheWrite pricingAudioInput models { model name contextWindow reportedContextWindow pricing { input output cacheRead cacheWrite audioInput } isEnabled usedFor } planUsage { planName observedAt windows { usedPercent windowMinutes resetsAt } } }
+          providers { name kind baseUrl hasApiKey hasBillingApiKey hasRefreshToken account privacyUrl enabled pricingInput pricingOutput pricingCacheRead pricingCacheWrite pricingAudioInput models { model name contextWindow reportedContextWindow pricing { input output cacheRead cacheWrite audioInput } isEnabled usedFor } planUsage { planName observedAt windows { usedPercent windowMinutes resetsAt } } limitedUntil isOutOfCredit }
           models { default fast quick embedding triage research summarize reply ask schedule compact scan synthesize decide categorize transcription embeddingDimensions choices }
           features { triage summaries draftReplies search research autoReply ask schedules browser connectedServers computer chatApps skills subagents remember knowledge dreaming }
           limits { dailyTokensPerAgent monthlyTokensPerServer dailyCostPerAgent monthlyCostPerServer }
@@ -3011,6 +3027,9 @@ extension Documents {
         mutation ($agentId: String!, $disabled: Boolean!) {
           SetAgentDisabled(agentId: $agentId, disabled: $disabled) { \(manageAgentSummaryFields) }
         }
+        """
+    public static let manageRetryAgentJobs = """
+        mutation { RetryAgentJobs }
         """
     public static let manageRetryAgentJob = """
         mutation ($jobId: String!) { RetryAgentJob(jobId: $jobId) { id } }
@@ -3288,6 +3307,13 @@ extension Connection {
     public func retryAgentJob(jobId: String) async throws {
         struct Answer: Decodable, Sendable { let RetryAgentJob: JSONValue? }
         _ = try await execute(Documents.manageRetryAgentJob, variables: ["jobId": .string(jobId)], as: Answer.self)
+    }
+
+    /// Queues every job given up on again, and says how many went back.
+    @discardableResult
+    public func retryAllAgentJobs() async throws -> Int {
+        struct Answer: Decodable, Sendable { let RetryAgentJobs: Int }
+        return try await execute(Documents.manageRetryAgentJobs, variables: [:], as: Answer.self).RetryAgentJobs
     }
 
     /// One page of every run any agent made, newest first, filtered on the

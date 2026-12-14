@@ -798,7 +798,7 @@ func (self *transaction) CreateRecordingTranscriptionAttempt(userId, runId, chun
 	err = self.tx.Where("recording_audio_chunk_id = ?", chunkId).Order("attempt_index DESC").Take(&previous).Error
 	attemptIndex := 1
 	if err == nil {
-		if previous.RecordingAttemptState != models.RecordingAttemptFailed {
+		if previous.RecordingAttemptState != models.RecordingAttemptFailed && previous.RecordingAttemptState != models.RecordingAttemptRefused {
 			if previous.RecordingAttemptState == models.RecordingAttemptPrepared {
 				// No request has been submitted; current confirmations may replace stale references.
 				previous.ReferenceBlobIDs = referenceBlobIds
@@ -809,7 +809,15 @@ func (self *transaction) CreateRecordingTranscriptionAttempt(userId, runId, chun
 			return recordingAttemptFromModel(&previous), nil
 		}
 		attemptIndex = previous.AttemptIndex + 1
-		if attemptIndex > 6 {
+		// A refusal for want of allowance is not billed and says nothing
+		// about the audio, so it takes an index but not one of the six
+		// tries; an account out of credit is probed every half hour and
+		// would otherwise use them up in three hours.
+		var countedCount int64
+		if err := self.tx.Model(&recordingAttemptModel{}).Where("recording_audio_chunk_id = ? AND recording_attempt_state <> ?", chunkId, models.RecordingAttemptRefused).Count(&countedCount).Error; err != nil {
+			return nil, err
+		}
+		if countedCount >= 6 {
 			return nil, ErrTooMuchAsked
 		}
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -894,7 +902,7 @@ func (self *transaction) FinishRecordingTranscriptionAttempt(userId, attemptId s
 		return false, ErrAlreadyExists
 	}
 	switch finished.RecordingAttemptState {
-	case models.RecordingAttemptComplete, models.RecordingAttemptFailed, models.RecordingAttemptUncertain:
+	case models.RecordingAttemptComplete, models.RecordingAttemptFailed, models.RecordingAttemptUncertain, models.RecordingAttemptRefused:
 	default:
 		return false, ErrInvalidArguments
 	}

@@ -777,6 +777,38 @@ type AgentUsageNote struct {
 	// Cost is what the call cost by the provider's pricing, in the
 	// operator's currency; zero when there is no pricing.
 	Cost float64 `json:"cost,omitempty"`
+
+	// AnswerLaterTurn is, on the note that tells a person their message
+	// waits for the model's allowance, what the refused turn ran with, for
+	// the job that answers it later. Kept here, beside the note, since the
+	// job row has nowhere to carry it. Not sent to a client.
+	AnswerLaterTurn *AnswerLaterTurn `json:"answerLaterTurn,omitempty" graphapi:"ignore"`
+}
+
+// AnswerLaterTurn is what restricted a turn that was refused for want of
+// allowance, so that the turn answering it later is held to the same and
+// does not gain a right the first one lacked.
+type AnswerLaterTurn struct {
+	// ModelName is the provider:model the refused turn ran on. The answer
+	// waits for that model rather than going to another one.
+	ModelName string `json:"modelName"`
+
+	// Permissions is what the credential of the request allowed.
+	Permissions *EffectivePermissions `json:"permissions"`
+
+	// IsReadOnly says the credential could only look, not change anything.
+	IsReadOnly bool `json:"isReadOnly,omitempty"`
+
+	// IsOperatorActingAsPerson says an operator, not the person, made the
+	// request.
+	IsOperatorActingAsPerson bool `json:"isOperatorActingAsPerson,omitempty"`
+
+	// IsLimitedToAllowedTools says the turn was offered only the tools in
+	// AllowedToolNames, which may be none. ReadOnlyToolNames are the tools
+	// it could only look with.
+	IsLimitedToAllowedTools bool     `json:"isLimitedToAllowedTools,omitempty"`
+	AllowedToolNames        []string `json:"allowedToolNames,omitempty"`
+	ReadOnlyToolNames       []string `json:"readOnlyToolNames,omitempty"`
 }
 
 // AgentMessageNote is the role of a message that is neither side of the

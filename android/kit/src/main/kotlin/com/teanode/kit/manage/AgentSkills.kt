@@ -254,6 +254,11 @@ suspend fun Connection.retryAgentJob(jobId: String) {
     execute<JsonObject>(ManageServerDocuments.MANAGE_RETRY_AGENT_JOB, variablesOf("jobId" to jobId))
 }
 
+@Serializable private class RetryAgentJobsAnswer(val RetryAgentJobs: Int = 0)
+
+/** Queues every job given up on again, and answers how many went back. */
+suspend fun Connection.retryAllAgentJobs(): Int = execute<RetryAgentJobsAnswer>(ManageServerDocuments.MANAGE_RETRY_AGENT_JOBS).RetryAgentJobs
+
 /** One page of every run any agent made, newest first, filtered on the server. */
 suspend fun Connection.serverAgentRuns(filter: ServerAgentRunFilter, first: Int = 50, offset: Int = 0): ServerAgentRunPage =
     execute<RunsAnswer>(ManageServerDocuments.MANAGE_ALL_AGENT_RUNS, filter.variables(first, offset)).ListAllAgentRuns

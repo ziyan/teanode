@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
@@ -13,6 +14,26 @@ import (
 const jobCompletionTimeout = 10 * time.Second
 
 var retryLadder = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour, 4 * time.Hour}
+
+// A job waits out a provider's limits with no mark against it, but not for
+// ever: a refusal that comes back after every reset is not a limit that
+// passes, and the job would be claimed and refused again without end. A job
+// that has been claimed more than limitWaitAttemptBound times and was made
+// more than limitWaitAgeBound ago takes the retry ladder for its next limit,
+// as it would for any failure. Both have to hold, so that a job waiting days
+// for a plan's weekly window (a handful of claims) keeps waiting, and so
+// does one that is refused often during a few hours of heavy use. A limit
+// that always names a minute reaches both in about two days.
+const (
+	limitWaitAttemptBound = 500
+	limitWaitAgeBound     = 48 * time.Hour
+)
+
+// hasOutwaitedLimits says a job has waited out limits for as long as it is
+// allowed to; see limitWaitAttemptBound.
+func hasOutwaitedLimits(job *models.AgentJob, finishedAt time.Time) bool {
+	return job.Attempts > limitWaitAttemptBound && finishedAt.Sub(job.CreatedAt) > limitWaitAgeBound
+}
 
 // jobTimeout bounds the work; claim release also leaves time to record its outcome.
 func jobTimeout(jobKind models.AgentJobKind) time.Duration {
@@ -71,6 +92,17 @@ func outcomeForJob(job *models.AgentJob, err error, finishedAt time.Time) *db.Ag
 		outcome.JobStatus = models.AgentJobQueued
 		outcome.ErrorMessage = deferral.Reason
 		outcome.NotBefore = &deferral.Until
+		return outcome
+	}
+	// A provider that is out of allowance is not the work going wrong, and a
+	// ladder that ends in dead would give the work up for a limit that lasts
+	// longer than the ladder does. The job waits for the time the provider
+	// gave, with no mark against it; the spread keeps every job that was
+	// waiting on the same reset from starting in the same second.
+	if limit, isLimit := llm.LimitOf(err); isLimit && !hasOutwaitedLimits(job, finishedAt) {
+		notBefore := limit.Until.Add(time.Duration(rand.Int64N(int64(time.Minute))))
+		outcome.JobStatus = models.AgentJobQueued
+		outcome.NotBefore = &notBefore
 		return outcome
 	}
 	// A job that was stopped, rather than one that went wrong, goes back

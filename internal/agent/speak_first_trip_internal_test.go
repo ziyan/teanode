@@ -206,3 +206,47 @@ func TestATripToldIsNoLongerDue(t *testing.T) {
 		}
 	})
 }
+
+// A trip claimed as told by a turn the provider then refused before it began
+// is given back, so that the retry finds it untold and speaks about it; a
+// trip that was told earlier goes back to that earlier telling.
+func TestATripClaimedByARefusedTurnIsGivenBack(t *testing.T) {
+	database, release := dbtest.AcquireDatabase(t)
+	defer release()
+
+	now := time.Date(2030, 3, 1, 9, 0, 0, 0, time.UTC)
+	worker := &Agent{tripLooks: map[string]*tripLook{}}
+	reason := worker.tripReason()
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		owner, err := tx.CreateUser(&models.User{Username: "trip-cleo"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		found, err := tx.CreateAgent(&models.Agent{UserID: owner.ID, Enabled: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		note, err := json.Marshal(&tripNote{EventID: "event", Summary: "Lake weekend", Place: "Example Lake", FirstOn: "2030-03-05"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		prepared := map[string]string{preparedTrip: string(note)}
+		message, err := reason.checkIn(t.Context(), tx, found, owner, now, prepared)
+		if err != nil || message == "" {
+			t.Fatalf("the first check-in should claim the trip: %q %v", message, err)
+		}
+		if again, err := reason.checkIn(t.Context(), tx, found, owner, now, map[string]string{preparedTrip: string(note)}); err != nil || again != "" {
+			t.Fatalf("a claimed trip is not claimed twice: %q %v", again, err)
+		}
+		if err := reason.giveBackClaim(tx, found, prepared); err != nil {
+			t.Fatal(err)
+		}
+		followUps, err := tx.ListOpenAgentFollowUps(found.ID)
+		if err != nil || len(followUps) != 1 || followUps[0].ToldState != "" || followUps[0].ToldAt != nil {
+			t.Fatalf("the trip should be untold again: %+v %v", followUps, err)
+		}
+		if retried, err := reason.checkIn(t.Context(), tx, found, owner, now, map[string]string{preparedTrip: string(note)}); err != nil || retried == "" {
+			t.Fatalf("the retry should speak about the trip: %q %v", retried, err)
+		}
+	})
+}

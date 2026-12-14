@@ -27,6 +27,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
 )
@@ -757,7 +758,13 @@ func (self *chatState) follow(ctx context.Context, run *agent.AskRun, chat Chat,
 				}
 			case agent.EventError:
 				live.finish(ctx, "")
-				_, _ = chat.Send(ctx, "Something went wrong: "+event.Error, incoming.MessageID)
+				// A provider out of allowance is told as the agent words it:
+				// when it will be answered, not that something went wrong.
+				if _, isLimit := llm.LimitOf(event.Err); isLimit {
+					_, _ = chat.Send(ctx, event.Error, incoming.MessageID)
+				} else {
+					_, _ = chat.Send(ctx, "Something went wrong: "+event.Error, incoming.MessageID)
+				}
 			case agent.EventDone:
 				live.finish(ctx, "")
 				self.sendArtifacts(ctx, chat, artifacts)

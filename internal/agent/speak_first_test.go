@@ -3,6 +3,8 @@ package agent_test
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -35,11 +37,20 @@ func (self *speakFirstWorld) store() storage.Storage { return self.fileStore }
 
 func newSpeakFirstWorld(t *testing.T) *speakFirstWorld {
 	t.Helper()
-	database, closeDatabase := dbtest.AcquireDatabase(t)
-	t.Cleanup(closeDatabase)
 	model, requests := fakeModel(t, []string{`{"id":"s1","model":"m","choices":[{"delta":{"content":"Hello, I am your new agent. What would you like to call me?"},"finish_reason":"stop"}]}
 {"id":"s1","choices":[],"usage":{"prompt_tokens":30,"completion_tokens":5}}`})
 	t.Cleanup(model.Close)
+	world := newSpeakFirstWorldOn(t, model)
+	world.requests = requests
+	return world
+}
+
+// newSpeakFirstWorldOn is newSpeakFirstWorld with the model server the caller
+// made.
+func newSpeakFirstWorldOn(t *testing.T, model *httptest.Server) *speakFirstWorld {
+	t.Helper()
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	t.Cleanup(closeDatabase)
 	configuration := config.Default()
 	configuration.Agent.Enabled = true
 	configuration.Agent.Providers = []config.AgentProvider{{Name: "fake", Kind: "openai", BaseURL: model.URL, APIKey: "k"}}
@@ -58,7 +69,7 @@ func newSpeakFirstWorld(t *testing.T) *speakFirstWorld {
 	worker := agent.New(&agent.Settings{Database: database, Storage: store, Registry: registry, Configuration: func() *config.Configuration { return configuration }, Instance: "test", Tick: time.Hour})
 	operations := &fakeOperations{permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
 	worker.SetOperationsFactory(func(ctx context.Context, owner *models.User) (agent.Operations, error) { return operations, nil })
-	world := &speakFirstWorld{database: database, worker: worker, operations: operations, requests: requests, fileStore: store}
+	world := &speakFirstWorld{database: database, worker: worker, operations: operations, fileStore: store}
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		var err error
 		if world.owner, err = tx.CreateUser(&models.User{Username: "robin", Timezone: "UTC", TimezoneMode: "fixed"}); err != nil {
@@ -625,4 +636,36 @@ func TestATripOnTwoCalendarsIsSpokenAboutOnce(t *testing.T) {
 	if spoken := world.spokenFirstCount(t); spoken != 1 {
 		t.Fatalf("%d turns, want one", spoken)
 	}
+}
+
+// A provider out of allowance refuses before the model says a word. The agent
+// did not interrupt anybody, so the mark that it spoke first is put back (a
+// job that finds it set takes itself for one that already spoke), and the job
+// waits for the reset with no failure against it.
+func TestSpeakFirstWaitsForTheResetWhenTheProviderIsOutOfAllowance(t *testing.T) {
+	model := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Retry-After", "600")
+		writer.Header().Set("Content-Type", "application/json")
+		writer.WriteHeader(http.StatusTooManyRequests)
+		_, _ = writer.Write([]byte(`{"error":{"message":"rate limit reached for the fixture","type":"rate_limit_exceeded"}}`))
+	}))
+	t.Cleanup(model.Close)
+	world := newSpeakFirstWorldOn(t, model)
+	world.worker.ReportPresence(world.owner.ID, "", true, 0, "", time.Now())
+
+	if err := world.worker.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %s", err)
+	}
+	world.worker.Wait()
+
+	jobs := world.speakFirstJobs(t)
+	if len(jobs) != 1 || jobs[0].Status != models.AgentJobQueued || jobs[0].FailureCount != 0 || jobs[0].NotBefore == nil || jobs[0].NotBefore.Before(time.Now().Add(9*time.Minute)) {
+		t.Fatalf("the job should wait for the reset with no failure: %+v", jobs)
+	}
+	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
+		after, _ := tx.GetAgent(world.agent.ID)
+		if after.SpokeFirstAt != nil {
+			t.Fatalf("the mark that the agent spoke first was left set: %v", after.SpokeFirstAt)
+		}
+	})
 }

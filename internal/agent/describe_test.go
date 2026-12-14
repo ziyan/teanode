@@ -3,7 +3,10 @@ package agent_test
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -229,5 +232,84 @@ func TestAConversationThatReadHealthIsNotDescribed(t *testing.T) {
 	}
 	if describing != 1 {
 		t.Errorf("the model was asked to describe %d conversations, want 1: the one that read nothing private", describing)
+	}
+}
+
+// While the model that names conversations is out of allowance the worker
+// stops at the first refusal and leaves the rest for after the reset: no
+// request is made for the others, and a later look finds the model held and
+// asks nothing.
+func TestConversationsAreNotDescribedWhileTheModelIsHeld(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+
+	var requestCount atomic.Int64
+	model := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		requestCount.Add(1)
+		writer.WriteHeader(http.StatusTooManyRequests)
+		_, _ = writer.Write([]byte(`{"error":{"message":"rate limit reached"}}`))
+	}))
+	defer model.Close()
+	configuration := config.Default()
+	configuration.Agent.Enabled = true
+	configuration.Agent.Features.Dreaming = new(bool)
+	configuration.Agent.Providers = []config.AgentProvider{{Name: "fake", Kind: "openai", BaseURL: model.URL, APIKey: "k"}}
+	configuration.Agent.Models.Default = "fake:thinker"
+	registry, err := llm.Open(&configuration.Agent)
+	if err != nil {
+		t.Fatalf("llm.Open: %s", err)
+	}
+	store, err := storage.Open(&storage.Settings{Directory: t.TempDir()})
+	if err != nil {
+		t.Fatalf("storage.Open: %s", err)
+	}
+	worker := agent.New(&agent.Settings{Database: database, Storage: store, Registry: registry, Configuration: func() *config.Configuration { return configuration }, Instance: "test", Tick: time.Hour})
+	operations := &fakeOperations{permissions: models.NewEffectivePermissions(nil)}
+	worker.SetOperationsFactory(func(context.Context, *models.User) (agent.Operations, error) { return operations, nil })
+
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		owner, err := tx.CreateUser(&models.User{Username: "alice", Name: "Alice Example"})
+		if err != nil {
+			t.Fatalf("CreateUser: %s", err)
+		}
+		found, err := tx.CreateAgent(&models.Agent{UserID: owner.ID, Enabled: true, Name: "Bertie"})
+		if err != nil {
+			t.Fatalf("CreateAgent: %s", err)
+		}
+		for _, title := range []string{"First topic", "Second topic"} {
+			conversation, err := tx.CreateAgentConversation(&models.AgentConversation{AgentID: found.ID, Kind: models.AgentConversationNamed, Title: title, LastAt: time.Now()})
+			if err != nil {
+				t.Fatalf("CreateAgentConversation: %s", err)
+			}
+			if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: conversation.ID, Role: "user", Content: "find the invoice from the plumber"}); err != nil {
+				t.Fatalf("AppendAgentMessage: %s", err)
+			}
+			if _, err := tx.UpdateAgentConversation(conversation.ID, func(conversation *models.AgentConversation) error {
+				conversation.LastAt = time.Now().Add(-10 * time.Minute)
+				return nil
+			}); err != nil {
+				t.Fatalf("UpdateAgentConversation: %s", err)
+			}
+		}
+	})
+
+	now := time.Now()
+	if err := worker.TickAt(context.Background(), now); err != nil {
+		t.Fatalf("Tick: %s", err)
+	}
+	worker.Wait()
+	if len(worker.ProviderLimits()) != 1 {
+		t.Fatalf("the refusal should hold the provider back: %v", worker.ProviderLimits())
+	}
+	asked := requestCount.Load()
+	if asked == 0 {
+		t.Fatal("the first conversation should have been tried")
+	}
+	if err := worker.TickAt(context.Background(), now.Add(5*time.Minute)); err != nil {
+		t.Fatalf("Tick: %s", err)
+	}
+	worker.Wait()
+	if requestCount.Load() != asked {
+		t.Fatalf("the held model was asked again: %d requests, want %d", requestCount.Load(), asked)
 	}
 }

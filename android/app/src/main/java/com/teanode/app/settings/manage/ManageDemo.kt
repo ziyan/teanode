@@ -29,7 +29,7 @@ private const val AGENT_SETTINGS = """{
        {"model":"plan-model-large","name":"Plan Large","contextWindow":0,"reportedContextWindow":272000,"isEnabled":true,"usedFor":[],
         "pricing":null}],
      "pricingInput":0,"pricingOutput":0,"pricingCacheRead":0,"pricingCacheWrite":0,"pricingAudioInput":0,
-     "planUsage":{"planName":"plus","observedAt":"2999-01-02T03:04:05Z","windows":[{"usedPercent":42,"windowMinutes":300,"resetsAt":"2999-01-02T05:00:00Z"},{"usedPercent":91,"windowMinutes":10080,"resetsAt":"2999-01-05T05:00:00Z"}]}},
+     "planUsage":{"planName":"plus","observedAt":"2999-01-02T03:04:05Z","windows":[{"usedPercent":42,"windowMinutes":300,"resetsAt":"2999-01-02T05:00:00Z"},{"usedPercent":91,"windowMinutes":10080,"resetsAt":"2999-01-05T05:00:00Z"}]},"limitedUntil":"2999-01-02T04:05:00Z","isOutOfCredit":false},
     {"name":"local","kind":"openai","baseUrl":"http://192.0.2.30:8000/v1","hasApiKey":false,"hasRefreshToken":false,"account":"","enabled":false,
      "models":[],"pricingInput":0,"pricingOutput":0,"pricingCacheRead":0,"pricingCacheWrite":0,"pricingAudioInput":0,"planUsage":null}
   ],
@@ -150,6 +150,7 @@ val manageDemoAnswerers: List<DemoAnswerer> = listOf(
         """{"current":"1.42.0","latest":"1.43.0","available":true,"notes":"## 1.43.0\n\n- A faster mail queue.\n- Fixes the weekly plan bar on the providers page.\n- The agents page lists every run, newest first.\n\n### Upgrading\n\nNothing to do: the server restarts by itself.","url":"https://example.com/releases/1.43.0","checkedAt":"2030-01-05T00:00:00Z","applicable":true,"automatic":false,"enabled":true,"upgrading":false}""",
     ),
     graphQLField("RetryAgentJob", """{"id":"dead1"}"""),
+    graphQLField("RetryAgentJobs", "3"),
     graphQLField("SetAgentLimit", """{"agentId":"agent-1","userId":"demo-user","username":"robin","name":"Juniper","enabled":true,"dailyTokens":100000,"dailyCost":0,"dead":0,"queued":2}"""),
     graphQLField("SetAgentDisabled", """{"agentId":"agent-2","userId":"user-alex","username":"alex","name":"","enabled":true,"dailyTokens":0,"dailyCost":2.5,"dead":3,"queued":0}"""),
     field("ListAgentSkills", SKILLS, "personalSecrets"),

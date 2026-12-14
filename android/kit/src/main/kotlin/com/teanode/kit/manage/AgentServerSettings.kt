@@ -181,7 +181,14 @@ data class AgentProviderSettings(
     val pricingCacheWrite: Double = 0.0,
     val pricingAudioInput: Double = 0.0,
     val planUsage: AgentPlanUsage? = null,
+    /** When a provider that refused for want of allowance is expected to take requests again; absent when it is not held back, and from a server older than the hold. */
+    val limitedUntil: String? = null,
+    /** Whether the hold is an account that cannot pay, so [limitedUntil] is when it is next worth asking, not a reset time. */
+    val isOutOfCredit: Boolean = false,
 ) {
+    /** The moment the hold ends, while it has not yet. */
+    fun heldUntil(now: Instant): Instant? = ServerTime.instant(limitedUntil)?.takeIf { until -> until.isAfter(now) }
+
     val isSignedInKind: Boolean get() = providerKind == SIGNED_IN_KIND
 
     /** Whether Test can ask it anything: it has a key or a sign-in, or it is of the openai kind, which a local server answers without either. */

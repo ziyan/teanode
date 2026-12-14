@@ -23,6 +23,13 @@ type PhotoReadingOperation interface {
 	// share are not read.
 	ListPhotosToRead(userId string, since time.Time, limit int) ([]*models.Photo, error)
 
+	// ListDescribedPhotosWithoutVector lists up to limit photos of the person,
+	// newest first, that were described and have no vector under the model,
+	// with the words the vector is made from in the description fields. A
+	// photo whose vector could not be made when it was described (the
+	// embedding model was out of allowance or not answering) is found here.
+	ListDescribedPhotosWithoutVector(userId, model string, limit int) ([]*models.Photo, error)
+
 	// MarkPhotoReadingQueued records that a photo was queued to be read.
 	MarkPhotoReadingQueued(userId, photoId string) error
 
@@ -157,6 +164,26 @@ func (self *transaction) ListPhotosToReadAgainAsDocuments(userId string, describ
 	}
 	var rows []*photoModel
 	if err := query.Order(photoTimelineExpression + " DESC, photo.id DESC").Limit(limit).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	photos := make([]*models.Photo, 0, len(rows))
+	for _, row := range rows {
+		photos = append(photos, photoFromModel(row))
+	}
+	return photos, nil
+}
+
+func (self *transaction) ListDescribedPhotosWithoutVector(userId, model string, limit int) ([]*models.Photo, error) {
+	if userId == "" || model == "" || limit <= 0 {
+		return nil, nil
+	}
+	var rows []*photoModel
+	// A photo described with no words has nothing to make a vector of.
+	if err := self.tx.Where("photo.user_id = ? AND "+photoIsReadable+" AND photo.described_at IS NOT NULL"+
+		" AND (photo.photo_description <> '' OR photo.description_visible_text <> '')"+
+		" AND NOT EXISTS (SELECT 1 FROM photo_vector WHERE photo_vector.photo_id = photo.id AND photo_vector.model = ?)",
+		userId, photoMarkedForDeletion, model).
+		Order(photoTimelineExpression + " DESC, photo.id DESC").Limit(limit).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	photos := make([]*models.Photo, 0, len(rows))
