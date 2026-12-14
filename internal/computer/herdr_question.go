@@ -62,6 +62,8 @@ type HerdrQuestion struct {
 	// any form.
 	IsNumberless       bool `json:"isNumberless,omitempty"`
 	CursorOptionNumber int  `json:"cursorOptionNumber,omitempty"`
+
+	codexQueuedQuestionID string
 }
 
 // HerdrQuestionOption is one option of a question, numbered as the form

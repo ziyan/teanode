@@ -8341,14 +8341,13 @@ export const ja: Catalog = {
   'feed.view.dismissed': '閉じたカード',
   'feed.unreadEmpty': '未読はありません',
   'appPromo.title': 'スマートフォンで TeaNode',
-  'appPromo.body':
-    'フィード、チャット、メールをポケットに。通知、写真のバックアップ、パスワードも使えます。iPhone と Android のアプリはテスト中です。参加して先に試せます。',
+  'appPromo.body': 'フィード、チャット、メールをポケットに。通知、写真のバックアップ、パスワードも使えます。',
   'appPromo.iphoneTest': 'iPhone のテストに参加',
   'appPromo.androidTest': 'Android のテストに参加',
   'appPromo.iphoneStore': 'App Store で入手',
   'appPromo.androidStore': 'Google Play で入手',
   'appPromo.testNote':
-    'iPhone のテストは TestFlight で開きます。Android のテストでは最初にメールアドレスを入力します。',
+    'アプリはテスト中です。iPhone のテストは TestFlight で開きます。Android のテストでは最初にメールアドレスを入力します。',
   'feed.update.title': 'ダッシュボードの新しいバージョンがあります',
   'feed.update.body': 'ページを再読み込みすると使えます。',
   'feed.update.reload': '再読み込み',

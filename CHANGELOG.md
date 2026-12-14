@@ -6,6 +6,36 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.255.3] - 2026-12-14
+
+### Fixed
+
+- The feed's card offering the iPhone and Android apps is laid out properly on a phone's width, with larger phones and full-width buttons. (#878)
+
+## [0.255.2] - 2026-12-14
+
+### Fixed
+
+- The iPhone and iPad apps keep the shopping item removal confirmation on screen and use the selected picture tile. (#882)
+
+## [0.255.1] - 2026-12-14
+
+### Fixed
+
+- Coding clears accepted prompts from the queue even when they are on an older page. (#881)
+
+## [0.255.0] - 2026-12-12
+
+### Added
+
+- Coding shows the subagents a Codex session uses, including nested subagents. (#880)
+
+## [0.254.4] - 2026-12-12
+
+### Fixed
+
+- Codex sessions in herdr keep their history when another pane opens in the same directory, and queued questions can be answered one at a time. (#879)
+
 ## [0.254.3] - 2026-12-07
 
 ### Fixed
