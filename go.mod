@@ -33,7 +33,7 @@ require (
 	github.com/op/go-logging v0.0.0-20160315200505-970db520ece7
 	github.com/oschwald/maxminddb-golang v1.13.1
 	github.com/pion/logging v0.2.4
-	github.com/pion/rtcp v1.2.20
+	github.com/pion/rtcp v1.2.21
 	github.com/pion/webrtc/v4 v4.2.29
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/urfave/cli/v3 v3.14.0
