@@ -51,6 +51,8 @@ func newComputerHerdrCommand() *cli.Command {
 				ArgsUsage: "<pane>",
 				Flags: []cli.Flag{computerFlag, &cli.IntFlag{Name: "turns", Usage: "how many of the last turns; 10 by default"},
 					&cli.IntFlag{Name: "offset", Usage: "skip this many of the newest turns, to read older ones"},
+					&cli.StringFlag{Name: "before-turn", Usage: "read the turns before this turn's id"},
+					&cli.StringFlag{Name: "filter", Usage: "conversation for messages, files for turns with files"},
 					&cli.BoolFlag{Name: "detail", Usage: "print each tool call's whole input and what the tool answered"}, JSONFlag()},
 				Action: runComputerHerdrRead,
 			},
@@ -321,14 +323,19 @@ func runComputerHerdrRead(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	read, err := client.ReadAgentHerdrSession(ctx, connection, command.String("computer"), paneId, int(command.Int("turns")), int(command.Int("offset")), command.Bool("detail"))
+	read, err := client.ReadAgentHerdrSession(ctx, connection, command.String("computer"), paneId, client.AgentHerdrReadOptions{
+		TurnCount: int(command.Int("turns")), Offset: int(command.Int("offset")), BeforeTurnID: command.String("before-turn"),
+		HerdrTurnFilter: command.String("filter"), ShouldIncludeToolDetail: command.Bool("detail"),
+	})
 	if err != nil {
 		return describeError(command, err)
 	}
 	if command.Bool("json") {
 		return PrintJSON(read)
 	}
-	if read.IsTruncated {
+	if read.IsTruncated && len(read.Turns) > 0 && read.Turns[0].TurnID != "" {
+		_, _ = fmt.Fprintf(command.Writer, "(earlier turns not shown: read them with --before-turn %s)\n", read.Turns[0].TurnID)
+	} else if read.IsTruncated {
 		_, _ = fmt.Fprintf(command.Writer, "(earlier turns not shown: read them with --offset %d)\n", read.NextOffset)
 	}
 	for _, turn := range read.Turns {

@@ -443,6 +443,7 @@ struct FeedFileRow: View {
     let fileSymbolName: String
     /// "PDF, 1.2 MB": the kind of file and its size, whichever is known.
     let detailText: String
+    private let onOpen: (@MainActor () async -> Void)?
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// While the file is read to open, which a large one takes a while to.
@@ -455,11 +456,12 @@ struct FeedFileRow: View {
         self.init(fileName: media.fileName, fileUrl: media.fileUrl, fileSymbolName: media.fileSymbolName, detailText: parts.joined(separator: ", "))
     }
 
-    init(fileName: String, fileUrl: String, fileSymbolName: String, detailText: String) {
+    init(fileName: String, fileUrl: String, fileSymbolName: String, detailText: String, onOpen: (@MainActor () async -> Void)? = nil) {
         self.fileName = fileName
         self.fileUrl = fileUrl
         self.fileSymbolName = fileSymbolName
         self.detailText = detailText
+        self.onOpen = onOpen
     }
 
     var body: some View {
@@ -467,7 +469,7 @@ struct FeedFileRow: View {
             guard !isOpening else { return }
             isOpening = true
             Task {
-                await app.preview(fileUrl, name: fileName)
+                if let onOpen { await onOpen() } else { await app.preview(fileUrl, name: fileName) }
                 isOpening = false
             }
         } label: {

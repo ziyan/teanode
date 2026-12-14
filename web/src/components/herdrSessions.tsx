@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { graphql } from '../api'
@@ -82,6 +82,7 @@ export interface HerdrList {
 }
 
 export interface HerdrTurn {
+  turnId?: string
   herdrTurnRole: 'person' | 'agent' | 'tool'
   turnText: string
   turnAt?: string | null
@@ -107,6 +108,8 @@ export interface HerdrTurnFile {
   fileName: string
   fileContentType: string
   fileByteCount: number
+  fileCreatedAt?: string | null
+  fileModifiedAt?: string | null
   // Where the file is on the computer; empty for a picture the history holds.
   filePath: string
   fileUrl: string
@@ -147,14 +150,22 @@ export interface HerdrSubagentsRead {
 const SESSION_FIELDS = `computer paneId paneName codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused
   question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }`
 
+// The Files view asks for filesystem dates independently of ordinary turns.
+export const HERDR_SESSION_FILES_DOCUMENT = `query ($computer: String, $paneId: String!, $turnCount: Int, $offset: Int, $beforeTurnId: String, $herdrTurnFilter: String) {
+  ReadAgentHerdrSession(computer: $computer, paneId: $paneId, turnCount: $turnCount, offset: $offset, beforeTurnId: $beforeTurnId, herdrTurnFilter: $herdrTurnFilter) {
+    herdrSession { ${SESSION_FIELDS} } turns { turnId herdrTurnRole turnText turnAt isQueued
+      turnFiles { herdrFileReference fileName fileContentType fileByteCount fileCreatedAt fileModifiedAt filePath fileUrl thumbnailUrl } } isTruncated nextOffset
+  }
+}`
+
 export const HERDR_DOCUMENTS = {
   ListAgentHerdrSessions: `query ($computer: String) {
     ListAgentHerdrSessions(computer: $computer) { computerNames failedComputerNames sessions { ${SESSION_FIELDS} } }
   }`,
-  ReadAgentHerdrSession: `query ($computer: String, $paneId: String!, $turnCount: Int, $shouldIncludeToolDetail: Boolean) {
-    ReadAgentHerdrSession(computer: $computer, paneId: $paneId, turnCount: $turnCount, shouldIncludeToolDetail: $shouldIncludeToolDetail) {
-      herdrSession { ${SESSION_FIELDS} } turns { herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail isQueued
-        turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath fileUrl thumbnailUrl } } isTruncated
+  ReadAgentHerdrSession: `query ($computer: String, $paneId: String!, $turnCount: Int, $offset: Int, $beforeTurnId: String, $herdrTurnFilter: String, $shouldIncludeToolDetail: Boolean) {
+    ReadAgentHerdrSession(computer: $computer, paneId: $paneId, turnCount: $turnCount, offset: $offset, beforeTurnId: $beforeTurnId, herdrTurnFilter: $herdrTurnFilter, shouldIncludeToolDetail: $shouldIncludeToolDetail) {
+      herdrSession { ${SESSION_FIELDS} } turns { turnId herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail isQueued
+        turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath fileUrl thumbnailUrl } } isTruncated nextOffset
     }
   }`,
   // The page loads a turn's files from their fileUrl and thumbnailUrl; this
@@ -469,7 +480,7 @@ export function HerdrTurnsList({
 }: {
   turns: HerdrTurn[]
   // Asks for the tool calls' detail, when one is opened before it came.
-  onWantToolDetail?: () => void
+  onWantToolDetail?: (turn: HerdrTurn) => void
 }) {
   const { t } = useTranslation()
   return (
@@ -478,7 +489,7 @@ export function HerdrTurnsList({
         const files = turn.turnFiles ?? []
         const isTextShown = turn.turnText !== '' && !(turn.turnText === PICTURE_STAND_IN && files.length > 0)
         return (
-          <li key={index} className={`herdr-turn ${turn.herdrTurnRole}`}>
+          <li key={turn.turnId || index} className={`herdr-turn ${turn.herdrTurnRole}`}>
             {turn.herdrTurnRole === 'person' ? (
               isTextShown ? (
                 <div className={turn.isQueued ? 'agent-line user is-queued' : 'agent-line user'}>{turn.turnText}</div>
@@ -492,7 +503,7 @@ export function HerdrTurnsList({
               <details
                 className="herdr-tool"
                 onToggle={(event) => {
-                  if (event.currentTarget.open && !turn.toolInputText && !turn.toolResultText) onWantToolDetail?.()
+                  if (event.currentTarget.open && !turn.toolInputText && !turn.toolResultText) onWantToolDetail?.(turn)
                 }}
               >
                 <summary className="agent-line tool herdr-tool-line">{turn.turnText}</summary>
@@ -529,10 +540,24 @@ export function HerdrTurnsList({
 // browser's viewer, a video in a player, text as its words). Only the
 // previews load with the turn, each as it scrolls into view; a file is read
 // from its computer when it is opened.
-function HerdrTurnFiles({ files }: { files: HerdrTurnFile[] }) {
-  const { t } = useTranslation()
-  const pictures = files.filter((file) => file.thumbnailUrl)
-  const others = files.filter((file) => !file.thumbnailUrl)
+export function HerdrTurnFiles({ files, asRows = false }: { files: HerdrTurnFile[]; asRows?: boolean }) {
+  const { t, language } = useTranslation()
+  const fileDateFormat = useMemo(
+    () =>
+      asRows
+        ? new Intl.DateTimeFormat(language, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            timeZoneName: 'short',
+          })
+        : null,
+    [asRows, language],
+  )
+  const pictures = asRows ? [] : files.filter((file) => file.thumbnailUrl)
+  const others = asRows ? files : files.filter((file) => !file.thumbnailUrl)
   return (
     <div className="herdr-turn-files">
       {pictures.length > 0 ? (
@@ -551,32 +576,75 @@ function HerdrTurnFiles({ files }: { files: HerdrTurnFile[] }) {
           ))}
         </div>
       ) : null}
-      {others.map((file) => (
-        <FilePreviewLink
-          key={file.herdrFileReference}
-          className="feed-file-row herdr-turn-file"
-          address={file.fileUrl}
-          name={file.fileName}
-          contentType={file.fileContentType}
-          ariaLabel={t('feed.openFile', { name: file.fileName })}
-          isDownloadedOtherwise
-        >
-          <span className="feed-file-icon" aria-hidden="true">
-            <DocumentIcon size={22} />
-          </span>
-          <span className="feed-file-words">
-            <span className="feed-file-name">{file.fileName}</span>
-            <span className="muted feed-file-detail">
-              {[
-                fileTypeLabelOf(file.fileName, file.fileContentType) || t('feed.fileTypeUnknown'),
-                formatBytes(file.fileByteCount),
-              ]
-                .filter(Boolean)
-                .join(', ')}
+      {others.map((file) => {
+        const fileDates = [
+          { label: 'herdr.fileCreatedAt', timestamp: file.fileCreatedAt },
+          { label: 'herdr.fileModifiedAt', timestamp: file.fileModifiedAt },
+        ] as const
+        const dates = fileDates.flatMap(({ label, timestamp }) => {
+          if (!fileDateFormat || !timestamp) return []
+          const date = new Date(timestamp)
+          if (Number.isNaN(date.getTime())) return []
+          return [{ label, timestamp, text: t(label, { time: fileDateFormat.format(date) }) }]
+        })
+        const label = [t('feed.openFile', { name: file.fileName }), ...dates.map((date) => date.text)].join(', ')
+        const contents = (
+          <>
+            <span className="feed-file-icon" aria-hidden="true">
+              {file.thumbnailUrl ? <PictureIcon size={22} /> : <DocumentIcon size={22} />}
             </span>
-          </span>
-        </FilePreviewLink>
-      ))}
+            <span className="feed-file-words">
+              <span className="feed-file-name">{file.fileName}</span>
+              <span className="muted feed-file-detail">
+                {[
+                  fileTypeLabelOf(file.fileName, file.fileContentType) || t('feed.fileTypeUnknown'),
+                  formatBytes(file.fileByteCount),
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+              </span>
+              {dates.map((date) => (
+                <time
+                  key={date.label}
+                  className="muted feed-file-detail herdr-file-date"
+                  dateTime={date.timestamp}
+                  title={date.timestamp}
+                >
+                  {date.text}
+                </time>
+              ))}
+            </span>
+          </>
+        )
+        // Open hosted artifacts with the server's sandbox so HTML shows as a page.
+        if (/^\/api\/v1\/agent\/attachments\/[0-9a-z]+$/i.test(file.fileUrl)) {
+          return (
+            <a
+              key={file.herdrFileReference}
+              className="feed-file-row herdr-turn-file"
+              href={file.fileUrl}
+              aria-label={label}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {contents}
+            </a>
+          )
+        }
+        return (
+          <FilePreviewLink
+            key={file.herdrFileReference}
+            className="feed-file-row herdr-turn-file"
+            address={file.fileUrl}
+            name={file.fileName}
+            contentType={file.fileContentType}
+            ariaLabel={label}
+            isDownloadedOtherwise
+          >
+            {contents}
+          </FilePreviewLink>
+        )
+      })}
     </div>
   )
 }

@@ -3,7 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
 import { graphql } from '../api'
-import { HERDR_DOCUMENTS, type HerdrSession, type HerdrSubagent } from '../components/herdrSessions'
+import {
+  HERDR_DOCUMENTS,
+  HERDR_SESSION_FILES_DOCUMENT,
+  type HerdrSession,
+  type HerdrSubagent,
+} from '../components/herdrSessions'
 import { ToastProvider } from '../components/toast'
 import { TranslationProvider } from '../i18n/i18n'
 import { CAPTURE_CODING_SESSION, CodingPage, groupSessions } from './coding'
@@ -130,6 +135,7 @@ function renderAt(address: string) {
 }
 
 beforeEach(() => {
+  localStorage.removeItem('teanode.coding.showToolCalls')
   execute.mockReset()
   execute.mockImplementation(async (document: string, variables?: Record<string, unknown>) => {
     const target = find(String(variables?.computer ?? 'laptop'), String(variables?.paneId ?? ''))
@@ -198,6 +204,187 @@ it('puts the selected session in the address and reads it', async () => {
     HERDR_DOCUMENTS.ReadAgentHerdrSession,
     expect.objectContaining({ computer: 'laptop', paneId: 'w1:p1', turnCount: 50 }),
   )
+})
+
+it('keeps paging earlier turns before the oldest displayed turn', async () => {
+  const pages = [
+    [{ turnId: 'fourth', herdrTurnRole: 'person', turnText: 'Another note' }],
+    [{ turnId: 'third', herdrTurnRole: 'agent', turnText: 'A previous answer' }],
+    [{ turnId: 'first', herdrTurnRole: 'person', turnText: 'The original request' }],
+  ]
+  execute.mockImplementation(async (document: string, variables?: Record<string, unknown>) => {
+    if (document === HERDR_DOCUMENTS.ListAgentHerdrSessions) return { ListAgentHerdrSessions: list }
+    const pageIndex = variables?.beforeTurnId === 'fourth' ? 1 : variables?.beforeTurnId === 'third' ? 2 : 0
+    return {
+      ReadAgentHerdrSession: {
+        herdrSession: find('laptop', 'w1:p1'),
+        turns: pages[pageIndex],
+        isTruncated: pageIndex < 2,
+        nextOffset: pageIndex + 1,
+      },
+    }
+  })
+  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  await screen.findByText('Another note')
+  fireEvent.click(screen.getByRole('button', { name: 'Show earlier turns' }))
+  await screen.findByText('A previous answer')
+  fireEvent.click(screen.getByRole('button', { name: 'Show earlier turns' }))
+  await screen.findByText('The original request')
+  expect(screen.queryByRole('button', { name: 'Show earlier turns' })).toBeNull()
+  expect(screen.getByText('Another note')).toBeTruthy()
+})
+
+it('keeps older turns in view when the newest page moves past them', async () => {
+  let newest = { turnId: 'newest', herdrTurnRole: 'agent', turnText: 'Here is the first revision.' }
+  execute.mockImplementation(async (document: string, variables?: Record<string, unknown>) => {
+    if (document === HERDR_DOCUMENTS.ListAgentHerdrSessions) return { ListAgentHerdrSessions: list }
+    const beforeTurnId = variables?.beforeTurnId
+    const turn =
+      beforeTurnId === 'newest'
+        ? { turnId: 'previous', herdrTurnRole: 'person', turnText: 'Check the figures.' }
+        : beforeTurnId === 'previous'
+          ? { turnId: 'first', herdrTurnRole: 'person', turnText: 'Draft the report.' }
+          : newest
+    return {
+      ReadAgentHerdrSession: {
+        herdrSession: find('laptop', 'w1:p1'),
+        turns: [turn],
+        isTruncated: beforeTurnId !== 'previous',
+      },
+    }
+  })
+  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  await screen.findByText('Here is the first revision.')
+  fireEvent.click(screen.getByRole('button', { name: 'Show earlier turns' }))
+  await screen.findByText('Check the figures.')
+
+  newest = { turnId: 'later', herdrTurnRole: 'agent', turnText: 'The final report is ready.' }
+  fireEvent(window.document, new Event('visibilitychange'))
+  const showLatest = await screen.findByRole('button', { name: 'Show the latest' })
+  expect(screen.queryByText('The final report is ready.')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Show earlier turns' }))
+  await screen.findByText('Draft the report.')
+  expect(screen.getByText('Check the figures.')).toBeTruthy()
+
+  fireEvent.click(showLatest)
+  await screen.findByText('The final report is ready.')
+  expect(screen.queryByText('Draft the report.')).toBeNull()
+})
+
+it('requests conversation turns when tool calls are hidden', async () => {
+  execute.mockImplementation(async (document: string, variables?: Record<string, unknown>) => {
+    if (document === HERDR_DOCUMENTS.ListAgentHerdrSessions) return { ListAgentHerdrSessions: list }
+    const isConversation = variables?.herdrTurnFilter === 'conversation'
+    return {
+      ReadAgentHerdrSession: {
+        herdrSession: find('laptop', 'w1:p1'),
+        turns: isConversation
+          ? [{ turnId: 'earlier', herdrTurnRole: 'person', turnText: 'Earlier conversation' }]
+          : [{ turnId: 'tool', herdrTurnRole: 'tool', turnText: 'Read inventory.txt' }],
+        isTruncated: false,
+      },
+    }
+  })
+  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  await screen.findByText('Read inventory.txt')
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Show tool calls', checked: true }))
+  await screen.findByText('Earlier conversation')
+  expect(screen.queryByText('Read inventory.txt')).toBeNull()
+  expect(localStorage.getItem('teanode.coding.showToolCalls')).toBe('0')
+})
+
+it('shows a hosted artifact and the newest reference to a file in the Files view', async () => {
+  const diskFile = {
+    fileName: 'chart.pdf',
+    fileContentType: 'application/pdf',
+    fileByteCount: 128,
+    fileCreatedAt: '2026-04-06T14:12:00Z',
+    fileModifiedAt: '2026-04-07T16:27:00Z',
+    filePath: 'reports/chart.pdf',
+    thumbnailUrl: '',
+  }
+  execute.mockImplementation(async (document: string, variables?: Record<string, unknown>) => {
+    if (document === HERDR_DOCUMENTS.ListAgentHerdrSessions) return { ListAgentHerdrSessions: list }
+    return {
+      ReadAgentHerdrSession: {
+        herdrSession: find('laptop', 'w1:p1'),
+        turns:
+          variables?.herdrTurnFilter === 'files'
+            ? [
+                {
+                  turnId: 'first',
+                  herdrTurnRole: 'tool',
+                  turnText: 'Read the chart',
+                  turnFiles: [
+                    {
+                      ...diskFile,
+                      herdrFileReference: 'old-chart',
+                      fileUrl: '/api/v1/agent/herdr/file?reference=old-chart',
+                    },
+                  ],
+                },
+                {
+                  turnId: 'other',
+                  herdrTurnRole: 'agent',
+                  turnText: 'Updated the chart',
+                  turnFiles: [
+                    {
+                      ...diskFile,
+                      herdrFileReference: 'new-chart',
+                      fileUrl: '/api/v1/agent/herdr/file?reference=new-chart',
+                    },
+                  ],
+                },
+                {
+                  turnId: 'last',
+                  herdrTurnRole: 'tool',
+                  turnText: 'Made a page',
+                  turnFiles: [
+                    {
+                      herdrFileReference: 'artifact:fixture01',
+                      fileName: 'report.html',
+                      fileContentType: 'text/html',
+                      fileByteCount: 256,
+                      fileCreatedAt: '2026-04-08T18:43:00Z',
+                      fileModifiedAt: null,
+                      filePath: '',
+                      fileUrl: '/api/v1/agent/attachments/fixture01',
+                      thumbnailUrl: '',
+                    },
+                  ],
+                },
+              ]
+            : [{ turnId: 'person', herdrTurnRole: 'person', turnText: 'Show the results' }],
+        isTruncated: false,
+      },
+    }
+  })
+  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  await screen.findByText('Show the results')
+  fireEvent.click(screen.getByRole('button', { name: 'Show recent files' }))
+  await screen.findByText('report.html')
+  expect(execute).toHaveBeenCalledWith(
+    HERDR_SESSION_FILES_DOCUMENT,
+    expect.objectContaining({ herdrTurnFilter: 'files' }),
+  )
+  const artifact = screen.getByText('report.html').closest('a')
+  expect(artifact?.getAttribute('href')).toBe('/api/v1/agent/attachments/fixture01')
+  expect(artifact?.getAttribute('target')).toBe('_blank')
+  expect(artifact?.hasAttribute('download')).toBe(false)
+  const chart = screen.getByText('chart.pdf').closest('a')
+  expect(chart?.getAttribute('href')).toContain('new-chart')
+  expect([...chart!.querySelectorAll('time')].map((time) => time.dateTime)).toEqual([
+    diskFile.fileCreatedAt,
+    diskFile.fileModifiedAt,
+  ])
+  expect(chart?.textContent).toContain('Created ')
+  expect(chart?.textContent).toContain('Updated ')
+  expect(artifact?.querySelectorAll('time')).toHaveLength(1)
+  expect(artifact?.textContent).toContain('Created ')
+  expect(artifact?.textContent).not.toContain('Updated ')
+  expect(screen.getAllByText('chart.pdf')).toHaveLength(1)
+  expect(screen.getByTestId('where').textContent).toContain('view=files')
 })
 
 it("reads the tool calls' detail only once one is opened", async () => {

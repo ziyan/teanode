@@ -10,11 +10,13 @@ import { HerdrSubagentsView } from '../components/herdrSubagents'
 import { ConfirmDialog } from '../components/dialog'
 import {
   HERDR_DOCUMENTS,
+  HERDR_SESSION_FILES_DOCUMENT,
   HerdrOpenDialog,
   HerdrQuestionAnswer,
   HerdrSendForm,
   type HerdrDraft,
   HerdrStateTag,
+  HerdrTurnFiles,
   HerdrTurnsList,
   codingAgentName,
   forgetHerdrSessions,
@@ -24,12 +26,15 @@ import {
   type HerdrSession,
   type HerdrSubagentsRead,
   type HerdrTurn,
+  type HerdrTurnFile,
 } from '../components/herdrSessions'
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  CheckIcon,
   ComputerIcon,
+  DocumentIcon,
   FolderIcon,
   GraphIcon,
   ListIcon,
@@ -73,26 +78,70 @@ const LIST_EVERY_MS = 5_000
 const BUSY_EVERY_MS = 3_000
 const IDLE_EVERY_MS = 15_000
 const FIRST_TURN_COUNT = 50
-// The most turns the server reads.
-const MOST_TURN_COUNT = 100
+const SHOW_TOOL_CALLS_KEY = 'teanode.coding.showToolCalls'
 // How near the end counts as at the end, for following new turns.
 const AT_END_PX = 48
 
-// SessionRead is what one look at a session brings back: its turns when the
-// transcript is shown, its screen when the screen is, its agents when they are.
-interface SessionRead {
-  herdrSession: HerdrSession
+interface TurnPage {
   turns: HerdrTurn[]
   isTruncated: boolean
+  nextOffset?: number
+}
+
+// SessionRead is what one look at a session brings back: its turns when the
+// transcript or files are shown, its screen or its agents otherwise.
+interface SessionRead extends TurnPage {
+  herdrSession: HerdrSession
   screenText: string
   subagentsRead: HerdrSubagentsRead | null
 }
 
-type CodingView = 'turns' | 'agents' | 'screen'
+interface ExpandedHistory extends TurnPage {
+  historyKey: string
+  newestPage: SessionRead
+}
+
+type CodingView = 'turns' | 'agents' | 'files' | 'screen'
 
 // codingViewOf is the view the address asks for; anything else is the turns.
 function codingViewOf(word: string | null): CodingView {
-  return word === 'screen' || word === 'agents' ? word : 'turns'
+  return word === 'screen' || word === 'agents' || word === 'files' ? word : 'turns'
+}
+
+function showToolCallsByPreference(): boolean {
+  try {
+    return localStorage.getItem(SHOW_TOOL_CALLS_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
+// Keep the turns the person loaded before the newest page. When a live page
+// has moved past the entire window, keep the earlier turns in view until the
+// person jumps to the latest page.
+function withNewestTurns(history: ExpandedHistory, newestPage: SessionRead): ExpandedHistory {
+  if (history.newestPage === newestPage) return history
+  const firstId = newestPage.turns[0]?.turnId
+  const boundary = firstId ? history.turns.findIndex((turn) => turn.turnId === firstId) : -1
+  if (boundary < 0) return history
+  return {
+    ...history,
+    newestPage,
+    turns: [...history.turns.slice(0, boundary), ...newestPage.turns],
+    isTruncated: boundary > 0 ? history.isTruncated : newestPage.isTruncated,
+    nextOffset: newestPage.nextOffset === undefined ? undefined : newestPage.nextOffset + boundary,
+  }
+}
+
+function newestFiles(turns: HerdrTurn[]): HerdrTurnFile[] {
+  const files = new Map<string, HerdrTurnFile>()
+  for (const turn of [...turns].reverse()) {
+    for (const file of turn.turnFiles ?? []) {
+      const key = file.filePath || file.herdrFileReference
+      if (!files.has(key)) files.set(key, file)
+    }
+  }
+  return [...files.values()]
 }
 
 // useVisiblePolling runs load now and then every everyMS, only while the page
@@ -592,7 +641,26 @@ function CodingSession({
     else changed.set('view', next)
     setParameters(changed)
   }
-  const [turnCount, setTurnCount] = useState(FIRST_TURN_COUNT)
+  const [shouldShowToolCalls, setShouldShowToolCalls] = useState(showToolCallsByPreference)
+  const [expandedHistory, setExpandedHistory] = useState<ExpandedHistory | null>(null)
+  const [olderRequestKey, setOlderRequestKey] = useState<string | null>(null)
+  const olderRequest = useRef<AbortController | null>(null)
+  const detailRequests = useRef<AbortController | null>(null)
+  const isTranscriptView = view === 'turns' || view === 'files'
+  const herdrTurnFilter =
+    view === 'files' ? 'files' : view === 'turns' && !shouldShowToolCalls ? 'conversation' : undefined
+  const historyDocument = view === 'files' ? HERDR_SESSION_FILES_DOCUMENT : HERDR_DOCUMENTS.ReadAgentHerdrSession
+  const historyKey = `${session.computer}/${session.paneId}/${session.codingSessionId}:${view}:${herdrTurnFilter ?? ''}`
+  const historyKeyRef = useRef(historyKey)
+  historyKeyRef.current = historyKey
+  useEffect(() => {
+    const controller = new AbortController()
+    detailRequests.current = controller
+    return () => {
+      controller.abort()
+      olderRequest.current?.abort()
+    }
+  }, [historyKey])
   // Each tool call's input and result are most of a read's size, so they
   // are read only once the person opens a tool call.
   const [isToolDetailWanted, setToolDetailWanted] = useState(false)
@@ -618,14 +686,15 @@ function CodingSession({
 
   // The agents change under an idle session too, as they finish.
   const everyMS =
-    view === 'agents' || latest.herdrSessionState === 'working' || latest.herdrSessionState === 'asking'
+    view === 'agents' ||
+    (view !== 'files' && (latest.herdrSessionState === 'working' || latest.herdrSessionState === 'asking'))
       ? BUSY_EVERY_MS
       : IDLE_EVERY_MS
   const read = useVisiblePolling<SessionRead>(
     async () => {
       // A session that has not said anything yet has no history to read:
       // its transcript is empty, which is not a failure.
-      if (view === 'turns' && !latestRef.current.transcriptPath) {
+      if (isTranscriptView && !latestRef.current.transcriptPath) {
         return { herdrSession: latestRef.current, turns: [], isTruncated: false, screenText: '', subagentsRead: null }
       }
       if (view === 'agents') {
@@ -642,14 +711,15 @@ function CodingSession({
           subagentsRead,
         }
       }
-      if (view === 'turns') {
+      if (isTranscriptView) {
         const response = await graphql<{
-          ReadAgentHerdrSession: { herdrSession: HerdrSession; turns: HerdrTurn[]; isTruncated: boolean }
-        }>(HERDR_DOCUMENTS.ReadAgentHerdrSession, {
+          ReadAgentHerdrSession: TurnPage & { herdrSession: HerdrSession }
+        }>(historyDocument, {
           computer: session.computer,
           paneId: session.paneId,
-          turnCount,
-          shouldIncludeToolDetail: isToolDetailWanted,
+          turnCount: FIRST_TURN_COUNT,
+          herdrTurnFilter,
+          shouldIncludeToolDetail: view === 'turns' ? shouldShowToolCalls && isToolDetailWanted : undefined,
         })
         return { ...response.ReadAgentHerdrSession, screenText: '', subagentsRead: null }
       }
@@ -660,8 +730,8 @@ function CodingSession({
       return { ...response.ReadAgentHerdrScreen, turns: [], isTruncated: false, subagentsRead: null }
     },
     everyMS,
-    view,
-    `${turnCount}-${isToolDetailWanted}`,
+    historyKey,
+    String(isToolDetailWanted),
   )
   const readSession = read.data?.herdrSession
   useEffect(() => {
@@ -678,27 +748,144 @@ function CodingSession({
   const isAtEnd = useRef(true)
   const placeToKeep = useRef<{ height: number; top: number } | null>(null)
   const shown = read.data
+  const visibleExpandedHistory =
+    expandedHistory?.historyKey === historyKey && shown && isTranscriptView
+      ? withNewestTurns(expandedHistory, shown)
+      : null
+  const history = visibleExpandedHistory ?? shown
+  const hasNewerTurns = Boolean(visibleExpandedHistory && visibleExpandedHistory.newestPage !== shown)
+  const historyRef = useRef({ history, shown, visibleExpandedHistory })
+  historyRef.current = { history, shown, visibleExpandedHistory }
+  useEffect(() => {
+    if (!shown || !isTranscriptView) return
+    setExpandedHistory((previous) => (previous?.historyKey === historyKey ? withNewestTurns(previous, shown) : null))
+  }, [shown, isTranscriptView, historyKey])
+  useLayoutEffect(() => {
+    placeToKeep.current = null
+    isAtEnd.current = true
+    if (scroller.current && view === 'files') scroller.current.scrollTop = 0
+  }, [historyKey, view])
   // A question that arrives is scrolled to, wherever the person was.
   const questionFingerprint = latest.question?.questionFingerprint
   useLayoutEffect(() => {
     const element = scroller.current
-    if (!element || !questionFingerprint) return
+    if (!element || !questionFingerprint || view === 'files') return
     element.scrollTop = element.scrollHeight
     isAtEnd.current = true
-  }, [questionFingerprint])
+  }, [questionFingerprint, view])
   useLayoutEffect(() => {
     const element = scroller.current
     if (!element) return
     if (placeToKeep.current) {
       element.scrollTop = element.scrollHeight - placeToKeep.current.height + placeToKeep.current.top
       placeToKeep.current = null
-    } else if (isAtEnd.current && view !== 'agents') element.scrollTop = element.scrollHeight
-  }, [shown, latest.herdrSessionState, view])
+    } else if (isAtEnd.current && !hasNewerTurns && view !== 'agents' && view !== 'files') {
+      element.scrollTop = element.scrollHeight
+    }
+  }, [shown, expandedHistory, hasNewerTurns, latest.herdrSessionState, view])
 
-  const showEarlier = () => {
-    const element = scroller.current
-    if (element) placeToKeep.current = { height: element.scrollHeight, top: element.scrollTop }
-    setTurnCount(MOST_TURN_COUNT)
+  const showEarlier = async () => {
+    if (!history?.isTruncated || !shown || olderRequest.current?.signal.aborted === false) return
+    // Hold this window from the moment the person asks to go farther back.
+    if (!visibleExpandedHistory) setExpandedHistory({ ...history, newestPage: shown, historyKey })
+    const beforeTurnId = history.turns[0]?.turnId
+    const controller = new AbortController()
+    olderRequest.current = controller
+    setOlderRequestKey(historyKey)
+    try {
+      const { ReadAgentHerdrSession: earlier } = await graphql<{ ReadAgentHerdrSession: TurnPage }>(
+        historyDocument,
+        {
+          computer: session.computer,
+          paneId: session.paneId,
+          turnCount: FIRST_TURN_COUNT,
+          beforeTurnId,
+          offset: beforeTurnId
+            ? undefined
+            : (history.nextOffset ?? history.turns.filter((turn) => !turn.isQueued).length),
+          herdrTurnFilter,
+          shouldIncludeToolDetail: view === 'turns' ? shouldShowToolCalls && isToolDetailWanted : undefined,
+        },
+        controller.signal,
+      )
+      const { history: current, shown: newestPage, visibleExpandedHistory: visible } = historyRef.current
+      if (controller.signal.aborted || historyKeyRef.current !== historyKey || !current || !newestPage) return
+      // A very busy session can move past the anchor while the older page
+      // is being read. The new window can be paged from its own anchor.
+      if (beforeTurnId && current.turns[0]?.turnId !== beforeTurnId) return
+      const element = scroller.current
+      if (element && view === 'turns') {
+        placeToKeep.current = { height: element.scrollHeight, top: element.scrollTop }
+      }
+      setExpandedHistory({
+        historyKey,
+        newestPage: visible?.newestPage ?? newestPage,
+        turns: [...earlier.turns, ...current.turns],
+        isTruncated: earlier.isTruncated,
+        nextOffset: earlier.nextOffset,
+      })
+    } catch (caught) {
+      if (!controller.signal.aborted && historyKeyRef.current === historyKey) {
+        toast.failure(caught, t('herdr.readFailed'))
+      }
+    } finally {
+      if (olderRequest.current === controller) {
+        olderRequest.current = null
+        setOlderRequestKey(null)
+      }
+    }
+  }
+
+  const showLatest = () => {
+    olderRequest.current?.abort()
+    placeToKeep.current = null
+    isAtEnd.current = true
+    setExpandedHistory(null)
+    if (view === 'files' && scroller.current) scroller.current.scrollTop = 0
+  }
+
+  const showToolDetail = async (turn: HerdrTurn) => {
+    if (!turn.turnId || shown?.turns.some((newest) => newest.turnId === turn.turnId)) {
+      setToolDetailWanted(true)
+      return
+    }
+    // Ask for the one older call, immediately before its successor.
+    const turnIndex = history?.turns.findIndex((older) => older.turnId === turn.turnId) ?? -1
+    const beforeTurnId = turnIndex >= 0 ? history?.turns[turnIndex + 1]?.turnId : undefined
+    const signal = detailRequests.current?.signal
+    if (!beforeTurnId || !signal) return
+    try {
+      const { ReadAgentHerdrSession: detail } = await graphql<{ ReadAgentHerdrSession: TurnPage }>(
+        HERDR_DOCUMENTS.ReadAgentHerdrSession,
+        {
+          computer: session.computer,
+          paneId: session.paneId,
+          turnCount: 1,
+          beforeTurnId,
+          shouldIncludeToolDetail: true,
+        },
+        signal,
+      )
+      const answered = detail.turns.find((older) => older.turnId === turn.turnId)
+      if (!answered || signal.aborted) return
+      setExpandedHistory((previous) =>
+        previous?.historyKey === historyKey
+          ? { ...previous, turns: previous.turns.map((older) => (older.turnId === answered.turnId ? answered : older)) }
+          : previous,
+      )
+    } catch (caught) {
+      if (!signal.aborted) toast.failure(caught, t('herdr.readFailed'))
+    }
+  }
+
+  const toggleToolCalls = () => {
+    const shouldShow = !shouldShowToolCalls
+    setShouldShowToolCalls(shouldShow)
+    try {
+      localStorage.setItem(SHOW_TOOL_CALLS_KEY, shouldShow ? '1' : '0')
+    } catch {
+      // The current page can still show the person's choice.
+    }
   }
 
   const focus = async () => {
@@ -770,8 +957,11 @@ function CodingSession({
   const viewChoices: { view: CodingView; label: string; icon: React.ReactNode }[] = [
     { view: 'turns', label: t('herdr.showTurns'), icon: <ListIcon size={16} /> },
     { view: 'agents', label: t('herdr.showAgents'), icon: <GraphIcon size={16} /> },
+    { view: 'files', label: t('herdr.showFiles'), icon: <DocumentIcon size={16} /> },
     { view: 'screen', label: t('herdr.showScreen'), icon: <TerminalIcon size={16} /> },
   ]
+  const files = view === 'files' && history ? newestFiles(history.turns) : []
+  const isReadingOlder = olderRequestKey === historyKey
 
   return (
     <div className="coding-session">
@@ -795,6 +985,20 @@ function CodingSession({
             icon={<MoreIcon />}
             render={(closeMenu) => (
               <>
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={shouldShowToolCalls}
+                  onClick={() => {
+                    closeMenu()
+                    toggleToolCalls()
+                  }}
+                >
+                  <span className="menu-check" aria-hidden="true">
+                    {shouldShowToolCalls ? <CheckIcon size={14} /> : null}
+                  </span>
+                  {t('agentDrawer.showTools')}
+                </button>
                 <button
                   type="button"
                   role="menuitem"
@@ -878,7 +1082,7 @@ function CodingSession({
           />
         </Tooltip>
       </div>
-      {/* Turns, agents or the screen, by one small switch floating over the
+      {/* Turns, agents, files or the screen, by one switch floating over the
           top right of what is shown, rather than a row of its own. */}
       <div className="coding-body">
         <SegmentedControl
@@ -891,6 +1095,7 @@ function CodingSession({
             key: choice.view,
             label: choice.icon,
             accessibleLabel: choice.label,
+            tooltip: choice.label,
           }))}
         />
         <div
@@ -900,7 +1105,9 @@ function CodingSession({
               ? 'coding-scroll showing-screen'
               : view === 'agents'
                 ? 'coding-scroll showing-agents'
-                : 'coding-scroll'
+                : view === 'files'
+                  ? 'coding-scroll showing-files'
+                  : 'coding-scroll showing-turns'
           }
           onScroll={(event) => {
             const element = event.currentTarget
@@ -917,18 +1124,51 @@ function CodingSession({
             shown.subagentsRead ? (
               <HerdrSubagentsView read={shown.subagentsRead} />
             ) : null
+          ) : view === 'files' ? (
+            <>
+              {hasNewerTurns ? (
+                <button type="button" className="coding-page-button" onClick={showLatest}>
+                  {t('herdr.showLatest')}
+                </button>
+              ) : null}
+              {files.length === 0 ? (
+                <p className="coding-empty muted">{t('herdr.noFiles')}</p>
+              ) : (
+                <HerdrTurnFiles files={files} asRows />
+              )}
+              {history?.isTruncated ? (
+                <button
+                  type="button"
+                  className="coding-page-button"
+                  disabled={isReadingOlder}
+                  onClick={() => void showEarlier()}
+                >
+                  {t('herdr.earlierFiles')}
+                </button>
+              ) : null}
+            </>
           ) : (
             <>
-              {shown.isTruncated && turnCount < MOST_TURN_COUNT ? (
-                <button type="button" className="coding-earlier" onClick={showEarlier}>
+              {history?.isTruncated ? (
+                <button
+                  type="button"
+                  className="coding-page-button"
+                  disabled={isReadingOlder}
+                  onClick={() => void showEarlier()}
+                >
                   {t('herdr.earlierTurns')}
                 </button>
               ) : null}
-              {shown.turns.length === 0 ? (
+              {history?.turns.length === 0 ? (
                 <p className="coding-empty muted">{t('herdr.noTurns')}</p>
               ) : (
-                <HerdrTurnsList turns={shown.turns} onWantToolDetail={() => setToolDetailWanted(true)} />
+                <HerdrTurnsList turns={history?.turns ?? []} onWantToolDetail={(turn) => void showToolDetail(turn)} />
               )}
+              {hasNewerTurns ? (
+                <button type="button" className="coding-page-button" onClick={showLatest}>
+                  {t('herdr.showLatest')}
+                </button>
+              ) : null}
               {/* As the agent drawer's dots while it answers, for as long
                 as the session works. */}
               {isWorking ? (
@@ -954,6 +1194,7 @@ function CodingSession({
                 question={latest.question}
                 onAnswered={(after) => {
                   if (after) setLatest(after)
+                  if (hasNewerTurns) showLatest()
                   isAtEnd.current = true
                   reloadRead()
                   onChanged()
@@ -972,6 +1213,7 @@ function CodingSession({
           onDraftChange={onDraftChange}
           onSent={(after) => {
             setLatest(after)
+            if (hasNewerTurns) showLatest()
             isAtEnd.current = true
             reloadRead()
             onChanged()

@@ -17,10 +17,16 @@
     <string name="coding_state_working">进行中</string>
     <string name="coding_state_idle">空闲</string>
     <string name="coding_part_turns">对话</string>
+    <string name="coding_part_files">文件</string>
     <string name="coding_part_agents">助手</string>
     <string name="coding_part_screen">屏幕</string>
     <string name="coding_choose_what_to_show">选择要显示的内容</string>
     <string name="coding_show_earlier_turns">显示更早的对话</string>
+    <string name="coding_show_earlier_files">显示更早的文件</string>
+    <string name="coding_show_tool_calls">显示工具调用</string>
+    <string name="coding_no_files">此会话中还没有文件</string>
+    <string name="coding_file_created_at">创建于 %1$s</string>
+    <string name="coding_file_modified_at">更新于 %1$s</string>
     <string name="coding_nothing_said_yet">这个会话里还没有对话。</string>
     <string name="coding_session_closed">这个会话已不再打开。</string>
     <string name="coding_new_tab">新建标签页</string>

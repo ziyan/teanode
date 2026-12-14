@@ -93,6 +93,13 @@ nowhere else. The Coding page, the iPhone and Android show the previews as
 they scroll into view, open a picture in the lightbox (Quick Look on the
 iPhone) and a file in place.
 
+The session's **Files** view shows recent files and artifacts, newest
+first. It displays creation and modification dates when storage provides
+them. TeaNode checks ownership of hosted artifacts and opens them through
+its attachment viewer. In **Turns**, the session menu can hide tool
+calls. Earlier pages start before the oldest turn already loaded. New
+activity can arrive while someone reads an earlier page.
+
 A prompt typed through TeaNode shows at once as a queued turn of the person's:
 a session at work writes a prompt to its history only when it takes it, at its
 next step. The program remembers what it typed, by pane, and a read of the

@@ -108,6 +108,10 @@ type ReadAgentHerdrSessionArguments struct {
 	TurnCount int    `json:"turnCount" graphapi:"nullable"`
 	// Offset skips that many of the newest turns, to read older ones.
 	Offset int `json:"offset" graphapi:"nullable"`
+	// BeforeTurnID uses a recorded turn to mark the end of the page.
+	BeforeTurnID string `json:"beforeTurnId" graphapi:"nullable"`
+	// HerdrTurnFilter is conversation, files, or empty for all turns.
+	HerdrTurnFilter string `json:"herdrTurnFilter" graphapi:"nullable"`
 	// ShouldIncludeToolDetail gives each tool turn its whole input and what
 	// the tool answered, in toolInputText and toolResultText.
 	ShouldIncludeToolDetail bool `json:"shouldIncludeToolDetail" graphapi:"nullable"`
@@ -284,6 +288,7 @@ type AgentHerdrQuestionOptionView struct {
 
 // AgentHerdrTurnView is one thing said or done in a session.
 type AgentHerdrTurnView struct {
+	TurnID string `json:"turnId"`
 	// HerdrTurnRole is person, agent or tool.
 	HerdrTurnRole string     `json:"herdrTurnRole"`
 	TurnText      string     `json:"turnText"`
@@ -306,10 +311,12 @@ type AgentHerdrTurnView struct {
 // AgentHerdrTurnFileView is a picture a turn holds or a file it names.
 type AgentHerdrTurnFileView struct {
 	// HerdrFileReference reads it with ReadAgentHerdrFile.
-	HerdrFileReference string `json:"herdrFileReference"`
-	FileName           string `json:"fileName"`
-	FileContentType    string `json:"fileContentType"`
-	FileByteCount      int    `json:"fileByteCount"`
+	HerdrFileReference string     `json:"herdrFileReference"`
+	FileName           string     `json:"fileName"`
+	FileContentType    string     `json:"fileContentType"`
+	FileByteCount      int        `json:"fileByteCount"`
+	FileCreatedAt      *time.Time `json:"fileCreatedAt,omitempty" graphapi:"nullable"`
+	FileModifiedAt     *time.Time `json:"fileModifiedAt,omitempty" graphapi:"nullable"`
 	// FilePath is where a file is on the computer; empty for a picture
 	// the history holds.
 	FilePath string `json:"filePath"`
@@ -441,14 +448,17 @@ func (self *graph) ReadAgentHerdrSession(ctx context.Context, arguments ReadAgen
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	read, err := worker.ReadHerdrSession(ctx, found.ID, arguments.Computer, arguments.PaneID, arguments.TurnCount, arguments.Offset, arguments.ShouldIncludeToolDetail)
+	read, err := worker.ReadHerdrSession(ctx, found.ID, arguments.Computer, &computer.HerdrArguments{
+		PaneID: arguments.PaneID, TurnCount: arguments.TurnCount, Offset: arguments.Offset,
+		BeforeTurnID: arguments.BeforeTurnID, HerdrTurnFilter: arguments.HerdrTurnFilter, ShouldIncludeToolDetail: arguments.ShouldIncludeToolDetail,
+	})
 	if err != nil {
 		return nil, err
 	}
 	view := &AgentHerdrReadView{HerdrSession: herdrSessionView(read.ComputerName, read.HerdrSession), Turns: []*AgentHerdrTurnView{}, IsTruncated: read.IsTruncated, NextOffset: read.NextOffset}
 	for _, turn := range read.Turns {
 		turnView := &AgentHerdrTurnView{
-			HerdrTurnRole: turn.HerdrTurnRole, TurnText: turn.TurnText, TurnAt: turn.TurnAt,
+			TurnID: turn.TurnID, HerdrTurnRole: turn.HerdrTurnRole, TurnText: turn.TurnText, TurnAt: turn.TurnAt,
 			ToolInputText: turn.ToolInputText, ToolResultText: turn.ToolResultText, HasToolDetail: turn.HasToolDetail,
 			TurnFiles: []*AgentHerdrTurnFileView{}, IsQueued: turn.IsQueued,
 		}
@@ -465,9 +475,12 @@ func herdrTurnFileView(computerName, paneId string, file *computer.HerdrTurnFile
 	view := &AgentHerdrTurnFileView{
 		HerdrFileReference: file.HerdrFileReference, FileName: file.FileName, FileContentType: file.FileContentType,
 		FileByteCount: int(file.FileByteCount), FilePath: file.FilePath,
+		FileCreatedAt: file.FileCreatedAt, FileModifiedAt: file.FileModifiedAt,
 		FileURL: api.AgentHerdrFilePath(computerName, paneId, file.HerdrFileReference, false),
 	}
-	if file.HasThumbnail {
+	if artifactId := computer.HerdrArtifactID(file.HerdrFileReference); artifactId != "" {
+		view.FileURL = api.AgentAttachmentPath(artifactId)
+	} else if file.HasThumbnail {
 		view.ThumbnailURL = api.AgentHerdrFilePath(computerName, paneId, file.HerdrFileReference, true)
 	}
 	return view

@@ -88,6 +88,8 @@ func init() {
 					"limit":                      tools.IntegerProperty("list: how many sessions a page gives, 20 by default, 50 at most"),
 					"offset":                     tools.IntegerProperty("list: how many to skip, for the next page; read: how many of the newest turns to skip; subagents: how many of the newest agents to skip; each answer's nextOffset is the next page"),
 					"turn_count":                 tools.IntegerProperty("read: how many turns, 10 by default; the answer gives fewer when they would not fit one answer, and says where to read on"),
+					"herdr_turn_filter":          tools.EnumProperty("read: conversation shows messages, files shows turns with files; omit for all turns", "conversation", "files"),
+					"before_turn_id":             tools.StringProperty("read: read older turns before the oldest turnId shown, even as new turns arrive"),
 					"should_include_tool_detail": tools.BooleanProperty("read: give each tool call its whole input and what the tool answered, when the one-line summary is not enough"),
 					"file_reference":             tools.StringProperty("file: the herdrFileReference of one of a turn's turnFiles, as read gave it"),
 					"line_count":                 tools.IntegerProperty("screen: the last this many lines rather than the screen as it stands"),
@@ -177,6 +179,8 @@ type herdrArguments struct {
 	Computer                string   `json:"computer"`
 	Pane                    string   `json:"pane"`
 	TurnCount               int      `json:"turn_count"`
+	HerdrTurnFilter         string   `json:"herdr_turn_filter"`
+	BeforeTurnID            string   `json:"before_turn_id"`
 	ShouldIncludeToolDetail bool     `json:"should_include_tool_detail"`
 	FileReference           string   `json:"file_reference"`
 	LineCount               int      `json:"line_count"`
@@ -269,11 +273,9 @@ func runHerdr(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	case "read":
 		asked.TurnCount = arguments.TurnCount
 		asked.Offset = arguments.Offset
+		asked.BeforeTurnID, asked.HerdrTurnFilter = arguments.BeforeTurnID, arguments.HerdrTurnFilter
 		asked.ShouldIncludeToolDetail = arguments.ShouldIncludeToolDetail
-		note = "read the coding session in " + asked.PaneID
-		return carryReshaped(ctx, attached, "herdr_"+action, asked, wait, note, func(data json.RawMessage) json.RawMessage {
-			return fitTurns(data, resultCharactersIn(ctx), asked.Offset)
-		})
+		return readHerdrTurns(ctx, run, attached, asked, wait)
 	case "subagents":
 		if holder, ok := attached.(tools.FeatureHolder); !ok || !holder.HasFeature(deviceComputer.FeatureHerdrSubagents) {
 			return nil, fmt.Errorf("the program on %s is too old to show a session's agents; ask the person to update teanode there and restart it", attached.Name())
@@ -352,10 +354,46 @@ const herdrFileWait = 2 * time.Minute
 // a larger one is given as its preview.
 const herdrPictureMostBytes = 4 << 20
 
+func readHerdrTurns(ctx context.Context, run tools.Run, attached tools.Computer, asked *deviceComputer.HerdrArguments, wait time.Duration) (*tools.Result, error) {
+	if asked.HerdrTurnFilter != "" || asked.BeforeTurnID != "" {
+		if holder, ok := attached.(tools.FeatureHolder); !ok || !holder.HasFeature(deviceComputer.FeatureHerdrHistoryPages) {
+			return nil, fmt.Errorf("update teanode on %s to read filtered coding history", attached.Name())
+		}
+	}
+	pageJSON, err := attached.Ask(ctx, "herdr_read", asked, wait)
+	if err != nil {
+		return nil, err
+	}
+	var page deviceComputer.HerdrReadResult
+	if err := json.Unmarshal(pageJSON, &page); err != nil {
+		return nil, err
+	}
+	if err := tools.ResolveHerdrArtifacts(ctx, run.Database(), run.Agent().ID, page.Turns); err != nil {
+		return nil, err
+	}
+	budget := resultCharactersIn(ctx)
+	return &tools.Result{
+		Content:   tools.FitJSON(fitTurns([]byte(tools.EncodeJSON(page)), budget, asked.Offset), budget),
+		Untrusted: true, Note: "read the coding session in " + asked.PaneID,
+	}, nil
+}
+
 // readHerdrFile is one picture or file of a session's turns: a picture for
 // the model to look at, a text file as its words, anything else said by name
 // and size.
 func readHerdrFile(ctx context.Context, attached tools.Computer, asked *deviceComputer.HerdrArguments, fileReference string) (*tools.Result, error) {
+	if artifactId := deviceComputer.HerdrArtifactID(strings.TrimSpace(fileReference)); artifactId != "" {
+		run, err := tools.RunFrom(ctx)
+		if err != nil {
+			return nil, err
+		}
+		file, err := tools.ReadHerdrArtifact(ctx, run.Database(), run.Storage(), run.Agent().ID, artifactId)
+		if err != nil {
+			return nil, err
+		}
+		answer := tools.MustJSON(map[string]any{"fileName": file.FileName, "fileContentType": file.FileContentType, "fileByteCount": file.FileByteCount, "fileUrl": api.AgentAttachmentPath(artifactId)})
+		return &tools.Result{Content: string(answer), Untrusted: true, Note: "found " + file.FileName}, nil
+	}
 	if holder, ok := attached.(tools.FeatureHolder); !ok || !holder.HasFeature(deviceComputer.FeatureHerdrTurnFiles) {
 		return nil, fmt.Errorf("the program on %s is too old to show a session's files; ask the person to update teanode there and restart it", attached.Name())
 	}
@@ -573,7 +611,15 @@ func fitTurns(data json.RawMessage, budget, offset int) json.RawMessage {
 		page["turns"] = turns[len(turns)-kept:]
 		page["isTruncated"] = true
 		page["nextOffset"] = offset + kept
-		page["pageNote"] = fmt.Sprintf("the newest %d of the %d turns asked for are shown, to fit one answer; read on with offset %d", kept, len(turns), offset+kept)
+		var oldestShown struct {
+			TurnID string `json:"turnId"`
+		}
+		_ = json.Unmarshal(turns[len(turns)-kept], &oldestShown)
+		nextPage := fmt.Sprintf("offset %d", offset+kept)
+		if oldestShown.TurnID != "" {
+			nextPage = "before_turn_id " + oldestShown.TurnID
+		}
+		page["pageNote"] = fmt.Sprintf("the newest %d of the %d turns asked for are shown, to fit one answer; read on with %s", kept, len(turns), nextPage)
 		return []byte(tools.EncodeJSON(page))
 	}
 	fewest, most := 1, len(turns)-1

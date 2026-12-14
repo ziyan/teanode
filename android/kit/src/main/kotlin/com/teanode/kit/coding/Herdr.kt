@@ -217,6 +217,8 @@ data class HerdrTurn(
     val turnFiles: List<HerdrTurnFile>? = null,
     /** Whether this is a prompt typed through TeaNode that the session has not taken yet. */
     val isQueued: Boolean? = null,
+    /** Names this turn while more turns are appended to the session. */
+    val turnId: String = "",
 ) {
     /** The turn's files, none when there are none. */
     val files: List<HerdrTurnFile> get() = turnFiles.orEmpty()
@@ -239,6 +241,8 @@ data class HerdrTurnFile(
     val filePath: String = "",
     val fileUrl: String,
     val thumbnailUrl: String = "",
+    val fileCreatedAt: String? = null,
+    val fileModifiedAt: String? = null,
 ) {
     /** Whether it is a picture, shown as its preview. */
     val isPicture: Boolean get() = thumbnailUrl.isNotEmpty()
@@ -246,7 +250,7 @@ data class HerdrTurnFile(
 
 /** A session's last turns. */
 @Serializable
-data class HerdrRead(val herdrSession: HerdrSession, val turns: List<HerdrTurn>, val isTruncated: Boolean)
+data class HerdrRead(val herdrSession: HerdrSession, val turns: List<HerdrTurn>, val isTruncated: Boolean, val nextOffset: Int = 0)
 
 /** One agent a session started, or one an agent started. */
 @Serializable
@@ -366,10 +370,13 @@ object HerdrDocuments {
 
     const val LIST_HERDR_SESSIONS =
         "query (\$computer: String) {\n  ListAgentHerdrSessions(computer: \$computer) { computerNames failedComputerNames sessions { $SESSION_FIELDS } }\n}"
-    const val READ_HERDR_SESSION =
-        "query (\$computer: String, \$paneId: String!, \$turnCount: Int, \$shouldIncludeToolDetail: Boolean) {\n" +
-            "  ReadAgentHerdrSession(computer: \$computer, paneId: \$paneId, turnCount: \$turnCount, shouldIncludeToolDetail: \$shouldIncludeToolDetail) {\n" +
-            "    herdrSession { $SESSION_FIELDS } turns { herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail isQueued turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath fileUrl thumbnailUrl } } isTruncated\n  }\n}"
+    private const val READ_HERDR_SESSION_HEAD =
+        "query (\$computer: String, \$paneId: String!, \$turnCount: Int, \$shouldIncludeToolDetail: Boolean, \$herdrTurnFilter: String, \$beforeTurnId: String, \$offset: Int) {\n" +
+            "  ReadAgentHerdrSession(computer: \$computer, paneId: \$paneId, turnCount: \$turnCount, shouldIncludeToolDetail: \$shouldIncludeToolDetail, herdrTurnFilter: \$herdrTurnFilter, beforeTurnId: \$beforeTurnId, offset: \$offset) {\n" +
+            "    herdrSession { $SESSION_FIELDS } turns { turnId herdrTurnRole turnText turnAt toolInputText toolResultText hasToolDetail isQueued turnFiles { herdrFileReference fileName fileContentType fileByteCount filePath fileUrl thumbnailUrl"
+    private const val READ_HERDR_SESSION_TAIL = " } } isTruncated nextOffset\n  }\n}"
+    const val READ_HERDR_SESSION = READ_HERDR_SESSION_HEAD + READ_HERDR_SESSION_TAIL
+    const val READ_HERDR_FILES = READ_HERDR_SESSION_HEAD + " fileCreatedAt fileModifiedAt" + READ_HERDR_SESSION_TAIL
     const val READ_HERDR_SCREEN =
         "query (\$computer: String, \$paneId: String!, \$shouldKeepColor: Boolean) {\n" +
             "  ReadAgentHerdrScreen(computer: \$computer, paneId: \$paneId, shouldKeepColor: \$shouldKeepColor) {\n    herdrSession { $SESSION_FIELDS } screenText\n  }\n}"
@@ -409,13 +416,27 @@ suspend fun Connection.herdrSessions(computer: String? = null): HerdrList {
     return field(HerdrDocuments.LIST_HERDR_SESSIONS, "ListAgentHerdrSessions", serializer(), variables)
 }
 
-/** The last `turnCount` turns of a session (100 at most), with each tool call's input and result when `shouldIncludeToolDetail`. */
-suspend fun Connection.readHerdrSession(computer: String, paneId: String, turnCount: Int, shouldIncludeToolDetail: Boolean): HerdrRead = field(
-    HerdrDocuments.READ_HERDR_SESSION, "ReadAgentHerdrSession", serializer(),
-    mapOf(
-        "computer" to JsonPrimitive(computer), "paneId" to JsonPrimitive(paneId), "turnCount" to JsonPrimitive(turnCount),
-        "shouldIncludeToolDetail" to JsonPrimitive(shouldIncludeToolDetail),
-    ),
+/** A page of a session's turns, optionally before a named turn or limited to conversation or files. */
+suspend fun Connection.readHerdrSession(
+    computer: String,
+    paneId: String,
+    turnCount: Int,
+    shouldIncludeToolDetail: Boolean,
+    herdrTurnFilter: String? = null,
+    beforeTurnId: String? = null,
+    offset: Int = 0,
+): HerdrRead = field(
+    if (herdrTurnFilter == "files") HerdrDocuments.READ_HERDR_FILES else HerdrDocuments.READ_HERDR_SESSION,
+    "ReadAgentHerdrSession", serializer(),
+    buildMap {
+        put("computer", JsonPrimitive(computer))
+        put("paneId", JsonPrimitive(paneId))
+        put("turnCount", JsonPrimitive(turnCount))
+        put("shouldIncludeToolDetail", JsonPrimitive(shouldIncludeToolDetail))
+        herdrTurnFilter?.let { filter -> put("herdrTurnFilter", JsonPrimitive(filter)) }
+        beforeTurnId?.let { turnId -> put("beforeTurnId", JsonPrimitive(turnId)) }
+        if (offset > 0) put("offset", JsonPrimitive(offset))
+    },
 )
 
 /** A session's screen as it stands. */

@@ -87,7 +87,12 @@ func TestATurnShowsThePicturesItHeldAndTheFilesItNamed(t *testing.T) {
 	}
 	herdr, project, _ := claudeSessionForTest(t, "w1:p1", "idle", lines)
 	report := []byte("%PDF-1.7\nthe report")
-	if err := os.WriteFile(filepath.Join(project, "out", "report.pdf"), report, 0o600); err != nil {
+	reportPath := filepath.Join(project, "out", "report.pdf")
+	if err := os.WriteFile(reportPath, report, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	modifiedAt := time.Unix(600, 0)
+	if err := os.Chtimes(reportPath, modifiedAt, modifiedAt); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(project, "shot.png"), picture, 0o600); err != nil {
@@ -119,6 +124,12 @@ func TestATurnShowsThePicturesItHeldAndTheFilesItNamed(t *testing.T) {
 	written := read.Turns[1].TurnFiles
 	if len(written) != 1 || written[0].FileName != "report.pdf" || written[0].FileContentType != "application/pdf" || written[0].FileByteCount != int64(len(report)) || written[0].HasThumbnail {
 		t.Fatalf("the PDF of the command: %+v", written)
+	}
+	if written[0].FileModifiedAt == nil || !written[0].FileModifiedAt.Equal(modifiedAt) {
+		t.Errorf("the PDF's modification date: %v", written[0].FileModifiedAt)
+	}
+	if shown[0].FileCreatedAt != nil || shown[0].FileModifiedAt != nil {
+		t.Error("the picture held in the transcript has no file dates")
 	}
 	// The agent's words name it again; an address and a file in a folder of
 	// keys are not listed.
@@ -209,6 +220,82 @@ func TestACodexToolsPicturesAreItsTurns(t *testing.T) {
 	second64 := turns[0].pictures[1]
 	if second64.pictureNumber != 2 || second64.lineHash != hashOfLine([]byte(line)) || second64.lineOffset != int64(strings.Index(codex, line)) {
 		t.Errorf("the second picture is placed at %d, %s, number %d", second64.lineOffset, second64.lineHash, second64.pictureNumber)
+	}
+}
+
+func TestHerdrFiltersHistoryBeforePaging(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	const paneId = "w1:p1"
+	const sessionId = "session-example"
+	fake.setAgent(paneId, CodingAgentKindCodex, "working", sessionId, readHerdrFixture(t, "codex-idle"))
+	filePath := filepath.Join(home, "layout.pdf")
+	if err := os.WriteFile(filePath, []byte("%PDF-1.7"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	message := func(role, words string) string {
+		return fmt.Sprintf(`{"type":"response_item","payload":{"type":"message","role":%q,"content":[{"type":"output_text","text":%q}]}}`+"\n", role, words)
+	}
+	const artifactId = "01aaaaaaaaaaaaaaaaaaaaaaaa"
+	artifactRecord := fmt.Sprintf(
+		`{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"McpToolCall","server":"teanode","tool":"artifact","status":"completed","result":{"content":[{"type":"text","text":%q}]}}}}`+"\n",
+		`{"artifact_id":"`+artifactId+`","title":"Layout notes","kind":"html","url":"/api/v1/agent/attachments/`+artifactId+`"}`,
+	)
+	history := message("assistant", "Earlier answer.") +
+		message("user", "Update the layout.") +
+		artifactRecord +
+		`{"type":"response_item","payload":{"type":"function_call","name":"draw","call_id":"draw-layout","arguments":"{}"}}` + "\n" +
+		message("assistant", "The layout is ready.") +
+		fmt.Sprintf(`{"type":"response_item","payload":{"type":"function_call_output","call_id":"draw-layout","output":%q}}`+"\n", filePath)
+	transcriptPath := writeCodexHistory(t, home, sessionId, history)
+	herdr := NewHerdr(home)
+	read := func(filter, beforeTurnId string, turnCount int) *HerdrReadResult {
+		t.Helper()
+		result, err := herdr.read(context.Background(), &HerdrArguments{
+			PaneID: paneId, TurnCount: turnCount, HerdrTurnFilter: filter, BeforeTurnID: beforeTurnId,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	conversation := read(HerdrTurnFilterConversation, "", 2)
+	if !conversation.IsTruncated || len(conversation.Turns) != 2 ||
+		conversation.Turns[0].TurnText != "Update the layout." || conversation.Turns[1].TurnText != "The layout is ready." {
+		t.Fatalf("unexpected conversation page: %+v", conversation)
+	}
+	if err := os.WriteFile(transcriptPath, []byte(history+message("assistant", "A later answer.")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	older := read(HerdrTurnFilterConversation, conversation.Turns[0].TurnID, 2)
+	if older.IsTruncated || len(older.Turns) != 1 || older.Turns[0].TurnText != "Earlier answer." {
+		t.Fatalf("the older page moved when a turn arrived: %+v", older)
+	}
+	files := read(HerdrTurnFilterFiles, "", 2)
+	if files.IsTruncated || len(files.Turns) != 2 {
+		t.Fatalf("unexpected files page: %+v", files)
+	}
+	artifact := files.Turns[0].TurnFiles[0]
+	if HerdrArtifactID(artifact.HerdrFileReference) != artifactId || artifact.FileName != "Layout notes" ||
+		files.Turns[1].TurnFiles[0].FilePath != filePath {
+		t.Fatalf("unexpected files: artifact %+v, disk file %+v", artifact, files.Turns[1].TurnFiles[0])
+	}
+	beforeAnswer := read("", conversation.Turns[1].TurnID, 1)
+	if len(beforeAnswer.Turns) != 1 || len(beforeAnswer.Turns[0].TurnFiles) != 1 ||
+		beforeAnswer.Turns[0].TurnFiles[0].FilePath != filePath {
+		t.Fatalf("a result after the page boundary was lost: %+v", beforeAnswer)
+	}
+}
+
+func TestClaudeArtifactIsAttachedToItsToolCall(t *testing.T) {
+	const artifactId = "01aaaaaaaaaaaaaaaaaaaaaaaa"
+	artifactJSON := `{"artifact_id":"` + artifactId + `","title":"Layout notes","kind":"html","url":"/api/v1/agent/attachments/` + artifactId + `"}`
+	transcript := `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__teanode__artifact","id":"make-layout","input":{}}]}}` +
+		"\n" + fmt.Sprintf(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"make-layout","content":%q}]}}`, artifactJSON)
+	turns, _, err := readTurnsFrom(strings.NewReader(transcript), int64(len(transcript)), CodingAgentKindClaude, 10, 0)
+	if err != nil || len(turns) != 1 || len(turns[0].TurnFiles) != 1 ||
+		HerdrArtifactID(turns[0].TurnFiles[0].HerdrFileReference) != artifactId {
+		t.Fatalf("the artifact did not follow its tool call: %+v, %v", turns, err)
 	}
 }
 

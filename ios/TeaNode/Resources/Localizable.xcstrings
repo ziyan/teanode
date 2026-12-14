@@ -21303,6 +21303,22 @@
         }
       }
     },
+    "Hide tool calls": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ツール呼び出しを隠す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏工具调用"
+          }
+        }
+      }
+    },
     "Hides the details": {
       "localizations": {
         "ja": {
@@ -38613,6 +38629,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示工具调用"
+          }
+        }
+      }
+    },
+    "Show newest files": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新のファイルを表示"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示最新文件"
+          }
+        }
+      }
+    },
+    "Show earlier files": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以前のファイルを表示"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示更早的文件"
+          }
+        }
+      }
+    },
+    "No files in this session": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このセッションにファイルはありません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此会话中没有文件"
           }
         }
       }
@@ -97329,6 +97393,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "更新于"
+          }
+        }
+      }
+    },
+    "Updated %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新于 %@"
           }
         }
       }

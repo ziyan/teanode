@@ -291,8 +291,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
 
-  # One UI test, which turns the simulator on its side for CI's photographs
-  # of the iPad held sideways (.github/workflows/ios.yml). Not in the app.
+  # UI tests for Coding and the iPad's sideways screenshots. Not in the app.
   TeaNodeTurn:
     type: bundle.ui-testing
     platform: iOS

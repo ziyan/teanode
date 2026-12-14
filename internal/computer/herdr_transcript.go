@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +34,12 @@ import (
 // The bounds of a read.
 const (
 	transcriptFirstChunkBytes = 1 << 20
+	// transcriptFilteredMostBytes is how far back from the page's end a
+	// filtered read (files, or conversation only) looks for its turns. Each
+	// view polls while it is open, and a filter that matched little would
+	// otherwise read and parse the whole history every time. Past it the page
+	// is marked truncated, and the next page carries on before its first turn.
+	transcriptFilteredMostBytes = 8 << 20
 	// transcriptMostChunkBytes is how far back from its end a session's
 	// last request is looked for (see readSessionRequest).
 	transcriptMostChunkBytes = 16 << 20
@@ -52,9 +59,15 @@ const (
 	HerdrTurnRoleTool   = "tool"
 )
 
+const (
+	HerdrTurnFilterConversation = "conversation"
+	HerdrTurnFilterFiles        = "files"
+)
+
 // HerdrTurn is one thing said or done in a coding session: the person's
 // words, the agent's, or a tool the agent called, in a line.
 type HerdrTurn struct {
+	TurnID        string     `json:"turnId,omitempty"`
 	HerdrTurnRole string     `json:"herdrTurnRole"`
 	TurnText      string     `json:"turnText"`
 	TurnAt        *time.Time `json:"turnAt,omitempty"`
@@ -80,6 +93,9 @@ type HerdrTurn struct {
 	// toolCallID ties a tool turn to the result that answers it, which a
 	// later line of the history file holds.
 	toolCallID string
+	// isArtifactTool marks a Claude Code tool call whose result can name
+	// an artifact stored on the TeaNode server.
+	isArtifactTool bool
 	// isToolResult says this is no turn of its own but the result of the
 	// tool turn with toolCallID, to be put on it.
 	isToolResult bool
@@ -124,6 +140,11 @@ func attachToolResults(turns []*HerdrTurn) []*HerdrTurn {
 				call.ToolResultText = turn.ToolResultText
 				call.pictures = append(call.pictures, turn.pictures...)
 				call.paths = append(call.paths, turn.paths...)
+				if call.isArtifactTool {
+					if artifact := herdrArtifactOf(turn.ToolResultText); artifact != nil {
+						call.TurnFiles = append(call.TurnFiles, artifact)
+					}
+				}
 			}
 			continue
 		}
@@ -201,11 +222,40 @@ func tailLinesAt(file io.ReaderAt, size, byteCount int64) ([][]byte, int64, bool
 	return bytes.Split(data, []byte("\n")), firstOffset, offset > 0, nil
 }
 
+// parseHerdrTurnBoundary reads the turn a page ends before, from its id: the
+// byte offset of its line in the history and its place in that line. None
+// when beforeTurnId is empty.
+func parseHerdrTurnBoundary(beforeTurnId string, size int64) (*herdrTurnBoundary, error) {
+	if beforeTurnId == "" {
+		return nil, nil
+	}
+	position, index, isSeparated := strings.Cut(beforeTurnId, ":")
+	lineOffset, positionErr := strconv.ParseInt(position, 10, 64)
+	turnIndex, indexErr := strconv.Atoi(index)
+	if !isSeparated || positionErr != nil || indexErr != nil || lineOffset < 0 || lineOffset >= size || turnIndex < 0 {
+		return nil, fmt.Errorf("the turn cannot be found in this history")
+	}
+	return &herdrTurnBoundary{lineOffset: lineOffset, turnIndex: turnIndex}, nil
+}
+
+type herdrTurnBoundary struct {
+	lineOffset int64
+	turnIndex  int
+}
+
 // readTurnsFrom reads turnCount turns, oldest first, ending offset turns
 // before the last, and reports whether there were more before them.
 func readTurnsFrom(file io.ReaderAt, size int64, codingAgentKind string, turnCount, offset int) ([]*HerdrTurn, bool, error) {
+	return readTurnPage(file, size, codingAgentKind, turnCount, offset, nil, nil)
+}
+
+func readTurnPage(file io.ReaderAt, size int64, codingAgentKind string, turnCount, offset int, boundary *herdrTurnBoundary, filter func([]*HerdrTurn) []*HerdrTurn) ([]*HerdrTurn, bool, error) {
 	turnCount, offset = max(turnCount, 1), max(offset, 0)
-	for chunk := int64(transcriptFirstChunkBytes); ; chunk *= 2 {
+	chunk := int64(transcriptFirstChunkBytes)
+	if boundary != nil {
+		chunk += size - boundary.lineOffset
+	}
+	for ; ; chunk *= 2 {
 		lines, lineOffset, isCut, err := tailLinesAt(file, size, chunk)
 		if err != nil {
 			return nil, false, err
@@ -214,11 +264,29 @@ func readTurnsFrom(file io.ReaderAt, size int64, codingAgentKind string, turnCou
 		for _, line := range lines {
 			lineTurns := turnsOfLine(codingAgentKind, line)
 			placeLine(lineTurns, line, lineOffset)
-			turns = append(turns, lineTurns...)
+			for index, turn := range lineTurns {
+				// A tool result after the boundary can still belong to a
+				// call before it.
+				if boundary != nil && !turn.isToolResult &&
+					(lineOffset > boundary.lineOffset || (lineOffset == boundary.lineOffset && index >= boundary.turnIndex)) {
+					continue
+				}
+				turn.TurnID = strconv.FormatInt(lineOffset, 10) + ":" + strconv.Itoa(index)
+				turns = append(turns, turn)
+			}
 			lineOffset += int64(len(line)) + 1
 		}
 		turns = attachToolResults(turns)
-		if len(turns) >= turnCount+offset || !isCut {
+		if filter != nil {
+			turns = filter(turns)
+		}
+		// How far before the page's end this chunk reached.
+		scannedBytes := chunk
+		if boundary != nil {
+			scannedBytes -= size - boundary.lineOffset
+		}
+		isFilteredEnough := filter != nil && scannedBytes >= transcriptFilteredMostBytes
+		if len(turns)-offset >= turnCount || !isCut || isFilteredEnough {
 			turns = turns[:max(len(turns)-offset, 0)]
 			isTruncated := isCut || len(turns) > turnCount
 			if len(turns) > turnCount {
@@ -373,7 +441,11 @@ func claudeTurnsOfLine(line []byte) []*HerdrTurn {
 			}
 			turns = append(turns, withPaths(oneTurn(role, block.Text, record.Timestamp), namedInText(block.Text, record.Cwd))...)
 		case "tool_use":
-			turns = append(turns, withPaths(toolTurn(block.Name+": "+toolInputLine(block.Input), prettyInput(block.Input), block.ID, record.Timestamp), namedByTool(block.Input, record.Cwd))...)
+			call := toolTurn(block.Name+": "+toolInputLine(block.Input), prettyInput(block.Input), block.ID, record.Timestamp)
+			if block.Name == "mcp__teanode__artifact" || block.Name == "mcp__codex_apps__teanode_artifact" {
+				call[0].isArtifactTool = true
+			}
+			turns = append(turns, withPaths(call, namedByTool(block.Input, record.Cwd))...)
 		case "tool_result":
 			resultText, pictures := claudeToolResult(block.Content, &pictureNumber)
 			turns = append(turns, withPictures(withPaths(toolResult(block.ToolUseID, resultText), namedInText(resultText, record.Cwd)), pictures)...)
@@ -455,17 +527,48 @@ func codexTurnsOfLine(line []byte) []*HerdrTurn {
 			Input     string          `json:"input"`
 			CallID    string          `json:"call_id"`
 			Output    json.RawMessage `json:"output"`
-			Content   []struct {
+			Item      struct {
+				Type   string `json:"type"`
+				Server string `json:"server"`
+				Tool   string `json:"tool"`
+				Status string `json:"status"`
+				Result struct {
+					Content []struct {
+						Type string `json:"type"`
+						Text string `json:"text"`
+					} `json:"content"`
+				} `json:"result"`
+			} `json:"item"`
+			Content []struct {
 				Type     string `json:"type"`
 				Text     string `json:"text"`
 				ImageURL string `json:"image_url"`
 			} `json:"content"`
 		} `json:"payload"`
 	}
-	if err := json.Unmarshal(line, &record); err != nil || record.Type != "response_item" {
+	if err := json.Unmarshal(line, &record); err != nil {
 		return nil
 	}
 	payload := record.Payload
+	isArtifactTool := (payload.Item.Server == "teanode" && payload.Item.Tool == "artifact") ||
+		(payload.Item.Server == "codex_apps" && payload.Item.Tool == "teanode_artifact")
+	if record.Type == "event_msg" && payload.Type == "item_completed" && payload.Item.Type == "McpToolCall" &&
+		isArtifactTool && payload.Item.Status == "completed" {
+		var files []*HerdrTurnFile
+		for _, content := range payload.Item.Result.Content {
+			if content.Type == "text" {
+				if file := herdrArtifactOf(content.Text); file != nil {
+					files = append(files, file)
+				}
+			}
+		}
+		if len(files) > 0 {
+			return []*HerdrTurn{{HerdrTurnRole: HerdrTurnRoleTool, TurnText: "Artifact: " + files[0].FileName, TurnAt: record.Timestamp, TurnFiles: files}}
+		}
+	}
+	if record.Type != "response_item" {
+		return nil
+	}
 	switch payload.Type {
 	case "message":
 		role := HerdrTurnRoleAgent

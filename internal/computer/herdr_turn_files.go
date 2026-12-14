@@ -63,10 +63,12 @@ const (
 // gives it: what it is, never its bytes.
 type HerdrTurnFile struct {
 	// HerdrFileReference is what herdr_file is asked with to read it.
-	HerdrFileReference string `json:"herdrFileReference"`
-	FileName           string `json:"fileName"`
-	FileContentType    string `json:"fileContentType"`
-	FileByteCount      int64  `json:"fileByteCount"`
+	HerdrFileReference string     `json:"herdrFileReference"`
+	FileName           string     `json:"fileName"`
+	FileContentType    string     `json:"fileContentType"`
+	FileByteCount      int64      `json:"fileByteCount"`
+	FileCreatedAt      *time.Time `json:"fileCreatedAt,omitempty"`
+	FileModifiedAt     *time.Time `json:"fileModifiedAt,omitempty"`
 	// FilePath is where a file on disk is on this computer; empty for a
 	// picture held in the history.
 	FilePath string `json:"filePath,omitempty"`
@@ -341,7 +343,7 @@ func diskFileAt(path string) (os.FileInfo, error) {
 // with).
 func (self *Herdr) placeTurnFiles(session *HerdrSession, turns []*HerdrTurn) {
 	for _, turn := range turns {
-		var files []*HerdrTurnFile
+		files := turn.TurnFiles
 		for _, held := range turn.pictures {
 			if len(files) >= herdrTurnFilesMost {
 				break
@@ -360,7 +362,7 @@ func (self *Herdr) placeTurnFiles(session *HerdrSession, turns []*HerdrTurn) {
 				HasThumbnail: picture.IsDecodable(held.mediaType),
 			})
 		}
-		isPictureHeld := len(files) > 0
+		isPictureHeld := len(turn.pictures) > 0
 		seen := map[string]bool{}
 		for _, named := range turn.paths {
 			if len(files) >= herdrTurnFilesMost {
@@ -379,10 +381,12 @@ func (self *Herdr) placeTurnFiles(session *HerdrSession, turns []*HerdrTurn) {
 			if err != nil {
 				continue
 			}
+			modifiedAt := info.ModTime()
 			reference := &herdrFileReference{ReferenceKind: herdrReferenceKindDisk, LineOffset: named.lineOffset, LineHash: named.lineHash, FilePath: path}
 			files = append(files, &HerdrTurnFile{
 				HerdrFileReference: reference.encoded(), FileName: filepath.Base(path), FileContentType: contentType,
 				FileByteCount: info.Size(), FilePath: path, HasThumbnail: picture.IsDecodable(contentType),
+				FileCreatedAt: fileCreationTime(path, info), FileModifiedAt: &modifiedAt,
 			})
 		}
 		turn.TurnFiles = files
