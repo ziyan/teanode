@@ -6,6 +6,19 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.256.0] - 2026-12-14
+
+### Added
+
+- Provider settings show when a provider is out of allowance and until when, and dead jobs from the last seven days can all be retried at once ("Retry all", `teanode agent admin retry --all`); jobs that send something (mail, replies, alerts, goals) are retried only by naming their kind. (#876)
+
+### Fixed
+
+- When the model provider runs out of allowance or credit (or rate limits one model, which now holds back only that model), work waits for the reset instead of being given up after about five hours: mail is sorted, photos described, recordings transcribed and scheduled goals run once the allowance returns, and a message you sent meanwhile is answered then. (#876)
+- A conversation that has grown long is compacted while it is quiet even when no turn has run in it since, so the next message is answered from the note instead of waiting on a compaction of everything said since the last one. (#877)
+- A long conversation of tool calls, such as a goal's, is compacted a part at a time even when one compaction cannot finish it, instead of starting over and failing with "the model wrote no note" each time. (#877)
+- A press on the dashboard (the browser tab view, a swipe, a drag in photos or the drawer) is no longer lost when the browser refuses to capture a pointer that was already released. (#885)
+
 ## [0.255.4] - 2026-12-14
 
 ### Fixed
