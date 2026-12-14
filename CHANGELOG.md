@@ -6,6 +6,16 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.255.4] - 2026-12-14
+
+### Fixed
+
+- Coding can show and answer a queued Codex question whose title wraps inside a word. (#883)
+
+### Security
+
+- The server is built with Go 1.26.12, which fixes flaws in its HTTP and file upload handling. (#894)
+
 ## [0.255.3] - 2026-12-14
 
 ### Fixed
