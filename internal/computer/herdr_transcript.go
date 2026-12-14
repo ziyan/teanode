@@ -1,7 +1,9 @@
 package computer
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -220,31 +222,20 @@ func tailLinesAt(file io.ReaderAt, size, byteCount int64) ([][]byte, int64, bool
 	return bytes.Split(data, []byte("\n")), firstOffset, offset > 0, nil
 }
 
-// readTranscriptTail is turnCount turns of a history file, oldest first,
-// ending offset turns before the last, and whether there were more before
-// them.
-func readTranscriptTail(path, codingAgentKind string, turnCount, offset int, beforeTurnId string, filter func([]*HerdrTurn) []*HerdrTurn) ([]*HerdrTurn, bool, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, false, err
+// parseHerdrTurnBoundary reads the turn a page ends before, from its id: the
+// byte offset of its line in the history and its place in that line. None
+// when beforeTurnId is empty.
+func parseHerdrTurnBoundary(beforeTurnId string, size int64) (*herdrTurnBoundary, error) {
+	if beforeTurnId == "" {
+		return nil, nil
 	}
-	defer func() { _ = file.Close() }()
-	info, err := file.Stat()
-	if err != nil {
-		return nil, false, err
+	position, index, isSeparated := strings.Cut(beforeTurnId, ":")
+	lineOffset, positionErr := strconv.ParseInt(position, 10, 64)
+	turnIndex, indexErr := strconv.Atoi(index)
+	if !isSeparated || positionErr != nil || indexErr != nil || lineOffset < 0 || lineOffset >= size || turnIndex < 0 {
+		return nil, fmt.Errorf("the turn cannot be found in this history")
 	}
-	size := info.Size()
-	var boundary *herdrTurnBoundary
-	if beforeTurnId != "" {
-		position, index, isSeparated := strings.Cut(beforeTurnId, ":")
-		lineOffset, positionErr := strconv.ParseInt(position, 10, 64)
-		turnIndex, indexErr := strconv.Atoi(index)
-		if !isSeparated || positionErr != nil || indexErr != nil || lineOffset < 0 || lineOffset >= size || turnIndex < 0 {
-			return nil, false, fmt.Errorf("the turn cannot be found in this history")
-		}
-		boundary = &herdrTurnBoundary{lineOffset: lineOffset, turnIndex: turnIndex}
-	}
-	return readTurnPage(file, size, codingAgentKind, turnCount, offset, boundary, filter)
+	return &herdrTurnBoundary{lineOffset: lineOffset, turnIndex: turnIndex}, nil
 }
 
 type herdrTurnBoundary struct {
@@ -252,6 +243,8 @@ type herdrTurnBoundary struct {
 	turnIndex  int
 }
 
+// readTurnsFrom reads turnCount turns, oldest first, ending offset turns
+// before the last, and reports whether there were more before them.
 func readTurnsFrom(file io.ReaderAt, size int64, codingAgentKind string, turnCount, offset int) ([]*HerdrTurn, bool, error) {
 	return readTurnPage(file, size, codingAgentKind, turnCount, offset, nil, nil)
 }
@@ -303,6 +296,60 @@ func readTurnPage(file io.ReaderAt, size int64, codingAgentKind string, turnCoun
 				turns = []*HerdrTurn{}
 			}
 			return turns, isTruncated, nil
+		}
+	}
+}
+
+// readPersonTurns reads the person turns appended since a prompt was sent.
+// It uses the same file and length as the displayed turns. If the transcript
+// was replaced, the current file is read from its start.
+func readPersonTurns(ctx context.Context, file io.ReaderAt, transcriptInfo, transcriptBeforeSend os.FileInfo, codingAgentKind string) ([]*HerdrTurn, error) {
+	var offset int64
+	if transcriptBeforeSend != nil && os.SameFile(transcriptInfo, transcriptBeforeSend) && transcriptBeforeSend.Size() <= transcriptInfo.Size() {
+		offset = transcriptBeforeSend.Size()
+	}
+	if offset == transcriptInfo.Size() {
+		return nil, nil
+	}
+	reader := bufio.NewReader(io.NewSectionReader(file, offset, transcriptInfo.Size()-offset))
+	if offset > 0 {
+		var previousByte [1]byte
+		if _, err := file.ReadAt(previousByte[:], offset-1); err != nil {
+			return nil, err
+		}
+		if previousByte[0] != '\n' {
+			// The send saw an earlier record while it was being written.
+			if _, err := reader.ReadBytes('\n'); err != nil {
+				if err == io.EOF {
+					return nil, nil
+				}
+				return nil, err
+			}
+		}
+	}
+	var personTurns []*HerdrTurn
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		line, err := reader.ReadBytes('\n')
+		if err == io.EOF {
+			return personTurns, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if !bytes.Contains(line, []byte(`"user"`)) && !bytes.Contains(line, []byte(`"queued_command"`)) {
+			continue
+		}
+		for _, turn := range turnsOfLine(codingAgentKind, line) {
+			if turn.HerdrTurnRole == HerdrTurnRolePerson {
+				personTurns = append(personTurns, &HerdrTurn{
+					HerdrTurnRole: turn.HerdrTurnRole,
+					TurnText:      turn.TurnText,
+					TurnAt:        turn.TurnAt,
+				})
+			}
 		}
 	}
 }

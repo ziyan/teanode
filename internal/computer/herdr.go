@@ -1056,7 +1056,20 @@ func (self *Herdr) read(ctx context.Context, arguments *HerdrArguments) (*HerdrR
 	default:
 		return nil, fmt.Errorf("unknown turn filter %q", arguments.HerdrTurnFilter)
 	}
-	turns, isTruncated, err := readTranscriptTail(session.TranscriptPath, session.CodingAgentKind, turnCount, offset, arguments.BeforeTurnID, filter)
+	file, err := os.Open(session.TranscriptPath)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read the history of %s: %w", session.named(), err)
+	}
+	defer func() { _ = file.Close() }()
+	transcriptInfo, err := file.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("cannot read the history of %s: %w", session.named(), err)
+	}
+	boundary, err := parseHerdrTurnBoundary(arguments.BeforeTurnID, transcriptInfo.Size())
+	if err != nil {
+		return nil, fmt.Errorf("cannot read the history of %s: %w", session.named(), err)
+	}
+	turns, isTruncated, err := readTurnPage(file, transcriptInfo.Size(), session.CodingAgentKind, turnCount, offset, boundary, filter)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the history of %s: %w", session.named(), err)
 	}
@@ -1071,7 +1084,18 @@ func (self *Herdr) read(ctx context.Context, arguments *HerdrArguments) (*HerdrR
 	}
 	queued := []*HerdrTurn{}
 	if offset == 0 && arguments.BeforeTurnID == "" && arguments.HerdrTurnFilter != HerdrTurnFilterFiles {
-		queued = self.queuedTurns(session, turns, time.Now())
+		now := time.Now()
+		acceptanceTurns := turns
+		if isTruncated {
+			if firstSend, hasPendingPrompt := self.firstPendingPromptFile(session, now); hasPendingPrompt {
+				// A prompt may already be on an older page, even on the
+				// first read after it was sent.
+				if personTurns, err := readPersonTurns(ctx, file, transcriptInfo, firstSend, session.CodingAgentKind); err == nil {
+					acceptanceTurns = personTurns
+				}
+			}
+		}
+		queued = self.queuedTurns(session, acceptanceTurns, now)
 	}
 	result := &HerdrReadResult{HerdrSession: session, Turns: append(turns, queued...), IsTruncated: isTruncated}
 	if isTruncated {
@@ -1211,6 +1235,7 @@ func (self *Herdr) send(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 		mentions, isEnterPressedAgain = herdrFileMentions(session.CodingAgentKind, filePaths, text != "")
 		text = strings.TrimSpace(mentions + " " + text)
 	}
+	transcriptBeforeSend, _ := os.Stat(session.TranscriptPath)
 	sentAt := time.Now()
 	err = self.client.call(ctx, "agent.prompt", map[string]any{"target": session.PaneID, "text": text}, nil)
 	// A prompt is typed into the pane too: its kept screen is old now.
@@ -1218,7 +1243,7 @@ func (self *Herdr) send(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	if err != nil {
 		return nil, fmt.Errorf("the text may not have been typed into %s; look at its screen before sending again: %w", session.named(), err)
 	}
-	self.rememberSent(session.PaneID, session.CodingSessionID, arguments.Text, filePaths, sentAt)
+	self.rememberSent(session.PaneID, session.CodingSessionID, arguments.Text, filePaths, sentAt, transcriptBeforeSend)
 	if isEnterPressedAgain {
 		time.Sleep(herdrKeyGap)
 		if err := self.client.sendKeys(ctx, session.PaneID, []string{"enter"}); err != nil {
