@@ -167,15 +167,35 @@ struct ShoppingListItemTile: View {
     let groupName: String
     let check: ShoppingRowCheck
     let onOpen: () -> Void
+    let onNeedAgain: () -> Void
+    let onRemove: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ShoppingPictureView(item: item, size: nil, isZoomable: true)
                 .opacity(check.isChecked ? 0.6 : 1)
-            Text(verbatim: groupName)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            HStack {
+                Text(verbatim: groupName)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Menu {
+                    if item.isNotNeeded {
+                        Button("Need again", systemImage: "arrow.uturn.backward", action: onNeedAgain)
+                    }
+                    Button("Remove", systemImage: "trash", role: .destructive, action: onRemove)
+                        .tint(.red)
+                } label: {
+                    Label("More", systemImage: "ellipsis")
+                        .labelStyle(.iconOnly)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .actionColor()
+                .accessibilityValue(Text(verbatim: item.itemDescription))
+            }
             HStack(alignment: .top, spacing: 6) {
                 Button(action: check.onToggle) {
                     ShoppingCheckMark(isChecked: check.isChecked)
@@ -298,6 +318,12 @@ struct ShoppingItemSheet: View {
             }
             .navigationTitle("Item")
             .navigationBarTitleDisplayMode(.inline)
+            .alert("Remove \(shown.itemDescription) from the list?", isPresented: $isConfirmingRemove) {
+                Button("Remove", role: .destructive) { Task { await remove() } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("It is taken off the list for everyone it is shared with.")
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -443,11 +469,6 @@ struct ShoppingItemSheet: View {
                 .tint(.red)
                 .actionColor(isDestructive: true)
                 .disabled(isWorking)
-                .confirmationDialog("Remove \(shown.itemDescription) from the list?", isPresented: $isConfirmingRemove, titleVisibility: .visible) {
-                    Button("Remove", role: .destructive) { Task { await remove() } }
-                } message: {
-                    Text("It is taken off the list for everyone it is shared with.")
-                }
         }
     }
 

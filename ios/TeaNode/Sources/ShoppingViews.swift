@@ -348,6 +348,15 @@ struct ShoppingListScreen: View {
             .onChange(of: model.isDeleted) { _, isDeleted in
                 if isDeleted { dismiss() }
             }
+            .alert(
+                "Remove from the list", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                presenting: removing
+            ) { chosen in
+                Button("Remove", role: .destructive) { Task { await model.remove(chosen) } }
+                Button("Cancel", role: .cancel) {}
+            } message: { chosen in
+                Text("\(chosen.itemDescription) is taken off the list for everyone it is shared with.")
+            }
             .modifier(sheets)
             .sheet(isPresented: $isShowingCart) {
                 ShoppingCartSheet(
@@ -535,24 +544,13 @@ struct ShoppingListScreen: View {
         .listRowBackground(Color.clear)
     }
 
-    /// A tile has no swipe: Need again and Remove are in its menu.
+    /// A tile has its own menu. A context menu in this grid belongs to the
+    /// whole list row, which can hold more than one tile.
     private func tile(_ item: ShoppingItem, groupName: String) -> some View {
-        ShoppingListItemTile(item: item, groupName: groupName, check: check(item)) { editing = item }
-            .contextMenu {
-                if item.isNotNeeded {
-                    Button("Need again", systemImage: "arrow.uturn.backward") { needingAgain = item }
-                }
-                Button("Remove", systemImage: "trash", role: .destructive) { removing = item }
-                    .tint(.red)
-            }
-            .confirmationDialog(
-                "Remove from the list", isPresented: Binding(get: { removing?.id == item.id }, set: { if !$0 { removing = nil } }),
-                titleVisibility: .visible, presenting: removing
-            ) { chosen in
-                Button("Remove", role: .destructive) { Task { await model.remove(chosen) } }
-            } message: { chosen in
-                Text("\(chosen.itemDescription) is taken off the list for everyone it is shared with.")
-            }
+        ShoppingListItemTile(
+            item: item, groupName: groupName, check: check(item), onOpen: { editing = item },
+            onNeedAgain: { needingAgain = item }, onRemove: { removing = item }
+        )
     }
 
     private func row(_ item: ShoppingItem) -> some View {
@@ -574,14 +572,6 @@ struct ShoppingListScreen: View {
                     Label("Remove", systemImage: "trash")
                 }
                 .tint(.red)
-            }
-            .confirmationDialog(
-                "Remove from the list", isPresented: Binding(get: { removing?.id == item.id }, set: { if !$0 { removing = nil } }),
-                titleVisibility: .visible, presenting: removing
-            ) { chosen in
-                Button("Remove", role: .destructive) { Task { await model.remove(chosen) } }
-            } message: { chosen in
-                Text("\(chosen.itemDescription) is taken off the list for everyone it is shared with.")
             }
     }
 
