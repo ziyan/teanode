@@ -32,6 +32,12 @@ import (
 // The bounds of a read.
 const (
 	transcriptFirstChunkBytes = 1 << 20
+	// transcriptFilteredMostBytes is how far back from the page's end a
+	// filtered read (files, or conversation only) looks for its turns. Each
+	// view polls while it is open, and a filter that matched little would
+	// otherwise read and parse the whole history every time. Past it the page
+	// is marked truncated, and the next page carries on before its first turn.
+	transcriptFilteredMostBytes = 8 << 20
 	// transcriptMostChunkBytes is how far back from its end a session's
 	// last request is looked for (see readSessionRequest).
 	transcriptMostChunkBytes = 16 << 20
@@ -281,7 +287,13 @@ func readTurnPage(file io.ReaderAt, size int64, codingAgentKind string, turnCoun
 		if filter != nil {
 			turns = filter(turns)
 		}
-		if len(turns)-offset >= turnCount || !isCut {
+		// How far before the page's end this chunk reached.
+		scannedBytes := chunk
+		if boundary != nil {
+			scannedBytes -= size - boundary.lineOffset
+		}
+		isFilteredEnough := filter != nil && scannedBytes >= transcriptFilteredMostBytes
+		if len(turns)-offset >= turnCount || !isCut || isFilteredEnough {
 			turns = turns[:max(len(turns)-offset, 0)]
 			isTruncated := isCut || len(turns) > turnCount
 			if len(turns) > turnCount {

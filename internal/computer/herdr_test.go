@@ -1760,3 +1760,33 @@ func TestCodexKeepsItsTurnsWhenAnotherPaneOpensInItsDirectory(t *testing.T) {
 		t.Fatal("replacement process inherited the original history")
 	}
 }
+
+func TestAFilteredReadStopsLookingFarBack(t *testing.T) {
+	var history strings.Builder
+	history.WriteString(`{"type":"user","message":{"content":"An early question."}}` + "\n")
+	output := strings.Repeat("x", 4000)
+	for history.Len() < 4*transcriptFilteredMostBytes {
+		fmt.Fprintf(&history, `{"type":"user","message":{"content":[{"type":"tool_result","content":%q}]}}`+"\n", output)
+	}
+	data := []byte(history.String())
+	reader := &countingReader{reader: strings.NewReader(string(data))}
+	conversationOnly := func(turns []*HerdrTurn) []*HerdrTurn {
+		var kept []*HerdrTurn
+		for _, turn := range turns {
+			if turn.HerdrTurnRole == HerdrTurnRolePerson {
+				kept = append(kept, turn)
+			}
+		}
+		return kept
+	}
+	turns, isTruncated, err := readTurnPage(reader, int64(len(data)), CodingAgentKindClaude, 10, 0, nil, conversationOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(turns) != 0 || !isTruncated {
+		t.Fatalf("a read that found nothing near the end should say there is more: %d turns, truncated %v", len(turns), isTruncated)
+	}
+	if reader.byteCount > 4*transcriptFilteredMostBytes/2+transcriptFirstChunkBytes {
+		t.Errorf("read %d bytes of %d", reader.byteCount, len(data))
+	}
+}
