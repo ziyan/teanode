@@ -55,12 +55,16 @@ both defer. Neither a deferral nor a shutdown cancellation consumes the failure
 allowance. A manual retry of a dead or cancelled job clears its failure count
 and terminal timestamp, while retaining the claim attempt count for diagnostics.
 
-Every dead job, or every dead job of one kind, can be put back at once
-(`RetryAgentJobs`, `teanode agent admin retry --all [--kind K]`, and "Retry
-all" beside the list on the dashboard, iPhone and Android). A key (agent,
-kind and subject) that has open work is skipped, and one with several dead rows
-comes back once, from the newest, because the database allows one open job for
-each key.
+Every job that died in the last seven days, or every one of one kind, can be
+put back at once (`RetryAgentJobs`, `teanode agent admin retry --all [--kind
+K]`, and "Retry all" beside the list on the dashboard, iPhone and Android).
+Without a kind, the kinds that send something to somebody are left out:
+`send`, `reply`, `alert`, `speak_first`, `goal` and `answer_later`. Put back
+weeks later, a dead send would send its mail then; such a job is retried by
+naming its kind, or one at a time. A job that died more than seven days ago
+is only retried by itself. A key (agent, kind and subject) that has open work
+is skipped, and one with several dead rows comes back once, from the newest,
+because the database allows one open job for each key.
 
 ### A provider out of allowance
 
@@ -68,22 +72,34 @@ A provider that refuses for want of allowance (a plan's window spent, a 429, a
 402, or an account out of credit) is held back by the registry in
 `internal/llm/hold.go` until the time it gave: the plan's reset, a
 `Retry-After`, a minute when it said nothing, or 30 minutes for an account out
-of credit, which gives no time. While it is held, a call to it returns an
-`llm.LimitError` without a request. A job whose error is a `LimitError` goes
-back to the queue for that time, plus up to a minute, and no failure is
-counted, so a limit, however long, never makes a job dead.
+of credit, which gives no time. A plain rate limit (a 429 that is neither a
+plan's spent window nor an account out of credit) holds back only the model it
+was answered for, since providers count requests per model; the others,
+including the embedding model beside a chat model, keep going. While it is
+held, a call to it returns an `llm.LimitError` without a request. A 429 that
+says one request is larger than the whole per-minute allowance ("Request too
+large ... tokens per min") is not a limit: waiting does not help, so it is an
+ordinary failure.
+
+A job whose error is a `LimitError` goes back to the queue for that time, plus
+up to a minute, and no failure is counted, so a limit that passes never makes
+a job dead. One that does not pass is bounded: once a job has been claimed
+more than 500 times and was made more than two days ago, a limit counts as a
+failure and takes the retry ladder like any other.
 
 What came in meanwhile is caught up after the reset:
 
 - Mail without triage, and mail without vectors, is queued again by a sweep
   every ten minutes (`catch_up.go`), newest first, skipping mail whose triage
   already ended for that mailbox (done, dead or cancelled) and, unless the
-  mailbox's backfill is `all`, mail older than its first triage (for vectors,
+  mailbox's backfill is `all`, mail added or received before its first triage
+  (received matters too, as a folder move or an IMAP import gives old mail a
+  new mailbox item; for vectors,
   older than the mailbox's first vector, since a mailbox that searches need not
   triage; one with no vector yet is left to delivery and the grant's backfill).
   Photos described without a vector get one from the same sweep, run beside the
   tick so that a slow embedding model does not stop the worker claiming jobs.
-  The sweep waits while the provider is held.
+  The sweep waits while the model it queues for is held.
 - A person's message refused for a limit gets a note saying when it will be
   answered, and an `answer_later` job carries the turn on then, if the
   conversation still ends on that person's message.

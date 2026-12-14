@@ -63,6 +63,27 @@ model; catch up on everything missed, not a recent window.
   Rationale: no reset time is given; someone may pay at any moment.
 - Decision: a 429 with neither a reset time nor out-of-credit words is held for
   its Retry-After, or one minute when none is given.
+- Decision (review): such a plain rate limit holds only the model it was
+  answered for; a plan's spent window, a 402 and an account out of credit hold
+  the whole provider.
+  Rationale: providers count requests per model, and one hold for the whole
+  provider let a rate limit on the embedding model refuse every chat turn.
+- Decision (review): a 429 saying one request is larger than the per-minute
+  allowance ("Request too large ... tokens per min") is not a limit.
+  Rationale: the same request is refused after every reset, so it would be
+  requeued for ever and hold the model each time.
+- Decision (review): a job claimed more than 500 times and made more than two
+  days ago takes the retry ladder for its next limit.
+  Rationale: a backstop for a refusal that never passes; both bounds have to
+  hold so that a wait for a weekly window, or a few busy hours, still waits.
+- Decision (review): the catch-up also leaves out mail received before its
+  boundary, not only mail added before it.
+  Rationale: a folder move or an IMAP import gives old mail a new mailbox
+  item.
+- Decision (review): retrying every dead job at once reaches only jobs that
+  died in the last seven days, and leaves out `send`, `reply`, `alert`,
+  `speak_first`, `goal` and `answer_later` unless the kind is named.
+  Rationale: a weeks-old dead send would otherwise send its mail now.
 - Decision: a recording chunk refused before any work gets a new attempt state,
   `refused`, which does not count toward the chunk's six attempts.
   Rationale: an account out of credit is asked every 30 minutes, which would
@@ -142,7 +163,8 @@ conversation still ends on that person's message.
 
 Milestone 6. GraphQL: each provider in the agent settings gains
 `limitedUntil` and `isOutOfCredit`; a `retryAgentJobs(kind)` mutation retries
-every dead job (of a kind). The dashboard's provider settings and plan usage
+every job that died in the last seven days (of a kind; without one, not the
+kinds that send something). The dashboard's provider settings and plan usage
 show "Out of allowance until 14:05" or "Out of credit"; the dead-letter list
 gets "Retry all". The same on the iPhone (`ManageServerViews.swift`,
 `OversightViews.swift`), Android (`AgentProviderScreens.kt`,
