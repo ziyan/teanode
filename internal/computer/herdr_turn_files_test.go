@@ -261,13 +261,86 @@ func TestAPromptShowsQueuedUntilTheHistoryHasIt(t *testing.T) {
 
 	// An idle session that never took one.
 	sentAt := time.Now()
-	herdr.rememberSent("w1:p1", "", "never typed", nil, sentAt)
+	herdr.rememberSent("w1:p1", "", "never typed", nil, sentAt, nil)
 	idle := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateIdle}
 	if queued := herdr.queuedTurns(idle, nil, sentAt.Add(time.Minute)); len(queued) != 1 {
 		t.Errorf("a minute on: %d queued", len(queued))
 	}
 	if queued := herdr.queuedTurns(idle, nil, sentAt.Add(3*time.Minute)); len(queued) != 0 {
 		t.Errorf("three minutes on, idle: %d queued", len(queued))
+	}
+}
+
+func TestHerdrClearsAcceptedPromptOutsideNewestPage(t *testing.T) {
+	const paneId = "w1:p1"
+	const promptText = "Check the attached diagram."
+	for _, codingAgentKind := range []string{CodingAgentKindCodex, CodingAgentKindClaude} {
+		t.Run(codingAgentKind, func(t *testing.T) {
+			var herdr *Herdr
+			var historyPath, personRecord, agentRecord string
+			switch codingAgentKind {
+			case CodingAgentKindCodex:
+				home := t.TempDir()
+				codingSessionId := "0000-aaaa"
+				historyPath = writeCodexHistory(t, home, codingSessionId, `{"type":"event_msg","payload":{"type":"task_started"}}`+"\n")
+				fake := startFakeHerdr(t, home)
+				fake.setAgent(paneId, codingAgentKind, "working", codingSessionId, readHerdrFixture(t, "codex-idle"))
+				herdr = NewHerdr(home)
+				personRecord = `{"timestamp":%q,"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_image","image_url":"data:image/png;base64,%s"},{"type":"input_text","text":%q}]}}`
+				agentRecord = `{"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Checking the diagram."}]}}`
+			case CodingAgentKindClaude:
+				herdr, _, historyPath = claudeSessionForTest(t, paneId, "working", nil)
+				personRecord = `{"timestamp":%q,"type":"attachment","attachment":{"type":"queued_command","humanTurn":true,"prompt":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":%q}},{"type":"text","text":%q}]}}`
+				agentRecord = `{"type":"assistant","message":{"content":"Checking the diagram."}}`
+			}
+
+			ctx := context.Background()
+			pictureBytes := pngForTest(t, 8, 8)
+			if _, err := RunHerdr(ctx, herdr, "herdr_send", &HerdrArguments{
+				PaneID: paneId, Text: promptText, HerdrFiles: []*HerdrFile{{FileName: "diagram.png", FileContent: pictureBytes}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			readPage := func() *HerdrReadResult {
+				t.Helper()
+				read, err := RunHerdr(ctx, herdr, "herdr_read", &HerdrArguments{PaneID: paneId, TurnCount: 2})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return read.(*HerdrReadResult)
+			}
+			if page := readPage(); len(page.Turns) != 1 || !page.Turns[0].IsQueued || len(page.Turns[0].TurnFiles) != 1 {
+				t.Fatal("the prompt and its picture should appear while still queued")
+			}
+
+			transcript, err := os.OpenFile(historyPath, os.O_APPEND|os.O_WRONLY, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = transcript.Close() })
+			if _, err := fmt.Fprintf(transcript, personRecord+"\n"+strings.Repeat(agentRecord+"\n", 3),
+				time.Now().UTC().Format(time.RFC3339Nano), base64.StdEncoding.EncodeToString(pictureBytes), promptText); err != nil {
+				t.Fatal(err)
+			}
+			const stillWaitingText = "Also check the caption."
+			if _, err := RunHerdr(ctx, herdr, "herdr_send", &HerdrArguments{PaneID: paneId, Text: stillWaitingText}); err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				page := readPage()
+				if !page.IsTruncated || page.NextOffset != 2 || len(page.Turns) != 3 {
+					t.Fatalf("expected two recorded turns and one queued turn, got %d turns with offset %d", len(page.Turns), page.NextOffset)
+				}
+				for _, turn := range page.Turns[:2] {
+					if turn.HerdrTurnRole != HerdrTurnRoleAgent || turn.IsQueued {
+						t.Fatal("expected only recent agent turns on the displayed page")
+					}
+				}
+				if turn := page.Turns[2]; !turn.IsQueued || turn.TurnText != stillWaitingText {
+					t.Fatal("expected only the prompt still waiting to show as queued")
+				}
+			}
+		})
 	}
 }
 
@@ -279,10 +352,10 @@ func TestPromptsThatNeverBecomeTurnsAreNotShownWaiting(t *testing.T) {
 	herdr := NewHerdr(t.TempDir())
 	working := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking, CodingSessionID: "session-one"}
 	sentAt := time.Now()
-	herdr.rememberSent("w1:p1", "session-one", "/restart", nil, sentAt)
-	herdr.rememberSent("w1:p1", "session-one", "an answer typed into a form", nil, sentAt.Add(time.Second))
-	herdr.rememberSent("w1:p1", "session-one", "then a real message", nil, sentAt.Add(2*time.Second))
-	herdr.rememberSent("w1:p1", "session-one", "and one still waiting", nil, sentAt.Add(3*time.Second))
+	herdr.rememberSent("w1:p1", "session-one", "/restart", nil, sentAt, nil)
+	herdr.rememberSent("w1:p1", "session-one", "an answer typed into a form", nil, sentAt.Add(time.Second), nil)
+	herdr.rememberSent("w1:p1", "session-one", "then a real message", nil, sentAt.Add(2*time.Second), nil)
+	herdr.rememberSent("w1:p1", "session-one", "and one still waiting", nil, sentAt.Add(3*time.Second), nil)
 	takenAt := sentAt.Add(4 * time.Second)
 	turns := []*HerdrTurn{{HerdrTurnRole: HerdrTurnRolePerson, TurnText: "then a real message", TurnAt: &takenAt}}
 	queued := herdr.queuedTurns(working, turns, sentAt.Add(5*time.Second))
@@ -300,9 +373,9 @@ func TestOnlySlashCommandsAreNotShownWaiting(t *testing.T) {
 	herdr := NewHerdr(t.TempDir())
 	working := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking}
 	sentAt := time.Now()
-	herdr.rememberSent("w1:p1", "", "/compact", nil, sentAt)
-	herdr.rememberSent("w1:p1", "", "/model small", nil, sentAt)
-	herdr.rememberSent("w1:p1", "", "/example/project/README.md needs a shorter introduction", nil, sentAt.Add(time.Second))
+	herdr.rememberSent("w1:p1", "", "/compact", nil, sentAt, nil)
+	herdr.rememberSent("w1:p1", "", "/model small", nil, sentAt, nil)
+	herdr.rememberSent("w1:p1", "", "/example/project/README.md needs a shorter introduction", nil, sentAt.Add(time.Second), nil)
 	queued := herdr.queuedTurns(working, nil, sentAt.Add(2*time.Second))
 	if len(queued) != 1 || !strings.HasPrefix(queued[0].TurnText, "/example/project/README.md") {
 		t.Fatalf("waiting: %+v", queued)
@@ -317,8 +390,8 @@ func TestFilesSentAloneDoNotClearAnEarlierPromptByAnOldTurn(t *testing.T) {
 	sentAt := time.Now()
 	oldAt := sentAt.Add(-2 * time.Second)
 	turns := []*HerdrTurn{{HerdrTurnRole: HerdrTurnRolePerson, TurnText: "an older request", TurnAt: &oldAt}}
-	herdr.rememberSent("w1:p1", "", "a text prompt", nil, sentAt)
-	herdr.rememberSent("w1:p1", "", "", []string{"/example/one.png"}, sentAt.Add(time.Second))
+	herdr.rememberSent("w1:p1", "", "a text prompt", nil, sentAt, nil)
+	herdr.rememberSent("w1:p1", "", "", []string{"/example/one.png"}, sentAt.Add(time.Second), nil)
 	queued := herdr.queuedTurns(working, turns, sentAt.Add(2*time.Second))
 	if len(queued) != 1 || queued[0].TurnText != "a text prompt" {
 		t.Fatalf("waiting: %+v", queued)
@@ -330,8 +403,8 @@ func TestFilesSentAloneDoNotClearAnEarlierPromptByAnOldTurn(t *testing.T) {
 func TestStaleReadKeepsOtherSessionsPromptsAndOrder(t *testing.T) {
 	herdr := NewHerdr(t.TempDir())
 	sentAt := time.Now()
-	herdr.rememberSent("w1:p1", "session-two", "second", nil, sentAt.Add(time.Second))
-	herdr.rememberSent("w1:p1", "session-two", "first", nil, sentAt)
+	herdr.rememberSent("w1:p1", "session-two", "second", nil, sentAt.Add(time.Second), nil)
+	herdr.rememberSent("w1:p1", "session-two", "first", nil, sentAt, nil)
 	stale := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking, CodingSessionID: "session-one"}
 	if queued := herdr.queuedTurns(stale, nil, sentAt.Add(2*time.Second)); len(queued) != 0 {
 		t.Fatalf("stale read shows: %+v", queued)
@@ -352,8 +425,8 @@ func TestTextMatchOlderThanTheSendDoesNotClearAnEarlierPrompt(t *testing.T) {
 	sentAt := time.Now()
 	olderAt := sentAt.Add(time.Second - herdrSentSlack/2)
 	turns := []*HerdrTurn{{HerdrTurnRole: HerdrTurnRolePerson, TurnText: "repeat the last step", TurnAt: &olderAt}}
-	herdr.rememberSent("w1:p1", "", "an earlier request", nil, sentAt)
-	herdr.rememberSent("w1:p1", "", "repeat the last step", nil, sentAt.Add(time.Second))
+	herdr.rememberSent("w1:p1", "", "an earlier request", nil, sentAt, nil)
+	herdr.rememberSent("w1:p1", "", "repeat the last step", nil, sentAt.Add(time.Second), nil)
 	queued := herdr.queuedTurns(working, turns, sentAt.Add(2*time.Second))
 	if len(queued) != 1 || queued[0].TurnText != "an earlier request" {
 		t.Fatalf("waiting: %+v", queued)
@@ -365,8 +438,8 @@ func TestTextMatchOlderThanTheSendDoesNotClearAnEarlierPrompt(t *testing.T) {
 func TestKeptPromptsStayInSendOrderAcrossSessions(t *testing.T) {
 	herdr := NewHerdr(t.TempDir())
 	sentAt := time.Now()
-	herdr.rememberSent("w1:p1", "session-one", "oldest", nil, sentAt)
-	herdr.rememberSent("w1:p1", "session-two", "newest", nil, sentAt.Add(2*time.Second))
+	herdr.rememberSent("w1:p1", "session-one", "oldest", nil, sentAt, nil)
+	herdr.rememberSent("w1:p1", "session-two", "newest", nil, sentAt.Add(2*time.Second), nil)
 	one := &HerdrSession{PaneID: "w1:p1", HerdrSessionState: HerdrSessionStateWorking, CodingSessionID: "session-one"}
 	if queued := herdr.queuedTurns(one, nil, sentAt.Add(3*time.Second)); len(queued) != 1 {
 		t.Fatalf("session one: %+v", queued)
