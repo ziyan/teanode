@@ -138,3 +138,50 @@ func TestProviderLimitDefersJobWithoutFailure(test *testing.T) {
 		})
 	}
 }
+
+// A limit that comes back after every reset is not one that passes: a job
+// that has been claimed for it many times over two days takes the retry
+// ladder, and ends dead like any other failure, instead of being claimed
+// and refused for ever. A job that waited long but was claimed only a few
+// times, for a plan's weekly window, or one claimed often within a day,
+// keeps waiting.
+func TestEndlessLimitTakesTheRetryLadder(test *testing.T) {
+	createdAt := time.Unix(1000, 0)
+	limit := &llm.LimitError{Provider: "fixture", Until: createdAt.Add(time.Minute), Err: errors.New("slow down")}
+	cases := []struct {
+		name           string
+		attempts       int
+		age            time.Duration
+		wantIsDeferred bool
+	}{
+		{name: "few claims over a week", attempts: 3, age: 7 * 24 * time.Hour, wantIsDeferred: true},
+		{name: "many claims within a day", attempts: limitWaitAttemptBound + 1, age: 20 * time.Hour, wantIsDeferred: true},
+		{name: "many claims over two days", attempts: limitWaitAttemptBound + 1, age: limitWaitAgeBound + time.Hour, wantIsDeferred: false},
+	}
+	for _, scenario := range cases {
+		test.Run(scenario.name, func(test *testing.T) {
+			job := &models.AgentJob{CreatedAt: createdAt, Attempts: scenario.attempts}
+			finishedAt := createdAt.Add(scenario.age)
+			outcome := outcomeForJob(job, limit, finishedAt)
+			isDeferred := outcome.JobStatus == models.AgentJobQueued && outcome.FailureCount == 0
+			if isDeferred != scenario.wantIsDeferred {
+				test.Fatalf("outcome = %+v, want deferred %v", outcome, scenario.wantIsDeferred)
+			}
+			if scenario.wantIsDeferred {
+				return
+			}
+			// From here on every limit counts, and the ladder ends in dead.
+			for failureCount := 1; failureCount <= len(retryLadder)+1; failureCount++ {
+				if outcome.FailureCount != failureCount {
+					test.Fatalf("failure count: %+v", outcome)
+				}
+				if failureCount > len(retryLadder) && outcome.JobStatus != models.AgentJobDead {
+					test.Fatalf("an endless limit never ends the job: %+v", outcome)
+				}
+				job.FailureCount = outcome.FailureCount
+				job.Attempts++
+				outcome = outcomeForJob(job, limit, finishedAt)
+			}
+		})
+	}
+}

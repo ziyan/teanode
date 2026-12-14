@@ -759,7 +759,7 @@ func (self *Agent) execute(job *models.AgentJob, now time.Time) {
 	outcome := outcomeForJob(job, err, now.Add(time.Since(startedAt)))
 	if outcome.JobStatus == models.AgentJobDead {
 		log.Errorf("%s job %s gave up after %d failures: %s", job.Kind, job.ID, outcome.FailureCount, outcome.ErrorMessage)
-	} else if _, isLimit := llm.LimitOf(err); isLimit {
+	} else if _, isLimit := llm.LimitOf(err); isLimit && outcome.FailureCount == job.FailureCount {
 		// Info, not Notice: every job waiting on the same provider reports
 		// it, and the registry already said once that the provider is held.
 		log.Infof("%s job %s waits until %s for a provider's allowance: %s", job.Kind, job.ID, outcome.NotBefore.UTC().Format(time.RFC3339), outcome.ErrorMessage)
