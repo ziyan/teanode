@@ -151,6 +151,9 @@ func rememberWorldFor(t *testing.T, embedding bool, answer func(prompt string) s
 	// the person and so needs somebody to act as.
 	operations := &fakeOperations{permissions: models.NewEffectivePermissions(nil)}
 	world.worker.SetOperationsFactory(func(context.Context, *models.User) (agent.Operations, error) { return operations, nil })
+	// The filing run is what these tests watch; a sweep compacting the same
+	// long conversation beside it would add a note after the last message.
+	world.worker.PauseQuietCompaction()
 
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		var err error
