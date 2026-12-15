@@ -162,6 +162,8 @@
                 answer = #"{"data":{"ReportingCurrency":{"reportingCurrencyCode":"USD","isChosen":true}}}"#
             } else if query.contains("ReadAIConsent") {
                 answer = Self.aiConsent(isConsentNeeded: Self.screen == "ai-consent")
+            } else if query.contains("ReadAgentVoiceTimings") {
+                answer = #"{"data":{"ReadAgentVoiceTimings":{"overall":{"turnCount":37,"answerWait":{"sampleCount":37,"medianMS":1400,"ninetiethPercentMS":2600}}}}}"#
             } else if query.contains("ReadAgentVoice") {
                 // The conversation and the journal ask whether dictation and voice messages are offered (the document that names
                 // isVoiceMessageAvailable): they are, so the screens show the microphone, the call button and the voice mode. The

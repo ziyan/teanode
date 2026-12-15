@@ -644,6 +644,8 @@ struct AgentSpeechVoiceView: View {
     @State private var chosenVoice: String?
     @State private var player: AVAudioPlayer?
     @State private var isPlaying = false
+    /// How long calls have taken to answer, once the server has said.
+    @State private var timings: VoiceTimings?
 
     var body: some View {
         Form {
@@ -670,12 +672,27 @@ struct AgentSpeechVoiceView: View {
                             .actionColor()
                     }
                     .disabled(isPlaying)
+                } footer: {
+                    if let timingsText {
+                        Text(timingsText)
+                    }
                 }
             }
         }
         .navigationTitle("Speaking voice")
+        .task { timings = try? await model.connection.voiceTimings() }
         .onDisappear { player?.stop() }
         .toast(done: Bindable(model).doneText, problem: Bindable(model).problemText)
+    }
+
+    /// One line on how fast calls answer, or nothing when none is timed.
+    private var timingsText: String? {
+        guard let summary = timings?.summary() else { return nil }
+        if summary.turnCount == 1 {
+            return String(localized: "Calls answer in about \(summary.medianSecondsText) s (\(summary.slowestSecondsText) s at the slowest tenth), over 1 turn.")
+        }
+        return String(
+            localized: "Calls answer in about \(summary.medianSecondsText) s (\(summary.slowestSecondsText) s at the slowest tenth), over \(summary.turnCount) turns.")
     }
 
     private func choose(_ speechVoice: String) {
