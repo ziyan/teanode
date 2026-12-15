@@ -17,6 +17,9 @@ public struct VoiceEvent: Decodable, Sendable, Equatable {
     /// (speechStopped and transcriptFinal), in milliseconds on the recording's timeline.
     public var utteranceStartMS: Int64? = nil
     public var utteranceEndMS: Int64? = nil
+    /// On a call's ready: the words the call says by itself. Nil from a
+    /// server that does not know them.
+    public var voiceCues: VoiceCueTexts? = nil
 }
 
 /// VoiceAvailability is whether the person may call their agent, the rate
