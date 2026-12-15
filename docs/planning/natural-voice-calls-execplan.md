@@ -29,9 +29,10 @@ To see it working: start a call in the drawer (or the app), hear the greeting, a
 - [x] (2026-12-15) Studied the open-source agent (partial transcripts judged for a complete request, tool calls run beside the conversation, delegated jobs that report back, per-step timing logs) and TeaNode's voice call, socket, surfaces, ask loop and the three clients.
 - [x] (2026-12-15) Milestone 1: server: spoken-surface parity, voice cues and greeting in the `ready` event, `end_call`, background work reported in the voice style, eagerness setting, timing storage and reads (GraphQL, CLI, tool).
 - [x] (2026-12-15) Milestone 2: dashboard drawer: greeting, acknowledgements, busy acknowledgement, still-working cue, localized backchannel, hang up on `end_call`, timings sent; the voice settings show the medians.
-- [ ] Milestone 3: iPhone: the same as the drawer, including backchannel, which it lacks today.
-- [ ] Milestone 4: Android: the same.
-- [ ] Milestone 5: docs (`voice.md`, `command-line.md`, configuration), review, deploy, TestFlight and Android builds, try a call on each.
+- [x] (2026-12-15) Milestone 3: iPhone: the same as the drawer, including backchannel; the speaking voice page shows the medians, the server's voice page sets eagerness.
+- [x] (2026-12-15) Milestone 4: Android: the same.
+- [x] (2026-12-15) Milestone 5: docs (`voice.md`, `command-line.md`, configuration), deployed, TestFlight and Android tester builds sent.
+- [ ] Try a call on each of the dashboard, the iPhone and Android, and read the first timings back.
 
 
 ## Surprises & Discoveries
@@ -40,6 +41,8 @@ To see it working: start a call in the drawer (or the app), hear the greeting, a
 - The provider's transcription (`gpt-4o-transcribe`) writes words only after it has decided the utterance ended, so there are no words to act on mid-sentence. Starting before the person finishes, as the studied agent does, would need a second transcription of the audio so far every second (twice the cost) or a model that streams words while the person talks and leaves the end of the turn to the application (`gpt-realtime-whisper`, refused by our configuration today). That is left for after the timings say how much of the silence is the end-of-turn wait.
 - The backchannel words are English only (`BACKCHANNEL_WORDS`), so an agent speaking Chinese or Japanese says "Mm-hmm." in English.
 - A turn woken by finished background work has the surface `background`, whose prompt says nothing about voice, so on a call its answer is written for a screen and then read aloud.
+- The server makes at most four pieces of speech at once for a call. Asking for every cue's sound when the call opens took that room from the first answer, so cues got an allowance of their own (three) and clients ask for them one at a time.
+- A new table must be given a storage usage area (`internal/storageusage/areas.go`); the test that says so runs only against a database, so a run without one passes.
 
 
 ## Decision Log
@@ -55,7 +58,7 @@ To see it working: start a call in the drawer (or the app), hear the greeting, a
 
 ## Outcomes & Retrospective
 
-(To be written when the milestones are done.)
+Built on every surface in one change and deployed. What is not known yet is how it sounds: the cue audio, its fade under an answer, whether the phone's echo cancelling keeps cues out of the microphone, and the hang up after a goodbye were not heard on a real phone. The first timings read back will say whether the end-of-turn wait or the first words of the model is the larger part, which decides the next step.
 
 
 ## Context and Orientation
