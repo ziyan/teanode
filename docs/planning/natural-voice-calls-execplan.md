@@ -32,7 +32,8 @@ To see it working: start a call in the drawer (or the app), hear the greeting, a
 - [x] (2026-12-15) Milestone 3: iPhone: the same as the drawer, including backchannel; the speaking voice page shows the medians, the server's voice page sets eagerness.
 - [x] (2026-12-15) Milestone 4: Android: the same.
 - [x] (2026-12-15) Milestone 5: docs (`voice.md`, `command-line.md`, configuration), deployed, TestFlight and Android tester builds sent.
-- [ ] Try a call on each of the dashboard, the iPhone and Android, and read the first timings back.
+- [x] (2026-12-15) First call on an iPhone, on the speaker: it heard itself, hung up after a question, and said "One second" in every round. Fixed (see below) and deployed; Android build 501900 and a TestFlight build carry the app half.
+- [ ] Try a call again on each of the dashboard, the iPhone and Android, and read the timings back.
 
 
 ## Surprises & Discoveries
@@ -42,6 +43,9 @@ To see it working: start a call in the drawer (or the app), hear the greeting, a
 - The backchannel words are English only (`BACKCHANNEL_WORDS`), so an agent speaking Chinese or Japanese says "Mm-hmm." in English.
 - A turn woken by finished background work has the surface `background`, whose prompt says nothing about voice, so on a call its answer is written for a screen and then read aloud.
 - The server makes at most four pieces of speech at once for a call. Asking for every cue's sound when the call opens took that room from the first answer, so cues got an allowance of their own (three) and clients ask for them one at a time.
+- On the iPhone's speaker the phone's echo cancelling let the call's own voice through, most in the first seconds: the greeting by the person's first name came back transcribed as two short phrases the person never said, each taken as a turn. The apps now hold the microphone while they speak, unless the call is in headphones, and make the backchannel only there.
+- A small quick model called `end_call` right after answering a question, in the same message as the answer, and the loop asked it again after the goodbye: it went on calling the weather tool four more times, saying a new "One second" before each, after the call had hung up. Asked for a few words before each look, the model said them in every round despite "once a turn".
+- A failed tool result comes back wrapped as untrusted data, so the loop's check for three identical failures, which looked for `{"error"` at the start, never counted one.
 - A new table must be given a storage usage area (`internal/storageusage/areas.go`); the test that says so runs only against a database, so a run without one passes.
 
 
@@ -53,12 +57,14 @@ To see it working: start a call in the drawer (or the app), hear the greeting, a
 - Decision: a turn woken in a conversation that had a spoken turn in the last fifteen minutes is written for the ear. Recorded as `last_spoken_at` on the conversation, set when a spoken turn starts. Rationale: the wake does not know whether a call is open (it may be on another instance), and a recent spoken turn is what makes reading it aloud likely; a screen reader of the same words loses only formatting. Date: 2026-12-15.
 - Decision: timings are kept per spoken turn in a table for 30 days, and shown as medians and the 90th percentile of the last 100. Rationale: the point is to choose the next improvement from where the time goes. Date: 2026-12-15.
 - Decision: not in this plan: acting on partial words mid-sentence, a speech-to-speech model in front, and ignoring speech not meant for the agent. Each costs a second transcription, a second model or a judgement on every utterance; the timings decide whether they are worth it. Date: 2026-12-15.
+- Decision: off headphones the apps send nothing while the answer or a cue plays, and for 0.4 seconds after; the person cuts in by tapping. Rationale: echo cancelling on the speaker leaves enough to be transcribed, and a mistranscribed echo (a name heard as other words) cannot be matched against what was said. In headphones nothing comes back, so the microphone stays open there. Date: 2026-12-15.
+- Decision: `end_call` ends the turn, and is refused when the person's last words end in a question mark. The model says nothing before tools; the client's cues fill the wait. Rationale: the first real call. Date: 2026-12-15.
 - Decision: cue words are taken out of a transcript as whole words in order, and only for an utterance that overlapped a cue playing; a cue in a language written without spaces is matched as its text. Rationale: "Okay." is also the start of real words, and matching inside Chinese or Japanese words is safe only when the cue was surely heard back. Date: 2026-12-15.
 - Decision: a client measures the first turn to begin after the words were sent, by its `asked` event or AskAgent's answer, whichever comes first. Rationale: neither alone is always seen first; a turn the agent woke into at that very moment would be measured instead, which skews one sample at most. Date: 2026-12-15.
 
 ## Outcomes & Retrospective
 
-Built on every surface in one change and deployed. What is not known yet is how it sounds: the cue audio, its fade under an answer, whether the phone's echo cancelling keeps cues out of the microphone, and the hang up after a goodbye were not heard on a real phone. The first timings read back will say whether the end-of-turn wait or the first words of the model is the larger part, which decides the next step.
+Built on every surface in one change and deployed. The first call on a real iPhone showed the phone's echo cancelling does not keep the call's own voice out of the microphone on the speaker, and that a small model hangs up and narrates when asked to; both were fixed the same morning. Still not heard: the cue audio and its fade under an answer with the microphone held, a call in headphones with the backchannel, and the hang up after a real goodbye. The first timings read back will say whether the end-of-turn wait or the first words of the model is the larger part, which decides the next step.
 
 
 ## Context and Orientation
