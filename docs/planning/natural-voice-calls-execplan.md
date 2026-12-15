@@ -74,7 +74,7 @@ Clients (each the same rules). On `ready`, render each cue text once through `sp
 
 ## Concrete Steps
 
-Work in `~/.cache/claude-tmp/teanode-voice` on `feat/natural-voice-calls`. Server tests: `TEANODE_TEST_DATABASE_HOST=<container ip> go test -mod=vendor ./internal/agent/ ./internal/voice/ ./internal/api/v1api/apigraph/ -run <names>`. Web: `npx tsc`, `npx vitest run src/voice`. iPhone: CI (`ios.yml`) and the Mac. Android: station (`~/scratch/dash-android-logs/tools/station.sh`).
+From the repository root, on `feat/natural-voice-calls`. Server tests: `make test`, or one package with `TEANODE_TEST_DATABASE_HOST=<container ip> go test -mod=vendor ./internal/agent/ ./internal/voice/ ./internal/api/v1api/apigraph/ -run <names>`. Web: `npx tsc`, `npx vitest run src/voice`. iPhone: `ios.yml` in CI. Android: `./gradlew :kit:test :app:testDebugUnitTest` in `android/`.
 
 
 ## Validation and Acceptance
