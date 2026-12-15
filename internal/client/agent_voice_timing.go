@@ -6,15 +6,9 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
-const voiceWaitSelection = `{ sampleCount medianMS ninetiethPercentMS }`
-
-const voiceTimingSummarySelection = `{ surface turnCount transcriptWait ` + voiceWaitSelection + ` sendWait ` + voiceWaitSelection +
-	` firstWordsWait ` + voiceWaitSelection + ` speechWait ` + voiceWaitSelection + ` answerWait ` + voiceWaitSelection +
-	` cueWait ` + voiceWaitSelection + ` }`
-
 // DocumentReadAgentVoiceTimings reads where the time went in the latest
 // spoken turns.
-const DocumentReadAgentVoiceTimings = `query { ReadAgentVoiceTimings { overall ` + voiceTimingSummarySelection + ` bySurface ` + voiceTimingSummarySelection + ` } }`
+const DocumentReadAgentVoiceTimings = `query { ReadAgentVoiceTimings { overall { surface turnCount transcriptWait { sampleCount medianMS ninetiethPercentMS } sendWait { sampleCount medianMS ninetiethPercentMS } firstWordsWait { sampleCount medianMS ninetiethPercentMS } speechWait { sampleCount medianMS ninetiethPercentMS } answerWait { sampleCount medianMS ninetiethPercentMS } cueWait { sampleCount medianMS ninetiethPercentMS } } bySurface { surface turnCount transcriptWait { sampleCount medianMS ninetiethPercentMS } sendWait { sampleCount medianMS ninetiethPercentMS } firstWordsWait { sampleCount medianMS ninetiethPercentMS } speechWait { sampleCount medianMS ninetiethPercentMS } answerWait { sampleCount medianMS ninetiethPercentMS } cueWait { sampleCount medianMS ninetiethPercentMS } } } }`
 
 // AgentVoiceTimings sums up the latest spoken turns' timings, all of them
 // and by surface.

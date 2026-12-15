@@ -176,13 +176,7 @@ func describeRows(rows []*usageRow) []map[string]any {
 	return described
 }
 
-const voiceWaitSelection = `{ sampleCount medianMS ninetiethPercentMS }`
-
-const voiceTimingSummarySelection = `{ surface turnCount transcriptWait ` + voiceWaitSelection + ` sendWait ` + voiceWaitSelection +
-	` firstWordsWait ` + voiceWaitSelection + ` speechWait ` + voiceWaitSelection + ` answerWait ` + voiceWaitSelection +
-	` cueWait ` + voiceWaitSelection + ` }`
-
-const documentCallTimings = `query { ReadAgentVoiceTimings { overall ` + voiceTimingSummarySelection + ` bySurface ` + voiceTimingSummarySelection + ` } }`
+const documentCallTimings = `query { ReadAgentVoiceTimings { overall { surface turnCount transcriptWait { sampleCount medianMS ninetiethPercentMS } sendWait { sampleCount medianMS ninetiethPercentMS } firstWordsWait { sampleCount medianMS ninetiethPercentMS } speechWait { sampleCount medianMS ninetiethPercentMS } answerWait { sampleCount medianMS ninetiethPercentMS } cueWait { sampleCount medianMS ninetiethPercentMS } } bySurface { surface turnCount transcriptWait { sampleCount medianMS ninetiethPercentMS } sendWait { sampleCount medianMS ninetiethPercentMS } firstWordsWait { sampleCount medianMS ninetiethPercentMS } speechWait { sampleCount medianMS ninetiethPercentMS } answerWait { sampleCount medianMS ninetiethPercentMS } cueWait { sampleCount medianMS ninetiethPercentMS } } } }`
 
 // runCallTimings says where the time went in the person's latest spoken
 // turns, each wait named for what it measures.
