@@ -18,6 +18,8 @@ data class VoiceCallEvent(
     val answerSegmentId: String? = null,
     /** Some of a spoken answer: base64 of mono 16-bit PCM at 24000 Hz. */
     val answerAudio: String? = null,
+    /** On `ready` of a call: the words the call says by itself; absent from an older server. */
+    val voiceCues: VoiceCues? = null,
 )
 
 /** VoiceCallState is what a call with the agent is doing. */

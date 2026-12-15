@@ -124,7 +124,7 @@ fun ConversationCallEffects(model: ConversationModel) {
     }
     androidx.compose.runtime.DisposableEffect(model, center, turnFollowing) {
         model.onEvent = { event ->
-            center?.agentVoice?.value?.follow(event.runId, event.kind, event.text, event.note)
+            center?.agentVoice?.value?.follow(event)
             if (!model.isChat) {
                 val isInFront = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
                 val activityState = when (event.kind) {

@@ -8,11 +8,25 @@ import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
+import android.os.SystemClock
 import android.util.Base64
 import com.teanode.kit.Connection
+import com.teanode.kit.chats.AgentEvent
 import com.teanode.kit.TeaNodeJson
 import com.teanode.kit.calls.ChatCallAudioRoute
 import com.teanode.kit.calls.InterruptedAnswer
+import com.teanode.kit.calls.VoiceBackchannelTiming
+import com.teanode.kit.calls.VoiceCueClips
+import com.teanode.kit.calls.VoiceCueKind
+import com.teanode.kit.calls.VoiceCuePolicy
+import com.teanode.kit.calls.VoiceCueRotation
+import com.teanode.kit.calls.VoiceCueSituation
+import com.teanode.kit.calls.VoiceCueWords
+import com.teanode.kit.calls.VoiceCues
+import com.teanode.kit.calls.VoiceHangUpPlan
+import com.teanode.kit.calls.VoiceStillWorkingPolicy
+import com.teanode.kit.calls.VoiceTurnTimingMeasurement
+import com.teanode.kit.calls.VoiceUtteranceLog
 import com.teanode.kit.calls.VoiceAnswerQueue
 import com.teanode.kit.calls.VoiceCallEvent
 import com.teanode.kit.calls.VoiceCallSpeech
@@ -50,6 +64,11 @@ import kotlin.math.sqrt
  * cancelling is asked for, which is what lets the person talk over an answer to cut in. The call is kept alive with the
  * screen locked by the call service, which shows its ongoing notification (Mute, Hang up).
  *
+ * The call also makes small sounds by itself, in the agent's voice (see `VoiceCues`): a greeting, an acknowledgement
+ * when no answer has begun a moment after the person stopped, a "still on it" in long work, and "mm-hmm" while the
+ * person talks at length. They are rendered once per call, kept in memory and played on a track of their own, so that
+ * one can fade out when an answer starts. The decisions are the kit's; this class plays them.
+ *
  * The turns themselves are the chats part's: [sendSpoken] asks the agent and returns the run's id, and [follow] is told
  * what the conversation's feed says of the turns this call started, so that the answers are read out.
  */
@@ -65,6 +84,8 @@ class AgentVoiceCall(
     private val spokenTextOf: (markdown: String) -> String,
     private val audio: CallAudio = CallAudioRouter(context),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    /** A monotonic clock in milliseconds, for the cues' timing and the turns' measurements. */
+    private val clockMS: () -> Long = { SystemClock.elapsedRealtime() },
 ) {
     private val currentState = MutableStateFlow(VoiceCallState.Starting)
 
@@ -109,6 +130,43 @@ class AgentVoiceCall(
     @Volatile
     private var loudestLevel = 0f
 
+    // The cues: what to say and what has been rendered, what is playing, and what the call knows of the person's speech.
+    private var cues: VoiceCues? = null
+    private val cueClips = VoiceCueClips()
+    private var acknowledgementRotation = VoiceCueRotation(emptyList())
+    private var busyAcknowledgementRotation = VoiceCueRotation(emptyList())
+    private var stillWorkingRotation = VoiceCueRotation(emptyList())
+    private var backchannelRotation = VoiceCueRotation(emptyList())
+    private var playingCue: PlayingCue? = null
+    private var acknowledgementJob: Job? = null
+    private var isGreetingHandled = false
+    private var hasPersonSpoken = false
+    private var isPersonTalking = false
+    private var hasAnswerAudioStarted = false
+    private var quietSinceMS = 0L
+    private val utteranceLog = VoiceUtteranceLog()
+    private val backchannelTiming = VoiceBackchannelTiming()
+    private val stillWorkingPolicy = VoiceStillWorkingPolicy()
+    private val hangUpPlan = VoiceHangUpPlan()
+    private var endCallRunId: String? = null
+
+    // Followed turns whose latest event is a question or a confirmation: they wait on the person, they do not work.
+    private val waitingRunIds = mutableSetOf<String>()
+
+    // The timing of the latest spoken turn sent as a new turn, and the events that came before its run id did.
+    private var measurement: VoiceTurnTimingMeasurement? = null
+    private var sendCountInFlight = 0
+    private val earlyEvents = mutableListOf<EarlyEvent>()
+
+    @Volatile
+    private var measuredRms = 0f
+
+    /** A cue being played: its track, what it is for, its words and how many frames it has. */
+    private class PlayingCue(val track: AudioTrack, val kind: VoiceCueKind, val text: String, val frameCount: Long, val startedAtMS: Long)
+
+    /** An event of the feed that came before the call knew the run it belongs to. */
+    private class EarlyEvent(val event: AgentEvent, val atMS: Long)
+
     // MARK: Starting and ending
 
     /** Starts the call: the audio first, then the socket. The person has been asked for the microphone. */
@@ -137,9 +195,14 @@ class AgentVoiceCall(
                 listeningSince = watchForSilence(listeningSince)
                 playedSegments()
                 // Without the phone's echo cancelling, the answer from the speaker reaches the microphone and is heard as the person speaking. Nothing is sent while it plays, and for a moment after, for the room to go quiet.
-                val now = System.currentTimeMillis()
-                if (answers.isSpeakingAnswer) answerHeardUntil = now + ANSWER_ECHO_HOLD_MS
+                val now = clockMS()
+                finishCueIfPlayed(now)
+                // A backchannel is made while the person talks, so the microphone is not held for it.
+                if (answers.isSpeakingAnswer || playingCue?.kind?.let { kind -> kind != VoiceCueKind.Backchannel } == true) answerHeardUntil = now + ANSWER_ECHO_HOLD_MS
                 isHoldingForAnswer = !isVoiceProcessing && now < answerHeardUntil
+                if (hangUpIfDue(now)) return@launch
+                playStillWorkingIfDue(now)
+                playBackchannelIfDue(now)
             }
         }
         // While muted nothing is sent; the server is told every twenty seconds that the call is still there.
@@ -160,6 +223,8 @@ class AgentVoiceCall(
         currentState.value = VoiceCallState.Ended
         meterJob?.cancel()
         stillHereJob?.cancel()
+        acknowledgementJob?.cancel()
+        playingCue?.let { cue -> releaseCue(cue, clockMS()) }
         captureJob?.cancel()
         sendEvent("stop")
         socket?.close(NORMAL_CLOSE, null)
@@ -230,6 +295,7 @@ class AgentVoiceCall(
             index += 2
         }
         val rootMeanSquare = sqrt(sum / maxOf(1, length / 2)).toFloat()
+        measuredRms = rootMeanSquare
         measuredLevel = minOf(1f, rootMeanSquare * 8)
         loudestLevel = maxOf(loudestLevel, rootMeanSquare)
     }
@@ -299,44 +365,217 @@ class AgentVoiceCall(
 
     private suspend fun handle(event: VoiceCallEvent) {
         when (event.voiceEvent) {
-            "ready" -> currentState.value = VoiceCallState.Listening
+            "ready" -> {
+                currentState.value = VoiceCallState.Listening
+                event.voiceCues?.let { voiceCues -> prepareCues(voiceCues) }
+            }
             "speechStarted" -> {
+                val now = clockMS()
                 currentState.value = VoiceCallState.Hearing
+                hasPersonSpoken = true
+                isPersonTalking = true
+                utteranceLog.speechStarted(now)
+                backchannelTiming.speechStarted(now)
+                // Heard talking while nothing plays that could be heard back: the agent's goodbye is not the last word.
+                if (!answers.isSpeakingAnswer && playingCue == null) hangUpPlan.cancel()
                 // Talking over an answer turns it down at once; the words that follow decide whether it stops.
                 if (answers.isSpeakingAnswer) player?.setVolume(0.15f)
             }
-            "speechStopped" -> if (currentState.value == VoiceCallState.Hearing) currentState.value = if (spokenRuns.isEmpty()) VoiceCallState.Listening else VoiceCallState.Working
+            "speechStopped" -> {
+                isPersonTalking = false
+                utteranceLog.speechStopped(clockMS())
+                backchannelTiming.speechStopped()
+                if (currentState.value == VoiceCallState.Hearing) currentState.value = if (spokenRuns.isEmpty()) VoiceCallState.Listening else VoiceCallState.Working
+            }
             "transcriptDelta" -> caption.value += event.transcriptText.orEmpty()
             "transcriptFinal" -> {
-                val text = (event.transcriptText ?: caption.value).trim()
+                val utterance = utteranceLog.take()
+                var text = (event.transcriptText ?: caption.value).trim()
                 caption.value = ""
+                // A cue heard back by the microphone is not the person's words.
+                if (utterance != null && utterance.overlappedCueTexts.isNotEmpty()) text = VoiceCueWords.without(text, utterance.overlappedCueTexts)
                 if (text.isEmpty()) {
                     player?.setVolume(1f)
                 } else {
-                    send(text)
+                    send(text, utterance?.stoppedAtMS)
                 }
             }
             "transcriptFailed" -> {
+                utteranceLog.take()
                 caption.value = ""
                 player?.setVolume(1f)
             }
             "answerAudio" -> {
                 val segmentId = event.answerSegmentId
                 val audioText = event.answerAudio
-                if (segmentId != null && audioText != null) play(audioText, segmentId)
+                if (segmentId != null && audioText != null) {
+                    if (cueClips.owns(segmentId)) acceptCueSound(audioText, segmentId) else play(audioText, segmentId)
+                }
             }
             "answerAudioDone", "answerAudioFailed" -> {
-                answers.segmentDone(event.answerSegmentId).forEach { request -> ask(request) }
+                val segmentId = event.answerSegmentId
+                if (segmentId != null && cueClips.owns(segmentId)) {
+                    cueRendered(segmentId)
+                } else {
+                    answers.segmentDone(segmentId).forEach { request -> ask(request) }
+                }
             }
             "problem" -> problem.value = event.errorMessage
             "refused", "error" -> end(event.errorMessage ?: context.getString(com.teanode.app.R.string.calls_problem_lost_connection))
         }
     }
 
+    // MARK: Cues
+
+    /** Asks for the sound of every distinct cue text, one after another: the server makes only a few pieces at once, and answers need most of them. */
+    private fun prepareCues(voiceCues: VoiceCues) {
+        cues = voiceCues
+        acknowledgementRotation = VoiceCueRotation(voiceCues.acknowledgementTexts)
+        busyAcknowledgementRotation = VoiceCueRotation(voiceCues.busyAcknowledgementTexts)
+        stillWorkingRotation = VoiceCueRotation(voiceCues.stillWorkingTexts)
+        backchannelRotation = VoiceCueRotation(voiceCues.backchannelTexts)
+        cueClips.start(voiceCues.distinctTexts)?.let { request -> ask(request) }
+    }
+
+    private fun acceptCueSound(base64: String, segmentId: String) {
+        val data = runCatching { Base64.decode(base64, Base64.DEFAULT) }.getOrNull() ?: return
+        cueClips.accept(segmentId, data)
+    }
+
+    /** A cue's sound has all come (or could not be made): the next is asked for, and the greeting plays when it is the one. */
+    private fun cueRendered(segmentId: String) {
+        val finished = cueClips.finished(segmentId)
+        finished.next?.let { request -> ask(request) }
+        val text = finished.text ?: return
+        val greetingText = cues?.greetingText?.trim().orEmpty()
+        if (!isGreetingHandled && text == greetingText) {
+            isGreetingHandled = true
+            if (VoiceCuePolicy.shouldGreet(cueSituation(), hasPersonSpoken)) playCue(VoiceCueKind.Greeting, text)
+        }
+    }
+
+    private fun isCueReady(text: String): Boolean = cueClips.clip(text) != null
+
+    private fun cueSituation() = VoiceCueSituation(
+        isAnswerBusy = answers.isBusy, isCuePlaying = playingCue != null, isMuted = muted.value, isPersonTalking = isPersonTalking,
+        isWaitingOnPerson = spokenRuns.isNotEmpty() && spokenRuns.all { runId -> runId in waitingRunIds },
+    )
+
+    /** Plays a cue's sound on a track of its own, when there is one and no other cue plays. Returns whether it began. */
+    private fun playCue(kind: VoiceCueKind, text: String): Boolean {
+        val clip = cueClips.clip(text) ?: return false
+        if (playingCue != null || currentState.value == VoiceCallState.Ended) return false
+        val track = try {
+            AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                .setAudioFormat(AudioFormat.Builder().setSampleRate(ANSWER_SAMPLE_RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+                .setBufferSizeInBytes(clip.size)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+        } catch (_: Exception) {
+            return false
+        }
+        track.write(clip, 0, clip.size)
+        track.setVolume(kind.volume)
+        track.play()
+        val now = clockMS()
+        playingCue = PlayingCue(track, kind, text, (clip.size / 2).toLong(), now)
+        utteranceLog.cueStarted(text)
+        quietSinceMS = now
+        if (kind == VoiceCueKind.Acknowledgement || kind == VoiceCueKind.BusyAcknowledgement) measurement?.takeIf { timing -> !timing.isSent }?.firstCue(now)
+        return true
+    }
+
+    /** A cue that has played to its end is let go. */
+    private fun finishCueIfPlayed(now: Long) {
+        val cue = playingCue ?: return
+        val duration = cue.frameCount * 1000 / ANSWER_SAMPLE_RATE
+        if (cue.track.playbackHeadPosition >= cue.frameCount || now - cue.startedAtMS > duration + CUE_GRACE_MS) releaseCue(cue, now)
+    }
+
+    private fun releaseCue(cue: PlayingCue, now: Long) {
+        if (playingCue === cue) {
+            playingCue = null
+            utteranceLog.cueEnded(now)
+            quietSinceMS = now
+        }
+        runCatching { cue.track.stop() }
+        cue.track.release()
+    }
+
+    /** A cue gives way to an answer: it fades out in about 80 milliseconds while the answer begins. */
+    private fun fadeOutCue() {
+        val cue = playingCue ?: return
+        playingCue = null
+        utteranceLog.cueEnded(clockMS())
+        scope.launch {
+            try {
+                for (step in 1..FADE_STEP_COUNT) {
+                    cue.track.setVolume(cue.kind.volume * (1f - step.toFloat() / FADE_STEP_COUNT))
+                    delay(FADE_MS / FADE_STEP_COUNT)
+                }
+            } finally {
+                runCatching { cue.track.stop() }
+                cue.track.release()
+            }
+        }
+    }
+
+    /** When an answer has not begun 700 ms after a new turn was sent, the next acknowledgement plays, if the moment is right. */
+    private fun scheduleAcknowledgement(text: String) {
+        acknowledgementJob?.cancel()
+        hasAnswerAudioStarted = false
+        val voiceCues = cues ?: return
+        acknowledgementJob = scope.launch {
+            delay(VoiceCuePolicy.ACKNOWLEDGEMENT_DELAY_MS)
+            if (VoiceCuePolicy.shouldAcknowledge(cueSituation(), hasAnswerAudioStarted, text, voiceCues.noAcknowledgementPhrases)) {
+                acknowledgementRotation.next(::isCueReady)?.let { cueText -> playCue(VoiceCueKind.Acknowledgement, cueText) }
+            }
+        }
+    }
+
+    /** What is said while a turn runs is acknowledged at once. */
+    private fun acknowledgeBusy(text: String) {
+        val voiceCues = cues ?: return
+        if (VoiceCuePolicy.shouldAcknowledgeBusy(cueSituation(), text, voiceCues.noAcknowledgementPhrases)) {
+            busyAcknowledgementRotation.next(::isCueReady)?.let { cueText -> playCue(VoiceCueKind.BusyAcknowledgement, cueText) }
+        }
+    }
+
+    /** A followed turn that has been silent for a while gets a "still on it". */
+    private fun playStillWorkingIfDue(now: Long) {
+        if (spokenRuns.isEmpty() || cues == null) return
+        if (!stillWorkingPolicy.shouldPlay(now, now - quietSinceMS, cueSituation())) return
+        val cueText = stillWorkingRotation.next(::isCueReady) ?: return
+        if (playCue(VoiceCueKind.StillWorking, cueText)) stillWorkingPolicy.played(now)
+    }
+
+    /** "Mm-hmm" at a pause while the person talks at length, never over an answer or while muted. */
+    private fun playBackchannelIfDue(now: Long) {
+        if (!isPersonTalking || cues?.backchannelTexts.isNullOrEmpty()) return
+        val situation = cueSituation()
+        if (situation.isAnswerBusy || situation.isCuePlaying || situation.isMuted) return
+        if (backchannelTiming.isTime(now, measuredRms)) backchannelRotation.next(::isCueReady)?.let { cueText -> playCue(VoiceCueKind.Backchannel, cueText) }
+    }
+
+    /** The agent ended the call: hangs up once its turn is done and its goodbye has played, or after eight seconds. Returns whether it did. */
+    private fun hangUpIfDue(now: Long): Boolean {
+        if (!hangUpPlan.isPending) return false
+        val isTurnDone = endCallRunId == null || endCallRunId !in spokenRuns
+        if (!hangUpPlan.isDue(now, isTurnDone, !answers.isBusy && playingCue == null)) return false
+        hangUp()
+        return true
+    }
+
     // MARK: Turns
 
     /** Sends what the person said as a turn. Said over an answer, the answer stops, and the agent is told how much of it was heard. */
-    private suspend fun send(text: String) {
+    private suspend fun send(text: String, speechStoppedAtMS: Long?) {
+        // The person is heard, so the agent's goodbye is not the end.
+        hangUpPlan.cancel()
+        val now = clockMS()
+        // A turn is new when no followed spoken turn of the call is still running; otherwise it steers the running one.
+        val isNewTurn = spokenRuns.isEmpty() && sendCountInFlight == 0
         var interrupted: InterruptedAnswer? = null
         if (answers.isBusy) {
             interrupted = answers.interruption()
@@ -344,21 +583,76 @@ class AgentVoiceCall(
         }
         player?.setVolume(1f)
         currentState.value = VoiceCallState.Working
-        sendSpoken(text, interrupted)?.let { runId -> spokenRuns.add(runId) }
+        quietSinceMS = now
+        val newMeasurement = if (isNewTurn) VoiceTurnTimingMeasurement(speechStoppedAtMS, now) else null
+        if (newMeasurement != null) {
+            sendTiming(measurement)
+            measurement = newMeasurement
+            stillWorkingPolicy.turnStarted()
+            scheduleAcknowledgement(text)
+        } else {
+            acknowledgeBusy(text)
+        }
+        sendCountInFlight += 1
+        val runId = try {
+            sendSpoken(text, interrupted)
+        } finally {
+            sendCountInFlight -= 1
+        }
+        if (runId != null) {
+            spokenRuns.add(runId)
+            if (newMeasurement != null) {
+                newMeasurement.agentRunId = runId
+                // The turn's own `asked` event may not be seen; the run id coming back is when it began.
+                newMeasurement.asked(clockMS())
+            }
+            val early = earlyEvents.filter { early -> early.event.runId == runId }
+            earlyEvents.removeAll(early.toSet())
+            early.forEach { found -> followAt(found.event, found.atMS) }
+        } else if (newMeasurement != null && measurement === newMeasurement) {
+            measurement = null
+        }
+        if (sendCountInFlight == 0) earlyEvents.clear()
     }
 
     /** What the conversation's feed says, for the turns this call started. */
-    fun follow(runId: String, kind: String, text: String?, note: String?) {
-        if (runId !in spokenRuns || currentState.value == VoiceCallState.Ended) return
-        when (kind) {
-            "message" -> speak(spokenTextOf(text.orEmpty()))
-            "question" -> speak(spokenTextOf(VoiceCallSpeech.questionText(note, text)))
-            "confirmation" -> speak(context.getString(com.teanode.app.R.string.calls_voice_approval_on_screen, spokenTextOf(note.orEmpty())))
+    fun follow(event: AgentEvent) = followAt(event, clockMS())
+
+    private fun followAt(event: AgentEvent, atMS: Long) {
+        if (currentState.value == VoiceCallState.Ended) return
+        val runId = event.runId
+        if (runId !in spokenRuns) {
+            // The feed can be ahead of the answer to the ask that started the turn.
+            if (sendCountInFlight > 0 && runId.isNotEmpty() && earlyEvents.size < MOST_EARLY_EVENTS) earlyEvents.add(EarlyEvent(event, atMS))
+            return
+        }
+        val timing = measurement?.takeIf { found -> found.agentRunId == runId }
+        // Any event of the turn but a question or a confirmation says it is working again.
+        if (event.kind == "question" || event.kind == "confirmation") waitingRunIds.add(runId) else waitingRunIds.remove(runId)
+        when (event.kind) {
+            "asked" -> timing?.let { found -> found.askedAtMS = found.askedAtMS?.let { first -> minOf(first, atMS) } ?: atMS }
+            "text" -> timing?.firstText(atMS)
+            "tool_call" -> if (event.tool == END_CALL_TOOL) {
+                endCallRunId = runId
+                hangUpPlan.requested(atMS)
+            }
+            "message" -> speak(spokenTextOf(event.text.orEmpty()))
+            "question" -> speak(spokenTextOf(VoiceCallSpeech.questionText(event.note, event.text)))
+            "confirmation" -> speak(context.getString(com.teanode.app.R.string.calls_voice_approval_on_screen, spokenTextOf(event.note.orEmpty())))
             "done", "error" -> {
                 spokenRuns.remove(runId)
+                waitingRunIds.remove(runId)
+                sendTiming(timing)
                 if (!answers.isBusy && currentState.value == VoiceCallState.Working) currentState.value = VoiceCallState.Listening
             }
         }
+    }
+
+    /** Sends where the time went in a turn, once: when its answer begins to play, or when it is done, whichever is first. */
+    private fun sendTiming(timing: VoiceTurnTimingMeasurement?) {
+        if (timing == null || timing.isSent || timing.agentRunId == null) return
+        timing.isSent = true
+        sendEvent("turnTiming", mapOf("turnTiming" to timing.toJson(VoiceTurnTimingMeasurement.SURFACE)))
     }
 
     // MARK: Speaking
@@ -376,6 +670,17 @@ class AgentVoiceCall(
         if (data.size < 2 || !answers.isKnown(segmentId)) return
         currentState.value = VoiceCallState.Speaking
         val track = player ?: return
+        // A cue gives way to the answer, which needs no acknowledgement now.
+        if (!hasAnswerAudioStarted) {
+            hasAnswerAudioStarted = true
+            acknowledgementJob?.cancel()
+            measurement?.takeIf { timing -> !timing.isSent }?.let { timing ->
+                timing.firstAudio(clockMS())
+                sendTiming(timing)
+            }
+        }
+        fadeOutCue()
+        quietSinceMS = clockMS()
         track.write(data, 0, data.size)
         framesWritten += data.size / 2
         framesEndOfSegment[segmentId] = framesWritten
@@ -388,6 +693,7 @@ class AgentVoiceCall(
         for ((segmentId, endFrame) in framesEndOfSegment.toList()) {
             if (head >= endFrame) {
                 framesEndOfSegment.remove(segmentId)
+                quietSinceMS = clockMS()
                 if (answers.played(segmentId) && currentState.value != VoiceCallState.Ended) {
                     currentState.value = if (spokenRuns.isEmpty()) VoiceCallState.Listening else VoiceCallState.Working
                 }
@@ -423,5 +729,18 @@ class AgentVoiceCall(
         const val SILENCE_WAIT_MS = 8_000L
         const val SILENT_LEVEL = 0.00001f
         const val NORMAL_CLOSE = 1000
+
+        /** The tool with which the agent ends the call. */
+        const val END_CALL_TOOL = "end_call"
+
+        /** A cue fades out over this long when an answer begins. */
+        const val FADE_MS = 80L
+        const val FADE_STEP_COUNT = 4
+
+        /** A cue's track is let go this long after its sound should have ended, if the speaker never reports it. */
+        const val CUE_GRACE_MS = 500L
+
+        /** The feed's events kept for a run whose id the call has not been told yet. */
+        const val MOST_EARLY_EVENTS = 400
     }
 }
