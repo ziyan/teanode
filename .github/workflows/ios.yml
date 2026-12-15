@@ -724,6 +724,9 @@ jobs:
           shoot agent-speak-first-light light large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen agent-speak-first
           shoot agent-speak-first-dark dark large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen agent-speak-first
           shoot agent-speak-first-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen agent-speak-first
+          shoot agent-speaking-voice-light light large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen agent-speaking-voice
+          shoot agent-speaking-voice-dark dark large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen agent-speaking-voice
+          shoot agent-speaking-voice-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen agent-speaking-voice
           shoot manage-light light large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen manage
           # Oversight: every person's agent conversations, read-only. The recent list, running now and failed turns, and a transcript opened from it with the observing note in place of the composer.
           for oversight_screen in oversight oversight-observed; do
@@ -752,6 +755,8 @@ jobs:
           shoot provider-billing-check-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen provider-billing-check
           shoot dns-records-dark dark large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen dns-records
           shoot server-dark dark large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen server
+          shoot server-voice-light light large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen server-voice
+          shoot server-voice-dark dark large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen server-voice
           shoot sessions-light light large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen sessions
           shoot devices-light light large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen devices
           shoot devices-dark dark large -TeaNodeDemo -TeaNodeTab settings -TeaNodeScreen devices
