@@ -1931,7 +1931,7 @@ export const zh: Catalog = {
   'agentSettings.voiceProviderFirst': '第一个',
   'agentSettings.voiceModel': '转写模型',
   'agentSettings.voiceSilence': '结束一轮的停顿（毫秒，留空则按说话内容判断）',
-  'agentSettings.voiceEagerness': '积极程度',
+  'agentSettings.voiceEagerness': '积极程度（按说话内容判断时）',
   'agentSettings.voiceEagernessDefault': '中（默认）',
   'agentSettings.voiceEagernessChoice.low': '低：多等一会儿',
   'agentSettings.voiceEagernessChoice.medium': '中',
