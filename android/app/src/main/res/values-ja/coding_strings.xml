@@ -3,6 +3,8 @@
     <string name="coding_title">コーディング</string>
     <string name="coding_empty_title">コーディングセッションはありません</string>
     <string name="coding_empty_description">＋ボタンで開くか、コンピューターの herdr で Claude Code や Codex を起動してください。</string>
+    <string name="coding_no_computer_title">接続中のコンピュータがありません</string>
+    <string name="coding_no_computer_description">コンピュータの TeaNode がオンラインに戻ると、コーディングセッションがここに再び表示されます。</string>
     <string name="coding_open_session">セッションを開く</string>
     <string name="coding_actions">コーディング操作</string>
     <string name="coding_set_up_hooks">フックを設定</string>

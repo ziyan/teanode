@@ -123,6 +123,11 @@ fun CodingSection() {
     ) { contentPadding ->
         Column(Modifier.fillMaxSize().padding(contentPadding)) {
             when {
+                // Coding stays in the menu while the computers are away; this is where that is said.
+                list != null && list.computerNames.isEmpty() -> EmptyState(
+                    Icons.Outlined.Terminal, stringResource(R.string.coding_no_computer_title),
+                    description = stringResource(R.string.coding_no_computer_description),
+                )
                 list != null && list.sessions.isEmpty() -> EmptyState(
                     Icons.Outlined.Terminal, stringResource(R.string.coding_empty_title),
                     description = stringResource(R.string.coding_empty_description),

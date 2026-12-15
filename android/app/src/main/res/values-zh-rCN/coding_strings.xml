@@ -3,6 +3,8 @@
     <string name="coding_title">编程</string>
     <string name="coding_empty_title">没有编程会话</string>
     <string name="coding_empty_description">点击加号打开一个，或在电脑的 herdr 中启动 Claude Code 或 Codex。</string>
+    <string name="coding_no_computer_title">没有连接的电脑</string>
+    <string name="coding_no_computer_description">电脑上的 TeaNode 重新联网后，编程会话会再次显示在这里。</string>
     <string name="coding_open_session">打开会话</string>
     <string name="coding_actions">编程操作</string>
     <string name="coding_set_up_hooks">设置钩子</string>

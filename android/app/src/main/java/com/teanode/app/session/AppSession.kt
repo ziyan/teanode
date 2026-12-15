@@ -152,7 +152,7 @@ class AppSession(
     private fun use(account: Account) {
         factsJob?.cancel()
         aiConsent.reset()
-        currentFacts.value = SectionFacts()
+        currentFacts.value = SectionFacts(hasCodingComputers = account.accountKey in codingAccountKeys())
         hasReadFactsFlag.value = false
         activeConnection.value = Connection(account, transport, store, subscriptions)
         accountRing.value = runCatching { store.accounts() }.getOrDefault(AccountRing(listOf(account), account.accountKey))
@@ -181,8 +181,19 @@ class AppSession(
         }
     }
 
-    /** Coding is offered once a computer runs coding sessions; the Coding part says so when it finds one. */
-    fun noteCodingComputers() = currentFacts.update { facts -> facts.copy(hasCodingComputers = true) }
+    /**
+     * Coding is offered once a computer runs coding sessions; the Coding part says so when it finds one. It stays offered
+     * for that account on this device while its computers are away, as the iPhone app keeps it: a laptop asleep or a
+     * network blip took the whole section out of the menu.
+     */
+    fun noteCodingComputers() {
+        currentFacts.update { facts -> facts.copy(hasCodingComputers = true) }
+        val accountKey = activeConnection.value?.accountKey ?: return
+        val known = codingAccountKeys()
+        if (accountKey !in known) preferences.edit().putStringSet(CODING_ACCOUNTS_KEY, known + accountKey).apply()
+    }
+
+    private fun codingAccountKeys(): Set<String> = preferences.getStringSet(CODING_ACCOUNTS_KEY, null).orEmpty().toSet()
 
     /** Recordings is offered once the account has recorded or been shown a recording. */
     fun noteRecordingOwner() = currentFacts.update { facts -> facts.copy(hasRecordingOwner = true) }
@@ -494,6 +505,7 @@ class AppSession(
     private companion object {
         const val PENDING_SIGN_IN = "pendingSignIn"
         const val APPEARANCE_KEY = "appearance"
+        const val CODING_ACCOUNTS_KEY = "codingComputerAccountKeys"
         val Json = com.teanode.kit.TeaNodeJson
     }
 }

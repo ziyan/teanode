@@ -200,7 +200,13 @@ struct CodingScreen: View {
             }
             .overlay {
                 if let list = model.list {
-                    if list.sessions.isEmpty {
+                    // Coding stays in the menu while the computers are away;
+                    // this is where that is said.
+                    if list.computerNames.isEmpty {
+                        ContentUnavailableView(
+                            "No computer is connected", systemImage: "desktopcomputer",
+                            description: Text("Your coding sessions show here again once TeaNode on your computer is back online."))
+                    } else if list.sessions.isEmpty {
                         ContentUnavailableView(
                             "No coding sessions", systemImage: "chevron.left.forwardslash.chevron.right",
                             description: Text("Open one with the plus button, or start Claude Code or Codex in herdr on your computer."))

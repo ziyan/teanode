@@ -3,6 +3,8 @@
     <string name="coding_title">Coding</string>
     <string name="coding_empty_title">No coding sessions</string>
     <string name="coding_empty_description">Open one with the plus button, or start Claude Code or Codex in herdr on your computer.</string>
+    <string name="coding_no_computer_title">No computer is connected</string>
+    <string name="coding_no_computer_description">Your coding sessions show here again once TeaNode on your computer is back online.</string>
     <string name="coding_open_session">Open a session</string>
     <string name="coding_actions">Coding actions</string>
     <string name="coding_set_up_hooks">Set up hooks</string>
