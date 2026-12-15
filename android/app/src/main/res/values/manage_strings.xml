@@ -402,6 +402,12 @@
     <string name="manage_voice_calls_model_prompt">The one typed turns use</string>
     <string name="manage_voice_footer">Let people talk to their agent in the drawer, like a phone call. What they say streams through this server to the provider\'s realtime transcription, which hears when they start and stop; each finished utterance is sent as if typed, and the answer is read aloud with the provider\'s text-to-speech.</string>
     <string name="manage_voice_pause">Pause that ends a turn, ms</string>
+    <string name="manage_voice_eagerness">Turn-end eagerness</string>
+    <string name="manage_voice_eagerness_default">Provider\'s default</string>
+    <string name="manage_voice_eagerness_low">Low</string>
+    <string name="manage_voice_eagerness_medium">Medium</string>
+    <string name="manage_voice_eagerness_high">High</string>
+    <string name="manage_voice_eagerness_footer">How quickly the provider decides you have finished speaking. Low waits longer, high answers sooner.</string>
     <string name="manage_voice_provider">Provider (kind openai)</string>
     <string name="manage_voice_references">Voice references</string>
     <string name="manage_web_search">Web search</string>

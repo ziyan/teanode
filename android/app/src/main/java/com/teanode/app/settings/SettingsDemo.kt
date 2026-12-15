@@ -200,6 +200,7 @@ val settingsDemoAnswerers: List<DemoAnswerer> = com.teanode.app.settings.manage.
         ]""",
         "ListAgentSourceAttachments" to """[{"sourceId":"src1","undecided":3,"declined":1,"described":5}]""",
     ),
+    graphQLField("ReadAgentVoiceTimings", """{"overall":{"turnCount":37,"answerWait":{"sampleCount":37,"medianMS":1420,"ninetiethPercentMS":2600}}}"""),
     graphQLField("ReadAgentVoice", """{"isVoiceAvailable":true,"sampleRate":24000,"speechVoice":"","speechVoices":["alto","breeze","cedar"],"serverSpeechVoice":"alto"}"""),
     graphQLField("ReadAgent", AGENT_SETTINGS),
     graphQLField("UpdateAgent", AGENT_SETTINGS),

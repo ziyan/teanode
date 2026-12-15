@@ -402,6 +402,12 @@
     <string name="manage_voice_calls_model_prompt">与输入的轮次相同</string>
     <string name="manage_voice_footer">让用户在抽屉中像打电话一样与代理交谈。所说的内容经本服务器传到提供方的实时转写，由它判断何时开始和停止说话，每说完一句就像输入的一样发送，回答由提供方的语音合成朗读出来。</string>
     <string name="manage_voice_pause">结束一轮的停顿（毫秒）</string>
+    <string name="manage_voice_eagerness">结束发言的积极程度</string>
+    <string name="manage_voice_eagerness_default">提供方默认</string>
+    <string name="manage_voice_eagerness_low">低</string>
+    <string name="manage_voice_eagerness_medium">中</string>
+    <string name="manage_voice_eagerness_high">高</string>
+    <string name="manage_voice_eagerness_footer">提供方多快判断你已说完。低会等得更久，高则更早回应。</string>
     <string name="manage_voice_provider">提供方（类型 openai）</string>
     <string name="manage_voice_references">声音参考</string>
     <string name="manage_web_search">网页搜索</string>
