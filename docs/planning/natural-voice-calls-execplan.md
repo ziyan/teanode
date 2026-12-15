@@ -27,8 +27,8 @@ To see it working: start a call in the drawer (or the app), hear the greeting, a
 ## Progress
 
 - [x] (2026-12-15) Studied the open-source agent (partial transcripts judged for a complete request, tool calls run beside the conversation, delegated jobs that report back, per-step timing logs) and TeaNode's voice call, socket, surfaces, ask loop and the three clients.
-- [ ] Milestone 1: server: spoken-surface parity, voice cues and greeting in the `ready` event, `end_call`, background work reported in the voice style, eagerness setting, timing storage and reads (GraphQL, CLI, tool).
-- [ ] Milestone 2: dashboard drawer: greeting, acknowledgements, busy acknowledgement, still-working cue, localized backchannel, hang up on `end_call`, timings sent; the voice settings show the medians.
+- [x] (2026-12-15) Milestone 1: server: spoken-surface parity, voice cues and greeting in the `ready` event, `end_call`, background work reported in the voice style, eagerness setting, timing storage and reads (GraphQL, CLI, tool).
+- [x] (2026-12-15) Milestone 2: dashboard drawer: greeting, acknowledgements, busy acknowledgement, still-working cue, localized backchannel, hang up on `end_call`, timings sent; the voice settings show the medians.
 - [ ] Milestone 3: iPhone: the same as the drawer, including backchannel, which it lacks today.
 - [ ] Milestone 4: Android: the same.
 - [ ] Milestone 5: docs (`voice.md`, `command-line.md`, configuration), review, deploy, TestFlight and Android builds, try a call on each.
@@ -50,7 +50,8 @@ To see it working: start a call in the drawer (or the app), hear the greeting, a
 - Decision: a turn woken in a conversation that had a spoken turn in the last fifteen minutes is written for the ear. Recorded as `last_spoken_at` on the conversation, set when a spoken turn starts. Rationale: the wake does not know whether a call is open (it may be on another instance), and a recent spoken turn is what makes reading it aloud likely; a screen reader of the same words loses only formatting. Date: 2026-12-15.
 - Decision: timings are kept per spoken turn in a table for 30 days, and shown as medians and the 90th percentile of the last 100. Rationale: the point is to choose the next improvement from where the time goes. Date: 2026-12-15.
 - Decision: not in this plan: acting on partial words mid-sentence, a speech-to-speech model in front, and ignoring speech not meant for the agent. Each costs a second transcription, a second model or a judgement on every utterance; the timings decide whether they are worth it. Date: 2026-12-15.
-
+- Decision: cue words are taken out of a transcript as whole words in order, and only for an utterance that overlapped a cue playing; a cue in a language written without spaces is matched as its text. Rationale: "Okay." is also the start of real words, and matching inside Chinese or Japanese words is safe only when the cue was surely heard back. Date: 2026-12-15.
+- Decision: a client measures the first turn to begin after the words were sent, by its `asked` event or AskAgent's answer, whichever comes first. Rationale: neither alone is always seen first; a turn the agent woke into at that very moment would be measured instead, which skews one sample at most. Date: 2026-12-15.
 
 ## Outcomes & Retrospective
 

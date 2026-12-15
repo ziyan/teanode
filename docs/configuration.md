@@ -1814,7 +1814,7 @@ middle of a sentence, shorter answers sooner. A pause longer than this in the
 middle of one request sends it as two turns, the second reaching the agent
 while it works on the first, as a typed follow-up would.
 
-**`eagerness`** — When the provider judges from the words that somebody has
+**`eagerness`**: When the provider judges from the words that somebody has
 finished (`silenceMS` zero), how soon it takes them to have: `low` waits
 through more of a pause, `high` answers soonest and may take a breath in the
 middle of a request for its end, `medium` is between. Empty is `medium`. A

@@ -160,6 +160,51 @@ with the microphone muted. A sound the microphone hears back is taken out of the
 transcript. The line of suggested replies the dashboard draws as buttons is
 never read out.
 
+**Sounds the call makes by itself.** A call with gaps in it feels like a
+dead line, so the drawer and the apps fill them, in the agent's voice. The
+server sends their words with `ready`, in the agent's language
+(`internal/voice/cues.go`, `voiceCues`: English, Chinese and Japanese), and
+the client has each spoken once at the start of the call and keeps it in
+memory. They are:
+
+- a greeting by the person's first name, played when the call opens unless
+  the person spoke first;
+- an acknowledgement ("Okay.", "Sure.", in turn so the same one never plays
+  twice running) when a new turn has had no answer heard for 0.7 seconds,
+  but not for a thanks or a goodbye (`noAcknowledgementPhrases`);
+- a busy acknowledgement ("Got it.") when the person adds something while a
+  turn they started is still running;
+- "Still on it." when such a turn has been quiet for seven seconds, at most
+  every twenty seconds and twice a turn.
+
+None plays over an answer, over the person, while the microphone is muted
+or over another cue, and a cue fades out the moment an answer starts. When
+the person talked while one played, its words are taken out of what they
+were heard saying, and an utterance that was only the cue is dropped.
+
+**Ending the call.** On a spoken surface the agent is offered `end_call`.
+When the person says goodbye or that they are done, it says a short
+goodbye and calls it; the client hangs up as the red handset would, once the
+turn is done and the goodbye has played, or eight seconds after at the
+latest, and not if the person is heard talking first.
+
+**After the call.** A spoken turn marks its conversation
+(`agent_conversation.last_spoken_at`). For fifteen minutes after, a turn the
+agent wakes into by itself in that conversation (background work finishing,
+a resumed turn, an answer it promised later) is worded to be read aloud, so a
+report on long work that was handed to a subagent during the call is heard
+like the rest of it.
+
+**Where the time goes.** For each spoken turn the client measures, on its
+own clock, the waits from the person stopping talking to the words being
+transcribed, to the turn beginning, to its first words, to the first of the
+answer heard, and to the first cue, and sends them on the socket
+(`turnTiming`). The server keeps them thirty days
+(`agent_voice_turn_timing`). `ReadAgentVoiceTimings`, `teanode agent voice
+timings` and the `agent_usage` tool with `whose: calls` give the medians and
+the slowest tenth over the latest hundred turns, all together and by
+surface; the speaking voice setting shows how quickly calls answer.
+
 **A quick model, and a larger one for hard questions.** Where the operator
 set `agent.voice.askModel`, a spoken turn is answered by that model, which
 starts speaking sooner. It is offered `think_harder`: for a hard question,
@@ -229,8 +274,10 @@ server, and is answered for a person whose agent is off, or who may only chat.
 ## Configuration
 
 `agent.voice` in `docs/configuration.md`: on or off, which provider of kind
-`openai`, the model (`gpt-4o-transcribe` by default) and the pause that ends a
-turn. It is on the server's agent settings page and in `teanode settings`. The
+`openai`, the model (`gpt-4o-transcribe` by default), the pause that ends a
+turn, and, when no pause is set, how eagerly the provider judges from the
+words that the person has finished (`eagerness`: low waits longer, high
+answers sooner, medium by default). It is on the server's agent settings page and in `teanode settings`. The
 drawer asks `ReadAgentVoice` whether to show the microphone. The transcripts of
 voice messages and recordings' second pass use its provider and
 `transcriptionModel` too; they need voice on only for voice messages.
