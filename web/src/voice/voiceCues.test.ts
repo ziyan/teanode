@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CuePlayer,
   CueRotation,
   CueTiming,
   TurnTimingMeter,
@@ -48,6 +49,39 @@ describe('CueRotation', () => {
     const picked = [1, 2, 3, 4].map(() => rotation.next('acknowledgement', cues.acknowledgementTexts))
     expect(picked).toEqual(['Okay.', 'Sure.', 'Mm, okay.', 'Okay.'])
     expect(rotation.next('busy', [])).toBeUndefined()
+  })
+
+  it('passes over a cue whose audio is not there yet', () => {
+    const rotation = new CueRotation()
+    const isReady = (text: string) => text !== 'Okay.'
+    expect(rotation.next('acknowledgement', cues.acknowledgementTexts, isReady)).toBe('Sure.')
+    expect(rotation.next('acknowledgement', cues.acknowledgementTexts, isReady)).toBe('Mm, okay.')
+    expect(rotation.next('acknowledgement', cues.acknowledgementTexts, () => false)).toBeUndefined()
+  })
+})
+
+describe('CuePlayer', () => {
+  it('asks for one cue at a time, each once, in order', () => {
+    const node = { connect: () => undefined, gain: { value: 1 } }
+    const context = {
+      createGain: () => node,
+      destination: {},
+      createBuffer: () => ({ getChannelData: () => new Float32Array(4), duration: 0.1 }),
+    } as unknown as AudioContext
+    const requested: string[] = []
+    const player = new CuePlayer(context, (answerSegmentId, answerText) =>
+      requested.push(`${answerSegmentId}:${answerText}`),
+    )
+    player.prepare(['Hi, Ada.', 'Okay.', 'Hi, Ada.', 'Sure.'])
+    expect(requested).toEqual(['cue-0:Hi, Ada.'])
+    player.accept('cue-0', new Int16Array([1, 2]))
+    player.complete('cue-0')
+    expect(player.isReady('Hi, Ada.')).toBe(true)
+    expect(requested).toEqual(['cue-0:Hi, Ada.', 'cue-1:Okay.'])
+    // One the server could not make is passed over, and the next asked for.
+    player.complete('cue-1')
+    expect(player.isReady('Okay.')).toBe(false)
+    expect(requested[requested.length - 1]).toBe('cue-2:Sure.')
   })
 })
 

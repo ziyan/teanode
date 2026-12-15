@@ -39,11 +39,17 @@ export type CueKind = 'greeting' | 'acknowledgement' | 'busyAcknowledgement' | '
 export class CueRotation {
   private nextIndexes = new Map<string, number>()
 
-  next(listName: string, texts: string[]): string | undefined {
-    if (texts.length === 0) return undefined
-    const index = this.nextIndexes.get(listName) ?? 0
-    this.nextIndexes.set(listName, (index + 1) % texts.length)
-    return texts[index % texts.length]
+  // next is the next of the texts that isAvailable (whose audio is there),
+  // in turn; none when no text is available.
+  next(listName: string, texts: string[], isAvailable: (text: string) => boolean = () => true): string | undefined {
+    const start = this.nextIndexes.get(listName) ?? 0
+    for (let offset = 0; offset < texts.length; offset++) {
+      const index = (start + offset) % texts.length
+      if (!isAvailable(texts[index])) continue
+      this.nextIndexes.set(listName, (index + 1) % texts.length)
+      return texts[index]
+    }
+    return undefined
   }
 }
 
@@ -308,11 +314,13 @@ export class TurnTimingMeter {
 // How long a cue fades out when an answer starts over it.
 const CUE_FADE_SECONDS = 0.08
 
-// CuePlayer speaks the cues: each asked for once, kept in memory, and
-// played one at a time through the audio context the microphone is read
-// in, so that the browser's echo cancellation knows them.
+// CuePlayer speaks the cues: each asked for once, one at a time (the
+// server speaks only a few cues at once), kept in memory, and played one at
+// a time through the audio context the microphone is read in, so that the
+// browser's echo cancellation knows them.
 export class CuePlayer {
   private pending = new Map<string, { text: string; chunks: Float32Array[] }>()
+  private toRequest: string[] = []
   private clips = new Map<string, AudioBuffer>()
   private output: GainNode
   private playing?: { source: AudioBufferSourceNode; gain: GainNode; endsAt: number }
@@ -326,16 +334,28 @@ export class CuePlayer {
     this.output.connect(context.destination)
   }
 
-  // prepare asks for each text's audio once.
+  // prepare asks for each text's audio once, in the order given.
   prepare(texts: string[]) {
-    const asked = new Set([...this.clips.keys(), ...[...this.pending.values()].map((entry) => entry.text)])
+    const asked = new Set([
+      ...this.clips.keys(),
+      ...[...this.pending.values()].map((entry) => entry.text),
+      ...this.toRequest,
+    ])
     for (const text of texts) {
       if (!text.trim() || asked.has(text)) continue
       asked.add(text)
-      const answerSegmentId = `cue-${this.counter++}`
-      this.pending.set(answerSegmentId, { text, chunks: [] })
-      this.request(answerSegmentId, text)
+      this.toRequest.push(text)
     }
+    this.requestNext()
+  }
+
+  private requestNext() {
+    if (this.pending.size > 0) return
+    const text = this.toRequest.shift()
+    if (text === undefined) return
+    const answerSegmentId = `cue-${this.counter++}`
+    this.pending.set(answerSegmentId, { text, chunks: [] })
+    this.request(answerSegmentId, text)
   }
 
   owns(answerSegmentId: string): boolean {
@@ -354,6 +374,7 @@ export class CuePlayer {
     const entry = this.pending.get(answerSegmentId)
     if (!entry) return
     this.pending.delete(answerSegmentId)
+    this.requestNext()
     const sampleCount = entry.chunks.reduce((sum, chunk) => sum + chunk.length, 0)
     if (sampleCount === 0) return
     const buffer = this.context.createBuffer(1, sampleCount, 24000)
@@ -409,6 +430,7 @@ export class CuePlayer {
 
   close() {
     this.giveWay()
+    this.toRequest = []
     this.pending.clear()
     this.clips.clear()
   }

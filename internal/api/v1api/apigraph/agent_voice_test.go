@@ -363,3 +363,20 @@ func TestTheVoiceSocketDictates(t *testing.T) {
 		}
 	}
 }
+
+// A call's cues, asked for at its start, never take the room an answer's
+// pieces need, nor the other way round.
+func TestCuesAndAnswersEachHaveRoomToBeSpoken(t *testing.T) {
+	t.Parallel()
+	cues := []string{"cue-0", "cue-1", "backchannel-0"}
+	if hasRoomToSpeak("cue-2", cues) {
+		t.Fatalf("a fourth cue at once was spoken")
+	}
+	if !hasRoomToSpeak("answer-1", cues) {
+		t.Fatalf("an answer waited behind the cues")
+	}
+	answers := []string{"answer-1", "answer-2", "answer-3", "answer-4"}
+	if hasRoomToSpeak("answer-5", answers) || !hasRoomToSpeak("cue-0", answers) {
+		t.Fatalf("the answer's bound is not its own")
+	}
+}

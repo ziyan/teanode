@@ -42,6 +42,32 @@ const voiceBudgetRecheck = 2 * time.Minute
 // once: the one playing and the next few, made while it plays.
 const answerSegmentsAtOnce = 4
 
+// cueSegmentsAtOnce bounds the cues being spoken at once, apart from the
+// answer's pieces: the sounds a client makes by itself (a greeting, an
+// acknowledgement, a backchannel) are asked for at the start of a call,
+// and must never take the place of an answer.
+const cueSegmentsAtOnce = 3
+
+// isCueSegment says a piece is one of the client's cues, by its id.
+func isCueSegment(answerSegmentID string) bool {
+	return strings.HasPrefix(answerSegmentID, "cue-") || strings.HasPrefix(answerSegmentID, "backchannel-")
+}
+
+// hasRoomToSpeak says whether another piece may be spoken beside those
+// being spoken: answer pieces and cues each within their own bound.
+func hasRoomToSpeak(answerSegmentID string, speakingIDs []string) bool {
+	sameKindCount, sameKindLimit := 0, answerSegmentsAtOnce
+	if isCueSegment(answerSegmentID) {
+		sameKindLimit = cueSegmentsAtOnce
+	}
+	for _, speakingID := range speakingIDs {
+		if isCueSegment(speakingID) == isCueSegment(answerSegmentID) {
+			sameKindCount++
+		}
+	}
+	return sameKindCount < sameKindLimit
+}
+
 // voiceSilenceLongest is how long the drawer may send nothing at all; it
 // sends audio continuously while listening, silence included, and
 // stillHere while the person has the microphone muted.
@@ -461,7 +487,11 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 			return
 		}
 		speakingMutex.Lock()
-		if _, isSpeaking := speaking[answerSegmentID]; isSpeaking || answerSegmentID == "" || len(speaking) >= answerSegmentsAtOnce {
+		speakingIDs := make([]string, 0, len(speaking))
+		for speakingID := range speaking {
+			speakingIDs = append(speakingIDs, speakingID)
+		}
+		if _, isSpeaking := speaking[answerSegmentID]; isSpeaking || answerSegmentID == "" || !hasRoomToSpeak(answerSegmentID, speakingIDs) {
 			speakingMutex.Unlock()
 			_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentID, ErrorMessage: "too many pieces of an answer at once"})
 			return

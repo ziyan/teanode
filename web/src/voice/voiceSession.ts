@@ -561,15 +561,16 @@ export class VoiceSession {
   }
 
   private cueTextFor(cueKind: CueKind, cues: VoiceCues): string | undefined {
+    const isReady = (text: string) => this.cuePlayer?.isReady(text) ?? false
     switch (cueKind) {
       case 'greeting':
         return cues.greetingText
       case 'acknowledgement':
-        return this.cueRotation.next(cueKind, cues.acknowledgementTexts)
+        return this.cueRotation.next(cueKind, cues.acknowledgementTexts, isReady)
       case 'busyAcknowledgement':
-        return this.cueRotation.next(cueKind, cues.busyAcknowledgementTexts)
+        return this.cueRotation.next(cueKind, cues.busyAcknowledgementTexts, isReady)
       case 'stillWorking':
-        return this.cueRotation.next(cueKind, cues.stillWorkingTexts)
+        return this.cueRotation.next(cueKind, cues.stillWorkingTexts, isReady)
     }
   }
 
