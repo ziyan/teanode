@@ -1,6 +1,17 @@
 import { authorization } from '../api'
 import { AnswerPlayer, AnswerVoice, type AnswerRunEvent, type InterruptedAnswer } from './voiceAnswer'
 import { Backchannel, BackchannelTiming, withoutBackchannel } from './voiceBackchannel'
+import {
+  CuePlayer,
+  CueRotation,
+  CueTiming,
+  HANG_UP_WITHIN_MS,
+  TurnTimingMeter,
+  isAcknowledgementWanted,
+  withoutCueWords,
+  type CueKind,
+  type VoiceCues,
+} from './voiceCues'
 
 // Voice: the person talking to their agent in the drawer. The microphone
 // streams to the server over a websocket as they speak; the server has it
@@ -20,6 +31,9 @@ export type VoiceEvent = {
   answerSegmentId?: string
   // Some of a spoken answer's audio: base64 of mono 16-bit PCM.
   answerAudio?: string
+  // With ready, on a call: the words of the sounds the drawer makes by
+  // itself, in the agent's language.
+  voiceCues?: VoiceCues
 }
 
 // VoiceCallbacks are what a session tells the drawer.
@@ -83,6 +97,16 @@ export function voiceSocketAddress(location: Location): string {
   return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/v1/agent/voice`
 }
 
+// END_CALL_TOOL is the tool the agent ends a call with, after its goodbye.
+const END_CALL_TOOL = 'end_call'
+
+// CUE_TICK_MS is how often the call looks for a cue that fits.
+const CUE_TICK_MS = 100
+
+// SPOKEN_RUN_FORGOTTEN_MS is how long a spoken turn may say nothing before
+// it is taken for ended.
+const SPOKEN_RUN_FORGOTTEN_MS = 10 * 60 * 1000
+
 // MAXIMUM_BUFFERED_BYTES is how much audio may wait to be sent before
 // frames are dropped rather than queued: a connection that slow is better
 // told about than heard seconds late.
@@ -142,6 +166,27 @@ export class VoiceSession {
   private isEnded = false
   private isReady = false
   private tracker = new TranscriptTracker()
+  // The cues (voiceCues): what they say, their audio, and when they fit.
+  private cues?: VoiceCues
+  private cuePlayer?: CuePlayer
+  private cueTiming = new CueTiming()
+  private cueRotation = new CueRotation()
+  private cueTimer?: number
+  private turnTimingMeter = new TurnTimingMeter('voice', (turnTiming) =>
+    this.sendJSON({ voiceEvent: 'turnTiming', turnTiming }),
+  )
+  // The turns the person started or spoke into on this call that are still
+  // running: when each was last heard of, and whether it waits on the
+  // person (a question or a confirmation), which is not working.
+  private spokenRuns = new Map<string, { lastEventAt: number; isWaitingOnPerson: boolean }>()
+  // Whether the provider hears the person talking now.
+  private isPersonTalking = false
+  // Whether the utterance being heard overlapped a cue, which the
+  // microphone may have heard back.
+  private hasUtteranceOverlappedCue = false
+  // The agent said goodbye and ended the call: hung up once its turn is
+  // done and its goodbye played, or after a while.
+  private pendingHangUp?: { agentRunId: string; at: number; isRunDone: boolean }
 
   constructor(
     private callbacks: VoiceCallbacks,
@@ -183,6 +228,12 @@ export class VoiceSession {
       },
       (isSpeaking) => {
         this.answers?.answering(isSpeaking)
+        if (isSpeaking) {
+          // A cue gives way to the answer, which is the turn's answer heard.
+          this.cuePlayer?.giveWay()
+          this.cueTiming.answerStarted(performance.now())
+          this.turnTimingMeter.answerHeard(performance.now())
+        }
         this.callbacks.onSpeaking(isSpeaking)
       },
     )
@@ -190,7 +241,12 @@ export class VoiceSession {
       player,
       { confirmationNeeded: this.messages.confirmationNeeded },
       () => ({ microphoneRms: this.microphoneRms(), answerRms: player.rootMeanSquare() }),
-      () => this.callbacks.onHearing(true),
+      () => {
+        // The person talking, not the answer's echo: a goodbye they talk
+        // over does not hang up on them.
+        this.pendingHangUp = undefined
+        this.callbacks.onHearing(true)
+      },
     )
     const answers = this.answers
     try {
@@ -268,7 +324,9 @@ export class VoiceSession {
       switch (event.voiceEvent) {
         case 'answerAudio':
           if (event.answerSegmentId && event.answerAudio) {
-            if (this.backchannel?.owns(event.answerSegmentId)) {
+            if (this.cuePlayer?.owns(event.answerSegmentId)) {
+              this.cuePlayer.accept(event.answerSegmentId, pcmOf(event.answerAudio))
+            } else if (this.backchannel?.owns(event.answerSegmentId)) {
               this.backchannel.accept(event.answerSegmentId, pcmOf(event.answerAudio))
             } else {
               answers.accept(event.answerSegmentId, pcmOf(event.answerAudio))
@@ -276,7 +334,9 @@ export class VoiceSession {
           }
           return
         case 'answerAudioDone':
-          if (event.answerSegmentId && this.backchannel?.owns(event.answerSegmentId)) {
+          if (event.answerSegmentId && this.cuePlayer?.owns(event.answerSegmentId)) {
+            this.cuePlayer.complete(event.answerSegmentId)
+          } else if (event.answerSegmentId && this.backchannel?.owns(event.answerSegmentId)) {
             this.backchannel.complete(event.answerSegmentId)
           } else if (event.answerSegmentId) {
             answers.complete(event.answerSegmentId, false)
@@ -284,6 +344,10 @@ export class VoiceSession {
           return
         case 'answerAudioFailed':
           // A sound that could not be made is simply not made.
+          if (event.answerSegmentId && this.cuePlayer?.owns(event.answerSegmentId)) {
+            this.cuePlayer.complete(event.answerSegmentId)
+            return
+          }
           if (event.answerSegmentId && this.backchannel?.owns(event.answerSegmentId)) {
             this.backchannel.complete(event.answerSegmentId)
             return
@@ -298,6 +362,8 @@ export class VoiceSession {
         case 'ready':
           this.isReady = true
           this.callbacks.onListening()
+          this.cues = event.voiceCues
+          this.startCues(context)
           this.startBackchannel(context)
           return
         case 'problem':
@@ -309,8 +375,17 @@ export class VoiceSession {
           this.end(event.errorMessage ?? this.messages.connectionLost)
           return
       }
-      if (event.voiceEvent === 'speechStarted') this.backchannelTiming.speechStarted(performance.now())
-      if (event.voiceEvent === 'speechStopped') this.backchannelTiming.speechStopped()
+      if (event.voiceEvent === 'speechStarted') {
+        this.backchannelTiming.speechStarted(performance.now())
+        this.isPersonTalking = true
+        this.hasUtteranceOverlappedCue = this.cuePlayer?.isPlaying() ?? false
+        this.cueTiming.personSpoke()
+      }
+      if (event.voiceEvent === 'speechStopped') {
+        this.backchannelTiming.speechStopped()
+        this.isPersonTalking = false
+        this.turnTimingMeter.speechStopped(performance.now())
+      }
       if (event.voiceEvent === 'speechStarted') {
         // Over an answer it is shown as heard only once it is judged the
         // person's (onPersonHeard), not the answer's own echo.
@@ -326,14 +401,20 @@ export class VoiceSession {
         this.callbacks.onCaption(changed.captionText)
       }
       // A sound made while they talked, heard back, is not their words.
-      const transcriptText =
+      let transcriptText =
         changed.transcriptText && this.backchannelTiming.takeSounded()
-          ? withoutBackchannel(changed.transcriptText)
+          ? withoutCueWords(withoutBackchannel(changed.transcriptText), this.cues?.backchannelTexts ?? [])
           : changed.transcriptText
+      if (transcriptText && this.hasUtteranceOverlappedCue)
+        transcriptText = withoutCueWords(transcriptText, this.cueTexts())
+      if (changed.transcriptText !== undefined || changed.isNotHeard) this.hasUtteranceOverlappedCue = false
       if (transcriptText) {
         const verdict = answers.transcript(transcriptText, event.utteranceId)
         // The answer heard back through the microphone is not the person.
-        if (!verdict.isEcho) this.callbacks.onTranscript(transcriptText, verdict.interruptedAnswer)
+        if (!verdict.isEcho) {
+          this.transcriptSent(transcriptText, verdict.interruptedAnswer !== undefined)
+          this.callbacks.onTranscript(transcriptText, verdict.interruptedAnswer)
+        }
       } else if (event.voiceEvent === 'transcriptFinal' || changed.isNotHeard) {
         answers.notHeard(event.utteranceId)
       }
@@ -346,12 +427,150 @@ export class VoiceSession {
   // it speaks.
   follow(event: AnswerRunEvent) {
     this.answers?.follow(event)
+    const now = performance.now()
+    if (event.kind === 'asked') {
+      this.turnTimingMeter.asked(event.runId, now)
+      if (this.turnTimingMeter.measuredRunId() === event.runId) this.noteSpokenRun(event.runId, now)
+    }
+    const spokenRun = this.spokenRuns.get(event.runId)
+    if (!spokenRun) return
+    spokenRun.lastEventAt = now
+    spokenRun.isWaitingOnPerson = event.kind === 'question' || event.kind === 'confirmation'
+    switch (event.kind) {
+      case 'text':
+        this.turnTimingMeter.firstText(event.runId, now)
+        return
+      case 'tool_call':
+        if (event.tool === END_CALL_TOOL) this.pendingHangUp = { agentRunId: event.runId, at: now, isRunDone: false }
+        return
+      case 'done':
+      case 'error':
+        this.spokenRuns.delete(event.runId)
+        this.turnTimingMeter.done(event.runId)
+        if (this.pendingHangUp?.agentRunId === event.runId) this.pendingHangUp.isRunDone = true
+        return
+    }
   }
 
   // adopt speaks the turns running now from here on: the person spoke
   // into them.
   adopt(runIds: string[]) {
     this.answers?.adopt(runIds)
+    for (const runId of runIds) this.noteSpokenRun(runId, performance.now())
+  }
+
+  private noteSpokenRun(runId: string, now: number) {
+    if (!this.spokenRuns.has(runId)) this.spokenRuns.set(runId, { lastEventAt: now, isWaitingOnPerson: false })
+  }
+
+  // turnStarted: what the person said started, or went into, this turn,
+  // as AskAgent answered.
+  turnStarted(agentRunId: string) {
+    const now = performance.now()
+    this.turnTimingMeter.asked(agentRunId, now)
+    this.noteSpokenRun(agentRunId, now)
+  }
+
+  // transcriptSent: what the person said goes to the agent, as a new turn
+  // or into one still running, which says it was heard.
+  private transcriptSent(transcriptText: string, isCutIn: boolean) {
+    this.pendingHangUp = undefined
+    const now = performance.now()
+    const isIntoRunningTurn = !isCutIn && this.isSpokenTurnRunning(now)
+    const isAcknowledged = this.cues !== undefined && isAcknowledgementWanted(transcriptText, this.cues)
+    this.cueTiming.turnSent(now, isIntoRunningTurn, isAcknowledged)
+    if (!isIntoRunningTurn) this.turnTimingMeter.transcriptSent(now)
+  }
+
+  // isSpokenTurnRunning says whether a turn the person started or spoke
+  // into on this call is still running; one not heard of for long is
+  // forgotten, having ended while the feed was down. With isWorking, only
+  // one that is not waiting on the person counts.
+  private isSpokenTurnRunning(now: number, isWorking = false): boolean {
+    let isRunning = false
+    for (const [runId, spokenRun] of this.spokenRuns) {
+      if (now - spokenRun.lastEventAt > SPOKEN_RUN_FORGOTTEN_MS) this.spokenRuns.delete(runId)
+      else if (!isWorking || !spokenRun.isWaitingOnPerson) isRunning = true
+    }
+    return isRunning
+  }
+
+  // cueTexts is the words of every cue, for taking them out of what the
+  // microphone heard while one played.
+  private cueTexts(): string[] {
+    const cues = this.cues
+    if (!cues) return []
+    return [
+      cues.greetingText,
+      ...cues.acknowledgementTexts,
+      ...cues.busyAcknowledgementTexts,
+      ...cues.stillWorkingTexts,
+      ...cues.backchannelTexts,
+    ]
+  }
+
+  // startCues has the cues spoken once, greets the person when the
+  // greeting is ready, and looks now and then for a cue that fits, or for
+  // the moment to hang up after the agent said goodbye.
+  private startCues(context: AudioContext) {
+    if (this.cueTimer !== undefined) return
+    const cues = this.cues
+    if (cues) {
+      this.cuePlayer = new CuePlayer(context, (answerSegmentId, answerText) =>
+        this.sendJSON({ voiceEvent: 'speakAnswer', answerSegmentId, answerText }),
+      )
+      this.cuePlayer.prepare([
+        cues.greetingText,
+        ...cues.acknowledgementTexts,
+        ...cues.busyAcknowledgementTexts,
+        ...cues.stillWorkingTexts,
+      ])
+      this.cueTiming.callOpened(performance.now())
+    }
+    this.cueTimer = window.setInterval(() => this.tickCues(), CUE_TICK_MS)
+  }
+
+  private tickCues() {
+    const now = performance.now()
+    const isAnswerSpeaking = this.answers?.isSpeaking() ?? false
+    const hangUp = this.pendingHangUp
+    if (hangUp) {
+      const isGoodbyeHeard = hangUp.isRunDone && !isAnswerSpeaking && !this.cuePlayer?.isPlaying()
+      if (isGoodbyeHeard || now - hangUp.at > HANG_UP_WITHIN_MS) this.stop()
+      return
+    }
+    const cues = this.cues
+    const player = this.cuePlayer
+    if (!cues || !player) return
+    const cueKind = this.cueTiming.due(
+      now,
+      {
+        isAnswerSpeaking,
+        isCuePlaying: player.isPlaying(),
+        isPersonTalking: this.isPersonTalking,
+        isMicrophoneMuted: this.microphoneMute.isMuted(),
+        isSpokenTurnRunning: this.isSpokenTurnRunning(now, true),
+      },
+      player.isReady(cues.greetingText),
+    )
+    if (!cueKind) return
+    const cueText = this.cueTextFor(cueKind, cues)
+    if (!cueText || !player.play(cueText)) return
+    this.cueTiming.sounded(now)
+    if (cueKind !== 'greeting') this.turnTimingMeter.cuePlayed(now)
+  }
+
+  private cueTextFor(cueKind: CueKind, cues: VoiceCues): string | undefined {
+    switch (cueKind) {
+      case 'greeting':
+        return cues.greetingText
+      case 'acknowledgement':
+        return this.cueRotation.next(cueKind, cues.acknowledgementTexts)
+      case 'busyAcknowledgement':
+        return this.cueRotation.next(cueKind, cues.busyAcknowledgementTexts)
+      case 'stillWorking':
+        return this.cueRotation.next(cueKind, cues.stillWorkingTexts)
+    }
   }
 
   // setMicrophoneMuted stops the agent hearing the person, or lets it hear
@@ -420,8 +639,10 @@ export class VoiceSession {
   // the microphone is muted.
   private startBackchannel(context: AudioContext) {
     if (this.backchannel) return
-    this.backchannel = new Backchannel(context, (answerSegmentId, answerText) =>
-      this.sendJSON({ voiceEvent: 'speakAnswer', answerSegmentId, answerText }),
+    this.backchannel = new Backchannel(
+      context,
+      (answerSegmentId, answerText) => this.sendJSON({ voiceEvent: 'speakAnswer', answerSegmentId, answerText }),
+      this.cues?.backchannelTexts.length ? this.cues.backchannelTexts : undefined,
     )
     this.backchannelTimer = window.setInterval(() => {
       if (this.microphoneMute.isMuted() || this.answers?.isSpeaking()) return
@@ -431,6 +652,8 @@ export class VoiceSession {
 
   private release() {
     window.clearInterval(this.backchannelTimer)
+    window.clearInterval(this.cueTimer)
+    this.cuePlayer?.close()
     this.socket?.close()
     this.stream?.getTracks().forEach((track) => track.stop())
     void this.context?.close().catch(() => undefined)

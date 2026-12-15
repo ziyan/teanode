@@ -134,6 +134,7 @@ export type Agent = {
     provider: string
     transcriptionModel: string
     silenceMS: number
+    eagerness: string
     speechModel: string
     speechVoice: string
     askModel: string
@@ -170,7 +171,7 @@ export const AGENT_SELECTION = `agent {
   currency
   search { kind hasApiKey }
   tools { disabled confirm catalog { name family risk description confirms core actions } }
-  voice { enabled provider transcriptionModel silenceMS speechModel speechVoice askModel }
+  voice { enabled provider transcriptionModel silenceMS eagerness speechModel speechVoice askModel }
   recording { isLiveTranscriptionEnabled isAccurateWordsEnabled }
   browser { enabled cdpEndpoint attachTabs allowPrivateAddresses }
   mcpServers { name transport effectiveTransport url command args envNames workingDir auth effectiveAuth hasAuthorization oauthClientId hasOauthClientSecret oauthScopes oauthAuthorizationUrl oauthTokenUrl oauthRedirect headless location readOnly disabled timeout enabled }
@@ -1472,6 +1473,10 @@ function voiceFields(settings: Agent) {
   }
 }
 
+// VOICE_EAGERNESSES are how soon the provider decides the person has
+// finished talking, judged from their words: low waits longer.
+const VOICE_EAGERNESSES = ['low', 'medium', 'high'] as const
+
 // SPEECH_VOICES are the provider's voices an answer can be read in.
 const SPEECH_VOICES = [
   'marin',
@@ -1513,6 +1518,7 @@ function VoiceForm({ settings, onSaved }: Props) {
               provider: voice.provider,
               transcriptionModel: voice.transcriptionModel.trim(),
               silenceMS: Number(voice.silenceMS) || 0,
+              eagerness: voice.eagerness,
               speechModel: voice.speechModel.trim(),
               speechVoice: voice.speechVoice,
               askModel: voice.askModel.trim(),
@@ -1558,6 +1564,17 @@ function VoiceForm({ settings, onSaved }: Props) {
             inputMode="numeric"
             onChange={(event) => setVoice({ ...voice, silenceMS: event.target.value })}
           />
+        </label>
+        <label className="shrink">
+          <span>{t('agentSettings.voiceEagerness')}</span>
+          <select value={voice.eagerness} onChange={(event) => setVoice({ ...voice, eagerness: event.target.value })}>
+            <option value="">{t('agentSettings.voiceEagernessDefault')}</option>
+            {VOICE_EAGERNESSES.map((eagerness) => (
+              <option key={eagerness} value={eagerness}>
+                {t(`agentSettings.voiceEagernessChoice.${eagerness}`)}
+              </option>
+            ))}
+          </select>
         </label>
       </div>
       <div className="row">
