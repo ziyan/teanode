@@ -348,7 +348,7 @@ public enum VoiceCueEcho {
                 remaining.removeSubrange(range)
             }
         }
-        let leadingSeparators = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".,!?;:、。，！？-"))
+        let leadingSeparators = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters).union(.symbols)
         let trailingSeparators = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ",;:、，-"))
         var cleaned = remaining.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
         while let first = cleaned.unicodeScalars.first, leadingSeparators.contains(first) {

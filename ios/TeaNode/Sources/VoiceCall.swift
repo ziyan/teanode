@@ -119,6 +119,9 @@ final class VoiceCall: NSObject {
 
     /// Turns sent whose run is not known yet.
     private var pendingSendCount = 0
+    /// Followed turns whose latest event is a question or a confirmation: they
+    /// wait on the person and are not working.
+    private var runsWaitingOnPerson: Set<String> = []
     /// What the feed said of runs this call has not yet been told it started.
     private var unclaimedEvents: [(event: AgentEvent, atMS: Int)] = []
     private var lastSpeechStoppedAtMS: Int?
@@ -594,7 +597,8 @@ final class VoiceCall: NSObject {
         }
         player.volume = 1
         callState = .working
-        let isNewTurn = spokenRuns.isEmpty && pendingSendCount == 0
+        // Said over an answer, it is a new turn as far as the cues go.
+        let isNewTurn = interrupted != nil || (spokenRuns.isEmpty && pendingSendCount == 0)
         pendingSendCount += 1
         if isNewTurn {
             reportMeasurement()
@@ -648,6 +652,11 @@ final class VoiceCall: NSObject {
             return
         }
         let isMeasured = measurement?.agentRunId == event.runId
+        if event.kind == "question" || event.kind == "confirmation" {
+            runsWaitingOnPerson.insert(event.runId)
+        } else {
+            runsWaitingOnPerson.remove(event.runId)
+        }
         switch event.kind {
         case "asked":
             if isMeasured { measurement?.markAsked(atMS: eventAtMS) }
@@ -664,6 +673,7 @@ final class VoiceCall: NSObject {
             speak(String(localized: "I need your approval on screen: \(SpokenText.of(event.note ?? ""))"))
         case "done", "error":
             spokenRuns.remove(event.runId)
+            runsWaitingOnPerson.remove(event.runId)
             if isMeasured { reportMeasurement() }
             if !isSpeakingAnswer, waitingSentences.isEmpty, callState == .working { callState = .listening }
         default:
@@ -859,7 +869,7 @@ final class VoiceCall: NSObject {
             playNextCue(.backchannel, gain: VoiceCuePolicy.backchannelGain)
         }
         if let cueTexts, hasCue(.stillWorking, in: cueTexts),
-            stillWorkingPlanner.isTime(atMS: nowMS, isTurnRunning: !spokenRuns.isEmpty, situation: situation)
+            stillWorkingPlanner.isTime(atMS: nowMS, isTurnRunning: spokenRuns.contains { !runsWaitingOnPerson.contains($0) }, situation: situation)
         {
             playNextCue(.stillWorking)
         }
