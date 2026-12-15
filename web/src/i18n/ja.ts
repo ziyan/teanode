@@ -1996,7 +1996,7 @@ export const ja: Catalog = {
   'agentSettings.voiceProviderFirst': '最初のもの',
   'agentSettings.voiceModel': '文字起こしモデル',
   'agentSettings.voiceSilence': 'ターンを終える間（ミリ秒、空欄なら話の内容で判断）',
-  'agentSettings.voiceEagerness': '話の内容で判断するときの積極さ',
+  'agentSettings.voiceEagerness': '積極さ',
   'agentSettings.voiceEagernessDefault': '中（既定）',
   'agentSettings.voiceEagernessChoice.low': '低：長めに待つ',
   'agentSettings.voiceEagernessChoice.medium': '中',

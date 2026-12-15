@@ -2004,7 +2004,7 @@ export const en = {
   'agentSettings.voiceProviderFirst': 'The first one',
   'agentSettings.voiceModel': 'Transcription model',
   'agentSettings.voiceSilence': 'Pause that ends a turn, ms (empty: judged from the words)',
-  'agentSettings.voiceEagerness': 'Eagerness when judged from the words',
+  'agentSettings.voiceEagerness': 'Eagerness',
   'agentSettings.voiceEagernessDefault': 'Medium (default)',
   'agentSettings.voiceEagernessChoice.low': 'Low: waits longer',
   'agentSettings.voiceEagernessChoice.medium': 'Medium',

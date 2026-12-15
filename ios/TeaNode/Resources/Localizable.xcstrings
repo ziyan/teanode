@@ -100672,13 +100672,13 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "応答の積極度"
+            "value": "積極さ"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回应的积极程度"
+            "value": "积极程度"
           }
         }
       }
