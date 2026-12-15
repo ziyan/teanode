@@ -3676,7 +3676,7 @@ private struct AgentVoiceFormView: View {
                     .multilineTextAlignment(.trailing)
                 }
                 Picker("Eagerness", selection: draft.eagerness) {
-                    Text("Provider's default").tag("")
+                    Text("Medium (default)").tag("")
                     Text("Low").tag("low")
                     Text("Medium").tag("medium")
                     Text("High").tag("high")

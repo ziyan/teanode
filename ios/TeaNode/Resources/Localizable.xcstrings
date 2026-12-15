@@ -100683,18 +100683,18 @@
         }
       }
     },
-    "Provider's default": {
+    "Medium (default)": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プロバイダーの既定"
+            "value": "中（既定）"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务商默认"
+            "value": "中（默认）"
           }
         }
       }
