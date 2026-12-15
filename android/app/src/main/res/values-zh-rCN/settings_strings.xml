@@ -110,6 +110,9 @@
     <string name="settings_agent_speaking_first_footer">除了自我介绍，你的助手还可以主动开启对话，每天最多一次。</string>
     <string name="settings_agent_speaking_voice">说话的声音</string>
     <string name="settings_agent_speaking_voice_footer">给代理打电话时朗读回答所用的声音。通话中也可以让代理换一个。</string>
+    <plurals name="settings_agent_voice_timings">
+        <item quantity="other">通话平均约 %1$s 秒回应（最慢的十分之一为 %2$s 秒），共 %3$d 轮。</item>
+    </plurals>
     <string name="settings_agent_suggestions">建议</string>
     <string name="settings_agent_suggestions_footer">你的助手会主动提出可以尝试的想法，以及对它所记内容的核对。</string>
     <string name="settings_agent_summaries">总结会话</string>

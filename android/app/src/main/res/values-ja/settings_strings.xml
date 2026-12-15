@@ -110,6 +110,9 @@
     <string name="settings_agent_speaking_first_footer">自己紹介のほかに、エージェントが自分から会話を始めることがあります。多くても一日に一度です。</string>
     <string name="settings_agent_speaking_voice">話す声</string>
     <string name="settings_agent_speaking_voice_footer">エージェントに電話したとき、回答を読み上げる声です。通話中にエージェントに変えてもらうこともできます。</string>
+    <plurals name="settings_agent_voice_timings">
+        <item quantity="other">通話の応答はおよそ %1$s 秒です（最も遅い10分の1で %2$s 秒）。%3$d ターンの結果です。</item>
+    </plurals>
     <string name="settings_agent_suggestions">提案</string>
     <string name="settings_agent_suggestions_footer">試せるアイデアや、覚えていることの確認を、エージェントが自分から提案します。</string>
     <string name="settings_agent_summaries">会話を要約する</string>

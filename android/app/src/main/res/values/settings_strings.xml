@@ -110,6 +110,10 @@
     <string name="settings_agent_speaking_first_footer">Besides introducing itself, your agent may start a conversation on its own, at most once a day.</string>
     <string name="settings_agent_speaking_voice">Speaking voice</string>
     <string name="settings_agent_speaking_voice_footer">The voice your answers are read aloud in when you call your agent. You can also ask the agent to change it mid-call.</string>
+    <plurals name="settings_agent_voice_timings">
+        <item quantity="one">Calls answer in about %1$s s (%2$s s at the slowest tenth), over %3$d turn.</item>
+        <item quantity="other">Calls answer in about %1$s s (%2$s s at the slowest tenth), over %3$d turns.</item>
+    </plurals>
     <string name="settings_agent_suggestions">Suggestions</string>
     <string name="settings_agent_suggestions_footer">Ideas to try, and checks of what it remembers, offered on its own.</string>
     <string name="settings_agent_summaries">Summarize conversations</string>

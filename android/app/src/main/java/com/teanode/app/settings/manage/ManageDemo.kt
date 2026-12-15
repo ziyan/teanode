@@ -43,7 +43,7 @@ private const val AGENT_SETTINGS = """{
     {"name":"mail_send","family":"mail","risk":"outward","description":"Sends mail.","confirms":true,"core":true,"actions":null},
     {"name":"mail_search","family":"mail","risk":"low","description":"Searches mail.","confirms":false,"core":false,"actions":null},
     {"name":"shell","family":"computer","risk":"local","description":"Runs a command on the attached computer.","confirms":true,"core":false,"actions":["run","stop"]}]},
-  "voice":{"enabled":true,"provider":"main","transcriptionModel":"gpt-4o-transcribe","silenceMS":600,"speechModel":"gpt-4o-mini-tts","speechVoice":"cedar","askModel":""},
+  "voice":{"enabled":true,"provider":"main","transcriptionModel":"gpt-4o-transcribe","silenceMS":600,"eagerness":"","speechModel":"gpt-4o-mini-tts","speechVoice":"cedar","askModel":""},
   "recording":{"isLiveTranscriptionEnabled":true,"isAccurateWordsEnabled":false},
   "browser":{"enabled":true,"cdpEndpoint":"chrome:9222","attachTabs":true,"allowPrivateAddresses":[]},
   "mcpServers":[

@@ -336,6 +336,7 @@ data class AgentToolPolicy(val disabled: List<String> = emptyList(), val confirm
 @Serializable
 data class AgentVoice(
     @SerialName("enabled") val isEnabled: Boolean = false, val provider: String = "", val transcriptionModel: String = "", val silenceMS: Int = 0,
+    /** How eagerly the provider decides the person has finished: empty for its default, or low, medium or high. */ val eagerness: String = "",
     val speechModel: String = "", val speechVoice: String = "", val askModel: String = "",
 )
 
@@ -412,6 +413,9 @@ data class AgentServerSettings(
         /** The finance providers and Plaid products, in the order the server lists them. */
         val FINANCE_PROVIDERS = listOf("plaid", "simplefin")
         val PLAID_PRODUCTS = listOf("transactions", "investments", "liabilities")
+
+        /** How eagerly the provider decides a turn has ended, in the order the picker shows them; empty is the provider's default. */
+        val EAGERNESS_CHOICES = listOf("", "low", "medium", "high")
 
         /** The voices an answer can be read in; marin when none is chosen. */
         val SPEECH_VOICES = listOf("marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse")
@@ -580,19 +584,20 @@ data class AgentBrowserDraft(
 /** Talking to the agent, as the operator's form holds it. */
 data class AgentServerVoiceDraft(
     val isEnabled: Boolean, /** A provider of kind openai by name, or empty for the first one. */ val provider: String, val transcriptionModel: String, val silenceMSText: String,
+    /** Empty for the provider's default, or low, medium or high. */ val eagerness: String,
     val speechModel: String, /** Empty for marin. */ val speechVoice: String, val askModel: String,
 ) {
     val agentParameters: JsonObject
         get() = objectOf(
             "voice" to objectOf(
-                "enabled" to isEnabled, "provider" to provider, "transcriptionModel" to transcriptionModel.trim(), "silenceMS" to SettingsList.numberValue(SettingsList.number(silenceMSText)),
+                "enabled" to isEnabled, "provider" to provider, "transcriptionModel" to transcriptionModel.trim(), "silenceMS" to SettingsList.numberValue(SettingsList.number(silenceMSText)), "eagerness" to eagerness,
                 "speechModel" to speechModel.trim(), "speechVoice" to speechVoice, "askModel" to askModel.trim(),
             ),
         )
 
     companion object {
         fun of(voice: AgentVoice) = AgentServerVoiceDraft(
-            voice.isEnabled, voice.provider, voice.transcriptionModel, if (voice.silenceMS > 0) voice.silenceMS.toString() else "", voice.speechModel, voice.speechVoice, voice.askModel,
+            voice.isEnabled, voice.provider, voice.transcriptionModel, if (voice.silenceMS > 0) voice.silenceMS.toString() else "", voice.eagerness, voice.speechModel, voice.speechVoice, voice.askModel,
         )
     }
 }
