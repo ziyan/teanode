@@ -3675,6 +3675,14 @@ private struct AgentVoiceFormView: View {
                     .keyboardType(.numberPad)
                     .multilineTextAlignment(.trailing)
                 }
+                Picker("Eagerness", selection: draft.eagerness) {
+                    Text("Medium (default)").tag("")
+                    Text("Low").tag("low")
+                    Text("Medium").tag("medium")
+                    Text("High").tag("high")
+                }
+            } footer: {
+                Text("How soon the provider, judging from the words, takes the person to have finished: Low waits through more of a pause, High answers soonest and may take a breath for the end. It has no effect when a pause is set above.")
             }
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()

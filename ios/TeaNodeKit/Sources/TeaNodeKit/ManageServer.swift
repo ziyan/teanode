@@ -1692,9 +1692,11 @@ public struct AgentServerSettings: Codable, Hashable, Sendable {
         public let speechModel: String
         public let speechVoice: String
         public let askModel: String
+        /// How soon the provider takes a pause for the end of a turn: low, medium or high, or empty for its own default.
+        public var eagerness: String? = nil
 
         enum CodingKeys: String, CodingKey {
-            case provider, transcriptionModel, silenceMS, speechModel, speechVoice, askModel
+            case provider, transcriptionModel, silenceMS, speechModel, speechVoice, askModel, eagerness
             case isEnabled = "enabled"
         }
     }
@@ -2074,6 +2076,10 @@ public struct AgentServerVoiceDraft: Hashable, Sendable {
     /// Empty for marin.
     public var speechVoice: String
     public var askModel: String
+    /// Empty for the provider's default, else low, medium or high.
+    public var eagerness: String
+
+    public static let eagernesses = ["", "low", "medium", "high"]
 
     public init(_ voice: AgentServerSettings.Voice) {
         isEnabled = voice.isEnabled
@@ -2083,11 +2089,13 @@ public struct AgentServerVoiceDraft: Hashable, Sendable {
         speechModel = voice.speechModel
         speechVoice = voice.speechVoice
         askModel = voice.askModel
+        eagerness = voice.eagerness ?? ""
     }
 
     public var agentParameters: [String: JSONValue] {
         [
             "voice": .object([
+                "eagerness": .string(eagerness),
                 "enabled": .bool(isEnabled), "provider": .string(provider),
                 "transcriptionModel": .string(transcriptionModel.trimmingCharacters(in: .whitespaces)),
                 "silenceMS": .number(SettingsList.number(silenceMSText)),
@@ -2853,7 +2861,7 @@ extension Documents {
           currency
           search { kind hasApiKey }
           tools { disabled confirm catalog { name family risk description confirms core actions } }
-          voice { enabled provider transcriptionModel silenceMS speechModel speechVoice askModel }
+          voice { enabled provider transcriptionModel silenceMS speechModel speechVoice askModel eagerness }
           recording { isLiveTranscriptionEnabled isAccurateWordsEnabled }
           browser { enabled cdpEndpoint attachTabs allowPrivateAddresses }
           mcpServers { name transport effectiveTransport url command args envNames workingDir auth effectiveAuth hasAuthorization oauthClientId hasOauthClientSecret oauthScopes oauthAuthorizationUrl oauthTokenUrl oauthRedirect headless location readOnly disabled timeout enabled }
