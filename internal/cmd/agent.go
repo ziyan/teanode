@@ -106,6 +106,7 @@ func NewAgentCommand() *cli.Command {
 				Action: runAgentDraft,
 			},
 			newAgentAdminCommand(),
+			newAgentVoiceCommand(),
 		},
 	}
 }

@@ -58,6 +58,41 @@ type AgentVoiceQuery interface {
 	// into pieces to say one after another. Each is said by posting it to
 	// the voice's read address, or by the device when the server has no voice
 	ReadSpeechPieces(ctx context.Context, arguments ReadSpeechPiecesArguments) ([]string, error)
+
+	// Where the time went in the caller's agent's latest spoken turns, as
+	// the clients that played them measured it: the medians and the
+	// slowest tenth, all together and by surface. Needs agent:use.
+	ReadAgentVoiceTimings(ctx context.Context) (*AgentVoiceTimingsView, error)
+}
+
+// AgentVoiceTimingsView sums up the latest spoken turns' timings:
+// Overall over every surface, BySurface each spoken surface apart.
+type AgentVoiceTimingsView struct {
+	Overall   *models.VoiceTurnTimingSummary   `json:"overall"`
+	BySurface []*models.VoiceTurnTimingSummary `json:"bySurface"`
+}
+
+// voiceTimingsSummarized is how many of the latest spoken turns a summary
+// is over.
+const voiceTimingsSummarized = 100
+
+func (self *graph) ReadAgentVoiceTimings(ctx context.Context) (*AgentVoiceTimingsView, error) {
+	_, found, err := self.requireAgentPerson(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var timings []*models.AgentVoiceTurnTiming
+	if err := self.database.Transaction(func(tx db.Transaction) (err error) {
+		timings, err = tx.ListAgentVoiceTurnTimings(found.ID, voiceTimingsSummarized)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	overall, bySurface := models.SummarizeVoiceTurnTimings(timings)
+	if bySurface == nil {
+		bySurface = []*models.VoiceTurnTimingSummary{}
+	}
+	return &AgentVoiceTimingsView{Overall: overall, BySurface: bySurface}, nil
 }
 
 // AgentVoiceView is what the drawer needs to offer voice.
@@ -348,6 +383,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 		TranscriptionModel:  model,
 		TranscriptionPrompt: voicePromptFor(found, owner, isDictation, hello.DictationPlace),
 		SilenceMS:           configuration.Agent.Voice.SilenceMS,
+		Eagerness:           configuration.Agent.Voice.Eagerness,
 	})
 	if err != nil {
 		log.Warningf("%s's voice session could not start: %s", username, err)
@@ -355,7 +391,11 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 		return
 	}
 	defer func() { _ = session.Close() }()
-	if err := socket.say(&voice.Event{VoiceEvent: voice.EventReady, SampleRate: voice.SampleRate}); err != nil {
+	ready := &voice.Event{VoiceEvent: voice.EventReady, SampleRate: voice.SampleRate}
+	if !isDictation {
+		ready.VoiceCues = voice.CuesFor(found.Language, owner.Name)
+	}
+	if err := socket.say(ready); err != nil {
 		return
 	}
 	started := time.Now()
@@ -514,6 +554,10 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 			AnswerSegmentID  string   `json:"answerSegmentId"`
 			AnswerText       string   `json:"answerText"`
 			AnswerSegmentIDs []string `json:"answerSegmentIds"`
+
+			// TurnTiming is, on turnTiming, where the time went in a turn
+			// the client played.
+			TurnTiming *models.AgentVoiceTurnTiming `json:"turnTiming"`
 		}
 		if json.Unmarshal(messageBytes, &said) != nil {
 			continue
@@ -527,7 +571,31 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 			cancelSpeaking(said.AnswerSegmentIDs)
 		case "stillHere":
 			// A muted microphone: reading it was all it was for.
+		case "turnTiming":
+			if !isDictation && said.TurnTiming != nil {
+				self.keepVoiceTurnTiming(found, said.TurnTiming)
+			}
 		}
+	}
+}
+
+// voiceTimingSurfaces are the spoken surfaces a client reports a turn's
+// timing from.
+var voiceTimingSurfaces = []string{"voice", "ios_voice", "android_voice"}
+
+// keepVoiceTurnTiming keeps where the time went in a spoken turn, as the
+// client measured it. A timing that does not hold together is dropped: it
+// is a measurement, and nothing waits on it.
+func (self *graph) keepVoiceTurnTiming(found *models.Agent, timing *models.AgentVoiceTurnTiming) {
+	if !slices.Contains(voiceTimingSurfaces, timing.Surface) {
+		return
+	}
+	kept := *timing
+	kept.AgentID = found.ID
+	if err := self.database.Transaction(func(tx db.Transaction) error {
+		return tx.CreateAgentVoiceTurnTiming(&kept)
+	}); err != nil {
+		log.Infof("a spoken turn's timing was not kept: %s", err)
 	}
 }
 

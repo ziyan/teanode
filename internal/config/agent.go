@@ -828,6 +828,12 @@ type AgentVoice struct {
 	// pause instead.
 	SilenceMS int `yaml:"silenceMS,omitempty"`
 
+	// Eagerness is how soon the provider, judging from the words, takes a
+	// person to have finished: low waits through more of a pause, high
+	// answers soonest and may take a breath for the end. Empty is medium.
+	// It has no effect when SilenceMS is set.
+	Eagerness string `yaml:"eagerness,omitempty"`
+
 	// SpeechModel is the text-to-speech model the answers are spoken
 	// with, through the same provider. Empty is gpt-4o-mini-tts.
 	SpeechModel string `yaml:"speechModel,omitempty"`
@@ -900,6 +906,10 @@ func (self *AgentVoice) EffectiveSpeechModel() string {
 	}
 	return strings.TrimSpace(self.SpeechModel)
 }
+
+// VoiceEagernesses are the values agent.voice.eagerness takes; empty is
+// the provider's medium.
+var VoiceEagernesses = []string{"", "low", "medium", "high"}
 
 // VoiceSpeechVoices are the provider's voices a person may choose for
 // their own answers.
@@ -1431,6 +1441,9 @@ func (self *Configuration) validateAgent(validator *validator) {
 				validator.add("agent.voice.transcriptionModel", "%s needs the application to end each turn; voice has the provider detect speech, so choose a model that does, such as %s", model, VoiceTranscriptionModelDefault)
 			}
 		}
+	}
+	if !slices.Contains(VoiceEagernesses, agent.Voice.Eagerness) {
+		validator.add("agent.voice.eagerness", "must be low, medium or high, or empty for medium")
 	}
 	if agent.Voice.SilenceMS < 0 || agent.Voice.SilenceMS > 5000 {
 		validator.add("agent.voice.silenceMS", "must be between 0 (the default, where the provider judges from the words when somebody has finished) and 5000")

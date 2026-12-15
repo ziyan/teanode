@@ -15,9 +15,9 @@ func init() {
 		return []*tools.Tool{
 			{
 				Name: "agent_usage", Family: tools.FamilyGeneral, Risk: tools.RiskRead,
-				Description: "What the agent has spent: tokens and money, by day, by kind of work, by model or by mailbox, with the budget left for today. Ask for this person's own, or for every person on the server, which needs the permission to audit agents. Use it before answering a question about cost, or about why something stopped. With whose storage it answers how much room the database and the files take, which people and kinds of file take it, how fast that grows and when a disk fills.",
+				Description: "What the agent has spent: tokens and money, by day, by kind of work, by model or by mailbox, with the budget left for today. Ask for this person's own, or for every person on the server, which needs the permission to audit agents. Use it before answering a question about cost, or about why something stopped. With whose storage it answers how much room the database and the files take, which people and kinds of file take it, how fast that grows and when a disk fills. With whose calls it answers how quickly calls with the agent answer: where the time went in the latest spoken turns, from when the person stopped talking to when they heard the answer.",
 				Parameters: tools.Object(map[string]any{
-					"whose":  tools.EnumProperty("this person's own usage, the whole server's, which needs agent:audit, or the server's storage: what the database and the files hold, their growth and when a disk fills, which needs server:manage", "mine", "server", "storage"),
+					"whose":  tools.EnumProperty("this person's own usage, the whole server's, which needs agent:audit, the server's storage: what the database and the files hold, their growth and when a disk fills, which needs server:manage, or this person's calls: how quickly spoken turns answered", "mine", "server", "storage", "calls"),
 					"by":     tools.EnumProperty("how to group the rows; one total when absent. For storage: area (the database), kind (the files) or person (the files); area by default", "day", "kind", "model", "mailbox", "agent", "area", "person"),
 					"part":   tools.EnumProperty("for storage: the current sizes (default) or the daily samples for the trend", "now", "history"),
 					"offset": tools.IntegerProperty("for storage: skip this many rows or days, for the next page: the next_offset of the page before"),
@@ -66,6 +66,9 @@ func runUsage(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
 		variables[name] = moment.Format(time.RFC3339)
+	}
+	if strings.EqualFold(strings.TrimSpace(arguments.Whose), "calls") {
+		return runCallTimings(ctx)
 	}
 	if strings.EqualFold(strings.TrimSpace(arguments.Whose), "storage") {
 		return runStorageUsage(ctx, arguments, variables)
@@ -171,4 +174,32 @@ func describeRows(rows []*usageRow) []map[string]any {
 		described = append(described, entry)
 	}
 	return described
+}
+
+const voiceWaitSelection = `{ sampleCount medianMS ninetiethPercentMS }`
+
+const voiceTimingSummarySelection = `{ surface turnCount transcriptWait ` + voiceWaitSelection + ` sendWait ` + voiceWaitSelection +
+	` firstWordsWait ` + voiceWaitSelection + ` speechWait ` + voiceWaitSelection + ` answerWait ` + voiceWaitSelection +
+	` cueWait ` + voiceWaitSelection + ` }`
+
+const documentCallTimings = `query { ReadAgentVoiceTimings { overall ` + voiceTimingSummarySelection + ` bySurface ` + voiceTimingSummarySelection + ` } }`
+
+// runCallTimings says where the time went in the person's latest spoken
+// turns, each wait named for what it measures.
+func runCallTimings(ctx context.Context) (*tools.Result, error) {
+	var answer struct {
+		ReadAgentVoiceTimings struct {
+			Overall   *models.VoiceTurnTimingSummary   `json:"overall"`
+			BySurface []*models.VoiceTurnTimingSummary `json:"bySurface"`
+		} `json:"ReadAgentVoiceTimings"`
+	}
+	if err := tools.MustRun(ctx).Operations().Execute(ctx, documentCallTimings, nil, &answer); err != nil {
+		return nil, err
+	}
+	return tools.JSONResult(map[string]any{
+		"whose":         "this person's calls with the agent, the latest spoken turns",
+		"waits_explain": "Each wait is the median and the time nine turns in ten were quicker than, in milliseconds. transcriptWait: they stopped talking, to the words being transcribed. sendWait: the words, to the turn beginning. firstWordsWait: the turn beginning, to the answer's first words. speechWait: the first words, to the first of the answer being heard. answerWait: they stopped talking, to hearing the answer. cueWait: they stopped talking, to the first sound the app made by itself (an acknowledgement).",
+		"overall":       answer.ReadAgentVoiceTimings.Overall,
+		"by_surface":    answer.ReadAgentVoiceTimings.BySurface,
+	})
 }

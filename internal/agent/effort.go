@@ -79,7 +79,7 @@ func (self *AskRun) chooseDepth() {
 	// a turn before the model is asked anything, and what it is for is
 	// deciding when to dig, which takes minutes a person on a call does
 	// not want to wait through.
-	if settings.Surface == "voice" {
+	if isSpokenSurface(settings.Surface) {
 		return
 	}
 	switch setting := self.agent.settings.Configuration().Agent.Effort; setting {
