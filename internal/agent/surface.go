@@ -179,8 +179,7 @@ var surfaces = map[string]surface{
 
 // voiceStyle is how to talk to a person who is listening, not reading.
 const voiceStyle = "Voice: they are listening, not reading, and silence on a call feels like nobody is there. " +
-	"Speak at once: when you need to look something up, say so first in five words or fewer (\"Let me check.\", \"Looking that up.\", \"One second.\", \"Let me think about that.\"), then call the tool. " +
-	"Say it once a turn. Between later looks say nothing, or two words at most when one leads to another (\"Still looking.\"). " +
+	"When you need to look something up, call the tool at once and say nothing first: the phone itself says \"One second\" and \"Still on it\" in your voice while you work, so words of your own before or between looks are said twice. " +
 	"Never restate what you are going to do, never say again what you said earlier in the turn, and never announce what you will or will not do next: ask when you need their answer, otherwise act, then say what you found. " +
 	"Then answer the way you would say it to them: the answer first, in a few short spoken sentences, said once, then stop; offer more rather than giving it all. " +
 	"No tables, headings, code blocks or bullet lists, and no web addresses read out: name the page or the thing instead, and put a link or a picture only where they would look at the screen for it. " +

@@ -16,10 +16,11 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
-// A spoken turn is offered end_call and may hang up; a typed one is not
-// offered it. A spoken turn marks its conversation as talked in, so a turn
-// the agent wakes into minutes later is worded to be read aloud, and one
-// in a conversation nobody spoke in is not.
+// A spoken turn is offered end_call and may hang up, which ends the turn,
+// but not after a question; a typed one is not offered it. A spoken turn
+// marks its conversation as talked in, so a turn the agent wakes into
+// minutes later is worded to be read aloud, and one in a conversation nobody
+// spoke in is not.
 func TestASpokenTurnCanEndTheCallAndAWokenTurnAfterItIsReadAloud(t *testing.T) {
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
@@ -61,6 +62,11 @@ func TestASpokenTurnCanEndTheCallAndAWokenTurnAfterItIsReadAloud(t *testing.T) {
 				text, _ := json.Marshal(message.Content)
 				system.Write(text)
 			}
+			// Only a result since the person's latest words counts: the
+			// history can carry the calls of an earlier turn.
+			if message.Role == "user" {
+				hasToolResult = false
+			}
 			if message.Role == "tool" {
 				hasToolResult = true
 			}
@@ -85,7 +91,7 @@ func TestASpokenTurnCanEndTheCallAndAWokenTurnAfterItIsReadAloud(t *testing.T) {
 	worker, run := digestSplitWorldWith(t, database, provider.URL, func(configuration *config.Configuration) {
 		configuration.Agent.Voice = config.AgentVoice{Enabled: true}
 	})
-	var spoken, typed *models.AgentConversation
+	var spoken, typed, asked *models.AgentConversation
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		var err error
 		if spoken, err = tx.CreateAgentConversation(&models.AgentConversation{AgentID: run.Agent.ID, Kind: models.AgentConversationMain, LastAt: time.Now()}); err != nil {
@@ -94,8 +100,11 @@ func TestASpokenTurnCanEndTheCallAndAWokenTurnAfterItIsReadAloud(t *testing.T) {
 		if typed, err = tx.CreateAgentConversation(&models.AgentConversation{AgentID: run.Agent.ID, Kind: models.AgentConversationNamed, Title: "typed", LastAt: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
+		if asked, err = tx.CreateAgentConversation(&models.AgentConversation{AgentID: run.Agent.ID, Kind: models.AgentConversationNamed, Title: "asked", LastAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
 	})
-	ask := func(conversation *models.AgentConversation, surfaceName string) {
+	askSaying := func(conversation *models.AgentConversation, surfaceName, message string) {
 		t.Helper()
 		dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 			found, err := tx.GetAgentConversation(conversation.ID)
@@ -104,11 +113,15 @@ func TestASpokenTurnCanEndTheCallAndAWokenTurnAfterItIsReadAloud(t *testing.T) {
 			}
 			conversation = found
 		})
-		turn, err := worker.Ask(&AskSettings{Agent: run.Agent, Owner: run.Owner, Operations: &digestSplitOperations{}, Conversation: conversation, Message: "that's all, thanks", Surface: surfaceName})
+		turn, err := worker.Ask(&AskSettings{Agent: run.Agent, Owner: run.Owner, Operations: &digestSplitOperations{}, Conversation: conversation, Message: message, Surface: surfaceName})
 		if err != nil {
 			t.Fatalf("Ask: %s", err)
 		}
 		<-turn.done
+	}
+	ask := func(conversation *models.AgentConversation, surfaceName string) {
+		t.Helper()
+		askSaying(conversation, surfaceName, "that's all, thanks")
 	}
 	isOffered := func(names []string) bool {
 		for _, name := range names {
@@ -120,8 +133,15 @@ func TestASpokenTurnCanEndTheCallAndAWokenTurnAfterItIsReadAloud(t *testing.T) {
 	}
 
 	ask(spoken, "ios_voice")
-	if len(toolNames) != 2 || !isOffered(toolNames[0]) {
-		t.Fatalf("a spoken turn was not offered end_call, or did not carry on after it: %v", toolNames)
+	if len(toolNames) != 1 || !isOffered(toolNames[0]) {
+		t.Fatalf("a spoken turn was not offered end_call, or was asked again after hanging up: %v", toolNames)
+	}
+	// A question is never a goodbye: the hang-up is refused and the turn
+	// goes on to answer it.
+	roundsBefore := len(toolNames)
+	askSaying(asked, "ios_voice", "what is the weather today?")
+	if len(toolNames)-roundsBefore != 2 {
+		t.Fatalf("a call was ended after a question: %d rounds", len(toolNames)-roundsBefore)
 	}
 	ask(typed, "drawer")
 	if isOffered(toolNames[len(toolNames)-1]) {

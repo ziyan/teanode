@@ -1871,6 +1871,10 @@ func (self *AskRun) turn() error {
 		// each answered is kept in the model's order whatever order they
 		// finished in.
 		var lookingAt []llm.ContentPart
+		// A call hung up ends the turn: nobody is on the line to hear
+		// more, and a model asked again after its goodbye went on looking
+		// things up and saying so.
+		hasEndedCall := false
 		for _, toolCall := range answer.ToolCalls {
 			if tools.IsPrivateToolCall(models.AgentToolCall{ID: toolCall.ID, Name: toolCall.Name, Arguments: toolCall.Arguments}) {
 				self.mutex.Lock()
@@ -1892,7 +1896,7 @@ func (self *AskRun) turn() error {
 					lookingAt = append(lookingAt, images...)
 				}
 				stuck := false
-				if strings.HasPrefix(result, `{"error"`) {
+				if isToolError(result) {
 					failures[toolCall.Name+" "+toolCall.Arguments]++
 					stuck = failures[toolCall.Name+" "+toolCall.Arguments] >= 3
 				}
@@ -1911,7 +1915,13 @@ func (self *AskRun) turn() error {
 					self.sayNote(models.NoteRepeatedFailure, "")
 					return nil
 				}
+				if toolCall.Name == endCallToolName && !isToolError(result) {
+					hasEndedCall = true
+				}
 			}
+		}
+		if hasEndedCall {
+			return nil
 		}
 		// A picture a tool fetched for the model to look at rides on a
 		// turn of its own after the results: a result is text to every
@@ -2203,6 +2213,12 @@ const (
 // an HTTP call or a whole subagent: six keeps a round quick without one
 // turn taking every connection the database pool has.
 const concurrentToolCalls = 6
+
+// isToolError says a call's result is the error it failed with, which may
+// come wrapped as untrusted data like any other result.
+func isToolError(result string) bool {
+	return strings.HasPrefix(strings.TrimPrefix(result, untrustedOpen+"\n"), `{"error"`)
+}
 
 // toolOutcome is what one call answered: the text the model reads, and the
 // pictures it fetched for the model to look at.

@@ -194,12 +194,12 @@ class AgentVoiceCall(
                 loudness.value = measuredLevel
                 listeningSince = watchForSilence(listeningSince)
                 playedSegments()
-                // Without the phone's echo cancelling, the answer from the speaker reaches the microphone and is heard as the person speaking. Nothing is sent while it plays, and for a moment after, for the room to go quiet.
+                // Out of the speaker or the earpiece, the answer and the call's own sounds reach the microphone, and the phone's echo cancelling leaves enough of them (most at the start of a call) to be transcribed as the person. Nothing is sent while they play, and for a moment after, for the room to go quiet; a tap still cuts in. In headphones nothing comes back, and the person can talk over the answer.
                 val now = clockMS()
                 finishCueIfPlayed(now)
                 // A backchannel is made while the person talks, so the microphone is not held for it.
                 if (answers.isSpeakingAnswer || playingCue?.kind?.let { kind -> kind != VoiceCueKind.Backchannel } == true) answerHeardUntil = now + ANSWER_ECHO_HOLD_MS
-                isHoldingForAnswer = !isVoiceProcessing && now < answerHeardUntil
+                isHoldingForAnswer = (!isVoiceProcessing || !audio.route.value.isPrivate) && now < answerHeardUntil
                 if (hangUpIfDue(now)) return@launch
                 playStillWorkingIfDue(now)
                 playBackchannelIfDue(now)
@@ -550,9 +550,14 @@ class AgentVoiceCall(
         if (playCue(VoiceCueKind.StillWorking, cueText)) stillWorkingPolicy.played(now)
     }
 
-    /** "Mm-hmm" at a pause while the person talks at length, never over an answer or while muted. */
+    /**
+     * "Mm-hmm" at a pause while the person talks at length, never over an answer or while muted. Only in headphones, with
+     * the phone's echo cancelling: out of the speaker it would be heard back as their words, and holding the microphone
+     * for it would cut theirs.
+     */
     private fun playBackchannelIfDue(now: Long) {
         if (!isPersonTalking || cues?.backchannelTexts.isNullOrEmpty()) return
+        if (!isVoiceProcessing || !audio.route.value.isPrivate) return
         val situation = cueSituation()
         if (situation.isAnswerBusy || situation.isCuePlaying || situation.isMuted) return
         if (backchannelTiming.isTime(now, measuredRms)) backchannelRotation.next(::isCueReady)?.let { cueText -> playCue(VoiceCueKind.Backchannel, cueText) }

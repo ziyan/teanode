@@ -56,6 +56,9 @@ final class VoiceCall: NSObject {
     /// microphone; on a phone where it gives only silence, the call goes on
     /// without it.
     private var isVoiceProcessing = true
+    /// Whether the call plays only into the person's ears (headphones,
+    /// AirPods), so nothing it says reaches the microphone.
+    private var isEchoFreeRoute = false
     private var isSilenceRetried = false
     private var configurationObserver: (any NSObjectProtocol)?
     /// Watches headphones and AirPods come and go, to move the sound.
@@ -277,6 +280,8 @@ final class VoiceCall: NSObject {
         let session = AVAudioSession.sharedInstance()
         let privatePorts: Set<AVAudioSession.Port> = [.headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE, .carAudio, .airPlay, .usbAudio]
         let outputs = session.currentRoute.outputs
+        let earPorts: Set<AVAudioSession.Port> = [.headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE]
+        isEchoFreeRoute = !outputs.isEmpty && outputs.allSatisfy { earPorts.contains($0.portType) }
         // Connecting headphones ends an override by itself; only the move
         // to the speaker is made here, and only when it is not there, so
         // the route change it causes does not ask again.
@@ -311,12 +316,16 @@ final class VoiceCall: NSObject {
                 self.level = self.capture.level
                 self.watchForSilence(&listeningSince)
                 self.watchCues()
-                // Without the phone's echo cancelling, the answer from the
-                // speaker reaches the microphone and is heard as the person
-                // speaking. Nothing is sent while it plays, and for a moment
-                // after, for the room to go quiet; a tap still cuts in.
+                // Out of the speaker or the earpiece, the answer and the
+                // call's own sounds reach the microphone, and the phone's
+                // echo cancelling leaves enough of them (most at the start
+                // of a call) to be transcribed as the person: a greeting by
+                // their name came back as words they never said. Nothing is
+                // sent while they play, and for a moment after, for the room
+                // to go quiet; a tap still cuts in. In headphones nothing
+                // comes back, and the person can talk over the answer.
                 if self.isSpeakingAnswer || self.playingCue != nil { answerHeardUntil = Date().addingTimeInterval(0.4) }
-                self.capture.isHoldingForAnswer = !self.isVoiceProcessing && Date() < answerHeardUntil
+                self.capture.isHoldingForAnswer = (!self.isVoiceProcessing || !self.isEchoFreeRoute) && Date() < answerHeardUntil
             }
         }
         // While muted nothing is sent; the server is told every twenty
@@ -859,9 +868,11 @@ final class VoiceCall: NSObject {
         guard callState != .ended else { return }
         let nowMS = Self.nowMS()
         let situation = cueSituation
-        // Without the phone's echo cancelling a sound made while the person
-        // talks would be heard back as their words, so none is made.
-        let canBackchannel = isVoiceProcessing && cueTexts.map { hasCue(.backchannel, in: $0) } == true
+        // A sound made while the person talks reaches the microphone out of
+        // the speaker and would be heard back as their words, and holding
+        // the microphone for it would cut theirs: it is made only in
+        // headphones, with the phone's echo cancelling.
+        let canBackchannel = isVoiceProcessing && isEchoFreeRoute && cueTexts.map { hasCue(.backchannel, in: $0) } == true
         if backchannel.isTime(
             atMS: nowMS, rootMeanSquare: capture.rootMeanSquare,
             isAllowed: canBackchannel && VoiceCuePolicy.mayPlayBackchannel(situation: situation))
@@ -1046,8 +1057,8 @@ final class CaptureSender: @unchecked Sendable {
     }
 
     private var _isHoldingForAnswer = false
-    /// Nothing is sent while an answer plays without the phone's echo
-    /// cancelling, so the answer is not heard back as the person.
+    /// Nothing is sent while an answer or a cue plays out of the speaker,
+    /// so it is not heard back as the person.
     var isHoldingForAnswer: Bool {
         get { lock.withLock { _isHoldingForAnswer } }
         set { lock.withLock { _isHoldingForAnswer = newValue } }

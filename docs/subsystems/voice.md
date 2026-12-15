@@ -146,13 +146,21 @@ things stand against it:
 On a phone Safari is asked for its play-and-record audio session, so the
 answer comes out of the speaker. Headphones avoid the echo altogether.
 
+The iPhone and Android apps rely on the phone's own echo cancelling, and it
+is not enough out of the speaker or the earpiece: most at the start of a
+call, the greeting by the person's name came back transcribed as words they
+never said. So unless the call plays into headphones or AirPods, the apps
+send nothing while the answer or one of their own sounds plays, and for 0.4
+seconds after; tapping cuts an answer short. In headphones the microphone
+stays open and the person can talk over the answer. The "mm-hmm" below is
+made only in headphones, since it plays while the person talks.
+
 **Never silent for long.** A call feels live when the other side answers at
-once. The `voice` surface has the model say, once a turn and in five words or
-fewer, that it is looking something up ("Let me check.", "Looking that up."),
-which the drawer speaks before the look begins. It says nothing between later
-looks, or two words at most, and never restates its plan: asked for a few
-words before every tool call, a small model restated the whole plan in every
-round of a long turn. While the person talks at length, the drawer itself
+once. The model says nothing before or between looks: the client itself says
+"One second" and "Still on it" in the agent's voice while it works (below),
+so words of the model's own there were said twice, and a small model asked
+for a few words before each look said a new one in every round of a long
+turn. While the person talks at length, the client itself
 makes the small sounds a listener makes: "mm-hmm" and "uh-huh", spoken once at
 the start of the call in the agent's voice, played quietly at a pause after
 four seconds of talking and at most every six seconds, never over an answer or
@@ -184,7 +192,10 @@ were heard saying, and an utterance that was only the cue is dropped.
 
 **Ending the call.** On a spoken surface the agent is offered `end_call`.
 When the person says goodbye or that they are done, it says a short
-goodbye and calls it; the client hangs up as the red handset would, once the
+goodbye and calls it, and the turn ends there: nobody is left on the line to
+hear more, and a model asked again after its goodbye went on looking things
+up. A call is never ended when the person's last words were a question: a
+small model that answered one hung up on them. The client hangs up as the red handset would, once the
 turn is done and the goodbye has played, or eight seconds after at the
 latest, and not if the person is heard talking first.
 
