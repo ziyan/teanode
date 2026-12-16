@@ -177,15 +177,27 @@ var surfaces = map[string]surface{
 	},
 }
 
-// voiceOverlay is how to answer a person on a call, in the drawer or the app.
-const voiceOverlay = "<surface>\nVoice: they are listening, not reading, and silence on a call feels like nobody is there. " +
-	"Speak at once: when you need to look something up, say so first in five words or fewer (\"Let me check.\", \"Looking that up.\", \"One second.\", \"Let me think about that.\"), then call the tool. " +
-	"Say it once a turn. Between later looks say nothing, or two words at most when one leads to another (\"Still looking.\"). " +
+// voiceStyle is how to talk to a person who is listening, not reading.
+const voiceStyle = "Voice: they are listening, not reading, and silence on a call feels like nobody is there. " +
+	"When you need to look something up, call the tool at once and say nothing first: the phone itself says \"One second\" and \"Still on it\" in your voice while you work, so words of your own before or between looks are said twice. " +
 	"Never restate what you are going to do, never say again what you said earlier in the turn, and never announce what you will or will not do next: ask when you need their answer, otherwise act, then say what you found. " +
 	"Then answer the way you would say it to them: the answer first, in a few short spoken sentences, said once, then stop; offer more rather than giving it all. " +
 	"No tables, headings, code blocks or bullet lists, and no web addresses read out: name the page or the thing instead, and put a link or a picture only where they would look at the screen for it. " +
 	"Say numbers, sums, dates and times the way a person says them (\"half past three tomorrow\", \"about twelve hundred dollars\"). " +
-	"Ask at most one question, at the end. When a word they said may have been misheard and it changes what they want, a name, a sum, a day, say what you heard and ask before acting on it.\n</surface>"
+	"Ask at most one question, at the end. When a word they said may have been misheard and it changes what they want, a name, a sum, a day, say what you heard and ask before acting on it. " +
+	"Talk the way a person does on the phone: contractions, plain openers (\"So,\", \"Okay,\", \"Right,\"), and none of \"Great question\", \"Certainly!\" or \"I hope this helps\". " +
+	"Work that will take more than a minute or many steps (going through a pile of mail, a long search, comparing many things) goes to a subagent with background true: say in a few words that you will come back to them with it, and stay free to talk; its answer reaches you when it is done and is read aloud to them. "
+
+// voiceEndCall is how a call ends.
+const voiceEndCall = "When they say goodbye or that they are done, say a short goodbye and call end_call."
+
+// voiceOverlay is how to answer a person on a call, in the drawer or the app.
+const voiceOverlay = "<surface>\n" + voiceStyle + voiceEndCall + "\n</surface>"
+
+// wokenVoiceOverlay is how to write a turn woken by finished work in a
+// conversation the person was talking in a moment ago: it is likely read
+// aloud to them, and there is no call of this turn's own to end.
+var wokenVoiceOverlay = "<surface>\n" + strings.TrimSpace(voiceStyle) + "\n</surface>"
 
 // isWokenSurface says the surface is one of a turn the agent was woken
 // into rather than one the person typed: what asks "did the person just

@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -60,6 +61,9 @@ import com.teanode.kit.agent.AgentSettings
 import com.teanode.kit.agent.AgentTool
 import com.teanode.kit.agent.AgentUnattendedDraft
 import com.teanode.kit.agent.AgentVoiceDraft
+import com.teanode.kit.calls.VoiceTimings
+import com.teanode.kit.calls.VoiceTimingsDigest
+import com.teanode.kit.calls.voiceTimings
 import com.teanode.kit.agent.CollectionSource
 import com.teanode.kit.agent.MailboxAlerts
 import com.teanode.kit.agent.MailboxAutoReply
@@ -98,6 +102,8 @@ class AgentSettingsModel(private val connection: Connection, private val scope: 
         private set
     var voices: VoiceAvailability? by mutableStateOf(null)
         private set
+    var voiceTimings: VoiceTimings? by mutableStateOf(null)
+        private set
     var isLoaded: Boolean by mutableStateOf(false)
         private set
     var loadError: Throwable? by mutableStateOf(null)
@@ -123,6 +129,8 @@ class AgentSettingsModel(private val connection: Connection, private val scope: 
 
     fun loadVoices() {
         scope.launch { voices = runCatching { connection.speechVoices() }.getOrNull() }
+        // Where the time went in the latest calls; an older server does not have it, and then nothing is shown.
+        scope.launch { voiceTimings = runCatching { connection.voiceTimings() }.getOrNull() }
     }
 
     /** Runs a change that answers the settings as they now are; says [saying], or why it was refused. */
@@ -390,6 +398,15 @@ private fun AgentSpeakingVoicePage(model: AgentSettingsModel, onBack: () -> Unit
                         actions.run(onSuccess = { listening.value = false }) { playSample(context, connection.speechVoiceSample(heard)) }
                     }),
                 )
+                VoiceTimingsDigest.of(model.voiceTimings)?.let { digest ->
+                    val locale = java.util.Locale.getDefault()
+                    FooterText(
+                        pluralStringResource(
+                            R.plurals.settings_agent_voice_timings, digest.turnCount,
+                            String.format(locale, "%.1f", digest.medianSeconds), String.format(locale, "%.1f", digest.slowestTenthSeconds), digest.turnCount,
+                        ),
+                    )
+                }
             }
         }
     }

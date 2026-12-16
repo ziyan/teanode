@@ -16,6 +16,8 @@ export type AnswerRunEvent = {
   sequence: number
   text?: string
   note?: string
+  // The tool a tool_call event calls.
+  tool?: string | null
 }
 
 // InterruptedAnswer is how much of a spoken answer the person heard before

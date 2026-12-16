@@ -819,6 +819,7 @@ struct SettingsForm: View {
                 case "device-setup-mail", "device-setup-profile", "device-setup-expired", "device-setup-receipt-unavailable": DeviceSetupView(connection: connection, preselectedMailboxId: "mailbox-demo")
                 case "agent-settings": AgentSettingsView(connection: connection)
                 case "agent-speak-first": AgentSettingsView(connection: connection, openedPart: .speakingFirst)
+                case "agent-speaking-voice": AgentSettingsView(connection: connection, openedPart: .speakingVoice)
                 case "providers": ProviderModelsDemoScreen(connection: connection, isShowingModel: false)
                 case "provider-model": ProviderModelsDemoScreen(connection: connection, isShowingModel: true)
                 case "provider-billing-check": ProviderPricesDemoScreen(connection: connection, scrollTarget: AgentProviderForm.billedPricesRowId)
@@ -827,6 +828,7 @@ struct SettingsForm: View {
                 case "dns-records": DemoDomainScreen(connection: connection, isShowingRecords: true)
                 case "people": PeopleView(connection: connection)
                 case "server": ServerSettingsView(connection: connection)
+                case "server-voice": ServerVoiceDemoScreen(connection: connection)
                 case "sessions": SessionsView(connection: connection)
                 case "phones": PhonesView(connection: connection)
                 case "photos-backup-off", "photos-backup-on", "photos-backup-waiting", "photos-backup-background", "photos-backup-paused", "photos-backup-other-account",

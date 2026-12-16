@@ -7,6 +7,16 @@ import { SpeakerIcon } from './icons'
 
 const READ_SPEECH_VOICES = `query { ReadAgentVoice { isVoiceAvailable speechVoice speechVoices serverSpeechVoice } }`
 
+const READ_VOICE_TIMINGS = `query { ReadAgentVoiceTimings { overall { turnCount answerWait { sampleCount medianMS ninetiethPercentMS } } } }`
+
+// CallTimings is how quickly the latest spoken turns were heard answered.
+type CallTimings = { turnCount: number; medianMS: number; ninetiethPercentMS: number }
+
+// secondsOf says a wait in seconds, to a tenth.
+export function secondsOf(waitMS: number): string {
+  return (waitMS / 1000).toFixed(1)
+}
+
 // SpeechVoiceChoice is the voice a person's answers are read aloud in on a
 // voice call: one of the provider's, or the server's, with a few words in
 // the one picked to hear it before deciding. Shown only where voice is on.
@@ -22,6 +32,7 @@ export function SpeechVoiceChoice({
   const { t } = useTranslation()
   const toast = useToast()
   const [voices, setVoices] = useState<{ speechVoices: string[]; serverSpeechVoice: string } | null>(null)
+  const [callTimings, setCallTimings] = useState<CallTimings | null>(null)
   const [isPlaying, setPlaying] = useState(false)
   const playing = useRef<{ context: AudioContext; source?: AudioBufferSourceNode } | null>(null)
 
@@ -32,6 +43,26 @@ export function SpeechVoiceChoice({
     }>(READ_SPEECH_VOICES)
       .then((response) => {
         if (!cancelled && response.ReadAgentVoice.isVoiceAvailable) setVoices(response.ReadAgentVoice)
+      })
+      .catch(() => undefined)
+    // How quickly calls answer, from what the apps measured; nothing when
+    // no call was measured, or the server does not measure them.
+    graphql<{
+      ReadAgentVoiceTimings: {
+        overall: {
+          turnCount: number
+          answerWait: { sampleCount: number; medianMS?: number | null; ninetiethPercentMS?: number | null }
+        }
+      }
+    }>(READ_VOICE_TIMINGS)
+      .then((response) => {
+        const answerWait = response.ReadAgentVoiceTimings.overall.answerWait
+        if (cancelled || answerWait.medianMS == null || answerWait.ninetiethPercentMS == null) return
+        setCallTimings({
+          turnCount: answerWait.sampleCount,
+          medianMS: answerWait.medianMS,
+          ninetiethPercentMS: answerWait.ninetiethPercentMS,
+        })
       })
       .catch(() => undefined)
     return () => {
@@ -107,6 +138,15 @@ export function SpeechVoiceChoice({
             <SpeakerIcon size={14} /> {isPlaying ? t('agent.speechVoicePlaying') : t('agent.speechVoiceListen')}
           </button>
         </div>
+        {callTimings ? (
+          <p className="muted">
+            {t('agent.callTimings', {
+              medianSeconds: secondsOf(callTimings.medianMS),
+              slowestSeconds: secondsOf(callTimings.ninetiethPercentMS),
+              turnCount: callTimings.turnCount,
+            })}
+          </p>
+        ) : null}
       </div>
     </div>
   )

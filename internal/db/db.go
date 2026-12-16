@@ -310,6 +310,7 @@ type Transaction interface {
 	InteractionOperation
 	IdeaOperation
 	BackgroundWorkOperation
+	VoiceTimingOperation
 	GoalOperation
 	FeedOperation
 	WatchedItemOperation

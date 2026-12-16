@@ -100634,6 +100634,86 @@
           }
         }
       }
+    },
+    "Calls answer in about %@ s (%@ s at the slowest tenth), over %lld turns.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通話の応答は約 %1$@ 秒です（最も遅い10分の1で %2$@ 秒）。%3$lld ターンの集計です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通话平均约 %1$@ 秒内回应（最慢的十分之一为 %2$@ 秒），共 %3$lld 轮。"
+          }
+        }
+      }
+    },
+    "Calls answer in about %@ s (%@ s at the slowest tenth), over 1 turn.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通話の応答は約 %1$@ 秒です（最も遅い10分の1で %2$@ 秒）。1ターンの集計です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通话平均约 %1$@ 秒内回应（最慢的十分之一为 %2$@ 秒），共 1 轮。"
+          }
+        }
+      }
+    },
+    "Eagerness": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "積極さ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "积极程度"
+          }
+        }
+      }
+    },
+    "Medium (default)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中（既定）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中（默认）"
+          }
+        }
+      }
+    },
+    "How soon the provider, judging from the words, takes the person to have finished: Low waits through more of a pause, High answers soonest and may take a breath for the end. It has no effect when a pause is set above.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロバイダーが話の内容から話し終えたと判断する早さです。低は間を長めに待ち、高は最も早く応答しますが、息継ぎを終わりと取ることがあります。上で間の長さを設定している場合は無効です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务商根据说话内容判断对方说完的快慢：低会多等一会儿停顿，高回应最快，可能把换气当成说完。上面设置了停顿时长时，此项不起作用。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

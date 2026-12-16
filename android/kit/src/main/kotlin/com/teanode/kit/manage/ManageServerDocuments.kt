@@ -36,7 +36,7 @@ agent {
   currency
   search { kind hasApiKey }
   tools { disabled confirm catalog { name family risk description confirms core actions } }
-  voice { enabled provider transcriptionModel silenceMS speechModel speechVoice askModel }
+  voice { enabled provider transcriptionModel silenceMS eagerness speechModel speechVoice askModel }
   recording { isLiveTranscriptionEnabled isAccurateWordsEnabled }
   browser { enabled cdpEndpoint attachTabs allowPrivateAddresses }
   mcpServers { name transport effectiveTransport url command args envNames workingDir auth effectiveAuth hasAuthorization oauthClientId hasOauthClientSecret oauthScopes oauthAuthorizationUrl oauthTokenUrl oauthRedirect headless location readOnly disabled timeout enabled }

@@ -16,8 +16,9 @@ const PAUSE_SHARE = 0.25
 // How loud the sound plays, against an answer.
 const SOUND_GAIN = 0.4
 
-// The words of the sounds, and what a transcription makes of them when the
-// microphone hears one back.
+// The words of the sounds when the server does not send them in the agent's
+// language, and what a transcription makes of them when the microphone
+// hears one back.
 export const BACKCHANNEL_WORDS = ['Mm-hmm.', 'Uh-huh.']
 const BACKCHANNEL_HEARD = /(^|[\s,.!?])(mm+[- ]?hmm+|m+hm+|uh[- ]?huh)[.,!?]?(?=\s|$)/gi
 
@@ -89,14 +90,15 @@ export class Backchannel {
   constructor(
     private context: AudioContext,
     request: (answerSegmentId: string, answerText: string) => void,
+    words: string[] = BACKCHANNEL_WORDS,
   ) {
     this.output = context.createGain()
     this.output.gain.value = SOUND_GAIN
     this.output.connect(context.destination)
-    BACKCHANNEL_WORDS.forEach((words, index) => {
+    words.forEach((answerText, index) => {
       const answerSegmentId = `backchannel-${index}`
       this.clips.set(answerSegmentId, [])
-      request(answerSegmentId, words)
+      request(answerSegmentId, answerText)
     })
   }
 

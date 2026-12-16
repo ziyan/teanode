@@ -211,6 +211,11 @@ type AgentConversation struct {
 	// that never needed them.
 	GoalSurfacedAt *time.Time `json:"goalSurfacedAt,omitempty"`
 
+	// LastSpokenAt is when a turn in it was last spoken on a call; a turn
+	// woken in it soon after is written for the ear. Set only by
+	// MarkAgentConversationSpoken.
+	LastSpokenAt *time.Time `json:"lastSpokenAt,omitempty"`
+
 	// GoalOriginConversationID is the conversation the goal was asked for
 	// in, when it was asked for in one.
 	GoalOriginConversationID string `json:"goalOriginConversationId,omitempty"`

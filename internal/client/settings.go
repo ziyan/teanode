@@ -46,7 +46,7 @@ const settingsSelection = `{
 		features { triage summaries draftReplies search research autoReply ask schedules browser connectedServers computer chatApps skills subagents remember knowledge dreaming }
 		limits { dailyTokensPerAgent monthlyTokensPerServer dailyCostPerAgent monthlyCostPerServer }
 		search { kind hasApiKey }
-		voice { enabled provider transcriptionModel silenceMS speechModel speechVoice askModel }
+		voice { enabled provider transcriptionModel silenceMS eagerness speechModel speechVoice askModel }
 		recording { isLiveTranscriptionEnabled isAccurateWordsEnabled }
 		tools { disabled confirm }
 		browser { enabled cdpEndpoint attachTabs allowPrivateAddresses }

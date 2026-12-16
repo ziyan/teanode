@@ -1187,8 +1187,9 @@ func (self *AskRun) loop() {
 	// judgement decides: begun now, it runs while the judgement does.
 	self.startKnowledgeRecall(self.ctx)
 	// Nor, on a spoken turn, which is not judged, does the graph's.
-	if self.settings.Surface == "voice" {
+	if isSpokenSurface(self.settings.Surface) {
 		self.startGraphRecall(self.ctx)
+		self.markSpoken()
 	}
 	self.chooseDepth()
 	self.isGoalWaitingAtStart = self.isGoalWaiting()
@@ -1428,6 +1429,13 @@ func (self *AskRun) turn() error {
 		if thinkHarder := self.agent.thinkHarderTool(); !listed(configuration.Agent.Tools.Disabled, thinkHarder) {
 			self.offered = append(self.offered, thinkHarder)
 			self.loaded[thinkHarder.Name] = true
+		}
+	}
+	// On a call, hanging up when the person says goodbye.
+	if isSpokenSurface(settings.Surface) {
+		if endCall := self.agent.endCallTool(); !listed(configuration.Agent.Tools.Disabled, endCall) {
+			self.offered = append(self.offered, endCall)
+			self.loaded[endCall.Name] = true
 		}
 	}
 	// The browser tool goes when the operator switched the browser off,
@@ -1863,6 +1871,10 @@ func (self *AskRun) turn() error {
 		// each answered is kept in the model's order whatever order they
 		// finished in.
 		var lookingAt []llm.ContentPart
+		// A call hung up ends the turn: nobody is on the line to hear
+		// more, and a model asked again after its goodbye went on looking
+		// things up and saying so.
+		hasEndedCall := false
 		for _, toolCall := range answer.ToolCalls {
 			if tools.IsPrivateToolCall(models.AgentToolCall{ID: toolCall.ID, Name: toolCall.Name, Arguments: toolCall.Arguments}) {
 				self.mutex.Lock()
@@ -1884,7 +1896,7 @@ func (self *AskRun) turn() error {
 					lookingAt = append(lookingAt, images...)
 				}
 				stuck := false
-				if strings.HasPrefix(result, `{"error"`) {
+				if isToolError(result) {
 					failures[toolCall.Name+" "+toolCall.Arguments]++
 					stuck = failures[toolCall.Name+" "+toolCall.Arguments] >= 3
 				}
@@ -1903,7 +1915,13 @@ func (self *AskRun) turn() error {
 					self.sayNote(models.NoteRepeatedFailure, "")
 					return nil
 				}
+				if toolCall.Name == endCallToolName && !isToolError(result) {
+					hasEndedCall = true
+				}
 			}
+		}
+		if hasEndedCall {
+			return nil
 		}
 		// A picture a tool fetched for the model to look at rides on a
 		// turn of its own after the results: a result is text to every
@@ -1946,6 +1964,31 @@ func historyLimit(contextLength int) int {
 // known there is no such line, and the run is told to answer at historyLimit.
 func readThenAnswerLimit(contextLength int) int {
 	return contextLength - contextLength/4
+}
+
+// spokenLately is how long after a spoken turn a turn woken in the same
+// conversation is written for the ear.
+const spokenLately = 15 * time.Minute
+
+// wasSpokenLately says a turn in the conversation was spoken on a call
+// within spokenLately of now.
+func wasSpokenLately(conversation *models.AgentConversation, now time.Time) bool {
+	return conversation != nil && conversation.LastSpokenAt != nil && now.Sub(*conversation.LastSpokenAt) < spokenLately
+}
+
+// markSpoken records that this spoken turn's conversation was talked in
+// now. A failure costs only how a woken turn is worded, so it is logged.
+func (self *AskRun) markSpoken() {
+	conversation := self.settings.Conversation
+	if conversation == nil || conversation.ID == "" {
+		return
+	}
+	now := time.Now()
+	if err := self.agent.settings.Database.Transaction(func(tx db.Transaction) error {
+		return tx.MarkAgentConversationSpoken(conversation.ID, now)
+	}); err != nil {
+		log.Warningf("cannot mark %q's conversation as spoken in: %s", self.settings.Owner.Username, err)
+	}
 }
 
 // isSpokenSurface says a turn was spoken, in the drawer's voice mode or on
@@ -2170,6 +2213,12 @@ const (
 // an HTTP call or a whole subagent: six keeps a round quick without one
 // turn taking every connection the database pool has.
 const concurrentToolCalls = 6
+
+// isToolError says a call's result is the error it failed with, which may
+// come wrapped as untrusted data like any other result.
+func isToolError(result string) bool {
+	return strings.HasPrefix(strings.TrimPrefix(result, untrustedOpen+"\n"), `{"error"`)
+}
 
 // toolOutcome is what one call answered: the text the model reads, and the
 // pictures it fetched for the model to look at.
@@ -3105,6 +3154,10 @@ func (self *AskRun) overlays(ctx context.Context, configuration *config.Configur
 	// How to write for where the answer goes, and on the dashboard the
 	// replies it draws as buttons above the box, to send with a click.
 	where := surfaceOf(settings.Surface)
+	if isWokenSurface(settings.Surface) && wasSpokenLately(settings.Conversation, time.Now()) {
+		where.situationLine += " The person was talking with you on a call in this conversation a few minutes ago, so this is likely read aloud to them."
+		where.overlay = wokenVoiceOverlay
+	}
 	if where.situationLine != "" {
 		blocks = append(blocks, "<where>\n"+where.situationLine+"\n</where>")
 	}
