@@ -6,6 +6,19 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.258.0] - 2026-12-16
+
+### Added
+
+- Calls with the agent greet you, acknowledge you when the answer takes a moment, say when they are still working, and hang up after the agent says goodbye. This works on the dashboard, the iPhone and Android, in English, Chinese and Japanese. (#895)
+- `teanode agent voice timings`, and a line under the speaking voice setting, show how quickly calls answer. (#895)
+- `agent.voice.eagerness` sets how soon the transcription decides you have finished talking. (#895)
+
+### Changed
+
+- Calls from the iPhone and Android answer as quickly as calls from the dashboard. (#895)
+- Work the agent finishes in the background shortly after a call is worded to be read aloud. (#895)
+
 ## [0.257.0] - 2026-12-14
 
 ### Added
