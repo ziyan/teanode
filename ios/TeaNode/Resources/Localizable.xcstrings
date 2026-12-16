@@ -100714,6 +100714,38 @@
           }
         }
       }
+    },
+    "No computer is connected": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続中のコンピュータがありません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有连接的电脑"
+          }
+        }
+      }
+    },
+    "Your coding sessions show here again once TeaNode on your computer is back online.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンピュータの TeaNode がオンラインに戻ると、コーディングセッションがここに再び表示されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑上的 TeaNode 重新联网后，编程会话会再次显示在这里。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

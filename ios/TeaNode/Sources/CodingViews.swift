@@ -200,7 +200,13 @@ struct CodingScreen: View {
             }
             .overlay {
                 if let list = model.list {
-                    if list.sessions.isEmpty {
+                    // Coding stays in the menu while the computers are away;
+                    // this is where that is said.
+                    if list.computerNames.isEmpty {
+                        ContentUnavailableView(
+                            "No computer is connected", systemImage: "desktopcomputer",
+                            description: Text("Your coding sessions show here again once TeaNode on your computer is back online."))
+                    } else if list.sessions.isEmpty {
                         ContentUnavailableView(
                             "No coding sessions", systemImage: "chevron.left.forwardslash.chevron.right",
                             description: Text("Open one with the plus button, or start Claude Code or Codex in herdr on your computer."))
@@ -741,11 +747,22 @@ struct CodingSessionView: View {
     }
 
     private func transcript(_ session: HerdrSession) -> some View {
+        ScrollViewReader { scroller in
+            transcriptScroll(session, scroller: scroller)
+        }
+    }
+
+    private func transcriptScroll(_ session: HerdrSession, scroller: ScrollViewProxy) -> some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
+            // Not lazy: a lazy stack places the turns it has not drawn by
+            // estimated heights, so when the box below takes the keyboard or
+            // grows a line, the view moved to keep the end in place could land
+            // where nothing was drawn, blank until the next change redrew it.
+            // A page is fifty turns, and earlier pages come only when asked.
+            VStack(alignment: .leading, spacing: 12) {
                 if history.canReadEarlier {
                     Button {
-                        Task { await readEarlier(session) }
+                        Task { await readEarlier(session, scroller: scroller) }
                     } label: {
                         if isLoadingEarlier { ProgressView() } else { Text("Show earlier turns") }
                     }
@@ -773,7 +790,6 @@ struct CodingSessionView: View {
                 }
                 questionCard(session)
             }
-            .scrollTargetLayout()
             // Lines of a width that reads well on a wide screen, as the
             // chat's; the scroll view itself still runs from edge to edge.
             .readableWidth()
@@ -1070,11 +1086,14 @@ struct CodingSessionView: View {
         }
     }
 
-    private func readEarlier(_ session: HerdrSession) async {
+    /// Reads the page before the first turn shown, then puts that turn back
+    /// at the top, where it was when the button above it was pressed. The
+    /// files part, read the same way, is not moved.
+    private func readEarlier(_ session: HerdrSession, scroller: ScrollViewProxy? = nil) async {
         guard history.canReadEarlier, !isLoadingEarlier else { return }
         let readingKey = historyKey
         let generation = historyGeneration
-        let anchor = scrollPosition.viewID(type: String.self) ?? history.rows.first?.id
+        let anchor = history.rows.first?.id
         let beforeTurnId = history.beforeTurnId
         let requestedFilter = herdrTurnFilter
         isLoadingEarlier = true
@@ -1087,7 +1106,11 @@ struct CodingSessionView: View {
                 offset: beforeTurnId == nil ? history.nextOffset : 0, beforeTurnId: beforeTurnId, herdrTurnFilter: requestedFilter)
             guard !Task.isCancelled, readingKey == historyKey, generation == historyGeneration else { return }
             history.receiveEarlier(read)
-            if part == .turns, let anchor { scrollPosition.scrollTo(id: anchor, anchor: .top) }
+            if part == .turns, let anchor, let scroller {
+                // Once the new page has been laid out.
+                try? await Task.sleep(for: .milliseconds(50))
+                scroller.scrollTo(anchor, anchor: .top)
+            }
         } catch is CancellationError {
         } catch {
             guard readingKey == historyKey, generation == historyGeneration else { return }

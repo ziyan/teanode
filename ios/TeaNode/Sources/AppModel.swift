@@ -890,7 +890,7 @@ final class AppModel {
         let isChanged = account.accountKey != self.account?.accountKey
         if isChanged {
             services = nil
-            hasCodingComputers = false
+            hasCodingComputers = Self.codingAccountKeys.contains(account.accountKey)
             hasCodingPresenceBeenRead = false
             codingAskingCount = 0
             accessSession = nil
@@ -1481,8 +1481,23 @@ extension AppModel {
     }
 
     func noteCodingComputers() {
-        hasCodingComputers = true
+        rememberCodingComputers()
         hasCodingPresenceBeenRead = true
+    }
+
+    /// The accounts on this device that have had a computer run coding
+    /// sessions. Coding stays offered for them while their computers are
+    /// away: a laptop asleep or a network blip at home took the whole
+    /// section out of the menu until the next read, from under the person.
+    private static let codingAccountKeysName = "codingComputerAccountKeys"
+    private static var codingAccountKeys: [String] {
+        UserDefaults.standard.stringArray(forKey: codingAccountKeysName) ?? []
+    }
+
+    private func rememberCodingComputers() {
+        hasCodingComputers = true
+        guard let accountKey = account?.accountKey, !Self.codingAccountKeys.contains(accountKey) else { return }
+        UserDefaults.standard.set(Self.codingAccountKeys + [accountKey], forKey: Self.codingAccountKeysName)
     }
 
     /// The Coding section read the sessions: how many ask, at once, rather
@@ -1495,7 +1510,9 @@ extension AppModel {
         guard let connection, services?.isAssistantEnabled == true,
             let list = try? await connection.herdrSessions()
         else { return }
-        hasCodingComputers = !list.computerNames.isEmpty
+        // Once offered, Coding stays: no computer answering now is said on
+        // the Coding screen, not by taking it out of the menu.
+        if !list.computerNames.isEmpty { rememberCodingComputers() }
         hasCodingPresenceBeenRead = true
         codingAskingCount = list.sessions.filter(\.isAsking).count
     }
