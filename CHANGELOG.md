@@ -6,6 +6,13 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.258.1] - 2026-12-16
+
+### Fixed
+
+- iPhone: in a coding session, focusing the message box or typing past a line no longer leaves the transcript above it blank. (#896)
+- iPhone and Android: Coding no longer disappears from the menu when your computers drop offline for a moment; the Coding screen says no computer is connected instead. (#896)
+
 ## [0.258.0] - 2026-12-16
 
 ### Added
