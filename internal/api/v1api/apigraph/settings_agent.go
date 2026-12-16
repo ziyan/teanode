@@ -399,6 +399,7 @@ type AgentVoiceSettings struct {
 	Provider           string `json:"provider"`
 	TranscriptionModel string `json:"transcriptionModel"`
 	SilenceMS          int    `json:"silenceMS"`
+	Eagerness          string `json:"eagerness"`
 	SpeechModel        string `json:"speechModel"`
 	SpeechVoice        string `json:"speechVoice"`
 	AskModel           string `json:"askModel"`
@@ -521,6 +522,7 @@ func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
 			Provider:           agent.Voice.Provider,
 			TranscriptionModel: agent.Voice.TranscriptionModel,
 			SilenceMS:          agent.Voice.SilenceMS,
+			Eagerness:          agent.Voice.Eagerness,
 			SpeechModel:        agent.Voice.SpeechModel,
 			SpeechVoice:        agent.Voice.SpeechVoice,
 			AskModel:           agent.Voice.AskModel,
@@ -855,6 +857,7 @@ type AgentVoiceParameters struct {
 	Provider           *string `json:"provider"`
 	TranscriptionModel *string `json:"transcriptionModel"`
 	SilenceMS          *int    `json:"silenceMS"`
+	Eagerness          *string `json:"eagerness"`
 	SpeechModel        *string `json:"speechModel"`
 	SpeechVoice        *string `json:"speechVoice"`
 	AskModel           *string `json:"askModel"`
@@ -1135,6 +1138,7 @@ func applyAgentSettings(configuration *config.Configuration, parameters *AgentPa
 		applyString(&voice.Provider, parameters.Voice.Provider)
 		applyString(&voice.TranscriptionModel, parameters.Voice.TranscriptionModel)
 		applyInt(&voice.SilenceMS, parameters.Voice.SilenceMS)
+		applyString(&voice.Eagerness, parameters.Voice.Eagerness)
 		applyString(&voice.SpeechModel, parameters.Voice.SpeechModel)
 		applyString(&voice.SpeechVoice, parameters.Voice.SpeechVoice)
 		applyString(&voice.AskModel, parameters.Voice.AskModel)

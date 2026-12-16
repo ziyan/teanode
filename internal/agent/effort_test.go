@@ -63,11 +63,14 @@ func TestABackgroundWakeIsNotJudged(t *testing.T) {
 
 // A spoken turn is not judged either: it is answered as it comes, without
 // the second the judgement takes before the model is asked anything.
+// On a call in either app as in the drawer.
 func TestASpokenTurnIsNotJudged(t *testing.T) {
-	// No agent: a judgement would reach for its fast model and fail.
-	run := &AskRun{settings: &AskSettings{Surface: "voice"}}
-	run.chooseDepth()
-	if run.hasDepthNote || run.settings.Effort != "" || run.settings.Research || run.plan != nil {
-		t.Fatalf("a spoken turn was judged: %+v", run.settings)
+	for _, surfaceName := range []string{"voice", "ios_voice", "android_voice"} {
+		// No agent: a judgement would reach for its fast model and fail.
+		run := &AskRun{settings: &AskSettings{Surface: surfaceName}}
+		run.chooseDepth()
+		if run.hasDepthNote || run.settings.Effort != "" || run.settings.Research || run.plan != nil {
+			t.Fatalf("a spoken turn on %s was judged: %+v", surfaceName, run.settings)
+		}
 	}
 }

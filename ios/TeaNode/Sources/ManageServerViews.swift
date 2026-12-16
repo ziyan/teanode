@@ -3675,6 +3675,14 @@ private struct AgentVoiceFormView: View {
                     .keyboardType(.numberPad)
                     .multilineTextAlignment(.trailing)
                 }
+                Picker("Eagerness", selection: draft.eagerness) {
+                    Text("Medium (default)").tag("")
+                    Text("Low").tag("low")
+                    Text("Medium").tag("medium")
+                    Text("High").tag("high")
+                }
+            } footer: {
+                Text("How soon the provider, judging from the words, takes the person to have finished: Low waits through more of a pause, High answers soonest and may take a breath for the end. It has no effect when a pause is set above.")
             }
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -4895,6 +4903,27 @@ private struct SourceTypeGuideSheet: View {
 
 #if DEBUG
     /// `-TeaNodeScreen provider-billing-check`: the same sheet for a provider with a billing key, scrolled to the prices from the bill.
+    /// The server's voice settings, opened for a screenshot (`-TeaNodeScreen server-voice`).
+    struct ServerVoiceDemoScreen: View {
+        @State private var model: AgentAdminModel
+
+        init(connection: Connection) {
+            _model = State(initialValue: AgentAdminModel(connection: connection))
+        }
+
+        var body: some View {
+            Group {
+                // The form fills its draft once, so it waits for the settings.
+                if model.settings != nil {
+                    AgentVoiceFormView(model: model)
+                } else {
+                    ProgressView()
+                }
+            }
+            .task { await model.load() }
+        }
+    }
+
     struct ProviderPricesDemoScreen: View {
         @State private var model: AgentAdminModel
         @State private var isShowingSheet = false

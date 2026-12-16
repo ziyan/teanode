@@ -152,6 +152,11 @@ func TestTheVoiceSocketTranscribesForThePersonsAgent(t *testing.T) {
 	if err := conn.ReadJSON(&ready); err != nil || ready.VoiceEvent != voice.EventReady || ready.SampleRate != voice.SampleRate {
 		t.Fatalf("ready: %+v %v", ready, err)
 	}
+	// A call is given the sounds the app makes by itself, in the agent's
+	// language, greeting the person by their first name.
+	if ready.VoiceCues == nil || ready.VoiceCues.GreetingText != "Hi, Example." || len(ready.VoiceCues.AcknowledgementTexts) == 0 {
+		t.Fatalf("ready's cues: %+v", ready.VoiceCues)
+	}
 	if err := conn.WriteMessage(websocket.BinaryMessage, make([]byte, 4800)); err != nil {
 		t.Fatalf("audio: %s", err)
 	}
@@ -193,6 +198,27 @@ func TestTheVoiceSocketTranscribesForThePersonsAgent(t *testing.T) {
 	}
 	if spoken["model"] != config.VoiceSpeechModelDefault || spoken["voice"] != config.VoiceSpeechVoiceDefault || spoken["input"] != "You have a dentist at nine." || spoken["response_format"] != "pcm" {
 		t.Fatalf("what the provider was asked to speak: %v", spoken)
+	}
+	// Where the time went in that turn, as the app measured it, is kept;
+	// a surface that is not a spoken one is not.
+	_ = conn.WriteJSON(map[string]any{"voiceEvent": "turnTiming", "turnTiming": map[string]any{"surface": "drawer", "agentRunId": "run-typed", "answerWaitMS": 900}})
+	_ = conn.WriteJSON(map[string]any{"voiceEvent": "turnTiming", "turnTiming": map[string]any{"surface": "voice", "agentRunId": "run-1", "transcriptWaitMS": 300, "answerWaitMS": 1400, "cueWaitMS": 700}})
+	timingDeadline := time.Now().Add(5 * time.Second)
+	for {
+		var timings []*models.AgentVoiceTurnTiming
+		dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+			timings, err = tx.ListAgentVoiceTurnTimings(agentId, 10)
+		})
+		if err == nil && len(timings) == 1 {
+			if timings[0].AgentRunID != "run-1" || timings[0].Surface != "voice" || *timings[0].AnswerWaitMS != 1400 || timings[0].SendWaitMS != nil {
+				t.Fatalf("kept %+v", timings[0])
+			}
+			break
+		}
+		if time.Now().After(timingDeadline) || len(timings) > 1 {
+			t.Fatalf("the turn's timing was not kept as sent: %+v %v", timings, err)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 	_ = conn.WriteJSON(map[string]any{"voiceEvent": "stop"})
 
@@ -311,7 +337,7 @@ func TestTheVoiceSocketDictates(t *testing.T) {
 
 	conn, ready := hello(map[string]any{"purpose": "dictation", "dictationPlace": "chat"})
 	defer func() { _ = conn.Close() }()
-	if ready.VoiceEvent != voice.EventReady {
+	if ready.VoiceEvent != voice.EventReady || ready.VoiceCues != nil {
 		t.Fatalf("dictation answered %+v", ready)
 	}
 	prompt := configured["session"].(map[string]any)["audio"].(map[string]any)["input"].(map[string]any)["transcription"].(map[string]any)["prompt"].(string)
@@ -335,5 +361,22 @@ func TestTheVoiceSocketDictates(t *testing.T) {
 		if refused.VoiceEvent != voice.EventRefused {
 			t.Errorf("%s was answered with %+v", name, refused)
 		}
+	}
+}
+
+// A call's cues, asked for at its start, never take the room an answer's
+// pieces need, nor the other way round.
+func TestCuesAndAnswersEachHaveRoomToBeSpoken(t *testing.T) {
+	t.Parallel()
+	cues := []string{"cue-0", "cue-1", "backchannel-0"}
+	if hasRoomToSpeak("cue-2", cues) {
+		t.Fatalf("a fourth cue at once was spoken")
+	}
+	if !hasRoomToSpeak("answer-1", cues) {
+		t.Fatalf("an answer waited behind the cues")
+	}
+	answers := []string{"answer-1", "answer-2", "answer-3", "answer-4"}
+	if hasRoomToSpeak("answer-5", answers) || !hasRoomToSpeak("cue-0", answers) {
+		t.Fatalf("the answer's bound is not its own")
 	}
 }

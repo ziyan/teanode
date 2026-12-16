@@ -162,12 +162,16 @@
                 answer = #"{"data":{"ReportingCurrency":{"reportingCurrencyCode":"USD","isChosen":true}}}"#
             } else if query.contains("ReadAIConsent") {
                 answer = Self.aiConsent(isConsentNeeded: Self.screen == "ai-consent")
+            } else if query.contains("ReadAgentVoiceTimings") {
+                answer = #"{"data":{"ReadAgentVoiceTimings":{"overall":{"turnCount":37,"answerWait":{"sampleCount":37,"medianMS":1400,"ninetiethPercentMS":2600}}}}}"#
             } else if query.contains("ReadAgentVoice") {
                 // The conversation and the journal ask whether dictation and voice messages are offered (the document that names
                 // isVoiceMessageAvailable): they are, so the screens show the microphone, the call button and the voice mode. The
-                // speaking voice screen asks another question and still finds no voice.
+                // speaking voice screen asks another question and finds no voice, except when it is the screen photographed.
                 if query.contains("isVoiceMessageAvailable") {
                     answer = #"{"data":{"ReadAgentVoice":{"isVoiceAvailable":true,"sampleRate":24000,"isVoiceMessageAvailable":true}}}"#
+                } else if Self.screen == "agent-speaking-voice" {
+                    answer = #"{"data":{"ReadAgentVoice":{"isVoiceAvailable":true,"sampleRate":24000,"speechVoice":"","speechVoices":["alloy","cedar","marin","verse"],"serverSpeechVoice":"marin"}}}"#
                 } else {
                     answer = #"{"data":{"ReadAgentVoice":{"isVoiceAvailable":false,"sampleRate":null}}}"#
                 }

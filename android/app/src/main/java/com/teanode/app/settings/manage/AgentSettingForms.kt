@@ -220,6 +220,20 @@ fun AgentVoiceScreen(onBack: () -> Unit) {
             draft.silenceMSText, { typed -> onChange(draft.copy(silenceMSText = SettingsList.digits(typed))) }, stringResource(R.string.manage_voice_pause),
             placeholder = "500", keyboardType = KeyboardType.Number,
         )
+        ChoiceRow(
+            stringResource(R.string.manage_voice_eagerness), AgentServerSettings.EAGERNESS_CHOICES, draft.eagerness,
+            label = { choice ->
+                stringResource(
+                    when (choice) {
+                        "low" -> R.string.manage_voice_eagerness_low
+                        "medium" -> R.string.manage_voice_eagerness_medium
+                        "high" -> R.string.manage_voice_eagerness_high
+                        else -> R.string.manage_voice_eagerness_default
+                    },
+                )
+            }, onSelect = { choice -> onChange(draft.copy(eagerness = choice)) },
+        )
+        FooterText(stringResource(R.string.manage_voice_eagerness_footer))
         FormField(draft.askModel, { typed -> onChange(draft.copy(askModel = typed)) }, stringResource(R.string.manage_voice_calls_model), placeholder = stringResource(R.string.manage_voice_calls_model_prompt))
         FormField(draft.speechModel, { typed -> onChange(draft.copy(speechModel = typed)) }, stringResource(R.string.manage_speech_model), placeholder = "gpt-4o-mini-tts")
         ChoiceRow(

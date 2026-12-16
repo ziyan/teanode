@@ -88,6 +88,11 @@ type Event struct {
 	// SampleRate is the audio the session takes, on ready.
 	SampleRate int `json:"sampleRate,omitempty"`
 
+	// VoiceCues are, on the ready of a call, the words the client says by
+	// itself in the agent's voice and language (see Cues); none for
+	// dictation.
+	VoiceCues *Cues `json:"voiceCues,omitempty"`
+
 	// AnswerSegmentID is the piece of a spoken answer the drawer asked for,
 	// in its own name; AnswerAudio some of its audio, mono 16-bit PCM at
 	// SampleRate.
@@ -110,6 +115,11 @@ type Settings struct {
 	TranscriptionModel  string
 	TranscriptionPrompt string
 	SilenceMS           int
+
+	// Eagerness is, when the provider judges the end from the words, how
+	// soon it takes a person to have finished: low waits longest, high
+	// answers soonest, auto and empty are the provider's medium.
+	Eagerness string
 
 	// Dialer reaches the provider; the default one when nil.
 	Dialer *websocket.Dialer
@@ -187,7 +197,7 @@ func Open(ctx context.Context, settings *Settings) (*Session, error) {
 	// Why the provider refused the first settings, said if the fallback
 	// fails too: the first refusal is the one that explains.
 	firstRefusal := ""
-	if err := session.send(configuration(settings, turnDetection(settings.SilenceMS))); err != nil {
+	if err := session.send(configuration(settings, turnDetection(settings.SilenceMS, settings.Eagerness))); err != nil {
 		_ = conn.Close()
 		return nil, err
 	}
@@ -214,7 +224,7 @@ func Open(ctx context.Context, settings *Settings) (*Session, error) {
 				// Said once a call, so an operator learns that calls end
 				// a turn on a pause rather than on the words, and why.
 				log.Noticef("the provider cannot judge from the words when somebody has finished, so this call ends a turn after a %d ms pause: %s", fallbackSilenceMS, firstRefusal)
-				if err := session.send(configuration(settings, turnDetection(fallbackSilenceMS))); err != nil {
+				if err := session.send(configuration(settings, turnDetection(fallbackSilenceMS, settings.Eagerness))); err != nil {
 					_ = conn.Close()
 					return nil, err
 				}
@@ -226,6 +236,13 @@ func Open(ctx context.Context, settings *Settings) (*Session, error) {
 	}
 }
 
+// The eagerness a provider judging the end of a turn from the words takes.
+const (
+	EagernessLow    = "low"
+	EagernessMedium = "medium"
+	EagernessHigh   = "high"
+)
+
 // fallbackSilenceMS is the pause that ends a turn when the provider cannot
 // judge from the words.
 const fallbackSilenceMS = 500
@@ -235,9 +252,14 @@ const fallbackSilenceMS = 500
 // Judging from the words, "medium" waits at most four seconds on somebody
 // who seems to be in the middle of a sentence, less than the six seconds of
 // silence a muted drawer sends, so muting still ends what was being said.
-func turnDetection(silenceMS int) map[string]any {
+func turnDetection(silenceMS int, eagerness string) map[string]any {
 	if silenceMS <= 0 {
-		return map[string]any{"type": "semantic_vad", "eagerness": "medium"}
+		switch eagerness {
+		case EagernessLow, EagernessHigh:
+		default:
+			eagerness = EagernessMedium
+		}
+		return map[string]any{"type": "semantic_vad", "eagerness": eagerness}
 	}
 	return map[string]any{"type": "server_vad", "threshold": 0.5, "prefix_padding_ms": 300, "silence_duration_ms": silenceMS}
 }

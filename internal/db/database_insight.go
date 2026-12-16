@@ -88,6 +88,9 @@ type InsightOperation interface {
 	// becomes a named one, due for a title.
 	FreshMainAgentConversation(agentId string, surface string) (*models.AgentConversation, error)
 	GetAgentConversation(conversationId string) (*models.AgentConversation, error)
+	// MarkAgentConversationSpoken records that a turn in the conversation
+	// was spoken on a call, at the time given.
+	MarkAgentConversationSpoken(conversationId string, at time.Time) error
 
 	// FindAgentConversationBySubject is the newest conversation of a kind
 	// whose subject is the one given, not archived, or nil.
@@ -265,6 +268,9 @@ type agentConversationModel struct {
 	GoalSetAt  *time.Time `gorm:"column:goal_set_at"`
 
 	GoalSurfacedAt *time.Time `gorm:"column:goal_surfaced_at"`
+
+	// When a turn in it was last spoken on a call. See migration 0292.
+	LastSpokenAt *time.Time `gorm:"column:last_spoken_at"`
 
 	GoalOriginConversationID *string `gorm:"column:goal_origin_conversation_id"`
 
@@ -646,6 +652,10 @@ func conversationFromModel(model *agentConversationModel) *models.AgentConversat
 		at := model.GoalSurfacedAt.In(time.Local)
 		conversation.GoalSurfacedAt = &at
 	}
+	if model.LastSpokenAt != nil {
+		at := model.LastSpokenAt.In(time.Local)
+		conversation.LastSpokenAt = &at
+	}
 	if model.GoalOriginConversationID != nil {
 		conversation.GoalOriginConversationID = *model.GoalOriginConversationID
 	}
@@ -772,6 +782,10 @@ func (self *transaction) FindAgentConversationBySubject(agentId string, kind mod
 		return nil, nil
 	}
 	return conversationFromModel(&found[0]), nil
+}
+
+func (self *transaction) MarkAgentConversationSpoken(conversationId string, at time.Time) error {
+	return self.tx.Exec(`UPDATE "agent_conversation" SET "last_spoken_at" = ? WHERE "id" = ?`, at, conversationId).Error
 }
 
 func (self *transaction) GetAgentConversation(conversationId string) (*models.AgentConversation, error) {

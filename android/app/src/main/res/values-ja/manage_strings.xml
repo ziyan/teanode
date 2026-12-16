@@ -402,6 +402,12 @@
     <string name="manage_voice_calls_model_prompt">入力したターンと同じ</string>
     <string name="manage_voice_footer">ドロワーで電話のようにエージェントと話せるようにします。話した内容はこのサーバーを通じてプロバイダーのリアルタイム文字起こしに送られ、話し始めと話し終わりを聞き取り、話し終えた発話ごとに入力されたものとして送信されます。回答はプロバイダーの音声合成で読み上げられます。</string>
     <string name="manage_voice_pause">ターンを終える間（ミリ秒）</string>
+    <string name="manage_voice_eagerness">積極さ</string>
+    <string name="manage_voice_eagerness_default">中（既定）</string>
+    <string name="manage_voice_eagerness_low">低</string>
+    <string name="manage_voice_eagerness_medium">中</string>
+    <string name="manage_voice_eagerness_high">高</string>
+    <string name="manage_voice_eagerness_footer">話し終えたとプロバイダがどれだけ早く判断するかです。低いと長く待ち、高いと早く応答します。</string>
     <string name="manage_voice_provider">プロバイダー（種類 openai）</string>
     <string name="manage_voice_references">音声参照</string>
     <string name="manage_web_search">ウェブ検索</string>

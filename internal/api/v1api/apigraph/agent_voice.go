@@ -42,6 +42,32 @@ const voiceBudgetRecheck = 2 * time.Minute
 // once: the one playing and the next few, made while it plays.
 const answerSegmentsAtOnce = 4
 
+// cueSegmentsAtOnce bounds the cues being spoken at once, apart from the
+// answer's pieces: the sounds a client makes by itself (a greeting, an
+// acknowledgement, a backchannel) are asked for at the start of a call,
+// and must never take the place of an answer.
+const cueSegmentsAtOnce = 3
+
+// isCueSegment says a piece is one of the client's cues, by its id.
+func isCueSegment(answerSegmentID string) bool {
+	return strings.HasPrefix(answerSegmentID, "cue-") || strings.HasPrefix(answerSegmentID, "backchannel-")
+}
+
+// hasRoomToSpeak says whether another piece may be spoken beside those
+// being spoken: answer pieces and cues each within their own bound.
+func hasRoomToSpeak(answerSegmentID string, speakingIDs []string) bool {
+	sameKindCount, sameKindLimit := 0, answerSegmentsAtOnce
+	if isCueSegment(answerSegmentID) {
+		sameKindLimit = cueSegmentsAtOnce
+	}
+	for _, speakingID := range speakingIDs {
+		if isCueSegment(speakingID) == isCueSegment(answerSegmentID) {
+			sameKindCount++
+		}
+	}
+	return sameKindCount < sameKindLimit
+}
+
 // voiceSilenceLongest is how long the drawer may send nothing at all; it
 // sends audio continuously while listening, silence included, and
 // stillHere while the person has the microphone muted.
@@ -58,6 +84,41 @@ type AgentVoiceQuery interface {
 	// into pieces to say one after another. Each is said by posting it to
 	// the voice's read address, or by the device when the server has no voice
 	ReadSpeechPieces(ctx context.Context, arguments ReadSpeechPiecesArguments) ([]string, error)
+
+	// Where the time went in the caller's agent's latest spoken turns, as
+	// the clients that played them measured it: the medians and the
+	// slowest tenth, all together and by surface. Needs agent:use.
+	ReadAgentVoiceTimings(ctx context.Context) (*AgentVoiceTimingsView, error)
+}
+
+// AgentVoiceTimingsView sums up the latest spoken turns' timings:
+// Overall over every surface, BySurface each spoken surface apart.
+type AgentVoiceTimingsView struct {
+	Overall   *models.VoiceTurnTimingSummary   `json:"overall"`
+	BySurface []*models.VoiceTurnTimingSummary `json:"bySurface"`
+}
+
+// voiceTimingsSummarized is how many of the latest spoken turns a summary
+// is over.
+const voiceTimingsSummarized = 100
+
+func (self *graph) ReadAgentVoiceTimings(ctx context.Context) (*AgentVoiceTimingsView, error) {
+	_, found, err := self.requireAgentPerson(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var timings []*models.AgentVoiceTurnTiming
+	if err := self.database.Transaction(func(tx db.Transaction) (err error) {
+		timings, err = tx.ListAgentVoiceTurnTimings(found.ID, voiceTimingsSummarized)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	overall, bySurface := models.SummarizeVoiceTurnTimings(timings)
+	if bySurface == nil {
+		bySurface = []*models.VoiceTurnTimingSummary{}
+	}
+	return &AgentVoiceTimingsView{Overall: overall, BySurface: bySurface}, nil
 }
 
 // AgentVoiceView is what the drawer needs to offer voice.
@@ -348,6 +409,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 		TranscriptionModel:  model,
 		TranscriptionPrompt: voicePromptFor(found, owner, isDictation, hello.DictationPlace),
 		SilenceMS:           configuration.Agent.Voice.SilenceMS,
+		Eagerness:           configuration.Agent.Voice.Eagerness,
 	})
 	if err != nil {
 		log.Warningf("%s's voice session could not start: %s", username, err)
@@ -355,7 +417,11 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 		return
 	}
 	defer func() { _ = session.Close() }()
-	if err := socket.say(&voice.Event{VoiceEvent: voice.EventReady, SampleRate: voice.SampleRate}); err != nil {
+	ready := &voice.Event{VoiceEvent: voice.EventReady, SampleRate: voice.SampleRate}
+	if !isDictation {
+		ready.VoiceCues = voice.CuesFor(found.Language, owner.Name)
+	}
+	if err := socket.say(ready); err != nil {
 		return
 	}
 	started := time.Now()
@@ -421,7 +487,11 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 			return
 		}
 		speakingMutex.Lock()
-		if _, isSpeaking := speaking[answerSegmentID]; isSpeaking || answerSegmentID == "" || len(speaking) >= answerSegmentsAtOnce {
+		speakingIDs := make([]string, 0, len(speaking))
+		for speakingID := range speaking {
+			speakingIDs = append(speakingIDs, speakingID)
+		}
+		if _, isSpeaking := speaking[answerSegmentID]; isSpeaking || answerSegmentID == "" || !hasRoomToSpeak(answerSegmentID, speakingIDs) {
 			speakingMutex.Unlock()
 			_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentID, ErrorMessage: "too many pieces of an answer at once"})
 			return
@@ -514,6 +584,10 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 			AnswerSegmentID  string   `json:"answerSegmentId"`
 			AnswerText       string   `json:"answerText"`
 			AnswerSegmentIDs []string `json:"answerSegmentIds"`
+
+			// TurnTiming is, on turnTiming, where the time went in a turn
+			// the client played.
+			TurnTiming *models.AgentVoiceTurnTiming `json:"turnTiming"`
 		}
 		if json.Unmarshal(messageBytes, &said) != nil {
 			continue
@@ -527,7 +601,31 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 			cancelSpeaking(said.AnswerSegmentIDs)
 		case "stillHere":
 			// A muted microphone: reading it was all it was for.
+		case "turnTiming":
+			if !isDictation && said.TurnTiming != nil {
+				self.keepVoiceTurnTiming(found, said.TurnTiming)
+			}
 		}
+	}
+}
+
+// voiceTimingSurfaces are the spoken surfaces a client reports a turn's
+// timing from.
+var voiceTimingSurfaces = []string{"voice", "ios_voice", "android_voice"}
+
+// keepVoiceTurnTiming keeps where the time went in a spoken turn, as the
+// client measured it. A timing that does not hold together is dropped: it
+// is a measurement, and nothing waits on it.
+func (self *graph) keepVoiceTurnTiming(found *models.Agent, timing *models.AgentVoiceTurnTiming) {
+	if !slices.Contains(voiceTimingSurfaces, timing.Surface) {
+		return
+	}
+	kept := *timing
+	kept.AgentID = found.ID
+	if err := self.database.Transaction(func(tx db.Transaction) error {
+		return tx.CreateAgentVoiceTurnTiming(&kept)
+	}); err != nil {
+		log.Infof("a spoken turn's timing was not kept: %s", err)
 	}
 }
 

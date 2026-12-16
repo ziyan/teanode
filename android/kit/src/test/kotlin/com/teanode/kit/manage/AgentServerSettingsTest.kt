@@ -41,7 +41,7 @@ class AgentServerSettingsTest {
          "tools":{"disabled":["shell"],"confirm":["mail"],"catalog":[
            {"name":"mail_send","family":"mail","risk":"outward","description":"Sends mail.","confirms":true,"core":true,"actions":null},
            {"name":"shell","family":"computer","risk":"local","description":"Runs a command.","confirms":true,"core":false,"actions":["run","stop"]}]},
-         "voice":{"enabled":false,"provider":"","transcriptionModel":"","silenceMS":0,"speechModel":"","speechVoice":"","askModel":""},
+         "voice":{"enabled":false,"provider":"","transcriptionModel":"","silenceMS":0,"eagerness":"high","speechModel":"","speechVoice":"","askModel":""},
          "browser":{"enabled":false,"cdpEndpoint":"","attachTabs":true,"allowPrivateAddresses":[]},
          "mcpServers":[{"name":"tracker","transport":"","effectiveTransport":"http","url":"https://tracker.example.com/mcp","command":"","args":[],
            "envNames":["API_TOKEN"],"workingDir":"","auth":"static","effectiveAuth":"static","hasAuthorization":true,"oauthClientId":"",
@@ -57,6 +57,17 @@ class AgentServerSettingsTest {
         var current: kotlinx.serialization.json.JsonElement = this
         for (key in path) current = (current as? JsonObject)?.get(key) ?: return null
         return (current as? JsonPrimitive)?.content
+    }
+
+    @Test
+    fun theEagernessTravelsWithThePauseInTheSameVoiceChange() {
+        val draft = AgentServerVoiceDraft.of(settings.voice)
+        assertEquals("high", draft.eagerness)
+        val voice = draft.copy(eagerness = "low", silenceMSText = "600").agentParameters["voice"]!!.jsonObject
+        assertEquals(JsonPrimitive("low"), voice["eagerness"])
+        assertEquals(600, (voice["silenceMS"] as JsonPrimitive).content.toInt())
+        assertEquals(JsonPrimitive(""), draft.copy(eagerness = "").agentParameters["voice"]!!.jsonObject["eagerness"])
+        assertEquals(listOf("", "low", "medium", "high"), AgentServerSettings.EAGERNESS_CHOICES)
     }
 
     @Test

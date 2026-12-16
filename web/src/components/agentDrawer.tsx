@@ -4816,6 +4816,7 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
         }, CHAT_CONFIRMED_WITHIN)
       }
       if (!response.AskAgent.runId) return
+      if (options?.isSpoken) voiceSession.current?.turnStarted(response.AskAgent.runId)
       follow(response.AskAgent.runId)
     } catch (caught) {
       toast.failed(caught instanceof Error ? caught.message : String(caught))

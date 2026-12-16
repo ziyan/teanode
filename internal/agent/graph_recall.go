@@ -160,7 +160,7 @@ func (self *AskRun) startKnowledgeRecall(ctx context.Context) {
 		return
 	}
 	longest := knowledgeRecallLongest
-	if self.settings.Surface == "voice" {
+	if isSpokenSurface(self.settings.Surface) {
 		longest = knowledgeRecallLongestVoice
 	}
 	found := make(chan []string, 1)
