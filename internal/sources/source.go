@@ -134,6 +134,16 @@ type Listing struct {
 	// Only is "parents" for a listing whose containers are there to be
 	// listed over and are not read themselves.
 	Only string `yaml:"only"`
+
+	// Gone is "keep" for a listing whose containers' records outlive the
+	// container: a conversation the tool wrote to a file is kept once the
+	// file is deleted, where the agent's memory may be its only copy.
+	// Left out, or "delete", what a listing no longer lists is deleted
+	// with its records, which is how something removed from a service
+	// leaves the agent's memory too. Only a container that is no longer
+	// listed is kept: a record a listed container no longer has is gone
+	// all the same.
+	Gone string `yaml:"gone"`
 }
 
 // Walk lists a tree: each place is listed, and the items the branch

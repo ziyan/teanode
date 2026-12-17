@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -230,5 +231,67 @@ records:
 	scan("", "pass-2")
 	if counted() != 2 {
 		t.Fatalf("a new pass reads again: %d calls", counted())
+	}
+}
+
+// A listing that says gone: keep marks its containers' entries kept when
+// gone, and the page that lists says which of its containers it listed;
+// a listing that does not say so marks nothing, and the pages after the
+// first list nothing.
+func TestATypedSourceSaysWhichContainersOutliveTheirFiles(t *testing.T) {
+	home := t.TempDir()
+	kind := `---
+name: printed
+description: records a command prints
+containers:
+  - command: [printf, '{"name":"notes"}\n']
+    parse: jsonl
+    name: "{{item.name}}.md"
+    fields: {label: "{{item.name}}"}
+  - command: [printf, '{"name":"alpha"}\n{"name":"beta"}\n']
+    parse: jsonl
+    name: "{{item.name}}.jsonl"
+    fields: {label: "{{item.name}}"}
+    gone: keep
+records:
+  - command: [printf, '{"id":"one","text":"hello from %s"}\n', "{{container.label}}"]
+    parse: jsonl
+    record: {id: "{{item.id}}", text: "{{item.text}}", kind: chat, title: "{{container.label}} one"}
+---
+For people.
+`
+	arguments := &ScanArguments{
+		Root: "/somewhere/else", Format: FormatTyped, SourceType: kind, SourceKey: "source01",
+		Known: map[string]string{}, KnownID: "pass-1",
+	}
+	result, err := RunScan(context.Background(), &Options{Home: home}, arguments)
+	if err != nil {
+		t.Fatalf("RunScan: %s", err)
+	}
+	if strings.Join(result.KeptContainers, ",") != "alpha.jsonl,beta.jsonl" {
+		t.Errorf("the first page said it listed %v", result.KeptContainers)
+	}
+	var marked []string
+	for _, entry := range result.Entries {
+		if entry.IsKeptWhenGone {
+			marked = append(marked, entry.ExternalID)
+		}
+	}
+	if strings.Join(marked, ",") != "alpha.jsonl#one,beta.jsonl#one" {
+		t.Errorf("the entries kept when gone were %v", marked)
+	}
+
+	arguments.After = "beta.jsonl"
+	arguments.Known = nil
+	result, err = RunScan(context.Background(), &Options{Home: home}, arguments)
+	if err != nil || len(result.KeptContainers) != 0 {
+		t.Fatalf("the second page: %+v, %v", result, err)
+	}
+	marked = nil
+	for _, entry := range result.Entries {
+		marked = append(marked, entry.ExternalID+"="+strconv.FormatBool(entry.IsKeptWhenGone))
+	}
+	if strings.Join(marked, ",") != "beta.jsonl#one=true,notes.md#one=false" {
+		t.Errorf("the second page's entries were %v", marked)
 	}
 }

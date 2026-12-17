@@ -620,3 +620,45 @@ records:
 		t.Fatalf("both were accepted: %v", err)
 	}
 }
+
+// A container two listings name is kept when gone if either says so,
+// even when the one that keeps it comes second with the same member.
+func TestAContainerListedTwiceIsKeptIfEitherListingKeepsIt(t *testing.T) {
+	kind := mustParse(t, `
+name: sessions
+description: an invented assistant's sessions
+settings: []
+containers:
+  - command: [sessions, recent]
+    parse: {json: {items: files}}
+    name: "{{item.name}}"
+    fields: {file: "{{item.name}}"}
+  - command: [sessions, all]
+    parse: {json: {items: files}}
+    name: "{{item.name}}"
+    fields: {file: "{{item.name}}"}
+    gone: keep
+records:
+  - {command: [sessions, read, "{{container.file}}"], parse: {json: {items: turns}}, record: {id: "{{item.id}}"}}
+`)
+	fake := &fakeExecutor{commands: map[string]string{
+		"sessions recent": `{"files":[{"name":"first.jsonl"}]}`,
+		"sessions all":    `{"files":[{"name":"first.jsonl"},{"name":"second.jsonl"}]}`,
+	}}
+	runner := &Runner{Type: kind, Executor: fake, State: t.TempDir()}
+	containers, err := runner.List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(containers) != 2 {
+		t.Fatalf("listed %d containers", len(containers))
+	}
+	for _, container := range containers {
+		if !container.IsKeptWhenGone {
+			t.Errorf("%s is not kept when gone", container.Name)
+		}
+		if len(container.Members) != 1 {
+			t.Errorf("%s has %d members", container.Name, len(container.Members))
+		}
+	}
+}

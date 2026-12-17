@@ -109,6 +109,18 @@ type KnowledgeOperation interface {
 	// scan, because a page of an archive is two thousand names.
 	MarkAgentDocumentsSeen(sourceId string, externalIds []string, at time.Time) error
 
+	// MarkAgentDocumentsKeptWhenGone says these documents outlive the
+	// container they were read from, named the way the source names them.
+	// Only ever sets the mark: see models.AgentDocument.IsKeptWhenGone.
+	MarkAgentDocumentsKeptWhenGone(sourceId string, externalIds []string) error
+
+	// MarkAgentDocumentsContainerGone says, of every document kept when
+	// gone, whether its container is among the listed ones; the sweep
+	// leaves those whose container is gone. A document's container is what
+	// its name starts with, up to a "#" or the whole name. Only a document
+	// whose answer changed is written. It answers how many are gone.
+	MarkAgentDocumentsContainerGone(sourceId string, listedContainers []string) (int, error)
+
 	// RetitleAgentDocuments writes the title and metadata a source now
 	// gives documents whose text it still has unchanged, where the title
 	// is not the one stored, and says how many it changed.
@@ -277,6 +289,9 @@ type agentDocumentModel struct {
 	Private    bool       `gorm:"column:private"`
 	SeenAt     *time.Time `gorm:"column:seen_at"`
 	CreatedAt  time.Time  `gorm:"column:created_at"`
+
+	IsKeptWhenGone  bool `gorm:"column:is_kept_when_gone"`
+	IsContainerGone bool `gorm:"column:is_container_gone"`
 }
 
 func (agentDocumentModel) TableName() string { return "agent_document" }
@@ -566,6 +581,7 @@ func (self *transaction) PutAgentDocument(document *models.AgentDocument) (*mode
 	if existing != nil {
 		written.ID = existing.ID
 		written.CreatedAt = existing.CreatedAt
+		written.IsKeptWhenGone = written.IsKeptWhenGone || existing.IsKeptWhenGone
 	} else {
 		written.ID = newID()
 		written.CreatedAt = now
@@ -581,7 +597,7 @@ func (self *transaction) PutAgentDocument(document *models.AgentDocument) (*mode
 		HappenedAt: written.HappenedAt, ModifiedAt: written.ModifiedAt,
 		Hash: written.Hash, Bytes: written.Bytes, StorageKey: written.StorageKey,
 		Metadata: metadata, Private: written.Private, SeenAt: &seen,
-		CreatedAt: written.CreatedAt,
+		CreatedAt: written.CreatedAt, IsKeptWhenGone: written.IsKeptWhenGone,
 	}
 	if existing != nil {
 		if err := self.tx.Save(row).Error; err != nil {
@@ -600,6 +616,7 @@ func (self *agentDocumentModel) toModel() (*models.AgentDocument, error) {
 		HappenedAt: self.HappenedAt, ModifiedAt: self.ModifiedAt, Hash: self.Hash,
 		Bytes: self.Bytes, StorageKey: self.StorageKey, Private: self.Private,
 		SeenAt: self.SeenAt, CreatedAt: self.CreatedAt, Metadata: map[string]any{},
+		IsKeptWhenGone: self.IsKeptWhenGone,
 	}
 	if len(self.Metadata) > 0 {
 		if err := json.Unmarshal(self.Metadata, &document.Metadata); err != nil {
@@ -828,6 +845,80 @@ func (self *transaction) MarkAgentDocumentsSeen(sourceId string, externalIds []s
 		at, sourceId, pq.Array(names)).Error
 }
 
+func (self *transaction) MarkAgentDocumentsKeptWhenGone(sourceId string, externalIds []string) error {
+	if sourceId == "" || len(externalIds) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(externalIds))
+	for _, externalId := range externalIds {
+		names = append(names, truncateRunes(externalId, 500))
+	}
+	return self.tx.Exec(
+		`UPDATE "agent_document" SET "is_kept_when_gone" = true WHERE "source_id" = ? AND "external_id" = ANY(?) AND NOT "is_kept_when_gone"`,
+		sourceId, pq.Array(names)).Error
+}
+
+func (self *transaction) MarkAgentDocumentsContainerGone(sourceId string, listedContainers []string) (int, error) {
+	if sourceId == "" {
+		return 0, nil
+	}
+	var rows []struct {
+		ID              string
+		ExternalID      string
+		IsContainerGone bool
+	}
+	if err := self.tx.Raw(`SELECT "id", "external_id", "is_container_gone" FROM "agent_document" WHERE "source_id" = ? AND "is_kept_when_gone"`, sourceId).Scan(&rows).Error; err != nil {
+		return 0, err
+	}
+	listed := make(map[string]bool, len(listedContainers))
+	for _, name := range listedContainers {
+		listed[truncateRunes(name, 500)] = true
+	}
+	goneCount := 0
+	var nowGone, nowListed []string
+	for _, row := range rows {
+		isGone := !isInListedContainer(row.ExternalID, listed)
+		if isGone {
+			goneCount++
+		}
+		if isGone && !row.IsContainerGone {
+			nowGone = append(nowGone, row.ID)
+		} else if !isGone && row.IsContainerGone {
+			nowListed = append(nowListed, row.ID)
+		}
+	}
+	for _, change := range []struct {
+		ids    []string
+		isGone bool
+	}{{nowGone, true}, {nowListed, false}} {
+		// In slices, so that the first pass over a source of a hundred
+		// thousand conversations is not one statement with all of them.
+		for start := 0; start < len(change.ids); start += 5000 {
+			end := min(start+5000, len(change.ids))
+			if err := self.tx.Exec(`UPDATE "agent_document" SET "is_container_gone" = ? WHERE "id" = ANY(?)`, change.isGone, pq.Array(change.ids[start:end])).Error; err != nil {
+				return 0, err
+			}
+		}
+	}
+	return goneCount, nil
+}
+
+// isInListedContainer says whether a document named externalId was read
+// from one of the listed containers: whether its name is one of them, or
+// starts with one of them and a "#". A container's own name may hold a
+// "#", so every one in the document's name is tried.
+func isInListedContainer(externalId string, listed map[string]bool) bool {
+	if listed[externalId] {
+		return true
+	}
+	for index := 0; index < len(externalId); index++ {
+		if externalId[index] == '#' && listed[externalId[:index]] {
+			return true
+		}
+	}
+	return false
+}
+
 // DeleteAgentDocumentsUnseen removes the documents a pass did not see.
 //
 // The passages, their vectors and the symbols go with each document:
@@ -841,7 +932,7 @@ func (self *transaction) DeleteAgentDocumentsUnseen(sourceId string, before time
 	if sourceId == "" || before.IsZero() {
 		return 0, nil
 	}
-	result := self.tx.Exec(`DELETE FROM "agent_document" WHERE "source_id" = ? AND "seen_at" < ?`, sourceId, before)
+	result := self.tx.Exec(`DELETE FROM "agent_document" WHERE "source_id" = ? AND "seen_at" < ? AND NOT ("is_kept_when_gone" AND "is_container_gone")`, sourceId, before)
 	if result.Error != nil {
 		return 0, result.Error
 	}

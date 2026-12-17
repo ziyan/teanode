@@ -308,6 +308,12 @@ func (self *Type) validate() error {
 		if listing.Name == "" && listing.Only != "parents" {
 			return fmt.Errorf("%s gives its containers no name", where)
 		}
+		if listing.Gone != "" && listing.Gone != "keep" && listing.Gone != "delete" {
+			return fmt.Errorf("%s: gone is keep or delete", where)
+		}
+		if listing.Gone == "keep" && listing.Only == "parents" {
+			return fmt.Errorf("%s: a listing of parents has no records to keep when they are gone", where)
+		}
 		if err := check(where, listing.Name, allowed); err != nil {
 			return err
 		}

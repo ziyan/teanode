@@ -3,6 +3,7 @@ package sources
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -40,5 +41,25 @@ func TestTheEpochFilterGivesSeconds(t *testing.T) {
 	rendered, err := parsed.render(Scope{Values: map[string]any{"pass": map[string]any{"at": at}}})
 	if err != nil || rendered != "1706727000" {
 		t.Fatalf("rendered %q, %v", rendered, err)
+	}
+}
+
+// gone is keep or delete, and only on a listing whose containers are read.
+func TestGoneIsKeepOrDelete(t *testing.T) {
+	header := func(listing string) string {
+		return "---\nname: printed\ndescription: records a command prints\ncontainers:\n" + listing + "records:\n  - command: [printf, '']\n    parse: jsonl\n    record: {id: \"{{item.id}}\", text: \"{{item.text}}\"}\n---\n"
+	}
+	listing := "  - command: [printf, '']\n    parse: jsonl\n    name: \"{{item.name}}\"\n"
+	for _, gone := range []string{"keep", "delete"} {
+		if _, err := Parse([]byte(header(listing + "    gone: " + gone + "\n"))); err != nil {
+			t.Errorf("gone: %s was refused: %s", gone, err)
+		}
+	}
+	if _, err := Parse([]byte(header(listing + "    gone: forever\n"))); err == nil || !strings.Contains(err.Error(), "gone is keep or delete") {
+		t.Errorf("gone: forever was taken: %v", err)
+	}
+	parents := "  - id: folders\n    command: [printf, '']\n    parse: jsonl\n    only: parents\n    gone: keep\n"
+	if _, err := Parse([]byte(header(parents + listing))); err == nil || !strings.Contains(err.Error(), "no records to keep") {
+		t.Errorf("gone: keep on a listing of parents was taken: %v", err)
 	}
 }

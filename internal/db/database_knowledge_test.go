@@ -795,3 +795,65 @@ func TestTheLastCodingSessionInADirectoryIsNotASubagent(test *testing.T) {
 		}
 	})
 }
+
+// A document kept when gone is marked gone once, on the first pass that
+// does not list its container, and unmarked when its container is listed
+// again; the sweep leaves it while it is gone.
+func TestAKeptDocumentIsMarkedGoneOnlyWhenItsContainerChanges(test *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+
+	var source *models.AgentKnowledgeSource
+	var present, deleted, hashed *models.AgentDocument
+	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
+		source = knowledgeSource(test, tx)
+		present = knowledgeDocument(test, tx, source, "sessions/present.jsonl#1")
+		deleted = knowledgeDocument(test, tx, source, "sessions/deleted.jsonl#1")
+		hashed = knowledgeDocument(test, tx, source, "sessions/a#b.jsonl#1")
+		if err := tx.MarkAgentDocumentsKeptWhenGone(source.ID, []string{present.ExternalID, deleted.ExternalID, hashed.ExternalID}); err != nil {
+			test.Fatalf("MarkAgentDocumentsKeptWhenGone: %s", err)
+		}
+	})
+	markGone := func(listed ...string) int {
+		var goneCount int
+		dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
+			var err error
+			if goneCount, err = tx.MarkAgentDocumentsContainerGone(source.ID, listed); err != nil {
+				test.Fatalf("MarkAgentDocumentsContainerGone: %s", err)
+			}
+		})
+		return goneCount
+	}
+	row := func(document *models.AgentDocument, column string) string {
+		return dbtest.QueryString(test, database, `SELECT `+column+`::text FROM agent_document WHERE id = '`+document.ID+`'`)
+	}
+
+	if goneCount := markGone("sessions/present.jsonl", "sessions/a#b.jsonl"); goneCount != 1 {
+		test.Fatalf("one container is gone, %d said", goneCount)
+	}
+	if row(present, "is_container_gone") != "false" || row(hashed, "is_container_gone") != "false" || row(deleted, "is_container_gone") != "true" {
+		test.Fatalf("gone marks: present %s, hashed %s, deleted %s", row(present, "is_container_gone"), row(hashed, "is_container_gone"), row(deleted, "is_container_gone"))
+	}
+	// Nothing changed, so nothing is written.
+	written := row(deleted, "xmin")
+	markGone("sessions/present.jsonl", "sessions/a#b.jsonl")
+	if row(deleted, "xmin") != written {
+		test.Fatal("a document already marked gone was written again")
+	}
+
+	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
+		removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, time.Now().Add(time.Minute))
+		if err != nil || removed != 2 {
+			test.Fatalf("the sweep should take the two whose containers are listed, took %d: %v", removed, err)
+		}
+		if still, err := tx.GetAgentDocument(source.AgentID, deleted.ID); err != nil || still == nil {
+			test.Fatalf("the document whose container is gone was swept: %v", err)
+		}
+	})
+
+	// Its file is back: it is no longer gone.
+	markGone("sessions/deleted.jsonl")
+	if row(deleted, "is_container_gone") != "false" {
+		test.Fatal("a document whose container is listed again is still marked gone")
+	}
+}

@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -166,7 +167,29 @@ func (self *typedSource) read(ctx context.Context, folder *recordsFolder, relati
 		lines.Write(encoded)
 		lines.WriteByte('\n')
 	}
-	return readRecords(ctx, folder, relative, &lines)
+	entries, err := readRecords(ctx, folder, relative, &lines)
+	if err != nil {
+		return nil, err
+	}
+	if container.IsKeptWhenGone {
+		for index := range entries {
+			entries[index].IsKeptWhenGone = true
+		}
+	}
+	return entries, nil
+}
+
+// keptNames is this pass's containers whose documents outlive them, by the
+// name the server files them under.
+func (self *typedSource) keptNames() []string {
+	var names []string
+	for name, container := range self.containers {
+		if container.IsKeptWhenGone {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 // localExecutor runs a type's commands on this computer, as the person,
