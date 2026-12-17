@@ -6,6 +6,14 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.258.3] - 2026-12-17
+
+### Fixed
+
+- A turn that keeps retrying a change already refused now stops after the third refusal. (#898)
+- When the agent's question is left unanswered, its turn ends instead of going on and asking again; a new question replaces the older unanswered one. (#898)
+- Stopping a follow-up by id refuses when the title given beside it names a different follow-up. (#898)
+
 ## [0.258.2] - 2026-12-17
 
 ### Changed
