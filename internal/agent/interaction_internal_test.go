@@ -12,8 +12,9 @@ import (
 )
 
 // A question nobody answers while the turn waits is left open rather than
-// failed: the turn ends, the card stays in the store, and an answer given
-// later starts a new turn that carries the question and the answer.
+// failed: the turn ends there, without another round, the card stays in the
+// store, and an answer given later starts a new turn that carries the
+// question and the answer.
 func TestAQuestionAnsweredLateCarriesOnInANewTurn(t *testing.T) {
 	saved := interactionLiveWait
 	interactionLiveWait = 200 * time.Millisecond
@@ -23,7 +24,7 @@ func TestAQuestionAnsweredLateCarriesOnInANewTurn(t *testing.T) {
 	defer release()
 	arguments, _ := json.Marshal(map[string]any{"question": "Which color for the shed?", "choices": []string{"Red", "Blue"}})
 	askRound := fmt.Sprintf(`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_color","function":{"name":"ask_user","arguments":%q}}]},"finish_reason":"tool_calls"}]}`, string(arguments))
-	provider := scriptedProvider([]string{askRound, saidByModel("I will wait for you."), saidByModel("Blue it is.")})
+	provider := scriptedProvider([]string{askRound, saidByModel("Blue it is.")})
 	defer provider.Close()
 	worker, run := digestSplitWorld(t, database, provider.URL)
 
@@ -50,8 +51,8 @@ func TestAQuestionAnsweredLateCarriesOnInANewTurn(t *testing.T) {
 		interaction = open[0]
 		messages, _ := tx.ListAgentMessages(conversation.ID, nil)
 		last := messages[len(messages)-1]
-		if last.Content != "I will wait for you." {
-			t.Fatalf("the turn ended when nobody answered: %+v", last)
+		if last.Role != "tool" || last.ToolCallID != "call_color" {
+			t.Fatalf("the turn ended on the question left open: %+v", last)
 		}
 		if isClaimed, err := tx.ClaimAgentInteraction(interaction.ID, "Blue"); err != nil || !isClaimed {
 			t.Fatalf("a late answer claims it: %v %v", isClaimed, err)
@@ -85,6 +86,52 @@ func TestAQuestionAnsweredLateCarriesOnInANewTurn(t *testing.T) {
 	if chat, err := worker.ResumeInteraction(&ResumeSettings{Interaction: interaction, Answer: "[chat about it]"}, "[chat about it]"); err != nil || chat != nil {
 		t.Fatalf("chatting about it starts no turn: %v %v", chat, err)
 	}
+}
+
+// A new question takes the place of the conversation's earlier one left
+// unanswered, so an old card cannot start a turn about something settled.
+func TestANewQuestionWithdrawsTheOneLeftOpen(t *testing.T) {
+	saved := interactionLiveWait
+	interactionLiveWait = 200 * time.Millisecond
+	defer func() { interactionLiveWait = saved }()
+
+	database, release := dbtest.AcquireDatabase(t)
+	defer release()
+	askRound := func(callId, question string) string {
+		arguments, _ := json.Marshal(map[string]any{"question": question})
+		return fmt.Sprintf(`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":%q,"function":{"name":"ask_user","arguments":%q}}]},"finish_reason":"tool_calls"}]}`, callId, string(arguments))
+	}
+	provider := scriptedProvider([]string{askRound("call_first", "Which shed?"), askRound("call_second", "Which shed, the old or the new?")})
+	defer provider.Close()
+	worker, run := digestSplitWorld(t, database, provider.URL)
+	var conversation *models.AgentConversation
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		var err error
+		if conversation, err = tx.CreateAgentConversation(&models.AgentConversation{AgentID: run.Agent.ID, Kind: models.AgentConversationMain, Surface: "drawer", LastAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	// A card the feed raised in the same conversation is not the turn's to
+	// take back.
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		if _, err := tx.CreateAgentInteraction(&models.AgentInteraction{AgentID: run.Agent.ID, ConversationID: conversation.ID, RunID: "feed", CallID: "feed_card",
+			InteractionKind: models.InteractionQuestion, ToolName: "feed", InteractionText: "Water the plants?"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	for _, message := range []string{"paint the shed", "the shed, please"} {
+		turn, err := worker.Ask(&AskSettings{Agent: run.Agent, Owner: run.Owner, Operations: &digestSplitOperations{}, Conversation: conversation, Message: message, Surface: "drawer"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		drainTurn(turn)
+	}
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		open, err := tx.ListOpenAgentInteractions(conversation.ID)
+		if err != nil || len(open) != 2 || open[0].CallID != "feed_card" || open[1].CallID != "call_second" {
+			t.Fatalf("only the newer question is open, beside the feed's card: %+v %v", open, err)
+		}
+	})
 }
 
 // An approval given after its turn ended lets the new turn make exactly

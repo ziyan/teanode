@@ -196,6 +196,14 @@ func TestAgentProfileFollowUpActions(t *testing.T) {
 	if _, _, err = call(`{"action":"stop_follow_up"}`); err == nil {
 		t.Fatal("which one?")
 	}
+	operations, _, err = call(`{"action":"stop_follow_up","follow_up_id":"follow-shears","follow_up_title":"Water bill"}`)
+	if err == nil || !strings.Contains(err.Error(), "Garden shears") || len(operations.sent) != 1 {
+		t.Fatalf("an id with another follow-up's title stops nothing: %+v %v", operations.sent, err)
+	}
+	operations, _, err = call(`{"action":"stop_follow_up","follow_up_id":"follow-shears","follow_up_title":"the shears"}`)
+	if err != nil || len(operations.sent) != 2 || operations.sent[1].variables["followUpId"] != "follow-shears" {
+		t.Fatalf("an id whose title the words name is stopped: %+v %v", operations.sent, err)
+	}
 }
 
 // attendedRun is a profileRun that says whether the person is there to be

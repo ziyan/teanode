@@ -1897,8 +1897,12 @@ func (self *AskRun) turn() error {
 				}
 				stuck := false
 				if isToolError(result) {
-					failures[toolCall.Name+" "+toolCall.Arguments]++
-					stuck = failures[toolCall.Name+" "+toolCall.Arguments] >= 3
+					// Without the intention, which a model words afresh on
+					// every try: the same call worded three ways is one.
+					arguments, _ := tools.SplitIntention(json.RawMessage(toolCall.Arguments))
+					failureKey := repeatedCallKey(toolCall.Name, arguments)
+					failures[failureKey]++
+					stuck = failures[failureKey] >= 3
 				}
 				history = append(history, llm.ChatMessage{Role: llm.RoleTool, ToolCallID: toolCall.ID, Name: toolCall.Name, Content: result})
 				if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
@@ -1920,7 +1924,10 @@ func (self *AskRun) turn() error {
 				}
 			}
 		}
-		if hasEndedCall {
+		// A card left open is the turn's last word: the person's answer
+		// starts a turn of its own. A model told so went on for a quarter
+		// of an hour and asked the same question twice more.
+		if hasEndedCall || self.hasCardLeftOpen() {
 			return nil
 		}
 		// A picture a tool fetched for the model to look at rides on a
@@ -2547,6 +2554,8 @@ func (self *AskRun) confirmWaiting(ctx context.Context, tool *Tool, call *Call, 
 			if self.claimInteraction(interaction, answer) {
 				return approved, nil
 			}
+			// Answered elsewhere: nothing is left open.
+			return false, ErrLeftOpen
 		default:
 		}
 		if interaction != nil {
@@ -3207,7 +3216,7 @@ func (self *AskRun) overlays(ctx context.Context, configuration *config.Configur
 // Ask shows the question card and waits for the person's words.
 func (self *AskRun) Ask(ctx context.Context, callId, question string, choices []string) (string, error) {
 	return self.waitForPerson(ctx, &models.AgentInteraction{
-		CallID: callId, InteractionKind: models.InteractionQuestion, ToolName: "ask_user",
+		CallID: callId, InteractionKind: models.InteractionQuestion, ToolName: askUserToolName,
 		InteractionText: question, InteractionChoices: choices,
 	})
 }
@@ -3267,6 +3276,8 @@ func (self *AskRun) waitForPerson(ctx context.Context, card *models.AgentInterac
 			if self.claimInteraction(interaction, answer) {
 				return answer, nil
 			}
+			// Answered elsewhere: nothing is left open.
+			return "", ErrLeftOpen
 		default:
 		}
 		if interaction != nil {
