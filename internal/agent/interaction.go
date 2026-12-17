@@ -46,6 +46,15 @@ func (self *AskRun) raiseInteraction(ctx context.Context, interaction *models.Ag
 	interaction.IsStartedByPerson = self.IsStartedByPerson()
 	var kept *models.AgentInteraction
 	if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		// A new question takes the place of the conversation's earlier
+		// ones left unanswered: it is what the agent now wants to know,
+		// and an old card answered later would start a turn about
+		// something already settled.
+		if interaction.InteractionKind == models.InteractionQuestion {
+			if err := withdrawOpenQuestions(tx, interaction.ConversationID); err != nil {
+				return err
+			}
+		}
 		kept, err = tx.CreateAgentInteraction(interaction)
 		return err
 	}); err != nil {
@@ -54,6 +63,24 @@ func (self *AskRun) raiseInteraction(ctx context.Context, interaction *models.Ag
 	}
 	self.notifyInteraction(kept)
 	return kept
+}
+
+// withdrawOpenQuestions resolves a conversation's unanswered questions as
+// stopped. Approvals stay: each waits on a call of its own.
+func withdrawOpenQuestions(tx db.Transaction, conversationId string) error {
+	open, err := tx.ListOpenAgentInteractions(conversationId)
+	if err != nil {
+		return err
+	}
+	for _, each := range open {
+		if each.InteractionKind != models.InteractionQuestion {
+			continue
+		}
+		if _, err := tx.ClaimAgentInteraction(each.ID, models.InteractionStopped); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // claimInteraction resolves a kept card and says whether this was the one
