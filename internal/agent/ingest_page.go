@@ -117,8 +117,8 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 	self.linkCheckoutDependencies(ctx, source, checkouts)
 	// The page that began a pass says which of the containers whose
 	// documents outlive them it listed; such a document whose container it
-	// did not list is one whose container is gone, and is marked seen here
-	// so the sweep at the end of the pass leaves it. Every first page,
+	// did not list is one whose container is gone, and is marked so here
+	// that the sweep at the end of the pass leaves it. Every first page,
 	// whatever the source: a source whose computer runs an older program,
 	// which says nothing, keeps every such document.
 	isKeepingGone := result.IsFirstOfPass && walksAWholeTree(source)
@@ -138,7 +138,7 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 				return err
 			}
 			if isKeepingGone {
-				if _, err := tx.MarkAgentDocumentsOfGoneContainersSeen(source.ID, result.KeptContainers, now); err != nil {
+				if _, err := tx.MarkAgentDocumentsContainerGone(source.ID, result.KeptContainers); err != nil {
 					return err
 				}
 			}

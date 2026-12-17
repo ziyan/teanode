@@ -240,7 +240,8 @@ computer leaves the agent's memory too. A source type can say otherwise
 for a listing, with `gone: keep`. Its documents are marked
 (`is_kept_when_gone`), the first page of each pass says which of that
 listing's containers it listed (`keptContainers`), and a marked document
-whose container is not among them is marked seen, so it stays. This is
+whose container is not among them is marked gone (`is_container_gone`,
+written only when that changes), and the sweep leaves it. This is
 how a coding assistant's conversations outlive their session files, which
 the assistant deletes by itself after a while. Only a container that is
 gone is kept: a listed container that no longer gives a document (a

@@ -56,8 +56,8 @@ func TestTheKeptWhenGoneMigrationMarksCodingConversations(t *testing.T) {
 		t.Fatalf("ReadFile: %s", err)
 	}
 	dbtest.Exec(t, database, string(reverse))
-	if got := dbtest.QueryString(t, database, `SELECT count(*)::text FROM information_schema.columns WHERE table_name = 'agent_document' AND column_name = 'is_kept_when_gone'`); got != "0" {
-		t.Error("the agent_document table still has the column")
+	if got := dbtest.QueryString(t, database, `SELECT count(*)::text FROM information_schema.columns WHERE table_name = 'agent_document' AND column_name IN ('is_kept_when_gone', 'is_container_gone')`); got != "0" {
+		t.Error("the agent_document table still has the columns")
 	}
 	if got := dbtest.QueryString(t, database, `SELECT count(*)::text FROM pg_indexes WHERE indexname = 'agent_document_kept_when_gone'`); got != "0" {
 		t.Error("the index is still there")

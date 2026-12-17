@@ -3,10 +3,12 @@
 -- "is_kept_when_gone" marks a document whose source type's listing says
 -- gone: keep: a conversation a coding assistant wrote to a file, which stays
 -- once the file is deleted from the computer, since the agent's memory may hold
--- the only copy. The pass that no longer lists the file marks such a document
--- seen, so the sweep at the end of the pass leaves it; a document whose
--- container is still listed but no longer has it goes as before.
+-- the only copy. "is_container_gone" says the pass that last began did not
+-- list its file, and the sweep at the end of the pass leaves such a document;
+-- a document whose container is still listed but no longer has it goes as
+-- before.
 ALTER TABLE "agent_document" ADD COLUMN IF NOT EXISTS "is_kept_when_gone" boolean NOT NULL DEFAULT false;
+ALTER TABLE "agent_document" ADD COLUMN IF NOT EXISTS "is_container_gone" boolean NOT NULL DEFAULT false;
 
 -- What the first page of a pass reads: only the marked documents of a source.
 CREATE INDEX IF NOT EXISTS "agent_document_kept_when_gone" ON "agent_document" ("source_id") WHERE "is_kept_when_gone";
