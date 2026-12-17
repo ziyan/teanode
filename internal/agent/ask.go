@@ -2554,6 +2554,8 @@ func (self *AskRun) confirmWaiting(ctx context.Context, tool *Tool, call *Call, 
 			if self.claimInteraction(interaction, answer) {
 				return approved, nil
 			}
+			// Answered elsewhere: nothing is left open.
+			return false, ErrLeftOpen
 		default:
 		}
 		if interaction != nil {
@@ -3214,7 +3216,7 @@ func (self *AskRun) overlays(ctx context.Context, configuration *config.Configur
 // Ask shows the question card and waits for the person's words.
 func (self *AskRun) Ask(ctx context.Context, callId, question string, choices []string) (string, error) {
 	return self.waitForPerson(ctx, &models.AgentInteraction{
-		CallID: callId, InteractionKind: models.InteractionQuestion, ToolName: "ask_user",
+		CallID: callId, InteractionKind: models.InteractionQuestion, ToolName: askUserToolName,
 		InteractionText: question, InteractionChoices: choices,
 	})
 }
@@ -3274,6 +3276,8 @@ func (self *AskRun) waitForPerson(ctx context.Context, card *models.AgentInterac
 			if self.claimInteraction(interaction, answer) {
 				return answer, nil
 			}
+			// Answered elsewhere: nothing is left open.
+			return "", ErrLeftOpen
 		default:
 		}
 		if interaction != nil {

@@ -65,15 +65,19 @@ func (self *AskRun) raiseInteraction(ctx context.Context, interaction *models.Ag
 	return kept
 }
 
+// askUserToolName is the tool a turn asks the person a question with.
+const askUserToolName = "ask_user"
+
 // withdrawOpenQuestions resolves a conversation's unanswered questions as
-// stopped. Approvals stay: each waits on a call of its own.
+// stopped. Approvals stay, each waiting on a call of its own, and so do the
+// feed's cards, which are questions no turn asked.
 func withdrawOpenQuestions(tx db.Transaction, conversationId string) error {
 	open, err := tx.ListOpenAgentInteractions(conversationId)
 	if err != nil {
 		return err
 	}
 	for _, each := range open {
-		if each.InteractionKind != models.InteractionQuestion {
+		if each.InteractionKind != models.InteractionQuestion || each.ToolName != askUserToolName {
 			continue
 		}
 		if _, err := tx.ClaimAgentInteraction(each.ID, models.InteractionStopped); err != nil {

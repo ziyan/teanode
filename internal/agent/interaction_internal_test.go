@@ -111,6 +111,14 @@ func TestANewQuestionWithdrawsTheOneLeftOpen(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	// A card the feed raised in the same conversation is not the turn's to
+	// take back.
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		if _, err := tx.CreateAgentInteraction(&models.AgentInteraction{AgentID: run.Agent.ID, ConversationID: conversation.ID, RunID: "feed", CallID: "feed_card",
+			InteractionKind: models.InteractionQuestion, ToolName: "feed", InteractionText: "Water the plants?"}); err != nil {
+			t.Fatal(err)
+		}
+	})
 	for _, message := range []string{"paint the shed", "the shed, please"} {
 		turn, err := worker.Ask(&AskSettings{Agent: run.Agent, Owner: run.Owner, Operations: &digestSplitOperations{}, Conversation: conversation, Message: message, Surface: "drawer"})
 		if err != nil {
@@ -120,8 +128,8 @@ func TestANewQuestionWithdrawsTheOneLeftOpen(t *testing.T) {
 	}
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		open, err := tx.ListOpenAgentInteractions(conversation.ID)
-		if err != nil || len(open) != 1 || open[0].CallID != "call_second" {
-			t.Fatalf("only the newer question is open: %+v %v", open, err)
+		if err != nil || len(open) != 2 || open[0].CallID != "feed_card" || open[1].CallID != "call_second" {
+			t.Fatalf("only the newer question is open, beside the feed's card: %+v %v", open, err)
 		}
 	})
 }
