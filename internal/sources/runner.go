@@ -261,21 +261,23 @@ func (self *Runner) List(ctx context.Context) ([]Container, error) {
 		if listing.Only == "parents" || name == "" {
 			return
 		}
-		encoded, _ := json.Marshal(fields)
-		if members[name+"\x00"+string(encoded)] {
-			return
-		}
-		members[name+"\x00"+string(encoded)] = true
 		existing, ok := containers[name]
 		if !ok {
 			existing = &Container{Name: name}
 			containers[name] = existing
 			order = append(order, name)
 		}
-		existing.Members = append(existing.Members, fields)
+		// Before the duplicate check: a member listed twice is kept if
+		// either listing keeps it.
 		if listing.Gone == "keep" {
 			existing.IsKeptWhenGone = true
 		}
+		encoded, _ := json.Marshal(fields)
+		if members[name+"\x00"+string(encoded)] {
+			return
+		}
+		members[name+"\x00"+string(encoded)] = true
+		existing.Members = append(existing.Members, fields)
 	}
 	for index, listing := range self.Type.Containers {
 		if listing.When != "" {
