@@ -255,6 +255,11 @@ func scanRecords(ctx context.Context, options *Options, root string, arguments *
 		// The first page of a pass lists; the pages after it read what
 		// the first page listed, so the ground under the cursor holds.
 		named, err = folder.typed.names(ctx, arguments.After == "")
+		// Said once, on the page that listed, so the server can tell a
+		// container that is gone from one that is still here.
+		if err == nil && arguments.After == "" {
+			result.KeptContainers = folder.typed.keptNames()
+		}
 	} else {
 		named, err = recordsScriptFiles(root)
 	}

@@ -38,6 +38,15 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 	// need their seen time written by hand, where a document that is
 	// filed has it written by the filing.
 	named := make([]string, 0, len(result.Entries))
+	// The named ones of those whose documents outlive their container:
+	// filed, a document is marked by the filing.
+	var namedKeptWhenGone []string
+	nameUnfiled := func(entry computer.ScanEntry) {
+		named = append(named, entry.ExternalID)
+		if entry.IsKeptWhenGone {
+			namedKeptWhenGone = append(namedKeptWhenGone, entry.ExternalID)
+		}
+	}
 	var renamed []*models.AgentDocument
 	var checkouts *checkoutIndex
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
@@ -53,7 +62,7 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 		counts.Seen++
 		if entry.Refused != "" {
 			counts.Refused++
-			named = append(named, entry.ExternalID)
+			nameUnfiled(entry)
 			continue
 		}
 		// A repository's profile before the unchanged check, not after.
@@ -80,12 +89,12 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 			if filed {
 				counts.Documents++
 			} else {
-				named = append(named, entry.ExternalID)
+				nameUnfiled(entry)
 			}
 			continue
 		}
 		if entry.Unchanged {
-			named = append(named, entry.ExternalID)
+			nameUnfiled(entry)
 			// The same text under a new name -- a conversation titled
 			// after it was filed -- is renamed where it is, without being
 			// read or embedded again.
@@ -95,7 +104,7 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 			continue
 		}
 		if strings.TrimSpace(entry.Text) == "" {
-			named = append(named, entry.ExternalID)
+			nameUnfiled(entry)
 			continue
 		}
 		chunks, err := self.fileDocument(ctx, run, source, entry, "")
@@ -106,16 +115,32 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 		counts.Chunks += chunks
 	}
 	self.linkCheckoutDependencies(ctx, source, checkouts)
+	// The page that began a pass says which of the containers whose
+	// documents outlive them it listed; such a document whose container it
+	// did not list is one whose container is gone, and is marked seen here
+	// so the sweep at the end of the pass leaves it. Every first page,
+	// whatever the source: a source whose computer runs an older program,
+	// which says nothing, keeps every such document.
+	isKeepingGone := result.IsFirstOfPass && walksAWholeTree(source)
 	// Before the page is called done, and its failure fails the pass: a
 	// pass that forgot a page of names and then reached the end of the
 	// tree would take that page's documents for gone.
-	if len(named) > 0 {
+	if len(named) > 0 || isKeepingGone {
 		if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
 			if err := lockIngestSource(tx, source); err != nil {
 				return err
 			}
-			if err := tx.MarkAgentDocumentsSeen(source.ID, named, time.Now()); err != nil {
+			now := time.Now()
+			if err := tx.MarkAgentDocumentsSeen(source.ID, named, now); err != nil {
 				return err
+			}
+			if err := tx.MarkAgentDocumentsKeptWhenGone(source.ID, namedKeptWhenGone); err != nil {
+				return err
+			}
+			if isKeepingGone {
+				if _, err := tx.MarkAgentDocumentsOfGoneContainersSeen(source.ID, result.KeptContainers, now); err != nil {
+					return err
+				}
 			}
 			_, err := tx.RetitleAgentDocuments(source.ID, renamed)
 			return err

@@ -24,9 +24,13 @@ containers:
   - files: {in: "{{settings.path}}", match: "memories/**/*.md"}
     name: "{{item.path}}"
     fields: {path: "{{item.path}}", absolute: "{{item.absolute}}", modifiedAt: "{{item.modifiedAt}}"}
+  # A conversation is kept once its file is deleted: the agent's memory
+  # may hold the only copy. The notes and instructions above go when
+  # their files do.
   - files: {in: "{{settings.path}}", match: "sessions/**/*.jsonl"}
     name: "{{item.path}}"
     fields: {path: "{{item.path}}", absolute: "{{item.absolute}}", modifiedAt: "{{item.modifiedAt}}"}
+    gone: keep
 
 records:
   # A file is read again only when it changed since the last pass.

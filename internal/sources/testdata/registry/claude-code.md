@@ -22,13 +22,18 @@ containers:
     fields: {path: "{{item.path}}", absolute: "{{item.absolute}}", modifiedAt: "{{item.modifiedAt}}"}
   # The files directly in a project's folder are its sessions; a
   # session's own folder holds the conversations of the subagents it
-  # started, each read as a conversation of its own.
+  # started, each read as a conversation of its own. A conversation is
+  # kept once its file is deleted (Claude Code deletes old sessions by
+  # itself): the agent's memory may hold the only copy. The notes and
+  # instructions above go when their files do.
   - files: {in: "{{settings.path}}", match: "projects/*/*.jsonl"}
     name: "{{item.path}}"
     fields: {path: "{{item.path}}", absolute: "{{item.absolute}}", modifiedAt: "{{item.modifiedAt}}"}
+    gone: keep
   - files: {in: "{{settings.path}}", match: "projects/*/*/subagents/*.jsonl"}
     name: "{{item.path}}"
     fields: {path: "{{item.path}}", absolute: "{{item.absolute}}", modifiedAt: "{{item.modifiedAt}}"}
+    gone: keep
 
 records:
   # A file is read again only when it changed since the last pass: a

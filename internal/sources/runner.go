@@ -64,6 +64,10 @@ var ErrUnfinished = errors.New("sources: the reading ran out of time and goes on
 type Container struct {
 	Name    string           `json:"name"`
 	Members []map[string]any `json:"members"`
+
+	// IsKeptWhenGone says the container was listed by a listing whose
+	// records outlive the container (gone: keep).
+	IsKeptWhenGone bool `json:"isKeptWhenGone,omitempty"`
 }
 
 // Runner reads one source of one type.
@@ -269,6 +273,9 @@ func (self *Runner) List(ctx context.Context) ([]Container, error) {
 			order = append(order, name)
 		}
 		existing.Members = append(existing.Members, fields)
+		if listing.Gone == "keep" {
+			existing.IsKeptWhenGone = true
+		}
 	}
 	for index, listing := range self.Type.Containers {
 		if listing.When != "" {

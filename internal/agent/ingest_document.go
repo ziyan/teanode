@@ -80,7 +80,7 @@ func (self *Agent) fileDocument(ctx context.Context, run *Run, source *models.Ag
 			Kind: documentKindOf(entry.Kind), Title: entry.Title, URL: entry.URL,
 			HappenedAt: entry.HappenedAt, ModifiedAt: entry.ModifiedAt,
 			Hash: entry.Hash, Bytes: entry.Size, StorageKey: storageKey,
-			Metadata: metadata, Private: entry.Private,
+			Metadata: metadata, Private: entry.Private, IsKeptWhenGone: entry.IsKeptWhenGone,
 		})
 		if err != nil {
 			return err

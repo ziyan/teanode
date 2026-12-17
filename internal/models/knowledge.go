@@ -435,6 +435,13 @@ type AgentDocument struct {
 	// tells a thing that is gone from one that has merely not changed.
 	SeenAt *time.Time `json:"-"`
 
+	// IsKeptWhenGone says the document outlives the container it was read
+	// from: a conversation whose file was deleted from the computer is
+	// kept, where the agent's memory may hold the only copy. Once set it
+	// stays set, so that a computer running an older program, which does
+	// not say, cannot take it back. See computer.ScanResult.KeptContainers.
+	IsKeptWhenGone bool `json:"-"`
+
 	CreatedAt time.Time `json:"createdAt"`
 }
 

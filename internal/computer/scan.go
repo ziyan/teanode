@@ -284,6 +284,11 @@ type ScanEntry struct {
 	// Private marks a thread or a channel only the person can see.
 	Private bool `json:"private,omitempty"`
 
+	// IsKeptWhenGone says the entry's document outlives the container it
+	// was read from: a typed source's listing said gone: keep, so a
+	// conversation is kept once its file is deleted. See KeptContainers.
+	IsKeptWhenGone bool `json:"keptWhenGone,omitempty"`
+
 	// Symbols are the definitions a code file declares.
 	Symbols []ScanSymbol `json:"symbols,omitempty"`
 
@@ -326,6 +331,15 @@ type ScanResult struct {
 	// has to be able to see it first.
 	CheckoutsKeptToProfile int `json:"checkoutsKeptToProfile,omitempty"`
 	FilesKeptToProfile     int `json:"filesKeptToProfile,omitempty"`
+
+	// KeptContainers is, on the first page of a pass, every container this
+	// pass listed whose documents outlive it (see ScanEntry.IsKeptWhenGone).
+	// A document kept that way whose container is not among them is one
+	// whose container is gone, and the server keeps it; one whose container
+	// is among them goes when the pass does not see it, as any other does.
+	// Empty -- a pass that listed none, or an older program that does not
+	// say -- keeps every such document.
+	KeptContainers []string `json:"keptContainers,omitempty"`
 
 	// Unfinished says a typed source's reading ran out of time part way:
 	// what it read is here, and the pass this page belongs to must not
