@@ -234,6 +234,22 @@ checkout, a commit, a chat thread, a note, a message. Documents are not
 facts; they are what facts get made out of, and they live beside the
 graph with their passages and their vectors.
 
+A pass that reaches the end of a computer's tree deletes the documents it
+did not see (`DeleteAgentDocumentsUnseen`): what is removed on the
+computer leaves the agent's memory too. A source type can say otherwise
+for a listing, with `gone: keep`. Its documents are marked
+(`is_kept_when_gone`), the first page of each pass says which of that
+listing's containers it listed (`keptContainers`), and a marked document
+whose container is not among them is marked seen, so it stays. This is
+how a coding assistant's conversations outlive their session files, which
+the assistant deletes by itself after a while. Only a container that is
+gone is kept: a listed container that no longer gives a document (a
+session the source's `exclude` setting now matches) loses it as before,
+removing the source forgets everything it read, and a computer that lists
+none of them (a source moved to another computer, or a rebuilt cache
+there) keeps them all. The mark is only ever set, so a computer running an
+older program cannot take it back.
+
 ## What every prompt carries
 
 The top of the graph: the most important pages, each as one line, in a
