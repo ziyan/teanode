@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.258.4] - 2026-12-17
+
+### Fixed
+
+- A coding assistant's source that was part way through reading when the server was upgraded no longer deletes the conversations of deleted session files when it finishes. (#899)
+
 ## [0.258.3] - 2026-12-17
 
 ### Fixed
