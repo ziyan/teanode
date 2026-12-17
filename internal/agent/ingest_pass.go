@@ -50,6 +50,7 @@ func markPassStart(source *models.AgentKnowledgeSource, cursor map[string]any, n
 	// that second is mistaken for something the pass did not see.
 	started := now.Truncate(time.Second)
 	cursor[cursorPassStarted] = started.Format(time.RFC3339)
+	cursor[cursorPassMarksGone] = true
 	cursor[cursorPassSeen] = 0
 	cursor[cursorPassRefused] = 0
 	return started
@@ -76,7 +77,8 @@ func (self *Agent) completeIngestPass(ctx context.Context, source *models.AgentK
 			return err
 		}
 		if walksAWholeTree(source) && shouldSweepIngestPass(cursor, startedPass, time.Now()) {
-			if _, err := transaction.DeleteAgentDocumentsUnseen(source.ID, startedPass); err != nil {
+			isMarkingGone, _ := cursor[cursorPassMarksGone].(bool)
+			if _, err := transaction.DeleteAgentDocumentsUnseen(source.ID, startedPass, !isMarkingGone); err != nil {
 				return err
 			}
 		}
@@ -88,7 +90,7 @@ func (self *Agent) completeIngestPass(ctx context.Context, source *models.AgentK
 			return err
 		}
 		completion.Counts.Documents, completion.Counts.Chunks = documents, chunks
-		for _, key := range []string{"after", "before", cursorKnownID, cursorKnownSent, cursorPassStarted, cursorPassSeen, cursorPassRefused, cursorPassUnfinished} {
+		for _, key := range []string{"after", "before", cursorKnownID, cursorKnownSent, cursorPassStarted, cursorPassMarksGone, cursorPassSeen, cursorPassRefused, cursorPassUnfinished} {
 			delete(completion.Cursor, key)
 		}
 		// A crash before embedding/final bookkeeping must still leave the source due.

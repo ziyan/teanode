@@ -202,7 +202,7 @@ func TestAPassRemovesTheDocumentsItHasNotSeen(test *testing.T) {
 		if err := tx.MarkAgentDocumentsSeen(source.ID, []string{kept.ExternalID}, startedPass.Add(time.Minute)); err != nil {
 			test.Fatalf("MarkAgentDocumentsSeen: %s", err)
 		}
-		removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, startedPass)
+		removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, startedPass, false)
 		if err != nil {
 			test.Fatalf("DeleteAgentDocumentsUnseen: %s", err)
 		}
@@ -237,7 +237,7 @@ func TestAPassRemovesTheDocumentsItHasNotSeen(test *testing.T) {
 		}
 
 		// A second sweep of the same pass finds nothing left to do.
-		again, err := tx.DeleteAgentDocumentsUnseen(source.ID, startedPass)
+		again, err := tx.DeleteAgentDocumentsUnseen(source.ID, startedPass, false)
 		if err != nil || again != 0 {
 			test.Fatalf("the sweep took something the second time: %d %s", again, err)
 		}
@@ -256,14 +256,14 @@ func TestAnUnseenSweepTakesNothingFiledAfterItBegan(test *testing.T) {
 		knowledgeDocument(test, tx, source, "posts/dev/general.jsonl#1")
 		knowledgeDocument(test, tx, source, "posts/dev/general.jsonl#2")
 
-		removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, time.Now().Add(-time.Hour))
+		removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, time.Now().Add(-time.Hour), false)
 		if err != nil {
 			test.Fatalf("DeleteAgentDocumentsUnseen: %s", err)
 		}
 		if removed != 0 {
 			test.Fatalf("a pass that began an hour ago took %d document(s) filed since", removed)
 		}
-		if removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, time.Time{}); err != nil || removed != 0 {
+		if removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, time.Time{}, false); err != nil || removed != 0 {
 			test.Fatalf("a sweep with no time took %d document(s): %s", removed, err)
 		}
 
@@ -842,7 +842,7 @@ func TestAKeptDocumentIsMarkedGoneOnlyWhenItsContainerChanges(test *testing.T) {
 	}
 
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
-		removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, time.Now().Add(time.Minute))
+		removed, err := tx.DeleteAgentDocumentsUnseen(source.ID, time.Now().Add(time.Minute), false)
 		if err != nil || removed != 2 {
 			test.Fatalf("the sweep should take the two whose containers are listed, took %d: %v", removed, err)
 		}

@@ -134,8 +134,10 @@ type KnowledgeOperation interface {
 	// DeleteAgentDocumentsUnseen removes what a source no longer has:
 	// the documents it did not name in a pass that began at the given
 	// time and reached the end of the tree, with their passages and
-	// their symbols. It answers how many went.
-	DeleteAgentDocumentsUnseen(sourceId string, before time.Time) (int, error)
+	// their symbols. It answers how many went. A pass whose first page
+	// did not say which containers are gone spares every document kept
+	// when gone (isKeptWhenGoneSpared).
+	DeleteAgentDocumentsUnseen(sourceId string, before time.Time, isKeptWhenGoneSpared bool) (int, error)
 
 	// ListAgentDocumentsBetween is what happened in a stretch of time:
 	// what a period page is written from.
@@ -928,11 +930,11 @@ func isInListedContainer(externalId string, listed map[string]bool) bool {
 // Only ever called with the time a pass over the whole tree began, so
 // that a document the source no longer reports is the only kind of
 // document it can take.
-func (self *transaction) DeleteAgentDocumentsUnseen(sourceId string, before time.Time) (int, error) {
+func (self *transaction) DeleteAgentDocumentsUnseen(sourceId string, before time.Time, isKeptWhenGoneSpared bool) (int, error) {
 	if sourceId == "" || before.IsZero() {
 		return 0, nil
 	}
-	result := self.tx.Exec(`DELETE FROM "agent_document" WHERE "source_id" = ? AND "seen_at" < ? AND NOT ("is_kept_when_gone" AND "is_container_gone")`, sourceId, before)
+	result := self.tx.Exec(`DELETE FROM "agent_document" WHERE "source_id" = ? AND "seen_at" < ? AND NOT ("is_kept_when_gone" AND ("is_container_gone" OR ?))`, sourceId, before, isKeptWhenGoneSpared)
 	if result.Error != nil {
 		return 0, result.Error
 	}

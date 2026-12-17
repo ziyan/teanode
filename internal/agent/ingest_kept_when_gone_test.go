@@ -39,7 +39,7 @@ func passWith(test *testing.T, database db.Database, worker *Agent, run *Run, so
 	if _, _, err := worker.fileComputerPage(test.Context(), run, source, page, nil); err != nil {
 		test.Fatal(err)
 	}
-	cursor := map[string]any{cursorPassSeen: len(page.Entries), cursorPassStarted: started.Format(time.RFC3339)}
+	cursor := map[string]any{cursorPassSeen: len(page.Entries), cursorPassStarted: started.Format(time.RFC3339), cursorPassMarksGone: true}
 	if _, err := worker.completeIngestPass(test.Context(), source, cursor, started, db.SourceCounts{}); err != nil {
 		test.Fatal(err)
 	}
@@ -105,6 +105,43 @@ func TestOnlyThePageThatBeginsAPassKeepsWhatIsGone(test *testing.T) {
 	}
 	if kept := dbtest.QueryString(test, database, `SELECT count(*)::text FROM agent_document WHERE seen_at > now() - interval '1 hour'`); kept != "1" {
 		test.Fatalf("a later page marked %s documents seen", kept)
+	}
+}
+
+// A pass begun by an older server, whose first page marked nothing gone,
+// is finished by this one: its sweep spares every conversation kept when
+// gone, and takes the rest it did not see as before.
+func TestAPassBegunBeforeTheUpgradeSparesWhatIsKeptWhenGone(test *testing.T) {
+	database, worker, run, source := keptWhenGoneFixture(test)
+	started := time.Now().Add(-time.Hour)
+	page := ingestPage{IsComplete: true, Entries: []computer.ScanEntry{
+		{ExternalID: "projects/demo/first.jsonl#turn-1", Kind: "chat", Hash: "projects/demo/first.jsonl#turn-1", Unchanged: true, IsKeptWhenGone: true},
+	}}
+	if _, _, err := worker.fileComputerPage(test.Context(), run, source, page, nil); err != nil {
+		test.Fatal(err)
+	}
+	cursor := map[string]any{"after": "projects/demo/", cursorPassSeen: 40, cursorPassStarted: started.Format(time.RFC3339)}
+	if _, err := worker.completeIngestPass(test.Context(), source, cursor, started, db.SourceCounts{}); err != nil {
+		test.Fatal(err)
+	}
+	left := dbtest.QueryString(test, database, `SELECT string_agg(external_id, ' ' ORDER BY external_id) FROM agent_document`)
+	if left != "projects/demo/first.jsonl#turn-1 projects/demo/second.jsonl#turn-1 projects/other/third.jsonl#turn-1" {
+		test.Fatalf("left %q", left)
+	}
+}
+
+// A pass this server begins says so in the cursor, and the mark goes when
+// the pass is done.
+func TestAPassThisServerBeginsMarksGone(test *testing.T) {
+	source := &models.AgentKnowledgeSource{Kind: models.SourceComputer}
+	cursor := map[string]any{}
+	if markPassStart(source, cursor, time.Now()).IsZero() || cursor[cursorPassMarksGone] != true {
+		test.Fatalf("the pass is not marked: %v", cursor)
+	}
+	resumed := map[string]any{"after": "projects/demo/", cursorPassStarted: time.Now().Add(-time.Hour).Format(time.RFC3339)}
+	markPassStart(source, resumed, time.Now())
+	if _, ok := resumed[cursorPassMarksGone]; ok {
+		test.Fatal("a pass begun elsewhere is marked as this server's")
 	}
 }
 
