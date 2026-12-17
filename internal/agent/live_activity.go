@@ -102,6 +102,13 @@ func (self *AskRun) leaveCardOpen() error {
 	return ErrLeftOpen
 }
 
+// hasCardLeftOpen says a card outlived its wait in this turn.
+func (self *AskRun) hasCardLeftOpen() bool {
+	self.live.mutex.Lock()
+	defer self.live.mutex.Unlock()
+	return self.live.isCardLeftOpen
+}
+
 // followLiveActivities pushes the state an event puts the turn in, when it
 // changes, to every Live Activity following the run.
 func (self *AskRun) followLiveActivities(kind EventKind, at time.Time) {

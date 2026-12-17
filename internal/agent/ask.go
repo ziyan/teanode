@@ -1897,8 +1897,12 @@ func (self *AskRun) turn() error {
 				}
 				stuck := false
 				if isToolError(result) {
-					failures[toolCall.Name+" "+toolCall.Arguments]++
-					stuck = failures[toolCall.Name+" "+toolCall.Arguments] >= 3
+					// Without the intention, which a model words afresh on
+					// every try: the same call worded three ways is one.
+					arguments, _ := tools.SplitIntention(json.RawMessage(toolCall.Arguments))
+					failureKey := repeatedCallKey(toolCall.Name, arguments)
+					failures[failureKey]++
+					stuck = failures[failureKey] >= 3
 				}
 				history = append(history, llm.ChatMessage{Role: llm.RoleTool, ToolCallID: toolCall.ID, Name: toolCall.Name, Content: result})
 				if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
@@ -1920,7 +1924,10 @@ func (self *AskRun) turn() error {
 				}
 			}
 		}
-		if hasEndedCall {
+		// A card left open is the turn's last word: the person's answer
+		// starts a turn of its own. A model told so went on for a quarter
+		// of an hour and asked the same question twice more.
+		if hasEndedCall || self.hasCardLeftOpen() {
 			return nil
 		}
 		// A picture a tool fetched for the model to look at rides on a

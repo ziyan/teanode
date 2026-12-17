@@ -2,6 +2,8 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -112,5 +114,42 @@ func TestRepeatedCallKeySettlesTheArguments(t *testing.T) {
 	}
 	if repeatedCallKey("note_keep", []byte(`{"text":"b"}`)) == repeatedCallKey("note_keep", []byte(`{"text":"a"}`)) {
 		t.Error("other words are another call")
+	}
+}
+
+// A change turned back three times ends the turn, however the model words
+// the intention it sends with each try.
+func TestAChangeTurnedBackThreeTimesEndsTheTurnWhateverItsIntention(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+
+	round := func(callId, intention string) string {
+		arguments, _ := json.Marshal(map[string]any{"intention": intention})
+		return fmt.Sprintf(`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":%q,"function":{"name":"note_keep","arguments":%q}}]},"finish_reason":"tool_calls"}]}`, callId, string(arguments))
+	}
+	var runCount atomic.Int32
+	worker, run, conversation := batchWorld(t, database,
+		[]string{
+			round("call_a", "Keeping the note"),
+			round("call_b", "Keeping your note"),
+			round("call_c", "Saving the note you asked for"),
+			round("call_d", "Keeping the note again"),
+			round("call_e", "Making sure the note is kept"),
+			round("call_f", "One more time"),
+			saidByModel("Kept."),
+		},
+		sameAnswerTool("note_keep", RiskWrite, &runCount))
+
+	turn, err := worker.Ask(&AskSettings{Agent: run.Agent, Owner: run.Owner, Operations: &digestSplitOperations{}, Conversation: conversation, Message: "keep the note", Surface: "cli", Short: true})
+	if err != nil {
+		t.Fatalf("Ask: %s", err)
+	}
+	collectEvents(turn)
+
+	if runCount.Load() != 2 {
+		t.Fatalf("the change ran %d times, not 2", runCount.Load())
+	}
+	if answers := storedToolAnswers(t, database, conversation.ID); len(answers) != 5 {
+		t.Fatalf("the turn ends at the third refusal, after five calls: %v", answers)
 	}
 }
