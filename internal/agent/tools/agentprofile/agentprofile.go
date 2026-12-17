@@ -14,6 +14,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/agent/tools/operator"
@@ -455,6 +457,20 @@ func stopFollowUp(ctx context.Context, asked arguments) (*tools.Result, error) {
 			return nil, fmt.Errorf("more than one matches %q; ask which, or give follow_up_id: %s", words, strings.Join(lines, "; "))
 		}
 	}
+	// An id with words beside it is held to them: a model that carried an
+	// id over from another follow-up stopped that one, whose title said
+	// nothing like the bill it meant.
+	if words := strings.TrimSpace(asked.FollowUpTitle); words != "" && strings.TrimSpace(asked.FollowUpID) != "" {
+		listed, err := listedFollowUps(ctx, true)
+		if err != nil {
+			return nil, err
+		}
+		for _, each := range listed {
+			if each.ID == followUpId && !isTitleNamed(each.FollowUpTitle, words) {
+				return nil, fmt.Errorf("follow_up_id %s is %q, not %q; nothing was stopped. list_follow_ups shows each one's id", followUpId, each.FollowUpTitle, words)
+			}
+		}
+	}
 	var stopped struct {
 		StopAgentFollowUp followUp `json:"StopAgentFollowUp"`
 	}
@@ -465,6 +481,37 @@ func stopFollowUp(ctx context.Context, asked arguments) (*tools.Result, error) {
 		return noted("it was already " + stopped.StopAgentFollowUp.FollowUpState + ", so there was nothing to stop: " + stopped.StopAgentFollowUp.line()), nil
 	}
 	return noted("stopped following " + stopped.StopAgentFollowUp.FollowUpTitle + ": you will say nothing more about it"), nil
+}
+
+// isTitleNamed says whether words given for a follow-up name its title: the
+// one holds the other, or they share a word of four letters or more that is
+// not one every follow-up could have.
+func isTitleNamed(title, words string) bool {
+	title, words = strings.ToLower(title), strings.ToLower(words)
+	if strings.Contains(title, words) || strings.Contains(words, title) {
+		return true
+	}
+	titleWords := map[string]bool{}
+	for _, word := range strings.FieldsFunc(title, isNotWordRune) {
+		titleWords[word] = true
+	}
+	for _, word := range strings.FieldsFunc(words, isNotWordRune) {
+		if utf8.RuneCountInString(word) >= 4 && !genericFollowUpWords[word] && titleWords[word] {
+			return true
+		}
+	}
+	return false
+}
+
+// genericFollowUpWords are words of a title that do not tell one follow-up
+// from another.
+var genericFollowUpWords = map[string]bool{
+	"bill": true, "bills": true, "payment": true, "deadline": true, "reminder": true, "account": true,
+	"withdrawal": true, "order": true, "parcel": true, "follow": true, "due": true, "paid": true,
+}
+
+func isNotWordRune(character rune) bool {
+	return !unicode.IsLetter(character) && !unicode.IsDigit(character)
 }
 
 // set changes the profile through the same mutation the settings page

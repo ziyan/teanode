@@ -7,10 +7,10 @@ func TestATitleIsNamedByItsOwnWords(t *testing.T) {
 		title, words string
 		isNamed      bool
 	}{
-		{"City property tax payment deadline", "property tax", true},
-		{"City property tax payment deadline", "the city property-tax deadline", true},
-		{"Building management fee account withdrawal", "Town sanitation bill", false},
-		{"Electric company bill", "Town sanitation bill", false},
+		{"Library fine payment deadline", "library fine", true},
+		{"Library fine payment deadline", "the library-fine deadline", true},
+		{"Storage unit rent account withdrawal", "Town recycling bill", false},
+		{"Electric company bill", "Town recycling bill", false},
 		{"Electric company bill", "electric bill", true},
 	} {
 		if isTitleNamed(each.title, each.words) != each.isNamed {
