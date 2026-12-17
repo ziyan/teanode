@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.258.2] - 2026-12-17
+
+### Changed
+
+- A Claude Code or Codex source keeps a conversation after its session file is deleted from the computer. Memory notes and instruction files are still forgotten when deleted, a session the source's exclude setting matches is still forgotten, and removing the source forgets everything it read. A source type can ask for this for any listing with `gone: keep`. (#897)
+
 ## [0.258.1] - 2026-12-16
 
 ### Fixed
