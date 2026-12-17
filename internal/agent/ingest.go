@@ -108,6 +108,11 @@ const (
 	// way through what it should have read, which it reads next pass; a
 	// pass that did not see everything must not delete what it missed.
 	cursorPassUnfinished = "passUnfinished"
+
+	// cursorPassMarksGone says this pass's first page ran on a server that
+	// marks the containers that are gone. A pass begun by an older one
+	// never marked them, and its sweep spares what is kept when gone.
+	cursorPassMarksGone = "passMarksGone"
 )
 
 // queueIngestion queues the sources whose time has come.

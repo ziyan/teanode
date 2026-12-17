@@ -249,7 +249,10 @@ session the source's `exclude` setting now matches) loses it as before,
 removing the source forgets everything it read, and a computer that lists
 none of them (a source moved to another computer, or a rebuilt cache
 there) keeps them all. The mark is only ever set, so a computer running an
-older program cannot take it back.
+older program cannot take it back. A pass whose first page was read by an
+older server never said which containers are gone, so its sweep keeps every
+marked document (`passMarksGone` in the cursor says the pass is this
+server's).
 
 ## What every prompt carries
 
