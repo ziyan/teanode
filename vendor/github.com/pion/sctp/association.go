@@ -356,11 +356,19 @@ type Association struct {
 	storedInit       *chunkInit
 	storedCookieEcho *chunkCookieEcho
 
-	streams              map[uint16]*Stream
+	streams map[uint16]*Stream
+	// Next ordered sequence numbers for streams forwarded before they were opened.
+	pendingInboundSSNs map[uint16]uint16
+	pendingInboundMIDs map[uint16]uint32
+	// Streams the peer reset that have not been opened again. A FORWARD-TSN
+	// can repeat an entry from before the reset, so it is not recorded above.
+	resetInboundStreams map[uint16]struct{}
+
 	acceptCh             chan *Stream
 	readLoopCloseCh      chan struct{}
 	awakeWriteLoopCh     chan struct{}
 	closeWriteLoopCh     chan struct{}
+	writeLoopCloseCh     chan struct{}
 	handshakeCompletedCh chan error
 
 	closeWriteLoopOnce sync.Once
@@ -435,6 +443,10 @@ type Config struct {
 
 	// Reassembly queue config options
 	maxReassemblyQueueEntries uint32
+
+	// Minimum retransmission timeout in milliseconds, set with WithRTOMin.
+	// Zero keeps the default of 1000 ms.
+	rtoMin float64
 
 	// SNAP/sctp-init
 	snapConfig *snapConfig
@@ -632,6 +644,9 @@ func (c Config) applyServer(cfg *Config) error { //nolint:dupl,cyclop
 	if c.RTOMax != 0 {
 		cfg.RTOMax = c.RTOMax
 	}
+	if c.rtoMin != 0 {
+		cfg.rtoMin = c.rtoMin
+	}
 	if c.MinCwnd != 0 {
 		cfg.MinCwnd = c.MinCwnd
 	}
@@ -742,6 +757,9 @@ func (c Config) applyClient(cfg *Config) error { //nolint:dupl,cyclop
 	if c.RTOMax != 0 {
 		cfg.RTOMax = c.RTOMax
 	}
+	if c.rtoMin != 0 {
+		cfg.rtoMin = c.rtoMin
+	}
 	if c.MinCwnd != 0 {
 		cfg.MinCwnd = c.MinCwnd
 	}
@@ -845,7 +863,7 @@ func createAssociationFromConfigWithTsn(cfg *Config, tsn uint32) *Association {
 		myNextRSN:               tsn,
 		minTSN2MeasureRTT:       tsn,
 		state:                   closed,
-		rtoMgr:                  newRTOManager(rtoMax),
+		rtoMgr:                  newRTOManager(cfg.rtoMin, rtoMax),
 		streams:                 map[uint16]*Stream{},
 		reconfigs:               map[uint32]*chunkReconfig{},
 		reconfigRequests:        map[uint32]*paramOutgoingResetRequest{},
@@ -853,6 +871,7 @@ func createAssociationFromConfigWithTsn(cfg *Config, tsn uint32) *Association {
 		readLoopCloseCh:         make(chan struct{}),
 		awakeWriteLoopCh:        make(chan struct{}, 1),
 		closeWriteLoopCh:        make(chan struct{}),
+		writeLoopCloseCh:        make(chan struct{}),
 		handshakeCompletedCh:    make(chan error),
 		cumulativeTSNAckPoint:   tsn - 1,
 		advancedPeerTSNAckPoint: tsn - 1,
@@ -1148,6 +1167,7 @@ func (a *Association) Abort(reason string) {
 	// (readLoop exit closes closeWriteLoopCh and can race the ABORT send).
 	select {
 	case <-a.abortSentCh:
+	case <-a.writeLoopCloseCh:
 	case <-time.After(flushTimeout):
 	}
 
@@ -1161,6 +1181,7 @@ func (a *Association) Abort(reason string) {
 	// Ensure ABORT write was at least attempted before returning (bounded).
 	select {
 	case <-a.abortSentCh:
+	case <-a.writeLoopCloseCh:
 	case <-time.After(flushTimeout):
 	}
 }
@@ -1189,6 +1210,9 @@ func (a *Association) readLoop() {
 		for _, s := range a.streams {
 			a.unregisterStream(s, closeErr)
 		}
+		a.pendingInboundSSNs = nil
+		a.pendingInboundMIDs = nil
+		a.resetInboundStreams = nil
 		a.unblockPendingWrites()
 		a.lock.Unlock()
 		close(a.acceptCh)
@@ -1232,6 +1256,7 @@ func (a *Association) readLoop() {
 func (a *Association) writeLoop() { // nolint:cyclop
 	a.log.Debugf("[%s] writeLoop entered", a.name)
 	defer a.log.Debugf("[%s] writeLoop exited", a.name)
+	defer close(a.writeLoopCloseCh)
 
 loop:
 	for {
@@ -1327,22 +1352,9 @@ func (a *Association) unregisterStream(s *Stream, err error) {
 	s.readNotifier.Broadcast()
 }
 
-func chunkMandatoryChecksum(cc []chunk) bool {
-	for _, c := range cc {
-		switch c.(type) {
-		case *chunkInit, *chunkCookieEcho:
-			return true
-		}
-	}
-
-	return false
-}
-
 func (a *Association) marshalPacket(p *packet) ([]byte, error) {
 	// Replies to a restarting peer cannot use the old peer's checksum negotiation.
-	// INIT and COOKIE ECHO also always carry a real CRC32c checksum.
-	// https://www.rfc-editor.org/rfc/rfc9653.html#section-5.2
-	return p.marshal(p.verificationTag != a.peerVerificationTag || !a.sendZeroChecksum || chunkMandatoryChecksum(p.chunks))
+	return p.marshal(p.verificationTag != a.peerVerificationTag || !a.sendZeroChecksum)
 }
 
 func (a *Association) unmarshalPacket(raw []byte) (*packet, error) {
@@ -1384,6 +1396,36 @@ func (a *Association) handleInbound(raw []byte) error {
 	a.handleChunksEnd()
 
 	return nil
+}
+
+// handleEmptyData drops a DATA or I-DATA chunk that carries no user data and,
+// when this packet is allowed to trigger one, queues a No User Data ABORT.
+// The rest of the packet is still processed.
+// The caller should hold the lock.
+func (a *Association) handleEmptyData(pkt *packet, chunkPayload *chunkPayloadData) {
+	for _, c := range pkt.chunks {
+		switch c.(type) {
+		case *chunkAbort, *chunkInitAck:
+			// RFC 9260 sections 9.1 and 5.1, respectively.
+			a.log.Debugf("[%s] dropping DATA without user data: tsn=%d", a.name, chunkPayload.tsn)
+
+			return
+		}
+	}
+
+	if !a.canHandleData(a.getState()) || a.willSendAbort || !a.validPacketForAssociation(pkt, chunkPayload) {
+		a.log.Debugf("[%s] dropping DATA without user data: tsn=%d", a.name, chunkPayload.tsn)
+
+		return
+	}
+
+	// RFC 9260 sections 6.2 and 3.3.10.9.
+	a.log.Warnf("[%s] received DATA without user data, aborting: tsn=%d", a.name, chunkPayload.tsn)
+	var tsn [4]byte
+	binary.BigEndian.PutUint32(tsn[:], chunkPayload.tsn)
+	a.willSendAbort = true
+	a.willSendAbortCause = &errorCauseHeader{code: noUserData, raw: tsn[:]}
+	a.awakeWriteLoop()
 }
 
 // The caller should hold the lock.
@@ -2291,6 +2333,9 @@ func (a *Association) restartAssociation(candidate restartCookie, init *chunkIni
 	a.controlQueue = newControlQueue()
 	clear(a.reconfigs)
 	clear(a.reconfigRequests)
+	a.pendingInboundSSNs = nil
+	a.pendingInboundMIDs = nil
+	a.resetInboundStreams = nil
 
 	a.myVerificationTag = candidate.LocalTag
 	a.initialTSN, a.myNextTSN = candidate.LocalTSN, candidate.LocalTSN
@@ -2333,9 +2378,9 @@ func (a *Association) restartAssociation(candidate restartCookie, init *chunkIni
 	return err
 }
 
-// Reflected tags are permitted on ABORT and SHUTDOWN COMPLETE.
+// The caller should hold the lock. Reflected tags are permitted on ABORT and SHUTDOWN COMPLETE.
 // https://www.rfc-editor.org/rfc/rfc9260.html#section-8.5.1
-func (a *Association) validRestartPacket(pkt *packet, received chunk) bool {
+func (a *Association) validPacketForAssociation(pkt *packet, received chunk) bool {
 	if pkt.sourcePort != a.destinationPort || pkt.destinationPort != a.sourcePort {
 		return false
 	}
@@ -2742,12 +2787,17 @@ func (a *Association) handlePeerLastTSNAndAcknowledgement(sackImmediately bool) 
 	//   if possible
 	// Meaning, if peerLastTSN+1 points to a chunk that is received,
 	// advance peerLastTSN until peerLastTSN+1 points to unreceived chunk.
-	for {
-		if popOk := a.payloadQueue.pop(false); !popOk {
-			break
-		}
+	previousTSN := a.peerLastTSN()
+	for a.payloadQueue.pop(false) {
+	}
 
+	if a.peerLastTSN() != previousTSN {
+		// Revisit pending resets once after advancing the cumulative TSN.
+		// Requests that are still pending already received an In Progress reply.
 		for _, rstReq := range a.reconfigRequests {
+			if !sna32LTE(rstReq.senderLastTSN, a.peerLastTSN()) {
+				continue
+			}
 			resp := a.resetStreamsIfAny(rstReq)
 			if resp != nil {
 				a.log.Debugf("[%s] RESET RESPONSE: %+v", a.name, resp)
@@ -2838,6 +2888,8 @@ func (a *Association) createStream(streamIdentifier uint16, accept bool) *Stream
 		writeDeadline: deadline.New(),
 	}
 
+	stream.reassemblyQueue.nextSSN = a.pendingInboundSSNs[streamIdentifier]
+	stream.reassemblyQueue.nextMID = a.pendingInboundMIDs[streamIdentifier]
 	stream.readNotifier = sync.NewCond(&stream.lock)
 
 	if accept {
@@ -2856,7 +2908,23 @@ func (a *Association) createStream(streamIdentifier uint16, accept bool) *Stream
 		a.streams[streamIdentifier] = stream
 	}
 
+	delete(a.pendingInboundSSNs, streamIdentifier)
+	delete(a.pendingInboundMIDs, streamIdentifier)
+	delete(a.resetInboundStreams, streamIdentifier)
+
 	return stream
+}
+
+// forgetPendingInboundStream drops the sequence numbers forwarded for a stream
+// the peer reset, and ignores further ones until the stream is opened. The
+// caller should hold the lock.
+func (a *Association) forgetPendingInboundStream(streamIdentifier uint16) {
+	delete(a.pendingInboundSSNs, streamIdentifier)
+	delete(a.pendingInboundMIDs, streamIdentifier)
+	if a.resetInboundStreams == nil {
+		a.resetInboundStreams = make(map[uint16]struct{})
+	}
+	a.resetInboundStreams[streamIdentifier] = struct{}{}
 }
 
 // getOrCreateStream gets or creates a stream. The caller should hold the lock.
@@ -3672,6 +3740,21 @@ func (a *Association) createPacket(cs []chunk) *packet {
 func (a *Association) handleReconfig(reconfigChunk *chunkReconfig) ([]*packet, error) {
 	a.log.Tracef("[%s] handleReconfig", a.name)
 
+	// RFC 6525 Section 3.1:
+	//   If a sender transmits an unsupported combination, the receiver SHOULD
+	//   send an ERROR chunk with a Protocol Violation cause.
+	// Validate before handling any parameter so that a rejected chunk leaves
+	// the association untouched.
+	if err := reconfigChunk.validateCombination(); err != nil {
+		a.log.Warnf("[%s] rejecting RE-CONFIG chunk: %v", a.name, err)
+
+		return []*packet{a.createPacket([]chunk{&chunkError{
+			errorCauses: []errorCause{&errorCauseProtocolViolation{
+				additionalInformation: []byte(ErrChunkReconfigInvalidCombination.Error()),
+			}},
+		}})}, nil
+	}
+
 	pp := make([]*packet, 0)
 
 	pkt, err := a.handleReconfigParam(reconfigChunk.paramA)
@@ -3757,7 +3840,17 @@ func (a *Association) handleForwardTSN(chunkTSN *chunkForwardTSN) []*packet {
 	for _, forwarded := range chunkTSN.streams {
 		if s, ok := a.streams[forwarded.identifier]; ok {
 			s.handleForwardTSNForOrdered(forwarded.sequence)
+
+			continue
 		}
+		if _, reset := a.resetInboundStreams[forwarded.identifier]; reset ||
+			!sna16LTE(a.pendingInboundSSNs[forwarded.identifier], forwarded.sequence) {
+			continue
+		}
+		if a.pendingInboundSSNs == nil {
+			a.pendingInboundSSNs = make(map[uint16]uint16)
+		}
+		a.pendingInboundSSNs[forwarded.identifier] = forwarded.sequence + 1
 	}
 
 	// TSN may be forewared for unordered chunks. ForwardTSN chunk does not
@@ -3802,7 +3895,17 @@ func (a *Association) handleIForwardTSN(chunkTSN *chunkIForwardTSN) []*packet {
 			} else {
 				s.handleForwardTSNForOrderedMID(forwarded.messageIdentifier)
 			}
+
+			continue
 		}
+		if _, reset := a.resetInboundStreams[forwarded.identifier]; reset || forwarded.unordered ||
+			!sna32LTE(a.pendingInboundMIDs[forwarded.identifier], forwarded.messageIdentifier) {
+			continue
+		}
+		if a.pendingInboundMIDs == nil {
+			a.pendingInboundMIDs = make(map[uint16]uint32)
+		}
+		a.pendingInboundMIDs[forwarded.identifier] = forwarded.messageIdentifier + 1
 	}
 
 	return a.handlePeerLastTSNAndAcknowledgement(false)
@@ -3840,7 +3943,7 @@ func (a *Association) handleReconfigParam(raw param) (*packet, error) {
 	switch par := raw.(type) {
 	case *paramOutgoingResetRequest:
 		a.log.Tracef("[%s] handleReconfigParam (OutgoingResetRequest)", a.name)
-		if a.peerLastTSN() < par.senderLastTSN && len(a.reconfigRequests) >= maxReconfigRequests {
+		if !sna32LTE(par.senderLastTSN, a.peerLastTSN()) && len(a.reconfigRequests) >= maxReconfigRequests {
 			// We have too many reconfig requests outstanding. Drop the request and let
 			// the peer retransmit. A well behaved peer should only have 1 outstanding
 			// reconfig request.
@@ -3913,7 +4016,16 @@ func (a *Association) resetStreamsIfAny(resetRequest *paramOutgoingResetRequest)
 	if sna32LTE(resetRequest.senderLastTSN, a.peerLastTSN()) {
 		a.log.Debugf("[%s] resetStream(): senderLastTSN=%d <= peerLastTSN=%d",
 			a.name, resetRequest.senderLastTSN, a.peerLastTSN())
+		if len(resetRequest.streamIdentifiers) == 0 {
+			for id := range a.pendingInboundSSNs {
+				a.forgetPendingInboundStream(id)
+			}
+			for id := range a.pendingInboundMIDs {
+				a.forgetPendingInboundStream(id)
+			}
+		}
 		for _, id := range resetRequest.streamIdentifiers {
+			a.forgetPendingInboundStream(id)
 			s, ok := a.streams[id]
 			if !ok {
 				continue
@@ -4379,7 +4491,7 @@ func (a *Association) handleChunk(receivedPacket *packet, receivedChunk chunk) e
 	a.lock.Lock()
 	defer a.lock.Unlock()
 
-	if a.restartGeneration != 0 && !a.validRestartPacket(receivedPacket, receivedChunk) {
+	if a.restartGeneration != 0 && !a.validPacketForAssociation(receivedPacket, receivedChunk) {
 		return nil
 	}
 
@@ -4434,7 +4546,11 @@ func (a *Association) handleChunk(receivedPacket *packet, receivedChunk chunk) e
 		a.handleCookieAck()
 
 	case *chunkPayloadData:
-		packets = a.handleData(receivedChunk)
+		if len(receivedChunk.userData) == 0 {
+			a.handleEmptyData(receivedPacket, receivedChunk)
+		} else {
+			packets = a.handleData(receivedChunk)
+		}
 
 	case *chunkSelectiveAck:
 		err = a.handleSack(receivedChunk)
