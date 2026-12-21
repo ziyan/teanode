@@ -37,7 +37,7 @@ require (
 	github.com/pion/webrtc/v4 v4.2.29
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/urfave/cli/v3 v3.14.0
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 	golang.org/x/image v0.49.0
 	golang.org/x/net v0.65.0
 	golang.org/x/oauth2 v0.38.0
@@ -105,6 +105,6 @@ require (
 	github.com/x448/float16 v0.8.4 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	golang.org/x/mod v0.44.0 // indirect
-	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/sys v0.51.0
 	golang.org/x/time v0.14.0 // indirect
 )
