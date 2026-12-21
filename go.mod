@@ -14,7 +14,7 @@ require (
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/creack/pty v1.1.24
 	github.com/emersion/go-ical v0.0.0-20250609112844-439c63cef608
-	github.com/emersion/go-imap/v2 v2.0.0-beta.9
+	github.com/emersion/go-imap/v2 v2.0.0-beta.10
 	github.com/emersion/go-message v0.18.2
 	github.com/emersion/go-vcard v0.1.0
 	github.com/emersion/go-webdav v0.8.1
@@ -105,6 +105,6 @@ require (
 	github.com/x448/float16 v0.8.4 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	golang.org/x/mod v0.44.0 // indirect
-	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/sys v0.51.0
 	golang.org/x/time v0.14.0 // indirect
 )

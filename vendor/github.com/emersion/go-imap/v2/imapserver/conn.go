@@ -295,7 +295,9 @@ func (c *Conn) readCommand(dec *imapwire.Decoder) error {
 		}
 	}
 
-	dec.DiscardLine()
+	// If we can't discard any potential partially consumed command line, the
+	// connection cannot be recovered and must be closed
+	fatal := !dec.DiscardLine()
 
 	var (
 		resp    *imap.StatusResponse
@@ -309,6 +311,11 @@ func (c *Conn) readCommand(dec *imapwire.Decoder) error {
 			Type: imap.StatusResponseTypeBad,
 			Code: imap.ResponseCodeClientBug,
 			Text: "Syntax error: " + decErr.Message,
+		}
+	} else if errors.Is(err, imapwire.ErrDecoderMaxSize) {
+		resp = &imap.StatusResponse{
+			Type: imap.StatusResponseTypeBad,
+			Text: "Command line too long",
 		}
 	} else if err != nil {
 		c.server.logger().Printf("handling %v command: %v", name, err)
@@ -325,7 +332,16 @@ func (c *Conn) readCommand(dec *imapwire.Decoder) error {
 			Text: fmt.Sprintf("%v completed", name),
 		}
 	}
-	return c.writeStatusResp(tag, resp)
+	if err := c.writeStatusResp(tag, resp); err != nil {
+		return err
+	}
+	if fatal {
+		if err := c.Bye("Fatal error"); err != nil {
+			return err
+		}
+		return fmt.Errorf("imapserver: fatal error: %v", err)
+	}
+	return nil
 }
 
 func (c *Conn) handleNoop(dec *imapwire.Decoder) error {
