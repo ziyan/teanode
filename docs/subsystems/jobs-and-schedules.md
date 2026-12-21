@@ -81,9 +81,21 @@ says one request is larger than the whole per-minute allowance ("Request too
 large ... tokens per min") is not a limit: waiting does not help, so it is an
 ordinary failure.
 
+A plan whose window is spent is held back for five minutes, not until the
+reset it named, because its owner can reset the window before then. While the
+hold stands, the registry asks the plan a one-word question each time the five
+minutes run out (`internal/llm/plan_recheck.go`), and the first answer lifts
+the hold.
+
 A job whose error is a `LimitError` goes back to the queue for that time, plus
 up to a minute, and no failure is counted, so a limit that passes never makes
-a job dead. One that does not pass is bounded: once a job has been claimed
+a job dead. For a spent plan that time is the reset the plan named, not the
+five minutes, so hundreds of waiting jobs are not each refused again every few
+minutes. Instead, when a success lifts a hold, the server makes the jobs
+waiting on that provider due within a minute, finding them by the words their
+error carries (`llm.OutOfAllowanceWords`). The holds are kept in memory, so at
+start-up it wakes every job waiting on any provider's allowance, and a job that
+meets a provider still spent is put off again. One that does not pass is bounded: once a job has been claimed
 more than 500 times and was made more than two days ago, a limit counts as a
 failure and takes the retry ladder like any other.
 

@@ -1403,7 +1403,7 @@ func (self *graph) withProviderLimits(settings *AgentSettings) {
 			if provider.Name != limit.Provider {
 				continue
 			}
-			limitedUntil := limit.Until
+			limitedUntil := limit.LimitError().BackAt()
 			provider.LimitedUntil = &limitedUntil
 			provider.IsOutOfCredit = limit.IsOutOfCredit
 		}

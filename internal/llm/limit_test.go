@@ -282,8 +282,10 @@ func TestCodexRefusalCarriesItsResetTime(test *testing.T) {
 	}
 	now := time.Date(2031, 3, 4, 10, 0, 0, 0, time.UTC)
 	limit := limitFor("plan", "model", named, now)
-	// A plan whose window is spent holds every model of the provider.
-	if limit == nil || !limit.Until.Equal(resetsAt) || limit.IsOutOfCredit || limit.Model != "" {
+	// A plan whose window is spent holds every model of the provider, and
+	// is asked again after a few minutes rather than at the time it named:
+	// its owner can reset the window before then.
+	if limit == nil || !limit.Until.Equal(now.Add(planRecheckInterval)) || !limit.ResetsAt.Equal(resetsAt) || limit.IsOutOfCredit || limit.Model != "" {
 		test.Fatalf("limit = %+v", limit)
 	}
 
@@ -296,6 +298,11 @@ func TestCodexRefusalCarriesItsResetTime(test *testing.T) {
 	fromWindow := refuse(spent, 429, `{"error":{"type":"usage_limit_reached","message":"The usage limit has been reached"}}`)
 	if fromWindow.ResetsAt.IsZero() || fromWindow.ResetsAt.After(time.Now().Add(2*time.Hour)) {
 		test.Fatalf("window reset = %s", fromWindow.ResetsAt)
+	}
+	// The same with no type in the body: a spent window is the plan's limit.
+	untyped := refuse(spent, 429, `{"error":{"message":"The usage limit has been reached"}}`)
+	if untyped.Type != usageLimitReached || untyped.ResetsAt.IsZero() {
+		test.Fatalf("untyped = %+v", untyped)
 	}
 	if !refuse(&codex{}, 500, `{"detail":"broken"}`).ResetsAt.IsZero() {
 		test.Fatal("a server error was given a reset")
@@ -482,7 +489,7 @@ func TestStreamEventLimitsAreClassified(test *testing.T) {
 		}
 	}
 	limit := limitFor("plan", "model", streamed, now)
-	if limit == nil || !limit.Until.Equal(resetsAt) {
+	if limit == nil || !limit.ResetsAt.Equal(resetsAt) || !limit.Until.Equal(now.Add(planRecheckInterval)) {
 		test.Fatalf("codex event: %v, limit %+v", streamed, limit)
 	}
 

@@ -33,6 +33,12 @@ type LimitError struct {
 	// worth asking.
 	Until time.Time
 
+	// ResetsAt is when a plan said its allowance comes back, for a plan
+	// whose window is spent; zero otherwise. It is later than Until: the
+	// plan's owner can reset the window early, so the plan is asked again
+	// at Until rather than waited for.
+	ResetsAt time.Time
+
 	// IsOutOfCredit says the account cannot pay, as opposed to an allowance
 	// that turns over by itself.
 	IsOutOfCredit bool
@@ -49,7 +55,30 @@ func (self *LimitError) Error() string {
 	if self.Model != "" {
 		return fmt.Sprintf("llm: model %q of provider %q is rate limited until %s: %s", self.Model, self.Provider, self.Until.UTC().Format(time.RFC3339), self.Err)
 	}
-	return fmt.Sprintf("llm: provider %q is out of allowance until %s: %s", self.Provider, self.Until.UTC().Format(time.RFC3339), self.Err)
+	if self.ResetsAt.After(self.Until) {
+		return fmt.Sprintf("llm: %s %s, asking again after %s: %s", OutOfAllowanceWords(self.Provider), self.ResetsAt.UTC().Format(time.RFC3339), self.Until.UTC().Format(time.RFC3339), self.Err)
+	}
+	return fmt.Sprintf("llm: %s %s: %s", OutOfAllowanceWords(self.Provider), self.Until.UTC().Format(time.RFC3339), self.Err)
+}
+
+// OutOfAllowanceWords is how a LimitError names a provider held back for
+// want of allowance, up to the time: what a job that waits on it keeps in
+// its error, and so how the jobs waiting on a provider are found when it is
+// back. The empty provider is any provider.
+func OutOfAllowanceWords(provider string) string {
+	if provider == "" {
+		return "is out of allowance until"
+	}
+	return fmt.Sprintf("provider %q is out of allowance until", provider)
+}
+
+// BackAt is when the provider is expected to take requests again: the reset
+// a spent plan named, and otherwise Until.
+func (self *LimitError) BackAt() time.Time {
+	if self.ResetsAt.After(self.Until) {
+		return self.ResetsAt
+	}
+	return self.Until
 }
 
 func (self *LimitError) Unwrap() error {
@@ -75,6 +104,7 @@ type ProviderLimit struct {
 	Model string
 
 	Until         time.Time
+	ResetsAt      time.Time
 	IsOutOfCredit bool
 
 	// ErrorMessage is what the provider last said when it refused.
@@ -91,7 +121,7 @@ func (self ProviderLimit) HoldsModel(providerModelName string) bool {
 
 // LimitError is the hold as the error a call refused by it gets.
 func (self ProviderLimit) LimitError() *LimitError {
-	return &LimitError{Provider: self.Provider, Model: self.Model, Until: self.Until, IsOutOfCredit: self.IsOutOfCredit, Err: errors.New(self.ErrorMessage)}
+	return &LimitError{Provider: self.Provider, Model: self.Model, Until: self.Until, ResetsAt: self.ResetsAt, IsOutOfCredit: self.IsOutOfCredit, Err: errors.New(self.ErrorMessage)}
 }
 
 // streamErrorCode is the code of an error event, which providers write as a

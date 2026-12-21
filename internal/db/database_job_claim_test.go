@@ -8,6 +8,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/db/migrations"
+	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -351,6 +352,75 @@ func TestRetryAgentJobsLeavesOldAndOutwardJobs(test *testing.T) {
 		}
 		if subjects := queuedSubjects(); !slices.Equal(subjects, []string{"recent-message", "recent-reply"}) {
 			test.Fatalf("queued %v, want the recent triage and the recent send", subjects)
+		}
+	})
+}
+
+// The jobs put off by a provider out of allowance are woken when it is back,
+// by its name, and no others: not another provider's, not one that failed
+// for some other reason, and not a provider whose name only looks alike.
+func TestJobsWaitingOnAnAllowanceAreWoken(test *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(test)
+	defer closeDatabase()
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		user, err := transaction.CreateUser(&models.User{Username: "allowance-fixture"})
+		if err != nil {
+			test.Fatal(err)
+		}
+		owner, err := transaction.CreateAgent(&models.Agent{UserID: user.ID, Enabled: true})
+		if err != nil {
+			test.Fatal(err)
+		}
+		now := time.Now()
+		days := now.Add(5 * 24 * time.Hour)
+		errorMessages := map[string]string{
+			"plan-subject":      "the triage turn failed: asking the model: llm: " + llm.OutOfAllowanceWords("plan_one") + " 2031-03-09T10:00:00Z: the usage limit has been reached",
+			"alike-subject":     "asking the model: llm: " + llm.OutOfAllowanceWords("planXone") + " 2031-03-09T10:00:00Z",
+			"other-subject":     "asking the model: llm: " + llm.OutOfAllowanceWords("other") + " 2031-03-09T10:00:00Z",
+			"unrelated-subject": "asking the model: the connection was reset",
+		}
+		jobs := map[string]*models.AgentJob{}
+		for subject := range errorMessages {
+			job, err := transaction.EnqueueAgentJob(&models.AgentJob{AgentID: owner.ID, Kind: models.AgentJobNoop, SubjectID: subject})
+			if err != nil {
+				test.Fatal(err)
+			}
+			jobs[subject] = job
+		}
+		for len(jobs) > 0 {
+			claimed, err := transaction.ClaimAgentJobs("allowance-instance", len(jobs), now)
+			if err != nil || len(claimed) == 0 {
+				test.Fatalf("claimed nothing with %d left: %v", len(jobs), err)
+			}
+			for _, job := range claimed {
+				outcome := &db.AgentJobOutcome{JobStatus: models.AgentJobQueued, FinishedAt: now, NotBefore: &days, ErrorMessage: errorMessages[job.SubjectID]}
+				if hasFinished, err := transaction.FinishAgentJob(job.ID, job.ClaimID, outcome); err != nil || !hasFinished {
+					test.Fatalf("finish: %v", err)
+				}
+				delete(jobs, job.SubjectID)
+			}
+		}
+		isDueSoon := func(subject string) bool {
+			stored, err := transaction.ListAgentJobs(&db.AgentJobFilter{AgentID: owner.ID}, nil)
+			if err != nil {
+				test.Fatal(err)
+			}
+			for _, job := range stored {
+				if job.SubjectID == subject {
+					return job.NotBefore != nil && job.NotBefore.Before(now.Add(2*time.Minute))
+				}
+			}
+			test.Fatalf("no job for %s", subject)
+			return false
+		}
+
+		wokenCount, err := transaction.ReleaseAgentJobsWaitingForAllowance(llm.OutOfAllowanceWords("plan_one"), now)
+		if err != nil || wokenCount != 1 || !isDueSoon("plan-subject") || isDueSoon("alike-subject") || isDueSoon("other-subject") {
+			test.Fatalf("woke %d for one provider: %v", wokenCount, err)
+		}
+		wokenCount, err = transaction.ReleaseAgentJobsWaitingForAllowance(llm.OutOfAllowanceWords(""), now)
+		if err != nil || wokenCount != 2 || !isDueSoon("other-subject") || isDueSoon("unrelated-subject") {
+			test.Fatalf("woke %d for any provider: %v", wokenCount, err)
 		}
 	})
 }
