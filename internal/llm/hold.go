@@ -157,7 +157,8 @@ type holdGuard struct {
 	now          func() time.Time
 
 	// onBack is called when a success lifts a hold, and onPlanSpent when a
-	// plan's spent window sets one; either may be nil.
+	// plan's spent window sets one; either may be nil. Both are called on
+	// the request's path, so neither may wait on anything.
 	onBack      func()
 	onPlanSpent func()
 }
@@ -173,7 +174,7 @@ type holdAdmission struct {
 func (self *Registry) guardOf(entry *providerEntry, model string) *holdGuard {
 	name := entry.configuration.Name
 	return &holdGuard{provider: name, model: model, providerHold: &entry.hold, modelHold: entry.modelHold(model), now: self.clock,
-		onBack: func() { self.providerBack(name) }}
+		onBack: func() { go self.providerBack(name) }}
 }
 
 // modelHold is the hold of one of the provider's models, made the first time
@@ -345,11 +346,15 @@ func (self *Registry) ProviderLimits(now time.Time) []ProviderLimit {
 	return limits
 }
 
-// limitAt is the hold as a ProviderLimit, and whether it stands at now.
+// limitAt is the hold as a ProviderLimit, and whether it stands at now. A
+// spent plan stands until its reset or an answer, not only until it is next
+// asked: what checks first, before starting work the plan would refuse,
+// must not take the moments between two questions for the plan being back.
 func (self *providerHold) limitAt(provider string, model string, now time.Time) (ProviderLimit, bool) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
-	if !now.Before(self.until) {
+	isSpentPlan := self.isHeld && now.Before(self.resetsAt)
+	if !now.Before(self.until) && !isSpentPlan {
 		return ProviderLimit{}, false
 	}
 	return ProviderLimit{

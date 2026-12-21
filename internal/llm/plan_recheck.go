@@ -44,12 +44,21 @@ func (self *Registry) recheckPlan(entry *providerEntry, limited *limitedProvider
 	self.rechecking[name] = true
 	self.recheckingMutex.Unlock()
 	go func() {
-		defer func() {
+		for {
+			if self.recheckPlanOnce(entry, limited) {
+				continue
+			}
+			// The flag is cleared under the same lock recheckPlan takes, and
+			// only if no refusal has set the hold again meanwhile: one that
+			// did found the flag still set and started no asker of its own.
 			self.recheckingMutex.Lock()
+			if isSpent, _ := entry.hold.isSpentPlan(); isSpent {
+				self.recheckingMutex.Unlock()
+				continue
+			}
 			delete(self.rechecking, name)
 			self.recheckingMutex.Unlock()
-		}()
-		for self.recheckPlanOnce(entry, limited) {
+			return
 		}
 	}()
 }
@@ -61,17 +70,7 @@ func (self *Registry) recheckPlanOnce(entry *providerEntry, limited *limitedProv
 	if !isSpent {
 		return false
 	}
-	wait := until.Sub(self.clock())
-	if wait < time.Second {
-		// A question that failed for some other reason is not asked again
-		// at once, with the hold already run out.
-		wait = planRecheckInterval
-	}
-	if self.wait != nil {
-		self.wait(wait)
-	} else {
-		time.Sleep(wait)
-	}
+	self.sleep(until.Sub(self.clock()))
 	if isSpent, _ = entry.hold.isSpentPlan(); !isSpent {
 		return false
 	}
@@ -83,9 +82,25 @@ func (self *Registry) recheckPlanOnce(entry *providerEntry, limited *limitedProv
 	})
 	if err != nil {
 		if _, isLimit := LimitOf(err); !isLimit {
+			// The hold has run out and nothing set it again: without a
+			// pause this would ask again at once, for as long as the
+			// failure lasts.
 			log.Infof("could not ask provider %q whether its plan is back: %s", entry.configuration.Name, err)
+			self.sleep(planRecheckInterval)
 		}
 	}
 	isSpent, _ = entry.hold.isSpentPlan()
 	return isSpent
+}
+
+// sleep waits, by the test's clock where it set one.
+func (self *Registry) sleep(duration time.Duration) {
+	if duration <= 0 {
+		return
+	}
+	if self.wait != nil {
+		self.wait(duration)
+		return
+	}
+	time.Sleep(duration)
 }

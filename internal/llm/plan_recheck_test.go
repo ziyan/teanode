@@ -2,6 +2,7 @@ package llm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -96,5 +97,28 @@ func TestRateLimitIsNotAskedAgain(test *testing.T) {
 	}
 	if count := requestCount.Load(); count != 1 {
 		test.Fatalf("%d requests", count)
+	}
+}
+
+// Between two questions a spent plan is still reported held, until its reset
+// or an answer: work that checks before starting must not take the moment
+// after the hold runs out for the plan being back.
+func TestSpentPlanStaysHeldBetweenQuestions(test *testing.T) {
+	now := time.Date(2031, 3, 4, 10, 0, 0, 0, time.UTC)
+	hold := &providerHold{}
+	limit := &LimitError{Provider: "plan", Until: now.Add(planRecheckInterval), ResetsAt: now.Add(5 * 24 * time.Hour), Err: errors.New("spent")}
+	hold.extend(limit, limit)
+	held, isHeld := hold.limitAt("plan", "", now.Add(planRecheckInterval+time.Minute))
+	if !isHeld || !held.LimitError().BackAt().Equal(limit.ResetsAt) {
+		test.Fatalf("held = %+v, %v", held, isHeld)
+	}
+	if _, err := hold.check("plan", "", now.Add(planRecheckInterval+time.Minute)); err != nil {
+		test.Fatalf("the plan is not asked again after the hold runs out: %v", err)
+	}
+	if !hold.lift(hold.setCount) {
+		test.Fatal("the lift found no hold")
+	}
+	if _, isHeld := hold.limitAt("plan", "", now.Add(planRecheckInterval+time.Minute)); isHeld {
+		test.Fatal("still held after an answer")
 	}
 }
