@@ -98,9 +98,16 @@ func outcomeForJob(job *models.AgentJob, err error, finishedAt time.Time) *db.Ag
 	// ladder that ends in dead would give the work up for a limit that lasts
 	// longer than the ladder does. The job waits for the time the provider
 	// gave, with no mark against it; the spread keeps every job that was
-	// waiting on the same reset from starting in the same second.
+	// waiting on the same reset from starting in the same second. A spent
+	// plan is asked again well before the time it named, and the jobs
+	// waiting on it are woken when it answers, so they wait for the named
+	// time rather than each coming back to be refused every few minutes.
 	if limit, isLimit := llm.LimitOf(err); isLimit && !hasOutwaitedLimits(job, finishedAt) {
-		notBefore := limit.Until.Add(time.Duration(rand.Int64N(int64(time.Minute))))
+		until := limit.Until
+		if limit.ResetsAt.After(until) {
+			until = limit.ResetsAt
+		}
+		notBefore := until.Add(time.Duration(rand.Int64N(int64(time.Minute))))
 		outcome.JobStatus = models.AgentJobQueued
 		outcome.NotBefore = &notBefore
 		return outcome

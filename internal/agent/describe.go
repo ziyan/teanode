@@ -109,7 +109,7 @@ func (self *Agent) describeDue(ctx context.Context, now time.Time) {
 				// The rest would be refused the same way, and each would
 				// be logged. They are due again a few minutes on, and
 				// the look before that finds the model held.
-				log.Noticef("not describing the conversations that are waiting, the model is out of allowance until %s", limit.Until.UTC().Format(time.RFC3339))
+				log.Noticef("not describing the conversations that are waiting, the model is out of allowance until %s", limit.BackAt().UTC().Format(time.RFC3339))
 				return
 			}
 			log.Warningf("cannot describe conversation %q: %s", conversation.ID, err)

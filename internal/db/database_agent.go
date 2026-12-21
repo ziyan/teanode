@@ -77,6 +77,12 @@ type AgentOperation interface {
 	// are left out.
 	RetryAgentJobs(kind models.AgentJobKind, diedSince time.Time) (int64, error)
 
+	// ReleaseAgentJobsWaitingForAllowance makes due, within a minute of
+	// now, the queued jobs put off past now by a provider out of
+	// allowance, found by the words their error carries
+	// (llm.OutOfAllowanceWords). It answers how many.
+	ReleaseAgentJobsWaitingForAllowance(words string, now time.Time) (int64, error)
+
 	// ReleaseStaleAgentJobs puts back jobs claimed before the given time
 	// whose instance never finished them.
 	ReleaseStaleAgentJobs(before time.Time) (int64, error)
@@ -909,6 +915,19 @@ func (self *transaction) RetryAgentJobs(kind models.AgentJobKind, diedSince time
 			)
 			ORDER BY dead.agent_id, dead.kind, dead.subject_id, dead.finished_at DESC NULLS LAST, dead.id DESC
 		)`, arguments...)
+	return updated.RowsAffected, updated.Error
+}
+
+func (self *transaction) ReleaseAgentJobsWaitingForAllowance(words string, now time.Time) (int64, error) {
+	if words == "" {
+		return 0, nil
+	}
+	pattern := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(words) + "%"
+	// Spread over a minute, as a limit puts them off: hundreds of jobs
+	// waiting on one plan must not all start in the same second.
+	updated := self.tx.Exec(`UPDATE agent_job SET not_before = ?::timestamptz + random() * interval '1 minute'
+		WHERE status = ? AND not_before > ? AND error LIKE ? ESCAPE '\'`,
+		now, string(models.AgentJobQueued), now.Add(time.Minute), pattern)
 	return updated.RowsAffected, updated.Error
 }
 

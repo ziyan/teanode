@@ -563,6 +563,11 @@ func (self *codex) refused(answer *http.Response) error {
 		// which windows are spent: it is back when the one that is used up
 		// and resets last turns over.
 		apiError.ResetsAt = self.spentWindowReset(time.Now())
+		// A spent window is the plan's limit, whatever the body called it,
+		// and is asked again early like one.
+		if !apiError.ResetsAt.IsZero() && apiError.Type == "" {
+			apiError.Type = usageLimitReached
+		}
 	}
 	return apiError
 }

@@ -56,7 +56,7 @@ const answerLaterJobDrainTime = 10 * time.Second
 // limitWords says, for the person, when a limit ends. isCarriedOn says the
 // message waits for it and is answered without being sent again.
 func limitWords(limit *llm.LimitError, location *time.Location, now time.Time, isCarriedOn bool) string {
-	moment := limit.Until.In(location)
+	moment := limit.BackAt().In(location)
 	local := now.In(location)
 	layout := "3:04 PM"
 	if moment.Year() != local.Year() || moment.YearDay() != local.YearDay() {
@@ -68,6 +68,10 @@ func limitWords(limit *llm.LimitError, location *time.Location, now time.Time, i
 		return fmt.Sprintf("The model's account is out of credit. I will try again at %s.", at)
 	case limit.IsOutOfCredit:
 		return fmt.Sprintf("The model's account is out of credit. Try again at %s.", at)
+	case !limit.ResetsAt.IsZero() && isCarriedOn:
+		return fmt.Sprintf("The model's plan is used up until %s. I will answer then, or sooner if the plan is reset.", at)
+	case !limit.ResetsAt.IsZero():
+		return fmt.Sprintf("The model's plan is used up until %s, unless it is reset sooner. Ask again then.", at)
 	case isCarriedOn:
 		return fmt.Sprintf("The model is out of allowance until %s. I will answer then.", at)
 	default:

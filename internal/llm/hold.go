@@ -21,6 +21,12 @@ const (
 	outOfCreditHoldLifetime = 30 * time.Minute
 	unsaidLimitHoldLifetime = time.Minute
 
+	// planRecheckInterval is how long a plan whose window is spent is held
+	// back before it is asked again. The plan names when the window turns
+	// over, but its owner can reset it before then, and a hold kept to the
+	// named time went on refusing for days after one.
+	planRecheckInterval = 5 * time.Minute
+
 	// maximumHoldLifetime bounds what a provider can make the server wait
 	// by what it says: a reset time a month away is a mistake or a
 	// misreading, and trusting it would silence the provider for as long.
@@ -96,7 +102,13 @@ func limitFor(provider string, model string, err error, now time.Time) *LimitErr
 	if latest := now.Add(maximumHoldLifetime); until.After(latest) {
 		until = latest
 	}
-	return &LimitError{Provider: provider, Model: heldModel, Until: until, IsOutOfCredit: isOutOfCredit, Err: err}
+	var planResetsAt time.Time
+	if errorType == usageLimitReached {
+		if recheck := now.Add(planRecheckInterval); until.After(recheck) {
+			planResetsAt, until = until, recheck
+		}
+	}
+	return &LimitError{Provider: provider, Model: heldModel, Until: until, ResetsAt: planResetsAt, IsOutOfCredit: isOutOfCredit, Err: err}
 }
 
 // isLargerThanRateLimit says a provider refused one request for being larger
@@ -119,8 +131,14 @@ func isLargerThanRateLimit(err error) bool {
 type providerHold struct {
 	mutex         sync.Mutex
 	until         time.Time
+	resetsAt      time.Time
 	isOutOfCredit bool
 	errorMessage  string
+
+	// isHeld says a refusal set the hold and no success has lifted it
+	// since, whether or not until has passed: a plan held past until is
+	// asked again, and only an answer says it is back.
+	isHeld bool
 
 	// setCount is how many times a refusal has set or extended the hold. A
 	// call remembers it when it is admitted, so that a success can tell
@@ -137,6 +155,11 @@ type holdGuard struct {
 	providerHold *providerHold
 	modelHold    *providerHold
 	now          func() time.Time
+
+	// onBack is called when a success lifts a hold, and onPlanSpent when a
+	// plan's spent window sets one; either may be nil.
+	onBack      func()
+	onPlanSpent func()
 }
 
 // holdAdmission is the setCount of each of a guard's holds as they stood when
@@ -148,7 +171,9 @@ type holdAdmission struct {
 
 // guardOf is the guard for a model of a provider the registry holds.
 func (self *Registry) guardOf(entry *providerEntry, model string) *holdGuard {
-	return &holdGuard{provider: entry.configuration.Name, model: model, providerHold: &entry.hold, modelHold: entry.modelHold(model), now: self.clock}
+	name := entry.configuration.Name
+	return &holdGuard{provider: name, model: model, providerHold: &entry.hold, modelHold: entry.modelHold(model), now: self.clock,
+		onBack: func() { self.providerBack(name) }}
 }
 
 // modelHold is the hold of one of the provider's models, made the first time
@@ -202,6 +227,7 @@ func (self *providerHold) check(provider string, model string, now time.Time) (u
 		Provider:      provider,
 		Model:         model,
 		Until:         self.until,
+		ResetsAt:      self.resetsAt,
 		IsOutOfCredit: self.isOutOfCredit,
 		Err:           fmt.Errorf("the provider is held back, it last said: %s", self.errorMessage),
 	}
@@ -218,8 +244,11 @@ func (self *providerHold) check(provider string, model string, now time.Time) (u
 // returned as it is.
 func (self *holdGuard) observe(admission holdAdmission, err error) error {
 	if err == nil {
-		self.providerHold.lift(admission.providerSetCount)
-		self.modelHold.lift(admission.modelSetCount)
+		isProviderBack := self.providerHold.lift(admission.providerSetCount)
+		isModelBack := self.modelHold.lift(admission.modelSetCount)
+		if (isProviderBack || isModelBack) && self.onBack != nil {
+			self.onBack()
+		}
 		return nil
 	}
 	if _, isLimit := LimitOf(err); isLimit {
@@ -235,22 +264,40 @@ func (self *holdGuard) observe(admission holdAdmission, err error) error {
 		hold = self.modelHold
 	}
 	if hold.extend(limit, err) {
-		if limit.Model != "" {
+		switch {
+		case limit.Model != "":
 			log.Noticef("model %q of provider %q is rate limited until %s", limit.Model, self.provider, limit.Until.UTC().Format(time.RFC3339))
-		} else {
+		case !limit.ResetsAt.IsZero():
+			log.Noticef("provider %q is out of allowance until %s; asking it again every %s, since its window can be reset before then", self.provider, limit.ResetsAt.UTC().Format(time.RFC3339), planRecheckInterval)
+		default:
 			log.Noticef("provider %q is out of allowance until %s", self.provider, limit.Until.UTC().Format(time.RFC3339))
 		}
+	}
+	if !limit.ResetsAt.IsZero() && self.onPlanSpent != nil {
+		self.onPlanSpent()
 	}
 	return limit
 }
 
-// lift ends the hold if nothing set it again since the call was admitted.
-func (self *providerHold) lift(admittedSetCount uint64) {
+// lift ends the hold if nothing set it again since the call was admitted,
+// and says whether there was a hold to end.
+func (self *providerHold) lift(admittedSetCount uint64) bool {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
-	if self.setCount == admittedSetCount {
-		self.until = time.Time{}
+	if self.setCount != admittedSetCount {
+		return false
 	}
+	wasHeld := self.isHeld
+	self.until, self.resetsAt, self.isHeld = time.Time{}, time.Time{}, false
+	return wasHeld
+}
+
+// isSpentPlan says the hold is a plan's spent window that no answer has
+// lifted, and when it is next worth asking.
+func (self *providerHold) isSpentPlan() (bool, time.Time) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.isHeld && !self.resetsAt.IsZero(), self.until
 }
 
 // extend holds until the limit's time, if that is later than the hold
@@ -262,6 +309,8 @@ func (self *providerHold) extend(limit *LimitError, err error) bool {
 		return false
 	}
 	self.until = limit.Until
+	self.resetsAt = limit.ResetsAt
+	self.isHeld = true
 	self.setCount++
 	self.isOutOfCredit = limit.IsOutOfCredit
 	self.errorMessage = err.Error()
@@ -307,6 +356,7 @@ func (self *providerHold) limitAt(provider string, model string, now time.Time) 
 		Provider:      provider,
 		Model:         model,
 		Until:         self.until,
+		ResetsAt:      self.resetsAt,
 		IsOutOfCredit: self.isOutOfCredit,
 		ErrorMessage:  self.errorMessage,
 	}, true

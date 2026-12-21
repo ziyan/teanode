@@ -36,6 +36,19 @@ type Registry struct {
 	// now is the clock the providers' holds are judged by; nil is the real
 	// one. A test sets it to step past a hold without waiting.
 	now func() time.Time
+
+	// backMutex guards onProviderBack, which is told the name of a provider
+	// a success has lifted a hold on.
+	backMutex      sync.Mutex
+	onProviderBack func(provider string)
+
+	// recheckingMutex guards rechecking, the providers whose spent plan is
+	// being asked again; one asker each.
+	recheckingMutex sync.Mutex
+	rechecking      map[string]bool
+
+	// wait is how the plan asker waits; nil is time.Sleep. A test replaces it.
+	wait func(duration time.Duration)
 }
 
 type providerEntry struct {
@@ -259,7 +272,9 @@ func (self *Registry) chatting(entry *providerEntry, model string) (Provider, st
 	if !ok {
 		return nil, "", fmt.Errorf("llm: provider %q decides between answers and does not write", entry.configuration.Name)
 	}
-	return &limitedProvider{Provider: provider, guard: self.guardOf(entry, model)}, model, nil
+	limited := &limitedProvider{Provider: provider, guard: self.guardOf(entry, model)}
+	limited.guard.onPlanSpent = func() { self.recheckPlan(entry, limited) }
+	return limited, model, nil
 }
 
 // EmbeddingSelection keeps the request and stored vector identity tied to the

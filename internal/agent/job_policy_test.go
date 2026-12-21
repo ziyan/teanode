@@ -120,6 +120,9 @@ func TestProviderLimitDefersJobWithoutFailure(test *testing.T) {
 		{name: "fresh job", failureCount: 0, err: &llm.LimitError{Provider: "fixture", Until: until, Err: errors.New("spent")}},
 		{name: "at the end of the ladder", failureCount: len(retryLadder), err: &llm.LimitError{Provider: "fixture", Until: until, Err: errors.New("spent")}},
 		{name: "wrapped by the turn", failureCount: len(retryLadder), err: fmt.Errorf("the ask turn failed: %w", &llm.LimitError{Provider: "fixture", Until: until, IsOutOfCredit: true, Err: errors.New("no credit")})},
+		// The plan is asked again in minutes, but the job waits for the
+		// window to turn over and is woken if the plan comes back sooner.
+		{name: "a spent plan", failureCount: 0, err: &llm.LimitError{Provider: "fixture", Until: finishedAt.Add(5 * time.Minute), ResetsAt: until, Err: errors.New("spent")}},
 		{name: "wrapped with a cancelled context", failureCount: 2, err: fmt.Errorf("%w: %w", context.Canceled, &llm.LimitError{Provider: "fixture", Until: until, Err: errors.New("spent")})},
 	}
 	for _, scenario := range cases {

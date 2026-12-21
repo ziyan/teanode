@@ -89,7 +89,7 @@ func (self *dreamBudget) refuseForLimit(limit *llm.LimitError) {
 
 // dreamLimitWords says in a night's row why a provider's limit stopped it.
 func dreamLimitWords(limit *llm.LimitError) string {
-	until := limit.Until.UTC().Format(time.RFC3339)
+	until := limit.BackAt().UTC().Format(time.RFC3339)
 	if limit.IsOutOfCredit {
 		return "the provider was out of credit; it is asked again after " + until
 	}

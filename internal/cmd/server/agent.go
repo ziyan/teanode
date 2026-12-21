@@ -73,6 +73,7 @@ func (self *server) openAgentWorker(configuration *config.Configuration) error {
 	}))
 	self.keepSignIns(registry)
 	self.keepPlanUsage(registry)
+	self.wakeJobsWhenProvidersAreBack(registry)
 	self.agentWorker = agent.New(&agent.Settings{
 		Database: self.database,
 		Storage:  self.storage,
@@ -233,6 +234,29 @@ func (self *server) keepPlanUsage(registry *llm.Registry) {
 			log.Warningf("the %s provider's plan usage could not be kept; a restart will show none until it next answers: %s", provider, err)
 		}
 	})
+}
+
+// wakeJobsWhenProvidersAreBack makes the jobs waiting on a provider's
+// allowance due when the provider answers again, rather than at the time it
+// named, which a plan reset early leaves days off. At start-up it wakes
+// every such job: the holds are kept in memory, so nothing would otherwise
+// find out whether the provider is back, and a job that runs into one that
+// is not is put off again.
+func (self *server) wakeJobsWhenProvidersAreBack(registry *llm.Registry) {
+	wake := func(provider string) {
+		var wokenCount int64
+		err := self.database.Transaction(func(tx db.Transaction) (err error) {
+			wokenCount, err = tx.ReleaseAgentJobsWaitingForAllowance(llm.OutOfAllowanceWords(provider), time.Now())
+			return err
+		})
+		if err != nil {
+			log.Warningf("could not wake the jobs waiting on the allowance of %q; they wait for the time it named: %s", provider, err)
+		} else if wokenCount > 0 {
+			log.Noticef("woke %d job(s) that waited on the allowance of %q", wokenCount, provider)
+		}
+	}
+	wake("")
+	registry.OnProviderBack(wake)
 }
 
 // agentService is the worker as the API sees it: nil when agents are off,
