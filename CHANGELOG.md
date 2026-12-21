@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.258.5] - 2026-12-21
+
+### Fixed
+
+- A ChatGPT plan whose usage window is reset before its scheduled reset is used again within five minutes, and the work that was waiting on it runs at once, instead of waiting for the original reset date. (#907)
+
 ## [0.258.4] - 2026-12-17
 
 ### Fixed
