@@ -40,12 +40,17 @@ func (err *DecoderExpectError) Error() string {
 	return fmt.Sprintf("imapwire: %v", err.Message)
 }
 
+// ErrDecoderMaxSize is returned when Decoder.MaxSize is exceeded.
+var ErrDecoderMaxSize = fmt.Errorf("imapwire: max size exceeded")
+
 // A Decoder reads IMAP data.
 //
 // There are multiple families of methods:
 //
 //   - Methods directly named after IMAP grammar elements attempt to decode
-//     said element, and return false if it's another element.
+//     said element, and return false if it's another element. If an error
+//     occurs while decoding the element, false is returned and the decoder
+//     error is set (see Err).
 //   - "Expect" methods do the same, but set the decoder error (see Err) on
 //     failure.
 type Decoder struct {
@@ -53,7 +58,7 @@ type Decoder struct {
 	// and needs to be fully buffered in memory.
 	CheckBufferedLiteralFunc func(size int64, nonSync bool) error
 	// MaxSize defines a maximum number of bytes to be read from the input.
-	// Literals are ignored.
+	// Literals are ignored. When exceeded, ErrDecoderMaxSize is returned.
 	MaxSize int64
 
 	r         *bufio.Reader
@@ -93,8 +98,11 @@ func (dec *Decoder) returnErr(err error) bool {
 }
 
 func (dec *Decoder) readByte() (byte, bool) {
+	if dec.err != nil {
+		return 0, false
+	}
 	if dec.MaxSize > 0 && dec.readBytes > dec.MaxSize {
-		return 0, dec.returnErr(fmt.Errorf("imapwire: max size exceeded"))
+		return 0, dec.returnErr(ErrDecoderMaxSize)
 	}
 	dec.crlf = false
 	if dec.literal {
@@ -263,13 +271,39 @@ func (dec *Decoder) DiscardUntilByte(untilCh byte) {
 	}
 }
 
-func (dec *Decoder) DiscardLine() {
-	if dec.crlf {
-		return
+// DiscardLine discards any partially read command.
+//
+// If the current command line can't be discarded (e.g. due to a line length
+// limit or a rejected literal), false is returned.
+func (dec *Decoder) DiscardLine() bool {
+	if dec.literal {
+		// In the middle of a literal, dec.crlf is true but we can't discard
+		// the literal
+		return false
 	}
-	var text string
-	dec.Text(&text)
-	dec.CRLF()
+	if dec.crlf {
+		return true
+	}
+
+	// Ignore any potential non-fatal decoder error when discarding the command
+	// line
+	prevErr := dec.err
+	dec.err = nil
+	defer func() {
+		dec.err = prevErr
+	}()
+
+	for {
+		b, ok := dec.readByte()
+		if !ok {
+			return false
+		} else if b == '\r' || b == '\n' {
+			dec.mustUnreadByte()
+			break
+		}
+	}
+
+	return dec.CRLF()
 }
 
 func (dec *Decoder) DiscardValue() bool {
@@ -582,8 +616,12 @@ func (dec *Decoder) Literal(ptr *string) bool {
 	}
 	if dec.CheckBufferedLiteralFunc != nil {
 		if err := dec.CheckBufferedLiteralFunc(lit.Size(), nonSync); err != nil {
-			lit.cancel()
-			return false
+			// If literal is non-synchronizing, we can't cancel it: the client
+			// will send it unconditionally
+			if !nonSync {
+				lit.cancel()
+			}
+			return dec.returnErr(err)
 		}
 	}
 	var sb strings.Builder
