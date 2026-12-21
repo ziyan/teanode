@@ -88,7 +88,7 @@ require (
 	github.com/pion/datachannel v1.6.4 // indirect
 	github.com/pion/dtls/v3 v3.1.16 // indirect
 	github.com/pion/ice/v4 v4.4.9 // indirect
-	github.com/pion/interceptor v0.1.51
+	github.com/pion/interceptor v0.1.53
 	github.com/pion/mdns/v2 v2.2.2 // indirect
 	github.com/pion/randutil v0.1.0 // indirect
 	github.com/pion/rtp v1.10.6
@@ -105,6 +105,6 @@ require (
 	github.com/x448/float16 v0.8.4 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	golang.org/x/mod v0.44.0 // indirect
-	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/sys v0.51.0
 	golang.org/x/time v0.14.0 // indirect
 )
