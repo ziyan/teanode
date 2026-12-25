@@ -23,6 +23,11 @@ const repeatedCallNotice = "\nrepeated_call: this exact call already ran earlier
 // sending it stops the turn as a failure repeated three times does.
 const repeatedCallRefusal = `{"error": "repeated_call: this exact call already ran twice in this turn and answered the same both times, so it was not run again. What it does is done; go on with the rest or answer the person."}`
 
+// declinedCallRefusal is the answer to a call the person already declined in
+// the turn. They are not asked again: the same card came back seconds after
+// their no. What they write next lifts it.
+const declinedCallRefusal = `{"error": "declined: the person already declined exactly this call in this turn, so they were not asked again. Do not send it again; answer them."}`
+
 // changingCallAnswer is what one changing call last answered in the turn, and
 // how many times in a row it answered that.
 type changingCallAnswer struct {
@@ -67,4 +72,29 @@ func (self *AskRun) noteChangingCallAnswer(key, answer string) bool {
 	}
 	self.changingCallAnswers[key] = &changingCallAnswer{answer: answer, answerCount: 1}
 	return false
+}
+
+// noteDeclinedCall keeps that the person declined the call.
+func (self *AskRun) noteDeclinedCall(key string) {
+	self.changingCallAnswersMutex.Lock()
+	defer self.changingCallAnswersMutex.Unlock()
+	if self.declinedCalls == nil {
+		self.declinedCalls = map[string]bool{}
+	}
+	self.declinedCalls[key] = true
+}
+
+// isDeclinedCall says whether the person declined exactly this call in this
+// turn, and has written nothing since.
+func (self *AskRun) isDeclinedCall(key string) bool {
+	self.changingCallAnswersMutex.Lock()
+	defer self.changingCallAnswersMutex.Unlock()
+	return self.declinedCalls[key]
+}
+
+// forgetDeclinedCalls lets a declined call be asked about again.
+func (self *AskRun) forgetDeclinedCalls() {
+	self.changingCallAnswersMutex.Lock()
+	defer self.changingCallAnswersMutex.Unlock()
+	self.declinedCalls = nil
 }

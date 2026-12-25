@@ -179,6 +179,16 @@ func Merge(merged MergedTool) *Tool {
 			}
 			return ""
 		},
+		Precheck: func(ctx context.Context, arguments json.RawMessage) error {
+			name, err := actionOf(arguments)
+			if err != nil {
+				return err
+			}
+			if tool := byAction[name]; tool != nil && tool.Precheck != nil {
+				return tool.Precheck(ctx, arguments)
+			}
+			return nil
+		},
 		RiskOf: func(arguments json.RawMessage) Risk {
 			name, err := actionOf(arguments)
 			if err != nil {
