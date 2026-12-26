@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.258.8] - 2026-12-26
+
+### Fixed
+
+- Several Codex sessions open in the same directory can be read again; each used to say it had no history yet. (#914)
+
 ## [0.258.7] - 2026-12-26
 
 ### Fixed
