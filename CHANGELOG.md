@@ -6,6 +6,19 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.258.6] - 2026-12-26
+
+### Changed
+
+- The larger model takes over when the quick one has not finished after a few steps. (#912)
+
+### Fixed
+
+- The assistant always answers at the end of a turn, also when a step kept failing, instead of stopping without a word. (#912)
+- The assistant no longer asks again for something you just declined, or for deleting a folder that is already gone. (#912)
+- Moving a mail folder to the top level through the assistant now moves it. (#912)
+- Two folders with the same name are no longer mixed up by the assistant. (#912)
+
 ## [0.258.5] - 2026-12-21
 
 ### Fixed
