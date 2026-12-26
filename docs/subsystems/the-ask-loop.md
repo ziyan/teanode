@@ -55,7 +55,7 @@ place at a time, and every surface sees every turn
 `maximumRounds` is `settings.MaxRounds`, which is zero for every turn but a
 call built for one answer (a title, a summary) or a few. A turn has no limit
 of its own: it goes on until the model answers, the budget defers it, the loop
-guard stops it (the same call failing three times) or the person stops it.
+guard ends it (the same call failing three times) or the person stops it.
 Each round:
 
 1. **Budget**, from round 1 on. A `Deferral` stops the turn with a note rather
@@ -166,7 +166,7 @@ back to the name where there are none, as on calls kept from before.
   saying the change is done and not to send it again; once it has answered
   the same twice, a third is not run and answers `repeated_call: ... it was
   not run again`, before any card. That answer is an error, so three of
-  them stop the turn as a repeated failure does. A call whose answer moved
+  them end the turn as a repeated failure does. A call whose answer moved
   (a click on the next page, keys that printed something new) goes ahead,
   and reads are never held back.
 - **A chat.** On the surface `chat` (a turn an agent takes in a chat with
@@ -183,7 +183,10 @@ back to the name where there are none, as on calls kept from before.
   nobody is present…` so the model says what it would have done. Otherwise
   the person sees a card and the run waits up to ten minutes. A decline answers
   `{"declined": true, …}`; an approval sets `Confirmed` on the call, which the
-  tool itself can read.
+  tool itself can read. A tool's `Precheck` runs before the card: a call that
+  could only fail (deleting a folder that is not there) is answered with why,
+  and nobody is asked. The same call declined once is refused without a second
+  card until the person writes something more (`declinedCalls`).
 - **Run it**, then shape the answer: an answer longer than a page
   (`ResultCharacters`, 24000) is held whole and shown as its first page, cut at
   a line or a character, with a line saying how long the whole is and to call
@@ -207,10 +210,18 @@ tool line is, and a later turn can fetch them again.
 
 ### Stopping a model that is stuck
 
-Identical failing calls are counted by name and arguments; three of the same
-and the turn stops with `stopped: the same call failed three times`. Only
-answers starting `{"error"` count, so a declined confirmation does not — a
-model that keeps asking for something refused runs to the round bound instead.
+Identical failing calls are counted by name and arguments. After three of the
+same the next round is offered no tool (`tool_choice: none`) and is told to say
+what was done, what was not and why, so the turn ends with an answer. Only when
+the model still says nothing does it end with the kept note `stopped: the same
+call failed three times`. What the person writes meanwhile starts the count
+again. Only answers starting `{"error"` count: a first decline does not, and
+the refusals of the same call after it do.
+
+A turn that started on the small model is given to the larger one when a call
+fails the same way twice, or after `smallModelRounds` rounds, whether or not
+the small one asked for it with `think_harder`. The larger model is told that
+it took over and to look at how things stand first.
 
 ## Cards and questions
 
