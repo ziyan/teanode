@@ -25,8 +25,9 @@ import (
 // pane holds, or for a session chosen from Codex's list to resume, the one
 // written to last since then. When two panes with unknown session IDs run
 // Codex in the same directory, directory matching cannot assign either
-// one. An explicit resume ID or a lookup from before the other pane
-// appeared can still identify a pane.
+// one. An explicit resume ID, the session's name in the pane's title, the
+// time it started, or a lookup from before the other pane appeared can still
+// identify a pane (herdr_codex_shared_directory.go).
 
 // codexSessionLookEvery is how often a pane's session is looked for again:
 // a new conversation started inside the same Codex is a newer session.
@@ -111,19 +112,13 @@ func (self *Herdr) findCodexSessions(ctx context.Context, agents []*herdrAgent) 
 		}
 	}
 	ambiguousPaneIds := ambiguousCodexPanes(unresolvedAgents, paneProcesses)
+	self.findAmbiguousCodexSessions(unresolvedAgents, ambiguousPaneIds, paneProcesses, heldIds)
 	seen := map[string]bool{}
 	for _, agent := range unresolvedAgents {
 		seen[agent.PaneID] = true
 		found := self.foundSessions[agent.PaneID]
 		if ambiguousPaneIds[agent.PaneID] {
-			// Opening another pane should not disconnect a session that
-			// was already found. Check that the original process is there.
-			process := paneProcesses[agent.PaneID]
-			if process == nil {
-				continue
-			}
-			if found == nil || found.processID != process.ProcessID {
-				delete(self.foundSessions, agent.PaneID)
+			if found == nil || paneProcesses[agent.PaneID] == nil {
 				continue
 			}
 		} else if process := paneProcesses[agent.PaneID]; found == nil ||
@@ -131,7 +126,7 @@ func (self *Herdr) findCodexSessions(ctx context.Context, agents []*herdrAgent) 
 			if len(unreportedAgents) == 1 {
 				process = self.codexPaneProcess(ctx, agent.PaneID)
 			}
-			found = self.findCodexSession(process, heldIds)
+			found = self.findLoneCodexSession(agent, process, found, heldIds)
 			self.foundSessions[agent.PaneID] = found
 		}
 		if found.codingSessionID != "" && !heldIds[found.codingSessionID] {
@@ -144,6 +139,66 @@ func (self *Herdr) findCodexSessions(ctx context.Context, agents []*herdrAgent) 
 			delete(self.foundSessions, paneId)
 		}
 	}
+}
+
+// findAmbiguousCodexSessions looks for the sessions of the panes that share
+// a directory, and keeps what it finds in foundSessions. A pane that shows
+// none keeps the one it was found with before, while the same process runs
+// and no other pane shows it: opening another pane should not disconnect it.
+func (self *Herdr) findAmbiguousCodexSessions(agents []*herdrAgent, ambiguousPaneIds map[string]bool, paneProcesses map[string]*herdrProcess, heldIds map[string]bool) {
+	var panes []*codexSharedPane
+	isLookDue, isEveryPaneRead := false, true
+	for _, agent := range agents {
+		if !ambiguousPaneIds[agent.PaneID] {
+			continue
+		}
+		process := paneProcesses[agent.PaneID]
+		if process == nil {
+			isEveryPaneRead = false
+			continue
+		}
+		found := self.foundSessions[agent.PaneID]
+		if found != nil && found.processID != process.ProcessID {
+			delete(self.foundSessions, agent.PaneID)
+			found = nil
+		}
+		if found == nil || time.Since(found.lookedAt) >= codexSessionLookEvery {
+			isLookDue = true
+		}
+		panes = append(panes, &codexSharedPane{paneID: agent.PaneID, terminalTitle: agent.TerminalTitleStripped,
+			process: process, directories: codexPaneDirectories(agent, process)})
+	}
+	if !isLookDue {
+		return
+	}
+	codingSessionIds, shownIds := findSharedDirectoryCodexSessions(self.home, panes, isEveryPaneRead, heldIds)
+	for _, pane := range panes {
+		codingSessionId := codingSessionIds[pane.paneID]
+		if found := self.foundSessions[pane.paneID]; codingSessionId == "" && found != nil && !shownIds[found.codingSessionID] {
+			codingSessionId = found.codingSessionID
+		}
+		self.foundSessions[pane.paneID] = &herdrFoundSession{processID: pane.process.ProcessID, codingSessionID: codingSessionId, lookedAt: time.Now()}
+	}
+}
+
+// findLoneCodexSession is the session of a pane that shares its directory with
+// no other, or none. The newest one in the directory may be that of a pane
+// closed since, so the session the title names comes first, and one with a
+// name the title does not say does not replace the one found before.
+func (self *Herdr) findLoneCodexSession(agent *herdrAgent, process *herdrProcess, previous *herdrFoundSession, heldIds map[string]bool) *herdrFoundSession {
+	found := self.findCodexSession(process, heldIds)
+	if process == nil || resumedCodexSession(process.Argv) != "" {
+		return found
+	}
+	pane := &codexSharedPane{paneID: agent.PaneID, terminalTitle: agent.TerminalTitleStripped, process: process, directories: codexPaneDirectories(agent, process)}
+	sessionNames := readCodexSessionNames(self.home)
+	if codingSessionId := codexSessionNamedInTitle(self.home, pane, sessionNames, heldIds); codingSessionId != "" {
+		found.codingSessionID = codingSessionId
+	} else if sessionName := sessionNames[found.codingSessionID]; sessionName != "" && !isCodexSessionNameInTitle(pane, sessionName) &&
+		previous != nil && previous.processID == process.ProcessID && previous.codingSessionID != "" {
+		found.codingSessionID = previous.codingSessionID
+	}
+	return found
 }
 
 func (self *Herdr) codexPaneProcess(ctx context.Context, paneId string) *herdrProcess {
