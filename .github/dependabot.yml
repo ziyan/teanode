@@ -43,6 +43,9 @@ updates:
       # and the next weekly run proposes it again.
       - dependency-name: typescript
         versions: ['>=7']
+      # ts-loader 10 needs TypeScript 7, so it waits for the same thing.
+      - dependency-name: ts-loader
+        versions: ['>=10']
 
   - package-ecosystem: github-actions
     directory: /
