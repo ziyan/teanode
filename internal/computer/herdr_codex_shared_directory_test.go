@@ -145,15 +145,53 @@ func TestACodexPaneFollowsItsTitleToAnotherSession(t *testing.T) {
 	nameCodexSession(t, home, "session-three", "Sweep the porch")
 	fake.setAgentTitle("w1:p1", "Sweep the porch | example")
 	fake.setAgentTitle("w2:p1", "Paint the fence | example")
-	for _, found := range herdr.foundSessions {
-		found.lookedAt = time.Time{}
-	}
+	lookAgainForTest(herdr)
 	expectSessions(t, herdr, "session-three", "session-one")
 
 	fake.setAgentTitle("w2:p1", "example")
 	fake.setAgentTitle("w1:p1", "Paint the fence | example")
+	lookAgainForTest(herdr)
+	expectSessions(t, herdr, "session-one", "")
+}
+
+func lookAgainForTest(herdr *Herdr) {
 	for _, found := range herdr.foundSessions {
 		found.lookedAt = time.Time{}
 	}
-	expectSessions(t, herdr, "session-one", "")
+}
+
+// The newest session in the directory is then the closed pane's.
+func TestACodexPaneKeepsItsSessionWhenItsNeighborCloses(t *testing.T) {
+	for _, isNamed := range []bool{true, false} {
+		home, fake, startedAt := sharedDirectoryForTest(t, "example", "Water the roses | example")
+		startCodexesAt(t, map[int]time.Time{200: startedAt, 300: startedAt.Add(time.Hour)})
+		writeCodexSession(t, home, "session-late", startedAt.Add(time.Hour), nil)
+		nameCodexSession(t, home, "session-late", "Water the roses")
+		if err := os.Remove(findTranscriptAtForTest(t, home, "session-two", startedAt.Add(6*time.Second))); err != nil {
+			t.Fatal(err)
+		}
+		if isNamed {
+			nameCodexSession(t, home, "session-one", "Paint | the fence")
+			fake.setAgentTitle("w1:p1", "Paint | the fence | example")
+		}
+		herdr := NewHerdr(home)
+		expectSessions(t, herdr, "session-one", "session-late")
+
+		fake.mutex.Lock()
+		fake.agents = fake.agents[:1]
+		fake.mutex.Unlock()
+		lookAgainForTest(herdr)
+		if got := sessionOfPaneForTest(t, herdr, "w1:p1"); got != "session-one" {
+			t.Errorf("named %v: the pane left has %q", isNamed, got)
+		}
+	}
+}
+
+func TestAnUnreadNeighborLeavesStartTimesUntold(t *testing.T) {
+	home, _, startedAt := sharedDirectoryForTest(t, "example", "example")
+	startCodexesAt(t, map[int]time.Time{200: startedAt.Add(5 * time.Second)})
+	if err := os.Remove(findTranscriptAtForTest(t, home, "session-one", startedAt.Add(2*time.Second))); err != nil {
+		t.Fatal(err)
+	}
+	expectSessions(t, NewHerdr(home), "", "")
 }

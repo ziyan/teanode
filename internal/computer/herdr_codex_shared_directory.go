@@ -15,7 +15,7 @@ import (
 // them apart, so each pane has to show which one is its own: the name Codex
 // gave the session, which Codex writes in the terminal's title, or before it
 // has a name, having been the only session started just after the pane's
-// Codex was. A pane that shows neither gets none: somebody else's
+// Codex was. A pane that has shown neither gets none: somebody else's
 // conversation is worse than no conversation.
 
 // codexSessionStartWait is how long after its process a Codex's first
@@ -31,20 +31,24 @@ type codexSharedPane struct {
 }
 
 // findSharedDirectoryCodexSessions is the session of each of these panes, by
-// pane, for those that show which one is theirs.
-func findSharedDirectoryCodexSessions(home string, panes []*codexSharedPane, heldIds map[string]bool) map[string]string {
+// pane, for those that show which one is theirs, and every session one of
+// them shows, also one that two do. Start times are compared only when that
+// of every pane is known: isEveryPaneRead is whether these are all of them.
+func findSharedDirectoryCodexSessions(home string, panes []*codexSharedPane, isEveryPaneRead bool, heldIds map[string]bool) (map[string]string, map[string]bool) {
 	sessionNames := readCodexSessionNames(home)
 	startedAts := map[string]time.Time{}
 	for _, pane := range panes {
 		if startedAt, err := processStartedAt(pane.process.ProcessID); err == nil {
 			startedAts[pane.paneID] = startedAt
+		} else {
+			isEveryPaneRead = false
 		}
 	}
 	foundIds := map[string]string{}
 	foundCounts := map[string]int{}
 	for _, pane := range panes {
 		codingSessionId := codexSessionNamedInTitle(home, pane, sessionNames, heldIds)
-		if codingSessionId == "" {
+		if codingSessionId == "" && isEveryPaneRead {
 			codingSessionId = codexSessionStartedWith(home, pane, startedAts, sessionNames, heldIds)
 		}
 		if codingSessionId != "" {
@@ -52,12 +56,14 @@ func findSharedDirectoryCodexSessions(home string, panes []*codexSharedPane, hel
 			foundCounts[codingSessionId]++
 		}
 	}
+	shownIds := map[string]bool{}
 	for paneId, codingSessionId := range foundIds {
+		shownIds[codingSessionId] = true
 		if foundCounts[codingSessionId] > 1 {
 			delete(foundIds, paneId)
 		}
 	}
-	return foundIds
+	return foundIds, shownIds
 }
 
 // codexSessionNamedInTitle is the one session of the pane's directories whose
@@ -89,10 +95,10 @@ func codexSessionNamedInTitle(home string, pane *codexSharedPane, sessionNames m
 // Codex has named since is not the pane's any more when the title does not say
 // that name: the person began another conversation in it.
 func codexSessionStartedWith(home string, pane *codexSharedPane, startedAts map[string]time.Time, sessionNames map[string]string, heldIds map[string]bool) string {
-	startedAt, isKnown := startedAts[pane.paneID]
-	if !isKnown || slices.Contains(pane.process.Argv, "resume") {
+	if slices.Contains(pane.process.Argv, "resume") {
 		return ""
 	}
+	startedAt := startedAts[pane.paneID]
 	for paneId, otherStartedAt := range startedAts {
 		if paneId != pane.paneID && otherStartedAt.Sub(startedAt).Abs() <= codexSessionStartWait+codexSessionStartSlack {
 			return ""
@@ -144,14 +150,11 @@ func isCodexSessionNameInTitle(pane *codexSharedPane, sessionName string) bool {
 			break
 		}
 	}
+	// Compared with the dividers around it, for a name may hold one itself.
+	if sessionName != "" && strings.Contains(" | "+strings.Join(parts, " | ")+" | ", " | "+sessionName+" | ") {
+		return true
+	}
 	for _, part := range parts {
-		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
-		}
-		if part == sessionName {
-			return true
-		}
 		for _, dots := range []string{"...", "…"} {
 			if beginning, isCut := strings.CutSuffix(part, dots); isCut && len(beginning) >= codexCutNameLeastBytes && strings.HasPrefix(sessionName, beginning) {
 				return true
