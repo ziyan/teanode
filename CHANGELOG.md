@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.258.7] - 2026-12-26
+
+### Fixed
+
+- The server no longer reads its whole passage table from disk over and over while it syncs knowledge sources, which slowed everything else on the machine. (#913)
+
 ## [0.258.6] - 2026-12-26
 
 ### Changed
