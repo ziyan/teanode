@@ -36,7 +36,7 @@ require (
 	github.com/pion/rtcp v1.2.21
 	github.com/pion/webrtc/v4 v4.2.30
 	github.com/redis/go-redis/v9 v9.24.1
-	github.com/urfave/cli/v3 v3.14.0
+	github.com/urfave/cli/v3 v3.16.2
 	golang.org/x/crypto v0.62.0
 	golang.org/x/image v0.49.0
 	golang.org/x/net v0.65.0
