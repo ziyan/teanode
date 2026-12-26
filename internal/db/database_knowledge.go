@@ -171,7 +171,7 @@ type KnowledgeOperation interface {
 	SearchAgentChunksEveryWord(agentId string, query string, limit int) ([]*models.AgentChunk, error)
 
 	// ListAgentChunksWithoutVector is what is still waiting to be
-	// embedded, oldest first so a backlog drains in the order it arrived.
+	// embedded, in no order anybody should count on.
 	ListAgentChunksWithoutVector(agentId, model string, limit int) ([]*models.AgentChunk, error)
 	PutAgentChunkVector(agentId, sourceId, chunkId, model string, vector []float32) error
 
@@ -1153,6 +1153,21 @@ func (self *transaction) SearchAgentChunksEveryWord(agentId string, query string
 		agentId, query, query, limit))
 }
 
+// chunksWithoutVectorQuery and chunksWithoutVectorCountQuery ask for the
+// passages whose marker is not the model, as two ranges of the index
+// "agent_chunk_vector_model".
+const (
+	chunksWithoutVectorQuery = `
+		SELECT * FROM (
+			(SELECT * FROM "agent_chunk" WHERE "agent_id" = ? AND "vector_model" < ? ORDER BY "vector_model" LIMIT ?)
+			UNION ALL
+			(SELECT * FROM "agent_chunk" WHERE "agent_id" = ? AND "vector_model" > ? ORDER BY "vector_model" LIMIT ?)
+		) AS "waiting" LIMIT ?`
+	chunksWithoutVectorCountQuery = `
+		SELECT (SELECT count(*) FROM "agent_chunk" WHERE "agent_id" = ? AND "vector_model" < ?)
+			+ (SELECT count(*) FROM "agent_chunk" WHERE "agent_id" = ? AND "vector_model" > ?)`
+)
+
 func (self *transaction) ListAgentChunksWithoutVector(agentId, model string, limit int) ([]*models.AgentChunk, error) {
 	if limit <= 0 {
 		limit = 200
@@ -1168,16 +1183,19 @@ func (self *transaction) ListAgentChunksWithoutVector(agentId, model string, lim
 	// whole table to be sorted to return a hundred rows -- the index can
 	// answer "which are not done" and stop, and cannot do that and sort
 	// by a different column as well.
-	return self.chunksFrom(self.tx.Raw(`
-		SELECT * FROM "agent_chunk"
-		WHERE "agent_id" = ? AND "vector_model" <> ? LIMIT ?`, agentId, model, limit))
+	//
+	// Before the model and after it, rather than "<>", which no index can
+	// look up: PostgreSQL expected a few rows to differ, read the table to
+	// find them, and with next to nothing waiting read all of it, millions
+	// of passages, on every pass of every source. The order inside each half
+	// is the index's own, so it costs nothing and rules that scan out.
+	return self.chunksFrom(self.tx.Raw(chunksWithoutVectorQuery,
+		agentId, model, limit, agentId, model, limit, limit))
 }
 
 func (self *transaction) CountAgentChunksWithoutVector(agentId, model string) (int64, error) {
 	var counts []int64
-	if err := self.tx.Raw(`
-		SELECT count(*) FROM "agent_chunk"
-		WHERE "agent_id" = ? AND "vector_model" <> ?`, agentId, model).Scan(&counts).Error; err != nil {
+	if err := self.tx.Raw(chunksWithoutVectorCountQuery, agentId, model, agentId, model).Scan(&counts).Error; err != nil {
 		return 0, err
 	}
 	if len(counts) == 0 {

@@ -80,14 +80,17 @@ func MailboxNames(views []*MailboxView) string {
 	return strings.Join(names, ", ")
 }
 
-// FindFolder resolves a folder by name, id or kind within a mailbox.
+// FindFolder resolves a folder by id, path, name or kind within a mailbox. A
+// path wins over a name, so "Receipts" is the folder at the top even when
+// "Inbox/Receipts" exists too; a name that only fits several nested folders
+// is refused with their paths, rather than taken for whichever came first.
 func FindFolder(view *MailboxView, nameOrId string) (*models.MailboxFolder, error) {
 	nameOrId = strings.TrimSpace(nameOrId)
 	if nameOrId == "" {
 		return nil, fmt.Errorf("which folder?")
 	}
 	for _, folder := range view.Folders {
-		if folder.ID == nameOrId || strings.EqualFold(folder.Name, nameOrId) || strings.EqualFold(string(folder.Kind), nameOrId) {
+		if folder.ID == nameOrId {
 			return folder, nil
 		}
 	}
@@ -95,6 +98,25 @@ func FindFolder(view *MailboxView, nameOrId string) (*models.MailboxFolder, erro
 		if strings.EqualFold(FolderPath(view, folder), nameOrId) {
 			return folder, nil
 		}
+	}
+	for _, folder := range view.Folders {
+		if folder.Kind != models.MailboxFolderKindCustom && strings.EqualFold(string(folder.Kind), nameOrId) {
+			return folder, nil
+		}
+	}
+	var named []*models.MailboxFolder
+	var paths []string
+	for _, folder := range view.Folders {
+		if strings.EqualFold(folder.Name, nameOrId) {
+			named = append(named, folder)
+			paths = append(paths, fmt.Sprintf("%q", FolderPath(view, folder)))
+		}
+	}
+	if len(named) == 1 {
+		return named[0], nil
+	}
+	if len(named) > 1 {
+		return nil, fmt.Errorf("mailbox %q has %d folders called %q: %s; say which by its path", view.Mailbox.Name, len(named), nameOrId, strings.Join(paths, ", "))
 	}
 	return nil, fmt.Errorf("mailbox %q has no folder %q; it has %s", view.Mailbox.Name, nameOrId, FolderNames(view))
 }

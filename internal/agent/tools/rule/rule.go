@@ -266,7 +266,14 @@ func findRule(rules []ruleInput, nameOrPosition string) (int, error) {
 			return index, nil
 		}
 	}
-	return -1, fmt.Errorf("there is no rule %q", nameOrPosition)
+	names := make([]string, 0, len(rules))
+	for _, rule := range rules {
+		names = append(names, strconv.Quote(rule.Name))
+	}
+	if len(names) == 0 {
+		return -1, fmt.Errorf("there is no rule %q; the mailbox has none", nameOrPosition)
+	}
+	return -1, fmt.Errorf("there is no rule %q; the rules are %s", nameOrPosition, strings.Join(names, ", "))
 }
 
 func saveRules(ctx context.Context, operations tools.Operations, view *mailbox.MailboxView, rules []ruleInput) error {
@@ -413,7 +420,10 @@ func runRuleAdd(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	if err != nil {
 		log.Warningf("cannot test the new rule %q: %s", rule.Name, err)
 	}
-	result, err := tools.JSONResult(map[string]any{"rules": describeRules(view, rules), "would_have_matched": effect})
+	// The rule that changed, not every rule: a mailbox with thirty of them
+	// answered each change with the whole list, and a dozen changes filled
+	// the conversation with it.
+	result, err := tools.JSONResult(map[string]any{"added": describeRules(view, rules)[position], "rule_count": len(rules), "would_have_matched": effect})
 	if err != nil {
 		return nil, err
 	}
@@ -455,11 +465,12 @@ func runRuleUpdate(ctx context.Context, call *tools.Call) (*tools.Result, error)
 		rules = append(rules[:index], rules[index+1:]...)
 		target := arguments.Position - 1
 		rules = append(rules[:target], append([]ruleInput{moved}, rules[target:]...)...)
+		index = target
 	}
 	if err := saveRules(ctx, operations, view, rules); err != nil {
 		return nil, err
 	}
-	result, err := tools.JSONResult(map[string]any{"rules": describeRules(view, rules)})
+	result, err := tools.JSONResult(map[string]any{"changed": describeRules(view, rules)[index], "rule_count": len(rules)})
 	if err != nil {
 		return nil, err
 	}
@@ -495,7 +506,7 @@ func runRuleRemove(ctx context.Context, call *tools.Call) (*tools.Result, error)
 	if err := saveRules(ctx, operations, view, rules); err != nil {
 		return nil, err
 	}
-	result, err := tools.JSONResult(map[string]any{"rules": describeRules(view, rules)})
+	result, err := tools.JSONResult(map[string]any{"removed": removed, "rule_count": len(rules)})
 	if err != nil {
 		return nil, err
 	}
@@ -554,7 +565,17 @@ func runRuleTest(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	return tools.JSONResult(map[string]any{"rules": effect})
+	if len(arguments.Rules) > 0 {
+		return tools.JSONResult(map[string]any{"rules": effect})
+	}
+	// Of the stored rules only the ones that matched, and how many did not.
+	matching := make([]map[string]any, 0, len(effect))
+	for _, rule := range effect {
+		if rule["count"].(int) > 0 {
+			matching = append(matching, rule)
+		}
+	}
+	return tools.JSONResult(map[string]any{"rules": matching, "rules_that_matched_nothing": len(effect) - len(matching)})
 }
 
 func runRuleApply(ctx context.Context, call *tools.Call) (*tools.Result, error) {

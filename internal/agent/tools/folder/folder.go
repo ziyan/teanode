@@ -29,7 +29,7 @@ func init() {
 				Parameters: tools.Object(map[string]any{
 					"action":  tools.EnumProperty("what to do", "create", "rename", "move", "pin", "unpin", "delete"),
 					"mailbox": mailbox.MailboxProperty,
-					"folder":  tools.StringProperty("the folder, by name; for create, the new name"),
+					"folder":  tools.StringProperty("the folder, by name or by path such as Inbox/Receipts; for create, the new name"),
 					"name":    tools.StringProperty("for rename: the new name"),
 					"parent":  tools.StringProperty("for create and move: the parent folder, or empty for the top"),
 				}, "action", "folder"),
@@ -59,7 +59,9 @@ func init() {
 					}
 					return tools.RiskWrite
 				},
-				Run: runFolderManage,
+				PreviewIn: previewFolderDelete,
+				Precheck:  precheckFolderDelete,
+				Run:       runFolderManage,
 			},
 		}
 	})
@@ -111,6 +113,76 @@ type folderManageArguments struct {
 	Parent  string `json:"parent"`
 }
 
+// folderToDelete is the folder a delete names, or nil when the call is another
+// action.
+func folderToDelete(ctx context.Context, arguments json.RawMessage) (*mailbox.MailboxView, *models.MailboxFolder, error) {
+	var call folderManageArguments
+	if err := json.Unmarshal(arguments, &call); err != nil || call.Action != "delete" {
+		return nil, nil, nil
+	}
+	run, err := tools.RunFrom(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	views, err := mailbox.GrantedMailboxes(ctx, run.Operations())
+	if err != nil {
+		return nil, nil, err
+	}
+	view, err := mailbox.FindMailbox(views, call.Mailbox)
+	if err != nil {
+		return nil, nil, err
+	}
+	folder, err := mailbox.FindFolder(view, call.Folder)
+	if err != nil {
+		return nil, nil, err
+	}
+	return view, folder, nil
+}
+
+// precheckFolderDelete refuses to delete a folder that is not there, or one
+// every mailbox has, before the person is asked about it.
+func precheckFolderDelete(ctx context.Context, arguments json.RawMessage) error {
+	view, folder, err := folderToDelete(ctx, arguments)
+	if err != nil {
+		return err
+	}
+	if folder != nil && folder.Kind != models.MailboxFolderKindCustom {
+		return fmt.Errorf("%q is a folder every mailbox has and cannot be deleted", mailbox.FolderPath(view, folder))
+	}
+	return nil
+}
+
+// previewFolderDelete names the folder by its path, and says how much goes
+// with it: the folders under it are deleted too.
+func previewFolderDelete(ctx context.Context, arguments json.RawMessage) string {
+	view, folder, err := folderToDelete(ctx, arguments)
+	if err != nil || folder == nil {
+		return ""
+	}
+	path := mailbox.FolderPath(view, folder)
+	messageCount, subfolderCount := folder.Total, 0
+	for _, candidate := range view.Folders {
+		if strings.HasPrefix(mailbox.FolderPath(view, candidate), path+"/") {
+			messageCount += candidate.Total
+			subfolderCount++
+		}
+	}
+	counted := func(count int64, one, many string) string {
+		if count == 1 {
+			return "1 " + one
+		}
+		return fmt.Sprintf("%d %s", count, many)
+	}
+	line := fmt.Sprintf("Delete the folder %q", path)
+	if subfolderCount > 0 {
+		line += " and the " + counted(int64(subfolderCount), "folder", "folders") + " in it"
+	}
+	if messageCount == 0 {
+		return line + ", with no messages"
+	}
+	return line + ", with " + counted(messageCount, "message", "messages")
+}
+
 func runFolderManage(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	run, err := tools.RunFrom(ctx)
 	if err != nil {
@@ -133,52 +205,69 @@ func runFolderManage(ctx context.Context, call *tools.Call) (*tools.Result, erro
 		var discard map[string]any
 		return operations.Execute(ctx, document, variables, &discard)
 	}
-	parentId := func() (any, error) {
+	// The parent folder, or nil for the top level.
+	parentFolder := func() (*models.MailboxFolder, error) {
 		if strings.TrimSpace(arguments.Parent) == "" {
 			return nil, nil
 		}
-		parent, err := mailbox.FindFolder(view, arguments.Parent)
-		if err != nil {
-			return nil, err
-		}
-		return parent.ID, nil
+		return mailbox.FindFolder(view, arguments.Parent)
 	}
 	switch arguments.Action {
 	case "create":
-		parent, err := parentId()
+		parent, err := parentFolder()
 		if err != nil {
 			return nil, err
 		}
 		variables := map[string]any{"mailboxId": view.Mailbox.ID, "name": strings.TrimSpace(arguments.Folder)}
 		if parent != nil {
-			variables["parentId"] = parent
+			variables["parentId"] = parent.ID
 		}
 		if err := execute(`mutation ($mailboxId: String!, $name: String!, $parentId: String) { CreateMailboxFolder(mailboxId: $mailboxId, name: $name, parentId: $parentId) { id } }`, variables); err != nil {
 			return nil, err
 		}
-		return tools.TextResult("made the folder %q in %q", arguments.Folder, view.Mailbox.Name), nil
+		made := strings.TrimSpace(arguments.Folder)
+		if parent != nil {
+			made = mailbox.FolderPath(view, parent) + "/" + made
+		}
+		return tools.TextResult("made the folder %q in %q", made, view.Mailbox.Name), nil
 	case "rename", "move":
 		folder, err := mailbox.FindFolder(view, arguments.Folder)
 		if err != nil {
 			return nil, err
 		}
+		before := mailbox.FolderPath(view, folder)
 		variables := map[string]any{"folderId": folder.ID}
+		changed := *folder
 		if arguments.Action == "rename" {
 			if strings.TrimSpace(arguments.Name) == "" {
 				return nil, fmt.Errorf("rename needs name")
 			}
-			variables["name"] = strings.TrimSpace(arguments.Name)
+			changed.Name = strings.TrimSpace(arguments.Name)
+			variables["name"] = changed.Name
 		} else {
-			parent, err := parentId()
+			parent, err := parentFolder()
 			if err != nil {
 				return nil, err
 			}
-			variables["parentId"] = parent
+			// The top level is an empty parent. A null one is a parent not
+			// given, which leaves the folder where it is.
+			changed.ParentID = ""
+			if parent != nil {
+				changed.ParentID = parent.ID
+			}
+			variables["parentId"] = changed.ParentID
+		}
+		after := mailbox.FolderPath(view, &changed)
+		if after == before {
+			return tools.TextResult("the folder is already %q; nothing was changed", before), nil
 		}
 		if err := execute(`mutation ($folderId: String!, $name: String, $parentId: String) { UpdateMailboxFolder(folderId: $folderId, name: $name, parentId: $parentId) { id } }`, variables); err != nil {
 			return nil, err
 		}
-		return tools.TextResult("%s done for %q", arguments.Action, arguments.Folder), nil
+		if arguments.Action == "move" && changed.ParentID == "" {
+			return tools.TextResult("moved the folder %q to the top level, where it is %q", before, after), nil
+		}
+		return tools.TextResult("the folder %q is now %q", before, after), nil
 	case "pin", "unpin":
 		folder, err := mailbox.FindFolder(view, arguments.Folder)
 		if err != nil {

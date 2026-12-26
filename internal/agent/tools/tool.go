@@ -138,6 +138,12 @@ type Tool struct {
 	// Set one or the other; this wins where both are set.
 	PreviewIn func(ctx context.Context, arguments json.RawMessage) string
 
+	// Precheck, when set, looks at a call that is about to be put to the
+	// person and says why it cannot work, such as a folder that is not
+	// there. Its error answers the call, and no card is shown: a person is
+	// never asked to approve something that would only fail.
+	Precheck func(ctx context.Context, arguments json.RawMessage) error
+
 	// RiskOf, when set, says what one call would cost, for a tool whose
 	// actions differ: mail_act is a write until it is delete_forever.
 	RiskOf func(arguments json.RawMessage) Risk

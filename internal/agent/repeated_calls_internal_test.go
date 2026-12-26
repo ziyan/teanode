@@ -117,7 +117,7 @@ func TestRepeatedCallKeySettlesTheArguments(t *testing.T) {
 	}
 }
 
-// A change turned back three times ends the turn, however the model words
+// A change turned back three times ends the turn with no more calls, however the model words
 // the intention it sends with each try.
 func TestAChangeTurnedBackThreeTimesEndsTheTurnWhateverItsIntention(t *testing.T) {
 	database, closeDatabase := dbtest.AcquireDatabase(t)
