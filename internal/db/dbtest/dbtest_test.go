@@ -25,3 +25,22 @@ func TestRunTransaction(t *testing.T) {
 		}
 	})
 }
+
+// Every test's database is a copy of one template, so what one test writes
+// must never be there for the next.
+func TestDatabasesAreSeparateCopies(t *testing.T) {
+	t.Parallel()
+	first, releaseFirst := dbtest.AcquireDatabase(t)
+	defer releaseFirst()
+	dbtest.CreateUser(t, first, "someone")
+
+	second, releaseSecond := dbtest.AcquireDatabase(t)
+	defer releaseSecond()
+	const userCount = `SELECT count(*)::text FROM "user" WHERE username = 'someone'`
+	if count := dbtest.QueryString(t, first, userCount); count != "1" {
+		t.Fatalf("the account is stored %s times in its own database, not once", count)
+	}
+	if count := dbtest.QueryString(t, second, userCount); count != "0" {
+		t.Fatalf("a new database already has %s accounts of another test", count)
+	}
+}
