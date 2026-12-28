@@ -49,7 +49,7 @@ jobs:
       - name: Collect the release notes
         run: .github/scripts/changelog.sh "${{ steps.version.outputs.version }}" | tee release-notes.md
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
           cache: npm
@@ -61,7 +61,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
 
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           # From go.mod, so the version CI builds with is the version the
           # module declares: they drifted, go.mod went to 1.26 with a
@@ -73,7 +73,7 @@ jobs:
         run: .github/scripts/release.sh "${{ steps.version.outputs.version }}" dist
 
       - name: Publish the release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           tag_name: v${{ steps.version.outputs.version }}
           name: v${{ steps.version.outputs.version }}

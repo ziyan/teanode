@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -88,6 +89,11 @@ var (
 	codexQuestionSummary      = regexp.MustCompile(`^\? (\d+) questions?(?: · \d+s)?$`)
 	codexQuestionProgress     = regexp.MustCompile(`^\d+ of \d+$`)
 	codexSelectedOptionPrefix = regexp.MustCompile(`^\s*›\s*\d+\.\s*`)
+	// A code span is matched first, so that a link written inside one is kept.
+	codexMarkdownLink = regexp.MustCompile("`[^`]*`" +
+		`|\[((?:[^\[\]\\]|\\.)*)\]\(\s*(?:<([^<>]*)>|([^\s()<>]*(?:\([^\s()]*\)[^\s()<>]*)*))(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)` +
+		`|<(https?://[^\s<>]+)>`)
+	codexLineSuffix = regexp.MustCompile(`#L(\d+)(?:C(\d+))?(?:-L(\d+)(?:C(\d+))?)?$`)
 )
 
 type codexQuestionEditor struct {
@@ -132,9 +138,9 @@ func (self codexQuestionEditor) question(questions []*HerdrQuestion) *HerdrQuest
 		// reaches the history. The counts must agree before using the head.
 		if self.openKey != "" && self.questionCount > 0 && self.questionCount == len(questions) {
 			first := questions[0]
-			title := codexScreenText(first.QuestionText)
+			title := codexMarkdownText(first.QuestionText)
 			if !slices.ContainsFunc(questions[1:], func(question *HerdrQuestion) bool {
-				return codexScreenText(question.QuestionText) == title
+				return codexMarkdownText(question.QuestionText) == title
 			}) {
 				return first
 			}
@@ -186,7 +192,7 @@ func (self codexQuestionEditor) showsQuestion(question *HerdrQuestion) bool {
 		}
 		lines = lines[:firstOptionIndex]
 	}
-	remainingTitle := codexScreenText(question.QuestionText)
+	remainingTitle := codexMarkdownText(question.QuestionText)
 	if remainingTitle == "" {
 		return false
 	}
@@ -210,10 +216,64 @@ func (self codexQuestionEditor) showsQuestion(question *HerdrQuestion) bool {
 	return false
 }
 
-var codexScreenFormatting = strings.NewReplacer("**", "", "__", "", "`", "")
+// The same characters go from the history and from the screen, so one that
+// is part of a name (an underscore) does not make the two differ.
+var codexScreenFormatting = strings.NewReplacer("*", "", "_", "", "~~", "", "`", "", `\`, "", "\u2013", "-")
 
 func codexScreenText(text string) string {
 	return strings.Join(strings.Fields(codexScreenFormatting.Replace(text)), " ")
+}
+
+// codexMarkdownText is a question's or an option's Markdown as Codex shows
+// it: a web link by its label alone, a link to a file by its label and path.
+func codexMarkdownText(markdown string) string {
+	var shown strings.Builder
+	end := 0
+	for _, match := range codexMarkdownLink.FindAllStringSubmatchIndex(markdown, -1) {
+		group := func(number int) string {
+			if match[2*number] < 0 {
+				return ""
+			}
+			return markdown[match[2*number]:match[2*number+1]]
+		}
+		shown.WriteString(markdown[end:match[0]])
+		end = match[1]
+		label, target := group(1), group(2)+group(3)
+		isWebLink := strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://")
+		switch {
+		case group(4) != "":
+			shown.WriteString(group(4))
+		case target == "":
+			shown.WriteString(markdown[match[0]:match[1]])
+		case isWebLink && label != "":
+			shown.WriteString(label)
+		default:
+			target = codexFileLinkText(target)
+			if label == "" || codexScreenText(label) == codexScreenText(target) {
+				shown.WriteString(target)
+			} else {
+				shown.WriteString(label + " (" + target + ")")
+			}
+		}
+	}
+	shown.WriteString(markdown[end:])
+	return codexScreenText(shown.String())
+}
+
+func codexFileLinkText(target string) string {
+	target = strings.TrimPrefix(target, "file://")
+	if match := codexLineSuffix.FindStringSubmatch(target); match != nil {
+		target = strings.TrimSuffix(target, match[0]) + ":" + match[1]
+		for index, separator := range []string{":", "-", ":"} {
+			if match[index+2] != "" {
+				target += separator + match[index+2]
+			}
+		}
+	}
+	if decoded, err := url.PathUnescape(target); err == nil {
+		return decoded
+	}
+	return target
 }
 
 // freeTextField splits the title from the free-text editor, which puts a
@@ -330,7 +390,7 @@ func (self *Herdr) answerCodexQueuedQuestion(ctx context.Context, paneId string,
 			}
 		}
 		_, selectedLabel := editor.selectedOption()
-		if (!isFreeText && codexScreenText(selectedLabel) != codexScreenText(option.OptionLabel)) ||
+		if (!isFreeText && codexScreenText(selectedLabel) != codexMarkdownText(option.OptionLabel)) ||
 			(isFreeText && selectedLabel != "Other" && selectedLabel != "Other (write an answer)") {
 			return "", errors.New("the selected option changed or has a draft on screen")
 		}
