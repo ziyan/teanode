@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -97,15 +98,8 @@ func (i *SliceBase[T, C, VC]) Set(value string) error {
 		return nil
 	}
 
-	trimSpace := true
-	// hack. How do we know if we should trim spaces?
-	// it makes sense only for string slice flags which have
-	// an option to not trim spaces. So by default we trim spaces
-	// otherwise we let the underlying value type handle it.
-	var t T
-	if reflect.TypeOf(t).Kind() == reflect.String {
-		trimSpace = false
-	}
+	// String elements handle whitespace according to StringConfig.
+	trimSpace := reflect.TypeFor[T]().Kind() != reflect.String
 
 	// Only the first successful Set replaces the defaults. Keep the new
 	// length local until every element has parsed, so a retry starts clean.
@@ -139,14 +133,15 @@ func (i *SliceBase[T, C, VC]) String() string {
 		toString = cv.ToString
 	}
 	for _, s := range *i.slice {
-		defaultVals = append(defaultVals, toString(s))
+		// keep an empty element visible in the list
+		defaultVals = append(defaultVals, cmp.Or(toString(s), `""`))
 	}
 	return strings.Join(defaultVals, ", ")
 }
 
 // Serialize allows SliceBase to fulfill Serializer
 func (i *SliceBase[T, C, VC]) Serialize() string {
-	jsonBytes, _ := json.Marshal(i.slice)
+	jsonBytes, _ := marshalList(i.Value())
 	return fmt.Sprintf("%s%s", slPfx(), string(jsonBytes))
 }
 

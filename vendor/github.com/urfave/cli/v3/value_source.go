@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"reflect"
@@ -211,7 +210,16 @@ func (ms *mapSource) Lookup(name string) (any, bool) {
 		case map[string]any:
 			node, ok = m[section]
 		default:
-			return nil, false
+			// Other map types, such as map[string]int. Read just this entry
+			// without copying the section.
+			rv, key := reflect.ValueOf(node), reflect.ValueOf(section)
+			if rv.Kind() != reflect.Map || !key.CanConvert(rv.Type().Key()) {
+				return nil, false
+			}
+			entry := rv.MapIndex(key.Convert(rv.Type().Key()))
+			if ok = entry.IsValid(); ok {
+				node = entry.Interface()
+			}
 		}
 		if !ok {
 			return nil, false
@@ -254,8 +262,11 @@ func (mvs *mapValueSource) Lookup() (string, bool) {
 	// a string and a slice of structs to objects, and both would carry the
 	// internal prefix into a flag that cannot strip it.
 	rv := reflect.ValueOf(v)
+	if rv.Kind() == reflect.Pointer && rv.IsNil() {
+		return "", false
+	}
 	if rv.Kind() == reflect.Slice || rv.Kind() == reflect.Array {
-		if b, err := json.Marshal(v); err == nil {
+		if b, err := marshalList(v); err == nil {
 			if _, err := serializedListElements(string(b)); err == nil {
 				return slPfx() + string(b), true
 			}
