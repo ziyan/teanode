@@ -2,8 +2,12 @@
 package dbtest
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -11,6 +15,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/db/migrations"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/security"
 
@@ -27,34 +32,93 @@ func closeDatabase(database *gorm.DB) error {
 	return sqlDb.Close()
 }
 
-func createDatabase(settings *db.Settings) error {
+// runOnServer runs statements one after another on a single connection to the
+// server's own database, which is where databases are created and dropped.
+func runOnServer(settings *db.Settings, run func(connection *gorm.DB) error) (err error) {
 	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=postgres sslmode=disable", settings.Host, settings.Port, settings.User, settings.Password)
 	database, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
 		return err
 	}
-	if err := database.Exec(fmt.Sprintf("CREATE DATABASE %q", settings.DBName)).Error; err != nil {
-		return err
-	}
-	if err := closeDatabase(database); err != nil {
-		return err
-	}
-	return nil
+	defer func() { err = errors.Join(err, closeDatabase(database)) }()
+	return database.Connection(run)
+}
+
+func createDatabase(settings *db.Settings, templateName string) error {
+	return runOnServer(settings, func(connection *gorm.DB) error {
+		return connection.Exec(fmt.Sprintf("CREATE DATABASE %q TEMPLATE %q", settings.DBName, templateName)).Error
+	})
 }
 
 func dropDatabase(settings *db.Settings) error {
-	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=postgres sslmode=disable", settings.Host, settings.Port, settings.User, settings.Password)
-	database, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
-	if err != nil {
-		return err
+	return runOnServer(settings, func(connection *gorm.DB) error {
+		return connection.Exec(fmt.Sprintf("DROP DATABASE %q", settings.DBName)).Error
+	})
+}
+
+// templateLockID is the advisory lock held while the template is made, so that
+// of the test binaries running at once only one makes it.
+const templateLockID = 7236150921
+
+var (
+	templateOnce sync.Once
+	templateName string
+	templateErr  error
+)
+
+// migrationsDigest names a set of migrations, so that a server used by two
+// checkouts never hands one of them the other's tables.
+func migrationsDigest(all []migrations.Migration) string {
+	digest := sha256.New()
+	for _, migration := range all {
+		for _, part := range []string{migration.ID, migration.SQL, migration.ReverseSQL} {
+			_, _ = fmt.Fprintf(digest, "%d:%s", len(part), part)
+		}
 	}
-	if err := database.Exec(fmt.Sprintf("DROP DATABASE %q", settings.DBName)).Error; err != nil {
-		return err
-	}
-	if err := closeDatabase(database); err != nil {
-		return err
-	}
-	return nil
+	return hex.EncodeToString(digest.Sum(nil))[:24]
+}
+
+// acquireTemplate returns the name of an empty, migrated database to copy,
+// making it when the server does not have it yet. Running every migration for
+// every test took longer than the tests did.
+func acquireTemplate(settings *db.Settings) (string, error) {
+	templateOnce.Do(func() {
+		templateName = "teanodetemplate" + migrationsDigest(migrations.Migrations())
+		templateErr = makeTemplate(*settings, templateName)
+	})
+	return templateName, templateErr
+}
+
+func makeTemplate(settings db.Settings, name string) error {
+	return runOnServer(&settings, func(connection *gorm.DB) error {
+		if err := connection.Exec("SELECT pg_advisory_lock(?)", templateLockID).Error; err != nil {
+			return err
+		}
+		defer connection.Exec("SELECT pg_advisory_unlock(?)", templateLockID)
+
+		var existingCount int64
+		if err := connection.Raw("SELECT count(*) FROM pg_database WHERE datname = ?", name).Scan(&existingCount).Error; err != nil {
+			return err
+		}
+		if existingCount > 0 {
+			return nil
+		}
+
+		// Migrated under another name and renamed when done, so a run that is
+		// stopped halfway never leaves half a template behind.
+		settings.DBName = fmt.Sprintf("teanodetest%s", security.NewULID())
+		if err := connection.Exec(fmt.Sprintf("CREATE DATABASE %q", settings.DBName)).Error; err != nil {
+			return err
+		}
+		database, err := db.Open(&settings)
+		if err != nil {
+			return err
+		}
+		if err := errors.Join(database.Migrate(), database.Close()); err != nil {
+			return err
+		}
+		return connection.Exec(fmt.Sprintf("ALTER DATABASE %q RENAME TO %q", settings.DBName, name)).Error
+	})
 }
 
 // AcquireDatabase acquires a db.Database for testing.
@@ -73,15 +137,16 @@ func AcquireDatabase(test testing.TB) (db.Database, func()) {
 		DBName:    fmt.Sprintf("teanodetest%s", security.NewULID()),
 		BackendID: "test1",
 	}
-	if err := createDatabase(settings); err != nil {
+	templateName, err := acquireTemplate(settings)
+	if err != nil {
+		test.Fatalf("failed to migrate the template database: %s", err)
+	}
+	if err := createDatabase(settings, templateName); err != nil {
 		test.Fatalf("failed to create database: %s", err)
 	}
 	database, err := db.Open(settings)
 	if err != nil {
 		test.Fatalf("failed to open test database: %s", err)
-	}
-	if err := database.Migrate(); err != nil {
-		test.Fatalf("failed to migrate database: %s", err)
 	}
 	return database, func() {
 		if err := database.Close(); err != nil {
