@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.258.10] - 2026-12-28
+
+### Fixed
+
+- The dashboard no longer opens as a blank page. (#926)
+
 ## [0.258.9] - 2026-12-28
 
 ### Fixed
