@@ -188,3 +188,64 @@ func TestCodexQueuedFreeTextKeepsThePersonsDraft(t *testing.T) {
 		t.Fatalf("answer returned %v, pressed %v, typed %v", err, pressed, typed)
 	}
 }
+
+// Codex shows a link in a question by its label, where the history has the
+// Markdown, so the two have to be compared as they are shown.
+func TestCodexQuestionWithLinksIsAnswered(t *testing.T) {
+	const history = `{"type":"event_msg","payload":{"type":"task_started"}}
+{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"AgentMessage","id":"question-links","questions":[{"title":"The basket ` + "`a_1`" + ` is full. Do you want to ship [#12](https://example.com/crates/12), [#14](https://example.com/crates/14) and [#15](https://example.com/crates/15) today?","options":["Yes, ship [all three](https://example.com/crates)","Leave them"]}]}}}
+`
+	const screen = `• Queued follow-up inputs
+
+
+  The basket a_1 is full. Do you want to ship #12, #14
+  and #15 today?
+
+  › 1. Yes, ship all three
+    2. Leave them
+    3. Other
+
+  enter submit   ^] skip   shift+→ main prompt
+`
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	paneId := "w1:p1"
+	fake.setAgent(paneId, CodingAgentKindCodex, "working", "session-example", screen)
+	writeCodexHistory(t, home, "session-example", history)
+	fake.afterKeys = func(paneId string, keys []string) {
+		fake.screens[paneId] = "› Continue with the task"
+	}
+	herdr := NewHerdr(home)
+	question := listForTest(t, herdr)[0].Question
+	if question == nil {
+		t.Fatal("the question with links was not recognized")
+	}
+	answer, err := herdr.answer(context.Background(), &HerdrArguments{
+		PaneID: paneId, QuestionFingerprint: question.QuestionFingerprint, OptionNumbers: []int{1},
+	})
+	pressed, _, _ := fake.recorded()
+	if err != nil || !answer.IsAnswerAccepted || !slices.Equal(pressed, []string{"enter"}) {
+		t.Fatalf("answer %+v, error %v, pressed %v", answer, err, pressed)
+	}
+}
+
+func TestCodexMarkdownTextIsWhatTheScreenShows(t *testing.T) {
+	for markdown, shown := range map[string]string{
+		"Ship [#12](https://example.com/crates/12)?":                   "Ship #12?",
+		"Read [the **list**](https://example.com/list_(old) \"List\")": "Read the list",
+		"See <https://example.com/crates>.":                            "See https://example.com/crates.",
+		"Keep [notes](docs/notes.md)?":                                 "Keep notes (docs/notes.md)?",
+		"Keep [notes](/srv/fruit/notes.md#L12-L14)?":                   "Keep notes (/srv/fruit/notes.md:12-14)?",
+		"Keep [docs/notes.md](docs/notes.md)?":                         "Keep docs/notes.md?",
+		"Keep [notes](</srv/fruit basket/notes.md>)?":                  "Keep notes (/srv/fruit basket/notes.md)?",
+		"Is `[a](https://example.com)` right?":                         "Is [a](https://example.com) right?",
+		"Take *two* ~~three~~ or [x] of `items[0](1)`":                 "Take two three or [x] of items[0](1)",
+	} {
+		if text := codexMarkdownText(markdown); text != codexScreenText(shown) {
+			t.Errorf("%q is compared as %q, the screen shows %q", markdown, text, shown)
+		}
+	}
+	if codexMarkdownText("Ship [#12](https://example.com/12)?") == codexScreenText("Ship #13?") {
+		t.Error("a different question matched")
+	}
+}
