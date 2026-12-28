@@ -487,8 +487,8 @@ github.com/teambition/rrule-go
 # github.com/tinylib/msgp v1.6.4
 ## explicit; go 1.24
 github.com/tinylib/msgp/msgp
-# github.com/urfave/cli/v3 v3.14.0
-## explicit; go 1.22
+# github.com/urfave/cli/v3 v3.16.2
+## explicit; go 1.26
 github.com/urfave/cli/v3
 # github.com/wlynxg/anet v0.0.5
 ## explicit; go 1.20
