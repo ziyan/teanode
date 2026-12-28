@@ -46,6 +46,9 @@ updates:
       # ts-loader 10 needs TypeScript 7, so it waits for the same thing.
       - dependency-name: ts-loader
         versions: ['>=10']
+      # The page webpack 5.114 builds opens blank once it is minified.
+      - dependency-name: webpack
+        versions: ['5.114.x']
 
   - package-ecosystem: github-actions
     directory: /

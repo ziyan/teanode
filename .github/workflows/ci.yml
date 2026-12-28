@@ -167,8 +167,6 @@ jobs:
         working-directory: web
         run: npm ci --no-audit --no-fund
 
-      # No build step: the image job builds this same dashboard through
-      # deploy/Dockerfile, so building it here too only spent the time twice.
       - name: Typecheck
         working-directory: web
         run: npx tsc --noEmit
@@ -180,6 +178,13 @@ jobs:
       - name: Test behavior
         working-directory: web
         run: npm test
+
+      # A minified build can compile and still open as a blank page, which
+      # neither the tests nor the image job would notice.
+      - name: Build it and open it
+        run: |
+          (cd web && NODE_ENV=production npx webpack)
+          node scripts/check-dashboard.mjs internal/frontend/static
 
   image:
     name: Container image
