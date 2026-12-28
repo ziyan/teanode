@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.258.9] - 2026-12-28
+
+### Fixed
+
+- Codex questions that contain links can be answered from the apps and the command line again. (#925)
+
 ## [0.258.8] - 2026-12-26
 
 ### Fixed
