@@ -386,7 +386,7 @@ func questionTextAbove(lines []string, first int) string {
 	start := max(first-14, 0)
 	for index := first - 1; index >= max(first-40, 0); index-- {
 		trimmed := strings.TrimSpace(lines[index])
-		if herdrRulePattern.MatchString(lines[index]) {
+		if !strings.HasPrefix(lines[index], " ") && herdrRulePattern.MatchString(lines[index]) {
 			start = index + 1
 			break
 		}

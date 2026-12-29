@@ -27,10 +27,8 @@ func TestEveryCodingTeamDocumentIsValidAgainstTheSchema(t *testing.T) {
 			dashboardCount++
 		}
 	}
+	// The longer ones are read by TestTheAppDocumentsMatchTheSchema.
 	const phone = "../../../../ios/TeaNodeKit/Sources/TeaNodeKit/CodingTeam.swift"
-	for name, document := range swiftDocuments(t, phone) {
-		documents["iPhone "+name] = document
-	}
 	raw, err := os.ReadFile(phone)
 	if err != nil {
 		t.Fatalf("ReadFile %s: %s", phone, err)

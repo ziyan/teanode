@@ -82,6 +82,10 @@ func (self *Agent) AssignCodingWork(ctx context.Context, agentId string, assign 
 		if source.HerdrSessionState == computer.HerdrSessionStateAsking {
 			return nil, teamRefusal("%s waits for an answer; answer it first, then hand its work off", source.SessionName)
 		}
+		if view.isYesWidened(source, target) {
+			return nil, teamRefusal("%s leads %s, whose commands are answered with yes, and %s does not belong to it. The person first makes %s its lead, in the settings of the project on the dashboard or in the phone app",
+				source.SessionName, view.projectOf[source].ProjectName, target.SessionName, target.SessionName)
+		}
 		assignment.SourceComputerName, assignment.SourcePaneID, assignment.SourcePaneName = source.ComputerName, source.PaneID, source.SessionName
 		assignment.AssignmentStatus = models.CodingAssignmentWaitingForHandoff
 		// The work keeps its name and its goal unless it is given others.
@@ -110,6 +114,14 @@ func (self *Agent) AssignCodingWork(ctx context.Context, agentId string, assign 
 		self.advanceAssignments(self.ctx, time.Now())
 	}()
 	return assignment, nil
+}
+
+// isYesWidened says that making target the lead in the place of source would
+// bring it into a project whose commands are answered with yes: only the
+// person does that.
+func (self *teamView) isYesWidened(source, target *TeamSession) bool {
+	project := self.projectOf[source]
+	return source.IsLead && project != nil && project.CommandPromptPolicy == models.CodingCommandPromptAlwaysYes && self.projectOf[target] != project
 }
 
 // CancelCodingAssignment takes back work that has not all been typed yet.
@@ -238,7 +250,8 @@ func (self *Agent) advanceHandoff(ctx context.Context, view *teamView, assignmen
 		if source.HerdrSessionState == computer.HerdrSessionStateAsking {
 			return nil
 		}
-		if _, err := self.SendHerdrSession(ctx, assignment.AgentID, source.ComputerName, source.PaneID, handoffRequest, nil); err != nil {
+		// Not sure it was typed: the note is waited for as if it was.
+		if isUncertain, err := self.typeIntoSession(ctx, assignment.AgentID, source.ComputerName, source.PaneID, handoffRequest); err != nil && !isUncertain {
 			log.Debugf("cannot ask %s for its handoff note yet: %s", source.SessionName, err)
 			return nil
 		}
@@ -272,7 +285,7 @@ func (self *Agent) advanceHandoff(ctx context.Context, view *teamView, assignmen
 			}
 		}
 		target := view.session(assignment.ComputerName, assignment.PaneID)
-		if project := view.projectOf[source]; source.IsLead && project != nil && target != nil {
+		if project := view.projectOf[source]; source.IsLead && project != nil && target != nil && !view.isYesWidened(source, target) {
 			_, err := tx.UpdateCodingProject(assignment.AgentID, project.ID, func(project *models.CodingProject) error {
 				project.LeadComputerName, project.LeadPaneID, project.LeadCodingSessionID = target.ComputerName, target.PaneID, target.CodingSessionID
 				project.LeadWorkingDirectory, project.LeadCodingAgentKind = target.WorkingDirectory, target.CodingAgentKind
@@ -352,7 +365,10 @@ func (self *Agent) typeAssignment(ctx context.Context, view *teamView, assignmen
 				return
 			}
 		}
-		if _, err := self.SendHerdrSession(ctx, assignment.AgentID, assignment.ComputerName, assignment.PaneID, step, nil); err != nil {
+		if isUncertain, err := self.typeIntoSession(ctx, assignment.AgentID, assignment.ComputerName, assignment.PaneID, step); isUncertain {
+			self.failAssignment(ctx, assignment, "%s may or may not have been given %q; look at it before you give it again: %s", assignment.PaneName, cutMarked(step, 100), err)
+			return
+		} else if err != nil {
 			log.Debugf("cannot type the work for %s yet: %s", assignment.PaneName, err)
 			return
 		}

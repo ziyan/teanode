@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -206,30 +207,24 @@ func watchedText(text string) string {
 	return cutMarked(strings.Join(strings.Fields(models.PlainText(text)), " "), watchedTextCharacters)
 }
 
-// changeStateOf is how a change stands in its repository's work.
-func changeStateOf(work *computer.RepositoryWork, changeUrl string) string {
-	for _, change := range work.OpenChanges {
-		if !strings.EqualFold(change.ChangeURL, changeUrl) {
-			continue
-		}
-		switch {
-		case change.HasConflict:
-			return "conflict"
-		case change.ChangeChecksState != "":
-			return "checks " + change.ChangeChecksState
-		}
-		return watchStateOpen
-	}
-	for _, change := range work.MergedChanges {
-		if strings.EqualFold(change.ChangeURL, changeUrl) {
-			return watchStateMerged
-		}
-	}
-	// A listing that was cut may only have left it out.
-	if work.IsTruncated {
+// changeStateOf is how the change that was asked about stands; empty when that
+// is not known.
+func changeStateOf(change *computer.RepositoryChange) string {
+	switch {
+	case change == nil:
 		return ""
+	case change.ChangeState == computer.ChangeStateMerged:
+		return watchStateMerged
+	case change.ChangeState == computer.ChangeStateClosed:
+		return watchStateClosed
+	case change.ChangeState != computer.ChangeStateOpen:
+		return ""
+	case change.HasConflict:
+		return "conflict"
+	case change.ChangeChecksState != "":
+		return "checks " + change.ChangeChecksState
 	}
-	return watchStateClosed
+	return watchStateOpen
 }
 
 func changeNewsOf(changeUrl, state string) string {
@@ -339,7 +334,7 @@ func (self *Agent) tellWatchersOf(ctx context.Context, agentId string, view *tea
 		}
 		// Typed first and noted after: told twice after a crash is better than
 		// never.
-		if _, err := self.SendHerdrSession(ctx, agentId, watcher.ComputerName, watcher.PaneID, message, nil); err != nil {
+		if isUncertain, err := self.typeIntoSession(ctx, agentId, watcher.ComputerName, watcher.PaneID, message); err != nil && !isUncertain {
 			log.Debugf("cannot tell %s what it waits for yet: %s", watcher.SessionName, err)
 			continue
 		}
@@ -373,13 +368,13 @@ func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamVi
 	look := &watchLook{watch: watch, seenStates: map[string]string{}}
 	switch watch.WatchKind {
 	case models.CodingWatchChange:
-		repositoryUrl := repositoryOfChange(watch.ChangeURL)
-		work, err := self.repositoryWork(ctx, agentId, repositoryUrl, view.sessions, watch.CreatedAt.Add(-24*time.Hour))
+		repositoryUrl, changeNumber := repositoryOfChange(watch.ChangeURL)
+		work, err := self.repositoryWork(ctx, agentId, repositoryUrl, changeNumber, view.sessions, watch.CreatedAt)
 		if err != nil {
 			log.Debugf("cannot read how %s stands: %s", watch.ChangeURL, err)
 			return nil
 		}
-		state := changeStateOf(work, watch.ChangeURL)
+		state := changeStateOf(work.AskedChange)
 		if state == "" {
 			return nil
 		}
@@ -462,12 +457,16 @@ func (self *Agent) lookAtGone(look *watchLook, key, name string, now time.Time) 
 	}
 }
 
-// repositoryOfChange is the page of the repository a change is in.
-func repositoryOfChange(changeUrl string) string {
+// repositoryOfChange is the page of the repository a change is in, and the
+// change's number there; empty and zero for another page.
+func repositoryOfChange(changeUrl string) (string, int) {
 	for _, separator := range []string{"/-/merge_requests/", "/pull/"} {
-		if repositoryUrl, _, isChange := strings.Cut(changeUrl, separator); isChange {
-			return repositoryUrl
+		if repositoryUrl, after, isChange := strings.Cut(changeUrl, separator); isChange {
+			number, _, _ := strings.Cut(after, "/")
+			if changeNumber, err := strconv.Atoi(number); err == nil && changeNumber > 0 {
+				return repositoryUrl, changeNumber
+			}
 		}
 	}
-	return ""
+	return "", 0
 }

@@ -223,6 +223,8 @@ type HerdrArguments struct {
 	// for, and MergedSince from when on its merged changes are wanted.
 	RepositoryURL string     `json:"repositoryUrl,omitempty"`
 	MergedSince   *time.Time `json:"mergedSince,omitempty"`
+	// ChangeNumber asks for that one pull or merge request instead.
+	ChangeNumber int `json:"changeNumber,omitempty"`
 }
 
 // HerdrFile is one file a send carries.
@@ -1042,7 +1044,7 @@ func RunHerdr(ctx context.Context, herdr *Herdr, action string, arguments *Herdr
 	case "herdr_team":
 		return herdr.teamReport(ctx)
 	case "herdr_work":
-		return herdr.repositoryWork(ctx, arguments.RepositoryURL, arguments.MergedSince)
+		return herdr.repositoryWork(ctx, arguments.RepositoryURL, arguments.ChangeNumber, arguments.MergedSince)
 	}
 	return nil, fmt.Errorf("%q is not something this program does", action)
 }

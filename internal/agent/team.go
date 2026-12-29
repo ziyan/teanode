@@ -95,6 +95,9 @@ type TeamComputer struct {
 	IsProgramTooOld bool                     `json:"isProgramTooOld"`
 	IsAnswering     bool                     `json:"isAnswering"`
 	ComputerHealth  *computer.ComputerHealth `json:"computerHealth"`
+	// areSessionsKnown says it listed its sessions just now: herdr may be down
+	// on a computer that answers, and then none of them is gone.
+	areSessionsKnown bool
 }
 
 // TeamSession is one coding session and what it does.
@@ -161,10 +164,12 @@ type TeamQuestion struct {
 
 // keptTeamReport is what a computer last reported.
 type keptTeamReport struct {
-	report     *computer.CodingTeamReport
-	sessions   []*computer.HerdrSession
-	isTooOld   bool
-	observedAt time.Time
+	report   *computer.CodingTeamReport
+	sessions []*computer.HerdrSession
+	isTooOld bool
+	// areSessionsKnown says herdr listed its sessions.
+	areSessionsKnown bool
+	observedAt       time.Time
 }
 
 // teamView is what the computers say now: the material of every answer here.
@@ -186,6 +191,7 @@ func (self *Agent) teamReportOf(ctx context.Context, agentId string, attached *a
 	if self.teamReports == nil {
 		self.teamReports = map[string]*keptTeamReport{}
 	}
+	// Never changed once it is in the map, so it can be read without the lock.
 	kept := self.teamReports[key]
 	self.teamMutex.Unlock()
 	if kept != nil && now.Sub(kept.observedAt) < teamReportKept {
@@ -199,7 +205,7 @@ func (self *Agent) teamReportOf(ctx context.Context, agentId string, attached *a
 		defer waitGroup.Done()
 		var sessions *[]*computer.HerdrSession
 		if sessions, sessionsErr = askHerdr[[]*computer.HerdrSession](ctx, attached, "herdr_list", &computer.HerdrArguments{}, herdrListWait); sessionsErr == nil {
-			fresh.sessions = *sessions
+			fresh.sessions, fresh.areSessionsKnown = *sessions, true
 		}
 	}()
 	if !fresh.isTooOld {
@@ -228,7 +234,9 @@ func (self *Agent) forgetTeamReports(agentId string) {
 	defer self.teamMutex.Unlock()
 	for key, kept := range self.teamReports {
 		if strings.HasPrefix(key, agentId+"\x00") {
-			kept.observedAt = kept.observedAt.Add(-teamReportKept)
+			older := *kept
+			older.observedAt = older.observedAt.Add(-teamReportKept)
+			self.teamReports[key] = &older
 		}
 	}
 }
@@ -268,7 +276,7 @@ func (self *teamView) add(computerName string, kept *keptTeamReport, isAnswering
 	if kept == nil {
 		return
 	}
-	one.IsProgramTooOld = kept.isTooOld
+	one.IsProgramTooOld, one.areSessionsKnown = kept.isTooOld, kept.areSessionsKnown
 	reported := map[string]*computer.CodingSessionReport{}
 	if kept.report != nil {
 		one.ComputerHealth = kept.report.Health
@@ -408,16 +416,18 @@ func (self *teamView) session(computerName, paneId string) *TeamSession {
 	return nil
 }
 
-// isAnswering says whether a computer answered just now.
+// isAnswering says whether a computer listed its sessions just now, so that one
+// that is not there is gone.
 func (self *teamView) isAnswering(computerName string) bool {
 	return slices.ContainsFunc(self.computers, func(one *TeamComputer) bool {
-		return strings.EqualFold(one.ComputerName, computerName) && one.IsAnswering
+		return strings.EqualFold(one.ComputerName, computerName) && one.IsAnswering && one.areSessionsKnown
 	})
 }
 
 // leadOf is a project's lead among sessions: the one that carries on the
 // conversation the person chose, wherever its pane is now, or else the one in
-// the pane they chose, which began a new conversation.
+// the pane they chose, which began a new conversation. A pane that was gone, or
+// is in another directory, is somebody else's now.
 func leadOf(project *models.CodingProject, sessions []*TeamSession) *TeamSession {
 	if project.LeadComputerName == "" {
 		return nil
@@ -430,7 +440,8 @@ func leadOf(project *models.CodingProject, sessions []*TeamSession) *TeamSession
 		if project.LeadCodingSessionID != "" && session.CodingSessionID == project.LeadCodingSessionID {
 			return session
 		}
-		if session.PaneID == project.LeadPaneID {
+		isSamePlace := project.LeadWorkingDirectory == "" || homeAsTilde(session.WorkingDirectory) == homeAsTilde(project.LeadWorkingDirectory)
+		if session.PaneID == project.LeadPaneID && project.LeadMissingSince == nil && isSamePlace {
 			inPane = session
 		}
 	}
@@ -526,7 +537,7 @@ func teamAttentionOf(session *TeamSession, now time.Time) string {
 // from the address of its page; empty for another address.
 func changeLabelOf(changeUrl string) string {
 	page, err := url.Parse(changeUrl)
-	if err != nil {
+	if err != nil || page.Scheme != "https" {
 		return ""
 	}
 	for path, mark := range map[string]string{"/pull/": "#", "/-/merge_requests/": "!"} {

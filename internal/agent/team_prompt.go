@@ -17,9 +17,10 @@ import (
 // written down.
 
 var (
-	deletingCommand = regexp.MustCompile(`(?:^|[\s;&|(` + "`" + `"'/])(?:rm|rmdir|unlink|shred|truncate|dd|mkfs\S*|wipefs)(?:\s|$)|\s-delete\b|\bgit\s+(?:\S+\s+)*clean\b|\brmtree\b`)
-	rootCommand     = regexp.MustCompile(`(?:^|[\s;&|(` + "`" + `"'/])(?:sudo|doas|su|pkexec|run0)(?:\s|$)`)
-	forcePush       = regexp.MustCompile(`(?s)\bgit\b.*\bpush\b.*(?:\s--force|\s-[a-zA-Z]*f|\s--mirror|\s--delete|\s-d\b|\s\+\S|\s:\S)`)
+	deletingCommand = regexp.MustCompile(`(?:^|[\s;&|(` + "`" + `"'/\\])(?:rm|rmdir|unlink|shred|truncate|dd|mkfs\S*|wipefs)(?:\s|$)|\s-delete\b|\bgit\s+(?:\S+\s+)*clean\b|\brmtree\b`)
+	rootCommand     = regexp.MustCompile(`(?:^|[\s;&|(` + "`" + `"'/\\])(?:sudo|doas|su|pkexec|run0)(?:\s|$)`)
+	forcePush       = regexp.MustCompile(`(?s)\bgit\b.*\bpush\b.*(?:\s--force|\s-[a-zA-Z]*f|\s--mirror|\s--delete|\s-d\b|\s["']?\+\S|\s["']?:\S)`)
+	bareChange      = regexp.MustCompile(`(?:^|[\s;&|(])(?:cd|pushd|popd|chdir)[ \t]*(?:$|[;&|)\n-])`)
 	pathInCommand   = regexp.MustCompile("[^\\s;&|()<>\"'`=,]+")
 )
 
@@ -60,6 +61,10 @@ func isPromptForPerson(project *models.CodingProject, text, workingDirectory str
 // under /tmp is nobody's work.
 func isReachingOutside(text, workingDirectory string) bool {
 	if strings.ContainsAny(text, "$`") && !strings.Contains(text, "\n$ ") || strings.Count(text, "$") > strings.Count(text, "\n$ ") || strings.Contains(text, "xargs") {
+		return true
+	}
+	// Without a directory it goes home, or to where it was before.
+	if bareChange.MatchString(text) {
 		return true
 	}
 	directory := homeAsTilde(workingDirectory)
@@ -112,8 +117,8 @@ func (self *Agent) answerCommandPrompt(agentId string, attached *attachedCompute
 		return false
 	}
 	answered, err := self.AnswerHerdrQuestion(ctx, agentId, attached.name, session.PaneID, question.QuestionFingerprint, []int{option.OptionNumber}, []string{option.OptionLabel}, "")
-	if err != nil || !answered.IsAnswerAccepted {
-		log.Warningf("cannot say yes to the command %q on %q asks about: %v", seen.SessionName, attached.name, err)
+	if err != nil {
+		log.Warningf("cannot say yes to the command %q on %q asks about: %s", seen.SessionName, attached.name, err)
 		return false
 	}
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
@@ -123,7 +128,7 @@ func (self *Agent) answerCommandPrompt(agentId string, attached *attachedCompute
 	}); err != nil {
 		log.Warningf("cannot write down a prompt answered for %q: %s", seen.SessionName, err)
 	}
-	return true
+	return answered.IsAnswerAccepted
 }
 
 // answerWaitingPrompts looks at the prompts that wait already in a project

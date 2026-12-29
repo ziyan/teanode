@@ -425,7 +425,13 @@ func (self *Agent) deliverCodingAnswer(ctx context.Context, asked *TeamQuestion)
 		return settle(func(question *models.CodingQuestion) { question.DeliveryError = text }), text
 	}
 	message := fmt.Sprintf("The person's answer to %s%s (%s): %s", asked.QuestionLabel, forWhom, cutMarked(models.PlainText(question.QuestionText), 200), question.AnswerText)
-	if _, err := self.SendHerdrSession(ctx, agentId, target.ComputerName, target.PaneID, message, nil); err != nil {
+	if isUncertain, err := self.typeIntoSession(ctx, agentId, target.ComputerName, target.PaneID, message); isUncertain {
+		text := fmt.Sprintf("%s on %s may not have been told; look at it: %s", target.SessionName, target.ComputerName, err)
+		return settle(func(question *models.CodingQuestion) {
+			now := time.Now()
+			question.DeliveredAt, question.DeliveryError = &now, text
+		}), text
+	} else if err != nil {
 		text := "not typed in yet: " + err.Error()
 		return settle(func(question *models.CodingQuestion) { question.DeliveryError = text }), text
 	}

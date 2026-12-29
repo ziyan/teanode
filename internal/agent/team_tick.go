@@ -145,7 +145,7 @@ func (self *Agent) updateStatus(ctx context.Context, view *teamView, project *mo
 		self.postStatus(ctx, view, project, nil, "")
 		return
 	}
-	if _, err := self.SendHerdrSession(ctx, project.AgentID, lead.ComputerName, lead.PaneID, statusRequest, nil); err != nil {
+	if isUncertain, err := self.typeIntoSession(ctx, project.AgentID, lead.ComputerName, lead.PaneID, statusRequest); err != nil && !isUncertain {
 		log.Debugf("cannot ask the lead of %q for its status: %s", project.ProjectName, err)
 		self.postStatus(ctx, view, project, lead, "")
 	}

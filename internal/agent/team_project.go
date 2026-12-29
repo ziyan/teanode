@@ -190,7 +190,7 @@ func (self *Agent) projectWork(ctx context.Context, agentId string, project *mod
 		go func() {
 			slots <- struct{}{}
 			defer func() { <-slots; done <- struct{}{} }()
-			works[index], failures[index] = self.repositoryWork(ctx, agentId, repositoryUrl, sessions, since)
+			works[index], failures[index] = self.repositoryWork(ctx, agentId, repositoryUrl, 0, sessions, since)
 		}()
 	}
 	for range repositories {
@@ -214,8 +214,11 @@ func (self *Agent) projectWork(ctx context.Context, agentId string, project *mod
 
 // repositoryWork asks the computers with a session in a repository for its
 // work, one after another until one that is signed in answers.
-func (self *Agent) repositoryWork(ctx context.Context, agentId, repositoryUrl string, sessions []*TeamSession, since time.Time) (*computer.RepositoryWork, error) {
+func (self *Agent) repositoryWork(ctx context.Context, agentId, repositoryUrl string, changeNumber int, sessions []*TeamSession, since time.Time) (*computer.RepositoryWork, error) {
 	key := agentId + "\x00" + repositoryUrl
+	if changeNumber > 0 {
+		key += fmt.Sprintf("\x00%d", changeNumber)
+	}
 	self.teamMutex.Lock()
 	if self.teamWork == nil {
 		self.teamWork = map[string]*keptTeamWork{}
@@ -239,7 +242,7 @@ func (self *Agent) repositoryWork(ctx context.Context, agentId, repositoryUrl st
 	}
 	read := &keptTeamWork{err: errors.New("no computer that answers can read it"), since: since}
 	for _, one := range asked {
-		work, err := askHerdr[computer.RepositoryWork](ctx, one, "herdr_work", &computer.HerdrArguments{RepositoryURL: repositoryUrl, MergedSince: &since}, 50*time.Second)
+		work, err := askHerdr[computer.RepositoryWork](ctx, one, "herdr_work", &computer.HerdrArguments{RepositoryURL: repositoryUrl, ChangeNumber: changeNumber, MergedSince: &since}, 50*time.Second)
 		if err == nil {
 			read.work, read.err = work, nil
 			break
@@ -364,14 +367,18 @@ type CodingProjectChange struct {
 // it is would have asked the person about.
 func (self *CodingProjectChange) loosensPrompts(project *models.CodingProject) bool {
 	isAlwaysYes := project.CommandPromptPolicy == models.CodingCommandPromptAlwaysYes
-	if self.CommandPromptPolicy != nil && models.CodingCommandPromptPolicy(*self.CommandPromptPolicy) == models.CodingCommandPromptAlwaysYes && !isAlwaysYes {
+	if self.CommandPromptPolicy != nil && models.CodingCommandPromptPolicy(strings.TrimSpace(*self.CommandPromptPolicy)) == models.CodingCommandPromptAlwaysYes && !isAlwaysYes {
 		return true
 	}
 	return (self.IsAskingBeforeDelete != nil && !*self.IsAskingBeforeDelete && project.IsAskingBeforeDelete) ||
 		(self.IsAskingBeforeSudoOrForcePush != nil && !*self.IsAskingBeforeSudoOrForcePush && project.IsAskingBeforeSudoOrForcePush) ||
 		// What belongs to a project that says yes gets the yes too.
 		(isAlwaysYes && self.SessionMatches != nil && !slices.Equal(*self.SessionMatches, project.SessionMatches)) ||
-		(isAlwaysYes && self.LeadPaneID != nil && *self.LeadPaneID != "" && *self.LeadPaneID != project.LeadPaneID)
+		(isAlwaysYes && self.changesLead(project) && *self.LeadPaneID != "")
+}
+
+func (self *CodingProjectChange) changesLead(project *models.CodingProject) bool {
+	return self.LeadPaneID != nil && (*self.LeadPaneID != project.LeadPaneID || (self.LeadComputerName != nil && *self.LeadComputerName != project.LeadComputerName))
 }
 
 // SaveCodingProject changes a project, or makes one when projectId is empty.
@@ -405,7 +412,7 @@ func (self *Agent) SaveCodingProject(ctx context.Context, agentId, projectId str
 	// The lead's conversation and directory are read from its session, so that
 	// it is found again when its pane changes.
 	var lead *TeamSession
-	isLeadChanged := change.LeadPaneID != nil && (*change.LeadPaneID != project.LeadPaneID || (change.LeadComputerName != nil && *change.LeadComputerName != project.LeadComputerName))
+	isLeadChanged := change.changesLead(project)
 	if isLeadChanged && *change.LeadPaneID != "" {
 		computerName := project.LeadComputerName
 		if change.LeadComputerName != nil {
@@ -652,7 +659,7 @@ func (self *Agent) AskCodingLead(ctx context.Context, agentId, projectId, text s
 	if lead == nil {
 		return nil, teamRefusal("the lead of %s is not running on %s now", project.ProjectName, project.LeadComputerName)
 	}
-	if _, err := self.SendHerdrSession(ctx, agentId, lead.ComputerName, lead.PaneID, text, nil); err != nil {
+	if _, err := self.typeIntoSession(ctx, agentId, lead.ComputerName, lead.PaneID, text); err != nil {
 		return nil, teamRefusal("%s", err)
 	}
 	self.forgetTeamReports(agentId)
