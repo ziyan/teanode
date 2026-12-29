@@ -39,7 +39,7 @@ struct CodingTeamStrip: View {
 
 private struct CodingAccountMiniView: View {
     let account: CodingAccount
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 38
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 54
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var week: CodingUsageWindow? { account.usageWindows.first(where: \.isLong) }
@@ -57,19 +57,22 @@ private struct CodingAccountMiniView: View {
     var body: some View {
         VStack(spacing: 4) {
             ZStack {
-                Circle().stroke(Color.secondary.opacity(0.18), lineWidth: 5)
-                Circle().trim(from: 0, to: remaining(week))
+                Circle().inset(by: 2.5).stroke(Color.secondary.opacity(0.18), lineWidth: 5)
+                Circle().inset(by: 2.5).trim(from: 0, to: remaining(week))
                     .stroke(isLow(week) ? Color.orange : Color.accentColor.opacity(0.65), style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                Circle().inset(by: 9).stroke(Color.secondary.opacity(0.18), lineWidth: 5)
-                Circle().inset(by: 9).trim(from: 0, to: remaining(short))
+                Circle().inset(by: 9.5).stroke(Color.secondary.opacity(0.18), lineWidth: 5)
+                Circle().inset(by: 9.5).trim(from: 0, to: remaining(short))
                     .stroke(isLow(short) ? Color.orange : Color.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 if account.isUsageLow || account.isUsedUp == true {
+                    // Sized by the ring, so its corners stay inside it.
                     Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: size * 0.29))
                         .foregroundStyle(.orange)
+                        .offset(y: -size * 0.03)
                 } else if let left = [week, short].compactMap({ $0 }).map({ Int((remaining($0) * 100).rounded()) }).min() {
-                    Text("\(left)").font(.headline.monospacedDigit())
+                    Text("\(left)").font(.system(size: size * 0.27, weight: .semibold).monospacedDigit())
                 }
             }
             .frame(width: size, height: size)

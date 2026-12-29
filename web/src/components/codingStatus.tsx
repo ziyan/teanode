@@ -61,9 +61,10 @@ export function CodingOverviewStrip({ accounts, computers }: { accounts: TeamAcc
         const lowWeek = low && weekLeft !== null && weekLeft <= (shortLeft ?? 100)
         const lowShort = low && shortLeft !== null && shortLeft <= (weekLeft ?? 100)
         const until = (short?.resetsAt && (shortLeft ?? 100) <= (weekLeft ?? 100) ? short.resetsAt : week?.resetsAt) || account.usedUpUntil
-        const hasSharedPlan = accounts.some((other) => other !== account && other.codingAgentKind === account.codingAgentKind && other.planName === account.planName)
-        const accountLabel = (hasSharedPlan ? account.organizationName || account.accountEmail : account.planName)
-          || account.organizationName || account.accountEmail
+        const others = accounts.filter((other) => other !== account && other.codingAgentKind === account.codingAgentKind)
+        const accountLabel = (['planName', 'organizationName'] as const)
+          .find((field) => account[field] && others.every((other) => other[field] !== account[field]))
+        const accountText = (accountLabel && account[accountLabel]) || account.accountEmail || account.organizationName || account.planName
         const backAt = low && until ? new Date(until) : null
         const backText = backAt ? t('coding.backAt', { time: backAt.toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' }) }) : ''
         const backShortText = backAt ? t('coding.backAt', { time: backAt.toLocaleTimeString(language, { hour: 'numeric' }) }) : ''
@@ -76,10 +77,10 @@ export function CodingOverviewStrip({ accounts, computers }: { accounts: TeamAcc
               <circle cx="32" cy="32" r="19" className="track" />
               <circle cx="32" cy="32" r="19" className={lowShort ? 'fill is-low' : 'fill'} strokeDasharray={`${(shortLeft ?? 0) * 1.194} 120`} />
             </svg>
-            <strong>{low ? <svg className="coding-status-warning" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 23 22H1Z" /><path d="M12 8v7m0 3v.5" /></svg> : remainder}</strong>
+            <strong>{low ? <svg className="coding-status-warning" viewBox="-1 2 26 26" aria-hidden="true"><path d="M12 2 23 22H1Z" /><path d="M12 8v7m0 3v.5" /></svg> : remainder}</strong>
           </div>
           <b>{codingAgentName(account.codingAgentKind)}</b>
-          <span className="muted" title={accountLabel}>{accountLabel}</span>
+          <span className="muted" title={accountText}>{accountText}</span>
           {backAt ? <small className="warn" title={backText} aria-label={backText}>{backShortText}</small> : null}
         </div>
       })}</div>
@@ -334,36 +335,39 @@ export function CodingProjectCard({ teamProject, onChanged, onOpen, onAssign, on
         : t('coding.paused')}</span> : null}
       <ProjectProgress progressFraction={teamProject.progressFraction} progressChange={teamProject.progressChange} />
     </div>
-    {project.headlineText ? <p className="coding-project-headline">{project.headlineText}</p>
-      : lead?.lastAgentText
-        ? <div className="coding-project-headline coding-project-fallback"><Markdown text={
-            lead.lastAgentOpeningText || lead.lastAgentText.split(/\n\s*\n/)[0]
-          } /></div>
-        : null}
-    <ProjectSteps steps={project.projectSteps} />
-    {question ? <ProjectQuestion key={question.question.id} question={{
-      questionId: question.question.id, questionLabel: question.questionLabel,
-      questionText: question.question.questionText, questionDetail: question.question.questionDetail,
-      suggestedAnswer: question.question.suggestedAnswer, answerOptions: question.question.answerOptions,
-      isUrgent: question.question.isUrgent,
-    }} onAnswered={onChanged} /> : null}
-    {teamProject.laterQuestionCount > 0 ? <p className="muted">{plural(teamProject.laterQuestionCount, {
-      one: 'coding.laterOne', other: 'coding.laterOther',
-    })}</p> : null}
-    {sessions.length ? <div className="coding-project-sessions">
-      {shownSessions.map((session) => <button key={`${session.computerName}/${session.paneId}`}
-        type="button" onClick={() => navigate(codingPagePath({ computer: session.computerName, paneId: session.paneId }))}>
-        <span className={session.herdrSessionState === 'working' ? 'coding-session-dot is-working' : 'coding-session-dot'} />
-        <strong>{session.sessionName}</strong>
-        <span className="muted">{session.progressText || t(`herdr.state.${session.herdrSessionState}` as 'herdr.state.idle')}</span>
-        {session.progressFraction != null ? <span className="muted">{Math.round(session.progressFraction * 100)}%</span> : null}
-      </button>)}
-      {remainingSessions.length > 0 ? <p className="muted">{t('coding.moreSessions', {
-        count: remainingSessions.length,
-        working: remainingSessions.filter((session) => session.herdrSessionState === 'working').length,
-      })}</p> : null}
-    </div> : null}
-    <FactRows factRows={project.factRows} />
+    <div className="coding-project-card-body">
+      <div>
+        {project.headlineText ? <p className="coding-project-headline">{project.headlineText}</p>
+          : lead?.lastAgentText
+            ? <div className="coding-project-headline coding-project-fallback"><Markdown text={
+                lead.lastAgentOpeningText || lead.lastAgentText.split(/\n\s*\n/)[0]
+              } /></div>
+            : null}
+        <ProjectSteps steps={project.projectSteps} />
+        {question ? <ProjectQuestion key={question.question.id} question={{
+          questionId: question.question.id, questionLabel: question.questionLabel,
+          questionText: question.question.questionText, questionDetail: question.question.questionDetail,
+          suggestedAnswer: question.question.suggestedAnswer, answerOptions: question.question.answerOptions,
+          isUrgent: question.question.isUrgent,
+        }} onAnswered={onChanged} /> : null}
+        {teamProject.laterQuestionCount > 0 ? <p className="muted">{plural(teamProject.laterQuestionCount, {
+          one: 'coding.laterOne', other: 'coding.laterOther',
+        })}</p> : null}
+        <FactRows factRows={project.factRows} />
+      </div>
+      {sessions.length ? <div className="coding-project-sessions">
+        {shownSessions.map((session) => <button key={`${session.computerName}/${session.paneId}`}
+          type="button" onClick={() => navigate(codingPagePath({ computer: session.computerName, paneId: session.paneId }))}>
+          <span className={session.herdrSessionState === 'working' ? 'coding-session-dot is-working' : 'coding-session-dot'} />
+          <strong>{session.sessionName}</strong>
+          <span className="muted">{session.progressText || t(`herdr.state.${session.herdrSessionState}` as 'herdr.state.idle')}</span>
+          {session.progressFraction != null ? <span className="muted">{Math.round(session.progressFraction * 100)}%</span> : null}
+        </button>)}
+        {remainingSessions.length > 0 ? <p className="muted">{plural(remainingSessions.length, { one: 'coding.moreSessionsOne', other: 'coding.moreSessionsOther' }, {
+          working: remainingSessions.filter((session) => session.herdrSessionState === 'working').length,
+        })}</p> : null}
+      </div> : null}
+    </div>
     <div className="coding-project-card-foot">
       <span className="coding-project-card-counts">{teamProject.changeCounts ? <>
         {teamProject.changeCounts.mergedTodayCount ? <CountPhrase count={teamProject.changeCounts.mergedTodayCount}

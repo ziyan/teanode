@@ -26956,7 +26956,8 @@ a.feed-file-row:hover {
   place-items: center;
   font-size: var(--text-body);
 }
-.coding-status-warning { width: 23px; height: 23px; }
+/* Within the inner ring: 42% of it at every size of the ring. */
+.coding-status-warning { width: 42%; height: 42%; }
 .coding-status-warning path:first-child { fill: var(--warn); }
 .coding-status-warning path:last-child { fill: none; stroke: var(--surface); stroke-width: 2.5; stroke-linecap: round; }
 
@@ -27008,15 +27009,17 @@ a.feed-file-row:hover {
 .coding-status-summary strong, .coding-project-card-counts strong { color: var(--text); }
 .coding-project-card-counts .danger, .coding-project-card-counts .danger strong { color: var(--bad); }
 
-.coding-project-grid {
-  columns: 2;
-  column-gap: var(--space-3);
-}
-
 .coding-project-card {
   min-width: 0;
-  break-inside: avoid;
   margin-bottom: var(--space-3);
+}
+
+/* What goes on, and who works on it beside that where there is room. */
+.coding-project-card-body { display: grid; gap: 0 var(--space-5); }
+.coding-project-card-body > div { min-width: 0; }
+@media (width > 1100px) {
+  .coding-project-card-body { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .coding-project-card-body > :only-child { grid-column: 1 / -1; }
 }
 
 .coding-project-card-head {
@@ -27074,16 +27077,18 @@ a.feed-file-row:hover {
 .project-status-steps .is-waiting-for-person .step-circle { fill: var(--warn); stroke: var(--warn); }
 .project-status-steps .is-waiting-for-person .step-dot { fill: var(--surface); }
 .project-status-steps .is-in-progress, .project-status-steps .is-waiting-for-person { color: var(--text); font-weight: 700; }
-.project-status-step-label { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.project-status-step-label { display: -webkit-box; padding: 0 var(--space-1); overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 @media (width <= 300px) { .project-status-steps li { min-width: 60px; } }
 .project-status-question { margin: var(--space-3) 0; padding: var(--space-3); border-radius: var(--radius-2); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); }
 .project-status-question-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-2); }
 .project-status-question form, .coding-project-ask { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
 .project-status-question textarea, .coding-project-ask textarea { width: 100%; box-sizing: border-box; }
-.coding-project-sessions { display: grid; gap: var(--space-1); margin: var(--space-3) 0; }
+.coding-project-sessions { display: grid; align-content: start; gap: var(--space-1); margin: var(--space-3) 0; }
 .coding-project-sessions button { display: flex; gap: var(--space-2); align-items: baseline; width: 100%; min-width: 0; padding: 0; border: 0; background: none; text-align: left; }
 .coding-project-sessions button > :last-child { margin-left: auto; }
-.coding-project-sessions button span { min-width: 0; overflow-wrap: anywhere; }
+.coding-project-sessions button strong { flex: 0 0 auto; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coding-project-sessions button span { min-width: 0; overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.coding-project-sessions button > :last-child:not(:nth-child(3)) { flex: 0 0 auto; }
 .coding-session-dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
 .coding-session-dot.is-working { background: var(--leaf); }
 .coding-project-card-foot { display: flex; gap: var(--space-1); align-items: center; justify-content: space-between; padding-top: var(--space-2); border-top: 1px solid var(--border); }
@@ -27115,10 +27120,6 @@ a.feed-file-row:hover {
 .herdr-key-more label:not(.checkbox) { display: grid; }
 .coding-sessions-back { display: inline-flex; align-items: center; gap: var(--space-1); }
 .coding-sessions-back > a:last-child { color: var(--text); text-decoration: underline; }
-
-@media (width <= 760px) {
-  .coding-project-grid { columns: 1; }
-}
 
 .coding-card-head > button:last-child {
   margin-left: auto;

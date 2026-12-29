@@ -186,7 +186,7 @@ export function CodingTeamPage() {
       {team.projects.length === 0 && computerNames.length > 0 ? (
         <SettingsEmpty>{t('coding.noProjects')}</SettingsEmpty>
       ) : null}
-      <div className="coding-project-grid">
+      <div>
         {team.projects.map((teamProject) => (
           <CodingProjectCard key={teamProject.project.id} teamProject={teamProject} onChanged={reload}
             onOpen={() => setOpeningProject(teamProject)} onAssign={() => setAssignStart({})}
