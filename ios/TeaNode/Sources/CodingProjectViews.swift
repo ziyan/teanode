@@ -29,8 +29,8 @@ struct CodingProjectScreen: View {
                     Section {
                         CodingProjectOverview(teamProject: teamProject, isDetailed: true)
                             .redacted(reason: .placeholder)
-                        ProgressView().frame(maxWidth: .infinity)
                             .accessibilityIdentifier("coding-project-placeholder")
+                        ProgressView().frame(maxWidth: .infinity)
                     }
                 } else {
                     Section {
@@ -56,8 +56,8 @@ struct CodingProjectScreen: View {
                         Text("Project progress").font(.subheadline)
                     }
                     .redacted(reason: .placeholder)
+                    .accessibilityIdentifier("coding-project-placeholder")
                     ProgressView().frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("coding-project-placeholder")
                 }
             }
         }

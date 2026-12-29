@@ -33,18 +33,18 @@ final class CodingSessionMenuTests: XCTestCase {
         let content = app.descendants(matching: .any)["coding-project-content"]
         XCTAssertTrue(content.waitForExistence(timeout: Self.firstScreenTimeout))
         let merged = app.staticTexts["1 merged"]
-        for _ in 0..<5 where !merged.exists { app.swipeUp() }
+        for _ in 0..<12 where !merged.exists { app.swipeUp() }
         XCTAssertTrue(merged.exists)
 
         // The pages underneath keep their own bars, so name the one to leave.
         app.navigationBars["Garden"].buttons["BackButton"].tap()
-        XCTAssertTrue(app.buttons["All accounts"].waitForExistence(timeout: 10))
-        let garden = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Garden")).firstMatch
+        XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: 10))
+        let garden = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Garden")).firstMatch
         scroll(to: garden, in: app)
         garden.tap()
         XCTAssertTrue(content.waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1)
-        for _ in 0..<5 where !merged.exists { app.swipeUp() }
+        for _ in 0..<12 where !merged.exists { app.swipeUp() }
         XCTAssertTrue(merged.exists)
     }
 
@@ -56,7 +56,7 @@ final class CodingSessionMenuTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-team-busy"]
         app.launch()
-        XCTAssertTrue(app.buttons["All accounts"].waitForExistence(timeout: Self.firstScreenTimeout))
+        XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: Self.firstScreenTimeout))
 
         for name in ["Garden", "Seed list", "Watering plan"] {
             let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
@@ -66,7 +66,8 @@ final class CodingSessionMenuTests: XCTestCase {
             XCTAssertTrue(back.waitForExistence(timeout: 10))
             Thread.sleep(forTimeInterval: 1)
             back.tap()
-            XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: 5), "\(name) opened more than one screen")
+            // A page left on top would cover the row.
+            XCTAssertTrue(row.waitForExistence(timeout: 5) && isInReach(row, in: app), "\(name) opened more than one screen")
         }
     }
 
@@ -78,7 +79,7 @@ final class CodingSessionMenuTests: XCTestCase {
         app.launch()
 
         let projectActions = app.buttons["Project actions"].firstMatch
-        XCTAssertTrue(app.buttons["All accounts"].waitForExistence(timeout: Self.firstScreenTimeout))
+        XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: Self.firstScreenTimeout))
         scroll(to: projectActions, in: app)
         projectActions.tap()
         XCTAssertTrue(app.buttons["Open a session"].waitForExistence(timeout: 5))
@@ -116,14 +117,31 @@ final class CodingSessionMenuTests: XCTestCase {
         reveal(toolCall, in: app)
     }
 
-    /// Scrolls a third of the screen at a time: a swipe can jump past a row.
+    /// Whether a press on the middle of the element reaches it: the bars at the
+    /// top and the bottom float over the list.
+    @MainActor
+    private func isInReach(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        let place = element.frame.midY / app.frame.height
+        return place > 0.16 && place < 0.8 && element.isHittable
+    }
+
+    /// Drags by parts of a screen: a swipe can jump past a row, and at the
+    /// largest text size a card is several screens long.
     @MainActor
     private func scroll(to element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<12 where !element.isHittable {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+        for _ in 0..<30 {
+            let ends: (from: CGFloat, to: CGFloat)
+            if !element.exists {
+                ends = (0.78, 0.25)
+            } else if isInReach(element, in: app) {
+                return
+            } else {
+                ends = element.frame.midY > app.frame.midY ? (0.7, 0.45) : (0.45, 0.7)
+            }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: ends.from))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: ends.to)))
         }
-        XCTAssertTrue(element.isHittable)
+        XCTFail("\(element) cannot be scrolled to")
     }
 
     @MainActor
