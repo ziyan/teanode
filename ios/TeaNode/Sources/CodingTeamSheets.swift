@@ -515,6 +515,7 @@ struct CodingOrderSheet: View {
     let model: CodingTeamModel
     @Binding var doneText: String?
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
     @State private var projects: [CodingTeamProject]
     @State private var shownMost: [String: Int]
@@ -535,13 +536,14 @@ struct CodingOrderSheet: View {
             List {
                 Section {
                     ForEach(projects) { teamProject in
-                        Stepper(value: shownBinding(teamProject.id), in: 0...20) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: teamProject.project.projectName).font(.headline)
-                                Text("\(shownMost[teamProject.id] ?? 0) shown, \(teamProject.laterQuestionCount) held back")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                        if dynamicTypeSize.isAccessibilitySize {
+                            VStack(alignment: .leading) {
+                                words(of: teamProject)
+                                Stepper(value: shownBinding(teamProject.id), in: 0...20) { words(of: teamProject) }
+                                    .labelsHidden()
                             }
+                        } else {
+                            Stepper(value: shownBinding(teamProject.id), in: 0...20) { words(of: teamProject) }
                         }
                     }
                     .onMove { projects.move(fromOffsets: $0, toOffset: $1) }
@@ -567,6 +569,15 @@ struct CodingOrderSheet: View {
             .toast(done: $unusedText, problem: $problemText)
         }
         .interactiveDismissDisabled(isBusy)
+    }
+
+    private func words(of teamProject: CodingTeamProject) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: teamProject.project.projectName).font(.headline)
+            Text("\(shownMost[teamProject.id] ?? 0) shown, \(teamProject.laterQuestionCount) held back")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
     }
 
     private func shownBinding(_ projectId: String) -> Binding<Int> {
