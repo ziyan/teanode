@@ -73,8 +73,8 @@ type AgentHerdrMutation interface {
 	WatchAgentHerdrSession(ctx context.Context, arguments WatchAgentHerdrSessionArguments) (*AgentHerdrSessionView, error)
 
 	// Start a coding agent, claude or codex, in a new herdr pane in a
-	// directory on a computer: a new tab of the workspace named after the
-	// directory, or a new workspace. Given paneId, it opens beside that
+	// directory on a computer: prefer a tab by folder, workspace name, then
+	// repository. Otherwise create a workspace. Given paneId, it opens beside that
 	// pane instead: a new tab in its workspace, in its directory and with
 	// its coding agent unless directory and codingAgentKind say otherwise.
 	// One that stops at a question as it starts is open and asking it.
@@ -246,6 +246,8 @@ type AgentHerdrSessionView struct {
 	// PaneName is the pane as the person finds it in herdr: workspace, tab
 	// and agent; every argument that takes paneId takes it too.
 	PaneName string `json:"paneName"`
+	// OpenPlacement explains why open chose this workspace.
+	OpenPlacement string `json:"openPlacement,omitempty"`
 	// The workspace and tab the pane is in, as herdr numbers and labels
 	// them; empty when herdr's lists could not be read. IsTabFocused says
 	// herdr shows that tab on the computer's screen now.
@@ -704,7 +706,7 @@ func herdrSessionView(computerName string, session *computer.HerdrSession) *Agen
 	}
 	view := &AgentHerdrSessionView{
 		Computer: computerName, PaneID: session.PaneID, PaneName: session.PaneName,
-		WorkspaceID: session.WorkspaceID, WorkspaceLabel: session.WorkspaceLabel, WorkspaceNumber: session.WorkspaceNumber,
+		OpenPlacement: session.OpenPlacement, WorkspaceID: session.WorkspaceID, WorkspaceLabel: session.WorkspaceLabel, WorkspaceNumber: session.WorkspaceNumber,
 		TabID: session.TabID, TabLabel: session.TabLabel, TabNumber: session.TabNumber, IsTabFocused: session.IsTabFocused,
 		CodingAgentKind: session.CodingAgentKind, CodingSessionID: session.CodingSessionID,
 		HerdrSessionState: session.HerdrSessionState, HerdrAgentStatus: session.HerdrAgentStatus, PaneTitle: session.PaneTitle,

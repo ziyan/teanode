@@ -1,6 +1,7 @@
 package computer
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -136,6 +137,8 @@ type HerdrSession struct {
 	// The id says nothing to a person; this is what is shown, and either
 	// names a pane to every action.
 	PaneName string `json:"paneName"`
+	// OpenPlacement explains why open chose this workspace.
+	OpenPlacement string `json:"openPlacement,omitempty"`
 	// The workspace and tab the pane is in, as herdr numbers and labels
 	// them; empty when herdr's lists could not be read.
 	WorkspaceID     string `json:"workspaceId"`
@@ -1513,15 +1516,35 @@ func herdrAgentNameOf(label string) string {
 	return strings.Trim(herdrAgentNamePattern.ReplaceAllString(strings.ToLower(strings.TrimSpace(label)), "-"), "-")
 }
 
-// open starts a coding agent in a pane of its own, in a directory of the
-// person's: a new tab of the workspace named after the directory when there
-// is one, a new workspace otherwise, so it is found where the person would
-// look. A coding agent that stops at a question as it starts (whether to
-// trust the folder) is open, and asking it.
-//
-// Given a pane, it opens beside that pane instead: a new tab in the pane's
-// workspace, in its directory and with its coding agent unless the
-// arguments say otherwise.
+func (self *Herdr) workspaceForOpen(ctx context.Context, directory string, agents []*herdrAgent) (string, string, error) {
+	for _, agent := range agents {
+		if agent.WorkspaceID != "" && filepath.Clean(cmp.Or(agent.ForegroundCwd, agent.Cwd)) == filepath.Clean(directory) {
+			return agent.WorkspaceID, "new tab in the same folder", nil
+		}
+	}
+	workspaces, err := self.client.listWorkspaces(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	for _, workspace := range workspaces {
+		if strings.EqualFold(strings.TrimSpace(workspace.Label), filepath.Base(directory)) {
+			return workspace.WorkspaceID, "new tab in the workspace named after the folder", nil
+		}
+	}
+	self.team.mutex.Lock()
+	defer self.team.mutex.Unlock()
+	now := time.Now()
+	if repository := self.team.repositoryOf(ctx, directory, now); repository != "" {
+		for _, agent := range agents {
+			if agent.WorkspaceID != "" && self.team.repositoryOf(ctx, cmp.Or(agent.ForegroundCwd, agent.Cwd), now) == repository {
+				return agent.WorkspaceID, "new tab in the same repository", nil
+			}
+		}
+	}
+	return "", "new workspace", nil
+}
+
+// open uses the named pane's defaults only for arguments left out.
 func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrSession, error) {
 	kind := strings.ToLower(strings.TrimSpace(arguments.CodingAgentKind))
 	directory := strings.TrimSpace(arguments.Directory)
@@ -1552,18 +1575,15 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	if info, err := os.Stat(directory); err != nil || !info.IsDir() {
 		return nil, fmt.Errorf("%s is not a directory on this computer", directory)
 	}
-	workspaces, err := self.client.listWorkspaces(ctx)
+	agents, err := self.client.listAgents(ctx)
 	if err != nil {
 		return nil, err
 	}
-	workspaceId := besideWorkspaceId
-	for _, workspace := range workspaces {
-		if workspaceId != "" {
-			break
-		}
-		if strings.EqualFold(strings.TrimSpace(workspace.Label), filepath.Base(directory)) {
-			workspaceId = workspace.WorkspaceID
-			break
+	workspaceId, placement := besideWorkspaceId, "new tab beside the selected pane"
+	if workspaceId == "" {
+		workspaceId, placement, err = self.workspaceForOpen(ctx, directory, agents)
+		if err != nil {
+			return nil, err
 		}
 	}
 	// A name of herdr's kind, not taken by another agent: the one asked
@@ -1575,10 +1595,6 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 		label = filepath.Base(directory)
 	} else if label == "" {
 		label = herdrAgentNames[kind]
-	}
-	agents, err := self.client.listAgents(ctx)
-	if err != nil {
-		return nil, err
 	}
 	isTaken := map[string]bool{}
 	for _, agent := range agents {
@@ -1659,6 +1675,11 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	deadline := time.Now().Add(herdrOpenSettle)
 	for {
 		session, err := self.session(ctx, paneId)
+		if session != nil {
+			opened := *session
+			opened.OpenPlacement = placement
+			session = &opened
+		}
 		if (err == nil && session.CodingAgentKind != "") || time.Now().After(deadline) {
 			return session, err
 		}
