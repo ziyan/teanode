@@ -155,7 +155,7 @@ func (self *transaction) syncRecordingKnowledgeStep(userId, recordingId string, 
 // per recording, so several requests in a row queue one sync, and the sync
 // reads what is stored when it runs, so repeating it is harmless.
 func (self *transaction) QueueRecordingKnowledgeSync(userId, recordingId string) error {
-	recordingSource, err := self.GetRecording(userId, recordingId)
+	recordingSource, err := self.LockRecording(userId, recordingId)
 	if err != nil {
 		return err
 	}
