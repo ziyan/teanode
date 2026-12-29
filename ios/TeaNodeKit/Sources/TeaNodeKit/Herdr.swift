@@ -125,12 +125,19 @@ public struct HerdrList: Decodable, Hashable, Sendable {
     /// The computers that did not answer, whose sessions are not listed.
     public let failedComputerNames: [String]
     public let sessions: [HerdrSession]
+    /// How many questions of the coding projects wait on the person besides
+    /// those the sessions show on their screens.
+    public let shownQuestionCount: Int
 
-    public init(computerNames: [String], failedComputerNames: [String], sessions: [HerdrSession]) {
+    public init(computerNames: [String], failedComputerNames: [String], sessions: [HerdrSession], shownQuestionCount: Int) {
         self.computerNames = computerNames
         self.failedComputerNames = failedComputerNames
         self.sessions = sessions
+        self.shownQuestionCount = shownQuestionCount
     }
+
+    /// What the badge counts: the sessions that ask and the questions shown.
+    public var waitingCount: Int { sessions.filter(\.isAsking).count + shownQuestionCount }
 }
 
 /// HerdrTurn is one thing said or done in a session.
@@ -342,7 +349,7 @@ extension Documents {
         """
     public static let listHerdrSessions = """
         query ($computer: String) {
-          ListAgentHerdrSessions(computer: $computer) { computerNames failedComputerNames sessions { \(herdrSessionFields) } }
+          ListAgentHerdrSessions(computer: $computer) { computerNames failedComputerNames sessions { \(herdrSessionFields) } shownQuestionCount }
         }
         """
     public static let readHerdrSession = herdrSessionRead(shouldIncludeFileDates: false)

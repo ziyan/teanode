@@ -167,6 +167,10 @@ final class AppModel {
     /// The coding session the Coding screen opens on: a pressed notification
     /// of its question names it. The screen takes it and clears it.
     var openedCodingTarget: CodingTarget?
+    /// The coding project the Coding screen opens on, and the question on it:
+    /// a status card of the feed or a pressed notification names them. The
+    /// screen takes it and clears it.
+    var openedCodingProject: CodingProjectPlace?
     /// The day the Location screen opens on the map of, from a link such as
     /// `/location?day=2030-01-15`. The screen takes it and clears it.
     var openedLocationDay: Date?
@@ -1221,6 +1225,12 @@ final class AppModel {
                     openedCodingTarget = CodingTarget(computer: info.computer, paneId: info.paneId)
                 }
                 openedSection = .coding
+            } else if info.notificationKind == NotificationCategories.codingProjectQuestion {
+                // A question of a coding project: Coding, on that question.
+                if !info.codingProjectId.isEmpty {
+                    openedCodingProject = CodingProjectPlace(projectId: info.codingProjectId, questionId: info.codingQuestionId)
+                }
+                openedSection = .coding
             } else if info.notificationKind == "agent_feed" {
                 // A card of the feed: the Feed, where it is.
                 openedSection = .feed
@@ -1514,7 +1524,7 @@ extension AppModel {
         // the Coding screen, not by taking it out of the menu.
         if !list.computerNames.isEmpty { rememberCodingComputers() }
         hasCodingPresenceBeenRead = true
-        codingAskingCount = list.sessions.filter(\.isAsking).count
+        codingAskingCount = list.waitingCount
     }
 
     func isSectionAvailable(_ section: AppSection) -> Bool {

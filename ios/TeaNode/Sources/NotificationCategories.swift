@@ -16,6 +16,7 @@ enum NotificationCategories {
     static let location = "location"
     static let shopping = "shopping"
     static let codingQuestion = "herdr_question"
+    static let codingProjectQuestion = "coding_question"
     static let questionPrefix = "question-"
     /// A card of the agent's feed names its choices as buttons of the
     /// form `feed:<choice key>`; its category is made when it arrives.
@@ -129,7 +130,7 @@ enum NotificationCategories {
             return fixed.first { $0.identifier == location }
         case "shopping":
             return fixed.first { $0.identifier == shopping }
-        case "herdr_question":
+        case codingQuestion, codingProjectQuestion:
             return fixed.first { $0.identifier == codingQuestion }
         case journalEveningQuestion:
             return fixed.first { $0.identifier == journalEveningQuestion }
@@ -181,6 +182,9 @@ struct NotificationInfo: Sendable {
     /// For a coding session's question, the computer and pane of the session.
     let computer: String
     let paneId: String
+    /// For a question of a coding project, the project and the question.
+    let codingProjectId: String
+    let codingQuestionId: String
     /// For the journal's evening question, the day it asks about, YYYY-MM-DD.
     let journalDay: String
     /// For a card of the agent's feed, the card.
@@ -201,6 +205,8 @@ struct NotificationInfo: Sendable {
         shoppingListId = content.shoppingListId ?? ""
         computer = content.computer ?? ""
         paneId = content.paneId ?? ""
+        codingProjectId = content.codingProjectId ?? ""
+        codingQuestionId = content.codingQuestionId ?? ""
         journalDay = content.journalDay ?? ""
         feedItemId = content.feedItemId ?? ""
         var answers: [String: String] = [:]
@@ -222,6 +228,8 @@ struct NotificationInfo: Sendable {
         shoppingListId = info["shoppingListId"] as? String ?? ""
         computer = info["computer"] as? String ?? ""
         paneId = info["paneId"] as? String ?? ""
+        codingProjectId = info["codingProjectId"] as? String ?? ""
+        codingQuestionId = info["codingQuestionId"] as? String ?? ""
         journalDay = info["journalDay"] as? String ?? info["day"] as? String ?? ""
         feedItemId = info["feedItemId"] as? String ?? ""
         answers = info["answers"] as? [String: String] ?? [:]
@@ -231,7 +239,7 @@ struct NotificationInfo: Sendable {
         [
             "accountKey": accountKey, "notificationKind": notificationKind, "conversationId": conversationId, "runId": runId, "callId": callId,
             "locationUserId": locationUserId, "shoppingStoreName": shoppingStoreName, "shoppingListId": shoppingListId,
-            "computer": computer, "paneId": paneId, "journalDay": journalDay, "feedItemId": feedItemId, "answers": answers,
+            "computer": computer, "paneId": paneId, "codingProjectId": codingProjectId, "codingQuestionId": codingQuestionId, "journalDay": journalDay, "feedItemId": feedItemId, "answers": answers,
         ]
     }
 }

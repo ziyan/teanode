@@ -1,0 +1,222 @@
+#if DEBUG
+    import Foundation
+    import TeaNodeKit
+
+    // The invented team that the screenshots of the Coding tab photograph
+    // (`-TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-team`). Changes
+    // are answered, but nothing is kept: each read starts from these.
+
+    extension CodingTeamRoute {
+        /// The screen a screenshot asks for, nil when it is not one of these.
+        static func demo(_ screen: String?) -> CodingTeamRoute? {
+            switch screen {
+            case "coding-project": .project("website")
+            case "coding-agents": .agents("website")
+            case "coding-waiting": .waiting
+            case "coding-question": .questions(projectId: nil, firstId: nil)
+            case "coding-accounts": .accounts
+            case "coding-prompts": .prompts("website")
+            default: nil
+            }
+        }
+    }
+
+    extension CodingTeamSheet {
+        static func demo(_ screen: String?, team: CodingTeam) -> CodingTeamSheet? {
+            switch screen {
+            case "coding-assign": .assign(CodingAssignStart())
+            case "coding-handoff": .assign(CodingAssignStart(isHandoff: true, account: team.accounts.first))
+            case "coding-project-settings": .project(team.projects.first?.project)
+            case "coding-order": .order
+            default: nil
+            }
+        }
+    }
+
+    extension DemoServer {
+        private static func ago(_ minutes: Int) -> String {
+            ISO8601DateFormatter().string(from: Date().addingTimeInterval(Double(-minutes * 60)))
+        }
+
+        private static func teamSession(
+            _ computerName: String, _ paneId: String, _ sessionName: String, paneName: String, kind: String = "claude", state: String,
+            isLead: Bool = false, goal: String = "", reason: String = "", said: String = "", changes: [Int] = [], commands: Int = 0,
+            agents: Int = 0, attention: String = "", question: [String: Any]? = nil
+        ) -> [String: Any] {
+            [
+                "computerName": computerName, "paneId": paneId, "paneName": paneName, "codingAgentKind": kind, "herdrSessionState": state,
+                "repositoryUrl": "https://github.com/example/\(isLead ? "website" : "notes")", "accountKey": "\(kind)-\(computerName)",
+                "sessionName": sessionName, "isLead": isLead, "goalText": goal, "codingGoalState": goal.isEmpty ? "" : "active",
+                "goalReason": reason, "lastAgentText": said, "lastAgentTextAt": ago(4),
+                "changes": changes.map { ["changeLabel": "#\($0)", "changeUrl": "https://github.com/example/website/pull/\($0)"] },
+                "runningCommandCount": commands, "oldestCommandAt": commands > 0 ? ago(12) as Any : NSNull(), "runningSubagentCount": agents,
+                "teamAttention": attention, "question": question ?? NSNull(),
+            ]
+        }
+
+        private static func teamProjectRecord(
+            _ projectId: String, _ projectName: String, key: String, lead: (String, String)?, asker: String, shownMost: Int, facts: [(String, String)] = []
+        ) -> [String: Any] {
+            [
+                "id": projectId, "projectName": projectName, "projectKey": key, "sessionMatches": ["github.com/example/\(projectId)"],
+                "leadComputerName": lead?.0 ?? "", "leadPaneId": lead?.1 ?? "", "isLeadKeptRunning": lead != nil, "questionAsker": asker,
+                "questionsShownMost": shownMost, "commonQuestions": ["What's left?", "What is in the next release?", "Does anything need me?"],
+                "statusUpdateMinutes": 60, "commandPromptPolicy": "ask", "isAskingBeforeDelete": true, "isAskingBeforeSudoOrForcePush": true,
+                "factRows": facts.map { ["factLabel": $0.0, "factValue": $0.1] },
+            ]
+        }
+
+        private static func teamQuestion(
+            _ questionId: String, label: String, project: String, _ text: String, detail: String = "", suggested: String = "",
+            options: [String] = [], isUrgent: Bool = false, asker: String, minutesAgo: Int
+        ) -> [String: Any] {
+            [
+                "questionLabel": label, "projectName": project,
+                "question": [
+                    "id": questionId, "questionText": text, "questionDetail": detail, "suggestedAnswer": suggested, "answerOptions": options,
+                    "isUrgent": isUrgent, "askerName": asker, "askerComputerName": "laptop", "createdAt": ago(minutesAgo),
+                ] as [String: Any],
+            ]
+        }
+
+        private static var teamProjects: [[String: Any]] {
+            let form: [String: Any] = [
+                "questionFingerprint": "fingerprint-style", "herdrQuestionKind": "question", "questionText": "Which style should the new footer link use?",
+                "isMultipleChoice": false, "isFromTranscript": false,
+                "options": [
+                    ["optionNumber": 1, "optionLabel": "Plain text link", "optionDescription": "", "herdrOptionKind": "choice"] as [String: Any]
+                ],
+            ]
+            return [
+                [
+                    "project": teamProjectRecord(
+                        "website", "Website", key: "WEB", lead: ("laptop", "p1"), asker: "lead", shownMost: 3,
+                        facts: [("Last release", "Tuesday, 14:10"), ("Test run", "3 min 20 s")]),
+                    "sessions": [
+                        teamSession(
+                            "laptop", "p1", "Releases and reviews", paneName: "website, tab 1", state: "working", isLead: true,
+                            said: "The next release carries [#214](https://github.com/example/website/pull/214) and [#216](https://github.com/example/website/pull/216). It goes out once the checks pass.",
+                            changes: [214, 216], commands: 1, agents: 4),
+                        teamSession(
+                            "laptop", "p2", "Footer links", paneName: "website, tab 2", state: "asking", goal: "The footer lists the contact page",
+                            changes: [219], attention: "asking", question: form),
+                        teamSession(
+                            "laptop", "p3", "Price table", paneName: "website, tab 3", kind: "codex", state: "idle",
+                            goal: "The price table sorts by month", reason: "the sort needs a column that is not there", attention: "goal_failed"),
+                    ],
+                    "isLeadMissing": false, "workingSessionCount": 1, "attentionCount": 2,
+                    "shownQuestions": [
+                        teamQuestion(
+                            "question-1", label: "WEB-12", project: "Website", "Show prices with or without tax?",
+                            detail: "The table has room for one of them. Most visitors buy for themselves.", suggested: "With tax",
+                            options: ["With tax", "Without tax"], isUrgent: true, asker: "Releases and reviews", minutesAgo: 25),
+                        teamQuestion(
+                            "question-2", label: "WEB-13", project: "Website", "Keep the old address of the blog working for a year?",
+                            suggested: "Yes, for a year", asker: "Releases and reviews", minutesAgo: 140),
+                    ],
+                    "laterQuestionCount": 4,
+                ],
+                [
+                    "project": teamProjectRecord("recipes", "Recipes", key: "REC", lead: nil, asker: "session", shownMost: 0),
+                    "sessions": [], "isLeadMissing": false, "workingSessionCount": 0, "attentionCount": 0, "shownQuestions": [], "laterQuestionCount": 6,
+                ],
+            ]
+        }
+
+        private static var teamAnswer: [String: Any] {
+            [
+                "observedAt": ago(0),
+                "accounts": [
+                    [
+                        "accountKey": "claude-laptop", "codingAgentKind": "claude", "accountEmail": "robin@example.com", "planName": "Max",
+                        "computerNames": ["laptop"], "sessionCount": 2,
+                        "usageWindows": [
+                            ["windowMinutes": 10080, "usedPercent": 92, "resetsAt": ago(-2600), "hasReset": false] as [String: Any],
+                            ["windowMinutes": 300, "usedPercent": 41, "resetsAt": ago(-110), "hasReset": false],
+                        ], "isUsageLow": true,
+                    ] as [String: Any],
+                    [
+                        "accountKey": "codex-laptop", "codingAgentKind": "codex", "accountEmail": "robin@example.com", "planName": "Pro",
+                        "computerNames": ["laptop", "desk"], "sessionCount": 1,
+                        "usageWindows": [["windowMinutes": 10080, "usedPercent": 35, "resetsAt": ago(-5200), "hasReset": false] as [String: Any]],
+                        "isUsageLow": false,
+                    ],
+                ],
+                "computers": [
+                    [
+                        "computerName": "laptop", "sessionCount": 3, "isProgramTooOld": false, "isAnswering": true,
+                        "computerHealth": [
+                            "loadAverage": 3.4, "coreCount": 8, "cpuUsedPercent": 42, "memoryUsedBytes": 21_474_836_480, "memoryTotalBytes": 34_359_738_368,
+                            "temperatureCelsius": 64,
+                            "disks": [
+                                ["mountPath": "/", "freeBytes": 96_636_764_160, "totalBytes": 536_870_912_000] as [String: Any],
+                                ["mountPath": "/home", "freeBytes": 32_212_254_720, "totalBytes": 1_099_511_627_776],
+                            ],
+                        ] as [String: Any],
+                    ] as [String: Any],
+                    ["computerName": "desk", "sessionCount": 1, "isProgramTooOld": false, "isAnswering": false, "computerHealth": NSNull()],
+                ],
+                "projects": teamProjects,
+                "otherSessions": [
+                    teamSession("desk", "p4", "Sort the notes", paneName: "notes", state: "idle", said: "The notes are sorted by month.")
+                ],
+                "assignments": [
+                    [
+                        "id": "assignment-1", "computerName": "laptop", "paneId": "p3", "paneName": "Price table", "taskName": "Search on the shop page",
+                        "goalText": "", "instructionText": "", "sourcePaneName": "", "assignmentStatus": "waiting_for_idle", "failureText": "",
+                    ]
+                ],
+            ]
+        }
+
+        private static func workItem(
+            _ state: String, _ number: Int, _ title: String, isDraft: Bool = false, hasConflict: Bool = false, checks: String = "", session: String = ""
+        ) -> [String: Any] {
+            [
+                "teamWorkState": state, "itemLabel": "#\(number)", "itemTitle": title,
+                "itemUrl": "https://github.com/example/website/\(state == "not_started" ? "issues" : "pull")/\(number)", "isDraft": isDraft,
+                "hasConflict": hasConflict, "changeChecksState": checks, "sessionName": session,
+            ]
+        }
+
+        private static var teamProjectAnswer: [String: Any] {
+            [
+                "teamProject": teamProjects[0], "sinceAt": ago(190),
+                "workItems": [
+                    workItem("merged", 211, "Show the opening hours in the visitor's own time zone"),
+                    workItem("merging", 214, "Load the pictures of the shop page as they come into view", checks: "running", session: "Releases and reviews"),
+                    workItem("open", 216, "Send a receipt by mail after a purchase", checks: "passed"),
+                    workItem("open", 219, "Link the contact page from the footer", isDraft: true, hasConflict: true, checks: "failed", session: "Footer links"),
+                    workItem("not_started", 205, "Let visitors filter the shop by color"),
+                ],
+                "workFailures": [], "isWorkTruncated": false, "metGoalSessionNames": ["Opening hours"], "answeredPromptCount": 7,
+            ]
+        }
+
+        /// The team and the changes to it; nil for any other query.
+        static func codingTeamAnswer(query: String) -> String? {
+            let answers: [(String, Any)] = [
+                ("GetCodingTeam", teamAnswer), ("GetCodingProject", teamProjectAnswer),
+                (
+                    "ListCodingPrompts",
+                    [
+                        "totalCount": 2,
+                        "prompts": [
+                            ["computerName": "laptop", "paneName": "Footer links", "promptText": "npm test -- Footer", "createdAt": ago(18)],
+                            ["computerName": "laptop", "paneName": "Price table", "promptText": "git fetch origin", "createdAt": ago(44)],
+                        ],
+                    ] as [String: Any]
+                ),
+                ("SaveCodingProject", teamProjects[0]["project"] ?? [:]), ("DeleteCodingProject", true), ("OrderCodingProjects", [[String: Any]]()),
+                ("MarkCodingProjectLooked", true), ("AnswerCodingQuestion", ["deliveryText": "Releases and reviews has your answer"]),
+                ("PostponeCodingQuestion", ["deliveryText": ""]), ("AssignCodingWork", (teamAnswer["assignments"] as? [Any])?.first ?? [:]),
+                ("CancelCodingAssignment", ["id": "assignment-1"]), ("AskCodingLead", ["herdrSessionState": "working"]),
+            ]
+            for (name, answer) in answers where query.contains(name + "(") || query.contains(name + " {") {
+                guard let data = try? JSONSerialization.data(withJSONObject: ["data": [name: answer]]) else { return nil }
+                return String(decoding: data, as: UTF8.self)
+            }
+            return nil
+        }
+    }
+#endif

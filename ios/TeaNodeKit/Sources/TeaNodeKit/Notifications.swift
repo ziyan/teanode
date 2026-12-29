@@ -23,7 +23,7 @@ import Foundation
 /// day's mood without opening the app (SetJournalMood); pressing the
 /// notification itself opens that day in the journal.
 public struct NotificationContent: Codable, Equatable, Sendable {
-    /// alert, herdr_question, goal_needs_you, speak_first, message,
+    /// alert, herdr_question, coding_question, goal_needs_you, speak_first, message,
     /// approval, question, answer, circle, chat, skill_share_call, photo,
     /// location, shopping, journalEveningQuestion, agent_feed, test, or, in a VoIP push,
     /// call (a call rings, `callId` names it) and call_ended (it no longer
@@ -51,6 +51,11 @@ public struct NotificationContent: Codable, Equatable, Sendable {
     public let computer: String?
     public let paneId: String?
     public let questionFingerprint: String?
+    /// For a question of a coding project (coding_question), the project and
+    /// the question (`codingProjectId` and `codingQuestionId` in
+    /// `push.Content`), so that tapping it opens that question.
+    public let codingProjectId: String?
+    public let codingQuestionId: String?
     /// For the journal's evening question, the day it asks about.
     public let journalDay: String?
     /// For a card of the agent's feed (agent_feed), the card
