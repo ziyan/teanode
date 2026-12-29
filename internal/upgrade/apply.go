@@ -25,8 +25,8 @@ const maximumBinary = 256 << 20
 // morning, without a network.
 const previousSuffix = ".previous"
 
-// Apply downloads the newest release, checks it against the release's own
-// checksums, replaces this executable and asks for a restart.
+// Apply downloads the newest release, checks it against the release's
+// signed checksums, replaces this executable and asks for a restart.
 //
 // Every refusal happens before anything is written. The order matters: a
 // server that cannot restart must not end up with a new binary on disk and an
@@ -93,7 +93,7 @@ func (self *manager) apply(ctx context.Context, expected string) (err error) {
 		return fmt.Errorf("%w: %s", ErrNotApplicable, reason)
 	}
 
-	found, err := latestRelease(ctx, self.client, self.endpoint)
+	found, err := latestSignedRelease(ctx, self.client, self.endpoint)
 	if err != nil {
 		return err
 	}
@@ -124,6 +124,13 @@ func (self *manager) apply(ctx context.Context, expected string) (err error) {
 	sums, err := self.fetch(ctx, checksumsUrl, 1<<20)
 	if err != nil {
 		return fmt.Errorf("upgrade: cannot read %s: %w", checksumsAsset, err)
+	}
+	signature, err := self.fetch(ctx, found.assetUrl(signatureAsset), 1<<10)
+	if err != nil {
+		return fmt.Errorf("upgrade: cannot read %s: %w", signatureAsset, err)
+	}
+	if err := self.verifySignature(found.version(), sums, signature); err != nil {
+		return err
 	}
 	checksum, err := checksumFor(string(sums), name)
 	if err != nil {

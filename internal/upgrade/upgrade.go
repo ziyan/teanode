@@ -2,6 +2,7 @@ package upgrade
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"net/http"
@@ -155,6 +156,8 @@ type manager struct {
 	restarter  *api.Restarter
 	repository string
 	client     *http.Client
+	// releaseKey checks the signatures of releases; nil is the one built in.
+	releaseKey ed25519.PublicKey
 
 	// executable is the path to replace, resolved once at startup. Resolved
 	// then rather than at upgrade time because a process whose binary has
@@ -748,7 +751,7 @@ func (self *manager) checkDue() bool {
 
 // Check reads the release list and remembers what it found.
 func (self *manager) Check(ctx context.Context) (Status, error) {
-	found, err := latestRelease(ctx, self.client, self.endpoint)
+	found, err := latestSignedRelease(ctx, self.client, self.endpoint)
 
 	// Whether this deployment could apply one is asked again here rather than
 	// only at startup: a directory that was briefly unwritable at boot should

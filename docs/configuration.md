@@ -1205,14 +1205,17 @@ restarts the server, which takes a few seconds during which mail is not
 accepted — senders retry, but a busy hour is still a worse time than a quiet
 one.
 
-What verification means here, said plainly: the binary and the release's
-`SHA256SUMS` are fetched over HTTPS from the repository this server was built
-from, and the hash must match. That proves the bytes are the ones GitHub is
-serving for that release and that the download was not corrupted. It does not
-prove a human meant to publish them: anybody who can publish a release to that
-repository can publish a binary, and this will install it. The repository is
-compiled in rather than configured, so a stolen dashboard session cannot point
-a server at somebody else's builds.
+What verification means here, said plainly: the binary, the release's
+`SHA256SUMS` and its signature are fetched over HTTPS from the repository this
+server was built from. The hash must match, and the signature must be made with
+the key whose public half is in this program. That key is not on GitHub, and a
+release is signed only after a second build of its source gave the same files,
+so a release somebody changed or made there is not installed. It does not prove
+that the source is good: what was merged is what is built. Only signed releases
+are offered, and a release is signed some time after it is published. The
+repository is compiled in rather than configured, so a stolen dashboard session
+cannot point a server at somebody else's builds. The container image is not
+covered: whoever pulls it trusts the registry.
 
 ### `agent`
 

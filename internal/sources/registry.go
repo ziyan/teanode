@@ -3,13 +3,12 @@ package sources
 import (
 	"context"
 	"crypto/ed25519"
-	"crypto/x509"
 	_ "embed"
-	"encoding/pem"
 	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/skills"
+	"github.com/ziyan/teanode/internal/util/signingkey"
 )
 
 // OfficialIndex is the source types registry this server knows. It is read
@@ -26,17 +25,9 @@ var publicKeyPEM []byte
 
 // BuiltinKey is the official registry's signing key, as shipped.
 func BuiltinKey() (ed25519.PublicKey, error) {
-	block, _ := pem.Decode(publicKeyPEM)
-	if block == nil || block.Type != "PUBLIC KEY" {
-		return nil, fmt.Errorf("sources: the built-in key is not a public key in PEM")
-	}
-	parsed, err := x509.ParsePKIXPublicKey(block.Bytes)
+	key, err := signingkey.Parse(publicKeyPEM)
 	if err != nil {
-		return nil, fmt.Errorf("sources: the built-in key cannot be read: %w", err)
-	}
-	key, ok := parsed.(ed25519.PublicKey)
-	if !ok {
-		return nil, fmt.Errorf("sources: the built-in key is %T, not an Ed25519 key", parsed)
+		return nil, fmt.Errorf("sources: the built-in key: %w", err)
 	}
 	return key, nil
 }

@@ -23,6 +23,10 @@ readonly VERSION="${1#v}"
 readonly OUTPUT="$2"
 readonly COMMIT="$(git rev-parse HEAD)"
 
+# The version of Go the module names, also where a newer one is installed.
+GOTOOLCHAIN="go$(awk '$1 == "toolchain" { sub("^go", "", $2); named = $2 } $1 == "go" && !named { named = $2 } END { print named }' go.mod)"
+export GOTOOLCHAIN
+
 readonly SERVER_PLATFORMS=(
   "linux/amd64"
   "linux/arm64"
@@ -48,7 +52,10 @@ build() {
   local binary="${OUTPUT}/${program}-${goos}-${goarch}"
 
   echo "building ${binary}"
-  CGO_ENABLED=0 GOOS="${goos}" GOARCH="${goarch}" go build -mod=vendor \
+  # Neither the folder nor the state of the checkout goes into a binary, so that
+  # a second build elsewhere is the same, byte for byte. scripts/sign-release.sh
+  # signs only a release for which it is.
+  CGO_ENABLED=0 GOOS="${goos}" GOARCH="${goarch}" go build -mod=vendor -trimpath -buildvcs=false \
     -ldflags "-s -w -extldflags \"-static\" \
       -X github.com/ziyan/teanode/internal/version.version=${VERSION} \
       -X github.com/ziyan/teanode/internal/version.commit=${COMMIT}" \
