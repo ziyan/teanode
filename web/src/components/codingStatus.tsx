@@ -73,10 +73,9 @@ export function CodingOverviewStrip({ accounts, computers }: { accounts: TeamAcc
             </svg>
             <strong>{low ? <svg className="coding-status-warning" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 23 22H1Z" /><path d="M12 8v7m0 3v.5" /></svg> : remainder}</strong>
           </div>
-          <b>{account.codingAgentKind === 'claude' ? 'Claude' : codingAgentName(account.codingAgentKind)}</b>
-          <span className={backAt ? 'warn' : 'muted'} title={backAt ? backText : accountLabel}>{backAt
-            ? backShortText
-            : accountLabel}</span>
+          <b>{codingAgentName(account.codingAgentKind)}</b>
+          <span className="muted" title={accountLabel}>{accountLabel}</span>
+          {backAt ? <small className="warn" title={backText} aria-label={backText}>{backShortText}</small> : null}
         </div>
       })}</div>
     </div>

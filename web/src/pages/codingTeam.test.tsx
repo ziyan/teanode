@@ -216,7 +216,7 @@ it('answers a waiting question with one press and reads the team again', async (
 
 it('says which account runs out, with the plan as its tool names it', async () => {
   open('/coding')
-  expect(await screen.findByText('Claude')).toBeTruthy()
+  expect(await screen.findByText('Claude Code')).toBeTruthy()
   expect(screen.getByRole('img', { name: 'Runs out soon. Hand off a session' })).toBeTruthy()
   expect(screen.getByRole('link', { name: /Accounts/ }).getAttribute('href')).toBe('/coding/resources')
 })

@@ -27242,6 +27242,7 @@ a.feed-file-row:hover {
   text-align: center;
 }
 .coding-status-account > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coding-status-account > small { max-width: 100%; color: var(--warn); font-size: var(--text-label); white-space: nowrap; }
 
 .coding-status-rings {
   position: relative;
@@ -27294,7 +27295,8 @@ a.feed-file-row:hover {
   .coding-status-account, .coding-status-computer { min-width: 0; max-width: none; }
   .coding-status-rings { width: min(48px, 100%); height: auto; aspect-ratio: 1; }
   .coding-status-computer-chart { width: 100%; }
-  .coding-status-computer b, .coding-status-account b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .coding-status-computer b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .coding-status-account b { display: grid; place-items: end center; min-height: 2.4em; max-width: 100%; line-height: 1.2; }
 }
 
 .coding-status-computer.is-offline { opacity: .5; }
