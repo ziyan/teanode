@@ -116,7 +116,7 @@ func ExcludeOccurrence(stored *Parsed, recurrenceID *ical.Prop) ([]byte, error) 
 	excluded.Params = cloneParams(recurrenceID.Params)
 	excluded.Params.Del("RANGE")
 	for _, already := range series.Props[ical.PropExceptionDates] {
-		if occurrenceKey(&already) == wanted { //nolint:gosec,exportloopref
+		if occurrenceKey(&already) == wanted {
 			// Already excluded: a cancellation arriving twice is one
 			// cancellation.
 			changed := &ical.Calendar{Component: stored.calendar.Component}

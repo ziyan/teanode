@@ -138,6 +138,12 @@ server is deployed and looked at, since a move breaks what no test covers.
     8 processor machine, and take 817 with the same 3,348 tests.
   - [ ] Step 6: sleeps.
 - [ ] Milestone 2.
+  - [x] Both linter configurations hold only what has an effect, `make
+    check-naming` first proves that each rule can fail, and the exceptions for
+    linters that never ran are gone.
+  - [ ] The findings, a rule at a time. There are 4,470: `errorprefix` 1,926,
+    `naming` 1,482, `deferunlock` 599, `abbreviation` 241, `recover` 111,
+    `singleletter` 110, `receiver` 1.
 - [ ] Milestone 3.
 - [ ] Milestone 4.
 - [ ] Milestone 5.
@@ -155,11 +161,18 @@ server is deployed and looked at, since a move breaks what no test covers.
   of a passphrase. Tests hash cheaply (`security.HashPasswordsCheaplyInTests`,
   which panics outside a test) and derive each key once.
 
+- golangci-lint rejects its own configuration here: two blocks sat where version
+  2 does not read them, so they never did anything. `golangci-lint config
+  verify` says so.
+- Eight of the 22 acronyms, all the compound words, and the settings of four
+  rules in `.gogolint.yaml` repeated the defaults or did nothing.
+
 ## Decision Log
 
 - A test stays serial when it, or a helper it calls, sets the environment, the
   working folder or a package variable, or bounds the time something takes.
   The 457 that do run first, by themselves.
+- `packageLog` is off: it made packages that log nothing declare a logger.
 
 - Tests first: every later milestone runs them many times.
 - `agent` and `db` still run with and without the vector extension: a search

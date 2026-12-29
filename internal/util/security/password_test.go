@@ -16,7 +16,7 @@ var passwords = []string{
 
 func TestPassword(t *testing.T) {
 	t.Parallel()
-	for _, password := range passwords { //nolint:paralleltest
+	for _, password := range passwords {
 		password := password
 		t.Run(password, func(t *testing.T) {
 			t.Parallel()

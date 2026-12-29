@@ -45,7 +45,7 @@ var renderTestCases = map[string]renderTestCase{
 func TestRender(t *testing.T) {
 	t.Parallel()
 
-	for name, renderTestCase := range renderTestCases { //nolint:paralleltest
+	for name, renderTestCase := range renderTestCases {
 		name, renderTestCase := name, renderTestCase
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

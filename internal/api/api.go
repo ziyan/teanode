@@ -21,11 +21,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/util/aggregate"
 	"github.com/ziyan/teanode/internal/util/ratelimit"
-
-	"github.com/op/go-logging"
 )
-
-var log = logging.MustGetLogger("api") //nolint:unused
 
 var (
 	ErrNotLoggedIn       = errors.New("api: not logged in")

@@ -1,39 +1,16 @@
+# golangci-lint, with its standard linters. Naming is gogolint's
+# (.gogolint.yaml).
 version: "2"
 
-run:
-  timeout: 5m
-
-issues:
-  exclusions:
-    paths:
-      - vendor
-      - web/node_modules
-    rules:
-      - path: _test\.go
-        linters:
-          - errcheck
-
 linters:
+  enable:
+    # An exception for a linter that does not run is an error.
+    - nolintlint
   settings:
-    revive:
-      rules:
-        - name: receiver-naming
-          disabled: true
     staticcheck:
       checks:
         - all
-        # Identifier initialism casing is intentionally left as-is in existing APIs.
+        # The capitals of initialisms are gogolint's to check.
         - -ST1003
-        # Receiver names must use `self` by project convention.
+        # A receiver is named self here.
         - -ST1006
-    stylecheck:
-      checks:
-        - all
-        # Receiver names must use `self` by project convention.
-        - -ST1006
-
-output:
-  formats:
-    text:
-      path: stdout
-      colors: true

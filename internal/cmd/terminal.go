@@ -99,7 +99,7 @@ func runTerminal(ctx context.Context, command *cli.Command) error {
 	address := strings.Replace(strings.Replace(client.NormalizeURL(resolved.URL), "https://", "wss://", 1), "http://", "ws://", 1) + "/api/v1/agent/computer"
 	dialer := *websocket.DefaultDialer
 	if resolved.Insecure {
-		dialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // the person asked for it, for a development server
+		dialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} // The person asked for it, for a development server
 	}
 	connection, response, err := dialer.DialContext(ctx, address, http.Header{"User-Agent": {"teanode terminal"}})
 	if err != nil {

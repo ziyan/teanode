@@ -507,7 +507,7 @@ func (self *webAuthnUser) WebAuthnCredentials() []webauthn.Credential {
 			},
 			Authenticator: webauthn.Authenticator{
 				AAGUID: passkey.AAGUID,
-				//nolint:gosec // the counter is whatever the authenticator reported
+				// The counter is whatever the authenticator reported
 				SignCount:    uint32(passkey.SignCount),
 				CloneWarning: false,
 			},
