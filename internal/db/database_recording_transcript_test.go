@@ -340,7 +340,7 @@ func (self *recordingCleanupFailure) DeleteFileEverywhere(ctx context.Context, f
 		return err
 	}
 	if self.shouldFailDelete {
-		return errors.New("fixture mirror unavailable")
+		return errors.New("db_test: fixture mirror unavailable")
 	}
 	return nil
 }

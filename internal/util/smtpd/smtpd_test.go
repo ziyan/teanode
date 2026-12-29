@@ -43,7 +43,7 @@ func (self *testResolver) LookupIPAddr(ctx context.Context, host string) ([]net.
 			},
 		}, nil
 	}
-	return nil, fmt.Errorf("host %q not found", host)
+	return nil, fmt.Errorf("smtpd_test: host %q not found", host)
 }
 
 func (self *testResolver) LookupAddr(ctx context.Context, address string) ([]string, error) {
@@ -51,7 +51,7 @@ func (self *testResolver) LookupAddr(ctx context.Context, address string) ([]str
 	case "127.0.0.1":
 		return []string{"localhost"}, nil
 	}
-	return nil, fmt.Errorf("ip %q unknown", address)
+	return nil, fmt.Errorf("smtpd_test: ip %q unknown", address)
 }
 
 type testDropper struct{}

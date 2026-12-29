@@ -45,7 +45,7 @@ func newMemoryFiles() *memoryFiles {
 func (self *memoryFiles) PutFileStream(ctx context.Context, id string, content io.ReadSeeker, sizeBytes int64) error {
 	endBytes, err := content.Seek(0, io.SeekEnd)
 	if err != nil || endBytes != sizeBytes {
-		return fmt.Errorf("memory files: %s is %d bytes and was declared %d: %v", id, endBytes, sizeBytes, err)
+		return fmt.Errorf("photo_test: memory files: %s is %d bytes and was declared %d: %v", id, endBytes, sizeBytes, err)
 	}
 	if _, err := content.Seek(0, io.SeekStart); err != nil {
 		return err
@@ -71,7 +71,7 @@ func (self *memoryFiles) OpenFileRange(ctx context.Context, id string, offsetByt
 		sizeBytes = int64(len(stored)) - offsetBytes
 	}
 	if offsetBytes < 0 || sizeBytes <= 0 || offsetBytes+sizeBytes > int64(len(stored)) {
-		return nil, fmt.Errorf("memory files: invalid range of %s", id)
+		return nil, fmt.Errorf("photo_test: memory files: invalid range of %s", id)
 	}
 	return &storage.FileStream{ReadCloser: io.NopCloser(bytes.NewReader(stored[offsetBytes : offsetBytes+sizeBytes])), SizeBytes: sizeBytes}, nil
 }

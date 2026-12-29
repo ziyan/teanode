@@ -28,7 +28,7 @@ func TestSubmissionAcceptanceAndRecoveryShareTransaction(test *testing.T) {
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	submission := submissionFixture()
-	injectedErr := errors.New("acceptance interrupted")
+	injectedErr := errors.New("db_test: acceptance interrupted")
 	err := database.Transaction(func(transaction db.Transaction) error {
 		mail, err := transaction.CreateMail(&models.Mail{Subject: "Submission fixture"}, nil)
 		if err != nil {
@@ -107,7 +107,7 @@ func TestSubmissionLocksAreScopedToOwnerAndReleasedOnRollback(test *testing.T) {
 	hasLocked := make(chan struct{})
 	releaseFirst := make(chan struct{})
 	firstFinished := make(chan error, 1)
-	injectedErr := errors.New("rollback first acceptance")
+	injectedErr := errors.New("db_test: rollback first acceptance")
 	go func() {
 		defer close(hasLocked)
 		firstFinished <- database.Transaction(func(transaction db.Transaction) error {
@@ -223,7 +223,7 @@ func TestSubmissionRecoveryWorkersTakeSeparateRecords(test *testing.T) {
 			return err
 		}
 		if len(secondBatch) != 1 || secondBatch[0].SubmissionID == firstBatch[0].SubmissionID {
-			return errors.New("recovery workers selected the same record")
+			return errors.New("db_test: recovery workers selected the same record")
 		}
 		return transaction.MarkSubmissionReconciled(secondBatch[0].OwnerID, secondBatch[0].SubmissionID, time.Now())
 	}); err != nil {

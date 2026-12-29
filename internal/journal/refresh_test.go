@@ -23,7 +23,7 @@ type weatherCalls struct {
 func (self *weatherCalls) fetch(ctx context.Context, latitude, longitude float64, day, timeZone string, isForecast bool) (*models.JournalWeather, error) {
 	self.calls = append(self.calls, fmt.Sprintf("%s %.1f,%.1f %s %t", day, latitude, longitude, timeZone, isForecast))
 	if self.failOnDays[day] {
-		return nil, errors.New("the archive has not got that day yet")
+		return nil, errors.New("journal_test: the archive has not got that day yet")
 	}
 	return &models.JournalWeather{WeatherCode: 3, HighCelsius: 14, LowCelsius: 8, FetchedAt: time.Now()}, nil
 }

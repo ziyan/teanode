@@ -36,7 +36,7 @@ func TestCalendarCancellationWaitsForCommitOrRollback(test *testing.T) {
 			hasExecuted := make(chan struct{})
 			canFinish := make(chan struct{})
 			executionDone := make(chan error, 1)
-			rollbackError := errors.New("roll back parent")
+			rollbackError := errors.New("commands: roll back parent")
 			go func() {
 				executionDone <- database.TransactionContext(test.Context(), func(transaction db.Transaction) error {
 					_, err := New(transaction).ExecuteRequest(test.Context(), principal, request, func(context.Context, db.Transaction) (RequestResult, error) {
@@ -93,7 +93,7 @@ func TestCalendarCancellationWaitsForCommitOrRollback(test *testing.T) {
 
 func TestCalendarCancellationRollsBackWithItsCaller(test *testing.T) {
 	database, principal, _ := calendarCommandFixture(test)
-	rollbackError := errors.New("roll back cancellation")
+	rollbackError := errors.New("commands: roll back cancellation")
 	err := database.TransactionContext(test.Context(), func(transaction db.Transaction) error {
 		if _, err := New(transaction).CancelRequest(test.Context(), principal, "rolled-back"); err != nil {
 			return err

@@ -75,7 +75,7 @@ func TestSuccessfulCommandStillBelongsToOuterTransaction(test *testing.T) {
 	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
-	outerFailure := errors.New("outer failure")
+	outerFailure := errors.New("db_test: outer failure")
 	err := database.Transaction(func(transaction db.Transaction) error {
 		if err := transaction.TransactionContext(context.Background(), func(command db.Transaction) error {
 			if err := command.Commit(); err == nil {
@@ -104,7 +104,7 @@ func TestPanickingCommandRollsBackBeforeParentContinues(test *testing.T) {
 	if err := database.Transaction(func(transaction db.Transaction) error {
 		func() {
 			defer func() {
-				if recovered := recover(); recovered != "command failure" {
+				if recovered := recover(); recovered != "db_test: command failure" {
 					test.Fatalf("unexpected panic: %v", recovered)
 				}
 			}()
@@ -112,7 +112,7 @@ func TestPanickingCommandRollsBackBeforeParentContinues(test *testing.T) {
 				if _, err := command.CreateUser(&models.User{Username: "panicking-command"}); err != nil {
 					test.Fatal(err)
 				}
-				panic("command failure")
+				panic("db_test: command failure")
 			})
 		}()
 		_, err := transaction.CreateUser(&models.User{Username: "after-panic"})

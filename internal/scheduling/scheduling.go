@@ -335,7 +335,7 @@ func (self *Scheduler) consider(ctx context.Context, invitation *models.Calendar
 	}
 	headers, body, err := self.store.Get(ctx, mail.ID)
 	if err != nil {
-		return nil, fmt.Errorf("the message could not be read from storage: %w", err)
+		return nil, fmt.Errorf("scheduling: the message could not be read from storage: %w", err)
 	}
 	text := CalendarPart(headers, body)
 	if text == nil {
@@ -455,7 +455,7 @@ func (self *Scheduler) addressedTo(ctx context.Context, invitation *models.Calen
 		if invitation.CreatedAt.IsZero() || invitation.CreatedAt.Before(recipientsRecordedFrom) {
 			return true, nil
 		}
-		return false, fmt.Errorf("the address this was delivered to was not recorded")
+		return false, fmt.Errorf("scheduling: the address this was delivered to was not recorded")
 	}
 	// Their own event coming back to them: from themselves, or from
 	// somebody at their own domain who says in the file that they posted it
@@ -770,7 +770,7 @@ func (self *Scheduler) callOff(ctx context.Context, invitation *models.CalendarI
 		// way to delete somebody's appointments by writing to them.
 		held, err := calendar.Parse([]byte(existing.Data))
 		if err != nil {
-			return fmt.Errorf("a kept event could not be read back: %w", err)
+			return fmt.Errorf("scheduling: a kept event could not be read back: %w", err)
 		}
 		// Against the sender, not against the ORGANIZER line in the message
 		// -- that line is written by whoever sent it, so comparing the two

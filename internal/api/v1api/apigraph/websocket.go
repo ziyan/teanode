@@ -16,6 +16,7 @@ import (
 	"github.com/graphql-go/graphql"
 
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func (self *graph) webSocketView(response http.ResponseWriter, request *http.Request) {
@@ -284,10 +285,11 @@ func (self *webSocketConnection) handle(ctx context.Context) error {
 				// inside a short transaction that ends once it has.
 				channel, err := self.subscribe(ctxWithCancel, &data)
 				if err != nil {
-					_ = self.sendMessage(message.ID, "error", map[string]any{"message": err.Error()})
+					_ = self.sendMessage(message.ID, "error", map[string]any{"message": errorprefix.ForPerson(err)})
 					return
 				}
 				for result := range channel {
+					personGraphErrors(result)
 					if err := self.sendMessage(message.ID, "data", result); err != nil {
 						return
 					}

@@ -133,5 +133,5 @@ func TestALookupFailureIsReported(t *testing.T) {
 type failingResolver struct{}
 
 func (failingResolver) LookupTXT(context.Context, string) ([]string, error) {
-	return nil, errors.New("resolver is down")
+	return nil, errors.New("dmarc_test: resolver is down")
 }

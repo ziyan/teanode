@@ -62,13 +62,13 @@ func (self *flakyTransport) RoundTrip(request *http.Request) (*http.Response, er
 		if request.Body != nil {
 			_ = request.Body.Close()
 		}
-		return nil, errors.New("the connection was reset")
+		return nil, errors.New("photo_test: the connection was reset")
 	case loseAnswer:
 		response, err := self.base.RoundTrip(request)
 		if err == nil {
 			_ = response.Body.Close()
 		}
-		return nil, errors.New("the connection was reset as the answer came")
+		return nil, errors.New("photo_test: the connection was reset as the answer came")
 	}
 	return self.base.RoundTrip(request)
 }
