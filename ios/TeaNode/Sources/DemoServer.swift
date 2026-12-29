@@ -56,7 +56,9 @@
                 return (picture, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
             }
             let query = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
-            if query.contains("GetCodingProject"), ["coding-project-loading", "coding-project-cached"].contains(Self.screen ?? "") {
+            if query.contains("GetCodingProject"), Self.screen == "coding-project-loading" {
+                try await Task.sleep(for: .seconds(8))
+            } else if query.contains("GetCodingProject"), Self.screen == "coding-project-cached" {
                 try await Task.sleep(for: .seconds(2))
             } else if query.contains("GetCodingProject"), Self.screen == "coding-project-return" {
                 try await Task.sleep(for: .milliseconds(300))

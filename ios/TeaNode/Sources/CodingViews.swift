@@ -165,7 +165,8 @@ struct CodingScreen: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            CodingTeamList(model: teamModel, sheet: $sheet, doneText: $doneText, problemText: $problemText)
+            CodingTeamList(model: teamModel, onOpenProject: { path.append(CodingTeamRoute.project($0)) },
+                sheet: $sheet, doneText: $doneText, problemText: $problemText)
                 .navigationTitle("Coding")
                 .navigationDestination(for: CodingTarget.self) { target in
                     CodingSessionView(model: model, initialId: target.id, doneText: $doneText, problemText: $problemText)

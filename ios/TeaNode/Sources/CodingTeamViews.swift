@@ -176,6 +176,7 @@ enum CodingWords {
 /// worth knowing of.
 struct CodingTeamList: View {
     let model: CodingTeamModel
+    let onOpenProject: (String) -> Void
     @Binding var sheet: CodingTeamSheet?
     @Binding var doneText: String?
     @Binding var problemText: String?
@@ -296,7 +297,7 @@ struct CodingTeamList: View {
 
     private func projectCard(_ teamProject: CodingTeamProject) -> some View {
         CodingProjectCard(teamProject: teamProject, model: model, sheet: $sheet, retired: $retired,
-            problemText: $problemText, sessionsShown: Self.sessionsShown)
+            problemText: $problemText, sessionsShown: Self.sessionsShown, onOpenProject: onOpenProject)
             .padding(14)
             .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
     }

@@ -394,6 +394,7 @@ struct CodingProjectCard: View {
     @Binding var retired: CodingTeamSession?
     @Binding var problemText: String?
     let sessionsShown: Int
+    let onOpenProject: (String) -> Void
     @Environment(AppModel.self) private var app
 
     private var otherSessions: [CodingTeamSession] { teamProject.sessions.filter { !$0.isLead } }
@@ -401,10 +402,13 @@ struct CodingProjectCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            NavigationLink(value: CodingTeamRoute.project(teamProject.id)) {
+            Button {
+                onOpenProject(teamProject.id)
+            } label: {
                 CodingProjectOverview(teamProject: teamProject)
             }
             .buttonStyle(.plain)
+            .accessibilityHint("Open project")
             if let question = model.shownQuestions(projectId: teamProject.id).first {
                 CodingProjectQuestionInline(question: question, model: model)
             }
