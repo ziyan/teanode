@@ -91,9 +91,19 @@ struct CodingProjectScreen: View {
         }
         .sensoryFeedback(.success, trigger: askedCount)
         .retiresCodingSession($retired, model: model, doneText: $doneText, problemText: $problemText)
-        .task(id: model.team?.observedAt) {
+        .task {
             model.beginProjectVisit(id: projectId)
+            var observedAt = model.team?.observedAt
             await readProject()
+            while !Task.isCancelled {
+                let currentObservedAt = model.team?.observedAt
+                if currentObservedAt != observedAt {
+                    observedAt = currentObservedAt
+                    await readProject()
+                } else {
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
         }
         .onDisappear { model.endProjectVisit(id: projectId) }
     }
