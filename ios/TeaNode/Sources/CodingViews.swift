@@ -266,6 +266,8 @@ struct CodingScreen: View {
                             path.append(CodingTarget(computer: "laptop", paneId: "p2"))
                         } else if ["coding-session-working", "coding-session-agents", "coding-session-files"].contains(DemoServer.screen ?? "") {
                             path.append(CodingTarget(computer: "laptop", paneId: "p1"))
+                        } else if DemoServer.screen == "coding-session-suggested" {
+                            path.append(CodingTarget(computer: "desk", paneId: "p4"))
                         }
                     }
                     // A screenshot of the reporting hooks, once the computers
