@@ -12,12 +12,14 @@ private const val SESSION_ROUTE = "coding/session/{computer}/{paneId}"
 
 private const val AGENTS_ROUTE = "coding/agents/{computer}/{paneId}"
 private const val PROJECT_ROUTE = "coding/project/{projectId}"
-private const val ASSIGN_ROUTE = "coding/assign?handoff={handoff}&account={account}"
+private const val ASSIGN_ROUTE = "coding/assign?handoff={handoff}&account={account}&target={target}&source={source}"
 private const val SETTINGS_ROUTE = "coding/project-settings?project={project}&suggested={suggested}"
 private const val OPEN_ROUTE = "coding/open?project={project}"
 private const val PROMPTS_ROUTE = "coding/prompts/{projectId}"
 internal const val CODING_PROJECTS_ROUTE = "coding/projects"
 internal const val CODING_QUESTIONS_ROUTE = "coding/questions"
+internal const val CODING_SESSIONS_ROUTE = "coding/sessions"
+internal const val CODING_RESOURCES_ROUTE = "coding/resources"
 
 /** What opens a session on the agents it started. */
 internal fun codingAgentsRoute(computer: String, paneId: String): String = "coding/agents/${Uri.encode(computer)}/${Uri.encode(paneId)}"
@@ -25,8 +27,8 @@ internal fun codingAgentsRoute(computer: String, paneId: String): String = "codi
 /** What opens one project. */
 fun codingProjectRoute(projectId: String): String = "coding/project/${Uri.encode(projectId)}"
 
-internal fun codingAssignRoute(isHandoff: Boolean = false, accountKey: String = ""): String =
-    "coding/assign?handoff=$isHandoff&account=${Uri.encode(accountKey)}"
+internal fun codingAssignRoute(isHandoff: Boolean = false, accountKey: String = "", targetKey: String = "", sourceKey: String = ""): String =
+    "coding/assign?handoff=$isHandoff&account=${Uri.encode(accountKey)}&target=${Uri.encode(targetKey)}&source=${Uri.encode(sourceKey)}"
 
 /** The settings of a project, or of a new one when [projectId] is empty, made of the sessions of [suggestedRepository] if one is given. */
 internal fun codingProjectSettingsRoute(projectId: String, suggestedRepository: String = ""): String =
@@ -41,6 +43,12 @@ internal fun codingPromptsRoute(projectId: String): String = "coding/prompts/${U
 fun NavGraphBuilder.codingRoutes(navigator: AppNavigator) {
     composable(Routes.home(AppSection.Coding), deepLinks = Routes.deepLinks(Routes.home(AppSection.Coding))) {
         CodingSection()
+    }
+    composable(CODING_SESSIONS_ROUTE, deepLinks = Routes.deepLinks(CODING_SESSIONS_ROUTE)) {
+        CodingSection(CodingView.Sessions, onBack = { navigator.back() })
+    }
+    composable(CODING_RESOURCES_ROUTE, deepLinks = Routes.deepLinks(CODING_RESOURCES_ROUTE)) {
+        CodingResourcesScreen(onBack = { navigator.back() })
     }
     composable(SESSION_ROUTE, deepLinks = Routes.deepLinks(SESSION_ROUTE)) { entry ->
         val computer = entry.arguments?.getString("computer").orEmpty()
@@ -60,6 +68,8 @@ fun NavGraphBuilder.codingRoutes(navigator: AppNavigator) {
             isHandoffFirst = entry.arguments?.getString("handoff") == "true",
             accountKey = entry.arguments?.getString("account").orEmpty(),
             onBack = { navigator.back() },
+            initialTargetKey = entry.arguments?.getString("target").orEmpty(),
+            initialSourceKey = entry.arguments?.getString("source").orEmpty(),
         )
     }
     composable(SETTINGS_ROUTE, deepLinks = Routes.deepLinks(SETTINGS_ROUTE)) { entry ->

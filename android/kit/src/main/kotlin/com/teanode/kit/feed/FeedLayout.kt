@@ -1,12 +1,15 @@
 package com.teanode.kit.feed
 
 import com.teanode.kit.TeaNodeJson
+import com.teanode.kit.coding.CodingProjectActivity
+import com.teanode.kit.coding.CodingProjectStep
 import com.teanode.kit.chats.AgentReference
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.doubleOrNull
 import java.time.Instant
 import java.time.LocalDateTime
@@ -193,6 +196,25 @@ data class FeedAgendaEntry(
  * FeedLayout is how a card is drawn. Anything the app cannot draw (an unknown layout, content that does not read, or
  * content with nothing in it) is [Text], the card's plain body, which every card carries for exactly this.
  */
+@Serializable
+data class FeedProjectFinishedItem(val itemLabel: String = "", val itemTitle: String = "", val itemUrl: String = "")
+
+@Serializable
+data class FeedProjectQuestion(
+    val questionId: String = "", val questionLabel: String = "", val questionText: String = "", val questionDetail: String = "",
+    val suggestedAnswer: String = "", val answerOptions: List<String> = emptyList(), val isUrgent: Boolean = false,
+)
+
+@Serializable
+data class FeedProject(
+    val projectId: String = "", val projectName: String = "", val progressFraction: Float? = null,
+    val progressChange: Float? = null, val changeSinceAt: String? = null,
+    val headlineText: String = "", val projectSteps: List<CodingProjectStep> = emptyList(), val nextText: String = "",
+    val workingSessionCount: Int = 0, val sessionCount: Int = 0, val isPaused: Boolean = false,
+    val pausedUntil: String? = null, val finishedItems: List<FeedProjectFinishedItem> = emptyList(),
+    val finishedCount: Int = 0, val activity: CodingProjectActivity? = null, val question: FeedProjectQuestion? = null,
+)
+
 sealed class FeedLayout {
     data object Text : FeedLayout()
 
@@ -202,11 +224,17 @@ sealed class FeedLayout {
 
     data class Agenda(val entries: List<FeedAgendaEntry>) : FeedLayout()
 
+    data class Project(val project: FeedProject) : FeedLayout()
+
     companion object {
         fun read(layoutName: String, layoutContent: String): FeedLayout {
-            if (layoutName != "list" && layoutName != "weather" && layoutName != "agenda") return Text
+            if (layoutName != "list" && layoutName != "weather" && layoutName != "agenda" && layoutName != "project") return Text
             val content = runCatching { TeaNodeJson.parseToJsonElement(layoutContent) }.getOrNull() as? JsonObject ?: return Text
             return when (layoutName) {
+                "project" -> {
+                    val project = runCatching { TeaNodeJson.decodeFromJsonElement(FeedProject.serializer(), content) }.getOrNull()
+                    if (project == null || project.projectId.isEmpty()) Text else Project(project)
+                }
                 "list" -> {
                     val rows = content["listRows"].objects()?.map { row ->
                         FeedListRow(row.text("rowTitle"), row.text("rowDetail"), row.text("rowMeta"), row.text("rowSymbol"), row.text("rowUrl"), row.reference("rowRecordReference"))

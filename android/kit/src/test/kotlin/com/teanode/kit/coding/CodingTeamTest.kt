@@ -10,6 +10,30 @@ import org.junit.jupiter.api.Test
 import java.util.Locale
 
 class CodingTeamTest {
+    @Test
+    fun projectStatusDecodesWithAbsentOlderFields() {
+        val old = codingTeamJson.decodeFromString(CodingTeam.serializer(), """{"projects":[{"project":{"id":"garden"}}]}""")
+        assertNull(old.projects.single().progressFraction)
+        assertTrue(old.projects.single().project.projectSteps.isEmpty())
+        assertTrue(old.computers.isEmpty())
+
+        val current = codingTeamJson.decodeFromString(CodingTeam.serializer(), """{"accounts":[{"isUsedUp":true}],
+            "computers":[{"computerSamples":[{"sampledAt":"2030-05-01T10:00:00Z","cpuUsedPercent":34}]}],
+            "projects":[{"progressFraction":0.6,"progressChange":-0.05,"isPaused":true,
+            "changeCounts":{"mergedTodayCount":4,"openCount":2,"failingCount":1},
+            "project":{"id":"garden","headlineText":"A gate waits.","projectSteps":[{"stepLabel":"Gate","stepState":"waiting_for_person"}]}}]}""")
+        assertTrue(current.accounts.single().isUsedUp)
+        assertEquals(34.0, current.computers.single().computerSamples.single().cpuUsedPercent)
+        assertEquals(-0.05f, current.projects.single().progressChange)
+        assertEquals("Gate", current.projects.single().project.projectSteps.single().stepLabel)
+    }
+
+    @Test
+    fun sessionOpeningFallsBackToItsFirstParagraph() {
+        val current = TeamSession(lastAgentOpeningText = "A short beginning", lastAgentText = "A long message\n\nMore")
+        assertEquals("A short beginning", current.openingText)
+        assertEquals("A long message", current.copy(lastAgentOpeningText = "").openingText)
+    }
     private val teamJson = """
         {"observedAt":"2030-05-01T10:00:00Z","waitingQuestionCount":3,"somethingNew":true,
          "accounts":[{"accountKey":"a1","codingAgentKind":"claude","planName":"max 20x","computerNames":["shed"],"sessionCount":2,"isUsageLow":true,

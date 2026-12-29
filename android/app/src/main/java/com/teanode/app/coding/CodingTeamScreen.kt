@@ -3,6 +3,7 @@ package com.teanode.app.coding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -19,7 +20,10 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -28,11 +32,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import com.teanode.app.ui.components.TeaNodeScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +69,7 @@ import com.teanode.kit.coding.TeamComputer
 import com.teanode.kit.coding.TeamProject
 import com.teanode.kit.coding.codingSizeText
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * The team's view of Coding: what waits on the person, the accounts and computers, and a card for each project with who
@@ -110,6 +117,7 @@ private const val OTHER_SESSIONS = "other"
 @Composable
 private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
     val navigator = LocalAppNavigator.current
+    val projectRows = team.projects.chunked(if (LocalConfiguration.current.screenWidthDp >= 700) 2 else 1)
     var chosenProjectId by rememberSaveable { mutableStateOf("") }
     // The cards opened or folded by hand; the first project is open before that.
     var openedIds by rememberSaveable { mutableStateOf<String?>(null) }
@@ -121,21 +129,33 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
     val chosenProject = team.project(chosenProjectId)
     val questionProjects = chosenProject?.let { project -> listOf(project) } ?: team.projects
     val screenQuestionSessions = chosenProject?.screenQuestionSessions ?: team.screenQuestionSessions
-    val shownQuestions = questionProjects.flatMap { project -> project.shownQuestions }
+    val shownQuestions = questionProjects.flatMap { project -> project.shownQuestions.drop(1) }
     val laterCount = questionProjects.sumOf { project -> project.laterQuestionCount }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item(key = "resources") { CodingResourcesStrip(team.accounts, team.computers) { navigator.navigate(CODING_RESOURCES_ROUTE) } }
+        item(key = "summary") { CodingSummary(team) }
         item(key = "actions") {
             FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { navigator.navigate(codingAssignRoute()) }, enabled = team.allSessions.isNotEmpty()) {
-                    Text(stringResource(R.string.coding_team_assign_work))
-                }
-                OutlinedButton(onClick = { navigator.navigate(if (team.projects.isEmpty()) codingProjectSettingsRoute("") else CODING_PROJECTS_ROUTE) }) {
-                    Text(stringResource(if (team.projects.isEmpty()) R.string.coding_team_new_project else R.string.coding_team_edit_projects))
+                OutlinedButton(onClick = { navigator.navigate(CODING_SESSIONS_ROUTE) }) {
+                    Text(stringResource(R.string.coding_team_view_sessions) + " · " + sessionCountsText(team.allSessions))
                 }
             }
         }
-        if (team.waitingCount > 0 || laterCount > 0) {
+        if (team.projects.isEmpty()) {
+            item(key = "no-projects") { MutedText(stringResource(R.string.coding_team_no_projects), Modifier.padding(16.dp)) }
+        }
+        items(projectRows, key = { projects -> "projects-${projects.first().id}" }) { projects ->
+            Row(Modifier.fillMaxWidth()) {
+                projects.forEach { project ->
+                    Box(Modifier.weight(1f)) { ProjectCard(project, team.observedAt, actions) }
+                }
+                if (projects.size == 1 && LocalConfiguration.current.screenWidthDp >= 700) {
+                    Box(Modifier.weight(1f))
+                }
+            }
+        }
+        if (screenQuestionSessions.isNotEmpty() || shownQuestions.isNotEmpty() || laterCount > 0) {
             item(key = "waiting") {
                 Column {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -167,14 +187,6 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
             if (laterCount > 0) {
                 item(key = "later") { MutedText(pluralStringResource(R.plurals.coding_team_later, laterCount, laterCount), Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
             }
-        }
-        item(key = "accounts") { AccountsCard(team.accounts) { account -> navigator.navigate(codingAssignRoute(isHandoff = true, accountKey = account.accountKey)) } }
-        item(key = "computers") { ComputersCard(team.computers) }
-        if (team.projects.isEmpty()) {
-            item(key = "no-projects") { MutedText(stringResource(R.string.coding_team_no_projects), Modifier.padding(16.dp)) }
-        }
-        items(team.projects, key = { project -> "project-${project.id}" }) { project ->
-            ProjectCard(project, project.id in openIds, team.observedAt, actions, onToggle = { toggle(project.id) })
         }
         if (team.otherSessions.isNotEmpty()) {
             item(key = "other") {
@@ -229,16 +241,76 @@ private fun CardCounts(countsText: String, attentionText: String?) {
 }
 
 @Composable
-private fun ProjectCard(teamProject: TeamProject, isOpen: Boolean, observedAt: String, actions: TeamActions, onToggle: () -> Unit) {
+private fun ProjectCard(teamProject: TeamProject, observedAt: String, actions: TeamActions) {
     val navigator = LocalAppNavigator.current
+    var isMenuOpen by remember { mutableStateOf(false) }
     TeamCard {
-        CardHeading(teamProject.project.projectName, isOpen, onToggle) { navigator.navigate(codingProjectRoute(teamProject.id)) }
-        CardCounts(sessionCountsText(teamProject.sessions), attentionCountText(teamProject.sessions))
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { navigator.navigate(codingProjectRoute(teamProject.id)) }
+            .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(teamProject.project.projectName, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            IconButton(onClick = { isMenuOpen = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.coding_actions)) }
+            DropdownMenu(isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.coding_open_session)) }, onClick = { isMenuOpen = false; navigator.navigate(codingOpenRoute(teamProject.id)) })
+                DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_assign_work)) }, onClick = { isMenuOpen = false; navigator.navigate(codingAssignRoute()) })
+                DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_settings)) }, onClick = { isMenuOpen = false; navigator.navigate(codingProjectSettingsRoute(teamProject.id)) })
+            }
+        }
+        CodingProjectStatus(teamProject)
+        if (teamProject.project.factRows.isNotEmpty()) TeamFactRows(teamProject.project.factRows)
         if (teamProject.isLeadMissing) WarningText(stringResource(R.string.coding_team_lead_missing), Modifier.padding(horizontal = 16.dp))
-        if (isOpen) {
-            TeamFactRows(teamProject.project.factRows)
-            HorizontalDivider(Modifier.padding(16.dp, 8.dp, 16.dp, 0.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            TeamSessionRows(teamProject.sessions, observedAt, actions)
+        teamProject.shownQuestions.firstOrNull()?.let { question -> TeamQuestionCard(question, false, actions) }
+        val active = teamProject.sessions.filter { session -> !session.isLead && session.herdrSessionState == "working" }
+        val shownSessions = active.take(3)
+        if (shownSessions.isNotEmpty()) TeamSessionRows(shownSessions, observedAt, actions, canRetire = true)
+        val shownSessionKeys = shownSessions.map { session -> session.sessionKey }.toSet()
+        val otherSessions = teamProject.sessions.filter { session -> !session.isLead && session.sessionKey !in shownSessionKeys }
+        if (otherSessions.isNotEmpty()) {
+            MutedText(stringResource(R.string.coding_status_more_sessions, otherSessions.size,
+                otherSessions.count { session -> session.herdrSessionState == "working" }), Modifier.padding(horizontal = 16.dp))
+        }
+        val counts = teamProject.changeCounts
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (counts != null) {
+                val parts = listOfNotNull(
+                    counts.mergedTodayCount.takeIf { it > 0 }?.let { stringResource(R.string.coding_status_merged_today, it) },
+                    counts.openCount.takeIf { it > 0 }?.let { stringResource(R.string.coding_status_open, it) },
+                    counts.failingCount.takeIf { it > 0 }?.let { stringResource(R.string.coding_status_failing, it) },
+                )
+                Text(parts.joinToString(" · "), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            } else androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            OutlinedButton(onClick = { navigator.navigate(codingProjectRoute(teamProject.id)) }) { Text(stringResource(R.string.coding_team_ask_lead)) }
+        }
+    }
+}
+
+@Composable
+private fun CodingSummary(team: CodingTeam) {
+    val parts = listOfNotNull(
+        team.allSessions.count { session -> session.herdrSessionState == "working" }.takeIf { it > 0 }?.let { stringResource(R.string.coding_status_summary_working, it) },
+        team.waitingCount.takeIf { it > 0 }?.let { stringResource(R.string.coding_status_summary_questions, it) },
+        team.projects.count { project -> project.isPaused }.takeIf { it > 0 }?.let { stringResource(R.string.coding_status_summary_paused, it) },
+    )
+    if (parts.isNotEmpty()) Text(parts.joinToString(", "), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
+}
+
+@Composable
+internal fun CodingResourcesScreen(onBack: () -> Unit) {
+    val connection = LocalConnection.current
+    val session = LocalAppSession.current
+    val model = remember(connection) { CodingTeamModel.of(connection) }
+    val scope = rememberCoroutineScope()
+    val navigator = LocalAppNavigator.current
+    LaunchedEffect(model) { if (model.team == null) model.load() }
+    TeaNodeScreen(title = stringResource(R.string.coding_team_accounts) + " · " + stringResource(R.string.coding_team_computers), onBack = onBack) { padding ->
+        val team = model.team
+        when {
+            team != null -> LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+                item { AccountsCard(team.accounts) { account -> navigator.navigate(codingAssignRoute(isHandoff = true, accountKey = account.accountKey)) } }
+                item { ComputersCard(team.computers) }
+            }
+            model.loadFailure != null -> ErrorState(session.describe(model.loadFailure!!), onRetry = { scope.launch { model.load() } })
+            else -> LoadingState()
         }
     }
 }

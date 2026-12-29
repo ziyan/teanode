@@ -31,7 +31,7 @@ private fun teamSession(
     progressText: String = "",
     retiringId: String = "",
 ): String =
-    """{"computerName":"$computer","paneId":"$paneId","paneName":"$name","codingAgentKind":"$kind","herdrSessionState":"$state","workingDirectory":"/work/seedling","repositoryUrl":"$repository","retiringAssignmentId":"$retiringId","accountKey":"$account","sessionName":"$name","isLead":$isLead,"goalText":"$goal","codingGoalState":"${if (goal.isEmpty()) "" else "active"}","goalReason":"","lastAgentText":"$said","lastAgentTextAt":"${secondsAgo(240)}","lastWrittenAt":"${secondsAgo(60)}","changes":$changes,"runningCommandCount":$commandCount,"oldestCommandAt":${if (commandCount > 0) "\"" + secondsAgo(420) + "\"" else "null"},"runningSubagentCount":$agentCount,"teamAttention":"$attention","progressFraction":$progressFraction,"progressText":"$progressText","progressReportedAt":${if (progressFraction == null) "null" else "\"" + secondsAgo(90) + "\""},"question":$question}"""
+    """{"computerName":"$computer","paneId":"$paneId","paneName":"$name","codingAgentKind":"$kind","herdrSessionState":"$state","workingDirectory":"/work/seedling","repositoryUrl":"$repository","retiringAssignmentId":"$retiringId","accountKey":"$account","sessionName":"$name","isLead":$isLead,"goalText":"$goal","codingGoalState":"${if (goal.isEmpty()) "" else "active"}","goalReason":"","lastAgentText":"$said","lastAgentOpeningText":"$said","lastAgentTextAt":"${secondsAgo(240)}","lastWrittenAt":"${secondsAgo(60)}","changes":$changes,"runningCommandCount":$commandCount,"oldestCommandAt":${if (commandCount > 0) "\"" + secondsAgo(420) + "\"" else "null"},"runningSubagentCount":$agentCount,"teamAttention":"$attention","progressFraction":$progressFraction,"progressText":"$progressText","progressReportedAt":${if (progressFraction == null) "null" else "\"" + secondsAgo(90) + "\""},"question":$question}"""
 
 private fun leadSession() = teamSession(
     "laptop", "p1", "Garden lead", "working",
@@ -76,6 +76,33 @@ private fun gardenProject() =
 private fun pantryProject() =
     """{"project":${project("pantry", "Pantry", "PAN", "[]", lead = "")},"sessions":[],"isLeadMissing":false,"workingSessionCount":0,"attentionCount":0,"shownQuestions":[${question("question-3", "PAN-1", "Pantry", "Grams or cups for the soup recipes?", "", """["Grams","Cups"]""", "Grams")}],"laterQuestionCount":0}"""
 
+private fun overviewProject(id: String, name: String, report: String, extra: String, sessions: String = "[]", questions: String = "[]", lead: String = "") =
+    """{"project":${project(id, name, name.uppercase().take(3), "[]", lead = lead).dropLast(1)},$report},"sessions":$sessions,"isLeadMissing":false,"workingSessionCount":1,"attentionCount":0,"shownQuestions":$questions,"laterQuestionCount":0,$extra}"""
+
+private fun overviewGardenProject(): String {
+    val gardenQuestion = question(
+        "garden-question", "GAR-1", "Garden", "Keep the old gate, or order a new one?",
+        "", """["Order a new one","Keep it"]""", "Order a new one",
+    )
+    return overviewProject(
+    "garden", "Garden",
+    """"progressFraction":0.6,"headlineText":"Paths are laid. The greenhouse is moving, and the gate waits for you.","projectSteps":[{"stepLabel":"Paths","stepState":"done"},{"stepLabel":"Pond","stepState":"done"},{"stepLabel":"Gate","stepState":"waiting_for_person"},{"stepLabel":"Greenhouse","stepState":"in_progress"},{"stepLabel":"Lights","stepState":"not_started"}],"nextText":"the lights, about 2 h","pictureAttachmentId":"garden-picture","reportedAt":"${secondsAgo(300)}"""",
+    """"progressFraction":0.6,"progressChange":0.18,"changeSinceAt":"${secondsAgo(3600)}","isPaused":false,"changeCounts":{"mergedTodayCount":4,"openCount":2,"failingCount":1},"pictureUrl":"/demo/feed/media/project-garden/1600/900"""",
+    sessions = "[${teamSession("laptop", "p1", "Garden lead", "working", "The paths are laid, and the gate waits for a choice.", isLead = true)},${teamSession("laptop", "p6", "Greenhouse", "working", "Moving the frame", progressFraction = 0.35f)},${teamSession("desk", "p7", "Paths", "working", "Washing them down", progressFraction = 0.9f)}]",
+    questions = "[$gardenQuestion]",
+    lead = "p1",
+)
+}
+
+private fun overviewKitchenProject() = overviewProject(
+    "kitchen", "Kitchen", "\"headlineText\":\"\"", "\"isPaused\":false,\"changeCounts\":null,\"pictureUrl\":\"\"",
+)
+
+private fun overviewWorkshopProject() = overviewProject(
+    "workshop", "Workshop", """"progressFraction":0.72,"headlineText":"The second bench waits for a test.","projectSteps":[{"stepLabel":"First bench","stepState":"done"},{"stepLabel":"Second bench","stepState":"in_progress"},{"stepLabel":"Saw","stepState":"not_started"}]""",
+    """"progressFraction":0.72,"isPaused":true,"pausedUntil":"${secondsAhead(3600)}","changeCounts":{"mergedTodayCount":0,"openCount":2,"failingCount":0}""",
+)
+
 private fun account(key: String, kind: String, plan: String, computers: String, sessionCount: Int, week: Int, hours: Int, isLow: Boolean) =
     """{"accountKey":"$key","codingAgentKind":"$kind","accountEmail":"gardener@example.com","organizationName":"","planName":"$plan","computerNames":$computers,"sessionCount":$sessionCount,"usageObservedAt":"${secondsAgo(120)}","usageWindows":[{"windowMinutes":10080,"usedPercent":$week,"resetsAt":"${secondsAhead(3 * 86_400)}","hasReset":false},{"windowMinutes":300,"usedPercent":$hours,"resetsAt":"${secondsAhead(7_200)}","hasReset":false}],"isUsageLow":$isLow}"""
 
@@ -88,17 +115,23 @@ private fun demoTeam(): String {
         account("codex-garden", "codex", "plus", """["laptop"]""", 1, week = 22, hours = 8, isLow = false),
     )
     val computers = listOf(
-        """{"computerName":"laptop","sessionCount":3,"workingSessionCount":1,"isProgramTooOld":false,"isAnswering":true,"computerHealth":{"loadAverage":3.4,"coreCount":8,"cpuUsedPercent":37,"memoryUsedBytes":12884901888,"memoryTotalBytes":34359738368,"temperatureCelsius":61,"disks":[{"mountPath":"/","freeBytes":128849018880,"totalBytes":536870912000},{"mountPath":"/data","freeBytes":1649267441664,"totalBytes":2199023255552}]}}""",
-        """{"computerName":"desk","sessionCount":1,"workingSessionCount":0,"isProgramTooOld":true,"isAnswering":true,"computerHealth":null}""",
+        """{"computerName":"laptop","sessionCount":3,"workingSessionCount":1,"isProgramTooOld":false,"isAnswering":true,"computerHealth":{"loadAverage":3.4,"coreCount":8,"cpuUsedPercent":37,"memoryUsedBytes":12884901888,"memoryTotalBytes":34359738368,"temperatureCelsius":61,"disks":[{"mountPath":"/","freeBytes":128849018880,"totalBytes":536870912000},{"mountPath":"/data","freeBytes":1649267441664,"totalBytes":2199023255552}]},"computerSamples":[{"sampledAt":"${secondsAgo(600)}","cpuUsedPercent":20},{"sampledAt":"${secondsAgo(300)}","cpuUsedPercent":38},{"sampledAt":"${secondsAgo(60)}","cpuUsedPercent":34}]}""",
+        """{"computerName":"desk","sessionCount":1,"workingSessionCount":0,"isProgramTooOld":true,"isAnswering":true,"computerHealth":null,"computerSamples":[]}""",
     )
-    return """{"observedAt":"${Instant.now()}","waitingQuestionCount":5,"accounts":[${accounts.joinToString(",")}],"computers":[${computers.joinToString(",")}],"projects":[${gardenProject()},${pantryProject()}],"otherSessions":[${otherSessions().joinToString(",")}],"suggestedProjects":[{"projectName":"seed-notes","repositoryMatch":"github.com/example/seed-notes","sessionCount":2}],"assignments":${assignments()}}"""
+    return """{"observedAt":"${Instant.now()}","waitingQuestionCount":5,"accounts":[${accounts.joinToString(",")}],"computers":[${computers.joinToString(",")}],"projects":[${overviewGardenProject()},${overviewKitchenProject()},${overviewWorkshopProject()},${gardenProject()},${pantryProject()}],"otherSessions":[${otherSessions().joinToString(",")}],"suggestedProjects":[{"projectName":"seed-notes","repositoryMatch":"github.com/example/seed-notes","sessionCount":2}],"assignments":${assignments()}}"""
 }
 
 private fun workItem(state: String, label: String, title: String, checks: String = "", isDraft: Boolean = false, hasConflict: Boolean = false, session: String = "") =
     """{"teamWorkState":"$state","itemLabel":"$label","itemTitle":"$title","itemUrl":"https://github.com/example/seedling/pull/${label.drop(1)}","isChange":true,"isDraft":$isDraft,"hasConflict":$hasConflict,"changeChecksState":"$checks","sessionName":"$session","computerName":""}"""
 
 private fun demoProject(projectId: String): String {
-    val teamProject = if (projectId == "pantry") pantryProject() else gardenProject()
+    val teamProject = when (projectId) {
+        "garden" -> overviewGardenProject()
+        "kitchen" -> overviewKitchenProject()
+        "workshop" -> overviewWorkshopProject()
+        "pantry" -> pantryProject()
+        else -> gardenProject()
+    }
     val workItems = if (projectId == "pantry") emptyList() else listOf(
         workItem("merged", "#9", "Add the planting calendar", checks = "passed"),
         workItem("merging", "#12", "Watering reminders", checks = "running", session = "Garden lead"),
@@ -107,7 +140,8 @@ private fun demoProject(projectId: String): String {
         workItem("not_started", "#15", "Print a sowing plan for the shed"),
     )
     val metGoals = if (projectId == "pantry") "[]" else """["Frost dates"]"""
-    return """{"teamProject":$teamProject,"sinceAt":"${secondsAgo(7_200)}","workItems":[${workItems.joinToString(",")}],"workFailures":[],"isWorkTruncated":false,"metGoalSessionNames":$metGoals,"answeredPromptCount":${if (projectId == "pantry") 0 else 3}}"""
+    val activity = """{"activityStartsAt":"${secondsAgo(86_400)}","activityStepMinutes":30,"workingSessionCounts":[0,1,2,1,2,3,1],"mergedAts":["${secondsAgo(60_000)}","${secondsAgo(25_000)}"]}"""
+    return """{"teamProject":$teamProject,"sinceAt":"${secondsAgo(7_200)}","workItems":[${workItems.joinToString(",")}],"workFailures":[],"isWorkTruncated":false,"metGoalSessionNames":$metGoals,"answeredPromptCount":${if (projectId == "pantry") 0 else 3},"activity":$activity}"""
 }
 
 private fun demoPrompts() =

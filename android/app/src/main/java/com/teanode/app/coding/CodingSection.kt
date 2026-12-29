@@ -83,8 +83,8 @@ enum class CodingView { Team, Sessions }
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CodingSection(initialView: CodingView = CodingView.Team) {
-    var view by rememberSaveable { mutableStateOf(initialView) }
+fun CodingSection(initialView: CodingView = CodingView.Team, onBack: (() -> Unit)? = null) {
+    val view = initialView
     val connection = LocalConnection.current
     val session = LocalAppSession.current
     val navigator = LocalAppNavigator.current
@@ -115,7 +115,8 @@ fun CodingSection(initialView: CodingView = CodingView.Team) {
     }
 
     TeaNodeScreen(
-        title = stringResource(R.string.coding_title),
+        title = stringResource(if (view == CodingView.Team) R.string.coding_title else R.string.coding_team_view_sessions),
+        onBack = onBack,
         actions = {
             IconButton(onClick = { navigator.navigate(codingOpenRoute()) }, enabled = model.computerNames.isNotEmpty()) {
                 Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.coding_open_session))
@@ -137,13 +138,6 @@ fun CodingSection(initialView: CodingView = CodingView.Team) {
         },
     ) { contentPadding ->
         Column(Modifier.fillMaxSize().padding(contentPadding)) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                CodingView.entries.forEachIndexed { index, choice ->
-                    SegmentedButton(selected = view == choice, onClick = { view = choice }, shape = SegmentedButtonDefaults.itemShape(index, CodingView.entries.size)) {
-                        Text(stringResource(if (choice == CodingView.Team) R.string.coding_team_view_team else R.string.coding_team_view_sessions))
-                    }
-                }
-            }
             if (view == CodingView.Team) CodingTeamView() else when {
                 // Coding stays in the menu while the computers are away; this is where that is said.
                 list != null && list.computerNames.isEmpty() -> EmptyState(
@@ -184,6 +178,18 @@ private fun CodingMenu(computerNames: List<String>, onReadNewSessions: (computer
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.coding_what_a_session_sees)) }, leadingIcon = { Icon(Icons.Outlined.TextSnippet, null) },
                 onClick = { isOpen = false; navigator.navigate("coding/preview") },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.coding_team_assign_work)) },
+                onClick = { isOpen = false; navigator.navigate(codingAssignRoute()) },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.coding_team_new_project)) },
+                onClick = { isOpen = false; navigator.navigate(codingProjectSettingsRoute("")) },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.coding_team_edit_projects)) },
+                onClick = { isOpen = false; navigator.navigate(CODING_PROJECTS_ROUTE) },
             )
             // The computers are named, then the coding agent to read: two steps, as the iPhone's nested menus are.
             computerNames.forEach { computer ->

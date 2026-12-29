@@ -61,6 +61,16 @@ class CodingTeamScreenshotTest {
 
     @Test fun `team dark`() = team(Look.Dark, "dark")
 
+    @Test fun `garden overview light`() { draw(Look.Light) { CodingProjectScreen("garden", {}) }; composeRule.photograph("coding-project-garden-light") }
+
+    @Test fun `garden overview dark`() { draw(Look.Dark) { CodingProjectScreen("garden", {}) }; composeRule.photograph("coding-project-garden-dark") }
+
+    @Test fun `project menu open`() {
+        draw(Look.Light) { CodingProjectScreen("garden", {}) }
+        composeRule.onNodeWithContentDescription("Coding actions").performClick()
+        composeRule.photograph("coding-project-menu-light")
+    }
+
     @Test fun `team at the largest text`() {
         draw(Look.Light, 2f) { CodingSection() }
         composeRule.photograph("coding-team-top-largest-text-light")

@@ -15,12 +15,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -169,9 +173,10 @@ private fun SessionProgress(fraction: Float, progressText: String) {
 @Composable
 internal fun TeamSessionRow(session: TeamSession, observedAt: String, actions: TeamActions, canRetire: Boolean = false) {
     var isRetireAsked by remember { mutableStateOf(false) }
+    var isMenuOpen by remember { mutableStateOf(false) }
     val navigator = LocalAppNavigator.current
     val connection = LocalConnection.current
-    val context = LocalContext.current
+    val failedText = stringResource(R.string.coding_team_assign_failed)
     Column(
         Modifier.fillMaxWidth().clickable(role = Role.Button) { navigator.navigate(codingSessionRoute(session.computerName, session.paneId)) }
             .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -181,11 +186,23 @@ internal fun TeamSessionRow(session: TeamSession, observedAt: String, actions: T
             Text(session.sessionName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (session.isLead) Tag(stringResource(R.string.coding_team_lead), MaterialTheme.colorScheme.tertiary, isFilled = true)
             TeamStateTag(session.herdrSessionState)
+            IconButton(onClick = { isMenuOpen = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.coding_actions)) }
+            DropdownMenu(isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_assign_work)) }, onClick = { isMenuOpen = false; navigator.navigate(codingAssignRoute(targetKey = session.sessionKey)) })
+                DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_hand_off)) }, onClick = { isMenuOpen = false; navigator.navigate(codingAssignRoute(isHandoff = true, accountKey = session.accountKey, sourceKey = session.sessionKey)) })
+                if (session.goalText.isNotEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_clear_goal)) },
+                    onClick = { isMenuOpen = false; actions.run(failedText) { connection.clearCodingGoal(session); "" } })
+                if (canRetire && !session.isLead && session.retiringAssignmentId.isEmpty()) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_retire)) }, onClick = { isMenuOpen = false; isRetireAsked = true })
+                }
+                if (session.runningSubagentCount > 0) DropdownMenuItem(text = { Text(pluralStringResource(R.plurals.coding_agents_count, session.runningSubagentCount, session.runningSubagentCount)) },
+                    onClick = { isMenuOpen = false; navigator.navigate(codingAgentsRoute(session.computerName, session.paneId)) })
+            }
         }
         MutedText(listOf(session.codingAgentName, session.computerName, session.paneName).filter { part -> part.isNotEmpty() }.joinToString(" · "), maxLines = 1)
         if (session.goalText.isNotEmpty()) MutedText(stringResource(R.string.coding_team_goal) + ": " + session.goalText, maxLines = 2)
-        if (session.lastAgentText.isNotEmpty()) {
-            Text(inlineMarkdown(session.lastAgentText), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (session.openingText.isNotEmpty()) {
+            Text(inlineMarkdown(session.openingText), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
         } else {
             MutedText(stringResource(R.string.coding_team_nothing_said))
         }
@@ -207,41 +224,14 @@ internal fun TeamSessionRow(session: TeamSession, observedAt: String, actions: T
             }
             MutedText(listOfNotNull(commands, span).joinToString(", "))
         }
-        val clearedText = stringResource(R.string.coding_team_goal_cleared, session.sessionName)
-        val failedText = stringResource(R.string.coding_team_assign_failed)
         val isRetiring = session.retiringAssignmentId.isNotEmpty()
         if (isRetiring) MutedText(stringResource(R.string.coding_team_closes_once_done))
         val hasRetireButton = canRetire && !session.isLead
-        if (hasRetireButton || session.canClearGoal || session.runningSubagentCount > 0 || session.changes.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (session.canClearGoal) {
-                    OutlinedButton(onClick = { actions.run(failedText) { connection.clearCodingGoal(session); clearedText } }) {
-                        Text(stringResource(R.string.coding_team_clear_goal))
-                    }
-                }
-                if (session.runningSubagentCount > 0) {
-                    AssistChip(
-                        onClick = { navigator.navigate(codingAgentsRoute(session.computerName, session.paneId)) },
-                        label = { Text(pluralStringResource(R.plurals.coding_agents_count, session.runningSubagentCount, session.runningSubagentCount)) },
-                        leadingIcon = { Icon(Icons.Outlined.AccountTree, null, Modifier.size(16.dp)) },
-                    )
-                }
-                if (hasRetireButton && isRetiring) {
-                    val keptText = stringResource(R.string.coding_team_kept_open, session.sessionName)
-                    val cancelFailedText = stringResource(R.string.coding_team_cancel_failed)
-                    OutlinedButton(onClick = { actions.run(cancelFailedText) { connection.cancelCodingAssignment(session.retiringAssignmentId); keptText } }) {
-                        Text(stringResource(R.string.coding_team_keep_open))
-                    }
-                } else if (hasRetireButton) {
-                    OutlinedButton(onClick = { isRetireAsked = true }) { Text(stringResource(R.string.coding_team_retire)) }
-                }
-                session.changes.forEach { change ->
-                    AssistChip(
-                        onClick = { openWebPage(context, change.changeUrl) },
-                        label = { Text(change.changeLabel) },
-                        trailingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(14.dp)) },
-                    )
-                }
+        if (hasRetireButton && isRetiring) {
+            val keptText = stringResource(R.string.coding_team_kept_open, session.sessionName)
+            val cancelFailedText = stringResource(R.string.coding_team_cancel_failed)
+            OutlinedButton(onClick = { actions.run(cancelFailedText) { connection.cancelCodingAssignment(session.retiringAssignmentId); keptText } }) {
+                Text(stringResource(R.string.coding_team_keep_open))
             }
         }
     }

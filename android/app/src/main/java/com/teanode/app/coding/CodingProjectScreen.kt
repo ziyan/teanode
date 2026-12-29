@@ -19,7 +19,10 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddTask
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -79,6 +82,7 @@ fun CodingProjectScreen(projectId: String, onBack: () -> Unit) {
     val model = remember(connection) { CodingTeamModel.of(connection) }
     var read by remember(projectId, connection) { mutableStateOf<CodingProjectRead?>(null) }
     var failureText by remember(projectId, connection) { mutableStateOf<String?>(null) }
+    var isMenuOpen by remember { mutableStateOf(false) }
     // The moment the person last looked before this visit: the first read says it, the later ones ask for the same, so
     // what is new stays on the screen while they read it.
     var since by rememberSaveable(projectId) { mutableStateOf<String?>(null) }
@@ -125,11 +129,13 @@ fun CodingProjectScreen(projectId: String, onBack: () -> Unit) {
                 IconButton(onClick = { navigator.navigate(codingOpenRoute(projectId)) }) {
                     Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.coding_open_title))
                 }
-                IconButton(onClick = { navigator.navigate(codingAssignRoute()) }) {
-                    Icon(Icons.Outlined.AddTask, contentDescription = stringResource(R.string.coding_team_assign_work))
+                IconButton(onClick = { isMenuOpen = true }) {
+                    Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.coding_actions))
                 }
-                IconButton(onClick = { navigator.navigate(codingProjectSettingsRoute(projectId)) }) {
-                    Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.coding_team_settings))
+                DropdownMenu(isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_assign_work)) }, onClick = { isMenuOpen = false; navigator.navigate(codingAssignRoute()) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_settings)) }, onClick = { isMenuOpen = false; navigator.navigate(codingProjectSettingsRoute(projectId)) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_see_prompts)) }, onClick = { isMenuOpen = false; navigator.navigate(codingPromptsRoute(projectId)) })
                 }
             }
         },
@@ -158,6 +164,8 @@ private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssi
     // The groups of work opened to all their items.
     var openStates by rememberSaveable { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item(key = "status") { CodingProjectStatus(teamProject, showNext = true, showPicture = true) }
+        read.activity?.let { activity -> item(key = "activity") { CodingProjectActivityGraph(activity) } }
         item(key = "since") { SinceCard(read) }
         if (teamProject.waitingCount > 0 || teamProject.laterQuestionCount > 0) {
             item(key = "waiting") {
@@ -222,7 +230,6 @@ private fun SinceCard(read: CodingProjectRead) {
         if (answered > 0) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 MutedText(pluralStringResource(R.plurals.coding_team_prompts_answered, answered, answered))
-                OutlinedButton(onClick = { navigator.navigate(codingPromptsRoute(teamProject.id)) }) { Text(stringResource(R.string.coding_team_see_prompts)) }
             }
         }
     }

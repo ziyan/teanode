@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.AccountTree
@@ -131,13 +132,17 @@ import com.teanode.kit.coding.closeHerdrSession
 import com.teanode.kit.coding.focusHerdrSession
 import com.teanode.kit.coding.openHerdrSession
 import com.teanode.kit.coding.readHerdrScreen
+import com.teanode.kit.coding.pressHerdrKeys
 import com.teanode.kit.coding.readHerdrSession
 import com.teanode.kit.coding.readHerdrSubagents
 import com.teanode.kit.coding.sendHerdrSession
+import com.teanode.kit.coding.interruptHerdrSession
 import com.teanode.kit.chats.terminalRuns
 import com.teanode.kit.coding.watchHerdrSession
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -257,6 +262,8 @@ internal fun CodingSessionScreen(initialId: String, onBack: () -> Unit, initialP
     val drafts = remember { mutableStateMapOf<String, String>() }
     val pendingFilesBySession = remember { mutableStateMapOf<String, List<PendingFile>>() }
     var isSending by remember { mutableStateOf(false) }
+    var isInterrupting by remember { mutableStateOf(false) }
+    val keyPressLock = remember { Mutex() }
     var isOpeningTab by remember { mutableStateOf(false) }
     var isConfirmingClose by remember { mutableStateOf(false) }
     var isToolDetailWanted by remember { mutableStateOf(false) }
@@ -453,6 +460,41 @@ internal fun CodingSessionScreen(initialId: String, onBack: () -> Unit, initialP
         }
     }
 
+    fun interrupt(current: HerdrSession) {
+        if (isInterrupting) return
+        isInterrupting = true
+        scope.launch {
+            try {
+                model.upsert(connection.interruptHerdrSession(current.computer, current.paneId))
+                refresh()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                snackbar.showError(error)
+            } finally {
+                isInterrupting = false
+            }
+        }
+    }
+
+    fun pressKey(current: HerdrSession, keyName: String) {
+        scope.launch {
+            keyPressLock.withLock {
+                try {
+                    val read = connection.pressHerdrKeys(current.computer, current.paneId, keyName)
+                    if (selectedId == current.id) {
+                        screenText = read.screenText
+                        model.upsert(read.herdrSession)
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Throwable) {
+                    snackbar.showError(error)
+                }
+            }
+        }
+    }
+
     fun show(current: HerdrSession) {
         scope.launch {
             try {
@@ -547,7 +589,9 @@ internal fun CodingSessionScreen(initialId: String, onBack: () -> Unit, initialP
                             )
                             CodingPart.Files -> CodingFiles(history, isRead, onShowEarlier = { scope.launch { readEarlier(session) } })
                             CodingPart.Agents -> CodingAgentsList(session, agentsRead, isRead)
-                            CodingPart.Screen -> CodingScreenText(session, screenText, isRead, onAnswer = { question, options, freeText -> scope.launch { answer(question, options, freeText) } })
+                            CodingPart.Screen -> CodingScreenText(session, screenText, isRead,
+                                onAnswer = { question, options, freeText -> scope.launch { answer(question, options, freeText) } },
+                                onKey = { keyName -> pressKey(session, keyName) })
                         }
                     }
                 }
@@ -567,6 +611,7 @@ internal fun CodingSessionScreen(initialId: String, onBack: () -> Unit, initialP
                     onFilesAdded = { added -> pendingFilesBySession[sessionId] = (pendingFilesBySession[sessionId] ?: emptyList()) + added },
                     onFileRemoved = { id -> pendingFilesBySession[sessionId] = (pendingFilesBySession[sessionId] ?: emptyList()).filter { file -> file.id != id } },
                     isSending = isSending, isDisabled = session.isAsking, onSend = { send(session) }, suggestedText = session.suggestedText,
+                    isWorking = session.isWorking, isInterrupting = isInterrupting, onInterrupt = { interrupt(session) },
                 )
             }
         }
@@ -986,13 +1031,14 @@ private val terminalText = Color(0xFFD4D4D4)
 
 /** The screen as the program in the pane colored it, on a terminal's dark ground whatever the app's appearance. */
 @Composable
-private fun CodingScreenText(session: HerdrSession, screenText: String, isRead: Boolean, onAnswer: (CodingQuestion, List<CodingQuestion.Option>, String?) -> Unit) {
+private fun CodingScreenText(session: HerdrSession, screenText: String, isRead: Boolean, onAnswer: (CodingQuestion, List<CodingQuestion.Option>, String?) -> Unit, onKey: (String) -> Unit) {
     val colored = remember(screenText) { coloredScreen(screenText) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.horizontalScroll(rememberScrollState()).background(terminalBackground, RoundedCornerShape(8.dp)).padding(10.dp)) {
                 SelectionContainer { Text(colored, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), softWrap = false) }
             }
+            CodingScreenKeys(session.id, session.herdrSessionState == "idle", onKey)
             CodingQuestionCard(session, onAnswer)
         }
         if (!isRead) LoadingState()
@@ -1113,6 +1159,9 @@ internal fun CodingComposer(
     onSend: () -> Unit,
     dictation: Dictation? = null,
     suggestedText: String = "",
+    isWorking: Boolean = false,
+    isInterrupting: Boolean = false,
+    onInterrupt: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val connection = LocalConnection.current
@@ -1220,6 +1269,12 @@ internal fun CodingComposer(
                         Icons.Outlined.Mic, contentDescription = stringResource(if (dictationInUse.isDictating) R.string.chats_stop_dictating else R.string.chats_dictate),
                         tint = if (dictationInUse.isDictating) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+            if (isWorking) {
+                FilledTonalIconButton(onClick = onInterrupt, enabled = !isInterrupting) {
+                    if (isInterrupting) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    else Icon(Icons.Outlined.StopCircle, contentDescription = stringResource(R.string.coding_interrupt))
                 }
             }
             FilledTonalIconButton(onClick = onSend, enabled = canSend) {
