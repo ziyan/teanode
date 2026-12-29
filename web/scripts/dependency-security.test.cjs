@@ -23,3 +23,8 @@ test('encoded uppercase hosts have the same normalized host', () => {
   assert.equal(uri.parse('//%41.example.com').host, 'a.example.com')
   assert.equal(uri.equal('//%41.example.com', '//a.example.com'), true)
 })
+
+test('the HTML plugin can still format build errors', () => {
+  const PrettyError = require('pretty-error')
+  assert.match(new PrettyError().render(new Error('missing template')), /missing template/)
+})
