@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.259.1] - 2026-12-29
+
+### Fixed
+
+- A very long chat is summarized in one go instead of over several hours. (#938)
+
 ## [0.259.0] - 2026-12-29
 
 ### Added
