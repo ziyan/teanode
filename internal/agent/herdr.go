@@ -448,6 +448,20 @@ func (self *Agent) FocusHerdrSession(ctx context.Context, agentId, computerName,
 	return &HerdrSession{ComputerName: attached.name, HerdrSession: session}, nil
 }
 
+// InterruptHerdrSession stops the turn a session works on, as Escape at its
+// keyboard does; refused when it does not work.
+func (self *Agent) InterruptHerdrSession(ctx context.Context, agentId, computerName, paneId string) (*HerdrSession, error) {
+	attached, err := self.herdrComputer(agentId, computerName)
+	if err != nil {
+		return nil, err
+	}
+	session, err := askHerdr[computer.HerdrSession](ctx, attached, "herdr_interrupt", &computer.HerdrArguments{PaneID: paneId}, herdrActionWait)
+	if err != nil {
+		return nil, err
+	}
+	return &HerdrSession{ComputerName: attached.name, HerdrSession: session}, nil
+}
+
 // HerdrClose says a session's pane was closed.
 type HerdrClose struct {
 	ComputerName string

@@ -1110,6 +1110,37 @@ func TestASessionIsOpenedInItsDirectoryAndClosedWhenIdle(t *testing.T) {
 	}
 }
 
+func TestASessionAtWorkIsInterruptedOnce(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.agents = []map[string]any{{"pane_id": "w1:p1", "agent": "claude", "agent_status": "idle", "terminal_title_stripped": "Oven", "agent_session": map[string]any{"value": "session-1"}}}
+	fake.screens["w1:p1"] = "Baking (12s, esc to interrupt)\n> "
+	events := filepath.Join(home, hookEventsPath)
+	if err := os.MkdirAll(filepath.Dir(events), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(events, fmt.Appendf(nil, `{"hookEventName":"PreToolUse","sessionId":"session-1","reportedAt":%d}`+"\n", time.Now().Unix()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	herdr := NewHerdr(home)
+	fake.afterKeys = func(paneId string, _ []string) { fake.screens[paneId] = "Interrupted. What next?\n> " }
+	stopped, err := RunHerdr(t.Context(), herdr, "herdr_interrupt", &HerdrArguments{PaneID: "w1:p1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if session := stopped.(*HerdrSession); session.HerdrSessionState != HerdrSessionStateIdle {
+		t.Errorf("it stopped, whatever the hook said before: %+v", session)
+	}
+	if _, err := RunHerdr(t.Context(), herdr, "herdr_interrupt", &HerdrArguments{PaneID: "w1:p1"}); err == nil {
+		t.Error("an idle session was interrupted")
+	}
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if !slices.Equal(fake.pressed, []string{"esc"}) {
+		t.Errorf("pressed %q", fake.pressed)
+	}
+}
+
 func TestAPaneIsStartedOnceItsShellIsUpAndClosedWhenItNeverIs(t *testing.T) {
 	home := t.TempDir()
 	fake := startFakeHerdr(t, home)

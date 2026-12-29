@@ -85,6 +85,10 @@ type AgentHerdrMutation interface {
 	// sits there sees it. Needs agent:use.
 	FocusAgentHerdrSession(ctx context.Context, arguments FocusAgentHerdrSessionArguments) (*AgentHerdrSessionView, error)
 
+	// Stop the turn a session works on, as Escape at its keyboard does.
+	// Refused when it does not work. Needs agent:use.
+	InterruptAgentHerdrSession(ctx context.Context, arguments InterruptAgentHerdrSessionArguments) (*AgentHerdrSessionView, error)
+
 	// End a session's coding agent and close its pane. Refused while it
 	// works. Needs agent:use.
 	CloseAgentHerdrSession(ctx context.Context, arguments CloseAgentHerdrSessionArguments) (*AgentHerdrSessionView, error)
@@ -209,6 +213,12 @@ type OpenAgentHerdrSessionArguments struct {
 
 // FocusAgentHerdrSessionArguments name a session.
 type FocusAgentHerdrSessionArguments struct {
+	Computer string `json:"computer" graphapi:"nullable"`
+	PaneID   string `json:"paneId"`
+}
+
+// InterruptAgentHerdrSessionArguments name a session.
+type InterruptAgentHerdrSessionArguments struct {
 	Computer string `json:"computer" graphapi:"nullable"`
 	PaneID   string `json:"paneId"`
 }
@@ -657,6 +667,22 @@ func (self *graph) FocusAgentHerdrSession(ctx context.Context, arguments FocusAg
 		return nil, err
 	}
 	return herdrSessionView(focused.ComputerName, focused.HerdrSession), nil
+}
+
+func (self *graph) InterruptAgentHerdrSession(ctx context.Context, arguments InterruptAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
+	_, found, err := self.requireAgentPerson(ctx)
+	if err != nil {
+		return nil, err
+	}
+	worker := self.agentWorker()
+	if worker == nil {
+		return nil, agent.ErrUnavailable
+	}
+	interrupted, err := worker.InterruptHerdrSession(ctx, found.ID, arguments.Computer, arguments.PaneID)
+	if err != nil {
+		return nil, err
+	}
+	return herdrSessionView(interrupted.ComputerName, interrupted.HerdrSession), nil
 }
 
 func (self *graph) CloseAgentHerdrSession(ctx context.Context, arguments CloseAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {

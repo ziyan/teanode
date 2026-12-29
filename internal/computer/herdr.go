@@ -330,6 +330,8 @@ type Herdr struct {
 	// for it is the pane's own, held with refreshes.
 	checkedSessions map[string]*herdrCheckedSession
 	watches         map[string][]*herdrWatch
+	// interruptedAt is when TeaNode last interrupted each pane.
+	interruptedAt map[string]time.Time
 	// sentPrompts are the prompts typed through TeaNode that the
 	// sessions' histories may not hold yet, by pane (herdr_turn_files.go).
 	sentPrompts map[string][]*herdrSentPrompt
@@ -428,7 +430,7 @@ func (self *Herdr) saveWatchesLocked() {
 // directory this is. Start watches it.
 func NewHerdr(home string) *Herdr {
 	return &Herdr{client: newHerdrClient(home), home: home, sessions: map[string]*HerdrSession{},
-		appearances: loadAppearances(home), watches: loadWatches(home), answers: map[string]string{},
+		appearances: loadAppearances(home), watches: loadWatches(home), interruptedAt: map[string]time.Time{}, answers: map[string]string{},
 		answering: map[string]*sync.Mutex{}, screens: map[string]*herdrKeptScreen{},
 		foundSessions: map[string]*herdrFoundSession{}, checkedSessions: map[string]*herdrCheckedSession{}, sentPrompts: map[string][]*herdrSentPrompt{}, team: newTeamReader()}
 }
@@ -767,6 +769,9 @@ func (self *Herdr) observe(ctx context.Context, agent *herdrAgent, reports map[s
 		lifecycle, _ = readCodexLifecycle(session.TranscriptPath, transcriptLifecycleBytes)
 	}
 	hook := hookStateOf(reports, session.CodingSessionID, time.Now())
+	if hook == hookStateWorking && self.wasInterruptedSince(agent.PaneID, reports[session.CodingSessionID]) {
+		hook = hookStateNone
+	}
 	screen, err := self.visibleScreen(ctx, agent, hook, lifecycle)
 	if err == nil {
 		if agent.Agent == CodingAgentKindCodex {
@@ -809,6 +814,15 @@ func (self *Herdr) observe(ctx context.Context, agent *herdrAgent, reports map[s
 		session.HerdrSessionState = HerdrSessionStateIdle
 	}
 	return session
+}
+
+// wasInterruptedSince says whether TeaNode interrupted a pane after a hook
+// reported.
+func (self *Herdr) wasInterruptedSince(paneId string, report *hookReport) bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	interruptedAt, isInterrupted := self.interruptedAt[paneId]
+	return isInterrupted && report.ReportedAt <= interruptedAt.Unix()
 }
 
 // herdrKeptScreen is a pane's screen as a look last read it, and what said
@@ -1054,6 +1068,8 @@ func RunHerdr(ctx context.Context, herdr *Herdr, action string, arguments *Herdr
 		return herdr.open(ctx, arguments)
 	case "herdr_close":
 		return herdr.close(ctx, arguments)
+	case "herdr_interrupt":
+		return herdr.interrupt(ctx, arguments)
 	case "herdr_focus":
 		return herdr.focus(ctx, arguments)
 	case "herdr_setup":
@@ -1686,6 +1702,45 @@ func (self *Herdr) focus(ctx context.Context, arguments *HerdrArguments) (*Herdr
 	return self.session(ctx, session.PaneID)
 }
 
+// herdrInterruptWait is how long a session has to stop once Escape is pressed.
+const herdrInterruptWait = 6 * time.Second
+
+// interrupt stops the turn a session works on, as Escape at its keyboard
+// does. It is pressed once and only while the session works: at an idle
+// Claude Code a second one opens the list of earlier messages, and at a
+// question it is an answer.
+func (self *Herdr) interrupt(ctx context.Context, arguments *HerdrArguments) (*HerdrSession, error) {
+	session, err := self.session(ctx, arguments.PaneID)
+	if err != nil {
+		return nil, err
+	}
+	if session.HerdrSessionState != HerdrSessionStateWorking {
+		return nil, fmt.Errorf("%s is not working, so there is nothing to interrupt", session.named())
+	}
+	if err := self.client.sendKeys(ctx, session.PaneID, []string{"esc"}); err != nil {
+		return nil, fmt.Errorf("cannot interrupt %s: %w", session.named(), err)
+	}
+	for deadline := time.Now().Add(herdrInterruptWait); ; {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(300 * time.Millisecond):
+		}
+		if screen, err := self.client.readAgent(ctx, session.PaneID, "visible", 0); err == nil && !isWorkingOnScreen(screen) {
+			break
+		}
+		if time.Now().After(deadline) {
+			return nil, fmt.Errorf("%s got the Escape key and is still working", session.named())
+		}
+	}
+	// No hook says that a turn was interrupted: what they said before it no
+	// longer holds.
+	self.mutex.Lock()
+	self.interruptedAt[session.PaneID] = time.Now()
+	self.mutex.Unlock()
+	return self.session(ctx, session.PaneID)
+}
+
 // close ends a session's coding agent and its pane. Not while it works:
 // a turn cut off halfway leaves its work half done.
 func (self *Herdr) close(ctx context.Context, arguments *HerdrArguments) (*HerdrCloseResult, error) {
@@ -1694,7 +1749,7 @@ func (self *Herdr) close(ctx context.Context, arguments *HerdrArguments) (*Herdr
 		return nil, err
 	}
 	if session.HerdrSessionState == HerdrSessionStateWorking {
-		return nil, fmt.Errorf("%s is working; wait for it to finish, or interrupt it at the keyboard, before closing it", session.named())
+		return nil, fmt.Errorf("%s is working; wait for it to finish, or interrupt it, before closing it", session.named())
 	}
 	if err := self.client.call(ctx, "pane.close", map[string]any{"pane_id": session.PaneID}, nil); err != nil {
 		return nil, fmt.Errorf("cannot close %s: %w", session.named(), err)

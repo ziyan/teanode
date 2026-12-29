@@ -268,6 +268,7 @@ func TestClientDocumentsMatchTheSchema(test *testing.T) {
 		"WatchAgentHerdrSession":      client.DocumentWatchAgentHerdrSession,
 		"SetUpAgentHerdrHooks":        client.DocumentSetUpAgentHerdrHooks,
 		"OpenAgentHerdrSession":       client.DocumentOpenAgentHerdrSession,
+		"InterruptAgentHerdrSession":  client.DocumentInterruptAgentHerdrSession,
 		"CloseAgentHerdrSession":      client.DocumentCloseAgentHerdrSession,
 		"FocusAgentHerdrSession":      client.DocumentFocusAgentHerdrSession,
 		// The surveys and subagents it did not wait for, and the survey the

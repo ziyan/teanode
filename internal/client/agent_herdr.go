@@ -207,6 +207,9 @@ const (
 	DocumentFocusAgentHerdrSession = `mutation ($computer: String, $paneId: String!) {
 		FocusAgentHerdrSession(computer: $computer, paneId: $paneId) { ` + HerdrSessionFields + ` }
 	}`
+	DocumentInterruptAgentHerdrSession = `mutation ($computer: String, $paneId: String!) {
+		InterruptAgentHerdrSession(computer: $computer, paneId: $paneId) { ` + HerdrSessionFields + ` }
+	}`
 	DocumentCloseAgentHerdrSession = `mutation ($computer: String, $paneId: String!) {
 		CloseAgentHerdrSession(computer: $computer, paneId: $paneId) { ` + HerdrSessionFields + ` }
 	}`
@@ -433,6 +436,17 @@ func FocusAgentHerdrSession(ctx context.Context, connection *Client, computer, p
 		return nil, err
 	}
 	return result.FocusAgentHerdrSession, nil
+}
+
+// InterruptAgentHerdrSession stops the turn a session works on.
+func InterruptAgentHerdrSession(ctx context.Context, connection *Client, computer, paneId string) (*AgentHerdrSession, error) {
+	var result struct {
+		InterruptAgentHerdrSession *AgentHerdrSession `json:"InterruptAgentHerdrSession"`
+	}
+	if err := connection.Execute(ctx, DocumentInterruptAgentHerdrSession, herdrVariables(computer, map[string]any{"paneId": paneId}), &result); err != nil {
+		return nil, err
+	}
+	return result.InterruptAgentHerdrSession, nil
 }
 
 // CloseAgentHerdrSession ends a session's coding agent and closes its pane.

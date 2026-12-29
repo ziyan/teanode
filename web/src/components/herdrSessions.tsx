@@ -206,6 +206,9 @@ export const HERDR_DOCUMENTS = {
   FocusAgentHerdrSession: `mutation ($computer: String, $paneId: String!) {
     FocusAgentHerdrSession(computer: $computer, paneId: $paneId) { ${SESSION_FIELDS} }
   }`,
+  InterruptAgentHerdrSession: `mutation ($computer: String, $paneId: String!) {
+    InterruptAgentHerdrSession(computer: $computer, paneId: $paneId) { ${SESSION_FIELDS} }
+  }`,
   CloseAgentHerdrSession: `mutation ($computer: String, $paneId: String!) {
     CloseAgentHerdrSession(computer: $computer, paneId: $paneId) { ${SESSION_FIELDS} }
   }`,

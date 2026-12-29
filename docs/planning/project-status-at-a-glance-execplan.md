@@ -95,6 +95,18 @@ merge; the question, answerable in place; "Next: the lights, about 2 h"; and
 `headlineText` the card's `body` stands in its place. The fact rows stay. An
 app that does not know the layout shows the body.
 
+## Interrupting a session
+
+A coding session's page (web and both apps) has a round stop button beside the
+send button while the session is `working`, also when there is text in the box:
+the text stays. It calls `InterruptAgentHerdrSession(computer, paneId)`,
+which answers the session as it is then, or an error with the reason, shown as
+errors are. The button shows that it is at work until the answer is
+there and cannot be pressed twice meanwhile. No question before it: the session
+keeps its conversation and takes the next message. It is not there while the
+session is idle or asks a question. The command line has `teanode computer herdr
+interrupt <pane>` and the `herdr` tool the action `interrupt`.
+
 ## Rules
 
 - Nothing here knows of any particular project. Steps, sentence, next and
