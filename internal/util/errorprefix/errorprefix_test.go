@@ -63,3 +63,54 @@ func TestForPersonFollowsWrappedCauses(t *testing.T) {
 		})
 	}
 }
+
+func TestMarkedErrorsKeepTheirTextAndWrapping(t *testing.T) {
+	old := fixedError("finance: no such account")
+	marked := New("finance: no such account")
+	if marked.Error() != old.Error() || ForPerson(marked) != "no such account" || ForPerson(old) != old.Error() {
+		t.Fatalf("marked and old errors changed: %q, %q, %q", marked, ForPerson(marked), ForPerson(old))
+	}
+	if errors.Unwrap(marked) != nil {
+		t.Fatal("New unexpectedly wraps an error")
+	}
+	if errors.Is(marked, New("finance: no such account")) {
+		t.Fatal("two separately created errors share an identity")
+	}
+
+	first := &typedError{"first"}
+	second := &typedError{"second"}
+	wrapper := Errorf("finance: cannot read %q: %w", "finance: notes.txt", first)
+	if wrapper.Error() != "finance: cannot read \"finance: notes.txt\": first" || ForPerson(wrapper) != "cannot read \"finance: notes.txt\": first" {
+		t.Fatalf("marked wrapper changed: %q, %q", wrapper, ForPerson(wrapper))
+	}
+	if !errors.Is(wrapper, first) || errors.Unwrap(wrapper) != first {
+		t.Fatal("single wrapped cause was lost")
+	}
+	var found *typedError
+	if !errors.As(wrapper, &found) || found != first {
+		t.Fatal("typed cause was lost")
+	}
+
+	joined := Errorf("finance: %w and %w", first, second)
+	if joined.Error() != "finance: first and second" || ForPerson(joined) != "first and second" {
+		t.Fatalf("multiple wrapped causes changed: %q, %q", joined, ForPerson(joined))
+	}
+	if !errors.Is(joined, first) || !errors.Is(joined, second) {
+		t.Fatal("one of the wrapped causes was lost")
+	}
+	withOldCause := Errorf("finance: cannot read: %w", old)
+	if got := ForPerson(withOldCause); got != "cannot read: finance: no such account" {
+		t.Fatalf("an older prefix was lost: %q", got)
+	}
+	withOldWrapper := fmt.Errorf("finance: cannot read: %w", marked)
+	if got := ForPerson(withOldWrapper); got != "finance: cannot read: no such account" {
+		t.Fatalf("an older wrapper prefix was lost: %q", got)
+	}
+	if causes, ok := joined.(interface{ Unwrap() []error }); !ok || len(causes.Unwrap()) != 2 || causes.Unwrap()[0] != first || causes.Unwrap()[1] != second {
+		t.Fatal("multiple wrapped causes do not match fmt.Errorf")
+	}
+}
+
+type typedError struct{ text string }
+
+func (self *typedError) Error() string { return self.text }

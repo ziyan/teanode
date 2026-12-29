@@ -20,6 +20,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The server side of the resumable upload draft
@@ -655,25 +656,26 @@ const outOfSpaceRetryAfter = 15 * time.Minute
 func (self *Store) writeProblem(response http.ResponseWriter, err error) {
 	var tooLarge *FileTooLargeError
 	var overQuota *QuotaError
+	said := errorprefix.ForPerson(err)
 	switch {
 	case errors.As(err, &overQuota) && overQuota.IsCausedByOtherUploads:
 		// Not a refusal of this file: every client takes a 503 with a
 		// Retry-After as "try again", where a 413 is "this file is refused".
 		response.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(overQuota.RetryAfter.Seconds()))))
-		http.Error(response, err.Error(), http.StatusServiceUnavailable)
+		http.Error(response, said, http.StatusServiceUnavailable)
 	case errors.As(err, &tooLarge), errors.As(err, &overQuota):
-		http.Error(response, err.Error(), http.StatusRequestEntityTooLarge)
+		http.Error(response, said, http.StatusRequestEntityTooLarge)
 	case errors.Is(err, ErrDigestMismatch):
-		http.Error(response, headerDeclaredSha256+": "+err.Error(), http.StatusBadRequest)
+		http.Error(response, headerDeclaredSha256+": "+said, http.StatusBadRequest)
 	case errors.Is(err, ErrWrongSize):
-		http.Error(response, headerUploadLength+": "+err.Error(), http.StatusBadRequest)
+		http.Error(response, headerUploadLength+": "+said, http.StatusBadRequest)
 	case errors.Is(err, ErrEmptyFile), errors.Is(err, ErrTooManyParts):
-		http.Error(response, err.Error(), http.StatusBadRequest)
+		http.Error(response, said, http.StatusBadRequest)
 	case errors.Is(err, ErrPartDamaged):
 		// The server's fault, not the client's: it is told to start again.
-		http.Error(response, err.Error(), http.StatusInternalServerError)
+		http.Error(response, said, http.StatusInternalServerError)
 	case errors.Is(err, ErrNotAPhoto):
-		http.Error(response, err.Error(), http.StatusUnsupportedMediaType)
+		http.Error(response, said, http.StatusUnsupportedMediaType)
 	case errors.Is(err, db.ErrNotFound):
 		http.Error(response, "no such upload", http.StatusNotFound)
 	case errors.Is(err, db.ErrTooMuchAsked):

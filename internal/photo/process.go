@@ -20,6 +20,7 @@ import (
 	"github.com/ziyan/teanode/internal/place"
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const (
@@ -70,8 +71,8 @@ const (
 // errPictureTooLarge one too big to decode. Trying again would find the same,
 // so the photo is failed at once.
 var (
-	errUnsupportedFile = errors.New("this kind of file is not supported")
-	errPictureTooLarge = errors.New("this picture is too large to make previews of")
+	errUnsupportedFile = errorprefix.New("photo: this kind of file is not supported")
+	errPictureTooLarge = errorprefix.New("photo: this picture is too large to make previews of")
 )
 
 // errPhotoGone is a photo that was deleted while it was being processed.
@@ -258,7 +259,7 @@ func (self *Store) processClaimed(ctx context.Context, pass *processingPass, pho
 // is not recorded.
 func (self *Store) processAndRecord(ctx context.Context, photo *models.Photo) error {
 	if photo.ProcessingClaimedAt == nil {
-		return fmt.Errorf("photo %s was claimed and has no claim time", photo.ID)
+		return errorprefix.Errorf("photo: photo %s was claimed and has no claim time", photo.ID)
 	}
 	claim := &processingClaim{claimedAt: *photo.ProcessingClaimedAt}
 	// The claim runs out in minutes and a long video takes longer, so it is
@@ -494,7 +495,7 @@ func (self *Store) processGuarded(ctx context.Context, processed *processedPhoto
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			log.Errorf("a panic while processing photo %s: %v\n%s", processed.photo.ID, recovered, debug.Stack())
-			err = &processingFailure{Cause: fmt.Errorf("panic: %v", recovered), Message: panicFailureMessage, IsFileAtFault: true}
+			err = &processingFailure{Cause: errorprefix.Errorf("photo: panic: %v", recovered), Message: panicFailureMessage, IsFileAtFault: true}
 		}
 	}()
 	return self.processPhoto(ctx, processed)
@@ -611,7 +612,7 @@ func (self *Store) workDirectoryOf(processed *processedPhoto) (string, error) {
 		}
 		directory, err := os.MkdirTemp(parent, "photo-")
 		if err != nil {
-			return "", fmt.Errorf("a private directory to work in could not be made: %w", err)
+			return "", errorprefix.Errorf("photo: a private directory to work in could not be made: %w", err)
 		}
 		processed.directory = directory
 	}
@@ -657,7 +658,7 @@ func (self *Store) processPhoto(ctx context.Context, processed *processedPhoto) 
 	hasLiveVideo := liveVideo != nil
 	processed.source = previewSourceOf(files)
 	if processed.source == nil {
-		return &processingFailure{Cause: errors.New("the photo has no picture or video to read"), IsFileAtFault: true}
+		return &processingFailure{Cause: errorprefix.New("photo: the photo has no picture or video to read"), IsFileAtFault: true}
 	}
 	processed.metadata.OwnerLocation = ownerLocation(owner)
 	processed.metadata.PhotoKind = settlePhotoKind(photo.PhotoKind, processed.source.ContentType, hasLiveVideo)
@@ -772,7 +773,7 @@ func (self *Store) readFile(ctx context.Context, file *models.PhotoFile) ([]byte
 		return nil, err
 	}
 	if int64(buffer.Len()) != file.FileSizeBytes {
-		return nil, fmt.Errorf("the stored file is %d bytes and was recorded as %d", buffer.Len(), file.FileSizeBytes)
+		return nil, errorprefix.Errorf("photo: the stored file is %d bytes and was recorded as %d", buffer.Len(), file.FileSizeBytes)
 	}
 	return buffer.Bytes(), nil
 }
@@ -816,14 +817,14 @@ func (self *Store) copyPhotoFileToDirectory(ctx context.Context, processed *proc
 	path := filepath.Join(directory, name)
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		return "", fmt.Errorf("a file to work on could not be made: %w", err)
+		return "", errorprefix.Errorf("photo: a file to work on could not be made: %w", err)
 	}
 	_, err = io.Copy(file, stream)
 	if closeErr := file.Close(); err == nil {
 		err = closeErr
 	}
 	if err != nil {
-		return "", fmt.Errorf("the file could not be copied to work on: %w", err)
+		return "", errorprefix.Errorf("photo: the file could not be copied to work on: %w", err)
 	}
 	return path, nil
 }

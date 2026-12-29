@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 )
 
@@ -586,14 +587,14 @@ func (self *simpleFinAccumulator) balance(accountId, balanceFieldName, text stri
 func simpleFinTransactionFrom(raw json.RawMessage, accountId, currencyCode string, now time.Time, location *time.Location) (Transaction, int64, error) {
 	var decoded simpleFinTransaction
 	if err := json.Unmarshal(raw, &decoded); err != nil {
-		return Transaction{}, 0, fmt.Errorf("a SimpleFIN transaction in account %s was not readable", accountId)
+		return Transaction{}, 0, errorprefix.Errorf("finance: a SimpleFIN transaction in account %s was not readable", accountId)
 	}
 	if decoded.ID == "" {
-		return Transaction{}, 0, fmt.Errorf("a SimpleFIN transaction in account %s has no id", accountId)
+		return Transaction{}, 0, errorprefix.Errorf("finance: a SimpleFIN transaction in account %s has no id", accountId)
 	}
 	amount := strings.TrimSpace(decoded.Amount)
 	if _, err := parseDecimal(amount); err != nil {
-		return Transaction{}, 0, fmt.Errorf("SimpleFIN transaction %s has an amount that is not a number", decoded.ID)
+		return Transaction{}, 0, errorprefix.Errorf("finance: SimpleFIN transaction %s has an amount that is not a number", decoded.ID)
 	}
 	transaction := Transaction{
 		ProviderTransactionID: decoded.ID,

@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Reading new photos: a picture that arrives in a person's library is
@@ -276,6 +277,11 @@ func (self *statementPhotoAnswer) transactionRowsInput() *finance.TransactionRow
 // imported (QueueStatementReading) is theirs to import: rows of an account
 // not imported before start one, and what came of it is posted to their
 // feed, since they are waiting to hear.
+func financeRowRefusalReason(err error) string {
+	text := errorprefix.ForPerson(err)
+	return strings.TrimPrefix(text, errorprefix.ForPerson(finance.ErrTransactionRowsRefused)+": ")
+}
+
 func (self *Agent) runReadStatementPhoto(ctx context.Context, run *Run) error {
 	if unreadableWhy := self.receiptModelReady(run.Configuration()); unreadableWhy != "" {
 		return noteReceiptRun(ctx, run, "the statement", unreadableWhy)
@@ -352,7 +358,7 @@ func (self *Agent) runReadStatementPhoto(ctx context.Context, run *Run) error {
 		rowsOnly := answer.Value.transactionRowsInput()
 		rowsOnly.FinanceAccountID, rowsOnly.AccountNumber, rowsOnly.IsNewAccount = "the account chosen after", "", false
 		if _, checkErr := finance.CheckTransactionRows(rowsOnly, today); errors.Is(checkErr, finance.ErrTransactionRowsRefused) {
-			why := strings.TrimPrefix(checkErr.Error(), finance.ErrTransactionRowsRefused.Error()+": ")
+			why := financeRowRefusalReason(checkErr)
 			again := prompt + "\n\nYou read it once already, and answered:\n" + thinking.Text + "\n\nThat reading does not add up: " + why +
 				". Look at the statement again, and read that month's rows, their days and their amounts again: each row under the month it is listed in. " +
 				"Answer with the whole JSON object again."
@@ -420,7 +426,7 @@ func (self *Agent) runReadStatementPhoto(ctx context.Context, run *Run) error {
 		// Reading the file again would read the same. A refusal is written
 		// for the agent, which can ask the person; the person is told what
 		// it means for them, except of a synced account, which says so.
-		why := strings.TrimPrefix(err.Error(), finance.ErrTransactionRowsRefused.Error()+": ")
+		why := financeRowRefusalReason(err)
 		personWhy := "it is not clear which of your accounts it shows, or what was read from it does not add up; Finance, Imports says what the reading found"
 		if strings.Contains(why, "already synced from the bank") {
 			personWhy = why

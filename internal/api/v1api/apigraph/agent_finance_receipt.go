@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Annotations and receipts: what the person or their agent writes on a
@@ -206,7 +207,7 @@ type ReceiptReadingView struct {
 // says it.
 func receiptError(err error) error {
 	if errors.Is(err, finance.ErrReceiptRefused) || errors.Is(err, agent.ErrAnnotationIsThePersons) {
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return financeError(err)
 }

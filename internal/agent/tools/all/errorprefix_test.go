@@ -82,6 +82,7 @@ func TestToolErrorsKeepTheirTextAtTheMCPEdge(t *testing.T) {
 		{packageName: "datetime", toolName: "datetime", arguments: `{"action":"bogus"}`},
 		{packageName: "domain", toolName: "domain", arguments: `{"action":"update"}`, withDomain: true},
 		{packageName: "folder", toolName: "folder_manage", arguments: `{"action":"bogus"}`, withMailbox: true},
+		{packageName: "finance", toolName: "finance", arguments: `{"operation":"bogus"}`},
 		{packageName: "location", toolName: "location", arguments: `{"action":"search"}`},
 		{packageName: "mailact", toolName: "mail_act", arguments: `{}`},
 		{packageName: "mailaudit", toolName: "mail_audit", arguments: `{"action":"content","mail_id":"m1"}`},

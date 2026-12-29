@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // fakeFinanceProvider answers each sync with what the test sets, and
@@ -32,6 +33,10 @@ type fakeFinanceProvider struct {
 	cursors     []string
 	removeCount int
 }
+
+type olderFinanceError string
+
+func (self olderFinanceError) Error() string { return string(self) }
 
 func (self *fakeFinanceProvider) Kind() finance.ProviderKind { return finance.ProviderKindSimpleFIN }
 
@@ -343,6 +348,18 @@ func TestFinanceSyncSaysARefusedCredentialNeedsLinkingAgain(t *testing.T) {
 	source = fixture.sync(t)
 	if fixture.provider.syncCount != 1 || source.LastError != financeCredentialRefusedError || !source.IsFinanceCredentialRefused() {
 		t.Fatalf("a refused credential is not tried again: %d calls, %q", fixture.provider.syncCount, source.LastError)
+	}
+}
+
+func TestFinanceSyncStoresTheOldErrorText(t *testing.T) {
+	fixture := newFinanceFixture(t, "")
+	fixture.provider.err = errorprefix.New("finance: temporary outage")
+	if source := fixture.sync(t); source.LastError != "temporary outage" {
+		t.Fatalf("stored marked error = %q", source.LastError)
+	}
+	fixture.provider.err = olderFinanceError("finance: older outage")
+	if source := fixture.sync(t); source.LastError != "finance: older outage" {
+		t.Fatalf("stored older error = %q", source.LastError)
 	}
 }
 

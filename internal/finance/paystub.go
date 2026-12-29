@@ -1,13 +1,13 @@
 package finance
 
 import (
-	"errors"
 	"fmt"
 	"math/big"
 	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	normalization "golang.org/x/text/unicode/norm"
 )
 
@@ -17,7 +17,7 @@ import (
 // take-home pay. Nothing is spread or recomputed when storing.
 
 // ErrTaxDocumentRefused begins every refusal of a paystub or a tax form.
-var ErrTaxDocumentRefused = errors.New("the tax document was not recorded")
+var ErrTaxDocumentRefused = errorprefix.New("finance: the tax document was not recorded")
 
 func refuseTaxDocument(format string, arguments ...any) error {
 	return fmt.Errorf("%w: "+format, append([]any{ErrTaxDocumentRefused}, arguments...)...)

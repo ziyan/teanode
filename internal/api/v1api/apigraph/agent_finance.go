@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/finance/rates"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/graphapi"
 )
 
@@ -802,7 +803,7 @@ func financeError(err error) error {
 		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, noRate.Error())
 	}
 	if errors.Is(err, db.ErrInvalidArguments) {
-		reason := strings.TrimPrefix(err.Error(), db.ErrInvalidArguments.Error())
+		reason := strings.TrimPrefix(errorprefix.ForPerson(err), db.ErrInvalidArguments.Error())
 		reason = strings.TrimPrefix(reason, ": ")
 		if reason == "" {
 			return api.ErrInvalidArguments
@@ -1184,7 +1185,7 @@ func (self *graph) LinkSimpleFIN(ctx context.Context, arguments LinkSimpleFINArg
 	claimer := newFinanceClaimer()
 	credential, err := claimer.Claim(ctx, setupToken)
 	if err != nil {
-		return nil, fmt.Errorf("%w: the SimpleFIN Bridge did not accept the setup token: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: the SimpleFIN Bridge did not accept the setup token: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	source, err := self.createFinanceSourceCommitted(ctx, worker, found, config.AgentFinanceProviderSimpleFIN, models.FinanceSourceSettings{}, credential)
 	if err != nil {
@@ -1272,7 +1273,7 @@ func credentialRefusal(providerKind, credential string, err error) error {
 		}
 		return fmt.Errorf("%w: %s refused this credential: it may have been revoked", api.ErrInvalidArguments, providerName)
 	}
-	reason := strings.ReplaceAll(err.Error(), credential, "the credential")
+	reason := strings.ReplaceAll(errorprefix.ForPerson(err), credential, "the credential")
 	return fmt.Errorf("%w: %s did not accept this credential: %s", api.ErrInvalidArguments, providerName, reason)
 }
 

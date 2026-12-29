@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/faces"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/picture"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const (
@@ -249,7 +250,7 @@ func (self *Store) readLargePreview(ctx context.Context, photo *models.Photo) (i
 		return nil, err
 	}
 	if preview.PreviewSizeBytes <= 0 || preview.PreviewSizeBytes > maximumFacePreviewBytes {
-		return nil, errors.New("the large preview is empty or larger than may be read")
+		return nil, errorprefix.New("photo: the large preview is empty or larger than may be read")
 	}
 	stream, err := self.files.OpenFileRange(ctx, models.PhotoPreviewFileID(photo.ID, models.PhotoPreviewLarge), 0, preview.PreviewSizeBytes)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/agent/tools/mailbox"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Paystubs and W-2s: read_tax_document has the reading job read a file
@@ -61,12 +62,12 @@ func listVariables(call map[string]any, key string, fields []string) ([]map[stri
 	for index, element := range list {
 		object, isObject := element.(map[string]any)
 		if !isObject {
-			return nil, fmt.Errorf("%s %d is not an object with %s", key, index+1, strings.Join(fields, ", "))
+			return nil, errorprefix.Errorf("finance: %s %d is not an object with %s", key, index+1, strings.Join(fields, ", "))
 		}
 		variables := map[string]any{}
 		for field, value := range object {
 			if !isField[field] {
-				return nil, fmt.Errorf("%s %d has %s, which it does not take; it takes %s", key, index+1, field, strings.Join(fields, ", "))
+				return nil, errorprefix.Errorf("finance: %s %d has %s, which it does not take; it takes %s", key, index+1, field, strings.Join(fields, ", "))
 			}
 			if value == nil {
 				continue
@@ -155,7 +156,7 @@ func readTaxDocument(ctx context.Context, executor tools.Operations, name string
 func queueTaxDocumentReading(ctx context.Context, executor tools.Operations, name string, asked map[string]any, note string) (*tools.Result, error) {
 	attachmentId, itemId := text(asked, "agent_attachment_id"), text(asked, "mailbox_item_id")
 	if (attachmentId == "") == (itemId == "") {
-		return nil, fmt.Errorf("%s needs agent_attachment_id (a file handed over in the conversation) or mailbox_item_id (a message), one of the two", name)
+		return nil, errorprefix.Errorf("finance: %s needs agent_attachment_id (a file handed over in the conversation) or mailbox_item_id (a message), one of the two", name)
 	}
 	variables := map[string]any{"agentAttachmentId": attachmentId}
 	if itemId != "" {
