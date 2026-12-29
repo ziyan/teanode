@@ -77,15 +77,14 @@ private struct CodingAccountMiniView: View {
                 .font(.caption2.weight(.semibold))
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
+            Text(verbatim: account.planName.isEmpty ? account.accountEmail : account.planName)
+                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             if account.isUsageLow || account.isUsedUp == true {
                 let reset = account.usedUpUntil ?? short?.resetsAt ?? week?.resetsAt
                 Text("back \(CodingWords.moment(reset))")
                     .font(.caption2).foregroundStyle(.orange)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(verbatim: account.planName.isEmpty ? account.accountEmail : account.planName)
-                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
         }
         .frame(width: dynamicTypeSize.isAccessibilitySize ? 180 : 60)
