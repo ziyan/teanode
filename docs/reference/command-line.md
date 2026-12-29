@@ -1031,5 +1031,30 @@ program answers every request as it comes, however many are running.
 | `teanode computer herdr close <pane> [--computer NAME]` | end the session's coding agent and close its pane; refused while it works. What it said stays in its history |
 | `teanode computer herdr setup [--computer NAME] [--remove]` | put TeaNode's reporting hooks into Claude Code's settings on that computer, beside the ones there, or take them out |
 
+### teanode team
+
+Your coding sessions as a team (`docs/subsystems/coding-team.md`). A project is
+given by its name or its key, a session by its name or its pane; `--computer`
+settles two sessions with one name. Commands that act for a session take the
+one they run in, or `--session`. Every command that prints takes `--json`.
+
+| Command | What it does |
+| --- | --- |
+| `teanode team` | everything at once: questions for you, accounts, computers, and every project with its sessions |
+| `teanode team project <project>` | one project whole: what its lead said, what is left, its questions, sessions and settings |
+| `teanode team questions [project] [--status waiting\|answered\|withdrawn] [--limit N]` | the questions that wait for you, held back ones too |
+| `teanode team answer <question> <answer>` | answer a question by its label, such as `KIT-7`; it is typed into the session that asked, and the next question is printed |
+| `teanode team later <question>`, `teanode team withdraw <question>` | put a question behind the rest; take back one nobody needs answered |
+| `teanode team ask <question> [--project P] [--detail TEXT] [--suggest ANSWER] [--option ANSWER]... [--urgent]` | put a question to you, from the coding session this runs in |
+| `teanode team ask-lead <project> <text>` | say something to the lead of a project |
+| `teanode team assign <session> [--name NAME] [--goal GOAL] [--text TEXT] [--replace-goal] [--clear-goal]` | give a session work, typed in once it is idle |
+| `teanode team hand-off <from-session> <to-session> [--from-computer NAME] [--name NAME] [--goal GOAL] [--text TEXT]` | have a session take over another's work, with its handoff note |
+| `teanode team cancel <id>` | take back work not typed in yet |
+| `teanode team watch [session or page of a pull request] [--stop]` | be told in this session when what you wait for happens; without an argument, of every session of the project it leads |
+| `teanode team publish <project> [label=value]...` | show a project's own figures, which replace those shown |
+| `teanode team save [project] [...]` | make a project, or change the settings given; `--help` lists them. "Always say yes" to permission prompts can only be turned off here |
+| `teanode team order <project>...`, `teanode team delete <project>` | put the most important first; delete a project and its questions, while its sessions run on |
+| `teanode team prompts <project> [--limit N] [--offset N]` | the permission prompts answered with yes by themselves |
+
 The operator can keep computers off for the whole server with
 `agent.features.computer`.
