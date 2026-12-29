@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: all help generate build web test benchmark coverage format check lint lint-ci check-naming check-secrets clean watch docker \
+.PHONY: all help generate build web test benchmark coverage format check lint lint-css lint-ci check-naming check-secrets clean watch docker \
 	dev dev-backend dev-frontend dev-up dev-down dev-logs dev-shell dev-clean test-deployment check-catalogs check-queries \
 	check-config-docs check-link-buttons check-button-colors check-row-symbols check-presentations check-title-menus
 
@@ -72,7 +72,10 @@ check: ## Fail if code is not formatted
 		exit 1; \
 	fi
 
-lint: lint-ci check-naming ## Run every linter (what to run before committing)
+lint: lint-ci check-naming lint-css ## Run every linter (what to run before committing)
+
+lint-css: $(WEB_DIR)/node_modules ## Check dashboard CSS
+	cd $(WEB_DIR) && npm run lint:css
 
 check-secrets: ## Fail if a secret or private reference is in a tracked file
 	@scripts/check-secrets.bash

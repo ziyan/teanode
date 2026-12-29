@@ -74,6 +74,8 @@ type CodingOpen struct {
 	SenderPaneID string
 }
 
+// projectNeighbor chooses a pane on the requested computer: the same folder
+// first, then the project lead, then the first session there.
 func projectNeighbor(sessions []*TeamSession, computerName, directory string) string {
 	var neighbor string
 	for _, session := range sessions {

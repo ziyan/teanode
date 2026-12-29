@@ -188,6 +188,10 @@ jobs:
         working-directory: web
         run: npm run lint
 
+      - name: Lint CSS
+        working-directory: web
+        run: npm run lint:css
+
       - name: Test behavior
         working-directory: web
         run: npm test

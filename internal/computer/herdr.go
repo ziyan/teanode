@@ -1613,6 +1613,8 @@ func (self *Herdr) workspaceForOpen(ctx context.Context, directory string, agent
 }
 
 // open uses the named pane's defaults only for arguments left out.
+// A coding agent that stops at a question as it starts (whether to trust
+// the folder) is open, and asking it.
 func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrSession, error) {
 	kind := strings.ToLower(strings.TrimSpace(arguments.CodingAgentKind))
 	directory := strings.TrimSpace(arguments.Directory)

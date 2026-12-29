@@ -18,7 +18,7 @@
    chrome that competed with it would make it just another colored thing —
    which is what an accent taken from the logo did: every button, link and
    active row was the brand color, so none of them meant anything. */
-@import './tokens.css';
+@import url('./tokens.css');
 
 body {
   margin: 0;
@@ -389,59 +389,6 @@ label .search-field span {
   position: relative;
 }
 
-/* The twelve colors a person without a picture gets behind their initial,
-   chosen by the server from a hash of their id so the same person is the same
-   color on every screen and in the iPhone app (the app carries the same
-   twelve). Each holds white text at 4.5 to 1 or better; the dark set is the
-   same hues one step down, so a circle of color does not glare on the dark
-   ground. */
-:root {
-  --avatar-0: #b23a2e;
-  --avatar-1: #b0521a;
-  --avatar-2: #8c6600;
-  --avatar-3: #5c7a1c;
-  --avatar-4: #1d7a45;
-  --avatar-5: #0f7a73;
-  --avatar-6: #0e6e94;
-  --avatar-7: #2f5fb3;
-  --avatar-8: #5b4fc2;
-  --avatar-9: #8a44b3;
-  --avatar-10: #a63a82;
-  --avatar-11: #5f6873;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --avatar-0: #a8392e;
-    --avatar-1: #a4501c;
-    --avatar-2: #7d5c00;
-    --avatar-3: #55711c;
-    --avatar-4: #1b6d3f;
-    --avatar-5: #0e6d67;
-    --avatar-6: #0e6485;
-    --avatar-7: #2c56a3;
-    --avatar-8: #5348b0;
-    --avatar-9: #7c3fa3;
-    --avatar-10: #953676;
-    --avatar-11: #565e69;
-  }
-}
-
-:root[data-theme='dark'] {
-  --avatar-0: #a8392e;
-  --avatar-1: #a4501c;
-  --avatar-2: #7d5c00;
-  --avatar-3: #55711c;
-  --avatar-4: #1b6d3f;
-  --avatar-5: #0e6d67;
-  --avatar-6: #0e6485;
-  --avatar-7: #2c56a3;
-  --avatar-8: #5348b0;
-  --avatar-9: #7c3fa3;
-  --avatar-10: #953676;
-  --avatar-11: #565e69;
-}
-
 /* A person: their picture, or their initial on a color of their own. Sized by
    the component, which sets width, height and font size inline because the
    rail, a list row and the settings page each want a different one. */
@@ -452,7 +399,7 @@ label .search-field span {
   justify-content: center;
   flex: 0 0 auto;
   border-radius: 50%;
-  color: #ffffff;
+  color: var(--solid-white);
   font-weight: 600;
   line-height: 1;
   user-select: none;
@@ -552,7 +499,7 @@ label .search-field span {
   right: -8px;
   min-width: 16px;
   padding: 0 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   background: var(--accent);
   color: var(--accent-text);
   font-size: 11px;
@@ -580,7 +527,7 @@ label .search-field span {
      whole job is telling them apart is no help at all. */
   min-width: 240px;
   max-width: 340px;
-  padding: 6px;
+  padding: var(--space-1);
   background: var(--background);
   border: 1px solid var(--border);
   border-radius: var(--radius-2);
@@ -603,10 +550,10 @@ label .search-field span {
 }
 
 .menu-header {
-  padding: 6px 8px 8px;
+  padding: var(--space-1) var(--space-2) var(--space-2);
   margin-bottom: 4px;
   border-bottom: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--text-label);
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -626,13 +573,13 @@ label .search-field span {
   align-items: center;
   gap: 9px;
   width: 100%;
-  padding: 8px;
+  padding: var(--space-2);
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-1);
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-body);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -649,28 +596,6 @@ label .search-field span {
   color: var(--accent);
 }
 
-/* --- a grid of destination cards ------------------------------------------
-   Used by the settings hub and the domain list: a handful of things, each
-   with a name, a line about it, and somewhere it goes. A table would be
-   denser and would say less. */
-.surface-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--space-3);
-  margin-bottom: var(--space-6);
-}
-
-.surface-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-1);
-  background: var(--background);
-  color: var(--accent);
-}
 
 /* A group label above a grid or a list. */
 /* The small gray label over a group, in the rail and over a section of
@@ -1331,7 +1256,7 @@ button.conversation-tile:focus-visible {
    the edges so it reads as a seam in a list rather than the end of the rail. */
 .sidebar-divider {
   height: 0;
-  margin: 8px 0;
+  margin: var(--space-2) 0;
   border-top: 1px solid var(--border);
 }
 
@@ -1349,12 +1274,12 @@ button.conversation-tile:focus-visible {
   display: flex;
   align-items: center;
   gap: 11px;
-  margin: 1px 8px;
-  padding: 8px 10px;
+  margin: 1px var(--space-2);
+  padding: var(--space-2) 10px;
   border: 1px solid transparent;
   border-radius: var(--radius-2);
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -1450,7 +1375,7 @@ table {
 th,
 td {
   text-align: left;
-  padding: 8px 10px;
+  padding: var(--space-2) 10px;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
@@ -1471,7 +1396,7 @@ tr:has(.icon-button) > td {
 .value-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .value-clamp {
@@ -1531,7 +1456,7 @@ tr:has(.icon-button) > td {
 }
 
 .table-surface th {
-  padding: 12px 10px;
+  padding: var(--space-3) 10px;
   font-size: 13px;
   font-weight: 550;
   letter-spacing: 0;
@@ -1616,7 +1541,7 @@ tr:has(.icon-button) > td {
 }
 
 .table-rows .select {
-  padding: 3px 6px;
+  padding: 3px var(--space-1);
   min-height: 28px;
   font-size: var(--text-label);
 }
@@ -1828,9 +1753,9 @@ td .cell-note {
    second palette, so it follows the theme without a dark variant of its own. */
 .tag {
   display: inline-block;
-  padding: 2px 8px;
+  padding: 2px var(--space-2);
   border-radius: var(--radius-1);
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 550;
   border: 1px solid var(--border);
   color: var(--muted);
@@ -1947,12 +1872,12 @@ button:disabled {
 button.primary.danger {
   background: var(--bad);
   border-color: var(--bad);
-  color: #fff;
+  color: var(--solid-white);
 }
 
 button.primary.danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--bad) 85%, black);
-  border-color: color-mix(in srgb, var(--bad) 85%, black);
+  background: color-mix(in srgb, var(--bad) 85%, var(--solid-black));
+  border-color: color-mix(in srgb, var(--bad) 85%, var(--solid-black));
 }
 
 /* A word in a sentence that does something: "Remote content blocked. Show
@@ -1989,7 +1914,7 @@ button.link:hover:not(:disabled) {
   border: 1px solid var(--border);
   background: none;
   color: var(--muted);
-  padding: 2px 8px;
+  padding: 2px var(--space-2);
   border-radius: var(--radius-2);
   font: inherit;
   font-weight: inherit;
@@ -2092,7 +2017,7 @@ input[type='datetime-local'] {
 label {
   display: block;
   margin-bottom: 10px;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 /* The name of a control that is not a single field — a switch and the editor
@@ -2100,7 +2025,7 @@ label {
    job for the reader. */
 .field-label {
   margin-bottom: 4px;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 /* A label whose control is a tick box is a row, not a block: the box and its
@@ -2128,7 +2053,7 @@ label span {
 
 .row {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: flex-end;
   flex-wrap: wrap;
 }
@@ -2218,7 +2143,7 @@ label span {
 /* One line saying what to do here. Close under the name, because the two are
    one block: the name is what this is and this is what it wants. */
 .auth-header p {
-  margin: 6px 0 0;
+  margin: var(--space-1) 0 0;
   font-size: var(--text-body);
   line-height: 1.5;
   text-wrap: balance;
@@ -2275,7 +2200,7 @@ label span {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
   min-height: 40px;
 }
@@ -2407,11 +2332,11 @@ label span {
 .auth-command {
   display: block;
   margin-top: var(--space-2);
-  padding: 8px 10px;
+  padding: var(--space-2) 10px;
   background: var(--field);
   border-radius: var(--radius-2);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font-size: var(--text-label);
   color: var(--text);
   overflow-wrap: anywhere;
 }
@@ -2422,7 +2347,7 @@ label span {
   border: 1px solid var(--warn);
   color: var(--warn);
   margin-bottom: 16px;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 /* --- a suggestion above the page ------------------------------------------
@@ -2507,7 +2432,7 @@ label span {
    line instead of dissolving into a smudge at the edge. */
 .tabs.tabs-more-after,
 .tabs.tabs-more-before {
-  mask-image: var(--tabs-fade), linear-gradient(#000, #000);
+  mask-image: var(--tabs-fade), linear-gradient(var(--solid-black), var(--solid-black));
   mask-size:
     100% 100%,
     100% 3px;
@@ -2518,15 +2443,15 @@ label span {
 }
 
 .tabs.tabs-more-after {
-  --tabs-fade: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+  --tabs-fade: linear-gradient(to right, var(--solid-black) calc(100% - 56px), transparent);
 }
 
 .tabs.tabs-more-before {
-  --tabs-fade: linear-gradient(to left, #000 calc(100% - 56px), transparent);
+  --tabs-fade: linear-gradient(to left, var(--solid-black) calc(100% - 56px), transparent);
 }
 
 .tabs.tabs-more-before.tabs-more-after {
-  --tabs-fade: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+  --tabs-fade: linear-gradient(to right, transparent, var(--solid-black) 56px, var(--solid-black) calc(100% - 56px), transparent);
 }
 
 /* A tab keeps its width in a row that scrolls; the default would squeeze them
@@ -2544,7 +2469,7 @@ label span {
   background: none;
   color: var(--muted);
   font-weight: 550;
-  padding: 8px 2px;
+  padding: var(--space-2) 2px;
   margin-right: 22px;
 }
 .tabs button:hover:not(:disabled) {
@@ -2639,7 +2564,7 @@ label span {
    of it below. Filters belong on the column they filter, not in a bar above
    the table where you have to work out which one they apply to. */
 .filter-row td {
-  padding: 0 6px 10px;
+  padding: 0 var(--space-1) 10px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
   background: none;
@@ -2653,7 +2578,7 @@ label span {
   justify-content: space-between;
   gap: var(--space-1);
   width: 100%;
-  padding: 5px 8px;
+  padding: 5px var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-1);
   background: var(--background);
@@ -2695,7 +2620,7 @@ label span {
 .menu-clear {
   width: 100%;
   margin-bottom: 4px;
-  padding: 4px 8px;
+  padding: 4px var(--space-2);
   border: none;
   border-radius: var(--radius-1);
   background: none;
@@ -2721,7 +2646,7 @@ label span {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 6px 8px;
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-1);
   font-size: var(--text-body);
   cursor: pointer;
@@ -2798,7 +2723,7 @@ label span {
 }
 
 .menu-empty {
-  padding: 8px;
+  padding: var(--space-2);
   font-size: var(--text-label);
   color: var(--muted);
 }
@@ -2828,7 +2753,7 @@ pre.message-text {
 .page-corner {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   position: fixed;
   top: max(12px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
@@ -2867,7 +2792,7 @@ pre.message-text {
   }
   .sidebar.collapsed nav a {
     justify-content: flex-start;
-    padding: 8px 10px;
+    padding: var(--space-2) 10px;
   }
 
   .scrim {
@@ -2888,10 +2813,6 @@ pre.message-text {
   .content {
     padding: var(--space-4) max(14px, env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom))
       max(14px, env(safe-area-inset-left));
-  }
-
-  .surface-grid {
-    grid-template-columns: 1fr;
   }
 
   /* Tables carry more columns than a phone has room for. Scrolling the table
@@ -2967,7 +2888,7 @@ pre.message-text {
      already scrolling sideways here. The filters that matter most stay, in a
      stack above the table. */
   .filter-row td {
-    padding: 0 4px 6px;
+    padding: 0 4px var(--space-1);
   }
 
   .row {
@@ -3028,10 +2949,8 @@ pre.message-text {
     min-height: 0;
   }
 
-  /* A DNS record value is a long unbroken string. Let it wrap instead of
-     forcing the page sideways, and keep it selectable for copying. */
-  code,
-  .record-value {
+  /* Long code wraps instead of forcing the page sideways. */
+  code {
     word-break: break-word;
     overflow-wrap: anywhere;
   }
@@ -3042,8 +2961,8 @@ pre.message-text {
        controls. This rule used to put the top back to --space-6, which let
        the card start level with the controls, so on every phone they sat on
        its top edge: the login form, /cli and approving a program alike. */
-    padding: max(56px, calc(env(safe-area-inset-top) + 48px)) max(16px, env(safe-area-inset-right)) var(--space-6)
-      max(16px, env(safe-area-inset-left));
+    padding: max(56px, calc(env(safe-area-inset-top) + 48px)) max(var(--space-4), env(safe-area-inset-right)) var(--space-6)
+      max(var(--space-4), env(safe-area-inset-left));
   }
 
   /* Scrolled away with the page rather than fixed over it. A card taller
@@ -3056,7 +2975,7 @@ pre.message-text {
   /* The wide padding left a column of under three hundred pixels on a phone,
      and every sentence on the card wrapped more than it needed to. */
   .auth-card {
-    padding: 32px 24px;
+    padding: 32px var(--space-6);
   }
 
   .login {
@@ -3074,7 +2993,7 @@ body {
    on top of the content area's. */
 html,
 body,
-#teanode {
+.teanode-root {
   height: 100%;
 }
 
@@ -3171,12 +3090,12 @@ body,
   display: flex;
   align-items: center;
   gap: 11px;
-  margin: 1px 8px;
-  padding: 8px 10px;
+  margin: 1px var(--space-2);
+  padding: var(--space-2) 10px;
   border: 1px solid transparent;
   border-radius: var(--radius-2);
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -3190,41 +3109,10 @@ body,
 /* Narrowing the rail, and who you are, under a rule at its foot. */
 .sidebar-account {
   flex: 0 0 auto;
-  padding: var(--space-2) 8px;
+  padding: var(--space-2) var(--space-2);
   border-top: 1px solid var(--border);
 }
 
-/* Reads like a navigation row rather than a button, because that is what it
-   sits among. The chevron points the way the rail is about to move. */
-.sidebar-collapse {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  width: 100%;
-  padding: 7px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-2);
-  background: none;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-}
-
-.sidebar-collapse:hover {
-  background: var(--sidebar-hover);
-  color: var(--text);
-}
-
-.sidebar-collapse .sidebar-icon {
-  transform: rotate(180deg);
-  transition: transform 120ms ease;
-}
-
-.sidebar.collapsed .sidebar-collapse .sidebar-icon {
-  transform: none;
-}
 
 .account-button {
   display: flex;
@@ -3343,11 +3231,11 @@ body,
 }
 
 .provider-models-empty {
-  margin: 8px 0;
+  margin: var(--space-2) 0;
 }
 
 .provider-models-add {
-  margin: 8px 0;
+  margin: var(--space-2) 0;
 }
 
 /* The provider's own list in the Add model dialog: one id a line, the
@@ -3364,7 +3252,7 @@ body,
 .model-choice {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   text-align: left;
   border-color: transparent;
 }
@@ -3748,7 +3636,7 @@ button.link.danger {
 label.checkbox {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: var(--space-3);
   font-size: var(--text-label);
   color: var(--muted);
@@ -3828,7 +3716,7 @@ label.checkbox input {
 .editor-actions button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .editor-actions .muted {
@@ -3903,7 +3791,7 @@ label.checkbox input {
 .table-tools button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   padding: 5px 10px;
   font-size: var(--text-label);
 }
@@ -4178,11 +4066,11 @@ a.button.primary:hover {
   justify-content: center;
   min-width: 30px;
   height: 30px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   border: none;
   border-radius: var(--radius-1);
   background: none;
-  font-size: 14px;
+  font-size: var(--text-body);
   color: var(--text);
 }
 
@@ -4208,7 +4096,7 @@ a.button.primary:hover {
 
 .richtext-link input {
   width: 260px;
-  padding: 4px 8px;
+  padding: 4px var(--space-2);
 }
 
 .richtext-editor {
@@ -4260,8 +4148,8 @@ a.button.primary:hover {
    bands of it black. Redefining the token here is what stops it, and stops
    the next such rule too. */
 .richtext-editor {
-  --background: #ffffff;
-  --surface: #ffffff;
+  --background: var(--solid-white);
+  --surface: var(--solid-white);
   --rail: #f7f7f6;
   --field: #eeeeea;
   --border: #e7e7e4;
@@ -4269,7 +4157,7 @@ a.button.primary:hover {
   --text: #18181b;
   --muted: #6f6f76;
   --accent: #1f1f22;
-  --accent-text: #ffffff;
+  --accent-text: var(--solid-white);
   /* Nothing in a message is a row of a table of the dashboard's. */
   --sidebar-hover: transparent;
 
@@ -4279,10 +4167,10 @@ a.button.primary:hover {
      with everything else, rather than dark on the white. */
   color-scheme: light;
 
-  padding: 12px 14px;
+  padding: var(--space-3) 14px;
   outline: none;
   line-height: 1.5;
-  word-wrap: break-word;
+  overflow-wrap: break-word;
   /* A quoted message is somebody else's markup inside this box, and an
      inline position:fixed in it would otherwise leave the box and cover
      the page. */
@@ -4313,7 +4201,7 @@ a.button.primary:hover {
 }
 
 .compose-quoted {
-  margin: -4px 0 12px;
+  margin: -4px 0 var(--space-3);
 }
 
 .richtext-editor:empty::before {
@@ -4347,7 +4235,7 @@ a.button.primary:hover {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 6px 0;
+  padding: var(--space-1) 0;
   font-size: var(--text-body);
 }
 
@@ -4620,7 +4508,7 @@ a.button.primary:hover {
   background: transparent;
   color: var(--muted);
   padding: 3px 10px;
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 550;
   line-height: 1.5;
 }
@@ -4696,7 +4584,7 @@ a.button.primary:hover {
 .segmented:not(.is-compact) > a {
   display: inline-flex;
   align-items: center;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   font-size: 13px;
 }
 
@@ -4711,7 +4599,7 @@ a.button.primary:hover {
    box with a label wedged into its top border. */
 .check-list {
   border: 1px solid var(--border, #ddd);
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   padding: 0;
   /* The same step as between the fields above it, so a dialog of labels and
      lists has one rhythm rather than two. */
@@ -4724,7 +4612,7 @@ a.button.primary:hover {
   float: left;
   width: 100%;
   margin: 0;
-  padding: 9px 12px;
+  padding: 9px var(--space-3);
   border-bottom: 1px solid var(--border, #ddd);
   color: var(--muted);
   font-size: 11px;
@@ -4749,7 +4637,7 @@ a.button.primary:hover {
 }
 .check-list > p {
   margin: 0;
-  padding: 10px 12px 0;
+  padding: 10px var(--space-3) 0;
   font-size: 13px;
 }
 /* The rows scroll, not the fieldset: a search box inside a scrolling
@@ -4761,7 +4649,7 @@ a.button.primary:hover {
 .check-list-items {
   max-height: 60vh;
   overflow-y: auto;
-  padding: 6px 12px 8px;
+  padding: var(--space-1) var(--space-3) var(--space-2);
 }
 /* In a dialog it has to be short: three of these and the buttons are off the
    bottom of the screen. */
@@ -4808,7 +4696,7 @@ label.check-list-item {
   min-width: 0;
   margin: 0;
   color: inherit;
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.4;
 }
 .check-list-item > span span,
@@ -4841,7 +4729,7 @@ label.check-list-item {
 .audit-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 .audit-table th,
 .audit-table td {
@@ -4879,21 +4767,21 @@ label.check-list-item {
 .audit-diff pre {
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 12px;
+  font-size: var(--text-label);
   max-height: 20rem;
   overflow: auto;
 }
 .audit-filter {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 /* --- mailbox ------------------------------------------------------------ */
 
 /* The rail in mailbox mode: which mailbox, then its folders. */
 .sidebar-mailbox {
-  padding: 4px 12px 8px;
+  padding: 4px var(--space-3) var(--space-2);
 }
 .sidebar-mailbox .select {
   width: 100%;
@@ -4992,7 +4880,7 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
   flex: 1 1 auto;
   min-height: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   overflow: hidden;
   background: var(--surface);
 }
@@ -5013,9 +4901,9 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
 .list-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1);
   align-items: center;
-  padding: 8px;
+  padding: var(--space-2);
   border-bottom: 1px solid var(--border);
   /* How tall everything in this row is. Written down rather than left to
      each control's own arithmetic, because the two have to agree and
@@ -5082,20 +4970,20 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
 
 .list-toolbar .segmented button,
 .list-toolbar .segmented a {
-  font-size: 12px;
-  padding: 4px 8px;
+  font-size: var(--text-label);
+  padding: 4px var(--space-2);
   height: 100%;
 }
 .mailbox-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1);
   align-items: center;
   /* The same left inset as a row of the list, so the box that ticks all of
      them sits in the column of the boxes that tick one. */
-  padding: 6px 10px;
+  padding: var(--space-1) 10px;
   border-bottom: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--text-label);
   /* As tall with nothing selected as with something: the row of actions
      appears when the first message is ticked, and without this the list
      under it jumped down by fifteen pixels at the moment of the tick — so
@@ -5114,8 +5002,8 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
 }
 .mailbox-actions button,
 .mailbox-actions select {
-  font-size: 12px;
-  padding: 3px 8px;
+  font-size: var(--text-label);
+  padding: 3px var(--space-2);
 }
 /* Emptying the trash acts on the whole folder, not on what is ticked, so
    it stands apart at the far end of the row. */
@@ -5166,9 +5054,9 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
   touch-action: pan-y;
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: start;
-  padding: 8px 10px;
+  padding: var(--space-2) 10px;
   border-bottom: 1px solid var(--border);
   cursor: pointer;
   font-size: 13px;
@@ -5189,7 +5077,7 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
 .mailbox-row-from {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 /* A name is as long as it is — a list of recipients doubly so — and it used
@@ -5272,7 +5160,7 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
   padding: 0;
   margin: 0;
   color: var(--muted);
-  font-size: 15px;
+  font-size: var(--text-title);
   line-height: 1;
   cursor: pointer;
 }
@@ -5288,21 +5176,21 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: var(--space-2);
+  padding: var(--space-1) 10px;
   border-top: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--text-label);
   color: var(--muted);
 }
 .mailbox-pane {
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   min-width: 0;
   overflow-x: auto;
 }
 .mailbox-pane-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: var(--space-1) var(--space-3);
   align-items: baseline;
   margin-bottom: 8px;
 }
@@ -5321,7 +5209,7 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 160px;
   padding: 7px 10px;
   border: 1px solid var(--border);
@@ -5332,7 +5220,7 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
      phone below), set here rather than inherited from the parent, so a
      dropdown reads the same wherever it sits. */
   font: inherit;
-  font-size: 15px;
+  font-size: var(--text-title);
   text-align: left;
   cursor: pointer;
 }
@@ -5394,7 +5282,7 @@ main.content:has(> .mailbox-frame) > :not(.mailbox-frame) {
 /* The heading over a group of options, such as the income spending
    categories after the spending ones: smaller than an option and not one. */
 .select-group {
-  padding: 8px 10px 2px;
+  padding: var(--space-2) 10px 2px;
   color: var(--muted);
   font-size: var(--text-label);
   font-weight: 600;
@@ -5477,7 +5365,7 @@ label .select-value.placeholder {
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-body);
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
@@ -5525,7 +5413,7 @@ label .select-value.placeholder {
   background: var(--surface);
   box-shadow: var(--shadow-floating);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-label);
   line-height: 1.45;
   text-align: center;
   text-wrap: balance;
@@ -5549,7 +5437,7 @@ label .select-value.placeholder {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .mailbox-thread-count {
@@ -5591,11 +5479,11 @@ label .select-value.placeholder {
 .mailbox-message-summary {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--space-2);
   flex: 1;
   min-width: 0;
   min-height: 0;
-  padding: 10px 12px;
+  padding: 10px var(--space-3);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -5632,7 +5520,7 @@ label .select-value.placeholder {
   min-height: 0;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-1);
   background: transparent;
   color: var(--muted);
   font-size: 16px;
@@ -5660,7 +5548,7 @@ label .select-value.placeholder {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 /* The subject stands in for the message while it is closed, and gives way to
@@ -5685,7 +5573,7 @@ label .select-value.placeholder {
   gap: 5px;
   flex: 0 0 auto;
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--text-label);
   color: var(--muted);
   white-space: nowrap;
 }
@@ -5695,7 +5583,7 @@ label .select-value.placeholder {
    whatever came first — the details, or the notice about remote images — sat
    against the border. */
 .mailbox-message-body {
-  padding: 12px;
+  padding: var(--space-3);
   border-top: 1px solid var(--border);
 }
 
@@ -5781,12 +5669,12 @@ label .select-value.placeholder {
 .mailbox-pane-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1);
   margin-bottom: 12px;
 }
 .mailbox-pane-actions button {
-  font-size: 12px;
-  padding: 3px 8px;
+  font-size: var(--text-label);
+  padding: 3px var(--space-2);
 }
 /* A finger is not a pointer. The box that selects a conversation and the star
    that flags it were a thirteen-pixel column each, which on a phone is a
@@ -5839,7 +5727,7 @@ label .select-value.placeholder {
 }
 .mailbox-placeholder {
   color: var(--muted);
-  padding: 40px 16px;
+  padding: 40px var(--space-4);
   text-align: center;
 }
 /* One pane at a time once there is not room for two: the list, or the
@@ -5901,11 +5789,11 @@ label .select-value.placeholder {
   }
 
   .mailbox-pane {
-    padding: 12px 8px;
+    padding: var(--space-3) var(--space-2);
   }
 
   .mailbox-message-body {
-    padding: 10px 8px;
+    padding: 10px var(--space-2);
   }
 
   /* And the actions wrap instead of scrolling. Sideways scrolling on a row
@@ -5927,28 +5815,13 @@ label .select-value.placeholder {
 /* A rule in the mailbox settings: its name and switches on one line, then
    each condition and each action on a line of its own. */
 .rule h4 {
-  margin: 14px 0 6px;
+  margin: 14px 0 var(--space-1);
   font-size: 13px;
-}
-.rule-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: center;
-}
-.rule-head > input {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-.rule-head .row-actions {
-  margin-left: auto;
-  display: flex;
-  gap: 10px;
 }
 .rule-line {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1);
   align-items: center;
   margin-bottom: 6px;
 }
@@ -5966,12 +5839,12 @@ label .select-value.placeholder {
 .rule .check {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   margin: 0;
   white-space: nowrap;
 }
 .compose-editor-switch {
-  margin: 12px 0 6px;
+  margin: var(--space-3) 0 var(--space-1);
 }
 /* What is attached to what is being written, as a row of chips rather than a
    list down the page. A stack of one file per line pushes the buttons that
@@ -5984,7 +5857,7 @@ label .select-value.placeholder {
   flex-wrap: wrap;
   gap: var(--space-2);
   list-style: none;
-  margin: 6px 0;
+  margin: var(--space-1) 0;
   padding: 0;
 }
 
@@ -5993,13 +5866,13 @@ label .select-value.placeholder {
 .uploads li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   max-width: 320px;
-  padding: 4px 6px 4px 10px;
+  padding: 4px var(--space-1) 4px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-2);
   background: var(--surface);
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 
 /* The name is what is looked for, so it takes the room and it is what gets
@@ -6022,7 +5895,7 @@ label .select-value.placeholder {
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-label);
   cursor: pointer;
 }
 
@@ -6044,7 +5917,7 @@ label .select-value.placeholder {
 .sso-buttons {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: 12px;
 }
 .sso-buttons .button {
@@ -6068,11 +5941,11 @@ label .select-value.placeholder {
   flex: 1 1 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 0 2px;
+  gap: var(--space-1);
+  padding: var(--space-2) 0 2px;
   border-top: 1px solid var(--border);
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 .mailbox-narrowing label {
   margin: 0;
@@ -6084,13 +5957,13 @@ label .select-value.placeholder {
 }
 .mailbox-narrowing input,
 .mailbox-narrowing select {
-  font-size: 12px;
+  font-size: var(--text-label);
   width: 100%;
 }
 .mailbox-narrowing .check {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .mailbox-narrowing .check input {
   width: auto;
@@ -6098,15 +5971,15 @@ label .select-value.placeholder {
 .mailbox-narrowing-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .mailbox-narrowing-actions {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1);
   margin-top: 4px;
 }
 .mailbox-narrowing-actions button {
-  font-size: 12px;
+  font-size: var(--text-label);
   padding: 4px 10px;
 }
 /* How many messages the conversation holds, beside who wrote them. A number
@@ -6116,7 +5989,7 @@ label .select-value.placeholder {
   margin-left: 6px;
   padding: 0 5px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   font-size: 11px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -6128,7 +6001,7 @@ label .select-value.placeholder {
 .mailbox-row-draft {
   margin-left: 6px;
   padding: 0 5px;
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   background: var(--background);
   font-size: 11px;
   font-weight: 500;
@@ -6140,8 +6013,8 @@ label .select-value.placeholder {
    lands. */
 .compose-agent {
   display: flex;
-  gap: 8px;
-  margin: 8px 0;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
 }
 
 .compose-agent input {
@@ -6152,39 +6025,10 @@ label .select-value.placeholder {
 .compose-agent button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   white-space: nowrap;
 }
 
-/* The agent page's lists of memories and schedules, and the drawer's task
-   list. */
-.agent-memory-list {
-  list-style: none;
-  margin: 0 0 12px;
-  padding: 0;
-}
-
-.agent-memory-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-top: 1px solid var(--border);
-}
-
-.agent-memory-list li p {
-  margin: 4px 0 0;
-}
-
-.agent-memory-list .mailbox-row-chip {
-  margin-left: 6px;
-}
-
-.agent-memory-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 
 .row.wrap {
   flex-wrap: wrap;
@@ -6195,9 +6039,9 @@ label .select-value.placeholder {
    ellipsis and whole in its tooltip; the list scrolls when it is long. */
 .agent-drawer-todo {
   flex: none;
-  padding: 6px 12px;
+  padding: var(--space-1) var(--space-3);
   border-top: 1px solid var(--border);
-  font-size: 12.5px;
+  font-size: var(--text-overline);
 }
 
 .agent-drawer-todo ul {
@@ -6211,7 +6055,7 @@ label .select-value.placeholder {
 .agent-drawer-todo li {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
   line-height: 20px;
 }
 
@@ -6291,15 +6135,15 @@ label .select-value.placeholder {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin: 8px 0 10px;
+  margin: var(--space-2) 0 10px;
   max-width: 420px;
 }
 
 .agent-budget-said {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 12.5px;
+  gap: var(--space-3);
+  font-size: var(--text-overline);
 }
 
 .agent-budget-bar {
@@ -6365,7 +6209,7 @@ label .select-value.placeholder {
   gap: 4px;
   padding: 2px 4px 2px 10px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-round);
   font-size: 0.85em;
 }
 
@@ -6462,15 +6306,6 @@ label .select-value.placeholder {
 
 .agent-drawer-device {
   color: var(--muted);
-}
-
-.agent-drawer-tab {
-  padding: 4px 12px;
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* The agent's drawer: a panel on the right of every page, and the button
@@ -6686,18 +6521,18 @@ label .select-value.placeholder {
 .agent-drawer-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: var(--space-2);
+  padding: var(--space-2) 10px;
   border-bottom: 1px solid var(--border);
 }
 
 .agent-drawer-conversation {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   flex: 1;
   min-width: 0;
-  padding: 4px 6px;
+  padding: 4px var(--space-1);
   border: 0;
   background: none;
   font: inherit;
@@ -6812,21 +6647,21 @@ label .select-value.placeholder {
   display: flex;
   align-items: center;
   min-height: 28px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   flex-shrink: 0;
 }
 
 .head-menu-title strong {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 
 .head-menu-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 32px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   flex-shrink: 0;
   white-space: nowrap;
 }
@@ -6849,31 +6684,19 @@ label .select-value.placeholder {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 
 .head-menu-usage {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 4px 8px 6px;
-}
-
-.head-menu-usage-said {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
+  padding: 4px var(--space-2) var(--space-1);
 }
 
 .head-menu-usage p {
   margin: 0;
-  font-size: 12px;
-}
-
-.head-menu-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+  font-size: var(--text-label);
 }
 
 /* The background commands, dropped down from the head as the list of
@@ -6886,19 +6709,19 @@ label .select-value.placeholder {
 .background-menu-head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   min-height: 32px;
-  padding: 2px 6px 6px;
+  padding: 2px var(--space-1) var(--space-1);
   flex-shrink: 0;
 }
 
 .background-menu-head strong {
-  font-size: 12px;
+  font-size: var(--text-label);
   color: var(--muted);
 }
 
 .background-menu-empty {
-  margin: 4px 8px 8px;
+  margin: 4px var(--space-2) var(--space-2);
 }
 
 .background-menu-head .background-stop {
@@ -6914,10 +6737,10 @@ label .select-value.placeholder {
   gap: 4px;
   padding: 3px 9px;
   border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent);
-  border-radius: 999px;
+  border-radius: var(--radius-round);
   background: none;
   color: var(--bad);
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 600;
   line-height: 1.4;
   cursor: pointer;
@@ -6987,7 +6810,7 @@ label .select-value.placeholder {
   align-items: stretch;
   gap: 4px;
   min-width: 0;
-  padding: 10px 6px;
+  padding: 10px var(--space-1);
   border: none;
   border-radius: var(--radius-1);
   background: none;
@@ -7005,13 +6828,13 @@ label .select-value.placeholder {
 .background-commands.compact .background-command-open {
   flex-direction: row;
   align-items: center;
-  gap: 8px;
-  padding: 7px 6px;
+  gap: var(--space-2);
+  padding: 7px var(--space-1);
 }
 
 .background-commands.compact .background-command-open .tag {
   flex: none;
-  padding: 0 6px;
+  padding: 0 var(--space-1);
   font-size: 11px;
 }
 
@@ -7023,7 +6846,7 @@ label .select-value.placeholder {
 .background-command-line {
   display: block;
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--text-label);
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -7033,9 +6856,9 @@ label .select-value.placeholder {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 8px;
+  gap: 2px var(--space-2);
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 
 .background-command-meta .mono {
@@ -7043,7 +6866,7 @@ label .select-value.placeholder {
 }
 
 .background-command-meta .tag {
-  padding: 0 6px;
+  padding: 0 var(--space-1);
   font-size: 11px;
 }
 
@@ -7055,19 +6878,19 @@ label .select-value.placeholder {
   flex-shrink: 0;
   max-height: 5.5em;
   margin: 0;
-  padding: 6px 10px;
+  padding: var(--space-1) 10px;
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-1);
   background: var(--field);
-  font-size: 12px;
+  font-size: var(--text-label);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-all;
 }
 
 .background-menu .background-output {
-  padding: 4px 6px 8px;
+  padding: 4px var(--space-1) var(--space-2);
 }
 
 /* The output view: how it stands, then the command, then what it
@@ -7079,9 +6902,9 @@ label .select-value.placeholder {
 }
 
 .background-output-section h4 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-1);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 600;
 }
 
@@ -7104,7 +6927,7 @@ label .select-value.placeholder {
   border: 1px solid var(--border);
   border-radius: var(--radius-1);
   background: var(--field);
-  font-size: 12px;
+  font-size: var(--text-label);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -7147,7 +6970,7 @@ label .select-value.placeholder {
   flex-direction: column;
   max-height: min(60vh, 420px);
   overflow-y: auto;
-  padding: 6px;
+  padding: var(--space-1);
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--background);
@@ -7158,10 +6981,10 @@ label .select-value.placeholder {
 .agent-drawer-list-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   min-height: 32px;
-  padding: 0 4px 0 8px;
-  border-radius: 6px;
+  padding: 0 4px 0 var(--space-2);
+  border-radius: var(--radius-1);
   color: var(--text);
   /* The list is a column that scrolls, so a row must keep its own height
      rather than be squeezed to fit: a row carrying both a title and a
@@ -7186,7 +7009,7 @@ label .select-value.placeholder {
   cursor: pointer;
   margin-top: 4px;
   border-top: 1px solid var(--border);
-  border-radius: 0 0 6px 6px;
+  border-radius: 0 0 var(--radius-1) var(--radius-1);
 }
 
 .agent-drawer-list-row.more:hover {
@@ -7196,7 +7019,7 @@ label .select-value.placeholder {
 .agent-drawer-list-heading {
   flex-shrink: 0;
   margin-top: 6px;
-  padding: 6px 8px 2px;
+  padding: var(--space-1) var(--space-2) 2px;
   border-top: 1px solid var(--border);
   font-size: 11px;
   text-transform: uppercase;
@@ -7216,7 +7039,7 @@ label .select-value.placeholder {
   gap: 1px;
   flex: 1;
   min-width: 0;
-  padding: 6px 0;
+  padding: var(--space-1) 0;
   border: 0;
   background: none;
   font: inherit;
@@ -7255,21 +7078,14 @@ label .select-value.placeholder {
   flex: 1;
   overflow-x: clip;
   overflow-y: auto;
-  padding: 12px;
+  padding: var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: 13.5px;
   line-height: 1.5;
 }
 
-/* The way back to what the drawer did not load: one line at the top of
-   the transcript, styled as the divider is, gone once everything is in. */
-.agent-drawer-earlier {
-  align-self: center;
-  font-size: 0.85em;
-  padding: 4px 10px;
-}
 
 .agent-drawer-empty {
   margin: auto 0;
@@ -7279,7 +7095,7 @@ label .select-value.placeholder {
 .agent-line {
   max-width: 100%;
   border-radius: 10px;
-  padding: 8px 10px;
+  padding: var(--space-2) 10px;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -7358,14 +7174,14 @@ label .select-value.placeholder {
 .markdown-picture {
   display: block;
   width: fit-content;
-  margin: 6px 0;
+  margin: var(--space-1) 0;
 }
 
 .markdown-picture img {
   display: block;
   max-width: min(100%, 320px);
   max-height: 240px;
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   border: 1px solid var(--border);
   background: var(--surface);
   object-fit: contain;
@@ -7378,7 +7194,7 @@ label .select-value.placeholder {
 .agent-line.tool,
 .agent-line.note {
   padding: 0 4px;
-  font-size: 12px;
+  font-size: var(--text-label);
   color: var(--muted);
 }
 
@@ -7393,7 +7209,7 @@ label .select-value.placeholder {
   align-items: flex-start;
   gap: 4px;
   padding: 0 4px;
-  font-size: 12px;
+  font-size: var(--text-label);
   color: var(--muted);
 }
 
@@ -7407,12 +7223,12 @@ label .select-value.placeholder {
 }
 
 .agent-line.confirmation p {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
 }
 
 .agent-line.confirmation .row {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 /* A question's choices, one of which is picked and then submitted: two to
@@ -7420,7 +7236,7 @@ label .select-value.placeholder {
 .agent-question-choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .agent-question-choices button.chosen {
@@ -7432,14 +7248,14 @@ label .select-value.placeholder {
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1);
   margin-top: 8px;
 }
 
 .agent-line.error {
   border: 1px solid var(--danger, var(--warn));
   background: var(--field);
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 
 /* The replies the last answer offered, just above the box: pressed, one
@@ -7451,12 +7267,12 @@ label .select-value.placeholder {
 .agent-suggested-replies {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .agent-suggested-replies button {
-  border-radius: 999px;
-  padding: 4px 12px;
+  border-radius: var(--radius-round);
+  padding: 4px var(--space-3);
   font-size: 13px;
   text-align: left;
   white-space: normal;
@@ -7478,11 +7294,11 @@ label .select-value.placeholder {
 .agent-drawer-goal-waiting {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
-  padding: 8px 12px;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
   border-top: 1px solid var(--border);
   background: var(--field);
-  font-size: 12px;
+  font-size: var(--text-label);
   color: var(--muted);
 }
 
@@ -7494,7 +7310,7 @@ label .select-value.placeholder {
 
 .agent-drawer-input {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: flex-end;
   padding: 10px;
   /* Above the iPhone's home indicator when the drawer fills the screen. */
@@ -7519,24 +7335,20 @@ label .select-value.placeholder {
   min-height: 36px;
   max-height: 160px;
   padding: 7px 10px;
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 20px;
   resize: none;
   overflow-y: auto;
 }
 
+/* Send and Stop are the size of the paperclip beside them: a round mark
+   each, not a word. */
 .agent-drawer-input .icon-button {
   flex: 0 0 auto;
   width: 36px;
   height: 36px;
 }
 
-/* Send and Stop are the size of the paperclip beside them: a round mark
-   each, not a word. */
-/* The microphone, lit while it listens. */
-.agent-drawer-input .agent-voice.is-listening {
-  color: var(--bad);
-}
 
 /* Voice mode, in the box's place: the meter, what is being heard, and the
    way out. As tall as the box, so the conversation above does not move. */
@@ -7553,7 +7365,7 @@ label .select-value.placeholder {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.35;
   /* Two lines of what is being heard; a long utterance shows its end. */
   display: -webkit-box;
@@ -7569,7 +7381,7 @@ label .select-value.placeholder {
   height: 40px;
   border-radius: 50%;
   background: var(--bad);
-  color: #fff;
+  color: var(--solid-white);
 }
 
 /* A muted microphone is shown plainly: the person must not forget it. */
@@ -7607,7 +7419,7 @@ label .select-value.placeholder {
 .speech-voice-row {
   display: flex;
   align-items: stretch;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .speech-voice-row > label {
@@ -7620,9 +7432,9 @@ label .select-value.placeholder {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 12px;
-  font-size: 14px;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
+  font-size: var(--text-body);
   white-space: nowrap;
 }
 
@@ -7660,7 +7472,7 @@ label .select-value.placeholder {
 .agent-drawer-voice-mode .agent-stop {
   border-radius: 50%;
   border: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 
 /* What is about to go with the next turn: the threads pointed at and the
@@ -7668,7 +7480,7 @@ label .select-value.placeholder {
 .agent-drawer-pending {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
   padding: 10px 10px 0;
   border-top: 1px solid var(--border);
 }
@@ -7688,12 +7500,12 @@ label .select-value.placeholder {
 .agent-references {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1);
   margin-top: 6px;
 }
 
 .agent-line.user .agent-references {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-1);
 }
 
 /* A chip in the person's own bubble is drawn in the bubble's letters on a
@@ -7716,7 +7528,7 @@ label .select-value.placeholder {
    above it and quieter: either may be far up the conversation by now. A
    long one shows its start. */
 .agent-line .agent-in-reply-to {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-1);
   padding-left: 8px;
   border-left: 2px solid currentColor;
   opacity: 0.75;
@@ -7767,9 +7579,9 @@ label .select-value.placeholder {
 /* A swipe whose copy the browser refused: the mark becomes a button to
    tap, which the browser does let copy. */
 .agent-swipe-action.copy.waiting {
-  padding: 8px;
+  padding: var(--space-2);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-round);
   background: var(--background);
   color: var(--text);
   pointer-events: auto;
@@ -7797,7 +7609,7 @@ label .select-value.placeholder {
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-1);
   background: var(--background);
   color: var(--muted);
   opacity: 0;
@@ -7878,7 +7690,7 @@ label .select-value.placeholder {
   align-items: center;
   gap: 1px;
   padding: 2px 5px;
-  border-radius: 999px;
+  border-radius: var(--radius-round);
   /* One quiet capsule for all of them, cut out of the bubble by a ring of
      the drawer's own background, as a chat app sets a tapback. */
   background: var(--field);
@@ -7904,7 +7716,7 @@ label .select-value.placeholder {
   min-height: 0;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-round);
   background: none;
   color: var(--text);
   font: inherit;
@@ -7938,7 +7750,7 @@ button.agent-reaction:focus-visible {
   gap: 2px;
   padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-round);
   background: var(--surface);
   box-shadow: var(--shadow-floating);
   white-space: nowrap;
@@ -7958,7 +7770,7 @@ button.agent-reaction:focus-visible {
   min-height: 0;
   padding: 0;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--radius-round);
   background: none;
   cursor: pointer;
   font: inherit;
@@ -8004,9 +7816,9 @@ button.agent-reaction:focus-visible {
   z-index: 6;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
   width: min(300px, calc(100vw - 32px));
-  padding: 8px;
+  padding: var(--space-2);
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface);
@@ -8026,7 +7838,7 @@ button.agent-reaction:focus-visible {
 
 .agent-reaction-entry {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .agent-reaction-entry input {
@@ -8053,7 +7865,7 @@ button.agent-reaction:focus-visible {
 }
 
 .agent-reaction-categories h4 {
-  margin: 6px 0 2px;
+  margin: var(--space-1) 0 2px;
   color: var(--muted);
   font-size: var(--text-label);
   font-weight: 600;
@@ -8114,10 +7926,10 @@ button.agent-reaction:focus-visible {
 .agent-reply-quote {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 6px 8px;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border-left: 3px solid var(--accent);
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   background: var(--field);
   color: var(--muted);
 }
@@ -8129,12 +7941,12 @@ button.agent-reaction:focus-visible {
 
 .agent-reply-quote-title {
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 600;
 }
 
 .agent-reply-quote-text {
-  font-size: 12.5px;
+  font-size: var(--text-overline);
   white-space: pre-wrap;
   word-break: break-word;
   display: -webkit-box;
@@ -8149,12 +7961,12 @@ button.agent-reaction:focus-visible {
   align-items: center;
   gap: 4px;
   max-width: 100%;
-  padding: 2px 8px;
+  padding: 2px var(--space-2);
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--field);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-label);
   text-decoration: none;
   white-space: nowrap;
   overflow: hidden;
@@ -8215,7 +8027,7 @@ a.agent-reference-chip:hover {
   display: block;
   max-width: 160px;
   max-height: 120px;
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   object-fit: cover;
 }
 
@@ -8227,7 +8039,7 @@ a.agent-reference-chip:hover {
 .agent-cited {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
   margin-top: 6px;
   min-width: 0;
 }
@@ -8250,7 +8062,7 @@ a.agent-reference-chip:hover {
   width: auto;
   height: auto;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   background: var(--field);
 }
 
@@ -8286,7 +8098,7 @@ a.agent-reference-chip:hover {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px 12px 8px;
+  padding: var(--space-1) var(--space-3) var(--space-2);
 }
 
 /* Under the day's usage, a rule between them; alone, none. */
@@ -8298,7 +8110,7 @@ a.agent-reference-chip:hover {
    checkbox on a settings page has. */
 .head-menu-switches label.checkbox {
   margin-top: 0;
-  padding: 6px 0;
+  padding: var(--space-1) 0;
   color: var(--text);
   font-size: 13.5px;
   cursor: pointer;
@@ -8316,7 +8128,7 @@ a.agent-reference-chip:hover {
 }
 
 .agent-tool-detail {
-  margin: 4px 0 6px 12px;
+  margin: 4px 0 var(--space-1) var(--space-3);
 }
 
 /* A table of counts: the numbers right-aligned in a tabular face, so the
@@ -8458,15 +8270,15 @@ a.agent-reference-chip:hover {
 
 .agent-code {
   position: relative;
-  margin: 4px 0 6px;
+  margin: 4px 0 var(--space-1);
 }
 
 .agent-code pre {
   max-height: 240px;
   margin: 0;
-  padding: 6px 28px 6px 8px;
+  padding: var(--space-1) 28px var(--space-1) var(--space-2);
   overflow: auto;
-  border-radius: 6px;
+  border-radius: var(--radius-1);
   background: var(--field);
   font-size: 11px;
   white-space: pre-wrap;
@@ -8528,10 +8340,10 @@ a.agent-reference-chip:hover {
    the ways out beside it. Warm, because it is the one thing here that acts
    without a person. */
 .mailbox-held-reply {
-  margin: 0 0 12px;
-  padding: 8px 10px;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) 10px;
   border: 1px solid var(--warn);
-  border-radius: 6px;
+  border-radius: var(--radius-1);
   background: var(--field);
   font-size: 13px;
 }
@@ -8540,42 +8352,37 @@ a.agent-reference-chip:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .mailbox-held-reply-actions {
   display: inline-flex;
-  gap: 6px;
+  gap: var(--space-1);
   margin-left: auto;
 }
 
 .mailbox-held-reply-text {
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   padding-left: 22px;
   white-space: pre-wrap;
   line-height: 1.5;
 }
 
-.agent-reply-status.held {
-  color: var(--warn);
-  font-weight: 600;
-}
-
 /* The agent's summary of a conversation, folded at the top of the reader. A
    button for the fold, so the keyboard reaches it. */
 .mailbox-thread-summary {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-1);
   background: var(--field);
 }
 
 .mailbox-thread-summary-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
-  padding: 6px 10px;
+  padding: var(--space-1) 10px;
   border: 0;
   background: none;
   font: inherit;
@@ -8631,7 +8438,7 @@ a.agent-reference-chip:hover {
 .mailbox-row-chip {
   margin-left: 6px;
   padding: 0 5px;
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   background: var(--field);
   font-size: 11px;
   font-weight: 500;
@@ -8651,7 +8458,7 @@ a.agent-reference-chip:hover {
   margin-left: 6px;
   min-width: 16px;
   padding: 0 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   background: var(--warn);
   color: var(--background);
   font-size: 11px;
@@ -8673,7 +8480,7 @@ a.agent-reference-chip:hover {
 /* Files on their way up, one bar each. */
 .uploads {
   list-style: none;
-  margin: 6px 0;
+  margin: var(--space-1) 0;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -8703,8 +8510,8 @@ a.agent-reference-chip:hover {
   padding: 2px 10px;
 }
 .message-headers {
-  margin: 4px 0 12px;
-  font-size: 12px;
+  margin: 4px 0 var(--space-3);
+  font-size: var(--text-label);
 }
 .message-headers-title {
   display: flex;
@@ -8731,7 +8538,7 @@ a.agent-reference-chip:hover {
 .header-row {
   display: grid;
   grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--space-3);
   padding: 5px 10px;
   border-bottom: 1px solid var(--border);
 }
@@ -8758,10 +8565,6 @@ a.agent-reference-chip:hover {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }
-}
-.contacts-filter {
-  max-width: 320px;
-  margin-bottom: 10px;
 }
 
 /* A row's own actions, side by side with air between them. */
@@ -8792,36 +8595,13 @@ a.agent-reference-chip:hover {
 .folder-name {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .folder-name svg {
   flex: 0 0 auto;
   opacity: 0.7;
 }
 
-/* Renaming or moving a folder happens in its own row: the field, then the
-   buttons, wrapping onto a second line where the row is narrow rather than
-   pushing the table sideways. */
-.inline-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.inline-form input,
-.inline-form select {
-  flex: 1 1 160px;
-  min-width: 0;
-  max-width: 320px;
-  width: auto;
-  margin: 0;
-}
-@media (max-width: 600px) {
-  .inline-form input,
-  .inline-form select {
-    flex-basis: 120px;
-  }
-}
 
 .folders-table td {
   vertical-align: middle;
@@ -8830,16 +8610,7 @@ a.agent-reference-chip:hover {
   gap: 2px;
 }
 
-/* The message menu at the end of the reader's action row, and the cross
-   that closes the headers box. */
-.reader-menu-slot {
-  display: inline-flex;
-  margin-left: auto;
-}
-.reader-menu-slot .message-menu-button {
-  font-size: 16px;
-  padding: 4px 10px;
-}
+/* The cross closes the headers box. */
 .message-headers-close {
   display: inline-flex;
   align-items: center;
@@ -8849,7 +8620,7 @@ a.agent-reference-chip:hover {
   min-height: 0;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-1);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -8866,41 +8637,6 @@ a.agent-reference-chip:hover {
   overflow-wrap: anywhere;
 }
 
-/* People and their groups, side by side: the accounts on the left, the
-   groups on the right, so who is in what is one page rather than two. On a
-   phone they stack, groups under people. */
-.access-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-4);
-  align-items: start;
-}
-@media (max-width: 900px) {
-  .access-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.access-filter {
-  margin: 0 0 8px;
-}
-/* A group on a person's row, and a group's own name: both choose that group,
-   and the chosen one is the one that reads as pressed. */
-.access-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 2px 0;
-}
-.access-chip {
-  padding: 1px 8px;
-  text-decoration: none;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  cursor: pointer;
-}
 /* Who a message is from, as a picture: the logo a sending domain publishes,
    or the first letter of its name on a colour derived from it. Square with a
    soft corner rather than a circle, because a brand's mark is drawn to fill a
@@ -8912,7 +8648,7 @@ a.agent-reference-chip:hover {
   flex: 0 0 auto;
   overflow: hidden;
   border-radius: var(--radius-2);
-  color: #fff;
+  color: var(--solid-white);
   font-weight: 600;
   line-height: 1;
   /* A logo is a stranger's file: it is drawn inside its own box and cannot
@@ -8967,7 +8703,7 @@ td.truncate:has(.contact-postal) {
 }
 .contact-email-line {
   display: none;
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 @media (max-width: 760px) {
   .contact-email-line {
@@ -8982,7 +8718,7 @@ td.truncate:has(.contact-postal) {
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
-  padding: 8px 10px;
+  padding: var(--space-2) 10px;
   border-bottom: 1px solid var(--border);
   cursor: pointer;
   font-size: 13px;
@@ -9017,7 +8753,7 @@ td.truncate:has(.contact-postal) {
 
 .subscription-row-meta {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-label);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -9122,14 +8858,14 @@ td.truncate:has(.contact-postal) {
 .attachment-strip a {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   max-width: 320px;
   padding: 4px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-2);
   background: var(--surface);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-label);
   text-decoration: none;
 }
 
@@ -9200,7 +8936,7 @@ td.truncate:has(.contact-postal) {
 /* The way back, and the only thing here worth a colour. */
 .toast-action {
   flex: 0 0 auto;
-  padding: 4px 8px;
+  padding: 4px var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-1);
   background: none;
@@ -9338,7 +9074,7 @@ td.truncate:has(.contact-postal) {
 .shortcut-then {
   margin: 0 var(--space-1);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 .shortcut-list > div {
   display: contents;
@@ -9354,19 +9090,19 @@ td.truncate:has(.contact-postal) {
 .shortcut-list kbd {
   display: inline-block;
   min-width: 1.6em;
-  padding: 2px 6px;
+  padding: 2px var(--space-1);
   border: 1px solid var(--border);
   border-bottom-width: 2px;
   border-radius: var(--radius-1);
   background: var(--surface-sunken, transparent);
   font-family: var(--mono, monospace);
-  font-size: 12px;
+  font-size: var(--text-label);
   text-align: center;
 }
 
 .subscription-row-left {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 
 .subscription-row-left.bad {
@@ -9375,26 +9111,12 @@ td.truncate:has(.contact-postal) {
 .subscription-row-when {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-label);
   white-space: nowrap;
 }
 
-/* A group's name on a person's row is a link to that group, so on a phone it
-   is worth being able to hit. */
-@media (max-width: 760px) {
-  .access-chip {
-    padding: 4px 10px;
-  }
-}
-.access-chip:hover {
-  color: var(--text);
-}
-.access-chip.chosen {
-  color: var(--text);
-  border-color: var(--text);
-}
 
 /* The groups tab: the groups to choose from, who is in the one chosen, and
    what it carries — three panels side by side, because they are one subject
@@ -9498,11 +9220,11 @@ td.truncate:has(.contact-postal) {
   flex: 1 1 auto;
   align-self: stretch;
   min-width: 0;
-  padding: 6px 8px;
+  padding: var(--space-1) var(--space-2);
   border: 0;
   background: transparent;
   color: inherit;
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 500;
   text-align: left;
   overflow: hidden;
@@ -9561,7 +9283,7 @@ td.truncate:has(.contact-postal) {
     min-height: 0;
   }
   label.check-list-item {
-    padding: 8px 0;
+    padding: var(--space-2) 0;
     min-height: 40px;
   }
   .check-list-item input[type='checkbox'] {
@@ -9581,7 +9303,7 @@ td.truncate:has(.contact-postal) {
    already chosen is at the top and reads as chosen. */
 .check-list-search {
   width: calc(100% - 24px);
-  margin: 10px 12px 0;
+  margin: 10px var(--space-3) 0;
 }
 .check-list-items {
   display: flex;
@@ -9594,18 +9316,6 @@ td.truncate:has(.contact-postal) {
   color: var(--text);
 }
 
-/* The groups as a row of chips over the people, for the width where the
-   groups themselves are below rather than beside: a filter you have to
-   scroll past what it filters to reach is not one. */
-.access-narrow-filter {
-  display: none;
-  margin-bottom: 8px;
-}
-@media (max-width: 900px) {
-  .access-narrow-filter {
-    display: flex;
-  }
-}
 
 /* --- the drawer, continued ----------------------------------------------- */
 
@@ -9710,7 +9420,7 @@ td.truncate:has(.contact-postal) {
 
 /* What the agent made: a frame of its own under the line that made it. */
 .agent-artifact {
-  margin: 6px 0 8px;
+  margin: var(--space-1) 0 var(--space-2);
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--background);
@@ -9726,8 +9436,8 @@ td.truncate:has(.contact-postal) {
 .agent-artifact-head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 4px 2px 8px;
+  gap: var(--space-1);
+  padding: 2px 4px 2px var(--space-2);
   border-bottom: 1px solid var(--border);
   font-size: 11px;
   color: var(--muted);
@@ -9750,7 +9460,7 @@ td.truncate:has(.contact-postal) {
   width: 100%;
   height: 320px;
   border: 0;
-  background: #ffffff;
+  background: var(--solid-white);
 }
 
 /* A PDF sent to the main chat, in the browser's viewer: tall enough to read a
@@ -9763,7 +9473,7 @@ td.truncate:has(.contact-postal) {
 }
 
 .agent-artifact-body {
-  padding: 10px 12px;
+  padding: 10px var(--space-3);
   max-height: 320px;
   overflow: auto;
 }
@@ -9780,12 +9490,12 @@ td.truncate:has(.contact-postal) {
 .agent-file-audio {
   display: block;
   width: 100%;
-  padding: 8px;
+  padding: var(--space-2);
   box-sizing: border-box;
 }
 .agent-file-caption {
-  padding: 6px 10px;
-  font-size: 12px;
+  padding: var(--space-1) 10px;
+  font-size: var(--text-label);
   color: var(--muted);
 }
 
@@ -9828,7 +9538,7 @@ td.truncate:has(.contact-postal) {
 }
 
 .markdown table {
-  font-size: 12.5px;
+  font-size: var(--text-overline);
 }
 
 .markdown .agent-code {
@@ -9836,21 +9546,15 @@ td.truncate:has(.contact-postal) {
 }
 
 .markdown .agent-code pre {
-  font-size: 12px;
+  font-size: var(--text-label);
   max-height: 400px;
 }
 
-/* A box that narrows a long list to the rows with the words in them. */
-.settings-filter {
-  width: 100%;
-  max-width: 360px;
-  margin-bottom: var(--space-3);
-}
 
 .agent-drawer-readonly {
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   border-top: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 
 /* A quiet red for a button that takes something back — revoke, cancel a
@@ -9869,8 +9573,8 @@ button.danger:not(.primary):not(.icon-button):not(.link):hover:not(:disabled) {
    conversation: sized to the text it sits by. */
 .agent-artifact-action,
 a.button.agent-artifact-action {
-  padding: 2px 8px;
-  font-size: 12px;
+  padding: 2px var(--space-2);
+  font-size: var(--text-label);
   font-weight: 500;
   text-decoration: none;
 }
@@ -9932,7 +9636,7 @@ a.button.agent-artifact-action {
 .chip-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1);
   margin-bottom: 6px;
 }
 
@@ -9941,18 +9645,18 @@ a.button.agent-artifact-action {
   align-items: center;
   gap: 4px;
   padding: 2px 4px 2px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-round);
   border: 1px solid var(--border);
   background: var(--field);
   font-size: var(--text-label);
 }
 
 .chip-remove {
-  padding: 0 6px;
+  padding: 0 var(--space-1);
   border: none;
   background: none;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1;
 }
 
@@ -9989,7 +9693,7 @@ a.button.agent-artifact-action {
 button.with-icon {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 /* The main conversation heads the picker, marked, with a rule under it. */
@@ -10025,7 +9729,7 @@ button.with-icon {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: 8px 14px;
+  padding: var(--space-2) 14px;
   background: var(--surface);
 }
 
@@ -10039,13 +9743,13 @@ button.with-icon {
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 6px 0;
+  padding: var(--space-1) 0;
   border: 0;
   border-radius: 0;
   background: none;
   text-align: left;
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .tool-policy-toggle:hover:not(:disabled) {
@@ -10073,7 +9777,7 @@ button.with-icon {
    rules that run the whole width, indented under the family's name. */
 .tool-policy-tools .settings-row {
   margin: 0;
-  padding: 8px 14px 8px calc(14px + 24px);
+  padding: var(--space-2) 14px var(--space-2) calc(14px + var(--space-6));
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -10098,7 +9802,7 @@ button.with-icon {
    stands beside instead of against the edge. */
 .tool-policy-tools > .muted {
   margin: 0;
-  padding: 10px 14px 10px calc(14px + 24px);
+  padding: 10px 14px 10px calc(14px + var(--space-6));
   max-width: 68ch;
 }
 
@@ -10237,7 +9941,7 @@ button.with-icon {
 .usage-chart-tooltip-line {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .usage-chart-swatch {
@@ -10298,7 +10002,7 @@ button.with-icon {
 
 .usage-chart-ranked {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .usage-chart-rank {
@@ -10361,7 +10065,7 @@ button.with-icon {
   gap: 1px;
   background: var(--border);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   overflow: hidden;
 }
 
@@ -10737,7 +10441,7 @@ button.with-icon {
    like, which is the question people open a calendar to answer. */
 .calendar-grid-scroll {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   overflow: auto;
   /* Takes what the page has left rather than a guessed fraction of the
      window; min-height:0 is what lets a flex child shrink enough to scroll. */
@@ -10980,7 +10684,7 @@ button.with-icon {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   overflow-y: auto;
   flex: 1;
   min-height: 0;
@@ -11132,7 +10836,7 @@ button.with-icon {
 .invitation-card,
 .invitation-note {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   background: var(--rail);
   padding: 0.75rem 0.9rem;
   margin: 0 0 0.75rem;
@@ -11344,7 +11048,7 @@ main.content:has(> .knowledge-frame) {
   flex: 1 1 auto;
   min-height: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   overflow: hidden;
   background: var(--surface);
 }
@@ -11904,7 +11608,7 @@ main.content:has(> .knowledge-frame) {
 .share-preview {
   margin-top: var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   padding: var(--space-3);
   max-height: 40vh;
   overflow-y: auto;
@@ -12179,7 +11883,7 @@ main.content:has(> .knowledge-frame) {
 }
 
 .photo-person-name-button {
-  padding: 4px 12px;
+  padding: 4px var(--space-3);
   font-size: var(--text-body);
 }
 
@@ -13011,7 +12715,7 @@ label.checkbox.is-plain input {
    are closer together than they are tall and are not drawn at all. */
 .graph-explore-name {
   fill: var(--text);
-  font-size: var(--graph-explore-label, 12px);
+  font-size: var(--graph-explore-label, var(--text-label));
   paint-order: stroke;
   stroke: var(--surface);
   stroke-width: 3px;
@@ -13061,7 +12765,7 @@ label.checkbox.is-plain input {
    hold the word; until then it is on the line's tooltip. */
 .graph-explore-relation {
   fill: var(--muted);
-  font-size: calc(var(--graph-explore-label, 12px) * 0.85);
+  font-size: calc(var(--graph-explore-label, var(--text-label)) * 0.85);
   paint-order: stroke;
   stroke: var(--surface);
   stroke-width: 4px;
@@ -13145,7 +12849,7 @@ label.checkbox.is-plain input {
 
 .graph-explore-zoom .segmented button {
   height: 100%;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
 }
 
 .graph-explore-zoom .icon-button {
@@ -13189,7 +12893,7 @@ label.checkbox.is-plain input {
 .graph-explore-swatch {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   color: var(--muted);
   font-size: 13px;
 }
@@ -13264,14 +12968,6 @@ label.checkbox.is-plain input {
 .graph-explore-opening {
   font-size: var(--text-body);
   overflow-wrap: break-word;
-}
-
-.graph-explore-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
 }
 
 /* On a phone the panel is a sheet across the foot of the screen. A 300px
@@ -13484,7 +13180,7 @@ label.checkbox.is-plain input {
 .authorize-host {
   display: inline-block;
   max-width: 100%;
-  padding: 2px 6px;
+  padding: 2px var(--space-1);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-1);
@@ -13857,7 +13553,7 @@ button.idea-history-title {
 .goal-time {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1);
   align-items: center;
   margin-bottom: 6px;
 }
@@ -14010,7 +13706,7 @@ button.idea-history-title {
   box-sizing: content-box;
   width: 13px;
   height: 13px;
-  margin: 0 6px 0 4px;
+  margin: 0 var(--space-1) 0 4px;
   color: var(--muted);
 }
 
@@ -14126,7 +13822,7 @@ button.idea-history-title {
 
 .reminder-row .reminder-check input[type='checkbox'] {
   min-height: 0;
-  margin: 0 6px 0 4px;
+  margin: 0 var(--space-1) 0 4px;
 }
 
 .reminder-text {
@@ -14848,7 +14544,7 @@ button.idea-history-title {
 
 .spending-ring-caption {
   fill: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 
 /* The swatch that names a slice, in the table under the ring. */
@@ -15447,7 +15143,7 @@ button.idea-history-title {
   border-radius: var(--radius-1);
   background: var(--field);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font-size: var(--text-label);
   line-height: 1.5;
   white-space: pre;
   overflow-wrap: normal;
@@ -15578,7 +15274,7 @@ button.idea-history-title {
 .finance-tax-preview-account {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -15602,7 +15298,7 @@ button.idea-history-title {
 
 .finance-receipt-lines th,
 .finance-receipt-lines td {
-  padding: 3px 6px;
+  padding: 3px var(--space-1);
 }
 
 .finance-receipt-lines th:first-child,
@@ -16547,13 +16243,13 @@ button.herdr-question-head {
     align-items: center;
     gap: 2px var(--space-3);
     margin-top: 2px;
-    font-size: 12px;
+    font-size: var(--text-label);
   }
 }
 .recording-conversation {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: 13.5px;
   line-height: 1.5;
   /* A swiped bubble carries its mark beside it; neither widens the page. */
@@ -16612,7 +16308,7 @@ button.herdr-question-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border);
 }
 .recording-drawer-head h3 {
@@ -16621,7 +16317,7 @@ button.herdr-question-head {
 .recording-drawer-body {
   flex: 1;
   overflow-y: auto;
-  padding: 16px;
+  padding: var(--space-4);
   /* The last item scrolls up above the iPhone's home indicator. */
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
@@ -17418,11 +17114,11 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 .agent-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
   width: 260px;
   max-width: 100%;
   margin: 0;
-  padding: 10px 12px;
+  padding: 10px var(--space-3);
 }
 
 .agent-card-head {
@@ -17445,7 +17141,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 }
 
 .agent-card-title .muted {
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 
 .agent-badge {
@@ -17475,7 +17171,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 
 .agent-card-tools {
@@ -17496,11 +17192,11 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   align-self: flex-start;
   gap: 4px;
   min-height: 28px;
-  padding: 2px 8px 2px 4px;
+  padding: 2px var(--space-2) 2px 4px;
   border-color: transparent;
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 
 .agent-card-toggle:hover:not(:disabled) {
@@ -17553,7 +17249,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 
 .agents-top > li {
   flex: 0 0 auto;
-  padding: var(--agents-gap) 6px 0;
+  padding: var(--agents-gap) var(--space-1) 0;
 }
 
 .agents-top > li::before,
@@ -17582,7 +17278,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 
 /* Deeper levels are a column under the card with a line down its left. */
 .agents-nested {
-  margin: var(--space-2) 0 0 12px;
+  margin: var(--space-2) 0 0 var(--space-3);
   padding-left: 12px;
   border-left: 1px solid var(--agents-line);
 }
@@ -17729,7 +17425,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 
 .photo-filter-kinds label.checkbox {
   margin-top: 0;
-  padding: 6px 0;
+  padding: var(--space-1) 0;
 }
 
 /* The same strip of tabs on every page. */
@@ -17900,7 +17596,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   position: absolute;
   display: flex;
   align-items: center;
-  color: #fff;
+  color: var(--solid-white);
   font-size: 11px;
   font-weight: 600;
   line-height: 1;
@@ -17911,7 +17607,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 .photo-mark-length {
   right: 5px;
   bottom: 5px;
-  padding: 3px 6px;
+  padding: 3px var(--space-1);
   border-radius: var(--radius-round);
   background: rgb(0 0 0 / 55%);
   filter: none;
@@ -17933,7 +17629,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   width: 16px;
   height: 16px;
   justify-content: center;
-  border: 2px solid #fff;
+  border: 2px solid var(--solid-white);
   border-radius: 50%;
 }
 
@@ -17942,7 +17638,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--solid-white);
 }
 
 /* The tick that selects. It is a real checkbox, kept for the keyboard and
@@ -17975,10 +17671,10 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid #fff;
+  border: 2px solid var(--solid-white);
   border-radius: 50%;
   background: rgb(0 0 0 / 30%);
-  color: #fff;
+  color: var(--solid-white);
   pointer-events: none;
   box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
 }
@@ -18029,7 +17725,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 }
 
 .photo-viewer {
-  --background: #000000;
+  --background: var(--solid-black);
   --surface: #1c1c1e;
   --border: #2c2c2e;
   --border-strong: #48484a;
@@ -18039,7 +17735,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   --muted: #a1a1a6;
   --accent: #f5f5f7;
   --accent-text: #18181b;
-  --accent-hover: #ffffff;
+  --accent-hover: var(--solid-white);
   --bad: #ff6b6b;
   --good: #4ade80;
   --photo-glass: rgb(255 255 255 / 14%);
@@ -18103,7 +17799,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 
 .photo-viewer-title {
   margin: 0;
-  padding: 5px 20px;
+  padding: 5px var(--space-5);
   border-radius: var(--radius-round);
   background: var(--photo-glass);
   font-size: var(--text-body);
@@ -18171,11 +17867,11 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 }
 
 .photo-live-button {
-  padding: 4px 12px;
+  padding: 4px var(--space-3);
   border-radius: var(--radius-round);
   background: var(--photo-glass);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 650;
   touch-action: none;
   user-select: none;
@@ -18258,7 +17954,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 }
 
 .photo-viewer-video {
-  background: #000;
+  background: var(--solid-black);
 }
 
 .photo-viewer-message {
@@ -18560,7 +18256,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 2px var(--space-2);
   align-items: center;
-  padding: 6px var(--space-3);
+  padding: var(--space-1) var(--space-3);
   font-size: var(--text-label);
 }
 
@@ -18879,11 +18575,11 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   flex: 0 0 auto;
   margin-left: auto;
   min-width: 20px;
-  padding: 1px 6px;
+  padding: 1px var(--space-1);
   border-radius: 10px;
   background: var(--accent);
   color: var(--accent-text);
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 600;
   line-height: 18px;
   text-align: center;
@@ -18964,11 +18660,11 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   top: -6px;
   right: -6px;
   min-width: 20px;
-  padding: 1px 6px;
+  padding: 1px var(--space-1);
   border-radius: 10px;
   background: var(--accent);
   color: var(--accent-text);
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 600;
   line-height: 18px;
   text-align: center;
@@ -18981,7 +18677,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 .agent-drawer-list-name.chat {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .agent-drawer-list-name.chat .chat-title {
@@ -19046,7 +18742,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   color: inherit;
   text-align: left;
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--radius-1);
 }
 
 .head-menu-action:hover,
@@ -19065,7 +18761,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 .agent-chat-turn {
   display: flex;
   max-width: 100%;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .agent-chat-turn:not(.mine):not(.starts-run) {
@@ -19103,7 +18799,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   gap: 4px;
   padding-left: 2px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 600;
 }
 
@@ -19148,7 +18844,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 .agent-chat-edit {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
   min-width: 200px;
   color: var(--text);
 }
@@ -19180,8 +18876,8 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 .agent-chat-typing {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: var(--space-1);
+  font-size: var(--text-label);
 }
 
 /* The agents an @ offers, above the box they are chosen for. */
@@ -19213,7 +18909,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   align-items: center;
   gap: var(--space-2);
   min-height: 36px;
-  padding: 4px 8px;
+  padding: 4px var(--space-2);
   border-radius: var(--radius-1);
   cursor: pointer;
 }
@@ -19312,7 +19008,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 }
 
 .chat-agent-switches p {
-  margin: var(--space-1) 0 0 24px;
+  margin: var(--space-1) 0 0 var(--space-6);
   max-width: var(--measure);
   font-size: 13px;
 }
@@ -19467,7 +19163,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 14px;
+  padding: var(--space-3) 14px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
@@ -19487,7 +19183,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 .skill-share-call-card-facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 4px 12px;
+  gap: 4px var(--space-3);
   margin: 0;
 }
 .skill-share-call-card-facts dt {
@@ -19511,7 +19207,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 }
 .skill-share-call-card-reason {
   margin: 0;
-  padding: 6px 10px;
+  padding: var(--space-1) 10px;
   border-left: 3px solid var(--border);
 }
 .skill-share-call-card-reason blockquote {
@@ -19524,7 +19220,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 }
 .skill-share-call-card-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 .skill-share-call-card p {
@@ -19540,7 +19236,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 4px 0 8px 36px;
+  padding: 4px 0 var(--space-2) 36px;
 }
 .skill-share-tools {
   border: 0;
@@ -19548,7 +19244,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .skill-share-tools legend {
   padding: 0;
@@ -19668,11 +19364,11 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 .photo-way-command code {
   flex: 1 1 16rem;
   min-width: 0;
-  padding: 8px 10px;
+  padding: var(--space-2) 10px;
   background: var(--field);
   border-radius: var(--radius-2);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font-size: var(--text-label);
   overflow-wrap: anywhere;
 }
 
@@ -20198,7 +19894,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
 .location-keep-typed {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: flex-start;
 }
 
@@ -20396,7 +20092,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   align-items: center;
   gap: var(--space-1);
   min-height: 34px;
-  padding: 4px 12px;
+  padding: 4px var(--space-3);
   border-radius: var(--radius-round);
   font-size: var(--text-label);
   font-weight: 650;
@@ -20517,7 +20213,7 @@ label.checkbox.is-plain > span > .muted {
     flex: 1 1 auto;
     min-height: 44px;
     margin-right: 0;
-    padding: 8px var(--space-1);
+    padding: var(--space-2) var(--space-1);
     text-align: center;
   }
 
@@ -20650,7 +20346,7 @@ label.checkbox.is-plain > span > .muted {
 .photo-near-button {
   display: block;
   margin-top: var(--space-1);
-  padding: 4px 12px;
+  padding: 4px var(--space-3);
   font-size: var(--text-label);
 }
 
@@ -20902,7 +20598,7 @@ label.checkbox.is-plain > span > .muted {
   border-radius: 0;
   overflow: hidden;
   background: var(--field);
-  color: #fff;
+  color: var(--solid-white);
   cursor: pointer;
 }
 
@@ -21170,7 +20866,7 @@ label.checkbox.is-plain > span > .muted {
 .sidebar-search {
   position: relative;
   flex: 0 0 auto;
-  padding: 0 calc(8px + var(--sidebar-scrollbar-width, 0px)) var(--space-2) 8px;
+  padding: 0 calc(var(--space-2) + var(--sidebar-scrollbar-width, 0px)) var(--space-2) var(--space-2);
 }
 .sidebar-search input[type='search'] {
   font-size: 13px;
@@ -21230,7 +20926,7 @@ label.checkbox.is-plain > span > .muted {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -21258,7 +20954,7 @@ label.checkbox.is-plain > span > .muted {
   /* The overlay is never narrowed to icons. */
   .sidebar.collapsed .sidebar-search {
     display: block;
-    padding: 0 calc(8px + var(--sidebar-scrollbar-width, 0px)) var(--space-2) 8px;
+    padding: 0 calc(var(--space-2) + var(--sidebar-scrollbar-width, 0px)) var(--space-2) var(--space-2);
   }
 }
 
@@ -21883,7 +21579,7 @@ button.person-row:focus-visible {
 }
 
 .passwords-recovery-key {
-  font-size: 15px;
+  font-size: var(--text-title);
   user-select: all;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -22034,7 +21730,7 @@ button.person-row:focus-visible {
 
 .shopping-row-count {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-label);
   font-variant-numeric: tabular-nums;
 }
 
@@ -22042,7 +21738,7 @@ button.person-row:focus-visible {
   grid-column: 1 / -1;
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-label);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -22500,7 +22196,7 @@ button.person-row:focus-visible {
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .shopping-cart-words .muted {
@@ -23138,7 +22834,7 @@ button.person-row:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 1px 8px 1px 6px;
+  padding: 1px var(--space-2) 1px var(--space-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-1);
   background: var(--surface);
@@ -23229,7 +22925,7 @@ a.journal-chip:hover {
 .journal-editor > label:first-child {
   display: block;
   margin-bottom: var(--space-2);
-  font-size: 12.5px;
+  font-size: var(--text-overline);
   font-weight: 600;
   color: var(--muted);
 }
@@ -23331,7 +23027,7 @@ a.journal-chip:hover {
 
 .journal-field-label {
   margin-bottom: 6px;
-  font-size: 12.5px;
+  font-size: var(--text-overline);
   font-weight: 600;
   color: var(--muted);
 }
@@ -23348,7 +23044,7 @@ a.journal-chip:hover {
   align-items: center;
   gap: 4px;
   width: 56px;
-  padding: 6px 0;
+  padding: var(--space-1) 0;
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
@@ -23389,7 +23085,7 @@ a.journal-chip:hover {
 
 .journal-clear {
   margin-top: var(--space-1);
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 
 .journal-weather-card {
@@ -23428,7 +23124,7 @@ a.journal-chip:hover {
 .journal-tile-label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .journal-tile .tile-value {
@@ -23447,12 +23143,6 @@ a.journal-chip:hover {
   gap: var(--space-3);
   padding: var(--space-3) 0;
   border-top: 1px solid var(--border);
-}
-
-.journal-row-note {
-  align-items: center;
-  justify-content: space-between;
-  font-size: 13px;
 }
 
 .journal-row-icon {
@@ -23493,12 +23183,12 @@ a.journal-chip:hover {
 .journal-row-where,
 .journal-row-detail,
 .journal-row-time {
-  font-size: 12.5px;
+  font-size: var(--text-overline);
   font-weight: 400;
 }
 
 .journal-row-detail {
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .journal-row-time {
@@ -23510,10 +23200,10 @@ a.journal-chip:hover {
 .journal-reason {
   align-self: flex-start;
   margin-top: var(--space-1);
-  padding: 1px 8px;
+  padding: 1px var(--space-2);
   border-radius: var(--radius-1);
   background: color-mix(in srgb, var(--leaf) 12%, var(--surface));
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 550;
 }
 
@@ -23559,13 +23249,13 @@ a.journal-chip:hover {
   font-size: 11px;
   font-weight: 600;
   /* Over a photograph of any color, so it carries its own ground. */
-  color: #fff;
+  color: var(--solid-white);
   text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
 }
 
 .journal-photo-more {
   margin: var(--space-2) 0 0;
-  font-size: 12.5px;
+  font-size: var(--text-overline);
 }
 
 .journal-recording {
@@ -23679,7 +23369,7 @@ a.journal-chip:hover {
   display: flex;
   gap: 10px;
   margin: 0 -6px;
-  padding: 6px;
+  padding: var(--space-1);
   border-radius: var(--radius-2);
   color: var(--text);
   text-decoration: none;
@@ -23692,7 +23382,7 @@ a.journal-moment:hover {
 .journal-moment-time {
   flex: 0 0 62px;
   padding-top: 2px;
-  font-size: 12px;
+  font-size: var(--text-label);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -23761,7 +23451,7 @@ a.journal-moment:hover {
 }
 
 .journal-moment-detail {
-  font-size: 12.5px;
+  font-size: var(--text-overline);
 }
 
 .journal-moment-day {
@@ -23997,7 +23687,7 @@ a.journal-moment:hover {
 
 .journal-date-weekday {
   display: block;
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -24024,9 +23714,9 @@ a.journal-moment:hover {
 .journal-today-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   margin-bottom: 4px;
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 600;
   color: var(--leaf);
 }
@@ -24054,7 +23744,7 @@ a.journal-moment:hover {
 }
 
 .journal-excerpt {
-  margin: 6px 0 0;
+  margin: var(--space-1) 0 0;
   padding-left: 10px;
   border-left: 2px solid var(--border-strong);
   font-family: var(--journal-serif);
@@ -24100,7 +23790,7 @@ a.journal-moment:hover {
 .journal-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px var(--space-4);
+  gap: var(--space-1) var(--space-4);
   margin-top: var(--space-3);
 }
 
@@ -24108,7 +23798,7 @@ a.journal-moment:hover {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12.5px;
+  font-size: var(--text-overline);
   color: var(--muted);
   white-space: nowrap;
 }
@@ -24175,7 +23865,7 @@ a.journal-moment:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px var(--space-3);
+  gap: var(--space-1) var(--space-3);
   margin-top: var(--space-3);
   font-size: 11.5px;
 }
@@ -24190,7 +23880,7 @@ a.journal-moment:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px var(--space-3);
+  gap: var(--space-1) var(--space-3);
 }
 
 .journal-legend-item {
@@ -24214,7 +23904,7 @@ a.journal-moment:hover {
 }
 
 .journal-year-ago .journal-prose {
-  font-size: 15px;
+  font-size: var(--text-title);
   line-height: 1.55;
 }
 
@@ -24335,8 +24025,8 @@ a.journal-day-column:hover {
 .journal-day-column-weather {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
+  gap: var(--space-1);
+  font-size: var(--text-overline);
 }
 
 .journal-day-column-headline {
@@ -24390,7 +24080,7 @@ a.journal-day-column:hover {
 .journal-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 /* --- a month -------------------------------------------------------------- */
@@ -24411,7 +24101,7 @@ a.journal-day-column:hover {
 .journal-month-head > div {
   padding: var(--space-2) 10px;
   background: var(--rail);
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -24451,7 +24141,7 @@ a.journal-month-cell:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px var(--space-2) 0;
+  padding: var(--space-1) var(--space-2) 0;
 }
 
 .journal-month-number {
@@ -24482,7 +24172,7 @@ a.journal-month-cell:hover {
    padding edge, and padding below showed the top of the next line. */
 .journal-month-headline {
   margin: 2px var(--space-2) var(--space-2);
-  font-size: 12px;
+  font-size: var(--text-label);
   line-height: 1.35;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -24506,7 +24196,7 @@ a.journal-month-cell:hover {
   display: flex;
   justify-content: space-between;
   gap: var(--space-2);
-  margin: 6px 0 var(--space-4);
+  margin: var(--space-1) 0 var(--space-4);
   font-size: var(--text-label);
 }
 
@@ -24638,7 +24328,7 @@ a.journal-year-month:hover {
 .journal-year-headline {
   display: block;
   margin-top: 10px;
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.45;
 }
 
@@ -24721,7 +24411,7 @@ a.journal-year-month:hover {
   .journal-month-cell-head {
     flex-direction: column;
     gap: 4px;
-    padding: 6px 2px;
+    padding: var(--space-1) 2px;
   }
 
   .journal-month-head > div {
@@ -24747,7 +24437,7 @@ a.journal-year-month:hover {
 /* The words being heard while dictating: muted, above the box, two lines of
    them with the newest at the end. */
 .agent-dictation-caption {
-  padding: 6px 12px 0;
+  padding: var(--space-1) var(--space-3) 0;
   border-top: 1px solid var(--border);
   font-size: 13px;
   line-height: 1.35;
@@ -24791,7 +24481,7 @@ a.journal-year-month:hover {
   padding: 0 14px;
   background: var(--field);
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--text-body);
   /* A hold must not scroll, select or open the system's menu. */
   touch-action: none;
   user-select: none;
@@ -24815,7 +24505,7 @@ a.journal-year-month:hover {
 .chat-hold-to-talk.is-canceling:hover:not(:disabled) {
   border-color: var(--bad);
   background: var(--bad);
-  color: #fff;
+  color: var(--solid-white);
 }
 
 /* While recording the hold area shows the time, the level and what letting
@@ -25177,7 +24867,7 @@ a.journal-year-month:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  background: #000;
+  background: var(--solid-black);
 }
 .call-picture.mirrored {
   transform: scaleX(-1);
@@ -25193,7 +24883,7 @@ a.journal-year-month:hover {
   padding: 2px var(--space-2);
   border-radius: var(--radius-1);
   background: rgb(0 0 0 / 55%);
-  color: #fff;
+  color: var(--solid-white);
   font-size: var(--text-label);
   white-space: nowrap;
 }
@@ -25244,7 +24934,7 @@ button.call-control.is-off:hover:not(:disabled) {
 button.call-control.is-leaving {
   border-color: var(--bad);
   background: var(--bad);
-  color: #fff;
+  color: var(--solid-white);
 }
 button.call-control.is-leaving:hover:not(:disabled) {
   background: var(--bad);
@@ -25328,7 +25018,7 @@ button.call-mini-main:hover:not(:disabled) {
 }
 .call-banner button,
 .chat-call-line button {
-  padding: 2px 12px;
+  padding: 2px var(--space-3);
   font-size: var(--text-label);
 }
 
@@ -25345,7 +25035,7 @@ button.call-mini-main:hover:not(:disabled) {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  padding: 6px var(--space-3);
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-3);
   font-size: var(--text-label);
@@ -25405,8 +25095,8 @@ button.voice-bubble-transcribe {
   box-sizing: border-box;
   width: calc(100% - 2 * var(--composer-side-margin, 12px));
   max-width: 752px;
-  margin: 4px auto calc(8px + env(safe-area-inset-bottom));
-  padding: 8px;
+  margin: 4px auto calc(var(--space-2) + env(safe-area-inset-bottom));
+  padding: var(--space-2);
   border: 1px solid var(--border);
   border-radius: 24px;
   background: var(--field);
@@ -25512,7 +25202,7 @@ button.voice-bubble-transcribe {
   visibility: hidden;
   pointer-events: none;
   white-space: pre;
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 20px;
 }
 
@@ -25560,7 +25250,7 @@ button.voice-bubble-transcribe {
    a hold area with no fill of its own at rest. */
 .chat-voice-composer.agent-composer {
   flex-wrap: nowrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .chat-voice-separator {
@@ -25575,12 +25265,12 @@ button.voice-bubble-transcribe {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex: 1 1 0;
   height: 44px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-3);
   background: transparent;
 }
 
@@ -25601,7 +25291,7 @@ button.voice-bubble-transcribe {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px 8px;
+  gap: 4px var(--space-2);
   min-width: 0;
 }
 
@@ -25618,7 +25308,7 @@ button.voice-bubble-transcribe {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
   font-size: 0.85em;
   color: var(--muted);
@@ -25627,9 +25317,9 @@ button.voice-bubble-transcribe {
 .agent-earlier-row > button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: none;
   background: none;
   color: inherit;
@@ -25651,7 +25341,7 @@ button.voice-bubble-transcribe {
 .agent-drawer-jump {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   right: 50%;
   bottom: 96px;
   width: auto;
@@ -25805,7 +25495,7 @@ button.voice-bubble-transcribe {
   justify-content: space-between;
   gap: var(--space-4);
   padding: 0 calc(2 * var(--space-6)) 0 var(--space-5);
-  color: #ffffff;
+  color: var(--solid-white);
   background: linear-gradient(120deg, #557d25 0%, #3e6a1a 55%, #2a4d12 100%);
 }
 /* The dismiss and restore buttons sit on the green. */
@@ -25813,7 +25503,7 @@ button.voice-bubble-transcribe {
   color: rgba(255, 255, 255, 0.92);
 }
 .app-promo-card .feed-dismiss:hover:not(:disabled) {
-  color: #ffffff;
+  color: var(--solid-white);
   background: rgba(255, 255, 255, 0.18);
 }
 .app-promo-words {
@@ -25919,7 +25609,7 @@ button.voice-bubble-transcribe {
   width: 100%;
   margin: var(--space-2) 0;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 .feed-facts th,
 .feed-facts td {
@@ -25971,7 +25661,7 @@ button.voice-bubble-transcribe {
 .feed-discuss {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   font-size: 13px;
   padding: 4px 10px;
 }
@@ -25983,7 +25673,7 @@ button.voice-bubble-transcribe {
   min-width: 0;
 }
 .feed-date {
-  font-size: 12px;
+  font-size: var(--text-label);
   white-space: nowrap;
 }
 .feed-like.is-liked {
@@ -26041,7 +25731,7 @@ button.voice-bubble-transcribe {
   font-size: 13px;
 }
 .feed-stack-unread {
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 /* The cards of a stack. They sit under the top card, so a card in the deck is
    hidden by it but for its foot, and the room is cut off at its bottom edge,
@@ -26158,7 +25848,7 @@ a.feed-agenda-body:hover .feed-agenda-title {
 .feed-weather-condition {
   display: flex;
   flex-direction: column;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 .feed-weather-hours {
   display: flex;
@@ -26178,7 +25868,7 @@ a.feed-agenda-body:hover .feed-agenda-title {
   font-size: 13px;
 }
 .feed-weather-rain {
-  font-size: 12px;
+  font-size: var(--text-label);
   color: var(--muted);
 }
 .feed-agenda-entry {
@@ -26194,7 +25884,7 @@ a.feed-agenda-body:hover .feed-agenda-title {
 .feed-agenda-time {
   display: flex;
   flex-direction: column;
-  font-size: 12px;
+  font-size: var(--text-label);
   text-align: right;
 }
 .feed-agenda-end {
@@ -26226,9 +25916,9 @@ a.feed-agenda-body:hover .feed-agenda-title {
 .feed-kicker {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   margin: 0 var(--space-4) 2px 0;
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 650;
 }
 .feed-media {
@@ -26270,7 +25960,7 @@ a.feed-agenda-body:hover .feed-agenda-title {
   object-fit: cover;
 }
 .feed-media-video {
-  background: #000;
+  background: var(--solid-black);
 }
 .feed-media-frame .picture-opener {
   width: 100%;
@@ -26307,7 +25997,7 @@ a.feed-agenda-body:hover .feed-agenda-title {
   width: 100%;
   max-height: 360px;
   border-radius: var(--radius-2);
-  background: #000;
+  background: var(--solid-black);
 }
 .feed-file-audio {
   width: 100%;
@@ -26331,7 +26021,7 @@ a.feed-file-row:hover {
   white-space: nowrap;
 }
 .feed-file-detail {
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 .feed-media-link,
 .feed-media-play-button {
@@ -26355,7 +26045,7 @@ a.feed-file-row:hover {
   transform: translate(-50%, -50%);
   border-radius: var(--radius-round);
   background: rgba(0, 0, 0, 0.55);
-  color: #fff;
+  color: var(--solid-white);
   transition: transform 150ms ease;
 }
 .feed-media-play svg {
@@ -26368,7 +26058,7 @@ a.feed-file-row:hover {
 .feed-media-caption {
   margin: 0;
   padding: var(--space-1) var(--space-3) 0;
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 .feed-media.is-grid {
   display: grid;
@@ -26391,10 +26081,10 @@ a.feed-file-row:hover {
    dark enough in the lighter half for white text in either color scheme. */
 .feed-card.is-weather {
   --muted: rgba(255, 255, 255, 0.82);
-  --text: #fff;
+  --text: var(--solid-white);
   --border: rgba(255, 255, 255, 0.28);
   --field: rgba(255, 255, 255, 0.16);
-  color: #fff;
+  color: var(--solid-white);
   border-color: transparent;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
 }
@@ -26417,23 +26107,23 @@ a.feed-file-row:hover {
   background: linear-gradient(160deg, #241f3a 0%, #4a3b66 100%);
 }
 .feed-card.is-weather .feed-fresh-dot {
-  background: #fff;
+  background: var(--solid-white);
 }
 .feed-card.is-weather .feed-picture {
-  color: #fff;
+  color: var(--solid-white);
 }
 .feed-card.is-weather button,
 .feed-card.is-weather .icon-button.is-compact {
-  color: #fff;
+  color: var(--solid-white);
   background: rgba(255, 255, 255, 0.16);
   border-color: rgba(255, 255, 255, 0.35);
   text-shadow: none;
 }
 .feed-card.is-weather .feed-like.is-liked {
-  color: #fff;
+  color: var(--solid-white);
 }
 .feed-card.is-weather .feed-weather-rain {
-  color: #fff;
+  color: var(--solid-white);
 }
 
 /* The agenda hangs off a time rail: a line down the left of the dots, and a
@@ -26485,12 +26175,12 @@ a.feed-file-row:hover {
 .feed-resolved-chip {
   display: inline-flex;
   align-items: center;
-  padding: 1px 8px;
+  padding: 1px var(--space-2);
   border: 1px solid color-mix(in srgb, var(--good) 35%, transparent);
   border-radius: var(--radius-round);
   background: color-mix(in srgb, var(--good) 10%, transparent);
   color: var(--good);
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -26535,7 +26225,7 @@ a.feed-file-row:hover {
 }
 .feed-still-line,
 .feed-still-reason {
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 .feed-still-live {
   margin-top: var(--space-2);
@@ -26571,7 +26261,7 @@ a.feed-file-row:hover {
 }
 .feed-chart-provenance {
   margin: var(--space-1) 0 0;
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 .feed-chart-plot {
   position: relative;
@@ -26648,12 +26338,12 @@ a.feed-file-row:hover {
   flex-direction: column;
   gap: 2px;
   max-width: 70%;
-  padding: 6px 8px;
+  padding: var(--space-1) var(--space-2);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-2, 8px);
+  border-radius: var(--radius-2, var(--radius-2));
   background: var(--surface);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-label);
   pointer-events: none;
   z-index: 1;
 }
@@ -26664,7 +26354,7 @@ a.feed-file-row:hover {
 .feed-chart-legend li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .feed-chart-legend {
   display: flex;
@@ -26673,7 +26363,7 @@ a.feed-file-row:hover {
   margin: var(--space-1) 0 0;
   padding: 0;
   list-style: none;
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 .feed-chart-swatch {
   flex: none;
@@ -26816,7 +26506,7 @@ a.feed-file-row:hover {
 .finance-import-outcome {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
