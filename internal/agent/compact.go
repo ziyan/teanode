@@ -128,39 +128,14 @@ func historyOf(stored []*models.AgentMessage, compactedThrough string) []llm.Cha
 		}
 		switch message.Role {
 		case string(llm.RoleUser):
-			history = append(history, llm.ChatMessage{Role: llm.RoleUser, Content: withReactionNote(historyTurn(message), message.Reactions), SourceID: message.ID})
+			history = append(history, llm.ChatMessage{Role: llm.RoleUser, Content: historyTurn(message), SourceID: message.ID})
 		case string(llm.RoleAssistant):
-			history = append(history, llm.ChatMessage{Role: llm.RoleAssistant, Content: withReactionNote(message.Content, message.Reactions), ToolCalls: toolCallsFrom(message.ToolCalls), SourceID: message.ID, IsFromPrivateTurn: isPrivate[index]})
+			history = append(history, llm.ChatMessage{Role: llm.RoleAssistant, Content: message.Content, ToolCalls: toolCallsFrom(message.ToolCalls), SourceID: message.ID, IsFromPrivateTurn: isPrivate[index]})
 		case string(llm.RoleTool):
 			history = append(history, llm.ChatMessage{Role: llm.RoleTool, ToolCallID: message.ToolCallID, Name: message.Name, Content: message.Content, SourceID: message.ID, IsFromPrivateTurn: isPrivate[index]})
 		}
 	}
 	return repairHistory(history)
-}
-
-// withReactionNote is a message's text with its reactions said after it,
-// "(The person reacted 👍)", so the model sees what the person thought
-// of an answer without the reaction being a turn of its own: a reaction
-// starts no turn, and the next turn finds it here.
-func withReactionNote(content string, reactions []models.AgentMessageReaction) string {
-	var said []string
-	for _, reaction := range reactions {
-		switch reaction.ReactorKind {
-		case models.ReactorPerson:
-			said = append(said, "the person reacted "+reaction.Emoji)
-		case models.ReactorAgent:
-			said = append(said, "you reacted "+reaction.Emoji)
-		}
-	}
-	if len(said) == 0 {
-		return content
-	}
-	joined := strings.Join(said, "; ")
-	note := "(" + strings.ToUpper(joined[:1]) + joined[1:] + ")"
-	if strings.TrimSpace(content) == "" {
-		return note
-	}
-	return content + "\n\n" + note
 }
 
 // renderHistory is the history as text, for measuring.
@@ -602,4 +577,45 @@ func (self *AskRun) historyAfterSupersede(ctx context.Context, history []llm.Cha
 		}
 	}
 	return append(reloaded, history[lastStored+1:]...), nil
+}
+
+// changedReactions compares only visible messages with what the model
+// already saw. Its own calls are in history and acknowledgments need no news.
+func changedReactions(stored []*models.AgentMessage, history []llm.ChatMessage) (map[string]string, string) {
+	seen := make(map[string]string)
+	current := make(map[string]string)
+	for _, message := range stored {
+		if message.Usage != nil {
+			for messageId, emoji := range message.Usage.ReactionChanges {
+				seen[messageId] = emoji
+			}
+		}
+		for _, reaction := range message.Reactions {
+			if reaction.ReactorKind == models.ReactorPerson {
+				current[message.ID] = reaction.Emoji
+			}
+		}
+	}
+	var changes map[string]string
+	var news []string
+	for _, message := range history {
+		emoji := current[message.SourceID]
+		previous := seen[message.SourceID]
+		if emoji == previous || message.Content == tools.HiddenPrivateWords || message.Role != llm.RoleAssistant && message.Role != llm.RoleUser {
+			continue
+		}
+		if changes == nil {
+			changes = make(map[string]string)
+		}
+		changes[message.SourceID] = emoji
+		wording := "reacted " + emoji
+		if emoji == "" {
+			wording = "removed " + previous
+		} else if previous != "" {
+			wording = "changed " + previous + " to " + emoji
+		}
+		excerpt := fenced(cutRunes(message.Content, 72))
+		news = append(news, fmt.Sprintf("The person %s on the %s message %s", wording, message.Role, excerpt))
+	}
+	return changes, strings.Join(news, "\n")
 }

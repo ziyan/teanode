@@ -226,6 +226,17 @@ func referenceLines(references []models.AgentReference) string {
 	return "<references>\nThe person points at these; \"this\" means them. Read a message with mail_read before answering about it.\n" + strings.Join(lines, "\n") + "\n</references>"
 }
 
+// savedUserTurn starts with exactly what a restart will read. The contents
+// of files and references are for this turn only, after the tool results.
+func (self *AskRun) savedUserTurn(ctx context.Context, settings *AskSettings, saved *models.AgentMessage) llm.ChatMessage {
+	text := strings.TrimSuffix(personText(settings), settings.Message)
+	details := turnDetails(ctx, self.agent.settings.Storage, nil, strings.TrimSpace(text), settings.Attachments, settings.Pictures, settings.References)
+	if details.Content != "" || len(details.Parts) > 0 {
+		self.turnContext = append(self.turnContext, details)
+	}
+	return llm.ChatMessage{Role: llm.RoleUser, Content: historyTurn(saved), SourceID: saved.ID}
+}
+
 // userTurn is the person's message as the model is given it in the turn it
 // was said: the references, a finance transaction pointed at described, the text, the text files read out, the files
 // it cannot open named, and the pictures as image parts.
@@ -239,6 +250,10 @@ func userTurn(ctx context.Context, store storage.Storage, text string, attachmen
 	if lines := referenceLines(references); lines != "" {
 		blocks = append(blocks, lines)
 	}
+	return turnDetails(ctx, store, blocks, text, attachments, pictures, references)
+}
+
+func turnDetails(ctx context.Context, store storage.Storage, blocks []string, text string, attachments []*models.AgentAttachment, pictures []llm.ContentPart, references []models.AgentReference) llm.ChatMessage {
 	for _, reference := range references {
 		if reference.FinanceTransactionContext != "" {
 			blocks = append(blocks, reference.FinanceTransactionContext)
@@ -253,7 +268,9 @@ func userTurn(ctx context.Context, store storage.Storage, text string, attachmen
 			blocks = append(blocks, reference.FeedItemContext)
 		}
 	}
-	blocks = append(blocks, text)
+	if text != "" {
+		blocks = append(blocks, text)
+	}
 	var images []llm.ContentPart
 	var named []models.AgentAttachment
 	for _, attachment := range attachments {

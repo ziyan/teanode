@@ -93,8 +93,7 @@ func (self *AskRun) takeSteering(ctx context.Context) ([]llm.ChatMessage, error)
 		}
 		settings := message.settings
 		self.acknowledge(settings, saved.ID, "")
-		turn := userTurn(ctx, self.agent.settings.Storage, personText(settings), settings.Attachments, settings.Pictures, settings.References)
-		turn.SourceID = saved.ID
+		turn := self.savedUserTurn(ctx, settings, saved)
 		messages = append(messages, turn)
 		message.markTakenIn()
 	}

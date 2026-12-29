@@ -34,10 +34,11 @@ func failingTool(name string, runCount *atomic.Int32) *Tool {
 
 // stuckRequest is what a round of a scripted model was sent.
 type stuckRequest struct {
-	Model      string `json:"model"`
-	Stream     bool   `json:"stream"`
-	ToolChoice any    `json:"tool_choice"`
-	Messages   []struct {
+	rawMessages []json.RawMessage
+	Model       string `json:"model"`
+	Stream      bool   `json:"stream"`
+	ToolChoice  any    `json:"tool_choice"`
+	Messages    []struct {
 		Content any `json:"content"`
 	} `json:"messages"`
 }
@@ -66,6 +67,13 @@ func stuckWorld(t *testing.T, database db.Database, answer func(request *stuckRe
 			return
 		}
 		mutex.Lock()
+		var wire struct {
+			Messages []json.RawMessage `json:"messages"`
+		}
+		if err := json.Unmarshal(raw, &wire); err != nil {
+			t.Error(err)
+		}
+		body.rawMessages = wire.Messages
 		asked = append(asked, body)
 		said := answer(body)
 		mutex.Unlock()
@@ -230,5 +238,49 @@ func TestAPersonIsAskedOnceAndOnlyAboutWhatCanWork(t *testing.T) {
 	answers := storedToolAnswers(t, database, conversation.ID)
 	if len(answers) != 3 || !strings.Contains(answers[0], "there is no such shed") || !strings.Contains(answers[1], `"declined": true`) || answers[2] != "call_b="+declinedCallRefusal {
 		t.Errorf("the answers were %v", answers)
+	}
+}
+
+func TestHandoffPrefixSurvivesAReactionAndRestart(t *testing.T) {
+	t.Parallel()
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+	worker, run, conversation, asked := stuckWorld(t, database, func(request *stuckRequest) string {
+		if request.Model == "quick" {
+			return callsRound([2]string{"call_plan", "think_harder"})
+		}
+		return saidByModel("Take the early train.")
+	})
+	ask := func(question, surface string) {
+		turn, err := worker.Ask(&AskSettings{Agent: run.Agent, Owner: run.Owner, Operations: &digestSplitOperations{}, Conversation: conversation, Message: question, Surface: surface})
+		if err != nil {
+			t.Fatal(err)
+		}
+		collectEvents(turn)
+	}
+	ask("Plan the trip.", "drawer")
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		rows, err := tx.ListAgentMessages(conversation.ID, nil)
+		if err != nil || len(rows) < 4 {
+			t.Fatalf("handoff rows %d: %v", len(rows), err)
+		}
+		if _, err := tx.SetAgentMessageReaction(run.Agent.ID, conversation.ID, rows[len(rows)-1].ID, models.ReactorPerson, "👍"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	worker = New(worker.settings)
+	ask("What time?", "cli")
+	requests := asked()
+	if len(requests) != 3 || requests[1].Model != "thinker" || requests[2].Model != "thinker" {
+		t.Fatalf("expected a handoff then a follow-up, got %d rounds", len(requests))
+	}
+	before, after := requests[1].rawMessages, requests[2].rawMessages
+	if len(before) < 5 || len(after) <= len(before) || !strings.Contains(string(after[len(after)-1]), "👍") {
+		t.Fatalf("missing handoff or reaction, message counts %d and %d", len(before), len(after))
+	}
+	for index, raw := range before[:len(before)-1] {
+		if string(raw) != string(after[index]) {
+			t.Errorf("message %d changed after restart", index)
+		}
 	}
 }

@@ -110,9 +110,10 @@ compact or ask model, beside the turn. It picks one of eight emoji, or none,
 and stores it unless the agent has reacted already. The `react` action
 replaces it, and is refused in a run's transcript, where nobody sees it.
 
-A reaction starts no turn. Messages are read with their reactions, and the
-history the model is sent says each one after its message: "(The person
-reacted 👍)", or "(You reacted 🙏)" for the agent's own. Why is in
+A reaction starts no turn. The person sees it on the message. The model
+gets changes in the trailing context with a few words of the message.
+An acknowledgment needs no notice. The agent's own deliberate reaction is
+already in its tool history. See `docs/planning/conversation-prefix.md` and
 `docs/decisions/20261011-a-reaction-is-a-mark-on-a-message-and-starts-no-turn.md`.
 
 ## Links
