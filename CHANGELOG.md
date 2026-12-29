@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.260.6] - 2026-12-29
+
+### Fixed
+
+- Conversations can reuse more of the model's prompt cache when a message gets a reaction. (#959)
+
 ## [0.260.5] - 2026-12-29
 
 ### Fixed
