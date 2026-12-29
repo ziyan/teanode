@@ -58,6 +58,8 @@
             let query = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
             if query.contains("GetCodingProject"), ["coding-project-loading", "coding-project-cached"].contains(Self.screen ?? "") {
                 try await Task.sleep(for: .seconds(2))
+            } else if query.contains("GetCodingProject"), Self.screen == "coding-project-return" {
+                try await Task.sleep(for: .milliseconds(300))
             }
             let answer: String
             if let oversightAnswer = Self.oversightAnswer(query: query, body: request.httpBody) {
@@ -91,7 +93,7 @@
                 answer = financeEntryAnswer
             } else if let recordingAnswer = Self.recordingAnswer(query: query) {
                 answer = recordingAnswer
-            } else if let codingTeamAnswer = Self.codingTeamAnswer(query: query) {
+            } else if let codingTeamAnswer = Self.codingTeamAnswer(query: query, body: request.httpBody) {
                 answer = codingTeamAnswer
             } else if let herdrAnswer = Self.herdrAnswer(query: query, body: request.httpBody) {
                 // Before "ReadAgent" below, which these operation names start with.

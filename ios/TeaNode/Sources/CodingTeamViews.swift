@@ -34,6 +34,13 @@ final class CodingTeamModel {
     /// visit, so what is new stays on the page while they read it.
     var projectReads: [String: CodingProjectRead] = [:]
     private var projectReadAts: [String: Date] = [:]
+    private struct ProjectVisit {
+        var sinceAt: String?
+        var lastOpenedAt: Date
+        var isOpen: Bool
+        var hasMarkedLooked: Bool
+    }
+    private var projectVisits: [String: ProjectVisit] = [:]
     /// The questions answered here, which the next read may still have.
     var doneQuestionIds: Set<String> = []
     var isWritingAnswer = false
@@ -59,10 +66,53 @@ final class CodingTeamModel {
         projectReadAts[projectId] = .now
     }
 
+    func beginProjectVisit(id: String) {
+        if var visit = projectVisits[id], visit.isOpen || Date.now.timeIntervalSince(visit.lastOpenedAt) < 600 {
+            visit.isOpen = true
+            projectVisits[id] = visit
+            return
+        }
+        if projectVisits[id] != nil {
+            projectReads.removeValue(forKey: id)
+            projectReadAts.removeValue(forKey: id)
+        }
+        projectVisits[id] = ProjectVisit(sinceAt: projectReads[id]?.sinceAt, lastOpenedAt: .now,
+            isOpen: true, hasMarkedLooked: false)
+    }
+
+    func endProjectVisit(id: String) {
+        guard var visit = projectVisits[id] else { return }
+        visit.isOpen = false
+        visit.lastOpenedAt = .now
+        projectVisits[id] = visit
+    }
+
+    func projectSinceAt(id: String) -> String? { projectVisits[id]?.sinceAt }
+
+    func keepProjectVisitRead(_ read: CodingProjectRead, for projectId: String) {
+        keepProjectRead(read, for: projectId)
+        guard var visit = projectVisits[projectId] else { return }
+        if visit.sinceAt == nil { visit.sinceAt = read.sinceAt }
+        projectVisits[projectId] = visit
+    }
+
+    func shouldMarkProjectLooked(id: String) -> Bool {
+        guard var visit = projectVisits[id], !visit.hasMarkedLooked else { return false }
+        visit.hasMarkedLooked = true
+        projectVisits[id] = visit
+        return true
+    }
+
     func readAheadProject(id: String) async {
+        if let visit = projectVisits[id], !visit.isOpen, Date.now.timeIntervalSince(visit.lastOpenedAt) >= 600 {
+            projectVisits.removeValue(forKey: id)
+            projectReads.removeValue(forKey: id)
+            projectReadAts.removeValue(forKey: id)
+        }
         if let lastRead = projectReadAts[id], Date.now.timeIntervalSince(lastRead) < 60 { return }
         do {
-            let read = try await connection.codingProject(id: id, since: nil, isKeptWorkEnough: true)
+            let read = try await connection.codingProject(id: id, since: projectSinceAt(id: id), isKeptWorkEnough: true)
+            guard !Task.isCancelled else { return }
             keepProjectRead(read, for: id)
         } catch is CancellationError {
         } catch {

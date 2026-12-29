@@ -153,6 +153,9 @@ struct CodingScreen: View {
     @State private var tool: CodingTool?
     @State private var doneText: String?
     @State private var problemText: String?
+    #if DEBUG
+        @State private var hasOpenedProjectReturnDemo = false
+    #endif
 
     init(connection: Connection) {
         self.connection = connection
@@ -261,6 +264,10 @@ struct CodingScreen: View {
                     // (`-TeaNodeScreen coding-session-working`), its agents, or its files.
                     .task {
                         guard DemoServer.isRequested, path.isEmpty else { return }
+                        if DemoServer.screen == "coding-project-return" {
+                            guard !hasOpenedProjectReturnDemo else { return }
+                            hasOpenedProjectReturnDemo = true
+                        }
                         if DemoServer.screen == "coding-all-sessions" { path.append(CodingSessionsRoute.all) }
                         if let route = CodingTeamRoute.demo(DemoServer.screen) { path.append(route) }
                         if DemoServer.screen == "coding-session" {

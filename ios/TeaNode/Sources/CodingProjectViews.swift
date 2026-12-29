@@ -11,7 +11,6 @@ struct CodingProjectScreen: View {
     @Binding var doneText: String?
     @Binding var problemText: String?
     @Environment(AppModel.self) private var app
-    @State private var sinceAt: String?
     @State private var askText = ""
     @State private var isAsking = false
     @State private var askedCount = 0
@@ -62,7 +61,7 @@ struct CodingProjectScreen: View {
                 }
             }
         }
-        .navigationTitle(Text(verbatim: teamProject?.project.projectName ?? projectId))
+        .navigationTitle(Text(verbatim: teamProject?.project.projectName ?? ""))
         .refreshable {
             await model.load()
             await readProject()
@@ -92,18 +91,20 @@ struct CodingProjectScreen: View {
         }
         .sensoryFeedback(.success, trigger: askedCount)
         .retiresCodingSession($retired, model: model, doneText: $doneText, problemText: $problemText)
-        // Opening a project reads it immediately, including when the team is still loading.
-        .task { await readProject() }
+        .task(id: model.team?.observedAt) {
+            model.beginProjectVisit(id: projectId)
+            await readProject()
+        }
+        .onDisappear { model.endProjectVisit(id: projectId) }
     }
 
     /// Reads the project again. The first read says when the person looked
     /// before this visit; the later ones ask for the same moment.
     private func readProject() async {
         do {
-            let read = try await model.connection.codingProject(id: projectId, since: sinceAt, isKeptWorkEnough: true)
-            model.keepProjectRead(read, for: projectId)
-            if sinceAt == nil {
-                sinceAt = read.sinceAt
+            let read = try await model.connection.codingProject(id: projectId, since: model.projectSinceAt(id: projectId), isKeptWorkEnough: true)
+            model.keepProjectVisitRead(read, for: projectId)
+            if model.shouldMarkProjectLooked(id: projectId) {
                 // Not being able to note it is nothing to tell the person of.
                 try? await model.connection.markCodingProjectLooked(id: projectId)
             }
@@ -145,7 +146,7 @@ struct CodingProjectScreen: View {
                 }
             }
         } header: {
-            if let sinceAt {
+            if let sinceAt = read?.sinceAt {
                 Text("Since you last looked, \(CodingWords.moment(sinceAt))")
             } else {
                 Text("Since you last looked")

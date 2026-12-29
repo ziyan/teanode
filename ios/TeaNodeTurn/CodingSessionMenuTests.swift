@@ -22,6 +22,29 @@ final class CodingSessionMenuTests: XCTestCase {
     }
 
     @MainActor
+    func testReturningToProjectKeepsMergedWorkSinceFirstLook() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-project-return"]
+        app.launch()
+        let content = app.descendants(matching: .any)["coding-project-content"]
+        XCTAssertTrue(content.waitForExistence(timeout: 20))
+        let merged = app.staticTexts["1 merged"]
+        for _ in 0..<5 where !merged.exists { app.swipeUp() }
+        XCTAssertTrue(merged.exists)
+
+        app.navigationBars.buttons.firstMatch.tap()
+        let garden = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Garden")).firstMatch
+        for _ in 0..<5 where !garden.isHittable { app.swipeUp() }
+        XCTAssertTrue(garden.isHittable)
+        garden.tap()
+        XCTAssertTrue(content.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        for _ in 0..<5 where !merged.exists { app.swipeUp() }
+        XCTAssertTrue(merged.exists)
+    }
+
+    @MainActor
     func testProjectCardMenu() {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",

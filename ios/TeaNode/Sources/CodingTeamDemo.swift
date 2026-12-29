@@ -2,6 +2,24 @@
     import Foundation
     import TeaNodeKit
 
+    private final class CodingProjectLookState: @unchecked Sendable {
+        static let shared = CodingProjectLookState()
+        private let lock = NSLock()
+        private var hasLooked = false
+
+        func markLooked() {
+            lock.lock()
+            hasLooked = true
+            lock.unlock()
+        }
+
+        var isLooked: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return hasLooked
+        }
+    }
+
     // The invented team that the screenshots of the Coding tab photograph
     // (`-TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-team`). Changes
     // are answered, but nothing is kept: each read starts from these.
@@ -10,7 +28,7 @@
         /// The screen a screenshot asks for, nil when it is not one of these.
         static func demo(_ screen: String?) -> CodingTeamRoute? {
             switch screen {
-            case "coding-project", "coding-project-lead", "coding-project-loading": .project("garden")
+            case "coding-project", "coding-project-lead", "coding-project-loading", "coding-project-return": .project("garden")
             case "coding-agents": .agents("garden")
             case "coding-waiting": .waiting
             case "coding-question": .questions(projectId: nil, firstId: nil)
@@ -285,7 +303,18 @@
         }
 
         /// The team and the changes to it; nil for any other query.
-        static func codingTeamAnswer(query: String) -> String? {
+        static func codingTeamAnswer(query: String, body: Data?) -> String? {
+            if screen == "coding-project-return" {
+                if query.contains("MarkCodingProjectLooked(") { CodingProjectLookState.shared.markLooked() }
+                if query.contains("GetCodingProject("), CodingProjectLookState.shared.isLooked,
+                   let body, let request = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+                   let variables = request["variables"] as? [String: Any], variables["since"] == nil {
+                    var emptyRead = teamProjectAnswer
+                    emptyRead["workItems"] = [[String: Any]]()
+                    guard let data = try? JSONSerialization.data(withJSONObject: ["data": ["GetCodingProject": emptyRead]]) else { return nil }
+                    return String(decoding: data, as: UTF8.self)
+                }
+            }
             let answers: [(String, Any)] = [
                 ("GetCodingTeam", teamAnswer), ("GetCodingProject", teamProjectAnswer),
                 (
