@@ -254,7 +254,7 @@ private fun FeedCardContent(item: AgentFeedItemView, actions: FeedActions, isSta
         Text(item.feedStackTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     FeedCardHeader(item, isLargeText)
-    FeedCardTitle(item, isFolded = false, onToggleFold = onFold)
+    if (item.feedCardLayout != "project") FeedCardTitle(item, isFolded = false, onToggleFold = onFold)
     FeedLayoutBody(item, actions)
     // A file sent to the feed sits under the words that say what it is, not across the top where the pictures go.
     if (item.fileRows.isNotEmpty()) FeedFileRows(item.fileRows)

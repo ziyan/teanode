@@ -9,6 +9,10 @@
     <string name="coding_status_step_waiting">Waiting for you</string>
     <string name="coding_status_step_not_started">Not started</string>
     <string name="coding_status_activity">Sessions at work, and what was merged</string>
+    <string name="coding_status_activity_sessions">Sessions at work</string>
+    <string name="coding_status_ring_hint">left: week outside, 5 hours inside</string>
+    <string name="coding_status_computer_hint">processor, last hour; memory below</string>
+    <string name="coding_status_no_readings">No readings</string>
     <string name="coding_status_merged_today">%1$d merged today</string>
     <string name="coding_status_open">%1$d open</string>
     <string name="coding_status_failing">%1$d failing</string>

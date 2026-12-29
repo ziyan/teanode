@@ -203,7 +203,9 @@ data class FeedProjectFinishedItem(val itemLabel: String = "", val itemTitle: St
 data class FeedProjectQuestion(
     val questionId: String = "", val questionLabel: String = "", val questionText: String = "", val questionDetail: String = "",
     val suggestedAnswer: String = "", val answerOptions: List<String> = emptyList(), val isUrgent: Boolean = false,
-)
+) {
+    val answerButtons: List<String> get() = (listOf(suggestedAnswer).filter { answer -> answer.isNotEmpty() } + answerOptions).distinct()
+}
 
 @Serializable
 data class FeedProject(

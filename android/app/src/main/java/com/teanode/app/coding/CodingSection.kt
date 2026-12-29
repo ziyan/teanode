@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -232,14 +233,16 @@ private fun CodingList(computers: List<CodingComputer>, failedComputerNames: Lis
 /** A computer's heading: its name, and how many of its sessions ask and work. */
 @Composable
 internal fun CodingComputerHeader(computer: CodingComputer) {
+    val isLargeText = LocalDensity.current.fontScale > 1.3f
     val parts = buildList {
         if (computer.askingCount > 0) add(stringResource(R.string.coding_asking_count, computer.askingCount))
         if (computer.workingCount > 0) add(stringResource(R.string.coding_working_count, computer.workingCount))
     }
     Row(Modifier.semantics { heading() }.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.Computer, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-        Text(computer.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp).weight(1f), maxLines = 1)
-        if (parts.isNotEmpty()) Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(computer.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp).weight(1f),
+            maxLines = if (isLargeText) 2 else 1)
+        if (parts.isNotEmpty() && !isLargeText) Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

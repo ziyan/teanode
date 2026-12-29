@@ -1,6 +1,7 @@
 package com.teanode.app.coding
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,7 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -53,6 +59,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.teanode.app.R
@@ -121,7 +131,7 @@ private const val OTHER_SESSIONS = "other"
 @Composable
 private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
     val navigator = LocalAppNavigator.current
-    val projectRows = team.projects.chunked(if (LocalConfiguration.current.screenWidthDp >= 700) 2 else 1)
+    val columnCount = if (LocalConfiguration.current.screenWidthDp >= 700) 2 else 1
     var chosenProjectId by rememberSaveable { mutableStateOf("") }
     // The cards opened or folded by hand; the first project is open before that.
     var openedIds by rememberSaveable { mutableStateOf<String?>(null) }
@@ -136,10 +146,10 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
     val shownQuestions = questionProjects.flatMap { project -> project.shownQuestions.drop(1) }
     val laterCount = questionProjects.sumOf { project -> project.laterQuestionCount }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item(key = "resources") { CodingResourcesStrip(team.accounts, team.computers) { navigator.navigate(CODING_RESOURCES_ROUTE) } }
-        item(key = "summary") { CodingSummary(team) }
-        item(key = "actions") {
+    LazyVerticalStaggeredGrid(StaggeredGridCells.Fixed(columnCount), Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item(key = "resources", span = StaggeredGridItemSpan.FullLine) { CodingResourcesStrip(team.accounts, team.computers) { navigator.navigate(CODING_RESOURCES_ROUTE) } }
+        item(key = "summary", span = StaggeredGridItemSpan.FullLine) { CodingSummary(team) }
+        item(key = "actions", span = StaggeredGridItemSpan.FullLine) {
             FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { navigator.navigate(CODING_SESSIONS_ROUTE) }) {
                     Text(stringResource(R.string.coding_team_view_sessions) + " · " + sessionCountsText(team.allSessions))
@@ -147,20 +157,13 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
             }
         }
         if (team.projects.isEmpty()) {
-            item(key = "no-projects") { MutedText(stringResource(R.string.coding_team_no_projects), Modifier.padding(16.dp)) }
+            item(key = "no-projects", span = StaggeredGridItemSpan.FullLine) { MutedText(stringResource(R.string.coding_team_no_projects), Modifier.padding(16.dp)) }
         }
-        items(projectRows, key = { projects -> "projects-${projects.first().id}" }) { projects ->
-            Row(Modifier.fillMaxWidth()) {
-                projects.forEach { project ->
-                    Box(Modifier.weight(1f)) { ProjectCard(project, team.observedAt, actions) }
-                }
-                if (projects.size == 1 && LocalConfiguration.current.screenWidthDp >= 700) {
-                    Box(Modifier.weight(1f))
-                }
-            }
+        items(team.projects, key = { project -> "project-${project.id}" }) { project ->
+            ProjectCard(project, team.observedAt, actions)
         }
         if (screenQuestionSessions.isNotEmpty() || shownQuestions.isNotEmpty() || laterCount > 0) {
-            item(key = "waiting") {
+            item(key = "waiting", span = StaggeredGridItemSpan.FullLine) {
                 Column {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.coding_team_waiting_on_you), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
@@ -184,16 +187,16 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
                     }
                 }
             }
-            items(screenQuestionSessions, key = { session -> "screen-${session.sessionKey}" }) { session -> ScreenQuestionCard(session, actions) }
-            items(shownQuestions, key = { question -> "question-${question.id}" }) { question ->
+            items(screenQuestionSessions, key = { session -> "screen-${session.sessionKey}" }, span = { StaggeredGridItemSpan.FullLine }) { session -> ScreenQuestionCard(session, actions) }
+            items(shownQuestions, key = { question -> "question-${question.id}" }, span = { StaggeredGridItemSpan.FullLine }) { question ->
                 TeamQuestionCard(question, isProjectNamed = chosenProject == null && team.projects.size > 1, actions)
             }
             if (laterCount > 0) {
-                item(key = "later") { MutedText(pluralStringResource(R.plurals.coding_team_later, laterCount, laterCount), Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+                item(key = "later", span = StaggeredGridItemSpan.FullLine) { MutedText(pluralStringResource(R.plurals.coding_team_later, laterCount, laterCount), Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
             }
         }
         if (team.otherSessions.isNotEmpty()) {
-            item(key = "other") {
+            item(key = "other", span = StaggeredGridItemSpan.FullLine) {
                 val isOpen = OTHER_SESSIONS in openIds
                 TeamCard {
                     CardHeading(
@@ -262,6 +265,12 @@ private fun ProjectCard(teamProject: TeamProject, observedAt: String, actions: T
         Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { navigator.navigate(codingProjectRoute(teamProject.id)) }
             .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(teamProject.project.projectName, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            if (teamProject.isPaused) {
+                val until = teamProject.pausedUntil?.let { moment -> shortMomentText(moment) }
+                Text(if (until == null) stringResource(R.string.coding_status_paused) else stringResource(R.string.coding_status_paused_until, until),
+                    Modifier.background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
             IconButton(onClick = { isMenuOpen = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.coding_actions)) }
             DropdownMenu(isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.coding_open_session)) }, onClick = { isMenuOpen = false; navigator.navigate(codingOpenRoute(teamProject.id)) })
@@ -269,7 +278,7 @@ private fun ProjectCard(teamProject: TeamProject, observedAt: String, actions: T
                 DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_settings)) }, onClick = { isMenuOpen = false; navigator.navigate(codingProjectSettingsRoute(teamProject.id)) })
             }
         }
-        CodingProjectStatus(teamProject)
+        CodingProjectStatus(teamProject, showPaused = false)
         if (teamProject.project.factRows.isNotEmpty()) TeamFactRows(teamProject.project.factRows)
         if (teamProject.isLeadMissing) WarningText(stringResource(R.string.coding_team_lead_missing), Modifier.padding(horizontal = 16.dp))
         teamProject.shownQuestions.firstOrNull()?.let { question -> TeamQuestionCard(question, false, actions) }
@@ -287,11 +296,12 @@ private fun ProjectCard(teamProject: TeamProject, observedAt: String, actions: T
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             if (counts != null) {
                 val parts = listOfNotNull(
-                    counts.mergedTodayCount.takeIf { it > 0 }?.let { stringResource(R.string.coding_status_merged_today, it) },
-                    counts.openCount.takeIf { it > 0 }?.let { stringResource(R.string.coding_status_open, it) },
-                    counts.failingCount.takeIf { it > 0 }?.let { stringResource(R.string.coding_status_failing, it) },
+                    counts.mergedTodayCount.takeIf { it > 0 }?.let { it to stringResource(R.string.coding_status_merged_today, it) },
+                    counts.openCount.takeIf { it > 0 }?.let { it to stringResource(R.string.coding_status_open, it) },
+                    counts.failingCount.takeIf { it > 0 }?.let { it to stringResource(R.string.coding_status_failing, it) },
                 )
-                Text(parts.joinToString(" · "), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                Text(emphasizedCounts(parts, counts.failingCount.takeIf { it > 0 }), Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             if (teamProject.lead?.herdrSessionState?.let { state -> state != "asking" } == true) {
                 OutlinedButton(onClick = { isAskOpen = true }) { Text(stringResource(R.string.coding_team_ask_lead)) }
@@ -318,11 +328,31 @@ private fun ProjectCard(teamProject: TeamProject, observedAt: String, actions: T
 @Composable
 private fun CodingSummary(team: CodingTeam) {
     val parts = listOfNotNull(
-        team.allSessions.count { session -> session.herdrSessionState == "working" }.takeIf { it > 0 }?.let { stringResource(R.string.coding_status_summary_working, it) },
-        team.waitingCount.takeIf { it > 0 }?.let { stringResource(R.string.coding_status_summary_questions, it) },
-        team.projects.count { project -> project.isPaused }.takeIf { it > 0 }?.let { stringResource(R.string.coding_status_summary_paused, it) },
+        team.allSessions.count { session -> session.herdrSessionState == "working" }.takeIf { it > 0 }?.let { it to stringResource(R.string.coding_status_summary_working, it) },
+        team.waitingCount.takeIf { it > 0 }?.let { it to stringResource(R.string.coding_status_summary_questions, it) },
+        team.projects.count { project -> project.isPaused }.takeIf { it > 0 }?.let { it to stringResource(R.string.coding_status_summary_paused, it) },
     )
-    if (parts.isNotEmpty()) Text(parts.joinToString(", "), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
+    if (parts.isNotEmpty()) Text(emphasizedCounts(parts, separator = ", "), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
+}
+
+@Composable
+private fun emphasizedCounts(parts: List<Pair<Int, String>>, failingCount: Int? = null, separator: String = " · "): AnnotatedString {
+    val danger = MaterialTheme.colorScheme.error
+    return buildAnnotatedString {
+        parts.forEachIndexed { index, (count, words) ->
+            if (index > 0) append(separator)
+            val number = count.toString()
+            val numberAt = words.indexOf(number)
+            val isFailing = failingCount != null && words == parts.last().second
+            if (numberAt < 0) append(words) else {
+                if (isFailing) withStyle(SpanStyle(color = danger)) { append(words.substring(0, numberAt)) }
+                else append(words.substring(0, numberAt))
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = if (isFailing) danger else androidx.compose.ui.graphics.Color.Unspecified)) { append(number) }
+                if (isFailing) withStyle(SpanStyle(color = danger)) { append(words.substring(numberAt + number.length)) }
+                else append(words.substring(numberAt + number.length))
+            }
+        }
+    }
 }
 
 @Composable

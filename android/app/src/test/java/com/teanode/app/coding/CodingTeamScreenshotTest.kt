@@ -63,6 +63,10 @@ class CodingTeamScreenshotTest {
 
     @Test fun `team dark`() = team(Look.Dark, "dark")
 
+    @Test
+    @Config(sdk = [34], qualifiers = "w1000dp-h800dp-xxhdpi")
+    fun `team wide light`() { draw(Look.Light) { CodingSection() }; composeRule.photograph("coding-team-wide-light") }
+
     @Test fun `garden overview light`() { draw(Look.Light) { CodingProjectScreen("garden", {}) }; composeRule.photograph("coding-project-garden-light") }
 
     @Test fun `garden overview dark`() { draw(Look.Dark) { CodingProjectScreen("garden", {}) }; composeRule.photograph("coding-project-garden-dark") }
@@ -76,6 +80,7 @@ class CodingTeamScreenshotTest {
     @Test fun `project menu open`() {
         draw(Look.Light) { CodingProjectScreen("garden", {}) }
         composeRule.onNodeWithContentDescription("Coding actions").performClick()
+        composeRule.onNodeWithText("See what was allowed").assertExists()
         composeRule.photographScreen("coding-project-menu-light")
     }
 
@@ -146,7 +151,7 @@ class CodingTeamScreenshotTest {
 
     @Test fun `retiring asks first`() {
         draw(Look.Light) { CodingProjectScreen("seedling", {}) }
-        scrollTo("Bed layout")
+        scrollTo("Sessions")
         composeRule.onNodeWithTag("coding-session-actions-laptop/p2").performClick()
         composeRule.onNodeWithText("Retire").performClick()
         composeRule.waitForIdle()

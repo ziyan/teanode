@@ -202,7 +202,7 @@ data class CodingProjectQuestion(
 ) {
     /** The answers offered as buttons: the options, or else the suggestion alone. */
     val answerButtons: List<String>
-        get() = answerOptions.ifEmpty { listOf(suggestedAnswer).filter { answer -> answer.isNotEmpty() } }
+        get() = (listOf(suggestedAnswer).filter { answer -> answer.isNotEmpty() } + answerOptions).distinct()
 }
 
 @Serializable

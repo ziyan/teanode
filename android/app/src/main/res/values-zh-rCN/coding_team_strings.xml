@@ -9,6 +9,10 @@
     <string name="coding_status_step_waiting">等待你处理</string>
     <string name="coding_status_step_not_started">未开始</string>
     <string name="coding_status_activity">工作中的会话和已合并的更改</string>
+    <string name="coding_status_activity_sessions">工作中的会话</string>
+    <string name="coding_status_ring_hint">剩余：外圈一周，内圈五小时</string>
+    <string name="coding_status_computer_hint">处理器：最近一小时；下方为内存</string>
+    <string name="coding_status_no_readings">暂无读数</string>
     <string name="coding_status_merged_today">今天合并 %1$d 项</string>
     <string name="coding_status_open">待处理 %1$d 项</string>
     <string name="coding_status_failing">失败 %1$d 项</string>

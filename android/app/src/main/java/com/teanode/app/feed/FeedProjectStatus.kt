@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,8 +63,12 @@ internal fun FeedProjectStatus(project: FeedProject, item: AgentFeedItemView, ac
             Text(stringResource(R.string.feed_project_finished_since, project.changeSinceAt?.let { shortMomentText(it) }.orEmpty()),
                 style = MaterialTheme.typography.titleSmall)
             project.finishedItems.forEach { finished ->
-                OutlinedButton(onClick = { actions.followLink(finished.itemUrl) }, enabled = finished.itemUrl.isNotEmpty()) {
-                    Text("${finished.itemTitle} ${finished.itemLabel}".trim())
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("✓", color = MaterialTheme.colorScheme.primary)
+                    Text(finished.itemTitle, modifier = Modifier.weight(1f))
+                    if (finished.itemLabel.isNotEmpty()) TextButton(onClick = { actions.followLink(finished.itemUrl) }, enabled = finished.itemUrl.isNotEmpty()) {
+                        Text(finished.itemLabel)
+                    }
                 }
             }
             val extra = project.finishedCount - project.finishedItems.size
@@ -107,7 +112,7 @@ private fun FeedProjectQuestionCard(question: FeedProjectQuestion, actions: Feed
         Text(question.questionText, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         if (question.questionDetail.isNotEmpty()) Text(question.questionDetail, style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            question.answerOptions.ifEmpty { listOf(question.suggestedAnswer).filter { it.isNotEmpty() } }.forEach { option ->
+            question.answerButtons.forEach { option ->
                 if (option == question.suggestedAnswer) Button(onClick = { act(option) }, enabled = !isSending) { Text(option) }
                 else OutlinedButton(onClick = { act(option) }, enabled = !isSending) { Text(option) }
             }

@@ -150,11 +150,16 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import com.teanode.app.chats.ActionRow
 import com.teanode.app.chats.SelectTextSheet
 import com.teanode.app.chats.shareText
@@ -1147,6 +1152,7 @@ internal fun CodingAnswerCard(question: CodingQuestion, onAnswer: suspend (List<
  * Where the person types into a session: a field with the words, adding files and sending. It is off while the session
  * asks, since a typed line would answer the question by accident.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CodingComposer(
     draft: String,
@@ -1272,9 +1278,17 @@ internal fun CodingComposer(
                 }
             }
             if (isWorking) {
-                FilledTonalIconButton(onClick = onInterrupt, enabled = !isInterrupting) {
-                    if (isInterrupting) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else Icon(Icons.Outlined.StopCircle, contentDescription = stringResource(R.string.coding_interrupt))
+                val interruptLabel = stringResource(R.string.coding_interrupt)
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text(interruptLabel) } },
+                    state = rememberTooltipState(),
+                ) {
+                    FilledTonalIconButton(onClick = onInterrupt, enabled = !isInterrupting,
+                        modifier = Modifier.semantics { contentDescription = interruptLabel }) {
+                        if (isInterrupting) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Outlined.StopCircle, contentDescription = null)
+                    }
                 }
             }
             FilledTonalIconButton(onClick = onSend, enabled = canSend) {

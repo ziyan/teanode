@@ -12,6 +12,11 @@ import java.util.Locale
 
 class FeedLayoutTest {
     @Test
+    fun projectSuggestedAnswerStaysAheadOfOtherOptions() {
+        val question = FeedProjectQuestion(suggestedAnswer = "Ask for a sketch", answerOptions = listOf("Keep it", "Replace it"))
+        assertEquals(listOf("Ask for a sketch", "Keep it", "Replace it"), question.answerButtons)
+    }
+    @Test
     fun projectLayoutReadsStatusAndFallsBackWhenItCannot() {
         val layout = FeedLayout.read("project", """{"projectId":"garden","progressFraction":0.6,
             "projectSteps":[{"stepLabel":"Gate","stepState":"waiting_for_person"}],

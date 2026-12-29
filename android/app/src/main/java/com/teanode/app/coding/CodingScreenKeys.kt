@@ -38,11 +38,11 @@ internal fun CodingScreenKeys(sessionId: String, isIdle: Boolean, onKey: (String
         onKey(keyName)
     }
     val keys = listOf(
-        "esc" to R.string.coding_key_esc, "tab" to R.string.coding_key_tab,
+        "esc" to R.string.coding_key_esc, "enter" to R.string.coding_key_enter,
+        "ctrl+c" to R.string.coding_key_ctrl_c, "tab" to R.string.coding_key_tab,
         "shift+tab" to R.string.coding_key_shift_tab, "up" to R.string.coding_key_up,
         "down" to R.string.coding_key_down, "left" to R.string.coding_key_left,
-        "right" to R.string.coding_key_right, "enter" to R.string.coding_key_enter,
-        "backspace" to R.string.coding_key_backspace, "ctrl+c" to R.string.coding_key_ctrl_c,
+        "right" to R.string.coding_key_right, "backspace" to R.string.coding_key_backspace,
     )
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

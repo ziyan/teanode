@@ -34,6 +34,12 @@ class CodingTeamTest {
         assertEquals("A short beginning", current.openingText)
         assertEquals("A long message", current.copy(lastAgentOpeningText = "").openingText)
     }
+
+    @Test
+    fun suggestedAnswerIsFirstEvenWhenItIsNotAnOption() {
+        val question = CodingProjectQuestion(suggestedAnswer = "Ask for a sketch", answerOptions = listOf("Keep it", "Replace it"))
+        assertEquals(listOf("Ask for a sketch", "Keep it", "Replace it"), question.answerButtons)
+    }
     private val teamJson = """
         {"observedAt":"2030-05-01T10:00:00Z","waitingQuestionCount":3,"somethingNew":true,
          "accounts":[{"accountKey":"a1","codingAgentKind":"claude","planName":"max 20x","computerNames":["shed"],"sessionCount":2,"isUsageLow":true,

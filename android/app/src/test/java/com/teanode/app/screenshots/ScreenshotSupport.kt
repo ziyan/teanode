@@ -40,6 +40,7 @@ internal fun ComposeContentTestRule.photograph(name: String): File {
 /** Writes every window, including an open menu or dialog, into one picture. */
 internal fun ComposeContentTestRule.photographScreen(name: String): File {
     val file = File(screenshotDirectory, "$name.png")
+    waitForIdle()
     captureScreenRoboImage(file.path)
     return file
 }
