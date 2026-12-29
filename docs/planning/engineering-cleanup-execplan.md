@@ -169,7 +169,7 @@ server is deployed and looked at, since a move breaks what no test covers.
     The full Go test runs report 7,198 and 260 named results with 0 failures;
     33 tests requiring optional services or tools were skipped.
   - [x] The `errorprefix` trial prefixes errors made by `internal/computer`.
-    Its relay, scan and command output keeps the same leading text, including
+    Its relay, scan and command output keeps the same text, including
     the missing-hashes reply understood by older servers.
 - [ ] Milestone 3.
 - [ ] Milestone 4.
@@ -238,8 +238,8 @@ server is deployed and looked at, since a move breaks what no test covers.
 - Keep `NetConn` as the name of the external connection wrapper method. The
   interface must use that exact name to unwrap a TLS connection, so the
   abbreviation rule allows that one name.
-- Remove one leading `computer: ` only when an error is written to a person or
-  the computer relay. Keep prefixes in logs and inside wrapped error text.
+- At an output edge, replace each wrapped cause's last occurrence with its
+  display text, then remove one leading package prefix. Keep prefixes in logs.
 
 ## Outcomes & Retrospective
 

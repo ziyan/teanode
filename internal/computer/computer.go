@@ -449,7 +449,11 @@ func handleSafely(ctx context.Context, options *Options, action string, argument
 	held *sessions, background *BackgroundCommands, output pushOutput, ended pushEnded) (data json.RawMessage, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("computer: %s failed on this computer: %v", action, recovered)
+			if recoveredError, isError := recovered.(error); isError {
+				err = fmt.Errorf("computer: %s failed on this computer: %w", action, recoveredError)
+			} else {
+				err = fmt.Errorf("computer: %s failed on this computer: %v", action, recovered)
+			}
 		}
 	}()
 	return handle(ctx, options, action, arguments, held, background, output, ended)
