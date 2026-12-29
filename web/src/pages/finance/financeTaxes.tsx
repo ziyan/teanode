@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { graphql } from '../../api'
 import { CopyIconButton, ErrorMessage, Loading, Tag, formatMoney } from '../../components/common'
 import { Column, DataTable, Range } from '../../components/dataTable'
@@ -1230,7 +1230,7 @@ function useTaxDocumentUpload({
 export function FinanceTaxesSection() {
   const { t, plural, language } = useTranslation()
   const toast = useToast()
-  const [search, setSearch] = useSearchParams()
+  const [search, setSearch] = useAddressParameters()
   const currentYear = Number(personToday().slice(0, 4))
   const year = yearFromSearch(search, currentYear)
   const picker = useRef<HTMLInputElement | null>(null)

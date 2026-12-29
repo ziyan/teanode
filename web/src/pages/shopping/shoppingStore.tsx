@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { useBreadcrumbDetail } from '../../components/breadcrumb'
 import { ErrorMessage, Loading } from '../../components/common'
 import { InboxOffIcon, PencilIcon, RestoreIcon } from '../../components/icons'
@@ -38,7 +39,7 @@ export function ShoppingStorePage() {
   const toast = useToast()
   const session = useSession()
   const { reloadShoppingLists, resumableTrip } = useShoppingLayout()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const listsParameter = parameters.get('lists') ?? ''
   const askedListIds = useMemo(() => (listsParameter ? listsParameter.split(',') : []), [listsParameter])
   const view = useQuery(() => listShoppingStoreItems(storeName, askedListIds), [storeName, listsParameter], {

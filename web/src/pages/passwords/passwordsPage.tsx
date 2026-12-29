@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { graphql } from '../../api'
 import { ErrorMessage, Loading } from '../../components/common'
 import { SettingsEmpty, SettingsSection } from '../../components/settingsList'
@@ -66,7 +66,7 @@ function PasswordsContent({ userId }: { userId: string }) {
   // rekeyReportedItemIds are the items already said to be without a new key,
   // so the 30 second read does not say it again.
   const rekeyReportedItemIds = useRef(new Set<string>())
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const snapshot = usePasswordsSession()
   const isUnlocked = snapshot.isUnlocked && snapshot.userId === userId
 

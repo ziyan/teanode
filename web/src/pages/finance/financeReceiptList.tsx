@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { graphql } from '../../api'
 import { ErrorMessage, Loading, formatMoney } from '../../components/common'
 import { Column, DataTable, Range } from '../../components/dataTable'
@@ -102,7 +102,7 @@ export function FinanceReceiptListSection() {
   const categoryName = useSpendingCategoryDisplayName()
   const sourceNote = useReceiptSourceNote()
   const fallbackName = t('finance.receiptWithoutMerchant')
-  const [search, setSearch] = useSearchParams()
+  const [search, setSearch] = useAddressParameters()
   const filters = useMemo(() => receiptFiltersFromSearch(search), [search])
   // Other filters are other pages, so the page goes back to the first; the
   // address is rewritten in place rather than adding a step to Back.
