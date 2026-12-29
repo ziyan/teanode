@@ -159,14 +159,19 @@ struct FinanceManageDemoScreens: ViewModifier {
             .navigationDestination(item: $demoTradesAccount) { TradesView(account: $0) }
             .navigationDestination(isPresented: $isDemoImportOpen) { ImportTransactionRowsView(onImported: onImported) }
             .sheet(item: $demoEntryScreen) { screen in
-                switch screen {
-                case .receipt:
-                    ReceiptEntryView(currencyCode: finance.reportingCurrency, today: finance.today) {}
-                case .paystub:
-                    PaystubEntryView(currencyCode: finance.reportingCurrency, today: finance.today) {}
-                case .taxForm:
-                    TaxFormEntryView(taxYear: finance.dates.component(.year, from: Date()) - 1) {}
+                Group {
+                    switch screen {
+                    case .receipt:
+                        ReceiptEntryView(currencyCode: finance.reportingCurrency, today: finance.today) {}
+                    case .paystub:
+                        PaystubEntryView(currencyCode: finance.reportingCurrency, today: finance.today) {}
+                    case .taxForm:
+                        TaxFormEntryView(taxYear: finance.dates.component(.year, from: Date()) - 1) {}
+                    }
                 }
+                #if DEBUG && targetEnvironment(simulator)
+                    .onAppear { DemoScreenshot.sheetAppeared() }
+                #endif
             }
             .task(id: accounts.count) {
                 #if DEBUG

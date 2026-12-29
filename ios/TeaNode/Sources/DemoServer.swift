@@ -20,6 +20,23 @@
             private static var pendingCount = 0
             private static var revision = 0
 
+            // The presenting view can be stable while SwiftUI still has a sheet to show.
+            private static var isWaitingForSheet: Bool = {
+                switch DemoServer.screen {
+                case "calendar-sheet", "calendar-share-sheet", "calendar-find-time",
+                     "finance-receipt-entry", "finance-paystub-entry", "finance-tax-form-entry",
+                     "coding-assign", "coding-handoff", "coding-project-settings", "coding-project-suggested",
+                     "coding-project-open", "coding-order": true
+                default: false
+                }
+            }()
+
+            static func sheetAppeared() {
+                guard launch != nil, isWaitingForSheet else { return }
+                isWaitingForSheet = false
+                reportReadiness()
+            }
+
             // The first callback precedes drawing. Wait through that refresh.
             @MainActor private final class FirstFrame {
                 var hasTicked = false
@@ -55,7 +72,7 @@
                 guard let launch, hasFrame else { return }
                 // A new revision also invalidates a capture that spanned a whole pause.
                 revision += 1
-                let marker = pendingCount == 0 ? "\(launch):ready:\(revision)" : "\(launch):pending"
+                let marker = pendingCount == 0 && !isWaitingForSheet ? "\(launch):ready:\(revision)" : "\(launch):pending"
                 let ready = FileManager.default.temporaryDirectory.appendingPathComponent("screenshot-ready")
                 try? marker.write(to: ready, atomically: true, encoding: .utf8)
             }

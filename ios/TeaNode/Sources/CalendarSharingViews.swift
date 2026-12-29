@@ -507,7 +507,12 @@ struct CalendarShareScreen: View {
             }
         }
         .refreshable { await load() }
-        .task { await load() }
+        .task {
+            await load()
+            #if DEBUG && targetEnvironment(simulator)
+                if DemoServer.screen == "calendar-share-sheet" { DemoScreenshot.sheetAppeared() }
+            #endif
+        }
         .toast(done: $doneText, problem: $problemText)
     }
 
