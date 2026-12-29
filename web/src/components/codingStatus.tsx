@@ -267,6 +267,8 @@ export function CodingProjectCard({ teamProject, onChanged, onOpen, onAssign, on
   const [isBusy, setBusy] = useState(false)
   const { project } = teamProject
   const sessions = teamProject.sessions.filter((session) => !session.isLead)
+  const shownSessions = sessions.filter((session) => session.herdrSessionState === 'working').slice(0, 3)
+  const remainingSessions = sessions.filter((session) => !shownSessions.includes(session))
   const lead = teamProject.sessions.find((session) => session.isLead)
   const question = teamProject.shownQuestions[0]
   const ask = async () => {
@@ -312,16 +314,16 @@ export function CodingProjectCard({ teamProject, onChanged, onOpen, onAssign, on
       one: 'coding.laterOne', other: 'coding.laterOther',
     })}</p> : null}
     {sessions.length ? <div className="coding-project-sessions">
-      {sessions.slice(0, 3).map((session) => <button key={`${session.computerName}/${session.paneId}`}
+      {shownSessions.map((session) => <button key={`${session.computerName}/${session.paneId}`}
         type="button" onClick={() => navigate(codingPagePath({ computer: session.computerName, paneId: session.paneId }))}>
         <span className={session.herdrSessionState === 'working' ? 'coding-session-dot is-working' : 'coding-session-dot'} />
         <strong>{session.sessionName}</strong>
         <span className="muted">{session.progressText || t(`herdr.state.${session.herdrSessionState}` as 'herdr.state.idle')}</span>
         {session.progressFraction != null ? <span className="muted">{Math.round(session.progressFraction * 100)}%</span> : null}
       </button>)}
-      {sessions.length > 3 ? <p className="muted">{t('coding.moreSessions', {
-        count: sessions.length - 3,
-        working: sessions.slice(3).filter((session) => session.herdrSessionState === 'working').length,
+      {remainingSessions.length > 0 ? <p className="muted">{t('coding.moreSessions', {
+        count: remainingSessions.length,
+        working: remainingSessions.filter((session) => session.herdrSessionState === 'working').length,
       })}</p> : null}
     </div> : null}
     <FactRows factRows={project.factRows} />

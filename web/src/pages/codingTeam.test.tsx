@@ -220,6 +220,26 @@ it('leads to the project, to each session, and to all sessions one by one', asyn
   expect(screen.getByRole('link', { name: /All sessions/ }).getAttribute('href')).toBe('/coding/sessions')
 })
 
+it('shows only working sessions in a project card and counts those left over', async () => {
+  teamAnswered = { ...team, projects: [{ ...teamProject, sessions: [
+    teamProject.sessions[0],
+    sessionOf({ paneId: 'idle-1', sessionName: 'Idle one', herdrSessionState: 'idle' }),
+    sessionOf({ paneId: 'working-1', sessionName: 'Working one' }),
+    sessionOf({ paneId: 'idle-2', sessionName: 'Idle two', herdrSessionState: 'idle' }),
+    sessionOf({ paneId: 'working-2', sessionName: 'Working two' }),
+    sessionOf({ paneId: 'working-3', sessionName: 'Working three' }),
+    sessionOf({ paneId: 'working-4', sessionName: 'Working four' }),
+  ] }] }
+  open('/coding')
+  const card = await screen.findByRole('region', { name: 'Garden' })
+  expect(within(card).getByRole('button', { name: /Working one/ })).toBeTruthy()
+  expect(within(card).getByRole('button', { name: /Working two/ })).toBeTruthy()
+  expect(within(card).getByRole('button', { name: /Working three/ })).toBeTruthy()
+  expect(within(card).queryByRole('button', { name: /Working four/ })).toBeNull()
+  expect(within(card).queryByRole('button', { name: /Idle one/ })).toBeNull()
+  expect(within(card).getByText('3 more sessions, 1 working')).toBeTruthy()
+})
+
 it('offers a first project where there is none', async () => {
   teamAnswered = { ...team, projects: [], otherSessions: teamProject.sessions }
   open('/coding')

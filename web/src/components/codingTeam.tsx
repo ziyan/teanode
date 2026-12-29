@@ -17,7 +17,7 @@ import {
 } from './herdrSessions'
 import { agentDurationText, HerdrSubagentsView } from './herdrSubagents'
 import { IconButton } from './iconButton'
-import { ChevronDownIcon, ChevronRightIcon, HandOffIcon, MoreIcon } from './icons'
+import { HandOffIcon, MoreIcon } from './icons'
 import { Markdown } from './markdown'
 import { MenuButton } from './menuButton'
 import { useToast } from './toast'
