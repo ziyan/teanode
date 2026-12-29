@@ -6,6 +6,25 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.260.0] - 2026-12-29
+
+### Added
+
+- The Coding page and both apps offer to make a project of a repository that several coding sessions work on. (#944)
+- Open a coding session from its project without typing a folder, on the dashboard, in both apps, with `teanode team open` and with the agent's `team` tool. The project's lead is told. (#944)
+- Retire a coding session: it is closed once it is done with its work, and the project's lead is told. Also as `teanode team retire`. (#944)
+
+### Changed
+
+- A coding session whose goal is blocked is reported to the project's lead, and no longer to you while a lead runs. (#944)
+- A coding session's progress always comes with a short status that explains it. (#944)
+- Coding sessions are listed by name after the lead, and no longer move as they start and stop working. (#944)
+
+### Fixed
+
+- Commands run by Codex sessions are counted, and the iPhone app shows running agents and commands on the list of projects. (#944)
+- Tables on the Coding page reach the edges of the card, or of the screen on a phone. (#944)
+
 ## [0.259.4] - 2026-12-29
 
 ### Fixed
