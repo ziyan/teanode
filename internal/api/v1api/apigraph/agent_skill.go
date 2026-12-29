@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/skills"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Skills are tools that arrive without a release: a file of declarations
@@ -279,7 +280,7 @@ func (self *graph) InstallAgentSkill(ctx context.Context, arguments InstallAgent
 		return nil, err
 	}
 	if !strings.EqualFold(parsed.Name, entry.Name) {
-		return nil, fmt.Errorf("skills: the registry calls this %q and the file calls itself %q", entry.Name, parsed.Name)
+		return nil, errorprefix.Errorf("apigraph: skills: the registry calls this %q and the file calls itself %q", entry.Name, parsed.Name)
 	}
 	var stored *models.AgentSkill
 	var nowAsk []*models.SkillShare

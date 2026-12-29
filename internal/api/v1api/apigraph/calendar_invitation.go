@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
@@ -272,7 +273,7 @@ func (self *graph) AnswerMailInvitation(ctx context.Context, arguments AnswerMai
 func (self *graph) sendInvitationReply(ctx context.Context, object *models.CalendarObject,
 	speaking, answer string) error {
 	if self.mailer == nil {
-		return fmt.Errorf("this server cannot send mail")
+		return errorprefix.Errorf("apigraph: this server cannot send mail")
 	}
 	// Answering an invitation writes to the organizer, so it asks for the
 	// permission to send, the way everything else that sends does.
@@ -281,7 +282,7 @@ func (self *graph) sendInvitationReply(ctx context.Context, object *models.Calen
 	}
 	parsed, err := calendar.Parse([]byte(object.Data))
 	if err != nil {
-		return fmt.Errorf("that event cannot be read back")
+		return errorprefix.Errorf("apigraph: that event cannot be read back")
 	}
 	if parsed.Organizer == "" {
 		// Nobody to tell. An event somebody put in their own calendar

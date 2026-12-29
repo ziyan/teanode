@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 	"github.com/ziyan/teanode/internal/util/security"
 )
@@ -23,7 +24,7 @@ type submissionApiMailer struct {
 }
 
 func (self *submissionApiMailer) Send(context.Context, *mailparse.Envelope, *mailer.Message) error {
-	return errors.New("legacy Send must not be used")
+	return errorprefix.New("apigraph: legacy Send must not be used")
 }
 
 func (self *submissionApiMailer) AcceptSubmission(_ context.Context, transaction db.Transaction, envelope *mailparse.Envelope, message *mailer.Message) (*models.Mail, error) {
@@ -142,7 +143,7 @@ func TestMailboxSendRetryRecoversBookkeepingWithoutResending(test *testing.T) {
 func TestMailboxSendRollsBackWithEnclosingCommand(test *testing.T) {
 	test.Parallel()
 	database, resolver, principal, arguments, sender := submissionApiFixture(test)
-	injected := errors.New("parent command failed")
+	injected := errorprefix.New("apigraph: parent command failed")
 	var acceptedMailId string
 	err := database.TransactionContext(context.Background(), func(transaction db.Transaction) error {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), transaction)

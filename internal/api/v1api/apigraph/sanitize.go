@@ -1,13 +1,14 @@
 package apigraph
 
 import (
-	"errors"
 	"io"
 	"mime/quotedprintable"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
 	"golang.org/x/net/html"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // attribute and commentNodeType alias the html package's types so the
@@ -85,7 +86,7 @@ func sanitizeHtml(input string) (string, bool) {
 	// the tree checked here is the tree the browser builds there.
 	root, err := html.ParseWithOptions(strings.NewReader(input), html.ParseOptionEnableScripting(false))
 	if err == nil && root == nil {
-		err = errors.New("no document")
+		err = errorprefix.New("apigraph: no document")
 	}
 	var document *goquery.Document
 	if err == nil {

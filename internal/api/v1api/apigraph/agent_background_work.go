@@ -2,12 +2,12 @@ package apigraph
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Background work: the surveys and subagents the agent started and did
@@ -124,7 +124,7 @@ func (self *graph) GetAgentBackgroundWork(ctx context.Context, arguments GetAgen
 		return nil, err
 	}
 	if work == nil {
-		return nil, fmt.Errorf("there is no background work %q", arguments.ID)
+		return nil, errorprefix.Errorf("apigraph: there is no background work %q", arguments.ID)
 	}
 	return backgroundWorkView(work), nil
 }
@@ -139,7 +139,7 @@ func (self *graph) StartAgentSurvey(ctx context.Context, arguments StartAgentSur
 		return nil, agent.ErrUnavailable
 	}
 	if strings.TrimSpace(arguments.Question) == "" {
-		return nil, fmt.Errorf("ask a question to survey")
+		return nil, errorprefix.Errorf("apigraph: ask a question to survey")
 	}
 	work, err := worker.QueueBackgroundWork(self.transaction(ctx), agent.NewBackgroundSurvey(found.ID, arguments.Question, arguments.ScopePath))
 	if err != nil {

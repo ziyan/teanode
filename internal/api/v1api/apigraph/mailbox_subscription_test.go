@@ -8,8 +8,65 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
+
+func TestUnsubscribeKeepsTheStoredFailureText(t *testing.T) {
+	t.Parallel()
+	database, release := dbtest.AcquireDatabase(t)
+	defer release()
+	var person *models.User
+	var mailbox *models.Mailbox
+	dbtest.RunTransactionOn(t, database, func(transaction db.Transaction) {
+		var err error
+		person, err = transaction.CreateUser(&models.User{Username: "list-reader"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		grantMcpPermissions(t, transaction, person, models.PermissionMailSend)
+		mailbox, err = transaction.CreateMailbox(&models.Mailbox{UserID: person.ID, Name: "Personal"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		folder, err := transaction.GetFolderByKind(mailbox.ID, models.MailboxFolderKindInbox)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mail, err := transaction.CreateMail(&models.Mail{
+			Kind: models.MailKindIncoming, ListKey: "weekly.example.com",
+			ListUnsubscribe: "mailto:leave@example.com", ListChecked: true,
+		}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := transaction.AddItem(folder.ID, mail.ID, "", models.MailboxItemFlags{}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	resolver := &graph{database: database, config: config.NewMemoryStore(config.Default())}
+	dbtest.RunTransactionOn(t, database, func(transaction db.Transaction) {
+		permissions, err := transaction.EffectivePermissions(person.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := api.ContextWithTransaction(context.Background(), transaction)
+		ctx = api.ContextWithPrincipal(ctx, &api.Principal{User: person, Permissions: permissions})
+		answered, err := resolver.UnsubscribeMailboxSubscription(ctx, UnsubscribeMailboxSubscriptionArguments{
+			MailboxID: mailbox.ID, Key: "weekly.example.com",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !answered.Failed || answered.Error != "this mailbox has no address to write from" {
+			t.Fatalf("saved unsubscribe failure: %+v", answered)
+		}
+	})
+}
 
 // Which of the ways a list offers to leave it gets used, and in what order.
 //

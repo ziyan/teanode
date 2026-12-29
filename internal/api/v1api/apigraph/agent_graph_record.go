@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recordlink"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A page's links to the person's own records, as the dashboard and the
@@ -244,7 +245,7 @@ func (self *graph) ListAgentRecordLinks(ctx context.Context, arguments ListAgent
 	}
 	path := models.NormalizePath(arguments.Path)
 	if path == "" {
-		return nil, fmt.Errorf("which page?")
+		return nil, errorprefix.Errorf("apigraph: which page?")
 	}
 	tx := self.transaction(ctx)
 	node, err := tx.GetAgentNode(found.ID, path)
@@ -252,7 +253,7 @@ func (self *graph) ListAgentRecordLinks(ctx context.Context, arguments ListAgent
 		return nil, err
 	}
 	if node == nil {
-		return nil, fmt.Errorf("there is no page at %s", path)
+		return nil, errorprefix.Errorf("apigraph: there is no page at %s", path)
 	}
 	stored, err := tx.ListAgentRecordLinks(found.ID, node.ID)
 	if err != nil {
@@ -334,7 +335,7 @@ func (self *graph) LinkAgentRecord(ctx context.Context, arguments LinkAgentRecor
 	}
 	path := models.NormalizePath(arguments.Path)
 	if path == "" {
-		return nil, fmt.Errorf("which page?")
+		return nil, errorprefix.Errorf("apigraph: which page?")
 	}
 	link := &models.AgentRecordLink{
 		AgentID:    found.ID,
@@ -354,7 +355,7 @@ func (self *graph) LinkAgentRecord(ctx context.Context, arguments LinkAgentRecor
 		return nil, err
 	}
 	if node == nil {
-		return nil, fmt.Errorf("there is no page at %s", path)
+		return nil, errorprefix.Errorf("apigraph: there is no page at %s", path)
 	}
 	if err := self.requireOwnRecord(tx, found, link.RecordKind, link.RecordID, link.RecordDetail, link.PassageStartMS, link.PassageEndMS); err != nil {
 		return nil, err
@@ -396,7 +397,7 @@ func (self *graph) UnlinkAgentRecord(ctx context.Context, arguments UnlinkAgentR
 		return false, err
 	}
 	if node == nil {
-		return false, fmt.Errorf("there is no page at %s", path)
+		return false, errorprefix.Errorf("apigraph: there is no page at %s", path)
 	}
 	removed, err := tx.DeleteAgentRecordLink(found.ID, node.ID, recordKind, strings.TrimSpace(arguments.RecordID),
 		recordRelation, arguments.PassageStartMS, arguments.PassageEndMS)
@@ -418,7 +419,7 @@ func (self *graph) ConfirmAgentRecord(ctx context.Context, arguments ConfirmAgen
 	}
 	path := models.NormalizePath(arguments.Path)
 	if path == "" {
-		return 0, fmt.Errorf("which page?")
+		return 0, errorprefix.Errorf("apigraph: which page?")
 	}
 	tx := self.writing(ctx)
 	node, err := tx.GetAgentNode(found.ID, path)
@@ -426,7 +427,7 @@ func (self *graph) ConfirmAgentRecord(ctx context.Context, arguments ConfirmAgen
 		return 0, err
 	}
 	if node == nil {
-		return 0, fmt.Errorf("there is no page at %s", path)
+		return 0, errorprefix.Errorf("apigraph: there is no page at %s", path)
 	}
 	links, err := tx.ListAgentRecordLinks(found.ID, node.ID)
 	if err != nil {
@@ -465,7 +466,7 @@ func (self *graph) SetAgentNodeContact(ctx context.Context, arguments SetAgentNo
 		return false, err
 	}
 	if node == nil {
-		return false, fmt.Errorf("there is no page at %s", path)
+		return false, errorprefix.Errorf("apigraph: there is no page at %s", path)
 	}
 	switch node.Kind {
 	case models.NodeSelf:
@@ -483,7 +484,7 @@ func (self *graph) SetAgentNodeContact(ctx context.Context, arguments SetAgentNo
 			return false, err
 		}
 		if contact == nil {
-			return false, fmt.Errorf("there is no contact %q in their address books", contactId)
+			return false, errorprefix.Errorf("apigraph: there is no contact %q in their address books", contactId)
 		}
 	}
 	if node.ContactID != "" && node.ContactID != contactId {

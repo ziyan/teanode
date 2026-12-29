@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/sources"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // applySourceType makes a source one of an installed type: its settings
@@ -33,7 +34,7 @@ func (self *graph) applySourceType(ctx context.Context, tx db.Transaction, sourc
 	}
 	parsed, err := sources.Parse([]byte(installed.Content))
 	if err != nil {
-		return fmt.Errorf("the installed %s cannot be read: %w", name, err)
+		return errorprefix.Errorf("apigraph: the installed %s cannot be read: %w", name, err)
 	}
 	given := settingsJSON
 	if len(bytes.TrimSpace(given)) == 0 || string(bytes.TrimSpace(given)) == "null" {

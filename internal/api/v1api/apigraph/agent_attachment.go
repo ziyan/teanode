@@ -21,6 +21,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/voicemessage"
 )
 
@@ -127,9 +128,9 @@ func (self *graph) agentAttachmentsView(response http.ResponseWriter, request *h
 		var tooLarge *http.MaxBytesError
 		if errors.Is(err, errTooLarge) || errors.As(err, &tooLarge) {
 			status = http.StatusRequestEntityTooLarge
-			err = fmt.Errorf("the files come to more than %s", config.ByteSize(config.MaxAttachmentBytes))
+			err = errorprefix.Errorf("apigraph: the files come to more than %s", config.ByteSize(config.MaxAttachmentBytes))
 		}
-		writeJSON(response, status, map[string]string{"error": err.Error()})
+		writeJSON(response, status, map[string]string{"error": errorprefix.ForPerson(err)})
 		return
 	}
 	impersonator, err := self.impersonatorOf(request, user)

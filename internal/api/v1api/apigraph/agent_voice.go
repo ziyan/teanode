@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -20,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/voice"
 	"github.com/ziyan/teanode/internal/voicemessage"
 )
@@ -258,11 +258,11 @@ func (self *graph) speakAsWAV(response http.ResponseWriter, request *http.Reques
 	var owner *models.User
 	if err := self.database.Transaction(func(tx db.Transaction) (err error) {
 		if owner, err = tx.GetUser(found.UserID); err != nil || owner == nil {
-			return fmt.Errorf("sign in first")
+			return errorprefix.Errorf("apigraph: sign in first")
 		}
 		return agent.RequireBudget(tx, configuration, found, owner, time.Now())
 	}); err != nil {
-		writeJSON(response, http.StatusForbidden, map[string]string{"error": err.Error()})
+		writeJSON(response, http.StatusForbidden, map[string]string{"error": errorprefix.ForPerson(err)})
 		return
 	}
 	settings := &voice.SpeechSettings{
@@ -388,17 +388,17 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 	}
 	found, err := self.agentOfPerson(username)
 	if err != nil {
-		refuse(err.Error())
+		refuse(errorprefix.ForPerson(err))
 		return
 	}
 	var owner *models.User
 	if err := self.database.Transaction(func(tx db.Transaction) (err error) {
 		if owner, err = tx.GetUserByUsername(username); err != nil || owner == nil {
-			return fmt.Errorf("sign in first")
+			return errorprefix.Errorf("apigraph: sign in first")
 		}
 		return agent.RequireBudget(tx, configuration, found, owner, time.Now())
 	}); err != nil {
-		refuse(err.Error())
+		refuse(errorprefix.ForPerson(err))
 		return
 	}
 

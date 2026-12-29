@@ -8,6 +8,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func TestContactResolverJoinsCallerTransaction(test *testing.T) {
@@ -25,7 +26,7 @@ func TestContactResolverJoinsCallerTransaction(test *testing.T) {
 		}
 	})
 	resolver := &graph{database: database}
-	interrupted := errors.New("caller rolled back")
+	interrupted := errorprefix.New("apigraph: caller rolled back")
 	if err := database.TransactionContext(test.Context(), func(transaction db.Transaction) error {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
 		created, err := resolver.SaveContact(ctx, SaveContactArguments{AddressBookID: book.ID, Name: new("Fixture contact"), Note: new("Kept note")})
@@ -67,7 +68,7 @@ func TestRenamingAddressBookPreservesAgentGrantAndCallerRollback(test *testing.T
 		}
 	})
 	resolver := &graph{database: database}
-	interrupted := errors.New("caller rolled back")
+	interrupted := errorprefix.New("apigraph: caller rolled back")
 	if err := database.TransactionContext(test.Context(), func(transaction db.Transaction) error {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
 		updated, err := resolver.SaveAddressBook(ctx, SaveAddressBookArguments{ID: book.ID, Name: "Renamed", Description: "Changed description"})

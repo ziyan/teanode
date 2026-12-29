@@ -70,7 +70,7 @@ func readableAsJSON(request *http.Request) error {
 	}
 	kind, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
 	if err != nil || !strings.EqualFold(kind, "application/json") {
-		return fmt.Errorf("this address takes application/json")
+		return errorprefix.Errorf("apigraph: this address takes application/json")
 	}
 	return nil
 }
@@ -154,7 +154,7 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 	// one request.
 	if err == nil && username == "" && countRootFields(prepared.AST, operation) > maximumAnonymousRootFieldCount {
 		writeGraphResult(response, &graphql.Result{Errors: gqlerrors.FormatErrors(
-			fmt.Errorf("sign in to ask for more than %d things in one request", maximumAnonymousRootFieldCount))}, nil)
+			errorprefix.Errorf("apigraph: sign in to ask for more than %d things in one request", maximumAnonymousRootFieldCount))}, nil)
 		return
 	}
 	if err == nil && (operation.Operation == "query" || hasOnlyTransactionFreeMutations(operation)) {

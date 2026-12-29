@@ -2,11 +2,11 @@ package apigraph
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/strainer"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Teaching the built-in spam filter.
@@ -77,7 +77,7 @@ func (self *graph) MarkMail(ctx context.Context, arguments MarkMailArguments) (*
 		return nil, err
 	}
 	if arguments.Label != models.SpamTrainingLabelSpam && arguments.Label != models.SpamTrainingLabelHam {
-		return nil, fmt.Errorf("label has to be %q or %q, not %q",
+		return nil, errorprefix.Errorf("apigraph: label has to be %q or %q, not %q",
 			models.SpamTrainingLabelSpam, models.SpamTrainingLabelHam, arguments.Label)
 	}
 
@@ -129,7 +129,7 @@ func (self *graph) trainableMail(ctx context.Context, mailId string) ([]string, 
 
 	headers, body, err := self.storage.Get(ctx, mail.ID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("the message is no longer in the spool, so there is nothing to learn from: %w", err)
+		return nil, nil, errorprefix.Errorf("apigraph: the message is no longer in the spool, so there is nothing to learn from: %w", err)
 	}
 	return headers, body, nil
 }

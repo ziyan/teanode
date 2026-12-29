@@ -2,7 +2,6 @@ package apigraph
 
 import (
 	"context"
-	"fmt"
 	"github.com/ziyan/teanode/internal/agent"
 	agenttools "github.com/ziyan/teanode/internal/agent/tools"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // AgentSettingsQuery is what the settings page asks a provider directly:
@@ -1198,7 +1198,7 @@ func applyAgentSettings(configuration *config.Configuration, parameters *AgentPa
 			if given.Timeout != "" {
 				timeout, err := time.ParseDuration(strings.TrimSpace(given.Timeout))
 				if err != nil {
-					return fmt.Errorf("agent.mcp.servers[%s].timeout: %w", name, err)
+					return errorprefix.Errorf("apigraph: agent.mcp.servers[%s].timeout: %w", name, err)
 				}
 				server.Timeout = config.Duration(timeout)
 			}
@@ -1249,7 +1249,7 @@ func (self *graph) TestAgentProvider(ctx context.Context, arguments TestAgentPro
 	configuration := self.config.Current()
 	declared := configuration.Agent.Provider(strings.TrimSpace(arguments.Name))
 	if declared == nil {
-		return nil, fmt.Errorf("no provider called %q is declared; save the settings first", arguments.Name)
+		return nil, errorprefix.Errorf("apigraph: no provider called %q is declared; save the settings first", arguments.Name)
 	}
 	return listProviderModels(ctx, declared)
 }

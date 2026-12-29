@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // personCardWorld is the health world (ada and ben in one circle, cora in none
@@ -789,12 +790,12 @@ func TestAPersonCardSectionThatIsSlowOrBrokenFailsAlone(test *testing.T) {
 	}
 
 	if section, err = readPersonCardSection(context.Background(), time.Second, func(context.Context) (*string, error) {
-		return nil, errors.New("the query failed")
+		return nil, errorprefix.New("apigraph: the query failed")
 	}); section != nil || err == nil {
 		test.Errorf("a section that fails: %v %v", section, err)
 	}
 	if section, err = readPersonCardSection(context.Background(), time.Second, func(context.Context) (*string, error) {
-		panic("something broke")
+		panic("apigraph: something broke")
 	}); section != nil || err == nil || !strings.Contains(err.Error(), "something broke") {
 		test.Errorf("a section that panics: %v %v", section, err)
 	}

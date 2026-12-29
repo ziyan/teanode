@@ -25,8 +25,10 @@ import (
 
 type unreadRecordingBody struct{}
 
-func (unreadRecordingBody) Read([]byte) (int, error) { panic("unauthorized recording body was read") }
-func (unreadRecordingBody) Close() error             { return nil }
+func (unreadRecordingBody) Read([]byte) (int, error) {
+	panic("apigraph: unauthorized recording body was read")
+}
+func (unreadRecordingBody) Close() error { return nil }
 
 func TestRecordingUploadAuthorizesBeforeReadingMedia(test *testing.T) {
 	test.Parallel()

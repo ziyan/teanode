@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
@@ -22,7 +23,7 @@ type eventAcceptanceMailer struct {
 
 func (self *eventAcceptanceMailer) AcceptSubmission(_ context.Context, transaction db.Transaction, envelope *mailparse.Envelope, message *mailer.Message) (*models.Mail, error) {
 	if envelope.MailboxID == "" {
-		return nil, errors.New("invitation has no sending mailbox")
+		return nil, errorprefix.New("apigraph: invitation has no sending mailbox")
 	}
 	self.acceptCount++
 	stored, err := transaction.CreateMail(&models.Mail{Subject: message.Subject}, nil)
@@ -58,7 +59,7 @@ func TestCalendarEventAndInvitationAcceptanceRollBackTogether(test *testing.T) {
 	for _, failurePoint := range []string{"acceptance", "parent", "none"} {
 		test.Run(failurePoint, func(test *testing.T) {
 			database, resolver, principal, arguments, sender := calendarEventFixture(test)
-			interrupted := errors.New("fixture interrupted")
+			interrupted := errorprefix.New("apigraph: fixture interrupted")
 			if failurePoint == "acceptance" {
 				sender.acceptError = interrupted
 			}

@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/place"
 	"github.com/ziyan/teanode/internal/travel"
 	"github.com/ziyan/teanode/internal/travel/rebuild"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/web"
 )
 
@@ -767,7 +768,7 @@ func placeProviderFailure(err error) error {
 	if errors.Is(err, place.ErrProviderBusy) {
 		return fmt.Errorf("%w: the place provider is busy; ask again in a moment", api.ErrInvalidArguments)
 	}
-	return fmt.Errorf("the place provider could not be asked just now: %s", place.FailureSentence(err))
+	return errorprefix.Errorf("apigraph: the place provider could not be asked just now: %s", place.FailureSentence(err))
 }
 
 // optionalPlaceProvider is the provider the server's settings name now, nil

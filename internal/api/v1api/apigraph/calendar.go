@@ -17,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
@@ -965,7 +966,7 @@ func moment(value *string, which string) (*time.Time, error) {
 	}
 	at, err := time.Parse(time.RFC3339, trimmed)
 	if err != nil {
-		return nil, fmt.Errorf("the %s is not a moment: %s", which, err)
+		return nil, errorprefix.Errorf("apigraph: the %s is not a moment: %s", which, err)
 	}
 	return &at, nil
 }
@@ -1085,7 +1086,7 @@ func (self *graph) SaveCalendar(ctx context.Context, arguments SaveCalendarArgum
 func (self *graph) sendCalendarMessage(ctx context.Context, organizer string, asked []string,
 	object *models.CalendarObject, written []byte, method string) error {
 	if self.mailer == nil {
-		return fmt.Errorf("this server cannot send mail")
+		return errorprefix.Errorf("apigraph: this server cannot send mail")
 	}
 	// Sending is what this does, so it asks for the permission to send.
 	//

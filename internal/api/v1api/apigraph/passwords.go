@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/ratelimit"
 	"github.com/ziyan/teanode/internal/util/secretbox"
 )
@@ -1249,11 +1250,11 @@ func (self *graph) ReadPasswordsAgentKey(ctx context.Context) (string, error) {
 		return key.PublicKey, nil
 	}
 	if self.config == nil {
-		return "", errors.New("the server has no secret to seal the agent key with")
+		return "", errorprefix.New("apigraph: the server has no secret to seal the agent key with")
 	}
 	box, err := secretbox.New(self.config.Current().Secret(), models.PasswordAgentKeyLabel)
 	if err != nil {
-		return "", fmt.Errorf("the agent key cannot be sealed: %w", err)
+		return "", errorprefix.Errorf("apigraph: the agent key cannot be sealed: %w", err)
 	}
 	privateKey, err := ecdh.P256().GenerateKey(rand.Reader)
 	if err != nil {

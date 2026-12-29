@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/finance/rates"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Invented values that must never come back out of the API.
@@ -84,7 +85,7 @@ type fakeClaimer struct{}
 
 func (fakeClaimer) Claim(_ context.Context, setupToken string) (string, error) {
 	if setupToken == "used-token" {
-		return "", errors.New("the token was claimed already")
+		return "", errorprefix.New("apigraph: the token was claimed already")
 	}
 	return inventedSimpleFinAddress, nil
 }
@@ -93,7 +94,7 @@ func (fakeClaimer) Claim(_ context.Context, setupToken string) (string, error) {
 // any other as revoked.
 func (fakeClaimer) DescribeCredential(_ context.Context, credential string) (*finance.CredentialDescription, error) {
 	if credential != inventedSimpleFinAddress {
-		return nil, fmt.Errorf("finance: SimpleFIN answered 403: %w", finance.ErrCredentialRefused)
+		return nil, errorprefix.Errorf("apigraph: finance: SimpleFIN answered 403: %w", finance.ErrCredentialRefused)
 	}
 	return &finance.CredentialDescription{InstitutionName: "Invented Credit Union"}, nil
 }

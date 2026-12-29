@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/skills"
 	"github.com/ziyan/teanode/internal/sources"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Source types are how a knowledge source is read: a file of declarations
@@ -284,7 +285,7 @@ func (self *graph) InstallAgentSourceType(ctx context.Context, arguments AgentSo
 		}
 	}
 	if !strings.EqualFold(parsed.Name, entry.Name) {
-		return nil, fmt.Errorf("sources: the registry calls this %q and the file calls itself %q", entry.Name, parsed.Name)
+		return nil, errorprefix.Errorf("apigraph: sources: the registry calls this %q and the file calls itself %q", entry.Name, parsed.Name)
 	}
 	return self.putSourceType(ctx, &models.AgentSourceType{
 		Name: entry.Name, Version: entry.Version, Publisher: sources.OfficialPublisher,

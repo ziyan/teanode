@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/travel/rebuild"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Ask: the person talking to their agent. A turn is started here, runs in
@@ -344,11 +345,11 @@ func asJSONValues(variables map[string]any) (map[string]any, error) {
 	}
 	written, err := json.Marshal(variables)
 	if err != nil {
-		return nil, fmt.Errorf("those arguments cannot be sent: %w", err)
+		return nil, errorprefix.Errorf("apigraph: those arguments cannot be sent: %w", err)
 	}
 	var asked map[string]any
 	if err := json.Unmarshal(written, &asked); err != nil {
-		return nil, fmt.Errorf("those arguments cannot be sent: %w", err)
+		return nil, errorprefix.Errorf("apigraph: those arguments cannot be sent: %w", err)
 	}
 	return asked, nil
 }

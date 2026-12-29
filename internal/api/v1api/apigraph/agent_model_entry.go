@@ -8,6 +8,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // AgentModelEntryMutation adds, changes and removes the models a provider
@@ -70,7 +71,7 @@ func (self *graph) SaveAgentModelEntry(ctx context.Context, arguments SaveAgentM
 			return saved, nil
 		}
 	}
-	return nil, fmt.Errorf("the model %s was saved but cannot be read back", entry.Model)
+	return nil, errorprefix.Errorf("apigraph: the model %s was saved but cannot be read back", entry.Model)
 }
 
 func (self *graph) DeleteAgentModelEntry(ctx context.Context, arguments DeleteAgentModelEntryArguments) (bool, error) {

@@ -1,10 +1,11 @@
 package apigraph
 
 import (
-	"fmt"
 	"reflect"
 
 	"github.com/graphql-go/graphql"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // passwordsMutationsPerDocumentMost is how many Passwords mutations one GraphQL
@@ -47,12 +48,12 @@ func (self *passwordsDocumentCounts) count(schema *graphql.Schema, parentType gr
 	case parentType == graphql.Type(schema.QueryType()) && fieldName == "ListPasswordItems":
 		self.listings++
 		if self.listings > 1 {
-			return fmt.Errorf("GraphQL operation may list Passwords items only once")
+			return errorprefix.Errorf("apigraph: GraphQL operation may list Passwords items only once")
 		}
 	case parentType == graphql.Type(schema.MutationType()) && passwordsMutationNames[fieldName]:
 		self.mutations++
 		if self.mutations > passwordsMutationsPerDocumentMost {
-			return fmt.Errorf("GraphQL operation may change Passwords at most %d times", passwordsMutationsPerDocumentMost)
+			return errorprefix.Errorf("apigraph: GraphQL operation may change Passwords at most %d times", passwordsMutationsPerDocumentMost)
 		}
 	}
 	return nil

@@ -78,6 +78,27 @@ func TestGraphPreparationRejectsBeforeDatabaseAccess(test *testing.T) {
 	}
 }
 
+func TestGraphLimitKeepsItsHTTPText(test *testing.T) {
+	test.Parallel()
+	configuration := config.Default()
+	configuration.GraphQL.MaximumTokenCount = 2
+	resolver := &graph{schema: buildSchemaForValidation(test), config: config.NewMemoryStore(configuration)}
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/graphql", strings.NewReader(`{"query":"{ __typename }"}`))
+	response := httptest.NewRecorder()
+	resolver.graphView(response, request)
+	var answer struct {
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &answer); err != nil {
+		test.Fatal(err)
+	}
+	if response.Code != http.StatusOK || len(answer.Errors) != 1 || answer.Errors[0].Message != "GraphQL document exceeds maximum token count" {
+		test.Fatalf("GraphQL answer: status %d, errors %+v", response.Code, answer.Errors)
+	}
+}
+
 func TestPreparedGraphRequestPreservesExecutionArguments(test *testing.T) {
 	test.Parallel()
 	graph := &graph{schema: buildSchemaForValidation(test)}

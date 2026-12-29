@@ -182,10 +182,10 @@ func TestTheRecordingSocketTranscribesALiveCaptureForItsOwner(t *testing.T) {
 	if said := refusal(server, captureId, false); !strings.Contains(said, "refused: sign in first") {
 		t.Fatalf("not signed in: %s", said)
 	}
-	if said := refusal(server, strangersId, true); !strings.Contains(said, "refused: that recording was not found") {
+	if said := refusal(server, strangersId, true); said != "refused: that recording was not found" {
 		t.Fatalf("somebody else's recording: %s", said)
 	}
-	if said := refusal(server, stoppedId, true); !strings.Contains(said, "refused: that recording is not being captured") {
+	if said := refusal(server, stoppedId, true); said != "refused: that recording is not being captured" {
 		t.Fatalf("a stopped capture: %s", said)
 	}
 

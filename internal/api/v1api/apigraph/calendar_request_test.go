@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func TestCalendarSaveRequestReplaySurvivesChangesAndDeletion(test *testing.T) {
@@ -90,7 +91,7 @@ func TestCalendarSaveRequestRollbackAndPersonalPermission(test *testing.T) {
 	test.Parallel()
 	database, resolver, principal, arguments, sender := calendarEventFixture(test)
 	arguments.RequestID = "retry-after-failure"
-	sender.acceptError = errors.New("fixture acceptance failure")
+	sender.acceptError = errorprefix.New("apigraph: fixture acceptance failure")
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
 		if _, err := resolver.SaveCalendarEvent(ctx, arguments); err == nil {
