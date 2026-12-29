@@ -128,136 +128,146 @@
                     ["optionNumber": 1, "optionLabel": "Plain text link", "optionDescription": "", "herdrOptionKind": "choice"] as [String: Any]
                 ],
             ]
-            return [
+            // Values of their own: one literal takes the compiler too long.
+            let sessions: [[String: Any]] = [
+                teamSession(
+                    "laptop", "p1", "Releases and reviews", paneName: "website, tab 1", state: "working", isLead: true,
+                    said: "The next release carries [#214](https://github.com/example/website/pull/214) and [#216](https://github.com/example/website/pull/216). It goes out once the checks pass.",
+                    changes: [214, 216], commands: 1, agents: 4, progress: (0.6, "Waiting for the checks")),
+                teamSession(
+                    "laptop", "p2", "Footer links", paneName: "website, tab 2", state: "asking", goal: "The footer lists the contact page",
+                    changes: [219], attention: "asking", question: form),
+                teamSession(
+                    "laptop", "p3", "Price table", paneName: "website, tab 3", kind: "codex", state: "idle",
+                    goal: "The price table sorts by month", reason: "the sort needs a column that is not there", attention: "goal_failed"),
+            ]
+            let questions: [[String: Any]] = [
+                teamQuestion(
+                    "question-1", label: "GAR-12", project: "Garden", "Keep the old gate, or order a new one?",
+                    suggested: "Order a new one", options: ["Order a new one", "Keep it"], isUrgent: true,
+                    asker: "Releases and reviews", minutesAgo: 25),
+                teamQuestion(
+                    "question-2", label: "GAR-13", project: "Garden", "Paint the fence green?",
+                    suggested: "Yes", asker: "Releases and reviews", minutesAgo: 140),
+            ]
+            let garden: [String: Any] = [
+                "project": teamProjectRecord(
+                    "garden", "Garden", key: "GAR", lead: ("laptop", "p1"), asker: "lead", shownMost: 3,
+                    facts: isLeadShot ? [] : [("Last release", "Tuesday, 14:10"), ("Test run", "3 min 20 s")]),
+                "sessions": sessions,
+                "projectFolders": [
+                    ["computerName": "laptop", "workingDirectory": "~/src/website", "sessionCount": 3] as [String: Any],
+                    ["computerName": "desk", "workingDirectory": "~/src/website", "sessionCount": 1],
+                ],
+                "isLeadMissing": false, "workingSessionCount": 1, "attentionCount": 2,
+                "progressFraction": 0.6, "progressChange": 0.18, "changeSinceAt": ago(70), "isPaused": false, "pausedUntil": NSNull(),
+                "changeCounts": ["mergedTodayCount": 4, "openCount": 2, "failingCount": 1],
+                "pictureUrl": "/api/v1/feed/items/feed-project-status/media/m1",
+                "shownQuestions": isLeadShot ? [] : questions,
+                "laterQuestionCount": isLeadShot ? 0 : 4,
+            ]
+            let kitchen: [String: Any] = [
+                "project": teamProjectRecord("kitchen", "Kitchen", key: "KIT", lead: nil, asker: "session", shownMost: 0),
+                "sessions": [], "projectFolders": [], "isLeadMissing": false, "workingSessionCount": 0, "attentionCount": 0, "shownQuestions": [], "laterQuestionCount": 6,
+                "progressFraction": NSNull(), "progressChange": NSNull(), "changeSinceAt": NSNull(), "isPaused": false, "pausedUntil": NSNull(),
+                "changeCounts": NSNull(), "pictureUrl": "",
+            ]
+            let workshop: [String: Any] = [
+                "project": teamProjectRecord("workshop", "Workshop", key: "WOR", lead: nil, asker: "session", shownMost: 0),
+                "sessions": [], "projectFolders": [], "isLeadMissing": false, "workingSessionCount": 0, "attentionCount": 0, "shownQuestions": [], "laterQuestionCount": 0,
+                "progressFraction": 0.72, "progressChange": NSNull(), "changeSinceAt": NSNull(), "isPaused": true, "pausedUntil": ago(-55),
+                "changeCounts": ["mergedTodayCount": 0, "openCount": 2, "failingCount": 0], "pictureUrl": "",
+            ]
+            return [garden, kitchen, workshop]
+        }
+
+        private static var teamAccounts: [[String: Any]] {
+            [
                 [
-                    "project": teamProjectRecord(
-                        "garden", "Garden", key: "GAR", lead: ("laptop", "p1"), asker: "lead", shownMost: 3,
-                        facts: isLeadShot ? [] : [("Last release", "Tuesday, 14:10"), ("Test run", "3 min 20 s")]),
-                    "sessions": [
-                        teamSession(
-                            "laptop", "p1", "Releases and reviews", paneName: "website, tab 1", state: "working", isLead: true,
-                            said: "The next release carries [#214](https://github.com/example/website/pull/214) and [#216](https://github.com/example/website/pull/216). It goes out once the checks pass.",
-                            changes: [214, 216], commands: 1, agents: 4, progress: (0.6, "Waiting for the checks")),
-                        teamSession(
-                            "laptop", "p2", "Footer links", paneName: "website, tab 2", state: "asking", goal: "The footer lists the contact page",
-                            changes: [219], attention: "asking", question: form),
-                        teamSession(
-                            "laptop", "p3", "Price table", paneName: "website, tab 3", kind: "codex", state: "idle",
-                            goal: "The price table sorts by month", reason: "the sort needs a column that is not there", attention: "goal_failed"),
-                    ],
-                    "projectFolders": [
-                        ["computerName": "laptop", "workingDirectory": "~/src/website", "sessionCount": 3] as [String: Any],
-                        ["computerName": "desk", "workingDirectory": "~/src/website", "sessionCount": 1],
-                    ],
-                    "isLeadMissing": false, "workingSessionCount": 1, "attentionCount": 2,
-                    "progressFraction": 0.6, "progressChange": 0.18, "changeSinceAt": ago(70), "isPaused": false, "pausedUntil": NSNull(),
-                    "changeCounts": ["mergedTodayCount": 4, "openCount": 2, "failingCount": 1],
-                    "pictureUrl": "/api/v1/feed/items/feed-project-status/media/m1",
-                    "shownQuestions": isLeadShot ? [] : [
-                        teamQuestion(
-                            "question-1", label: "GAR-12", project: "Garden", "Keep the old gate, or order a new one?",
-                            suggested: "Order a new one", options: ["Order a new one", "Keep it"], isUrgent: true,
-                            asker: "Releases and reviews", minutesAgo: 25),
-                        teamQuestion(
-                            "question-2", label: "GAR-13", project: "Garden", "Paint the fence green?",
-                            suggested: "Yes", asker: "Releases and reviews", minutesAgo: 140),
-                    ],
-                    "laterQuestionCount": isLeadShot ? 0 : 4,
+                    "accountKey": "claude-laptop", "codingAgentKind": "claude", "accountEmail": "robin@example.com", "planName": "Max",
+                    "computerNames": ["laptop"], "sessionCount": 2,
+                    "usageWindows": [
+                        ["windowMinutes": 10080, "usedPercent": 92, "resetsAt": ago(-2600), "hasReset": false] as [String: Any],
+                        ["windowMinutes": 300, "usedPercent": 41, "resetsAt": ago(-110), "hasReset": false],
+                    ], "isUsageLow": true, "isUsedUp": true, "usedUpUntil": ago(-110),
+                ] as [String: Any],
+                [
+                    "accountKey": "codex-laptop", "codingAgentKind": "codex", "accountEmail": "robin@example.com", "planName": "Pro",
+                    "computerNames": ["laptop", "desk"], "sessionCount": 1,
+                    "usageWindows": [["windowMinutes": 10080, "usedPercent": 35, "resetsAt": ago(-5200), "hasReset": false] as [String: Any]],
+                    "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
                 ],
                 [
-                    "project": teamProjectRecord("kitchen", "Kitchen", key: "KIT", lead: nil, asker: "session", shownMost: 0),
-                    "sessions": [], "projectFolders": [], "isLeadMissing": false, "workingSessionCount": 0, "attentionCount": 0, "shownQuestions": [], "laterQuestionCount": 6,
-                    "progressFraction": NSNull(), "progressChange": NSNull(), "changeSinceAt": NSNull(), "isPaused": false, "pausedUntil": NSNull(),
-                    "changeCounts": NSNull(), "pictureUrl": "",
+                    "accountKey": "claude-home", "codingAgentKind": "claude", "accountEmail": "home@example.com", "planName": "Home",
+                    "computerNames": ["desk"], "sessionCount": 1,
+                    "usageWindows": [
+                        ["windowMinutes": 10080, "usedPercent": 26, "resetsAt": ago(-4200), "hasReset": false] as [String: Any],
+                        ["windowMinutes": 300, "usedPercent": 38, "resetsAt": ago(-230), "hasReset": false],
+                    ], "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
                 ],
                 [
-                    "project": teamProjectRecord("workshop", "Workshop", key: "WOR", lead: nil, asker: "session", shownMost: 0),
-                    "sessions": [], "projectFolders": [], "isLeadMissing": false, "workingSessionCount": 0, "attentionCount": 0, "shownQuestions": [], "laterQuestionCount": 0,
-                    "progressFraction": 0.72, "progressChange": NSNull(), "changeSinceAt": NSNull(), "isPaused": true, "pausedUntil": ago(-55),
-                    "changeCounts": ["mergedTodayCount": 0, "openCount": 2, "failingCount": 0], "pictureUrl": "",
+                    "accountKey": "codex-team", "codingAgentKind": "codex", "accountEmail": "team@example.com", "planName": "Team",
+                    "computerNames": ["tower"], "sessionCount": 1,
+                    "usageWindows": [
+                        ["windowMinutes": 10080, "usedPercent": 56, "resetsAt": ago(-3800), "hasReset": false] as [String: Any],
+                        ["windowMinutes": 300, "usedPercent": 44, "resetsAt": ago(-170), "hasReset": false],
+                    ], "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
                 ],
+                [
+                    "accountKey": "claude-lab", "codingAgentKind": "claude", "accountEmail": "lab@example.com", "planName": "Lab",
+                    "computerNames": ["attic"], "sessionCount": 1,
+                    "usageWindows": [
+                        ["windowMinutes": 10080, "usedPercent": 7, "resetsAt": ago(-5400), "hasReset": false] as [String: Any],
+                        ["windowMinutes": 300, "usedPercent": 20, "resetsAt": ago(-290), "hasReset": false],
+                    ], "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
+                ],
+            ]
+        }
+
+        private static var teamComputers: [[String: Any]] {
+            [
+                [
+                    "computerName": "laptop", "sessionCount": 3, "isProgramTooOld": false, "isAnswering": true,
+                    "computerHealth": [
+                        "loadAverage": 3.4, "coreCount": 8, "cpuUsedPercent": 42, "memoryUsedBytes": 21_474_836_480, "memoryTotalBytes": 34_359_738_368,
+                        "temperatureCelsius": 64,
+                        "disks": [
+                            ["mountPath": "/", "freeBytes": 96_636_764_160, "totalBytes": 536_870_912_000] as [String: Any],
+                            ["mountPath": "/home", "freeBytes": 32_212_254_720, "totalBytes": 1_099_511_627_776],
+                        ],
+                    ] as [String: Any],
+                    "computerSamples": (0..<30).map { index in
+                        ["sampledAt": ago((29 - index) * 2), "cpuUsedPercent": 25 + (index % 6) * 7] as [String: Any]
+                    },
+                ] as [String: Any],
+                ["computerName": "desk", "sessionCount": 1, "isProgramTooOld": false, "isAnswering": true,
+                    "computerHealth": ["loadAverage": 1.1, "coreCount": 8, "cpuUsedPercent": 34, "memoryUsedBytes": 5_000_000_000,
+                        "memoryTotalBytes": 16_000_000_000, "temperatureCelsius": 58, "disks": []],
+                    "computerSamples": (0..<30).map { index in
+                        ["sampledAt": ago((29 - index) * 2), "cpuUsedPercent": 20 + (index % 5) * 6] as [String: Any]
+                    }],
+                ["computerName": "attic", "sessionCount": 0, "isProgramTooOld": false, "isAnswering": true,
+                    "computerHealth": ["loadAverage": 0.2, "coreCount": 4, "cpuUsedPercent": 9, "memoryUsedBytes": 4_000_000_000,
+                        "memoryTotalBytes": 16_000_000_000, "temperatureCelsius": 41, "disks": []],
+                    "computerSamples": (0..<30).map { index in
+                        ["sampledAt": ago((29 - index) * 2), "cpuUsedPercent": 7 + (index % 4) * 2] as [String: Any]
+                    }],
+                ["computerName": "tower", "sessionCount": 0, "isProgramTooOld": false, "isAnswering": true,
+                    "computerHealth": ["loadAverage": 5.2, "coreCount": 12, "cpuUsedPercent": 73, "memoryUsedBytes": 24_000_000_000,
+                        "memoryTotalBytes": 32_000_000_000, "temperatureCelsius": 74, "disks": []],
+                    "computerSamples": (0..<30).map { index in
+                        ["sampledAt": ago((29 - index) * 2), "cpuUsedPercent": 68 + (index % 6) * 3] as [String: Any]
+                    }],
+                ["computerName": "shelf", "sessionCount": 0, "isProgramTooOld": false, "isAnswering": false,
+                    "computerHealth": NSNull(), "computerSamples": []],
             ]
         }
 
         private static var teamAnswer: [String: Any] {
             [
                 "observedAt": ago(0),
-                "accounts": [
-                    [
-                        "accountKey": "claude-laptop", "codingAgentKind": "claude", "accountEmail": "robin@example.com", "planName": "Max",
-                        "computerNames": ["laptop"], "sessionCount": 2,
-                        "usageWindows": [
-                            ["windowMinutes": 10080, "usedPercent": 92, "resetsAt": ago(-2600), "hasReset": false] as [String: Any],
-                            ["windowMinutes": 300, "usedPercent": 41, "resetsAt": ago(-110), "hasReset": false],
-                        ], "isUsageLow": true, "isUsedUp": true, "usedUpUntil": ago(-110),
-                    ] as [String: Any],
-                    [
-                        "accountKey": "codex-laptop", "codingAgentKind": "codex", "accountEmail": "robin@example.com", "planName": "Pro",
-                        "computerNames": ["laptop", "desk"], "sessionCount": 1,
-                        "usageWindows": [["windowMinutes": 10080, "usedPercent": 35, "resetsAt": ago(-5200), "hasReset": false] as [String: Any]],
-                        "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
-                    ],
-                    [
-                        "accountKey": "claude-home", "codingAgentKind": "claude", "accountEmail": "home@example.com", "planName": "Home",
-                        "computerNames": ["desk"], "sessionCount": 1,
-                        "usageWindows": [
-                            ["windowMinutes": 10080, "usedPercent": 26, "resetsAt": ago(-4200), "hasReset": false] as [String: Any],
-                            ["windowMinutes": 300, "usedPercent": 38, "resetsAt": ago(-230), "hasReset": false],
-                        ], "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
-                    ],
-                    [
-                        "accountKey": "codex-team", "codingAgentKind": "codex", "accountEmail": "team@example.com", "planName": "Team",
-                        "computerNames": ["tower"], "sessionCount": 1,
-                        "usageWindows": [
-                            ["windowMinutes": 10080, "usedPercent": 56, "resetsAt": ago(-3800), "hasReset": false] as [String: Any],
-                            ["windowMinutes": 300, "usedPercent": 44, "resetsAt": ago(-170), "hasReset": false],
-                        ], "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
-                    ],
-                    [
-                        "accountKey": "claude-lab", "codingAgentKind": "claude", "accountEmail": "lab@example.com", "planName": "Lab",
-                        "computerNames": ["attic"], "sessionCount": 1,
-                        "usageWindows": [
-                            ["windowMinutes": 10080, "usedPercent": 7, "resetsAt": ago(-5400), "hasReset": false] as [String: Any],
-                            ["windowMinutes": 300, "usedPercent": 20, "resetsAt": ago(-290), "hasReset": false],
-                        ], "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
-                    ],
-                ],
-                "computers": [
-                    [
-                        "computerName": "laptop", "sessionCount": 3, "isProgramTooOld": false, "isAnswering": true,
-                        "computerHealth": [
-                            "loadAverage": 3.4, "coreCount": 8, "cpuUsedPercent": 42, "memoryUsedBytes": 21_474_836_480, "memoryTotalBytes": 34_359_738_368,
-                            "temperatureCelsius": 64,
-                            "disks": [
-                                ["mountPath": "/", "freeBytes": 96_636_764_160, "totalBytes": 536_870_912_000] as [String: Any],
-                                ["mountPath": "/home", "freeBytes": 32_212_254_720, "totalBytes": 1_099_511_627_776],
-                            ],
-                        ] as [String: Any],
-                        "computerSamples": (0..<30).map { index in
-                            ["sampledAt": ago((29 - index) * 2), "cpuUsedPercent": 25 + (index % 6) * 7] as [String: Any]
-                        },
-                    ] as [String: Any],
-                    ["computerName": "desk", "sessionCount": 1, "isProgramTooOld": false, "isAnswering": true,
-                        "computerHealth": ["loadAverage": 1.1, "coreCount": 8, "cpuUsedPercent": 34, "memoryUsedBytes": 5_000_000_000,
-                            "memoryTotalBytes": 16_000_000_000, "temperatureCelsius": 58, "disks": []],
-                        "computerSamples": (0..<30).map { index in
-                            ["sampledAt": ago((29 - index) * 2), "cpuUsedPercent": 20 + (index % 5) * 6] as [String: Any]
-                        }],
-                    ["computerName": "attic", "sessionCount": 0, "isProgramTooOld": false, "isAnswering": true,
-                        "computerHealth": ["loadAverage": 0.2, "coreCount": 4, "cpuUsedPercent": 9, "memoryUsedBytes": 4_000_000_000,
-                            "memoryTotalBytes": 16_000_000_000, "temperatureCelsius": 41, "disks": []],
-                        "computerSamples": (0..<30).map { index in
-                            ["sampledAt": ago((29 - index) * 2), "cpuUsedPercent": 7 + (index % 4) * 2] as [String: Any]
-                        }],
-                    ["computerName": "tower", "sessionCount": 0, "isProgramTooOld": false, "isAnswering": true,
-                        "computerHealth": ["loadAverage": 5.2, "coreCount": 12, "cpuUsedPercent": 73, "memoryUsedBytes": 24_000_000_000,
-                            "memoryTotalBytes": 32_000_000_000, "temperatureCelsius": 74, "disks": []],
-                        "computerSamples": (0..<30).map { index in
-                            ["sampledAt": ago((29 - index) * 2), "cpuUsedPercent": 68 + (index % 6) * 3] as [String: Any]
-                        }],
-                    ["computerName": "shelf", "sessionCount": 0, "isProgramTooOld": false, "isAnswering": false,
-                        "computerHealth": NSNull(), "computerSamples": []],
-                ],
+                "accounts": teamAccounts,
+                "computers": teamComputers,
                 "projects": teamProjects,
                 "otherSessions": [
                     teamSession("desk", "p4", "Sort the notes", paneName: "notes", state: "idle", said: "The notes are sorted by month."),
