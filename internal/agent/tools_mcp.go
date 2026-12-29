@@ -96,7 +96,7 @@ func (self *Agent) Server(name string) *config.AgentMCPServer {
 }
 
 // OAuthSettings is the flow for a server, from the configuration.
-func (self *Agent) OAuthSettings(server *config.AgentMCPServer, redirectURL string) *mcp.OAuthSettings {
+func (self *Agent) OAuthSettings(server *config.AgentMCPServer, redirectUrl string) *mcp.OAuthSettings {
 	return &mcp.OAuthSettings{
 		ServerURL:        server.URL,
 		ClientID:         server.OAuth.ClientID,
@@ -104,7 +104,7 @@ func (self *Agent) OAuthSettings(server *config.AgentMCPServer, redirectURL stri
 		Scopes:           server.OAuth.Scopes,
 		AuthorizationURL: server.OAuth.AuthorizationURL,
 		TokenURL:         server.OAuth.TokenURL,
-		RedirectURL:      redirectURL,
+		RedirectURL:      redirectUrl,
 		ClientName:       "TeaNode",
 	}
 }
@@ -198,7 +198,7 @@ func (self *Agent) computerForServer(agentId, serverName, computerName string) (
 //
 // The computer is the one the person named, since it is the one they are
 // signing in on; else the server's reach; else the only one attached.
-func (self *Agent) ForwardAuthorization(ctx context.Context, agentId string, server *config.AgentMCPServer, forwardURL, computerName string) (string, error) {
+func (self *Agent) ForwardAuthorization(ctx context.Context, agentId string, server *config.AgentMCPServer, forwardUrl, computerName string) (string, error) {
 	computers := self.computersFor(agentId)
 	var on *attachedComputer
 	if computerName != "" {
@@ -226,7 +226,7 @@ func (self *Agent) ForwardAuthorization(ctx context.Context, agentId string, ser
 	if !slices.Contains(on.features, computer.FeatureAuthorizationForward) {
 		return "", fmt.Errorf("teanode computer on %s is too old to bring an authorization back; update it and start it again", on.name)
 	}
-	answer, err := on.Ask(ctx, "authorization_forward", computer.AuthorizationForwardArguments{ForwardURL: forwardURL}, 30*time.Second)
+	answer, err := on.Ask(ctx, "authorization_forward", computer.AuthorizationForwardArguments{ForwardURL: forwardUrl}, 30*time.Second)
 	if err != nil {
 		return "", err
 	}

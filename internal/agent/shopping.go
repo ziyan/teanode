@@ -189,8 +189,8 @@ const (
 type shoppingPictureSources interface {
 	SearchPages(ctx context.Context, query string, count int) ([]websearch.Result, error)
 	SearchImages(ctx context.Context, query string, count int) ([]websearch.ImageResult, error)
-	PagePictureURL(ctx context.Context, pageURL string) (string, error)
-	FetchPicture(ctx context.Context, pictureURL string) (*linkpreview.Image, error)
+	PagePictureURL(ctx context.Context, pageUrl string) (string, error)
+	FetchPicture(ctx context.Context, pictureUrl string) (*linkpreview.Image, error)
 }
 
 // webShoppingPictureSources is the configured search service and the web,
@@ -208,16 +208,16 @@ func (self webShoppingPictureSources) SearchImages(ctx context.Context, query st
 	return websearch.SearchImages(ctx, self.search, query, count)
 }
 
-func (self webShoppingPictureSources) PagePictureURL(ctx context.Context, pageURL string) (string, error) {
-	page, err := self.fetcher.FetchPage(ctx, pageURL)
+func (self webShoppingPictureSources) PagePictureURL(ctx context.Context, pageUrl string) (string, error) {
+	page, err := self.fetcher.FetchPage(ctx, pageUrl)
 	if err != nil {
 		return "", err
 	}
 	return page.ImageURL, nil
 }
 
-func (self webShoppingPictureSources) FetchPicture(ctx context.Context, pictureURL string) (*linkpreview.Image, error) {
-	return self.fetcher.FetchImage(ctx, pictureURL)
+func (self webShoppingPictureSources) FetchPicture(ctx context.Context, pictureUrl string) (*linkpreview.Image, error) {
+	return self.fetcher.FetchImage(ctx, pictureUrl)
 }
 
 // shoppingPictureCandidate is one picture an item may be given: where the
@@ -400,11 +400,11 @@ func fetchShoppingPicture(ctx context.Context, sources shoppingPictureSources, c
 	if !candidate.isPageRead {
 		return nil
 	}
-	pictureURL, err := sources.PagePictureURL(ctx, candidate.pageURL)
-	if err != nil || pictureURL == "" || pictureURL == candidate.pictureURL {
+	pictureUrl, err := sources.PagePictureURL(ctx, candidate.pageURL)
+	if err != nil || pictureUrl == "" || pictureUrl == candidate.pictureURL {
 		return nil
 	}
-	image, err := sources.FetchPicture(ctx, pictureURL)
+	image, err := sources.FetchPicture(ctx, pictureUrl)
 	if err != nil {
 		return nil
 	}
@@ -413,7 +413,7 @@ func fetchShoppingPicture(ctx context.Context, sources shoppingPictureSources, c
 
 // keepShoppingPicture stores the picture and gives it to the item, unless
 // somebody gave the item a picture meanwhile or it left the owner's lists.
-func (self *Agent) keepShoppingPicture(ctx context.Context, run *Run, item *models.ShoppingItem, pageURL string, image *linkpreview.Image) error {
+func (self *Agent) keepShoppingPicture(ctx context.Context, run *Run, item *models.ShoppingItem, pageUrl string, image *linkpreview.Image) error {
 	pictureFileId := "shopping-picture-" + item.ID + "-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	if err := run.Storage().PutFile(ctx, pictureFileId, image.Content); err != nil {
 		return err
@@ -423,7 +423,7 @@ func (self *Agent) keepShoppingPicture(ctx context.Context, run *Run, item *mode
 		if _, err := tx.GetShoppingItem(run.Owner.ID, item.ID); err != nil {
 			return err
 		}
-		previousFileId, err = tx.SetShoppingItemPicture(item.ID, pictureFileId, pageURL, models.ShoppingPictureSourceWeb, item.PictureFileID)
+		previousFileId, err = tx.SetShoppingItemPicture(item.ID, pictureFileId, pageUrl, models.ShoppingPictureSourceWeb, item.PictureFileID)
 		return err
 	}); err != nil {
 		_ = run.Storage().DeleteFile(ctx, pictureFileId)

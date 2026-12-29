@@ -116,7 +116,7 @@ var journalMoodNames = map[int]string{
 // journalWeatherWords says a day's weather in a sentence fragment, with the
 // temperatures in the units the person reads, so that the page the model
 // writes says "18°C" or "64°F" the way they would.
-func journalWeatherWords(weather *models.JournalWeather, isUSUnits bool) string {
+func journalWeatherWords(weather *models.JournalWeather, isUsUnits bool) string {
 	if weather == nil {
 		return ""
 	}
@@ -146,7 +146,7 @@ func journalWeatherWords(weather *models.JournalWeather, isUSUnits bool) string 
 		kind = "mixed"
 	}
 	high, low, unit := weather.HighCelsius, weather.LowCelsius, "C"
-	if isUSUnits {
+	if isUsUnits {
 		high, low, unit = models.FahrenheitFromCelsius(high), models.FahrenheitFromCelsius(low), "F"
 	}
 	words := fmt.Sprintf("%s, a high of %.0f°%s and a low of %.0f°%s", kind, high, unit, low, unit)
@@ -344,12 +344,12 @@ func newJournalDayInput(day *journal.Day) *journalDayInput {
 		shownPhotos++
 		input.add(models.RecordPhoto, moment.RecordID, moment.At, "Photos: "+described(moment.Title, moment.Detail), false)
 	}
-	photoByID := map[string]journal.Photo{}
+	photoById := map[string]journal.Photo{}
 	for _, photo := range day.Photos {
-		photoByID[photo.PhotoID] = photo
+		photoById[photo.PhotoID] = photo
 	}
 	for _, photoId := range day.PhotoCandidateIDs {
-		if photo, isThere := photoByID[photoId]; isThere {
+		if photo, isThere := photoById[photoId]; isThere {
 			input.add(models.RecordPhoto, photoId, photo.TakenAt, described("A photo that could stand for the day", photo.PlaceName), false)
 		}
 	}
@@ -423,7 +423,7 @@ func (self *journalDayInput) lines(isCandidate bool) string {
 // journalHealthLines are the day's Health numbers, which exist only when the
 // day was read with Health, that is only while the person lets the agent. The
 // distance is in the units the person reads.
-func journalHealthLines(day *journal.Day, isUSUnits bool) string {
+func journalHealthLines(day *journal.Day, isUsUnits bool) string {
 	health := day.Health
 	if health == nil {
 		return ""
@@ -433,7 +433,7 @@ func journalHealthLines(day *journal.Day, isUSUnits bool) string {
 		lines = append(lines, fmt.Sprintf("Steps: %d", health.StepCount))
 	}
 	if health.WalkedMeters > 0 {
-		if isUSUnits {
+		if isUsUnits {
 			lines = append(lines, fmt.Sprintf("Walked: %.1f miles", models.MilesFromMeters(health.WalkedMeters)))
 		} else {
 			lines = append(lines, fmt.Sprintf("Walked: %.1f km", health.WalkedMeters/1000))
@@ -501,8 +501,8 @@ func (self *journalDayInput) prompt(owner *models.User, agent *models.Agent, opt
 	if self.lines(false) == "" {
 		data["Records"] = "(none)"
 	}
-	isUSUnits := owner.UsesUSUnits()
-	if health := journalHealthLines(day, isUSUnits); health != "" {
+	isUsUnits := owner.UsesUSUnits()
+	if health := journalHealthLines(day, isUsUnits); health != "" {
 		data["Health"] = fenced(health)
 	}
 	if row := day.Row; row != nil {
@@ -519,7 +519,7 @@ func (self *journalDayInput) prompt(owner *models.User, agent *models.Agent, opt
 			}
 			data["Mood"] = mood
 		}
-		data["Weather"] = journalWeatherWords(shown.Weather, isUSUnits)
+		data["Weather"] = journalWeatherWords(shown.Weather, isUsUnits)
 		if len(row.NarrativeCorrections) > 0 {
 			corrections := make([]string, 0, len(row.NarrativeCorrections))
 			for _, correction := range row.NarrativeCorrections {

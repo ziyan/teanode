@@ -42,19 +42,19 @@ func syncProfileCommands() []*cli.Command {
 func syncProfileSelections(command *cli.Command) (map[string]any, error) {
 	deviceName := strings.TrimSpace(command.String("name"))
 	hasMailAccess, hasCalendarAccess, hasRemindersAccess, hasContactsAccess := command.Bool("mail"), command.Bool("calendar"), command.Bool("reminders"), command.Bool("contacts")
-	mailboxID := strings.TrimSpace(command.String("mailbox-id"))
+	mailboxId := strings.TrimSpace(command.String("mailbox-id"))
 	if deviceName == "" || len(deviceName) > 128 || (!hasMailAccess && !hasCalendarAccess && !hasRemindersAccess && !hasContactsAccess) {
 		return nil, fmt.Errorf("give a device name and select at least one service")
 	}
-	if hasMailAccess && mailboxID == "" {
+	if hasMailAccess && mailboxId == "" {
 		return nil, fmt.Errorf("--mail requires --mailbox-id from sync capabilities")
 	}
-	if !hasMailAccess && mailboxID != "" {
+	if !hasMailAccess && mailboxId != "" {
 		return nil, fmt.Errorf("--mailbox-id requires selecting --mail explicitly")
 	}
-	var selectedMailboxID any
+	var selectedMailboxId any
 	if hasMailAccess {
-		selectedMailboxID = mailboxID
+		selectedMailboxId = mailboxId
 	}
-	return map[string]any{"deviceName": deviceName, "mailboxId": selectedMailboxID, "hasMailAccess": hasMailAccess, "hasCalendarAccess": hasCalendarAccess, "hasRemindersAccess": hasRemindersAccess, "hasContactsAccess": hasContactsAccess, "isDownloadOnly": command.Bool("download-only")}, nil
+	return map[string]any{"deviceName": deviceName, "mailboxId": selectedMailboxId, "hasMailAccess": hasMailAccess, "hasCalendarAccess": hasCalendarAccess, "hasRemindersAccess": hasRemindersAccess, "hasContactsAccess": hasContactsAccess, "isDownloadOnly": command.Bool("download-only")}, nil
 }

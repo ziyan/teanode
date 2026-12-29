@@ -1708,20 +1708,20 @@ func runPasswordsShare(ctx context.Context, command *cli.Command) error {
 	}
 	// Who is a member of which circle is the server's word, here for the
 	// circle being shared with too.
-	circleIDs := circleIDsOfRecipients(item.View.Shares)
+	circleIds := circleIDsOfRecipients(item.View.Shares)
 	circleNames := circleNamesOfShares(item.View.Shares)
-	targetUserIDs := map[string]bool{}
+	targetUserIds := map[string]bool{}
 	for _, recipient := range newRecipients {
-		targetUserIDs[recipient.UserID] = true
+		targetUserIds[recipient.UserID] = true
 	}
 	if granteeCircleId != "" {
 		circleNames[granteeCircleId] = described
 		for _, recipient := range newRecipients {
-			circleIDs[recipient.UserID] = append(circleIDs[recipient.UserID], granteeCircleId)
+			circleIds[recipient.UserID] = append(circleIds[recipient.UserID], granteeCircleId)
 		}
 	}
 	newAccess := withGrantee(item.VerifiedAccess, granteeUserId, granteeCircleId)
-	return setItemShares(ctx, command, session, item, newAccess, grantees, append(existingRecipients(item.View), newRecipients...), circleIDs, circleNames, targetUserIDs, typedUserNames,
+	return setItemShares(ctx, command, session, item, newAccess, grantees, append(existingRecipients(item.View), newRecipients...), circleIds, circleNames, targetUserIds, typedUserNames,
 		"sharing "+forTerminal(item.Name())+" with "+forTerminal(described))
 }
 
@@ -1774,8 +1774,8 @@ func existingRecipients(view *client.PasswordItemView) []*client.PasswordRecipie
 // yet, are written down as the ones this computer acted for, and a circle
 // member who got the item for the first time is told in one line.
 func setItemShares(ctx context.Context, command *cli.Command, session *passwordsSession, item *passwordsItem, newAccess *passwords.PasswordAccess,
-	grantees []*client.PasswordShareGranteeInput, recipients []*client.PasswordRecipientView, circleIDs map[string][]string, circleNames map[string]string,
-	targetUserIDs map[string]bool, typedUserNames map[string]string, doing string) error {
+	grantees []*client.PasswordShareGranteeInput, recipients []*client.PasswordRecipientView, circleIds map[string][]string, circleNames map[string]string,
+	targetUserIds map[string]bool, typedUserNames map[string]string, doing string) error {
 	var newlyReached, waiting, notSealedFor, tooMuchShared []*client.PasswordRecipientView
 	reachedCount := 0
 	seen := map[string]bool{}
@@ -1785,7 +1785,7 @@ func setItemShares(ctx context.Context, command *cli.Command, session *passwords
 		}
 		seen[recipient.UserID] = true
 		switch {
-		case !passwords.IsReachedByAccess(newAccess, recipient.UserID, circleIDs[recipient.UserID]):
+		case !passwords.IsReachedByAccess(newAccess, recipient.UserID, circleIds[recipient.UserID]):
 			fmt.Fprintf(os.Stderr, "note: the server lists %s as having this item, but you did not share it with them, so no key is sealed for them\n",
 				forTerminal(textFromServer(recipient.Username)))
 		case recipient.PublicKey == "":
@@ -1796,7 +1796,7 @@ func setItemShares(ctx context.Context, command *cli.Command, session *passwords
 		case recipient.HasTooMuchShared:
 			// The server would refuse a key for them; they keep waiting.
 			tooMuchShared = append(tooMuchShared, recipient)
-		case !targetUserIDs[recipient.UserID] && !slices.Contains(item.SealedForUserIDs, recipient.UserID):
+		case !targetUserIds[recipient.UserID] && !slices.Contains(item.SealedForUserIDs, recipient.UserID):
 			notSealedFor = append(notSealedFor, recipient)
 		default:
 			newlyReached = append(newlyReached, recipient)
@@ -1826,20 +1826,20 @@ func setItemShares(ctx context.Context, command *cli.Command, session *passwords
 		return err
 	}
 	item.View = view
-	circleNotices := item.circleMemberLines(newAccess, newlyReached, circleIDs, circleNames)
-	var actedForUserIDs []string
+	circleNotices := item.circleMemberLines(newAccess, newlyReached, circleIds, circleNames)
+	var actedForUserIds []string
 	for _, recipient := range newlyReached {
-		actedForUserIDs = append(actedForUserIDs, recipient.UserID)
+		actedForUserIds = append(actedForUserIds, recipient.UserID)
 	}
 	for _, recipient := range waiting {
 		// The person this command named, who has no key yet: the command is the
 		// person's own word that the item is for them, so share --waiting may
 		// give them the key later.
 		if _, isTyped := typedUserNames[recipient.UserID]; isTyped {
-			actedForUserIDs = append(actedForUserIDs, recipient.UserID)
+			actedForUserIds = append(actedForUserIds, recipient.UserID)
 		}
 	}
-	session.rememberSealedFor(item, actedForUserIDs)
+	session.rememberSealedFor(item, actedForUserIds)
 	for _, line := range circleNotices {
 		keyNoticeLine(line)
 	}

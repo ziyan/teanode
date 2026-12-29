@@ -1391,10 +1391,10 @@ func (self *transaction) ListSubscriptions(mailboxId string, limit, offset int, 
 	if err != nil {
 		return nil, err
 	}
-	byMailID := make(map[string]*models.Mail, len(mails))
+	byMailId := make(map[string]*models.Mail, len(mails))
 	for _, mail := range mails {
 		if mail != nil {
-			byMailID[mail.ID] = mail
+			byMailId[mail.ID] = mail
 		}
 	}
 
@@ -1422,7 +1422,7 @@ func (self *transaction) ListSubscriptions(mailboxId string, limit, offset int, 
 	// below: a mark is a claim about who sent something, and a claim on
 	// unproven mail is worth less than no claim at all.
 	senders := make([]string, 0, len(rows))
-	for _, mail := range byMailID {
+	for _, mail := range byMailId {
 		if domain := mail.SenderDomain(); domain != "" {
 			senders = append(senders, domain)
 		}
@@ -1438,7 +1438,7 @@ func (self *transaction) ListSubscriptions(mailboxId string, limit, offset int, 
 		if item == nil {
 			continue
 		}
-		mail := byMailID[item.MailID]
+		mail := byMailId[item.MailID]
 		if mail == nil {
 			continue
 		}
