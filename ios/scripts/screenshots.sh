@@ -25,17 +25,23 @@ capture_phone_screens() {
 }
 
 # The simulator may still show the previous launch or a blank splash.
-# Wait for this launch to become active, then compare consecutive frames.
+# Wait for this launch to draw and finish its demo work before comparing frames.
 settle() {
   local target=$1 previous="$RUNNER_TEMP/settle-previous.png" look revision
-  local deadline=$((SECONDS + 60))
+  # Even a single launch interval reached 132 seconds on a busy runner.
+  local deadline=$((SECONDS + 132))
   while [ "$SECONDS" -lt "$deadline" ]; do
     revision=""
     if [ -f "$ready" ]; then revision=$(<"$ready"); fi
-    if [[ "$revision" != "$marker:"* ]]; then
+    if [[ "$revision" == "$marker:"* && "$has_frame" = false ]]; then
+      echo "First frame $name after $((SECONDS - launched)) s"
+      has_frame=true
+    fi
+    if [[ "$revision" != "$marker:ready:"* ]]; then
       sleep 0.05
       continue
     fi
+    echo "Ready $name after $((SECONDS - launched)) s"
     "$simctl" io "$device" screenshot "$previous" >/dev/null 2>&1
     for look in {1..7}; do
       "$simctl" io "$device" screenshot "$target" >/dev/null 2>&1
@@ -45,7 +51,9 @@ settle() {
       cp "$target" "$previous"
     done
   done
-  echo "App did not settle for $name"
+  echo "App did not settle for $name (first frame $has_frame, last marker $revision)"
+  "$simctl" io "$device" screenshot "screenshots/$name-timeout.png" || true
+  uptime
   exit 1
 }
 
@@ -61,6 +69,8 @@ capture() {
     shown_size=$size
   fi
   local marker="$name-$RANDOM" assertion is_setup_ready setup_attempt
+  local launched=$SECONDS has_frame=false
+  echo "Launching $name"
   SIMCTL_CHILD_TEANODE_SCREENSHOT="$marker" "$simctl" launch --terminate-running-process "$device" "$bundle" "$@"
   settle "screenshots/$name.png"
   echo "Saved $name after $((SECONDS - started)) s"

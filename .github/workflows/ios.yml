@@ -110,14 +110,20 @@ jobs:
         run: |
           if [ "$SCREENSHOTS" = true ]; then
             # TeaNodeTurn depends on the app. Keep both for test-without-building.
-            set -- build-for-testing -scheme TeaNodeTurn
+            set -- build-for-testing -scheme TeaNodeTurn ARCHS="$(uname -m)"
           else
             set -- build -scheme TeaNode
           fi
           xcodebuild "$@" -project TeaNode.xcodeproj -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
           if [ "$SCREENSHOTS" = true ]; then
-            tar -cf simulator.tar -C build/Build Products
+            # Compile the Vision checks once, before any simulator boots.
+            for check in recording device-setup knowledge conversation; do
+              swiftc "scripts/assert-$check-screenshot.swift" -o "build/assert-$check-screenshot" &
+              checks+=("$!")
+            done
+            for check in "${checks[@]}"; do wait "$check"; done
+            tar -cf simulator.tar build/Build/Products build/assert-*-screenshot
           fi
 
       # tar preserves the app's executables and framework symlinks.
@@ -151,7 +157,7 @@ jobs:
           name: simulator
           path: ios
 
-      - name: Pick the simulators and compile the checks
+      - name: Pick the simulators and unpack the build
         working-directory: ios
         run: |
           # The newest simulator whose name starts and ends with the two
@@ -182,16 +188,7 @@ jobs:
           device=$phone
           if [ "$SHARD" = 3 ]; then device=$largest; fi
           echo "DEVICE=$device" >> "$GITHUB_ENV"
-          xcrun simctl boot "$device" &
-          boot=$!
-          mkdir -p build/Build
-          tar -xf simulator.tar -C build/Build
-          for check in recording device-setup knowledge conversation; do
-            swiftc "scripts/assert-$check-screenshot.swift" -o "build/assert-$check-screenshot" &
-            checks+=("$!")
-          done
-          wait "$boot"
-          for check in "${checks[@]}"; do wait "$check"; done
+          tar -xf simulator.tar
 
       # What the screens look like, for the review ios/DESIGN.md asks for:
       # the connect screen, and a conversation of invented data from the
@@ -203,15 +200,9 @@ jobs:
           app=build/Build/Products/Debug-iphonesimulator/TeaNode.app
           bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
           device=$DEVICE
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl install "$device" "$app"
-          if [ "$SHARD" = 3 ]; then
-            xcrun simctl ui "$device" appearance dark
-            xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
-            xcodebuild test-without-building -xctestrun build/Build/Products/*.xctestrun \
-              -destination "id=$device" -parallel-testing-enabled NO \
-              -only-testing:TeaNodeTurn/CodingSessionMenuTests CODE_SIGNING_ALLOWED=NO -quiet
-          fi
+          time xcrun simctl bootstatus "$device" -b
+          time xcrun simctl install "$device" "$app"
+          uptime
           ready="$(xcrun simctl get_app_container "$device" "$bundle" data)/tmp/screenshot-ready"
           mkdir -p screenshots
           shoot connect-light light large
@@ -825,6 +816,14 @@ jobs:
           done
           shoot store/10-conversation-dark dark large -TeaNodeDemo -TeaNodeScreen conversation
 
+          # Run the menu tests on the warm phone, before switching to the iPad.
+          xcrun simctl status_bar "$device" clear
+          xcrun simctl ui "$device" appearance dark
+          xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
+          xcodebuild test-without-building -xctestrun build/Build/Products/*.xctestrun \
+            -destination "id=$device" -parallel-testing-enabled NO \
+            -only-testing:TeaNodeTurn/CodingSessionMenuTests CODE_SIGNING_ALLOWED=NO
+
           # The iPad: the same tabs, as the sidebar's tab bar with the parts that are under More
           # on the phone in groups, upright. The phone is shut down
           # first, so two simulators are not up at once, and the iPad has its
@@ -832,9 +831,9 @@ jobs:
           xcrun simctl shutdown "$device"
           device=$IPAD
           shown_appearance="" shown_size=""
-          xcrun simctl boot "$device"
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl install "$device" "$app"
+          time xcrun simctl bootstatus "$device" -b
+          time xcrun simctl install "$device" "$app"
+          uptime
           ready="$(xcrun simctl get_app_container "$device" "$bundle" data)/tmp/screenshot-ready"
           # The iPad's screens, a few of each part, upright then on its
           # side: the name of the picture, then what opens the screen.

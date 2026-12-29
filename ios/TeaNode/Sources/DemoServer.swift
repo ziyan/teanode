@@ -2,6 +2,10 @@
     import Foundation
     import TeaNodeKit
 
+    #if targetEnvironment(simulator)
+        import QuartzCore
+    #endif
+
     #if canImport(FoundationNetworking)
         import FoundationNetworking
     #endif
@@ -10,32 +14,61 @@
     /// Two matching frames in that interval would show the wrong screen.
     @MainActor
     enum DemoScreenshot {
-        private static var isActive = false
-        private static var pendingCount = 0
-        private static var revision = 0
+        #if targetEnvironment(simulator)
+            nonisolated static let launch = ProcessInfo.processInfo.environment["TEANODE_SCREENSHOT"]
+            private static var hasFrame = false
+            private static var pendingCount = 0
+            private static var revision = 0
 
-        static func becameActive() {
-            isActive = true
-            reportReadiness()
-        }
+            // The first callback precedes drawing. Wait through that refresh.
+            @MainActor private final class FirstFrame {
+                var hasTicked = false
 
-        static func pause(for duration: Duration) async {
-            pendingCount += 1
-            reportReadiness()
-            try? await Task.sleep(for: duration)
-            pendingCount -= 1
-            reportReadiness()
-        }
+                @objc func tick(_ link: CADisplayLink) {
+                    guard hasTicked else {
+                        hasTicked = true
+                        return
+                    }
+                    link.invalidate()
+                    hasFrame = true
+                    reportReadiness()
+                }
+            }
 
-        private static func reportReadiness() {
-            #if targetEnvironment(simulator)
-                guard let launch = ProcessInfo.processInfo.environment["TEANODE_SCREENSHOT"] else { return }
+            static func becameActive() {
+                guard launch != nil, !hasFrame else { return }
+                let link = CADisplayLink(target: FirstFrame(), selector: #selector(FirstFrame.tick(_:)))
+                link.add(to: .main, forMode: .common)
+            }
+
+            static func begin() {
+                pendingCount += 1
+                if pendingCount == 1 { reportReadiness() }
+            }
+
+            static func finish() {
+                pendingCount -= 1
+                if pendingCount == 0 { reportReadiness() }
+            }
+
+            private static func reportReadiness() {
+                guard let launch, hasFrame else { return }
                 // A new revision also invalidates a capture that spanned a whole pause.
                 revision += 1
-                let marker = isActive && pendingCount == 0 ? "\(launch):\(revision)" : ""
+                let marker = pendingCount == 0 ? "\(launch):ready:\(revision)" : "\(launch):pending"
                 let ready = FileManager.default.temporaryDirectory.appendingPathComponent("screenshot-ready")
                 try? marker.write(to: ready, atomically: true, encoding: .utf8)
+            }
+        #else
+            static func becameActive() {}
+        #endif
+
+        static func pause(for duration: Duration) async {
+            #if targetEnvironment(simulator)
+                begin()
+                defer { finish() }
             #endif
+            try? await Task.sleep(for: duration)
         }
     }
 
@@ -53,6 +86,13 @@
             refreshToken: "", expiresAt: .distantFuture, username: "robin")
 
         func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+            #if targetEnvironment(simulator)
+                let isCapturing = DemoScreenshot.launch != nil
+                if isCapturing { await DemoScreenshot.begin() }
+                defer {
+                    if isCapturing { Task { @MainActor in DemoScreenshot.finish() } }
+                }
+            #endif
             if request.url?.path == "/api/v1/agent/attachments/00000000000000000000000001" {
                 let artifact = Data("# Footer notes\n\nKeep each link on one line.".utf8)
                 return (artifact, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
