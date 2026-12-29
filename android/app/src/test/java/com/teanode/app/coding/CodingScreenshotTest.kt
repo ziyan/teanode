@@ -40,14 +40,14 @@ class CodingScreenshotTest {
         composeRule.waitForIdle()
     }
 
-    @Test fun `list light`() { draw(Look.Light) { CodingSection() }; composeRule.photograph("coding-list-light") }
+    @Test fun `list light`() { draw(Look.Light) { CodingSection(CodingView.Sessions) }; composeRule.photograph("coding-list-light") }
 
-    @Test fun `list dark`() { draw(Look.Dark) { CodingSection() }; composeRule.photograph("coding-list-dark") }
+    @Test fun `list dark`() { draw(Look.Dark) { CodingSection(CodingView.Sessions) }; composeRule.photograph("coding-list-dark") }
 
-    @Test fun `list at the largest text`() { draw(Look.Light, 2f) { CodingSection() }; composeRule.photograph("coding-list-largest-text-light") }
+    @Test fun `list at the largest text`() { draw(Look.Light, 2f) { CodingSection(CodingView.Sessions) }; composeRule.photograph("coding-list-largest-text-light") }
 
     @Test fun `list menu`() {
-        draw(Look.Light) { CodingSection() }
+        draw(Look.Light) { CodingSection(CodingView.Sessions) }
         composeRule.onNodeWithContentDescription("Coding actions").performClick()
         composeRule.waitForIdle()
         composeRule.photograph("coding-list-menu-light")

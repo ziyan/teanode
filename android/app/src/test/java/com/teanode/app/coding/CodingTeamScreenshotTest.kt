@@ -1,0 +1,140 @@
+package com.teanode.app.coding
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import com.teanode.app.demo.DemoHost
+import com.teanode.app.screenshots.Look
+import com.teanode.app.screenshots.PHONE_QUALIFIERS
+import com.teanode.app.screenshots.WithFontScale
+import com.teanode.app.screenshots.photograph
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Photographs of the screens of the team of coding sessions, in demo mode. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = PHONE_QUALIFIERS)
+class CodingTeamScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun draw(look: Look, fontScale: Float = 1f, content: @Composable () -> Unit) {
+        composeRule.setContent { WithFontScale(fontScale) { DemoHost(appearance = look.appearance) { content() } } }
+        composeRule.waitForIdle()
+        composeRule.waitForIdle()
+    }
+
+    private fun scrollTo(text: String) {
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+        composeRule.waitForIdle()
+    }
+
+    private fun team(look: Look, name: String) {
+        draw(look) { CodingSection() }
+        composeRule.photograph("coding-team-top-$name")
+        scrollTo("May the old seed import be removed?")
+        composeRule.photograph("coding-team-questions-$name")
+        scrollTo("Accounts")
+        composeRule.photograph("coding-team-accounts-$name")
+        scrollTo("Computers")
+        composeRule.photograph("coding-team-computers-$name")
+        scrollTo("Seedling")
+        composeRule.photograph("coding-team-project-card-$name")
+        scrollTo("Everything else")
+        composeRule.photograph("coding-team-others-$name")
+    }
+
+    @Test fun `team light`() = team(Look.Light, "light")
+
+    @Test fun `team dark`() = team(Look.Dark, "dark")
+
+    @Test fun `team at the largest text`() {
+        draw(Look.Light, 2f) { CodingSection() }
+        composeRule.photograph("coding-team-top-largest-text-light")
+        scrollTo("Accounts")
+        composeRule.photograph("coding-team-accounts-largest-text-light")
+    }
+
+    @Test fun `session progress at the largest text`() {
+        draw(Look.Light, 2f) { CodingProjectScreen("seedling", {}) }
+        scrollTo("Sessions")
+        composeRule.onNodeWithContentDescription("Progress: 60%, Writing the tests").performScrollTo()
+        composeRule.photograph("coding-project-progress-largest-text-light")
+    }
+
+    private fun project(look: Look, name: String) {
+        draw(look) { CodingProjectScreen("seedling", {}) }
+        composeRule.photograph("coding-project-top-$name")
+        scrollTo("What is left")
+        composeRule.photograph("coding-project-work-$name")
+        scrollTo("Ask the lead")
+        composeRule.photograph("coding-project-lead-$name")
+        scrollTo("On its way")
+        composeRule.photograph("coding-project-on-its-way-$name")
+        scrollTo("Sessions")
+        composeRule.photograph("coding-project-sessions-$name")
+    }
+
+    @Test fun `project light`() = project(Look.Light, "light")
+
+    @Test fun `project dark`() = project(Look.Dark, "dark")
+
+    @Test fun `answering says where the answer went`() {
+        draw(Look.Light) { CodingProjectScreen("seedling", {}) }
+        scrollTo("May the old seed import be removed?")
+        composeRule.onNodeWithText("Yes, remove it").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Typed into Garden lead").assertExists()
+        composeRule.photograph("coding-project-answered-light")
+    }
+
+    @Test fun `assign light`() { draw(Look.Light) { CodingAssignScreen(false, "", {}) }; composeRule.photograph("coding-assign-light") }
+
+    @Test fun `hand off dark`() {
+        draw(Look.Dark) { CodingAssignScreen(true, "claude-garden", {}) }
+        composeRule.photograph("coding-assign-handoff-dark")
+        composeRule.onAllNodesWithText("Choose a session").onFirst().performClick()
+        composeRule.waitForIdle()
+        composeRule.photograph("coding-assign-sessions-dark")
+    }
+
+    private fun settings(look: Look, name: String) {
+        draw(look) { CodingProjectSettingsScreen("seedling", {}) }
+        composeRule.photograph("coding-settings-top-$name")
+        composeRule.onNodeWithText("Who may ask you").performScrollTo()
+        composeRule.photograph("coding-settings-asking-$name")
+        composeRule.onNodeWithText("Delete").performScrollTo()
+        composeRule.photograph("coding-settings-end-$name")
+    }
+
+    @Test fun `settings light`() = settings(Look.Light, "light")
+
+    @Test fun `settings dark`() = settings(Look.Dark, "dark")
+
+    @Test fun `new project`() { draw(Look.Light) { CodingProjectSettingsScreen("", {}) }; composeRule.photograph("coding-settings-new-light") }
+
+    @Test fun `deleting asks first`() {
+        draw(Look.Light) { CodingProjectSettingsScreen("seedling", {}) }
+        composeRule.onNodeWithText("Delete").performScrollTo().performClick()
+        composeRule.onNodeWithText("Delete Seedling?").assertExists()
+    }
+
+    @Test fun `order light`() { draw(Look.Light) { CodingProjectsScreen({}) }; composeRule.photograph("coding-projects-order-light") }
+
+    @Test fun `one by one light`() { draw(Look.Light) { CodingOneByOneScreen({}) }; composeRule.photograph("coding-one-by-one-light") }
+
+    @Test fun `prompts light`() { draw(Look.Light) { CodingPromptsScreen("seedling", {}) }; composeRule.photograph("coding-prompts-light") }
+}

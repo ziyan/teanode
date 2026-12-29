@@ -232,7 +232,10 @@ private class CodingHistory {
  * into it. It reads again while it is on screen.
  */
 @Composable
-fun CodingSessionScreen(initialId: String, onBack: () -> Unit) {
+fun CodingSessionScreen(initialId: String, onBack: () -> Unit) = CodingSessionScreen(initialId, onBack, CodingPart.Turns)
+
+@Composable
+internal fun CodingSessionScreen(initialId: String, onBack: () -> Unit, initialPart: CodingPart) {
     val connection = LocalConnection.current
     val appSession = LocalAppSession.current
     val snackbar = LocalSnackbar.current
@@ -244,7 +247,7 @@ fun CodingSessionScreen(initialId: String, onBack: () -> Unit) {
     val history = remember(initialId, connection) { CodingHistory() }
 
     var selectedId by remember(initialId) { mutableStateOf(initialId) }
-    var part by remember { mutableStateOf(CodingPart.Turns) }
+    var part by remember { mutableStateOf(initialPart) }
     var isShowingToolCalls by remember(preferences) { mutableStateOf(preferences.getBoolean(SHOW_CODING_TOOL_CALLS_KEY, true)) }
     var readGeneration by remember(initialId, connection) { mutableIntStateOf(0) }
     var screenText by remember { mutableStateOf("") }

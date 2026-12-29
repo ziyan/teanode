@@ -1,0 +1,106 @@
+package com.teanode.app.coding
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.teanode.app.session.LocalAppSession
+import com.teanode.app.session.LocalConnection
+import com.teanode.app.ui.components.LocalSnackbar
+import com.teanode.kit.Connection
+import com.teanode.kit.coding.CodingTeam
+import com.teanode.kit.coding.codingTeam
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.util.WeakHashMap
+
+/** The team of coding sessions, shared by the screens that show and change it. One lives for each connection. */
+class CodingTeamModel(private val connection: Connection) {
+    var team: CodingTeam? by mutableStateOf(null)
+        private set
+
+    /** Why the last read failed; what was read before stays. */
+    var loadFailure: Throwable? by mutableStateOf(null)
+        private set
+
+    /** Projects deleted from the phone, so the screen under the settings leaves too. */
+    val deletedProjectIds = mutableSetOf<String>()
+
+    suspend fun load() {
+        try {
+            team = connection.codingTeam()
+            loadFailure = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            loadFailure = failure
+        }
+    }
+
+    companion object {
+        private val models = WeakHashMap<Connection, CodingTeamModel>()
+
+        fun of(connection: Connection): CodingTeamModel = synchronized(models) { models.getOrPut(connection) { CodingTeamModel(connection) } }
+    }
+}
+
+/** How often a screen of the team reads again while it is on screen, as the dashboard does. */
+internal const val TEAM_POLL_MS = 5_000L
+
+/** Runs [read] while the screen is on screen and the app is in front; a demo reads once. */
+@Composable
+internal fun PollWhileVisible(key: Any?, read: suspend () -> Unit) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val session = LocalAppSession.current
+    LaunchedEffect(key) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                read()
+                if (session.isDemo) break
+                delay(TEAM_POLL_MS)
+            }
+        }
+    }
+}
+
+/** The team's model, read once when it has not been, for a screen that does not poll. */
+@Composable
+internal fun rememberCodingTeamModel(): CodingTeamModel {
+    val connection = LocalConnection.current
+    val model = remember(connection) { CodingTeamModel.of(connection) }
+    LaunchedEffect(model) { model.load() }
+    return model
+}
+
+/** What a screen of the team does: says that it worked, or what could not be done and why, and reads again. */
+internal class TeamActions(private val run: (failureText: String, done: () -> Unit, action: suspend () -> String) -> Unit) {
+    /** [action] answers with the words that say it worked. */
+    fun run(failureText: String, done: () -> Unit = {}, action: suspend () -> String) = run.invoke(failureText, done, action)
+}
+
+@Composable
+internal fun rememberTeamActions(reload: suspend () -> Unit): TeamActions {
+    val scope = rememberCoroutineScope()
+    val snackbar = LocalSnackbar.current
+    val session = LocalAppSession.current
+    return TeamActions { failureText, done, action ->
+        scope.launch {
+            try {
+                snackbar.show(action())
+                done()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                snackbar.showProblem("$failureText ${session.describe(error)}")
+            }
+            reload()
+        }
+    }
+}

@@ -1,5 +1,6 @@
 package com.teanode.app.coding
 
+import android.net.Uri
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.teanode.app.shell.AppNavigator
@@ -9,7 +10,29 @@ import com.teanode.kit.AppSection
 
 private const val SESSION_ROUTE = "coding/session/{computer}/{paneId}"
 
-/** The routes of Coding: the list, one session, opening a session, the reporting hooks and what a session sees. */
+private const val AGENTS_ROUTE = "coding/agents/{computer}/{paneId}"
+private const val PROJECT_ROUTE = "coding/project/{projectId}"
+private const val ASSIGN_ROUTE = "coding/assign?handoff={handoff}&account={account}"
+private const val SETTINGS_ROUTE = "coding/project-settings?project={project}"
+private const val PROMPTS_ROUTE = "coding/prompts/{projectId}"
+internal const val CODING_PROJECTS_ROUTE = "coding/projects"
+internal const val CODING_QUESTIONS_ROUTE = "coding/questions"
+
+/** What opens a session on the agents it started. */
+internal fun codingAgentsRoute(computer: String, paneId: String): String = "coding/agents/${Uri.encode(computer)}/${Uri.encode(paneId)}"
+
+/** What opens one project. */
+fun codingProjectRoute(projectId: String): String = "coding/project/${Uri.encode(projectId)}"
+
+internal fun codingAssignRoute(isHandoff: Boolean = false, accountKey: String = ""): String =
+    "coding/assign?handoff=$isHandoff&account=${Uri.encode(accountKey)}"
+
+/** The settings of a project, or of a new one when [projectId] is empty. */
+internal fun codingProjectSettingsRoute(projectId: String): String = "coding/project-settings?project=${Uri.encode(projectId)}"
+
+internal fun codingPromptsRoute(projectId: String): String = "coding/prompts/${Uri.encode(projectId)}"
+
+/** The routes of Coding: the team and its projects, the sessions, opening one, the reporting hooks and what a session sees. */
 fun NavGraphBuilder.codingRoutes(navigator: AppNavigator) {
     composable(Routes.home(AppSection.Coding), deepLinks = Routes.deepLinks(Routes.home(AppSection.Coding))) {
         CodingSection()
@@ -19,6 +42,29 @@ fun NavGraphBuilder.codingRoutes(navigator: AppNavigator) {
         val paneId = entry.arguments?.getString("paneId").orEmpty()
         CodingSessionScreen(initialId = "$computer/$paneId", onBack = { navigator.back() })
     }
+    composable(AGENTS_ROUTE, deepLinks = Routes.deepLinks(AGENTS_ROUTE)) { entry ->
+        val computer = entry.arguments?.getString("computer").orEmpty()
+        val paneId = entry.arguments?.getString("paneId").orEmpty()
+        CodingSessionScreen(initialId = "$computer/$paneId", onBack = { navigator.back() }, initialPart = CodingPart.Agents)
+    }
+    composable(PROJECT_ROUTE, deepLinks = Routes.deepLinks(PROJECT_ROUTE)) { entry ->
+        CodingProjectScreen(projectId = entry.arguments?.getString("projectId").orEmpty(), onBack = { navigator.back() })
+    }
+    composable(ASSIGN_ROUTE, deepLinks = Routes.deepLinks(ASSIGN_ROUTE)) { entry ->
+        CodingAssignScreen(
+            isHandoffFirst = entry.arguments?.getString("handoff") == "true",
+            accountKey = entry.arguments?.getString("account").orEmpty(),
+            onBack = { navigator.back() },
+        )
+    }
+    composable(SETTINGS_ROUTE, deepLinks = Routes.deepLinks(SETTINGS_ROUTE)) { entry ->
+        CodingProjectSettingsScreen(projectId = entry.arguments?.getString("project").orEmpty(), onBack = { navigator.back() })
+    }
+    composable(PROMPTS_ROUTE, deepLinks = Routes.deepLinks(PROMPTS_ROUTE)) { entry ->
+        CodingPromptsScreen(projectId = entry.arguments?.getString("projectId").orEmpty(), onBack = { navigator.back() })
+    }
+    composable(CODING_PROJECTS_ROUTE, deepLinks = Routes.deepLinks(CODING_PROJECTS_ROUTE)) { CodingProjectsScreen(onBack = { navigator.back() }) }
+    composable(CODING_QUESTIONS_ROUTE, deepLinks = Routes.deepLinks(CODING_QUESTIONS_ROUTE)) { CodingOneByOneScreen(onBack = { navigator.back() }) }
     composable("coding/open", deepLinks = Routes.deepLinks("coding/open")) {
         CodingOpenScreen(onBack = { navigator.back() }, onOpened = { computer, paneId ->
             navigator.back()

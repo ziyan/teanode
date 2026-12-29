@@ -59,6 +59,7 @@ fun FeedInfoSheet(item: AgentFeedItemView, actions: FeedActions, onDismiss: () -
             "goal" -> R.string.feed_source_goal
             "alert" -> R.string.feed_source_alert
             "coding_session" -> R.string.feed_source_coding_session
+            "coding_project" -> R.string.feed_source_coding_project
             else -> R.string.feed_source_agent
         },
     )

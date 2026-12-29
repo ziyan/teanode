@@ -102,6 +102,8 @@ class NotificationActionsTest {
         assertEquals(NotificationDestination.Shopping(null, "l1"), destination("""{"notificationKind":"shopping","shoppingListId":"l1","title":"t","body":"b"}"""))
         assertEquals(NotificationDestination.Coding("laptop", "p3"), destination("""{"notificationKind":"herdr_question","computer":"laptop","paneId":"p3","title":"t","body":"b"}"""))
         assertEquals(NotificationDestination.CodingHome, destination("""{"notificationKind":"herdr_question","title":"t","body":"b"}"""))
+        assertEquals(NotificationDestination.CodingProject("p1"), destination("""{"notificationKind":"coding_question","codingProjectId":"p1","codingQuestionId":"q1","title":"t","body":"b"}"""))
+        assertEquals(NotificationDestination.CodingHome, destination("""{"notificationKind":"coding_question","title":"t","body":"b"}"""))
         assertEquals(NotificationDestination.JournalDay("2026-10-26"), destination("""{"notificationKind":"journalEveningQuestion","journalDay":"2026-10-26","title":"t","body":"b"}"""))
         assertEquals(NotificationDestination.Conversation("conv"), destination("""{"notificationKind":"message","conversationId":"conv","title":"t","body":"b"}"""))
         assertEquals(NotificationDestination.Main, destination("""{"notificationKind":"message","title":"t","body":"b"}"""))

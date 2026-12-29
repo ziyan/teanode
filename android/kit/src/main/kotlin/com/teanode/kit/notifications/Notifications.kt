@@ -34,7 +34,7 @@ import javax.crypto.spec.SecretKeySpec
 @Serializable
 data class NotificationContent(
     /**
-     * alert, herdr_question, goal_needs_you, speak_first, message, approval, question, answer, circle, chat,
+     * alert, herdr_question, coding_question, goal_needs_you, speak_first, message, approval, question, answer, circle, chat,
      * skill_share_call, photo, location, shopping, journalEveningQuestion, agent_feed, test, or, in a push that rings, call (a call
      * rings, `callId` names it) and call_ended (it no longer rings this phone).
      */
@@ -55,6 +55,9 @@ data class NotificationContent(
     val computer: String? = null,
     val paneId: String? = null,
     val questionFingerprint: String? = null,
+    /** For a coding project's question (coding_question), the project and the question, so that tapping it opens the project. */
+    val codingProjectId: String? = null,
+    val codingQuestionId: String? = null,
     /** For the journal's evening question, the day it asks about. */
     val journalDay: String? = null,
     /** For an urgent card of the agent's feed (`agent_feed`), the card, so that its choices answer it and tapping it opens it. */

@@ -41,6 +41,7 @@ class NotificationOpeningTest {
     @Test fun `a coding question opens its session and a journal question its day`() {
         assertEquals(listOf("coding/home", "coding/session/laptop/pane-1"), NotificationOpening.routesOf(NotificationDestination.Coding("laptop", "pane-1")))
         assertEquals(listOf("coding/home"), NotificationOpening.routesOf(NotificationDestination.CodingHome))
+        assertEquals(listOf("coding/home", "coding/project/p1"), NotificationOpening.routesOf(NotificationDestination.CodingProject("p1")))
         assertEquals(listOf("journal/home", "journal/day/2026-03-14"), NotificationOpening.routesOf(NotificationDestination.JournalDay("2026-03-14")))
     }
 

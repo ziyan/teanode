@@ -27033,6 +27033,7 @@ a.feed-file-row:hover {
 .coding-progress-words {
   grid-column: 1 / -1;
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .coding-usage {

@@ -11,7 +11,14 @@ import (
 
 var swiftLine = regexp.MustCompile(`static let (\w+) = "((?:query|mutation) [^"\n]*)"`)
 
-// The client, the dashboard and the iPhone app write their documents by hand; each is read
+// A document of the Android app is a constant written as strings joined with +.
+var (
+	kotlinConstant = regexp.MustCompile(`const val (\w+) =\s*((?:"(?:[^"\\]|\\.)*"[\s+]*)+)`)
+	kotlinString   = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"`)
+	kotlinEscapes  = strings.NewReplacer(`\$`, "$", `\n`, "\n", `\"`, `"`)
+)
+
+// The client, the dashboard and the two phone apps write their documents by hand; each is read
 // from where it is written and validated against the schema.
 func TestEveryCodingTeamDocumentIsValidAgainstTheSchema(t *testing.T) {
 	world := newAvatarWorld(t)
@@ -35,6 +42,24 @@ func TestEveryCodingTeamDocumentIsValidAgainstTheSchema(t *testing.T) {
 	}
 	for _, match := range swiftLine.FindAllStringSubmatch(string(raw), -1) {
 		documents["iPhone "+match[1]] = match[2]
+	}
+	const android = "../../../../android/kit/src/main/kotlin/com/teanode/kit/coding/CodingTeam.kt"
+	if raw, err = os.ReadFile(android); err != nil {
+		t.Fatalf("ReadFile %s: %s", android, err)
+	}
+	androidCount := 0
+	for _, match := range kotlinConstant.FindAllStringSubmatch(string(raw), -1) {
+		var document strings.Builder
+		for _, part := range kotlinString.FindAllStringSubmatch(match[2], -1) {
+			document.WriteString(kotlinEscapes.Replace(part[1]))
+		}
+		if strings.HasPrefix(document.String(), "query") || strings.HasPrefix(document.String(), "mutation") {
+			documents["Android "+match[1]] = document.String()
+			androidCount++
+		}
+	}
+	if androidCount < 12 {
+		t.Errorf("only %d documents were found in %s", androidCount, android)
 	}
 	if dashboardCount < 11 {
 		t.Errorf("only %d documents were found in %s", dashboardCount, dashboard)

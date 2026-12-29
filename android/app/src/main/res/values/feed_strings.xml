@@ -21,6 +21,7 @@
     <string name="feed_source_goal">A goal of yours posted it.</string>
     <string name="feed_source_alert">Your agent thought you should know.</string>
     <string name="feed_source_coding_session">A coding session asked you.</string>
+    <string name="feed_source_coding_project">Status of the coding project.</string>
     <string name="feed_source_agent">Your agent posted it.</string>
     <string name="feed_more_cards">More cards</string>
     <string name="feed_agenda_meeting">Meeting</string>

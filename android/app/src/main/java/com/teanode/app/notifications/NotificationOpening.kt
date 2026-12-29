@@ -1,5 +1,6 @@
 package com.teanode.app.notifications
 
+import com.teanode.app.coding.codingProjectRoute
 import com.teanode.app.coding.codingSessionRoute
 import com.teanode.app.journal.JournalRoutes
 import com.teanode.app.settings.SettingsRoutes
@@ -59,7 +60,7 @@ object NotificationOpening {
         NotificationDestination.Circles -> AppSection.Settings
         is NotificationDestination.Location -> AppSection.Location
         is NotificationDestination.Shopping -> AppSection.Shopping
-        is NotificationDestination.Coding, NotificationDestination.CodingHome -> AppSection.Coding
+        is NotificationDestination.Coding, is NotificationDestination.CodingProject, NotificationDestination.CodingHome -> AppSection.Coding
         is NotificationDestination.JournalDay -> AppSection.Journal
         NotificationDestination.Feed -> AppSection.Feed
         is NotificationDestination.Conversation, NotificationDestination.Main -> AppSection.Agent
@@ -80,6 +81,7 @@ object NotificationOpening {
                 else -> listOf(partRoute)
             }
             is NotificationDestination.Coding -> listOf(partRoute, codingSessionRoute(destination.computer, destination.paneId))
+            is NotificationDestination.CodingProject -> listOf(partRoute, codingProjectRoute(destination.projectId))
             is NotificationDestination.JournalDay -> if (destination.day.isEmpty()) listOf(partRoute) else listOf(partRoute, JournalRoutes.day(destination.day))
             // Location opens on the map with the person selected: the screen reads [LocationOpening].
             is NotificationDestination.Location, NotificationDestination.CodingHome, NotificationDestination.Main, NotificationDestination.Feed -> listOf(partRoute)
