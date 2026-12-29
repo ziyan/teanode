@@ -44,7 +44,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$EVENT_NAME" = pull_request ]; then
-            changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- ios/)
+            changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- ios/ .github/workflows/ios.yml)
           fi
           if [ "$EVENT_NAME" != pull_request ] || [ -n "$changed" ]; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
@@ -127,6 +127,7 @@ jobs:
         with:
           name: simulator
           path: ios/simulator.tar
+          overwrite: true
           retention-days: 1
           if-no-files-found: error
 
@@ -956,6 +957,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screenshots-${{ matrix.shard }}
+          overwrite: true
           path: ios/screenshots
 
   # Signs the app and uploads it to App Store Connect, where it appears in
