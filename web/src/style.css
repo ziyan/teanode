@@ -11389,6 +11389,8 @@ main.content:has(> .knowledge-frame) {
    of whatever held it: in a list whose rows run to the edges, and which
    therefore has no padding of its own, it sat in the top corner. */
 .loading {
+  /* In the middle of its space, not of the column that text is kept to. */
+  max-width: none;
   padding: var(--space-4);
   text-align: center;
 }
@@ -26925,6 +26927,44 @@ a.feed-file-row:hover {
 
 .coding-team .coding-card h3 {
   margin: 0;
+}
+
+/* A card not read yet: a heading and lines, as faint bars. */
+.coding-outline {
+  display: grid;
+  gap: var(--space-4);
+  animation: coding-outline 1.6s ease-in-out infinite alternate;
+}
+
+.coding-outline > span {
+  width: 92%;
+  height: 12px;
+  border-radius: var(--radius-1);
+  background: var(--border);
+}
+
+.coding-outline > span:first-child {
+  width: 120px;
+  height: 16px;
+}
+
+.coding-outline > span:nth-child(3n) {
+  width: 74%;
+}
+
+@keyframes coding-outline {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coding-outline {
+    animation: none;
+  }
 }
 
 .coding-team .coding-card > h3 {

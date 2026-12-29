@@ -963,3 +963,28 @@ export function FactRows({ factRows }: { factRows: TeamFactRow[] }) {
     </dl>
   )
 }
+
+// CodingLoading stands where the Coding page's cards will be until the first
+// answer: their outlines, so that nothing jumps when they are filled.
+export function CodingLoading({ hasOverview }: { hasOverview?: boolean }) {
+  const { t } = useTranslation()
+  const outline = (lineCount: number) => (
+    <section className="card coding-card coding-outline" aria-hidden="true">
+      {Array.from({ length: lineCount }, (_, index) => (
+        <span key={index} />
+      ))}
+    </section>
+  )
+  return (
+    <div role="status" aria-label={t('common.loading')}>
+      {hasOverview ? (
+        <div className="coding-overview">
+          {outline(4)}
+          {outline(4)}
+        </div>
+      ) : null}
+      {outline(6)}
+      {hasOverview ? null : outline(4)}
+    </div>
+  )
+}
