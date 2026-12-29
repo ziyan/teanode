@@ -14,6 +14,7 @@ import (
 // from the same place, or one from an instance that lost the bot, send
 // nothing twice.
 func TestAgentChannelRelayMovesOnceFromWhereItWasRead(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -61,6 +62,7 @@ func TestAgentChannelRelayMovesOnceFromWhereItWasRead(t *testing.T) {
 // conversation's newest message: what was said while nobody listened is
 // not sent to the chat all at once.
 func TestAgentChannelRelayStartsFromTheNewestMessageWhenLinked(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

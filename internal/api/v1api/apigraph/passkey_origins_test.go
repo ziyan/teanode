@@ -8,6 +8,7 @@ import (
 // The dashboard's port is part of the origin a browser signs, so a server
 // on a port other than 443 allows the relying party with that port too.
 func TestDefaultPasskeyOriginsCarryTheDashboardPort(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		listen string
 		want   []string

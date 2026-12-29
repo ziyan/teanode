@@ -10,6 +10,7 @@ import (
 )
 
 func TestRecordingIngestUsesConfiguredSourceSchedule(test *testing.T) {
+	test.Parallel()
 	fixture := newRecordingCurationFixture(test, 1)
 	var source *models.AgentKnowledgeSource
 	run := &Run{settings: fixture.worker.settings}

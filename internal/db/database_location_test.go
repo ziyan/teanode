@@ -72,6 +72,7 @@ func locationVisit(placeId, key string, arrivedMinute, departedMinute int) *mode
 // measured and not by when it arrived, and a position that cannot be on the
 // earth is refused with the rest of its batch.
 func TestPositionsAreStoredOnceAndTheLatestIsFound(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -132,6 +133,7 @@ func TestPositionsAreStoredOnceAndTheLatestIsFound(t *testing.T) {
 // A point is in the nearest of the person's places whose radius holds it, and
 // in nobody else's.
 func TestAPointIsInTheNearestPlaceThatHoldsIt(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -184,6 +186,7 @@ func TestAPointIsInTheNearestPlaceThatHoldsIt(t *testing.T) {
 }
 
 func TestAPlaceTakesItsDefaultsAndRefusesWhatCannotBe(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -223,6 +226,7 @@ func TestAPlaceTakesItsDefaultsAndRefusesWhatCannotBe(t *testing.T) {
 // Moving a place farther than its radius drops what the provider said about
 // the old position, so that it is named again; a name the person gave stays.
 func TestMovingAPlaceFartherThanItsRadiusMakesItWaitToBeNamedAgain(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -269,6 +273,7 @@ func TestMovingAPlaceFartherThanItsRadiusMakesItWaitToBeNamedAgain(t *testing.T)
 // map's, a label can be put on and taken off, and nobody can change a place
 // that is not theirs.
 func TestAPersonNamesLabelsAndMovesTheirPlaces(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -361,6 +366,7 @@ func TestAPersonNamesLabelsAndMovesTheirPlaces(t *testing.T) {
 // Places list labeled first, then the ones the person named, then the rest,
 // each by last visit, with the number of visits.
 func TestPlacesListInTheOrderAPersonCaresAbout(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -454,6 +460,7 @@ func TestPlacesListInTheOrderAPersonCaresAbout(t *testing.T) {
 
 // The search reads the OpenStreetMap name and the address too.
 func TestPlacesAreFoundByTheirMapNameAndAddress(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -474,6 +481,7 @@ func TestPlacesAreFoundByTheirMapNameAndAddress(t *testing.T) {
 // Reporting a visit again completes it, and visits a few minutes apart at one
 // place are one visit.
 func TestVisitsAreCompletedByALaterReportAndJoinedWhenCloseTogether(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -590,6 +598,7 @@ func TestVisitsAreCompletedByALaterReportAndJoinedWhenCloseTogether(t *testing.T
 // A new arrival at a place the person is still recorded at is the same visit,
 // and a departure ends the visit in progress, never before it started.
 func TestTheVisitInProgressIsEndedOnce(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -625,6 +634,7 @@ func TestTheVisitInProgressIsEndedOnce(t *testing.T) {
 }
 
 func TestVisitsListNewestFirstWithTheirPlaces(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -714,6 +724,7 @@ func TestVisitsListNewestFirstWithTheirPlaces(t *testing.T) {
 // Forgetting a visit takes that visit alone; its place goes with it only when
 // no visit is left and the person did not name or label it.
 func TestForgettingAVisitKeepsThePlace(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -776,6 +787,7 @@ func TestForgettingAVisitKeepsThePlace(t *testing.T) {
 // Erasing a range takes the positions and visits that began in it, then the
 // places left with nothing, except the ones the person made their own.
 func TestErasingLocationHistoryKeepsWhatThePersonNamed(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -858,6 +870,7 @@ func TestErasingLocationHistoryKeepsWhatThePersonNamed(t *testing.T) {
 // Places wait for a name in turn, one instance at a time, and a provider's
 // answer never replaces a name the person gave.
 func TestPlacesAreClaimedForNamingOnceAndNamedByTheProvider(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	userId := dbtest.CreateUser(t, database, "location-claim")
@@ -944,6 +957,7 @@ func TestPlacesAreClaimedForNamingOnceAndNamedByTheProvider(t *testing.T) {
 }
 
 func TestWhatAProviderAnsweredIsRecordedWithoutReplacingAPersonsName(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -1010,6 +1024,7 @@ func TestWhatAProviderAnsweredIsRecordedWithoutReplacingAPersonsName(t *testing.
 // sends a batch again until the server has answered, and a key it already sent
 // must find the visit it became, not make a new one.
 func TestTheKeyOfAJoinedVisitStillFindsTheVisit(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -1075,6 +1090,7 @@ func TestTheKeyOfAJoinedVisitStillFindsTheVisit(t *testing.T) {
 // moment of the arrival; a departure alone does not, and an older arrival
 // delivered late does not end a later visit.
 func TestAnArrivalEndsTheVisitsStillOpenElsewhere(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -1135,6 +1151,7 @@ func TestAnArrivalEndsTheVisitsStillOpenElsewhere(t *testing.T) {
 // A departure reported before the arrival already stored is the arrival, not a
 // refusal of the batch it came in.
 func TestADepartureBeforeTheStoredArrivalIsClamped(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -1154,6 +1171,7 @@ func TestADepartureBeforeTheStoredArrivalIsClamped(t *testing.T) {
 // A place made from text a provider or a caller supplied is held to the width
 // of its columns, and control characters do not get in.
 func TestAPlaceKeepsOnlyTextThatFitsAndIsPrintable(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -1179,6 +1197,7 @@ func TestAPlaceKeepsOnlyTextThatFitsAndIsPrintable(t *testing.T) {
 // A place can be taken for naming by the one who just made it, once, and not
 // when it is named, claimed lately or gone.
 func TestOnePlaceCanBeClaimedToNameRightAway(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -1210,6 +1229,7 @@ func TestOnePlaceCanBeClaimedToNameRightAway(t *testing.T) {
 // An arrival at the place where the person already has an open visit joins it,
 // and the visit stays open: the person is still there.
 func TestAnArrivalAtThePlaceOfTheOpenVisitKeepsItOpen(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -1234,6 +1254,7 @@ func TestAnArrivalAtThePlaceOfTheOpenVisitKeepsItOpen(t *testing.T) {
 // Places wait for a name a few of each person's at a time, and only for people
 // who may use Location.
 func TestOnlyAFewPlacesOfOnePersonAreClaimedAndOnlyForPeopleWhoMayUseLocation(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	var busyId, quietId, deniedId string
@@ -1269,6 +1290,7 @@ func TestOnlyAFewPlacesOfOnePersonAreClaimedAndOnlyForPeopleWhoMayUseLocation(t 
 // The people among some candidates that a location reaches are found in one
 // query. When the owner's roles do not give location:use, nobody is reached.
 func TestFilterLocationGranteesAndTheOwnersPermission(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -1314,6 +1336,7 @@ func TestFilterLocationGranteesAndTheOwnersPermission(t *testing.T) {
 // naming job leaves it, even for a move within its radius, and it is called by
 // the first part of the address unless the person named it.
 func TestAPlaceSavedWithATypedAddressKeepsItAndIsNotNamedAgain(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -1381,6 +1404,7 @@ func TestAPlaceSavedWithATypedAddressKeepsItAndIsNotNamedAgain(t *testing.T) {
 // the naming job leaves it alone. A blank address takes it away, and the
 // place is then named from the map again.
 func TestATypedAddressSurvivesMovingThePlaceAndABlankOneTakesItAway(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

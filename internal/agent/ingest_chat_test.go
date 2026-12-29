@@ -13,6 +13,7 @@ import (
 // what was said before is not read, what is said after is filed once by day as
 // a chat document, and a pass with nothing new files nothing.
 func TestAChatSourceReadsWhatIsSaidAfterItWasSwitchedOn(test *testing.T) {
+	test.Parallel()
 	database, worker, run, fixture := ingestionPageFixture(test)
 	var chat *models.Chat
 	var source *models.AgentKnowledgeSource
@@ -118,6 +119,7 @@ func chatRows() []*models.AgentMessage {
 // inside the fence under a one-line name; a round's words and calls are put
 // back together; the message that started the turn is left for the caller.
 func TestAChatIsReadAsTheOwnerReadsIt(test *testing.T) {
+	test.Parallel()
 	rows := chatTurnRows(chatRows(), "user-ann", "agent-ann", "08")
 	history := historyOf(rows, "")
 	roles := []string{}
@@ -146,6 +148,7 @@ func TestAChatIsReadAsTheOwnerReadsIt(test *testing.T) {
 
 // What somebody writes cannot end the fence or smuggle a line into the name.
 func TestAnotherMembersWordsCannotEscapeTheFence(test *testing.T) {
+	test.Parallel()
 	rows := chatTurnRows(chatRows(), "user-ann", "agent-ann", "")
 	history := historyOf(rows, "")
 	last := history[len(history)-1]
@@ -160,6 +163,7 @@ func TestAnotherMembersWordsCannotEscapeTheFence(test *testing.T) {
 // A compaction in a chat stands in for the messages up to the one it names,
 // whichever table they are in.
 func TestACompactionInAChatSkipsToTheMessageItNames(test *testing.T) {
+	test.Parallel()
 	rows := chatRows()
 	rows = append(rows, &models.AgentMessage{ID: "09", Role: "compaction", Content: "They spoke about Thursday."})
 	history := historyOf(chatTurnRows(rows, "user-ann", "agent-ann", "08"), "06")
@@ -228,6 +232,7 @@ func TestAVoiceMessageIsReadAsItsLengthAndWords(test *testing.T) {
 // What is filed is not changed, so a chat's knowledge waits for the words of a
 // voice message before it files the message, and files what came before.
 func TestAChatSourceFilesAVoiceMessageOnceItHasItsWords(test *testing.T) {
+	test.Parallel()
 	database, worker, run, fixture := ingestionPageFixture(test)
 	var chat *models.Chat
 	var source *models.AgentKnowledgeSource

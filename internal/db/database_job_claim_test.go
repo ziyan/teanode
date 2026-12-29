@@ -13,6 +13,7 @@ import (
 )
 
 func TestOldJobClaimCannotFinishAReplacement(test *testing.T) {
+	test.Parallel()
 	for _, nextInstance := range []string{"first-instance", "other-instance"} {
 		test.Run(nextInstance, func(test *testing.T) {
 			database, closeDatabase := dbtest.AcquireDatabase(test)
@@ -65,6 +66,7 @@ func TestOldJobClaimCannotFinishAReplacement(test *testing.T) {
 // A job that renews its claim is not put back in the queue as a lost one, and
 // an old claim cannot renew a replacement.
 func TestRenewedJobClaimIsNotReleased(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -105,6 +107,7 @@ func TestRenewedJobClaimIsNotReleased(test *testing.T) {
 }
 
 func TestJobClaimMigrationCanBeReversedAndReapplied(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var migration *migrations.Migration
@@ -150,6 +153,7 @@ func TestJobClaimMigrationCanBeReversedAndReapplied(test *testing.T) {
 }
 
 func TestAQueuedJobIsPostponedOnlyLater(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -187,6 +191,7 @@ func TestAQueuedJobIsPostponedOnlyLater(test *testing.T) {
 // Retrying every dead job puts back the ones of the kind asked for, or all
 // of them, and leaves a job that is not dead alone.
 func TestRetryAgentJobsPutsBackDeadJobs(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -240,6 +245,7 @@ func TestRetryAgentJobsPutsBackDeadJobs(test *testing.T) {
 // open jobs and roll the whole retry back: each agent, kind and subject comes
 // back once, and not at all while it has open work.
 func TestRetryAgentJobsReopensOneDeadJobForEachKeyAndSkipsOpenWork(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -293,6 +299,7 @@ func TestRetryAgentJobsReopensOneDeadJobForEachKeyAndSkipsOpenWork(test *testing
 // the kinds that send something to somebody, which would act now on what was
 // true when they died. Naming the kind retries a recent one of those.
 func TestRetryAgentJobsLeavesOldAndOutwardJobs(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -360,6 +367,7 @@ func TestRetryAgentJobsLeavesOldAndOutwardJobs(test *testing.T) {
 // by its name, and no others: not another provider's, not one that failed
 // for some other reason, and not a provider whose name only looks alike.
 func TestJobsWaitingOnAnAllowanceAreWoken(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {

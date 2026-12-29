@@ -49,6 +49,7 @@ func lessonAnswering(prompt string) string {
 // it with its commands and how each ended, from results kept as they are in
 // a transcript.
 func TestWorkThatACommandVerifiedTeachesALesson(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorldThatEmbeds(t, lessonAnswering)
 	workDone(t, world, "0")
 	world.remember(t)
@@ -80,6 +81,7 @@ func TestWorkThatACommandVerifiedTeachesALesson(t *testing.T) {
 // The same stretch of work with no command that succeeded asks nothing
 // about lessons: what the assistant said it did is not evidence.
 func TestWorkNoCommandVerifiedTeachesNothing(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorldThatEmbeds(t, lessonAnswering)
 	workDone(t, world, "2")
 	world.remember(t)
@@ -167,6 +169,7 @@ func lessonPages(t *testing.T, world *rememberWorld) map[string]int {
 // used to lose, is filed; a part's lessons are verified by its own commands
 // only, so one citing a command of another part is dropped.
 func TestALongSessionIsReadInPartsAndItsStartTeaches(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorldThatEmbeds(t, longSessionAnswering(""))
 	longWorkDone(t, world)
 	world.remember(t)
@@ -190,6 +193,7 @@ func TestALongSessionIsReadInPartsAndItsStartTeaches(t *testing.T) {
 // An answer that cannot be read loses that part's lessons alone: the
 // first part's lesson is filed and the conversation is filed to its end.
 func TestAnUnreadablePartLosesOnlyItsOwnLessons(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorldThatEmbeds(t, longSessionAnswering("the model wandered off"))
 	longWorkDone(t, world)
 	world.remember(t)
@@ -217,6 +221,7 @@ func TestAnUnreadablePartLosesOnlyItsOwnLessons(t *testing.T) {
 // filed and the mark stops where they stopped, short of the end of the
 // window, so the rest is read by the next run.
 func TestAPartNotAnsweredLeavesTheRestUnread(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorldThatEmbeds(t, longSessionAnswering(providerRefuses))
 	longWorkDone(t, world)
 	world.remember(t)

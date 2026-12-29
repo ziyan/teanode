@@ -23,6 +23,7 @@ func (self *journalFixture) dream(t *testing.T) *models.AgentDream {
 // never today, and no day older than the depth unless the person asked for it;
 // it counts what it wrote.
 func TestTheDreamWritesFinishedDaysAndSkipsTodayAndOldDays(t *testing.T) {
+	t.Parallel()
 	fixture := newJournalFixture(t, nil)
 	today, yesterday, fiveAgo := fixture.dayAgo(0), fixture.dayAgo(1), fixture.dayAgo(5)
 	tooOld, asked := fixture.dayAgo(models.JournalNarrativeDepthDays+30), fixture.dayAgo(models.JournalNarrativeDepthDays+40)
@@ -50,6 +51,7 @@ func TestTheDreamWritesFinishedDaysAndSkipsTodayAndOldDays(t *testing.T) {
 // narrative was: the person changed their words, or told it something was
 // wrong. A day that is unchanged is left alone, however often a dream runs.
 func TestTheDreamWritesAStaleDayAgainAndNoOther(t *testing.T) {
+	t.Parallel()
 	fixture := newJournalFixture(t, nil)
 	first, second := fixture.dayAgo(1), fixture.dayAgo(2)
 	fixture.words(t, first, "marker-first")
@@ -85,6 +87,7 @@ func TestTheDreamWritesAStaleDayAgainAndNoOther(t *testing.T) {
 
 // One dream writes every day that needs it, however many.
 func TestTheDreamWritesEveryDayThatNeedsIt(t *testing.T) {
+	t.Parallel()
 	fixture := newJournalFixture(t, nil)
 	for count := 1; count <= 12; count++ {
 		fixture.words(t, fixture.dayAgo(count), fmt.Sprintf("marker-%02d", count))
@@ -103,6 +106,7 @@ func TestTheDreamWritesEveryDayThatNeedsIt(t *testing.T) {
 // A person without the journal has nothing written, and a night with no
 // budget writes nothing.
 func TestTheDreamSkipsAPersonWithoutTheJournalAndANightWithoutBudget(t *testing.T) {
+	t.Parallel()
 	fixture := newJournalFixture(t, nil, models.PermissionAgentUse)
 	fixture.words(t, fixture.dayAgo(1), "marker")
 	fixture.dream(t)
@@ -122,6 +126,7 @@ func TestTheDreamSkipsAPersonWithoutTheJournalAndANightWithoutBudget(t *testing.
 // A day whose writing was refused is left alone for a day, and tried again
 // after, or when the person asks.
 func TestTheDreamDoesNotAskAgainAtOnceForADayItRefused(t *testing.T) {
+	t.Parallel()
 	fixture := newJournalFixture(t, func(string) string {
 		return `{"headline": "x", "narrative": "See [[mail:invented]].", "choices": [], "coverPhotoId": ""}`
 	})
@@ -157,6 +162,7 @@ func weekOf(t *testing.T, day string) string {
 // is not written again within a day of its last writing, and is when that day
 // is over and a day below it has changed.
 func TestTheDreamWritesTheWeeksMonthsAndYearsAboveTheDaysOnceADay(t *testing.T) {
+	t.Parallel()
 	fixture := newJournalFixture(t, nil)
 	first, second := fixture.dayAgo(2), fixture.dayAgo(3)
 	fixture.words(t, first, "marker-first")
@@ -229,6 +235,7 @@ func (self *journalFixture) storeDayPage(t *testing.T, day, narrative string, ch
 // answer that goes past that is refused and asked again, and a year's
 // chapters must be days of the year.
 func TestAWeekMayNameOnlyWhatItsDaysNamed(t *testing.T) {
+	t.Parallel()
 	fixture := newJournalFixture(t, nil)
 	week := weekOf(t, fixture.dayAgo(10))
 	first, _ := journal.AddDays(week, 1)
@@ -272,6 +279,7 @@ func TestAWeekMayNameOnlyWhatItsDaysNamed(t *testing.T) {
 
 // A year's chapters are days of the year, in order, with a title.
 func TestAYearsChaptersMustBeDaysOfTheYear(t *testing.T) {
+	t.Parallel()
 	input := &journalPeriodInput{Target: models.JournalTarget{PeriodKind: models.JournalPeriodYear, PeriodStart: "2026-01-01"}, Start: "2026-01-01", End: "2026-12-31", allowed: map[string]bool{}}
 	answer := func(chapters ...models.JournalChapter) *journalPeriodAnswer {
 		return &journalPeriodAnswer{Headline: "A year", Narrative: "A year of docks.", Chapters: chapters}
@@ -300,6 +308,7 @@ func TestAYearsChaptersMustBeDaysOfTheYear(t *testing.T) {
 // A mood that came from Apple Health is in a week's prompt only while the
 // person lets the agent read Health; the one they chose always is.
 func TestAWeekHasAHealthMoodOnlyUnderTheSwitch(t *testing.T) {
+	t.Parallel()
 	fixture := newJournalFixture(t, nil, models.PermissionJournalUse, models.PermissionAgentUse, models.PermissionHealthUse)
 	week := weekOf(t, fixture.dayAgo(10))
 	chosenDay, _ := journal.AddDays(week, 1)

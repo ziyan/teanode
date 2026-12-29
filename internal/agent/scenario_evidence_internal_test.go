@@ -18,6 +18,7 @@ import (
 // drew from the first. The reflection repeats the record and confirms
 // nothing new, so three supporting facts rest on two inputs.
 func TestScenarioEvidenceIsTracedToItsInputs(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -131,6 +132,7 @@ func TestScenarioEvidenceIsTracedToItsInputs(t *testing.T) {
 // A question may name as evidence only what was filed before it: a record,
 // a conversation step or one of its messages.
 func TestScenarioEvidenceMustNameWhatWasFiledBefore(t *testing.T) {
+	t.Parallel()
 	write := func(evidence string) string {
 		path := filepath.Join(t.TempDir(), "scenario.json")
 		content := `{"name": "named", "steps": [
@@ -159,6 +161,7 @@ func TestScenarioEvidenceMustNameWhatWasFiledBefore(t *testing.T) {
 // failed answer is reported as missed, and a source no question could be
 // answered from would read as a memory that knew nothing.
 func TestScenarioAnswerSourcesAreCheckedFirst(t *testing.T) {
+	t.Parallel()
 	if err := checkScenarioAnswerSources([]string{"memory", "sources", "both", "memory@planned", "survey", "agent@low"}); err != nil {
 		t.Fatalf("every known source is taken: %s", err)
 	}

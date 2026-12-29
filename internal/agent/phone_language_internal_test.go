@@ -13,6 +13,7 @@ import (
 // to: the one they chose, else the one their dashboard or app was last shown
 // in, else English. The names in it are as they were written.
 func TestANotificationIsInTheLanguageOfThePersonItIsFor(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	for _, each := range []struct {
 		locale, localeSeen   string

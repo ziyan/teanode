@@ -44,6 +44,7 @@ func lockTimeoutOf(test *testing.T, tx *gorm.DB) string {
 // transaction (a circle change that ended shares) does not wait under whatever
 // was left of it.
 func TestAChangeOfPasswordsPutsBackTheLockTimeout(test *testing.T) {
+	test.Parallel()
 	tx := openDeadlineTestTransaction(test)
 	before := lockTimeoutOf(test, tx)
 
@@ -86,6 +87,7 @@ func TestAChangeOfPasswordsPutsBackTheLockTimeout(test *testing.T) {
 // The deadline is one for the whole change: a wait later in it gets only what
 // is left, never a fresh five seconds, and never zero, which would be no limit.
 func TestTheLockWaitsOfOneChangeShareOneDeadline(test *testing.T) {
+	test.Parallel()
 	tx := openDeadlineTestTransaction(test)
 	waitOf := func() time.Duration {
 		if err := limitPasswordsLockWait(tx); err != nil {

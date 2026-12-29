@@ -83,6 +83,7 @@ func isNotFound(err error) bool { return errors.Is(err, db.ErrNotFound) }
 // people it is shared with directly or through a circle, and nobody else. A
 // person who shares a circle with the owner but was given nothing has nothing.
 func TestWhoReachesAnAlbumAndAtWhatLevel(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -176,6 +177,7 @@ func TestWhoReachesAnAlbumAndAtWhatLevel(test *testing.T) {
 // circle's admins, and never shared further. Its photos stay the photos of
 // whoever added them.
 func TestACirclesAlbumBelongsToItsMembers(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -302,6 +304,7 @@ func TestACirclesAlbumBelongsToItsMembers(test *testing.T) {
 // Sharing needs a circle in common, says not found rather than why, and
 // sharing again changes what the grantee has instead of adding a share.
 func TestSharingAnAlbumNeedsACircleInCommonAndRepeatingChangesIt(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -388,6 +391,7 @@ func TestSharingAnAlbumNeedsACircleInCommonAndRepeatingChangesIt(test *testing.T
 // A person who may contribute adds their own photos and takes out the ones they
 // added; a viewer does neither; the owner takes out any.
 func TestContributorsAddAndRemoveOnlyTheirOwnPhotos(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -448,6 +452,7 @@ func TestContributorsAddAndRemoveOnlyTheirOwnPhotos(test *testing.T) {
 // not a search for its words, not a distance from it, and not by the album's
 // owner reading the photos others added, unless the share includes places.
 func TestAnAlbumListingHoldsPlacesBack(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -554,6 +559,7 @@ func TestAnAlbumListingHoldsPlacesBack(test *testing.T) {
 // The list of a person's albums has their own, their circles' and those shared
 // with them, each marked with whose it is and what the person may do.
 func TestAlbumsAreListedWithWhoseTheyAreAndWhatThePersonMayDo(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -608,6 +614,7 @@ func TestAlbumsAreListedWithWhoseTheyAreAndWhatThePersonMayDo(test *testing.T) {
 
 // Everybody who reads an album, for telling them when photos are added.
 func TestWhoReadsAnAlbum(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -653,6 +660,7 @@ func TestWhoReadsAnAlbum(test *testing.T) {
 
 // The face route finds whose photo a face is in before anything else.
 func TestAFacesPhotoBelongsToItsOwner(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -676,6 +684,7 @@ func TestAFacesPhotoBelongsToItsOwner(test *testing.T) {
 // and the photos people put in albums they no longer reach. Somebody who still
 // shares another circle keeps everything.
 func TestLeavingACircleEndsWhatItAllowedInAlbums(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -778,6 +787,7 @@ func TestLeavingACircleEndsWhatItAllowedInAlbums(test *testing.T) {
 // Deleting a circle, and a circle whose last member leaves, take its albums
 // with it and what it allowed, each member's cleanup as if they had left.
 func TestDeletingACircleEndsItsAlbumsAndWhatItAllowed(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -831,6 +841,7 @@ func TestDeletingACircleEndsItsAlbumsAndWhatItAllowed(test *testing.T) {
 
 // A circle whose last member leaves is deleted, with its albums.
 func TestTheLastMemberLeavingTakesTheCirclesAlbumAway(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -864,6 +875,7 @@ func TestTheLastMemberLeavingTakesTheCirclesAlbumAway(test *testing.T) {
 // Taking a share back takes with it the photos the people it reached put in the
 // album, and leaves the photos of people who still reach it some other way.
 func TestUnsharingTakesTheirPhotosOutWithTheirAccess(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -920,6 +932,7 @@ func TestUnsharingTakesTheirPhotosOutWithTheirAccess(test *testing.T) {
 // them (the circle membership lock), so each is made before the leaving and
 // cleaned up by it, or after it and refused.
 func TestAShareOrAPhotoMadeAsSomebodyLeavesIsNotLeftBehind(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -1018,6 +1031,7 @@ func TestAShareOrAPhotoMadeAsSomebodyLeavesIsNotLeftBehind(test *testing.T) {
 // contributor added, whose place the contributor shared with nobody. The
 // access answer, the distance filter and both kinds of search agree.
 func TestAnAlbumSharesPlacesCoverOnlyTheOwnersPhotos(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -1080,6 +1094,7 @@ func TestAnAlbumSharesPlacesCoverOnlyTheOwnersPhotos(test *testing.T) {
 // photos:use, as Location, Health and calendar shares do, and a disabled
 // contributor's photos reach nobody else in an album that is still reachable.
 func TestADisabledOrUnpermittedOwnersAlbumsReachNobody(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -1178,6 +1193,7 @@ func shareAlbumWithFaceNames(test *testing.T, transaction db.Transaction, owner 
 // is their own. Turning them on and off is a change of the share, and does not
 // touch the places.
 func TestFaceNamesReachOnlyThroughAShareThatIncludesThem(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -1276,6 +1292,7 @@ func TestFaceNamesReachOnlyThroughAShareThatIncludesThem(test *testing.T) {
 // A photo of an account that lost photos:use reaches nobody else, in an album
 // of another person as in its own, as a disabled account's does.
 func TestAPhotoOfSomebodyWithoutPhotosUseReachesNobodyElse(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -1330,6 +1347,7 @@ func TestAPhotoOfSomebodyWithoutPhotosUseReachesNobodyElse(test *testing.T) {
 // was disabled, as opening and listing do, or the album would promise more
 // than the reader can open.
 func TestAnAlbumCountAndCoverLeaveOutPhotosThatCannotBeOpened(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -1374,6 +1392,7 @@ func TestAnAlbumCountAndCoverLeaveOutPhotosThatCannotBeOpened(test *testing.T) {
 // Telling people about new photos goes to the people the album opens for, so a
 // share from an owner who is disabled or has lost photos:use tells nobody.
 func TestWhoReadsAnAlbumLeavesOutShareesOfAnOwnerWhoSharesNothing(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {

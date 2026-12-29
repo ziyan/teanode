@@ -25,6 +25,7 @@ import (
 // questions their agent cannot answer, and every one of them sends them
 // chasing an answer it already has.
 func TestRehearsalCannotCallAFailedRetrievalAGap(t *testing.T) {
+	t.Parallel()
 	// No registry, so nothing to ask with. The path is the same one a
 	// provider that does not answer takes.
 	configuration := config.Default()
@@ -40,6 +41,7 @@ func TestRehearsalCannotCallAFailedRetrievalAGap(t *testing.T) {
 // And a retrieval that did happen and found nothing is a gap, which is
 // the verdict the phase exists to produce.
 func TestRehearsalCallsAnEmptyGraphAGap(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

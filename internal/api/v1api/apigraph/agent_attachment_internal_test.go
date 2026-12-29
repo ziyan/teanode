@@ -13,6 +13,7 @@ import (
 // A phone's video player asks for a range of bytes, then for more, and
 // gives up on a server that answers each with the whole file.
 func TestAnAttachmentIsServedByTheByteRangeAskedFor(test *testing.T) {
+	test.Parallel()
 	attachment := &models.AgentAttachment{ID: "attachment-1", Name: "walkthrough.mp4", ContentType: "video/mp4", CreatedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)}
 	content := []byte("0123456789")
 
@@ -43,6 +44,7 @@ func TestAnAttachmentIsServedByTheByteRangeAskedFor(test *testing.T) {
 // PDF, text or an artifact is handed over as a download, whatever type it
 // was uploaded as.
 func TestAnUnknownAttachmentIsADownload(test *testing.T) {
+	test.Parallel()
 	attachment := &models.AgentAttachment{ID: "attachment-2", Name: "page.html", ContentType: "text/html"}
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/agent/attachments/attachment-2", nil)
 	recorder := httptest.NewRecorder()

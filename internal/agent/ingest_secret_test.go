@@ -15,6 +15,7 @@ import (
 // declares, and a required one not yet filled in stops the reading with a
 // word on how to fill it.
 func TestATypedSourceIsSentItsSecrets(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	configuration := config.Default()

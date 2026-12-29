@@ -42,6 +42,7 @@ func (self *recordingOperations) Permissions() *models.EffectivePermissions {
 // that is true and a priority that names one do, and the dates and sender
 // always do.
 func TestAMailSearchNarrowsOnlyByWhatWasAskedFor(t *testing.T) {
+	t.Parallel()
 	tool := FullCatalog().Get("mail_search")
 	if tool == nil {
 		t.Skip("mail_search is not in this catalog")

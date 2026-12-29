@@ -28,6 +28,7 @@ import (
 // asked with stream on and answers in server-sent events; the object it
 // ends with is what becomes the insight.
 func TestTriageThroughTheWorker(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

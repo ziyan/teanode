@@ -27,6 +27,7 @@ const describedRound = `{"id":"s1","model":"m","choices":[{"delta":{"content":"{
 // with something said since it was last described; one still moving, or
 // already described since its last message, is left alone.
 func TestQuietConversationsAreDescribed(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -134,6 +135,7 @@ func TestQuietConversationsAreDescribed(t *testing.T) {
 // it read are not put into a name that the list and the picker show. The same
 // conversation without a call of either is described as usual.
 func TestAConversationThatReadHealthIsNotDescribed(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -240,6 +242,7 @@ func TestAConversationThatReadHealthIsNotDescribed(t *testing.T) {
 // request is made for the others, and a later look finds the model held and
 // asks nothing.
 func TestConversationsAreNotDescribedWhileTheModelIsHeld(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

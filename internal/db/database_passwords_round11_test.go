@@ -17,6 +17,7 @@ import (
 // models.PasswordRowsMost - models.PasswordRowsForProgramsMost places short, and
 // the person's own tap goes on adding items there.
 func TestAProgramStopsMakingItemsBeforeTheLastPlacesThePersonKeeps(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -82,6 +83,7 @@ func sharedFromOneOwner(test *testing.T, database db.Database, owner, recipient 
 // item still reaches them. The waiting list leaves the recipient out, since no
 // key would be stored for them, and still names a recipient who has room.
 func TestOneOwnerCannotShareMoreThanTheMostItemsWithOnePerson(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -143,6 +145,7 @@ func TestOneOwnerCannotShareMoreThanTheMostItemsWithOnePerson(test *testing.T) {
 // are left out of it, so a device does not try for them on every pass; a pair
 // that fits, listed beside many that do not, is not lost to them.
 func TestTheWaitingListSkipsRecipientsWhoHaveTooMuchShared(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -192,6 +195,7 @@ func TestTheWaitingListSkipsRecipientsWhoHaveTooMuchShared(test *testing.T) {
 // bounds on what is shared with a person count the row as stored, and a longer
 // replacement would take the person past them without being counted.
 func TestAReplacementKeyIsNeverLongerThanTheRowItReplaces(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -251,6 +255,7 @@ func putItemVersion(test *testing.T, database db.Database, itemId string, revisi
 // needing a new key, and it has a new revision. Only a tap may, and only on the
 // revision the device read, for an item of their own that is not deleted.
 func TestListingAndRestoringAnEarlierVersionOfAnItem(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -391,6 +396,7 @@ func versionsBytesMatch(test *testing.T, database db.Database) {
 // stays right through every way a version comes and goes: a save, the thinning
 // of old ones, the sweep, deleting an item forever and erasing everything.
 func TestTheBytesOfKeptVersionsAreCountedByTheDatabase(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld

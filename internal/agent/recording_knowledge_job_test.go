@@ -54,6 +54,7 @@ func newRecordingKnowledgeJob(database *recordingKnowledgeJobDatabase) (*Agent, 
 
 // The job reads the recording one slice per transaction until the pass is finished.
 func TestRecordingKnowledgeJobReadsEverySlice(test *testing.T) {
+	test.Parallel()
 	database := &recordingKnowledgeJobDatabase{slicesPerPass: 12}
 	worker, run := newRecordingKnowledgeJob(database)
 	if err := worker.runRecordingKnowledge(test.Context(), run); err != nil {
@@ -67,6 +68,7 @@ func TestRecordingKnowledgeJobReadsEverySlice(test *testing.T) {
 // A naming that lands while the job runs finds it open and queues nothing, so
 // the job reads again when the recording's generation moved.
 func TestRecordingKnowledgeJobReadsAgainWhenTheRecordingChanged(test *testing.T) {
+	test.Parallel()
 	database := &recordingKnowledgeJobDatabase{slicesPerPass: 3, generationAfterSliceCount: 2}
 	worker, run := newRecordingKnowledgeJob(database)
 	if err := worker.runRecordingKnowledge(test.Context(), run); err != nil {
@@ -102,6 +104,7 @@ func (self *recordingKnowledgeSweepTransaction) QueueRecordingKnowledgeSync(user
 
 // The sweep queues a sync for every recording whose knowledge is behind.
 func TestRecordingKnowledgeSweepQueuesEveryRecordingThatIsBehind(test *testing.T) {
+	test.Parallel()
 	database := &recordingKnowledgeSweepDatabase{}
 	worker := &Agent{settings: &Settings{Database: database}}
 	worker.queueRecordingKnowledgeSync(test.Context())

@@ -34,6 +34,7 @@ var theirSentence = regexp.MustCompile(`\[([a-zA-Z0-9]+)\] them: (.+)`)
 // different. Tuesday's run knows nothing of Wednesday's and both are
 // doing their job, so the check has to be at the write.
 func TestRememberingTheSameThingTwiceKeepsItOnce(t *testing.T) {
+	t.Parallel()
 	// The same sentence, twice over. A fold nobody watches is only safe
 	// where there is provably nothing to lose, and that is this: a
 	// rewording may be the same statement or may be the next thing the
@@ -70,6 +71,7 @@ func TestRememberingTheSameThingTwiceKeepsItOnce(t *testing.T) {
 // failure -- the second thing the person said about the boat never
 // reaching the page, with nothing anywhere to say it was dropped.
 func TestRememberingTwoDifferentThingsKeepsBoth(t *testing.T) {
+	t.Parallel()
 	facts, everyRow := rememberOnTwoDays(t, []string{
 		"Marigold is the neighbour's boat, and they repaint it every spring.",
 		"Marigold is moored at the pier at the end of the towpath.",
@@ -90,6 +92,7 @@ func TestRememberingTwoDifferentThingsKeepsBoth(t *testing.T) {
 // recall never carried 3100, and nothing anywhere said that a decision
 // had been made. Both stand now.
 func TestRememberingAChangedAmountKeepsBoth(t *testing.T) {
+	t.Parallel()
 	facts, _ := rememberOnTwoDays(t, []string{
 		"Marigold costs the neighbours 4200 a year to keep afloat.",
 		"Marigold costs the neighbours 3100 a year to keep afloat.",

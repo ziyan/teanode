@@ -215,6 +215,7 @@ func TestAReplacedCardKeepsItsPictureAndAChangedOneDropsTheOld(t *testing.T) {
 // A post naming a photo that is not the person's is refused, and media that
 // cannot be shown are refused with words the model can act on.
 func TestAPostWithMediaThatCannotBeShownIsRefused(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	rowIndex := 3
 	for _, test := range []struct {

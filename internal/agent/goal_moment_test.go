@@ -11,6 +11,7 @@ import (
 // A goal's moment comes once, in the person's zone, and never
 // again: past it, there is no next time, and the moment is dropped.
 func TestNextCronAtOneMoment(t *testing.T) {
+	t.Parallel()
 	location, _ := time.LoadLocation("America/New_York")
 	after := time.Date(2026, 9, 10, 12, 0, 0, 0, location)
 	next, err := nextCron("@at 2026-09-12 09:00", after, location)
@@ -36,6 +37,7 @@ func TestNextCronAtOneMoment(t *testing.T) {
 // "@in 5m" is a distance from now, stored as the moment it means, so that
 // it does not move with every look at it.
 func TestResolveRelative(t *testing.T) {
+	t.Parallel()
 	location, _ := time.LoadLocation("America/New_York")
 	now := time.Date(2026, 9, 10, 12, 0, 0, 0, location)
 	for input, want := range map[string]string{
@@ -63,6 +65,7 @@ func TestResolveRelative(t *testing.T) {
 // a moment that has passed is dropped, the same time twice is kept once,
 // and nonsense is refused. The next time is the soonest of them.
 func TestSettlingAGoalsTimes(t *testing.T) {
+	t.Parallel()
 	owner := &models.User{Timezone: "America/New_York"}
 	location, _ := time.LoadLocation("America/New_York")
 	now := time.Date(2026, 9, 10, 12, 0, 0, 0, location) // a Thursday

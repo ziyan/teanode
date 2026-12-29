@@ -671,6 +671,7 @@ func TestJournalRewriteForgetPinUnlinkSettingsAndErase(test *testing.T) {
 
 // An excerpt is cut at its width, and money is written in whole units and cents.
 func TestJournalExcerptAndMoneyWords(test *testing.T) {
+	test.Parallel()
 	if got := journalExcerpt("  A   spaced\n out text that goes on and on ", 12); got != "A spaced ou…" {
 		test.Errorf("an excerpt: %q", got)
 	}

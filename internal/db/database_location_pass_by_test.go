@@ -14,6 +14,7 @@ import (
 // near it is a pass-by and is deleted; a short one with a stop in it, a long
 // one, one nothing says the speed of, and a visit iOS noticed stay.
 func TestPassBysAreDeleted(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -108,6 +109,7 @@ func TestPassBysAreDeleted(t *testing.T) {
 // The departure of a visit iOS noticed finds the visit by the second it
 // arrived in; a visit from a place's circle is not found that way.
 func TestAVisitIsFoundByItsArrival(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

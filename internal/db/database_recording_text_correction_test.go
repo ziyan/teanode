@@ -78,6 +78,7 @@ func createTextCorrectionRerun(test *testing.T, fixture *transcriptFixture, clie
 }
 
 func TestRecordingTextCorrectionsPreserveVersionsAndReconcileMemory(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -274,6 +275,7 @@ func TestRecordingTextCorrectionsPreserveVersionsAndReconcileMemory(test *testin
 }
 
 func TestACorrectedPassageCarriesTheNotesItRetired(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -370,6 +372,7 @@ func TestACorrectedPassageCarriesTheNotesItRetired(test *testing.T) {
 }
 
 func TestACorrectedPassageKeepsTheNotesFiledAfterItsCorrection(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)

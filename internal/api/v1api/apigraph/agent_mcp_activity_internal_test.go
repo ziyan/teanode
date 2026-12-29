@@ -10,6 +10,7 @@ import (
 
 // A tool called over MCP reads back as who called what, and what came back.
 func TestADirectCallIsFiledAsWhoCalledWhat(test *testing.T) {
+	test.Parallel()
 	title, messages := mcpTranscript("An assistant", "shell", json.RawMessage(`{"command": "ls -la"}`), "total 0", nil)
 
 	if title != `An assistant: shell {"command":"ls -la"}` {
@@ -31,6 +32,7 @@ func TestADirectCallIsFiledAsWhoCalledWhat(test *testing.T) {
 
 // A failed call says so in its title, where a list is scanned.
 func TestAFailedCallSaysSoInItsTitle(test *testing.T) {
+	test.Parallel()
 	title, messages := mcpTranscript("An assistant", "todo", json.RawMessage(`{"action":"list"}`), "", errors.New("no list here"))
 	if !strings.HasSuffix(title, "(failed)") {
 		test.Errorf("the title %q does not say it failed", title)
@@ -43,6 +45,7 @@ func TestAFailedCallSaysSoInItsTitle(test *testing.T) {
 // What is kept is capped, and a title fits its column, without splitting a
 // character.
 func TestALargeCallIsCutToWhatIsWorthKeeping(test *testing.T) {
+	test.Parallel()
 	huge := strings.Repeat("字", mcpRecordedCharacters+50)
 	title, messages := mcpTranscript(strings.Repeat("名", 300), "filesystem", json.RawMessage(`{"action":"read"}`), huge, nil)
 	if count := len([]rune(title)); count > mcpTitleCharacters {
@@ -67,6 +70,7 @@ func TestALargeCallIsCutToWhatIsWorthKeeping(test *testing.T) {
 // goes in as an argument; a record of the call is read long after, by
 // whoever opens the activity list.
 func TestASecretIsNotKeptInTheRecord(test *testing.T) {
+	test.Parallel()
 	arguments, answer := keptOf(json.RawMessage(`{"password":"a-password-for-a-test"}`), `{"secret":"a-token-for-a-test"}`, nil, true)
 	if strings.Contains(string(arguments), "a-password") || strings.Contains(answer, "a-token") {
 		test.Errorf("kept %s and %q", arguments, answer)

@@ -49,6 +49,7 @@ func countWatchJobs(t *testing.T, database db.Database, agentId string) int64 {
 // interval between them, not one each, even when the first look has already
 // finished.
 func TestWatchesAreQueuedOncePerIntervalByTheInstancesTogether(t *testing.T) {
+	t.Parallel()
 	server := (&judgingModel{}).serve(t)
 	fixture := newAlertFixtureWith(t, server.URL, "UTC")
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
@@ -103,6 +104,7 @@ func holdingRow(t *testing.T, database db.Database, agentId, computerName string
 // the one it is attached to; with no instance holding it the look is made
 // as it always was, once the computer is back.
 func TestAWatchWaitsForTheInstanceThatHasTheComputer(t *testing.T) {
+	t.Parallel()
 	server := (&judgingModel{}).serve(t)
 	fixture := newAlertFixtureWith(t, server.URL, "UTC")
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
@@ -151,6 +153,7 @@ func TestAWatchWaitsForTheInstanceThatHasTheComputer(t *testing.T) {
 // instance instead of marking the source as waiting for its computer; with no
 // instance holding it the source waits for the computer, as it always did.
 func TestASourceWaitsForTheInstanceThatHasItsComputer(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixtureWith(t, "", "UTC")
 	fixture.worker.settings.Instance = "first"
 	other := anotherInstance(fixture.worker, "other")
@@ -211,6 +214,7 @@ func TestASourceWaitsForTheInstanceThatHasItsComputer(t *testing.T) {
 // written is still recorded as held, and a detach that leaves nothing attached
 // removes the row.
 func TestADetachRightAfterAReattachKeepsTheComputerRecorded(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixtureWith(t, "", "UTC")
 	fixture.worker.settings.Instance = "first"
 	agentId := fixture.agent.ID
@@ -236,6 +240,7 @@ func TestADetachRightAfterAReattachKeepsTheComputerRecorded(t *testing.T) {
 // A row another instance has written is not removed by this instance's
 // detaching, and the instance starting forgets only its own rows.
 func TestAnInstanceLetsGoOfOnlyItsOwnComputers(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixtureWith(t, "", "UTC")
 	fixture.worker.settings.Instance = "first"
 	agentId := fixture.agent.ID
@@ -264,6 +269,7 @@ func TestAnInstanceLetsGoOfOnlyItsOwnComputers(t *testing.T) {
 
 // A run of the memory check is queued by one caller at a time per agent.
 func TestAnEvaluationIsQueuedByOneInstanceAtATime(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixtureWith(t, "", "UTC")
 	other := anotherInstance(fixture.worker, "other")
 	if err := fixture.database.TransactionContext(t.Context(), func(tx db.Transaction) error {
@@ -294,6 +300,7 @@ func TestAnEvaluationIsQueuedByOneInstanceAtATime(t *testing.T) {
 // The evening question is asked by one instance at a time: the one that finds
 // another in the middle of asking leaves the person to it.
 func TestTheEveningQuestionIsAskedByOneInstanceAtATime(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	fixture.askAt(t, "21:00")
 	zone := journal.Zone(fixture.owner)
@@ -319,6 +326,7 @@ func TestTheEveningQuestionIsAskedByOneInstanceAtATime(t *testing.T) {
 
 // A conversation another instance has taken to describe is left to it.
 func TestAConversationIsDescribedByOneInstance(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixtureWith(t, "", "UTC")
 	fixture.worker.settings.Registry = &llm.Registry{}
 	var conversation *models.AgentConversation
@@ -353,6 +361,7 @@ func TestAConversationIsDescribedByOneInstance(t *testing.T) {
 // A sweep every instance runs on its own clock is taken once for the whole
 // server, and again an interval later.
 func TestASweepIsTakenOnceForTheWholeServer(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	take := func(now time.Time) bool {
@@ -381,6 +390,7 @@ func TestASweepIsTakenOnceForTheWholeServer(t *testing.T) {
 // Two turns that find a person's token expired together refresh it once, and
 // both end with the new one.
 func TestTwoTurnsRefreshAPersonsTokenOnce(t *testing.T) {
+	t.Parallel()
 	var refreshCount atomic.Int32
 	tokenServer := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		refreshCount.Add(1)

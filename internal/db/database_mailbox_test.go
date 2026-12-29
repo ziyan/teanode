@@ -13,6 +13,7 @@ import (
 // a new UID in the new folder and the old one logged as expunged; and the
 // message's retention clock starts only when the last item lets go.
 func TestMailboxItemsReferenceOneMessage(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -142,6 +143,7 @@ func TestMailboxItemsReferenceOneMessage(t *testing.T) {
 // Flags stamp the item with the folder's next modseq, so a client asking
 // "what changed since" gets exactly the changed ones.
 func TestFlagsMoveTheModSeq(t *testing.T) {
+	t.Parallel()
 	dbtest.RunTransaction(t, func(tx db.Transaction) {
 		user, err := tx.CreateUser(&models.User{Username: "flagger"})
 		if err != nil {
@@ -184,6 +186,7 @@ func TestFlagsMoveTheModSeq(t *testing.T) {
 // Pinning is a timestamp, so the rail can show the pins in the order they
 // were made, and unpinning clears it.
 func TestFolderPinsKeepTheirOrder(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -254,6 +257,7 @@ func TestFolderPinsKeepTheirOrder(test *testing.T) {
 // nothing else ever sets the category it asks about, so until somebody turns
 // an agent on the rule matches nothing at all.
 func TestANewMailboxStartsWithTheUnwantedRule(t *testing.T) {
+	t.Parallel()
 	dbtest.RunTransaction(t, func(tx db.Transaction) {
 		user, err := tx.CreateUser(&models.User{Username: "newcomer"})
 		if err != nil {

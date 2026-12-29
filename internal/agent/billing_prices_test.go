@@ -243,6 +243,7 @@ func (self *billingFixture) auditedPrices(test *testing.T) []*models.AuditEvent 
 }
 
 func TestCheckProviderPricesFollowsTheBill(test *testing.T) {
+	test.Parallel()
 	fixture := newBillingFixture(test)
 	// A day older than the 400 kept is removed by the check.
 	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
@@ -409,6 +410,7 @@ func TestCheckProviderPricesFollowsTheBill(test *testing.T) {
 }
 
 func TestCheckProviderPricesRefusedKey(test *testing.T) {
+	test.Parallel()
 	fixture := newBillingFixture(test)
 	fixture.isRefusing.Store(true)
 	before := fixture.provider()

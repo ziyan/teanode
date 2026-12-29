@@ -12,6 +12,7 @@ import (
 // places near a point, places by their OpenStreetMap object, how often each
 // place was visited, and a visit by the key the phone gave it.
 func TestLocationLookups(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

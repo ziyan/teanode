@@ -11,6 +11,7 @@ import (
 )
 
 func TestDeliveryWorkersClaimDisjointBatchesWithoutWaiting(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	test.Cleanup(closeDatabase)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -76,6 +77,7 @@ func TestDeliveryWorkersClaimDisjointBatchesWithoutWaiting(test *testing.T) {
 }
 
 func TestStorageRetryCannotOverwriteAnotherDeliveryLease(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var delivery *models.Delivery

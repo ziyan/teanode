@@ -35,6 +35,7 @@ func answerLocationsWith(t *testing.T, run *AskRun, answering *AskRun, answer fu
 // A turn written in the dashboard asks the browser, naming the drawer that
 // sent it, and is told where it is.
 func TestLocateAsksTheBrowserTheTurnWasWrittenIn(t *testing.T) {
+	t.Parallel()
 	run := batchRun()
 	defer run.cancel()
 	run.settings.DrawerID = "drawer-1"
@@ -67,6 +68,7 @@ func TestLocateAsksTheBrowserTheTurnWasWrittenIn(t *testing.T) {
 // Anywhere but the dashboard in a browser there is nobody's browser to
 // ask, and the turn is told so rather than kept waiting.
 func TestLocateSaysThereIsNoBrowserOffTheDashboard(t *testing.T) {
+	t.Parallel()
 	for _, surface := range []string{"cli", "telegram", "mail", "extension", ""} {
 		run := batchRun()
 		run.settings.Surface = surface
@@ -87,6 +89,7 @@ func TestLocateSaysThereIsNoBrowserOffTheDashboard(t *testing.T) {
 // The browser saying why it cannot is passed on, and so is a place that
 // is not on the earth refused.
 func TestLocateTellsWhyTheBrowserCannotSay(t *testing.T) {
+	t.Parallel()
 	run := batchRun()
 	defer run.cancel()
 	answerLocationsWith(t, run, run, func() LocationAnswer {
@@ -107,6 +110,7 @@ func TestLocateTellsWhyTheBrowserCannotSay(t *testing.T) {
 // own id; the drawer answers it there, and the answer reaches the turn
 // that asked.
 func TestALocationAnswerToASteeredMessageReachesTheTurnThatAsked(t *testing.T) {
+	t.Parallel()
 	running := batchRun()
 	defer running.cancel()
 	steered := batchRun()

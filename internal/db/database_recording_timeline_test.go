@@ -25,6 +25,7 @@ func completeTimelineFixture(test *testing.T, fixture *transcriptFixture, transc
 }
 
 func TestRecordingTimelineUsesLatestCompletedVersionsAndBoundedOwnedPages(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	completeTimelineFixture(test, fixture, "First version.")
 	finishRecordingFixtureJob(test, fixture)

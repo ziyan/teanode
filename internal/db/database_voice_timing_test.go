@@ -15,6 +15,7 @@ func waitOfMS(waitMS int) *int { return &waitMS }
 // A spoken turn's timing is kept, listed newest first, and let go of after
 // thirty days; a wait that is not one is refused.
 func TestVoiceTurnTimingsAreKeptAndLetGo(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	var agentId string
@@ -60,6 +61,7 @@ func TestVoiceTurnTimingsAreKeptAndLetGo(t *testing.T) {
 
 // A conversation remembers when a turn in it was last spoken.
 func TestAConversationRemembersWhenItWasSpokenIn(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

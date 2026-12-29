@@ -11,6 +11,7 @@ import (
 // a key, or a signed-in provider's refresh token and account. Losing them
 // would sign a provider out by editing its prices.
 func TestSavingProvidersKeepsTheirCredentials(t *testing.T) {
+	t.Parallel()
 	configuration := &config.Configuration{}
 	configuration.Agent.Providers = []config.AgentProvider{
 		{Name: "keyed", Kind: config.AgentProviderKindOpenAI, APIKey: "a-key"},
@@ -48,6 +49,7 @@ func TestSavingProvidersKeepsTheirCredentials(t *testing.T) {
 // A finished sign-in is saved to the provider it was for, which is created
 // when there is none of that name; a keyed provider of that name refuses it.
 func TestAFinishedSignInIsSavedToItsProvider(t *testing.T) {
+	t.Parallel()
 	configuration := &config.Configuration{}
 	configuration.Agent.Providers = []config.AgentProvider{
 		{Name: "keyed", Kind: config.AgentProviderKindOpenAI, APIKey: "a-key"},
@@ -79,6 +81,7 @@ func TestAFinishedSignInIsSavedToItsProvider(t *testing.T) {
 // and read back the same way. The old model pricing list is ignored on a
 // write and answers empty on a read.
 func TestTheAudioInputPriceIsSavedAndReadBack(t *testing.T) {
+	t.Parallel()
 	configuration := &config.Configuration{}
 	providers := []*AgentProviderParameters{{
 		Name: "priced", Kind: config.AgentProviderKindOpenAI, Enabled: true, PricingInput: 2.5, PricingAudioInput: 6,
@@ -105,6 +108,7 @@ func TestTheAudioInputPriceIsSavedAndReadBack(t *testing.T) {
 // A save of the providers that carries no models keeps the ones each
 // provider has, through a rename too; one that carries them replaces them.
 func TestSavingProvidersKeepsTheirModelEntries(t *testing.T) {
+	t.Parallel()
 	configuration := &config.Configuration{}
 	configuration.Agent.Providers = []config.AgentProvider{{
 		Name: "alpha", Kind: config.AgentProviderKindOpenAI, APIKey: "a-key",
@@ -138,6 +142,7 @@ func TestSavingProvidersKeepsTheirModelEntries(t *testing.T) {
 // redacted marker, carried over a rename, replaced when a new one is given,
 // and dropped when the provider is no longer of kind openai.
 func TestABillingKeyIsStoredAndKeptOnAnOpenAIProvider(t *testing.T) {
+	t.Parallel()
 	configuration := &config.Configuration{}
 	providers := []*AgentProviderParameters{
 		{Name: "keyed", Kind: config.AgentProviderKindOpenAI, Enabled: true, BillingAPIKey: "an-admin-key"},
@@ -205,6 +210,7 @@ func TestABillingKeyIsStoredAndKeptOnAnOpenAIProvider(t *testing.T) {
 // app that does not send it (one older than the field), carried over a
 // rename, and cleared by sending it empty.
 func TestAPrivacyPolicyIsStoredAndKeptByAnAppThatDoesNotSendIt(t *testing.T) {
+	t.Parallel()
 	configuration := &config.Configuration{}
 	policy := " https://models.example.com/privacy "
 	providers := []*AgentProviderParameters{{Name: "keyed", Kind: config.AgentProviderKindOpenAI, Enabled: true, PrivacyURL: &policy}}

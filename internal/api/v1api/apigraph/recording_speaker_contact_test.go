@@ -19,6 +19,7 @@ import (
 // The tie of a speaker to a contact, and the contact fields of the answers,
 // are in the schema the server builds.
 func TestRecordingSpeakerContactDocumentsMatchTheBuiltSchema(test *testing.T) {
+	test.Parallel()
 	schema := buildSchemaForValidation(test)
 	for _, source := range []string{
 		`mutation { SetRecordingSpeakerContact(recordingId: "a", expectedSourceGeneration: 1, speakerIdentityId: "b", addressBookId: "c", contactId: "d") { sourceGeneration speakerIdentities { id contactAddressBookId contactId contactName } } }`,
@@ -175,6 +176,7 @@ func (self *speakerContactWorld) run(test *testing.T, asAgent bool, run func(ctx
 // another contact moves the tie, and no contact removes it. Only the person's
 // own address books count, and their agent may only use the ones it was given.
 func TestSettingASpeakerContactIsTheOwnersAndTheAgentsGrantedBooksOnly(test *testing.T) {
+	test.Parallel()
 	world := aSpeakerContactWorld(test)
 	var identityId string
 	var generation int64
@@ -258,6 +260,7 @@ func TestSettingASpeakerContactIsTheOwnersAndTheAgentsGrantedBooksOnly(test *tes
 // already tied to one is offered with the same, but the agent is only shown
 // the tie of a voice to a book it was given.
 func TestSpeakerNameSuggestionsSayWhichContactTheyAre(test *testing.T) {
+	test.Parallel()
 	world := aSpeakerContactWorld(test)
 	world.run(test, false, func(ctx context.Context, transaction db.Transaction) {
 		source, err := transaction.GetRecording(world.ownerId, world.recordingId)

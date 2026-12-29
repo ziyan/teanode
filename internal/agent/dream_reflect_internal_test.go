@@ -58,6 +58,7 @@ const reflectionAnswerText = `{"reflections": [
 // A theme whose overview is newer than its last reflection gets one; an
 // observation needs two citations of what its prompt showed.
 func TestTheNightReflectsOnATheme(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	provider, sentPrompts := promptedProvider(t, func(string) string { return reflectionAnswerText })
@@ -100,6 +101,7 @@ func TestTheNightReflectsOnATheme(t *testing.T) {
 // observation that passed its checks or retired with a reason, and
 // saying less, or nothing, keeps the rest.
 func TestAReflectionReplacesOrRetiresOnlyWhatItNames(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	var answer atomic.Value
@@ -211,6 +213,7 @@ func TestAReflectionReplacesOrRetiresOnlyWhatItNames(t *testing.T) {
 // The top-level themes are reflected on together once a week, onto the
 // person's own page of reflections.
 func TestTheThemesAreReflectedOnTogetherOnceAWeek(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	answer := `{"reflections": [{"text": "Both themes follow the seasons.", "reflectionKind": "trend", "citations": ["themes/orchard-work", "themes/tide-tables"]}]}`
@@ -261,6 +264,7 @@ func TestTheThemesAreReflectedOnTogetherOnceAWeek(t *testing.T) {
 // that changed while the model was asked is left as it now is, and the
 // rest of the answer is written all the same.
 func TestStandingObservationsAreBoundedAndReadAgainBeforeWriting(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	_, run := digestSplitWorldWith(t, database, "http://127.0.0.1:1", nil)

@@ -17,6 +17,7 @@ import (
 // words; the person changes it, a text that is not one emoji is refused, and
 // a goal stored with none is read with the one its words call for.
 func TestAGoalHasOneEmojiThatCanBeChosenAndChanged(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

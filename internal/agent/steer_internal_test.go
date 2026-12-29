@@ -12,6 +12,7 @@ import (
 // as it decides, it goes on instead; once it has ended, a message is a
 // turn of its own.
 func TestSteeringClosesOnlyWhenNothingWaits(t *testing.T) {
+	t.Parallel()
 	running := &AskRun{}
 	message := &AskRun{}
 	message.ctx, message.cancel = context.WithCancel(context.Background())
@@ -37,6 +38,7 @@ func TestSteeringClosesOnlyWhenNothingWaits(t *testing.T) {
 // it keeps that turn's events for whoever follows the message, and those
 // copies are not replayed beside the turn's own.
 func TestTheFeedReplaysASteeredTurnOnce(t *testing.T) {
+	t.Parallel()
 	conversation := &models.AgentConversation{ID: "conversation-1"}
 	running := &AskRun{ID: "01RUNNING", settings: &AskSettings{Conversation: conversation}}
 	running.events = []Event{

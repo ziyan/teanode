@@ -15,6 +15,7 @@ import (
 // sees is what their permissions admit minus what the operator switched
 // off; and the risk class is the floor of what asks first.
 func TestCatalogIsWellFormedAndFiltered(t *testing.T) {
+	t.Parallel()
 	// The whole catalog, as the worker builds it: the families still in
 	// this package and every tool package imported through tools/all.
 	catalog := FullCatalog()
@@ -78,6 +79,7 @@ func TestCatalogIsWellFormedAndFiltered(t *testing.T) {
 }
 
 func TestSplitDefersBeyondTheThresholdAndSearchFinds(t *testing.T) {
+	t.Parallel()
 	var offered []*Tool
 	for index := 0; index < deferralThreshold+5; index++ {
 		offered = append(offered, &Tool{Name: "tool_" + string(rune('a'+index%26)) + string(rune('a'+index/26)), Family: FamilyDomains, Description: "does a thing", Core: index < 3})
@@ -103,6 +105,7 @@ func TestSplitDefersBeyondTheThresholdAndSearchFinds(t *testing.T) {
 }
 
 func TestRepairHistoryDropsOrphans(t *testing.T) {
+	t.Parallel()
 	history := []llm.ChatMessage{
 		{Role: llm.RoleUser, Content: "hi"},
 		{Role: llm.RoleAssistant, ToolCalls: []llm.ToolCall{{ID: "1", Name: "a"}, {ID: "2", Name: "b"}}},
@@ -117,6 +120,7 @@ func TestRepairHistoryDropsOrphans(t *testing.T) {
 }
 
 func TestAddressMatchesAndHours(t *testing.T) {
+	t.Parallel()
 	if !addressMatches("maria@example.net", "example.net") || !addressMatches("maria@example.net", "@example.net") || !addressMatches("maria@example.net", "Maria@Example.net") || addressMatches("maria@example.net", "other.example") || !addressMatches("a@mail.example.net", "example.net") {
 		t.Fatal("addressMatches")
 	}

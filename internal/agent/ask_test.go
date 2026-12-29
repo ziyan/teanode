@@ -130,6 +130,7 @@ func collect(run *agent.AskRun) []agent.Event {
 // citation; the transcript is kept; a second turn that reaches for
 // delete_forever stops at a confirmation card the person declines.
 func TestAskRunsToolsAndAsksBeforeDestroying(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

@@ -25,6 +25,10 @@ import (
 	"github.com/ziyan/teanode/internal/passwords"
 )
 
+// derivePassphraseKey is passwords.DerivePassphraseKey. The tests remember its
+// answers, since it is slow by design and they unlock the same person often.
+var derivePassphraseKey = passwords.DerivePassphraseKey
+
 // The part of `teanode passwords` that handles keys and items. Nothing the
 // person keeps ever reaches the server in the clear: this file opens the keys
 // the server hands back, opens and seals items, and keeps the opened keys for
@@ -323,7 +327,7 @@ func (self passwordsSecret) secretBytes(setup *client.PasswordsSetupView) ([]byt
 		return nil, fmt.Errorf("the server asked for %d passphrase iterations, which is not from %d to %d; the server may be misbehaving",
 			setup.PassphraseIterationCount, passwords.MinimumIterationCount, passwords.MaximumIterationCount)
 	}
-	return passwords.DerivePassphraseKey(self.Passphrase, salt, setup.PassphraseIterationCount)
+	return derivePassphraseKey(self.Passphrase, salt, setup.PassphraseIterationCount)
 }
 
 // proof is what the server is sent to show the person knows the secret.

@@ -20,6 +20,7 @@ import (
 // names the same conversation: its words are not read as the person's inside a
 // turn that counts as theirs, and it waits its turn instead.
 func TestOnlyAMessageThePersonWroteIsSteeredIntoTheirTurn(t *testing.T) {
+	t.Parallel()
 	for surface, isSteered := range map[string]bool{"mcp": false, "telegram": false, "api": true, "drawer": true} {
 		t.Run(surface, func(t *testing.T) {
 			database, closeDatabase := dbtest.AcquireDatabase(t)

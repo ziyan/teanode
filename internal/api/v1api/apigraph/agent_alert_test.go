@@ -46,6 +46,7 @@ func asListener(principal *api.Principal, tx db.Transaction) context.Context {
 // are no longer used: an older app still sends them, and they are accepted
 // and ignored, so nothing it sends is refused and nothing changes.
 func TestAlertSettingsRoundTrip(t *testing.T) {
+	t.Parallel()
 	database, resolver, principal, created := alertAPIFixture(t)
 	if !created.IsAlertsEnabled || created.AlertQuietStart != "" || created.AlertDailyMost != 0 {
 		t.Fatalf("a new agent alerts, with nothing else set: %+v", created)
@@ -84,6 +85,7 @@ func TestAlertSettingsRoundTrip(t *testing.T) {
 // a target alone, listed, and taken back; an alert listed with what it
 // covered and what a Mute of it offers.
 func TestAlertMutesThroughTheAPI(t *testing.T) {
+	t.Parallel()
 	database, resolver, principal, created := alertAPIFixture(t)
 	var alert *models.AgentAlert
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -150,6 +152,7 @@ func TestAlertMutesThroughTheAPI(t *testing.T) {
 // named twice, listed open or all, stopped, and never reachable by somebody
 // else's agent.
 func TestFollowUpsThroughTheAPI(t *testing.T) {
+	t.Parallel()
 	database, resolver, principal, created := alertAPIFixture(t)
 	var otherFollowUp *models.AgentFollowUp
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -224,6 +227,7 @@ func TestFollowUpsThroughTheAPI(t *testing.T) {
 // A follow-up kind is muted like any other kind of alert, by the word the
 // surfaces offer.
 func TestFollowUpKindsAreMuted(t *testing.T) {
+	t.Parallel()
 	database, resolver, principal, _ := alertAPIFixture(t)
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		ctx := asListener(principal, tx)
@@ -239,6 +243,7 @@ func TestFollowUpKindsAreMuted(t *testing.T) {
 // A person chooses the voice their answers are read aloud in, one of the
 // provider's, and an empty choice goes back to the server's.
 func TestTheSpeakingVoiceIsThePersons(t *testing.T) {
+	t.Parallel()
 	database, resolver, principal, created := alertAPIFixture(t)
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		view, err := resolver.UpdateAgent(asListener(principal, tx), UpdateAgentArguments{SpeechVoice: new(" Cedar ")})
@@ -272,6 +277,7 @@ func TestTheSpeakingVoiceIsThePersons(t *testing.T) {
 // that look like follow-ups and answers how many, and it needs the agent
 // permission.
 func TestBackfillAgentFollowUpsThroughTheAPI(t *testing.T) {
+	t.Parallel()
 	database, resolver, principal, created := alertAPIFixture(t)
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		mailbox, err := tx.CreateMailbox(&models.Mailbox{UserID: created.UserID, Name: "Personal", Agent: &models.AgentMailbox{Granted: true, Triage: &models.AgentTriage{Enabled: true}}})

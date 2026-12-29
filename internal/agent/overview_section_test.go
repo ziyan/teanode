@@ -14,6 +14,7 @@ import (
 // to do; a section a dream rewrote is embedded again and its old vector
 // removed, and the sections that did not change are left as they were.
 func TestOverviewSectionsAreEmbeddedOnceAndFollowRewrites(test *testing.T) {
+	test.Parallel()
 	world := newRememberWorldThatEmbeds(test, func(string) string { return "" })
 	var shed *models.AgentNode
 	setOverview := func(overview string) {
@@ -60,6 +61,7 @@ func TestOverviewSectionsAreEmbeddedOnceAndFollowRewrites(test *testing.T) {
 // overview changed, or that went dormant, loses the vectors it no longer
 // holds, and a vector of another model is never touched.
 func TestAVectorOutsideThePagesReadIsJudgedByItsPage(test *testing.T) {
+	test.Parallel()
 	world := newRememberWorldThatEmbeds(test, func(string) string { return "" })
 	pageIds := map[string]string{}
 	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {

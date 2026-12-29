@@ -160,6 +160,7 @@ func (self *sharingWorld) shareEverything(test *testing.T) {
 // receives in his, with who it came from and whether it came through a circle
 // or by name. A person who shares and receives nothing sees two empty lists.
 func TestListSharingShowsEveryKindOnBothSides(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	world.shareEverything(test)
 
@@ -229,6 +230,7 @@ func TestListSharingShowsEveryKindOnBothSides(test *testing.T) {
 // only while they share a circle with the owner stops being listed when they
 // leave it.
 func TestListSharingLeavesOutWhatThePersonMayNotUseOrNoLongerReaches(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	world.shareEverything(test)
 	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
@@ -249,6 +251,7 @@ func TestListSharingLeavesOutWhatThePersonMayNotUseOrNoLongerReaches(test *testi
 // A person is told when something is shared with them, or widened for them,
 // and the sharer and people it does not reach are not.
 func TestASharedThingIsToldToWhoItReachesAndNotToTheSharer(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	benNotes := func() []string { return world.notesOf(test, world.ben, models.NoteShareReceived) }
 
@@ -320,6 +323,7 @@ func TestASharedThingIsToldToWhoItReachesAndNotToTheSharer(test *testing.T) {
 // Updating an album's share to a higher level tells the person, as sharing it
 // at that level would.
 func TestWideningAnAlbumShareIsToldToo(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	shared := world.call(test, world.ada, fmt.Sprintf(`mutation { SharePhotoAlbum(photoAlbumId: %q, granteeUserId: %q, shareLevel: "view") { id } }`,
 		world.albumID, world.ben.ID))["SharePhotoAlbum"].(map[string]any)
@@ -333,6 +337,7 @@ func TestWideningAnAlbumShareIsToldToo(test *testing.T) {
 // When a person joins a circle, each member who shared with it is told once,
 // with the kinds that person can use.
 func TestOwnersAreToldWhenSomebodyJoinsACircleTheirSharesReach(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	world.call(test, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeCircleId: %q, shareLevel: "current") { id } }`, world.home))
 	world.share(test, world.ada, world.adaCalendar, fmt.Sprintf(`granteeCircleId: %q`, world.home), "busy")
@@ -363,6 +368,7 @@ func TestOwnersAreToldWhenSomebodyJoinsACircleTheirSharesReach(test *testing.T) 
 // Only the person a share was made to can decline it, and only a share made
 // by name; the owner is not told.
 func TestOnlyTheGranteeCanDeclineAShareMadeByName(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	world.shareEverything(test)
 	_, received := world.sharing(test, world.ben)
@@ -426,6 +432,7 @@ func TestOnlyTheGranteeCanDeclineAShareMadeByName(test *testing.T) {
 
 // Declining a share of an album takes out the photos the person added to it.
 func TestDecliningAnAlbumShareTakesOutThePhotosTheGranteeAdded(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	shared := world.call(test, world.ada, fmt.Sprintf(`mutation { SharePhotoAlbum(photoAlbumId: %q, granteeUserId: %q, shareLevel: "contribute") { id } }`,
 		world.albumID, world.ben.ID))["SharePhotoAlbum"].(map[string]any)
@@ -442,6 +449,7 @@ func TestDecliningAnAlbumShareTakesOutThePhotosTheGranteeAdded(test *testing.T) 
 // owner's name, the way the calendar itself is, because its title can say what
 // is in it. From titles up the title is shown.
 func TestListSharingHidesTheTitleOfACalendarSharedAtBusy(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	dbtest.Exec(test, world.database, fmt.Sprintf(`UPDATE "calendar" SET "name" = 'Private appointments' WHERE "id" = '%s'`, world.adaCalendar))
 	world.share(test, world.ada, world.adaCalendar, userGrantee(world.ben), "busy")
@@ -465,6 +473,7 @@ func TestListSharingHidesTheTitleOfACalendarSharedAtBusy(test *testing.T) {
 // member of the circle who may not is not told of them, and nobody whose
 // account is disabled is told of anything.
 func TestAShareIsNotToldToAMemberWhoCannotUseItOrWhoIsDisabled(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	// Dave may use circles and calendars but not the agent, and his agent is on.
 	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
@@ -513,6 +522,7 @@ func TestAShareIsNotToldToAMemberWhoCannotUseItOrWhoIsDisabled(test *testing.T) 
 // already: not when an operator puts in an account that is in, and not when an
 // invitation is answered by an account that is in by now.
 func TestOwnersAreNotToldAgainWhenAMemberWasInTheCircleAlready(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	world.share(test, world.ada, world.adaCalendar, fmt.Sprintf(`granteeCircleId: %q`, world.home), "busy")
 	add := func(user *models.User) string {
@@ -550,6 +560,7 @@ func TestOwnersAreNotToldAgainWhenAMemberWasInTheCircleAlready(test *testing.T) 
 // inside the interval is not told, one after it is, and another share or
 // another person has a turn of its own.
 func TestAShareNoticeIsToldOncePerIntervalAcrossInstances(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	benNotes := func() []string { return world.notesOf(test, world.ben, models.NoteShareReceived) }
 	throttleCount := func() string {
@@ -581,6 +592,7 @@ func TestAShareNoticeIsToldOncePerIntervalAcrossInstances(test *testing.T) {
 // kind: the shares are dormant for their readers, and the owner still sees what
 // is shared in their name.
 func TestListSharingKeepsWhatWasSharedAfterThePermissionIsLost(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	world.call(test, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: "current") { id } }`, world.ben.ID))
 	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
@@ -616,6 +628,7 @@ func TestListSharingKeepsWhatWasSharedAfterThePermissionIsLost(test *testing.T) 
 // not shown to the person it was for, and its owner is told the page is gone
 // and can stop it.
 func TestListSharingMarksASharedPageThatIsGone(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	world.call(test, world.ada, fmt.Sprintf(`mutation { ShareAgentPage(path: "people/kim", granteeUserId: %q) { id } }`, world.ben.ID))
 	dbtest.Exec(test, world.database, `DELETE FROM "agent_node" WHERE "path" = 'people/kim'`)

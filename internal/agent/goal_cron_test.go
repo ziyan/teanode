@@ -11,6 +11,7 @@ import (
 // A cron line is read in the person's zone: every weekday at eight is
 // eight where they are, whatever the server's clock says.
 func TestNextCron(t *testing.T) {
+	t.Parallel()
 	berlin, _ := time.LoadLocation("Europe/Berlin")
 	after := time.Date(2026, 9, 10, 10, 0, 0, 0, berlin) // Thursday
 	for expression, want := range map[string]string{

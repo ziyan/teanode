@@ -12,6 +12,7 @@ import (
 // lately, by name or as any computer of the agent, and only an instance's own
 // row is removed by that instance.
 func TestAComputerIsFoundOnlyWhileItsInstanceIsHeardOf(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 

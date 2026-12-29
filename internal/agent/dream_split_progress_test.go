@@ -12,6 +12,7 @@ import (
 )
 
 func TestDreamSplitCountsUniqueCommittedFacts(test *testing.T) {
+	test.Parallel()
 	for _, fixture := range []struct {
 		name           string
 		groups         string

@@ -23,6 +23,7 @@ func (self *refusesNothingExchange) AutoReplyRefusal(tx db.Transaction, mailbox 
 // days, and the agent does not answer that unasked. A reply being sent was
 // held on purpose, and is not refused for the age of the mail.
 func TestAnAutoReplyIsNotWrittenToOldMail(test *testing.T) {
+	test.Parallel()
 	worker := New(&Settings{Exchange: &refusesNothingExchange{}})
 	run := &Run{Mailbox: &models.Mailbox{ID: "mailbox-one"}}
 	// Scope "list" with nobody on it is the first rung after the age guard

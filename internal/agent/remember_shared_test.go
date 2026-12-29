@@ -17,6 +17,7 @@ import (
 // evidence is that text is refused, counted on the run, and its page is not
 // made. What the person said in the same conversation is filed as always.
 func TestAFactRestingOnASharedPageIsNotFiled(t *testing.T) {
+	t.Parallel()
 	const sharedWords = "Next appointment is Tuesday at three o'clock with Dr Okafor at the clinic."
 	world := newRememberWorld(t, func(prompt string) string {
 		if !strings.Contains(prompt, "What to file") {
@@ -65,6 +66,7 @@ func TestAFactRestingOnASharedPageIsNotFiled(t *testing.T) {
 // A person who says it themselves has said it: the same sentence in a shared
 // page does not take it from them.
 func TestWhatThePersonSaidIsFiledWhateverElseWasRead(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorld(t, func(prompt string) string {
 		if !strings.Contains(prompt, "What to file") {
 			return `{"facts":[]}`
@@ -93,6 +95,7 @@ func TestWhatThePersonSaidIsFiledWhateverElseWasRead(t *testing.T) {
 // A tool result with no marker is the person's own pages, and a fact from what
 // they said is not touched by any of this.
 func TestAConversationWithNoSharedPageIsFiledAsBefore(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorld(t, func(prompt string) string {
 		person := theirMessage.FindStringSubmatch(prompt)
 		if !strings.Contains(prompt, "What to file") || len(person) < 2 {

@@ -104,6 +104,7 @@ const windowRound = `{"id":"b3","model":"m","choices":[{"delta":{"content":"Frid
 // The headless browser opens the carrier's page in a fresh context, reads
 // it, and answers; a run with nobody present may read but not type.
 func TestBrowserToolReadsAPageHeadless(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	chrome, commands := fakeChrome(t)

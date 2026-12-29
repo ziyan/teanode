@@ -69,6 +69,7 @@ func synthesizeOnJudge(configuration *config.Configuration) {
 // before the page, cites only what it was shown, and shows a checkout's
 // page its key files; the next night, with nothing changed, writes none.
 func TestTheNightWritesOverviewsChildrenFirstAndOnlyWhenDue(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	provider, sentPrompts := overviewProvider(t)
@@ -218,6 +219,7 @@ func mustPage(t *testing.T, tx db.Transaction, agentId, path string) *models.Age
 
 // The lines a profile keeps are read back as they are written.
 func TestTheLinesAProfileKeepsAreReadBack(t *testing.T) {
+	t.Parallel()
 	where, computerName, isCheckout := checkoutLocationOf(checkoutLine("~/code/tools/example-app", "workbench"))
 	if !isCheckout || where != "~/code/tools/example-app" || computerName != "workbench" {
 		t.Errorf("checkoutLocationOf: %q %q %v", where, computerName, isCheckout)
@@ -247,6 +249,7 @@ func computerComponent(directory, buildFile string) computer.RepositoryComponent
 // no overview of their own; and whether what it is written from changed
 // since. The prompt says when it shows only the most important of them.
 func TestAnOverviewSaysWhatItCoversAndWhetherItIsCurrent(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	_, run := digestSplitWorld(t, database, "http://127.0.0.1:1")

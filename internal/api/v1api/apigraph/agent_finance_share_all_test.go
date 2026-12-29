@@ -55,6 +55,7 @@ func (self *financeShareWorld) shareAllAsTap(t *testing.T, granteeUserId, grante
 // together, and at the transactions level the transactions of all of them,
 // and nothing in either names an account.
 func TestAllFinanceShareLevelsOverTheAPI(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	byOwner := map[string]any{"ownerUserId": world.ada.ID}
 
@@ -138,6 +139,7 @@ func TestAllFinanceShareLevelsOverTheAPI(t *testing.T) {
 // A read is of one account or of all of a person's finance, never both and
 // never neither.
 func TestAllFinanceReadsAskForOneSubject(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	world.shareAllAsTap(t, world.ben.ID, nil, "transactions")
 	for name, variables := range map[string]map[string]any{
@@ -155,6 +157,7 @@ func TestAllFinanceReadsAskForOneSubject(t *testing.T) {
 // An account linked after the share is covered with no new share, and the
 // reader's numbers add up across currencies and accounts.
 func TestAnAccountLinkedAfterAnAllFinanceShareIsCovered(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	world.shareAllAsTap(t, world.ben.ID, nil, "transactions")
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
@@ -199,6 +202,7 @@ func TestAnAccountLinkedAfterAnAllFinanceShareIsCovered(t *testing.T) {
 // Nobody outside the circle reads anything, however the owner is named, and a
 // person without agent:use is told there is nothing.
 func TestAllFinanceReachesOnlyTheCircle(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	world.shareAllAsTap(t, nil, world.home, "transactions")
 	byOwner := map[string]any{"ownerUserId": world.ada.ID}
@@ -238,6 +242,7 @@ func TestAllFinanceReachesOnlyTheCircle(t *testing.T) {
 // Leaving the circle that made a share to a person possible ends it, so the
 // two do not meet it again in another circle.
 func TestLeavingACircleEndsAnAllFinanceShareToAPerson(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	world.shareAllAsTap(t, world.ben.ID, nil, "spending")
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
@@ -260,6 +265,7 @@ func TestLeavingACircleEndsAnAllFinanceShareToAPerson(t *testing.T) {
 // with the person's own login, so a command line token may keep, narrow and
 // end a share of all finance but never start one or widen it.
 func TestAllFinanceSharesNeedATapToStartOrWiden(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	isTapRequired := func(failures []string) bool {
 		return strings.Contains(strings.Join(failures, "; "), api.TapRequiredPhrase)
@@ -321,6 +327,7 @@ func TestAllFinanceSharesNeedATapToStartOrWiden(t *testing.T) {
 // a share back, and a person who was not told a share exists is told nothing
 // about it.
 func TestAllFinanceShareArgumentsAndOwnership(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	share := world.shareAllAsTap(t, world.ben.ID, nil, "spending")
 
@@ -358,6 +365,7 @@ func TestAllFinanceShareArgumentsAndOwnership(t *testing.T) {
 // others share, and the API refuses it the same way if it reaches the
 // operations some other way, as a command the agent ran on the computer does.
 func TestTheAgentCannotShareOrReadSharedAllFinanceButCanEndAShare(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	share := world.shareAllAsTap(t, world.ben.ID, nil, "transactions")
 	byOwner := map[string]any{"ownerUserId": world.ada.ID}
@@ -419,6 +427,7 @@ func TestTheAgentCannotShareOrReadSharedAllFinanceButCanEndAShare(t *testing.T) 
 // into a circle all of somebody's finance is shared with is sharing it with
 // them, and a command line token cannot do it.
 func TestJoiningACircleAllFinanceIsSharedWithNeedsATap(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		dbtest.GrantPermission(t, tx, world.cora.ID, models.PermissionAgentUse)
@@ -453,6 +462,7 @@ func TestJoiningACircleAllFinanceIsSharedWithNeedsATap(t *testing.T) {
 // An owner who has turned the agent off can still see what they share and end
 // it, though it reaches nobody meanwhile and they cannot start a new share.
 func TestAnOwnerWithTheAgentOffCanListAndEndAllFinanceShares(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	share := world.shareAllAsTap(t, world.ben.ID, nil, "spending")
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
@@ -480,6 +490,7 @@ func TestAnOwnerWithTheAgentOffCanListAndEndAllFinanceShares(t *testing.T) {
 
 // The person card says a person shares all their finance, and at which level.
 func TestReadPersonCardSaysAPersonSharesAllTheirFinance(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 	seedFinance(test, world.database, world.ada)
 	fields := `finance { sectionState allFinanceShareLevel financeAccounts { financeAccountId } }`
@@ -518,6 +529,7 @@ func TestReadPersonCardSaysAPersonSharesAllTheirFinance(test *testing.T) {
 // subject and the scope allAccounts, can be declined when it was made by name,
 // and its note says all of the finance, at a level that has no balance.
 func TestListSharingShowsAShareOfAllFinance(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	seedFinance(test, world.database, world.ada)
 	world.run(test, world.ada, shareAllFinanceQuery, map[string]any{"granteeUserId": world.ben.ID, "granteeCircleId": nil, "financeShareLevel": "spending"})

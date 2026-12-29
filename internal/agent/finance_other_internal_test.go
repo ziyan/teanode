@@ -22,6 +22,7 @@ import (
 // can read but not place has somewhere to go. Hidden, it is not offered,
 // like any hidden spending category.
 func TestCategorizeModelIsOfferedTheOtherCategory(t *testing.T) {
+	t.Parallel()
 	choices := spendingCategoryChoices([]*models.SpendingCategory{
 		{ID: "groceries", SpendingCategoryName: finance.SpendingCategoryGroceries},
 		{ID: "other", SpendingCategoryName: "odds and ends", IsOther: true},

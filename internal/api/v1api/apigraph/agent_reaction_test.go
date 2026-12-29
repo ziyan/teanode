@@ -21,6 +21,7 @@ import (
 // reads the reaction back with the messages, and whoever has the
 // conversation open is told. Nobody else reacts to it or sees it.
 func TestThePersonReactsThroughTheSchemaAndOnlyThePerson(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

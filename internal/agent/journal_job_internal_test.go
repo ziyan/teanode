@@ -50,6 +50,7 @@ func (self *journalFixture) waiting(t *testing.T) (touchUps, narratives []models
 // stored with the digest of both, so that it is known to be made from those
 // words; the original is untouched, and nothing waits afterward.
 func TestATouchUpIsStoredWithTheDigestOfTheOriginalAndHow(t *testing.T) {
+	t.Parallel()
 	fixture := newJournalFixture(t, func(string) string { return "Planted the pear tree today." })
 	day := fixture.dayAgo(1)
 	original := "planted teh pear tree today"
@@ -79,6 +80,7 @@ func TestATouchUpIsStoredWithTheDigestOfTheOriginalAndHow(t *testing.T) {
 // With no instruction the default is stated in the prompt, and the answer is
 // cleaned of the code fence a model sometimes wraps it in.
 func TestATouchUpWithNoInstructionFixesGrammarAndFlow(t *testing.T) {
+	t.Parallel()
 	fixture := newJournalFixture(t, func(string) string { return "```\nA clean line.\n```" })
 	day := fixture.dayAgo(1)
 	fixture.words(t, day, "a clean line")
@@ -100,6 +102,7 @@ func TestATouchUpWithNoInstructionFixesGrammarAndFlow(t *testing.T) {
 // The job makes every touch-up and narrative that waits, looks again for what
 // was asked for while it worked, and ends when nothing waits.
 func TestTheJobLoopsUntilNothingWaits(t *testing.T) {
+	t.Parallel()
 	var fixture *journalFixture
 	fixture = newJournalFixture(t, func(prompt string) string {
 		if strings.Contains(prompt, "'s day, ") && strings.Contains(prompt, "marker-two") {
@@ -139,6 +142,7 @@ func TestTheJobLoopsUntilNothingWaits(t *testing.T) {
 // Asked for again and again while it works, the job has no number of rounds
 // to stop at: it goes on until nothing it has not tried is waiting.
 func TestTheJobGoesOnWhileMoreIsAskedFor(t *testing.T) {
+	t.Parallel()
 	var fixture *journalFixture
 	fixture = newJournalFixture(t, func(prompt string) string {
 		for count := 1; count < 12; count++ {
@@ -166,6 +170,7 @@ func TestTheJobGoesOnWhileMoreIsAskedFor(t *testing.T) {
 
 // A person who no longer holds journal:use has nothing made for them.
 func TestTheJobMakesNothingForAPersonWithoutTheJournal(t *testing.T) {
+	t.Parallel()
 	fixture := newJournalFixture(t, nil, models.PermissionAgentUse)
 	day := fixture.dayAgo(1)
 	fixture.words(t, day, "marker")

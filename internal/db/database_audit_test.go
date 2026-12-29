@@ -23,6 +23,7 @@ func auditEventsOf(t *testing.T, tx db.Transaction, resourceType models.AuditRes
 // A dream finishing writes no row; a person's change writes one with only
 // what changed.
 func TestAgentAuditSkipsBookkeeping(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "audit-bookkeeping")
@@ -73,6 +74,7 @@ func TestAgentAuditSkipsBookkeeping(t *testing.T) {
 
 // Reordering the rules is one audit row for the agent, not one per rule.
 func TestSpendingRuleReorderIsOneAuditRow(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "audit-reorder")

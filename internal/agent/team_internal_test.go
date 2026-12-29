@@ -190,6 +190,7 @@ func newTeamFixture(t *testing.T) *teamFixture {
 }
 
 func TestTheTeamPutsEachSessionInItsProject(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	team, err := fixture.worker.CodingTeam(t.Context(), fixture.agent.ID)
 	if err != nil {
@@ -229,6 +230,7 @@ func TestTheTeamPutsEachSessionInItsProject(t *testing.T) {
 }
 
 func TestQuestionsAreDealtOutAndTheAnswerGoesBack(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	fixture.change(t, &CodingProjectChange{QuestionsShownMost: pointerTo(1)})
 	ask := func(paneId, text string, isUrgent bool) *CodingQuestionResult {
@@ -289,6 +291,7 @@ func TestQuestionsAreDealtOutAndTheAnswerGoesBack(t *testing.T) {
 }
 
 func TestWhoMayAskIsTheProjectsChoice(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	ask := func(paneId string) error {
 		_, err := fixture.worker.AskCodingQuestion(t.Context(), fixture.agent.ID, &CodingQuestionAsk{PaneID: paneId, QuestionText: "Tiles or wood?"})
@@ -308,6 +311,7 @@ func TestWhoMayAskIsTheProjectsChoice(t *testing.T) {
 }
 
 func TestWorkIsTypedOnceTheSessionIsIdle(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	assigned, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "Oven", TaskName: "Hinges", InstructionText: "Start with the door."})
 	if err != nil {
@@ -343,6 +347,7 @@ func TestWorkIsTypedOnceTheSessionIsIdle(t *testing.T) {
 }
 
 func TestAHandoffCarriesTheNoteTheGoalAndTheLead(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	fixture.world.change(func() {
 		fixture.world.reports["p1"].GoalText, fixture.world.reports["p1"].CodingGoalState = "The kitchen is done.", computer.CodingGoalStateActive
@@ -374,6 +379,7 @@ func TestAHandoffCarriesTheNoteTheGoalAndTheLead(t *testing.T) {
 }
 
 func TestAWatcherIsToldOnceAndNotAskedToLook(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	watch := func(ask *CodingWatchAsk) ([]*models.CodingWatch, error) {
 		return fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, ask)
@@ -443,6 +449,7 @@ func TestAWatcherIsToldOnceAndNotAskedToLook(t *testing.T) {
 }
 
 func TestAPullRequestIsWatchedUntilItIsMerged(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	change := &computer.RepositoryChange{ChangeURL: kitchenRepository + "/pull/7", ChangeTitle: "Hang the door", ChangeChecksState: computer.ChangeChecksRunning, ChangeState: computer.ChangeStateOpen}
 	fixture.world.work = computer.RepositoryWork{RepositoryURL: kitchenRepository, AskedChange: change}
@@ -478,6 +485,7 @@ func TestAPullRequestIsWatchedUntilItIsMerged(t *testing.T) {
 }
 
 func TestACommandPromptIsAnsweredOnlyWhereThePersonSaidSo(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	prompt := func(command string) *computer.HerdrSession {
 		question := &computer.HerdrQuestion{QuestionFingerprint: "f", HerdrQuestionKind: computer.HerdrQuestionKindToolApproval, QuestionText: "Bash command\n" + command + "\nDo you want to proceed?",
@@ -529,6 +537,7 @@ func TestACommandPromptIsAnsweredOnlyWhereThePersonSaidSo(t *testing.T) {
 }
 
 func TestTheLeadIsAskedForItsStatusAndTheCardHasIt(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	fixture.useFeed(t)
 	fixture.change(t, &CodingProjectChange{StatusUpdateMinutes: pointerTo(15)})
@@ -569,6 +578,7 @@ func TestTheLeadIsAskedForItsStatusAndTheCardHasIt(t *testing.T) {
 }
 
 func TestALeadThatIsGoneIsOpenedAgain(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	fixture.change(t, &CodingProjectChange{IsLeadKeptRunning: pointerTo(true)})
 	now := time.Now()
@@ -589,6 +599,7 @@ func TestALeadThatIsGoneIsOpenedAgain(t *testing.T) {
 }
 
 func TestWhatIsLeftSaysWhoWorksOnIt(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	mergedAt := time.Now().Add(-time.Hour)
 	fixture.world.change(func() {
@@ -614,6 +625,7 @@ func TestWhatIsLeftSaysWhoWorksOnIt(t *testing.T) {
 }
 
 func TestASessionIsToldItsPartAsItStarts(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	role := func(paneId string, remotes ...string) string {
 		return fixture.worker.codingTeamRole(t.Context(), fixture.agent.ID, &CodingRequest{ComputerName: "laptop", PaneID: paneId, Directory: "/srv/robin/new", RemoteURLs: remotes})
@@ -636,6 +648,7 @@ func TestASessionIsToldItsPartAsItStarts(t *testing.T) {
 }
 
 func TestNumbersInWhatIsSaidBecomeLinks(t *testing.T) {
+	t.Parallel()
 	const gitlab = "https://gitlab.example.com/group/kitchen"
 	for _, each := range []struct{ text, repositoryUrl, want string }{
 		{"see #7 and (#8)", kitchenRepository, "see [#7](" + kitchenRepository + "/issues/7) and ([#8](" + kitchenRepository + "/issues/8))"},
@@ -651,6 +664,7 @@ func TestNumbersInWhatIsSaidBecomeLinks(t *testing.T) {
 }
 
 func TestSessionsAreNotGoneWhileHerdrIsDown(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	if _, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, &CodingWatchAsk{PaneID: "Sink", TargetPaneID: "Oven"}); err != nil {
 		t.Fatal(err)
@@ -676,6 +690,7 @@ func TestSessionsAreNotGoneWhileHerdrIsDown(t *testing.T) {
 }
 
 func TestWhatMayHaveBeenTypedIsNotTypedAgain(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	fixture.world.change(func() { fixture.world.isTypingUncertain = true })
 	if _, err := fixture.worker.AskCodingQuestion(t.Context(), fixture.agent.ID, &CodingQuestionAsk{PaneID: "Sink", QuestionText: "Tiles or wood?"}); err != nil {
@@ -699,6 +714,7 @@ func TestWhatMayHaveBeenTypedIsNotTypedAgain(t *testing.T) {
 }
 
 func TestAReusedPaneIsNotTheLead(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	fixture.world.change(func() {
 		planner := fixture.world.session("p1")
@@ -712,6 +728,7 @@ func TestAReusedPaneIsNotTheLead(t *testing.T) {
 }
 
 func TestASessionSaysHowFarItIs(t *testing.T) {
+	t.Parallel()
 	fixture := newTeamFixture(t)
 	progress := func() *TeamSession {
 		t.Helper()

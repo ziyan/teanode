@@ -23,6 +23,7 @@ import (
 // A round the model refuses as against its policy is asked once more, and a
 // turn the model refuses twice ends saying so rather than as an outage.
 func TestARoundThePolicyFlaggedIsAskedOnceMore(t *testing.T) {
+	t.Parallel()
 	for _, case_ := range []struct {
 		refusalCount int
 		isAnswered   bool

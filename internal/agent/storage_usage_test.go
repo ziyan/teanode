@@ -138,6 +138,7 @@ func freeBytesOf(test *testing.T, configuration *config.Configuration) int64 {
 // of file and the disk of the data directory, once for the day however many
 // times the job runs.
 func TestTheFirstSampleIsTakenOnceADay(test *testing.T) {
+	test.Parallel()
 	fixture := newStorageFixture(test)
 	if err := fixture.worker.SampleStorage(context.Background(), time.Now()); err != nil {
 		test.Fatalf("SampleStorage: %s", err)
@@ -167,6 +168,7 @@ func TestTheFirstSampleIsTakenOnceADay(test *testing.T) {
 // not to anybody else, once; closer than seven days it is told again; when
 // space is freed the warning is forgotten so that the next one is a first.
 func TestAFillingDiskIsToldToTheOperatorsOnceAtThirtyDaysAndOnceAtSeven(test *testing.T) {
+	test.Parallel()
 	fixture := newStorageFixture(test)
 	freeBytes := freeBytesOf(test, fixture.configuration)
 	ctx := context.Background()

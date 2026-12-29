@@ -56,6 +56,7 @@ func holdTransaction(test *testing.T, database db.Database, first, second func(t
 // sealed for a public key the recipient no longer has is replaced only by a
 // tap too.
 func TestATokenCannotFillAWaitingRecipientsKeyPlace(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -160,6 +161,7 @@ func TestATokenCannotFillAWaitingRecipientsKeyPlace(test *testing.T) {
 // like those of AddPasswordShareKeys, and a stale one is refused with nothing
 // stored and no revision drawn.
 func TestSharesWithKeysFromAnOldItemKeyAreRefused(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -200,6 +202,7 @@ func TestSharesWithKeysFromAnOldItemKeyAreRefused(test *testing.T) {
 // too; both are judged on what is stored once the locks are held, so a call
 // that waited behind another cannot act on a read made before.
 func TestWhatNeedsATapIsJudgedUnderTheLocks(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -289,6 +292,7 @@ func TestWhatNeedsATapIsJudgedUnderTheLocks(test *testing.T) {
 // that renamed a circle and then changed Passwords waited for the membership
 // lock while a person leaving the circle held it and waited for the row.
 func TestRenamingACircleAndThenSavingPasswordsDoesNotDeadlockWithLeaving(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 

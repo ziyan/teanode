@@ -10,6 +10,7 @@ import (
 )
 
 func TestGraphEmbeddingCountsOnlyCommittedVectors(test *testing.T) {
+	test.Parallel()
 	for _, failure := range []string{"statement", "commit"} {
 		test.Run(failure, func(test *testing.T) {
 			world := newRememberWorldThatEmbeds(test, func(string) string { return "" })

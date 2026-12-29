@@ -13,6 +13,7 @@ import (
 // A recording belongs to the day it says it was made, and to the day it
 // arrived when it does not say; one that is deleted belongs to no day.
 func TestRecordingsBetweenPlacesARecordingWhereItWasMade(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

@@ -21,6 +21,7 @@ import (
 //
 //	TEST_POSTGRES_IMAGE=postgres:17 make test
 func TestVectorRanksTheSameEitherWay(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -129,6 +130,7 @@ func TestVectorRanksTheSameEitherWay(t *testing.T) {
 // Cosine is one function, used by the indexed path's floor and the
 // server-side path's ranking alike.
 func TestVectorCosine(t *testing.T) {
+	t.Parallel()
 	same := []float32{1, 0, 0}
 	if score := db.CosineSimilarity(same, same); math.Abs(score-1) > 1e-6 {
 		t.Fatalf("a vector is itself: %v", score)
@@ -148,6 +150,7 @@ func TestVectorCosine(t *testing.T) {
 }
 
 func TestVectorIndexesKeepCollidingModelNames(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	if !database.VectorIndexing() {
@@ -181,6 +184,7 @@ func TestVectorIndexesKeepCollidingModelNames(test *testing.T) {
 // cosine search needs, whatever its predicate says: the right one is built
 // beside it.
 func TestAVectorIndexForAnotherDistanceIsNotTaken(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	if !database.VectorIndexing() {

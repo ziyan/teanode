@@ -116,6 +116,7 @@ func (self *speakFirstWorld) speakFirstJobs(t *testing.T) []*models.AgentJob {
 // agent is greeted in the main conversation, by a turn the agent opened
 // with a message of its own; once, not at every tick.
 func TestTheAgentIntroducesItselfToAPersonWhoIsThere(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	world.worker.ReportPresence(world.owner.ID, "", true, 0, "", time.Now())
 	world.tick(t)
@@ -159,6 +160,7 @@ func TestTheAgentIntroducesItselfToAPersonWhoIsThere(t *testing.T) {
 // A main conversation the person opened before anything was said in it
 // has no surface yet; the greeting goes into it all the same.
 func TestTheAgentIntroducesItselfInAConversationNobodyHasSpokenIn(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		if _, err := tx.CreateAgentConversation(&models.AgentConversation{AgentID: world.agent.ID, Kind: models.AgentConversationMain, LastAt: time.Now()}); err != nil {
@@ -190,6 +192,7 @@ func TestTheAgentIntroducesItselfInAConversationNobodyHasSpokenIn(t *testing.T) 
 // tick, not a minute later: the page that reloads after the restart that
 // switched the agent on reports itself a moment after the first look.
 func TestTheAgentGreetsSomebodyWhoArrivesWithoutWaitingAMinute(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	world.tick(t)
 	if jobs := world.speakFirstJobs(t); len(jobs) != 0 {
@@ -208,6 +211,7 @@ func TestTheAgentGreetsSomebodyWhoArrivesWithoutWaitingAMinute(t *testing.T) {
 
 // Nobody there, nobody greeted.
 func TestTheAgentDoesNotSpeakFirstToSomebodyWhoIsAway(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	// No report at all; then a hidden tab; then a visible one that
 	// reported long ago.
@@ -226,6 +230,7 @@ func TestTheAgentDoesNotSpeakFirstToSomebodyWhoIsAway(t *testing.T) {
 // Somebody who has already written to their agent knows it: they are not
 // greeted as a newcomer, and the introduction is over.
 func TestTheAgentDoesNotIntroduceItselfToSomebodyItKnows(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		main, err := tx.CreateAgentConversation(&models.AgentConversation{AgentID: world.agent.ID, Kind: models.AgentConversationMain, Surface: "drawer", LastAt: time.Now()})
@@ -263,6 +268,7 @@ func TestTheAgentDoesNotIntroduceItselfToSomebodyItKnows(t *testing.T) {
 // A snoozed agent keeps quiet, and asked from the command line it speaks
 // anyway: the rules are for the times nobody asked.
 func TestNotNowKeepsTheAgentQuietUnlessAsked(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	until := time.Now().Add(time.Hour)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
@@ -293,6 +299,7 @@ func TestNotNowKeepsTheAgentQuietUnlessAsked(t *testing.T) {
 // they have been introduced, and checks are on; after a check, the next is
 // asked for once as many facts again were filed since its last question.
 func TestAMemoryCheckIsAskedForWhenMemoryKnowsEnough(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	var self *models.AgentNode
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
@@ -355,6 +362,7 @@ func TestAMemoryCheckIsAskedForWhenMemoryKnowsEnough(t *testing.T) {
 // the person asked for it and would otherwise see the drawer open on
 // nothing.
 func TestAMemoryCheckThatAsksNothingIsNudgedOnce(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		now := time.Now()
@@ -385,6 +393,7 @@ func TestAMemoryCheckThatAsksNothingIsNudgedOnce(t *testing.T) {
 // A phone connected after the introduction is shown around once, in the
 // main conversation, with only what the server has on.
 func TestANewPhoneIsShownAroundOnce(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	// The person may use Location, so the tour offers it.
 	world.operations.permissions = models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}, {Permission: models.PermissionLocationUse}})
@@ -465,6 +474,7 @@ func TestANewPhoneIsShownAroundOnce(t *testing.T) {
 // A trip on the calendar is a reason to speak, found before any job is
 // queued, so nothing is queued for somebody with no trip.
 func TestATripOnTheCalendarIsAReasonToSpeakFirst(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		now := time.Now()
@@ -539,6 +549,7 @@ func awayWorld(t *testing.T, hasPhone bool, quietStart, quietEnd string) *speakF
 // The person need not have the app open: what the agent says reaches their
 // phone. A quiet hour that starts where it ends is no night at all.
 func TestTheAgentSpeaksToSomebodyWithAPhoneWhoIsAway(t *testing.T) {
+	t.Parallel()
 	world := awayWorld(t, true, "00:00", "00:00")
 	world.tick(t)
 	if jobs := world.speakFirstJobs(t); len(jobs) != 1 || jobs[0].SubjectID != agent.SpeakFirstTrip {
@@ -550,6 +561,7 @@ func TestTheAgentSpeaksToSomebodyWithAPhoneWhoIsAway(t *testing.T) {
 // holds changes nothing, and a trip is spoken about at any hour, since a card
 // lands in the feed and the phone's own Focus decides whether it makes a sound.
 func TestTheAgentSpeaksAtAnyHourWhateverNightIsStored(t *testing.T) {
+	t.Parallel()
 	// A night that covers every moment but the one just before this.
 	now := time.Now().UTC()
 	world := awayWorld(t, true, now.Add(-time.Minute).Format("15:04"), now.Add(-2*time.Minute).Format("15:04"))
@@ -562,6 +574,7 @@ func TestTheAgentSpeaksAtAnyHourWhateverNightIsStored(t *testing.T) {
 // With no phone and no chat app nothing would reach them, so it waits for them
 // to come, and an account nobody uses spends no model turns.
 func TestTheAgentWaitsForSomebodyItCannotReach(t *testing.T) {
+	t.Parallel()
 	world := awayWorld(t, false, "00:00", "00:00")
 	world.tick(t)
 	if jobs := world.speakFirstJobs(t); len(jobs) != 0 {
@@ -594,6 +607,7 @@ func (self *speakFirstWorld) spokenFirstCount(t *testing.T) int {
 // A job back in the queue after a crash took its turn already, which may be
 // carrying on by itself: it says nothing more.
 func TestAJobQueuedBeforeTheAgentSpokeSaysNothing(t *testing.T) {
+	t.Parallel()
 	world := awayWorld(t, true, "00:00", "00:00")
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		later := time.Now().Add(time.Minute)
@@ -613,6 +627,7 @@ func TestAJobQueuedBeforeTheAgentSpokeSaysNothing(t *testing.T) {
 // The same trip on two calendars is two events and one message, even once the
 // day's limit has passed.
 func TestATripOnTwoCalendarsIsSpokenAboutOnce(t *testing.T) {
+	t.Parallel()
 	world := awayWorld(t, true, "00:00", "00:00")
 	starts := time.Now().UTC().Add(24 * time.Hour).Truncate(24 * time.Hour)
 	world.operations.answers = map[string]string{
@@ -643,6 +658,7 @@ func TestATripOnTwoCalendarsIsSpokenAboutOnce(t *testing.T) {
 // job that finds it set takes itself for one that already spoke), and the job
 // waits for the reset with no failure against it.
 func TestSpeakFirstWaitsForTheResetWhenTheProviderIsOutOfAllowance(t *testing.T) {
+	t.Parallel()
 	model := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Retry-After", "600")
 		writer.Header().Set("Content-Type", "application/json")

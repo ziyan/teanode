@@ -12,6 +12,7 @@ import (
 )
 
 func TestCalendarStopUsesOnlyRetainedIdentity(test *testing.T) {
+	test.Parallel()
 	for _, completion := range []string{`null`, `{"requestId":"fixture","calendarId":"calendar","objectId":"event","operation":"save","completedAt":"2030-01-02T10:00:00Z","isMissing":false}`} {
 		test.Run(completion, func(test *testing.T) {
 			var cancellationCount atomic.Int32

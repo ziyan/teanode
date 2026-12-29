@@ -51,6 +51,7 @@ func isListed(paths []string, path string) bool {
 // nothing changes, and moves when a fact does, and a page with too
 // little to say is never due.
 func TestOverviewInputsChangeOnlyWithWhatTheOverviewIsWrittenFrom(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -134,6 +135,7 @@ func TestOverviewInputsChangeOnlyWithWhatTheOverviewIsWrittenFrom(t *testing.T) 
 // A page waits while a page directly under it is due, so its overview is
 // written from theirs; and a child written again makes its parent due.
 func TestAPageWaitsForThePagesUnderIt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -181,6 +183,7 @@ func TestAPageWaitsForThePagesUnderIt(t *testing.T) {
 // many deeper pages elsewhere are due; the most important come first;
 // and a page below the median importance waits.
 func TestAPageIsReadyWhenNothingUnderItIsDue(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -211,6 +214,7 @@ func TestAPageIsReadyWhenNothingUnderItIsDue(t *testing.T) {
 // Writing reflections on a theme does not make its overview due: they
 // are written from the overview.
 func TestReflectionsAreNotWhatAnOverviewIsWrittenFrom(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

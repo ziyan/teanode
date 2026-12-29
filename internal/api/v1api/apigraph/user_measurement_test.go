@@ -12,6 +12,7 @@ import (
 // session both tell it, since the dashboard reads it from the session before
 // it draws a page.
 func TestAPersonSetsClearsAndIsRefusedTheUnitsTheyRead(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	read := func() (string, string) {
 		data := world.call(t, world.alice, `query { GetCurrentUser { measurementSystem } GetSession { measurementSystem } }`)

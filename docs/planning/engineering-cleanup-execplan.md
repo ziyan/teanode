@@ -132,6 +132,11 @@ server is deployed and looked at, since a move breaks what no test covers.
 - [ ] Milestone 1.
   - [x] Steps 1 to 3: groups side by side, and a test database that skips the
     disk.
+  - [x] Steps 4 and 5: every test that shares nothing runs beside others, a
+    cheap password hash in tests, and the slowest tests do less. `agent`,
+    `db`, `apigraph` and `cmd` took 2,611 seconds one after another on one
+    8 processor machine, and take 817 with the same 3,348 tests.
+  - [ ] Step 6: sleeps.
 - [ ] Milestone 2.
 - [ ] Milestone 3.
 - [ ] Milestone 4.
@@ -142,7 +147,19 @@ server is deployed and looked at, since a move breaks what no test covers.
 - Tests already copy a migrated template database, so the time is in the tests
   and in running them on one machine, not in migrations.
 
+- The tests wait far more than they compute: while they ran one at a time, the
+  machine was 70 to 90 percent idle, waiting for answers from the database.
+- One test of 1,440 deliveries of the same day's visits was a third of the
+  API's time. It keeps every order, and has a database for each first event.
+- A password's hash takes seconds under the race detector, and so does the key
+  of a passphrase. Tests hash cheaply (`security.HashPasswordsCheaplyInTests`,
+  which panics outside a test) and derive each key once.
+
 ## Decision Log
+
+- A test stays serial when it, or a helper it calls, sets the environment, the
+  working folder or a package variable, or bounds the time something takes.
+  The 457 that do run first, by themselves.
 
 - Tests first: every later milestone runs them many times.
 - `agent` and `db` still run with and without the vector extension: a search

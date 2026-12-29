@@ -17,6 +17,7 @@ import (
 // The operations and fields of recording sharing are in the schema the server
 // builds.
 func TestRecordingShareDocumentsMatchTheBuiltSchema(test *testing.T) {
+	test.Parallel()
 	schema := buildSchemaForValidation(test)
 	for _, source := range []string{
 		`mutation { ShareRecording(recordingId: "a", granteeUserId: "b", recordingShareLevel: "summary") { id recordingId granteeUserId granteeUsername granteeName granteeCircleId granteeCircleName recordingShareLevel createdAt } }`,
@@ -131,6 +132,7 @@ func (self *recordingShareWorld) read(t *testing.T, reader *models.User) map[str
 // The owner shares at a level, the reader reads that level, the owner sees and
 // takes back the share, and people who are not reached are told nothing.
 func TestARecordingIsSharedAtALevelAndTakenBack(t *testing.T) {
+	t.Parallel()
 	world := newRecordingShareWorld(t)
 	readQuery := fmt.Sprintf(`query { ReadSharedRecording(recordingId: %q, passageOffset: 0, pageSize: 10) { recordingTitle } }`, world.recordingId)
 	listQuery := `query { ListSharedRecordings(pageSize: 10) { recordingId recordingTitle recordingSummary recordingShareLevel ownerUsername } }`
@@ -184,6 +186,7 @@ func TestARecordingIsSharedAtALevelAndTakenBack(t *testing.T) {
 
 // A circle's share reaches every member who may use the agent and no one else.
 func TestARecordingSharedWithACircleReachesItsMembers(t *testing.T) {
+	t.Parallel()
 	world := newRecordingShareWorld(t)
 	shared := world.share(t, world.alex, fmt.Sprintf(`granteeCircleId: %q`, world.family), "summary")
 	if shared["granteeCircleName"] != "Family" {
@@ -202,6 +205,7 @@ func TestARecordingSharedWithACircleReachesItsMembers(t *testing.T) {
 // who is the owner, and someone else's recording are refused, and a person
 // the owner shares no circle with is answered as not found.
 func TestARecordingShareIsRefusedWhenItCannotBeMade(t *testing.T) {
+	t.Parallel()
 	world := newRecordingShareWorld(t)
 	for name, query := range map[string]string{
 		"audio level": fmt.Sprintf(`mutation { ShareRecording(recordingId: %q, granteeUserId: %q, recordingShareLevel: "audio") { id } }`, world.recordingId, world.sam.ID),
@@ -225,6 +229,7 @@ func TestARecordingShareIsRefusedWhenItCannotBeMade(t *testing.T) {
 // the tool's operations carry no request, and the command line says what it is
 // in a header.
 func TestAMarkedCommandLineRequestCannotReadSharedRecordings(t *testing.T) {
+	t.Parallel()
 	world := newRecordingShareWorld(t)
 	world.share(t, world.alex, fmt.Sprintf(`granteeUserId: %q`, world.sam.ID), "transcript")
 	marked := map[string]string{api.AgentCommandHeader: "1"}

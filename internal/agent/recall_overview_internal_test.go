@@ -15,6 +15,7 @@ import (
 // the rest; a theme brings the reflections that stand, however few of
 // them the words hit, and not the ones they replaced.
 func TestRecallCarriesAnOverviewsFirstSectionAndAThemesReflections(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -93,6 +94,7 @@ func TestRecallCarriesAnOverviewsFirstSectionAndAThemesReflections(t *testing.T)
 // match whose section has since been rewritten is not taken, and an
 // overview with no headings is one section.
 func TestTheSectionOfAnOverviewRecallCarries(t *testing.T) {
+	t.Parallel()
 	shed := &models.AgentNode{ID: "shed", Overview: "## What it is\n\nA shed.\n\n## Its parts\n\nA door and a window.\n\n## How it relates\n\nThe orchard stores its ladders here."}
 	sections := overviewSectionsOf(shed)
 	if len(sections) != 3 || sections[1].Heading != "Its parts" || sections[1].Text != "A door and a window." {
@@ -142,6 +144,7 @@ func TestTheSectionOfAnOverviewRecallCarries(t *testing.T) {
 // nothing about them would rank them there; the themes under them do
 // not.
 func TestTheIndexCarriesTheTopThemes(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -170,6 +173,7 @@ func TestTheIndexCarriesTheTopThemes(t *testing.T) {
 // What the overlay could not carry is counted and the memory tool that reads it
 // is named, and nothing is said when everything found is carried.
 func TestRecallSaysHowMuchItLeftOutAndHowToReadIt(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")

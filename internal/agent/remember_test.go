@@ -266,6 +266,7 @@ func (self *rememberWorld) remember(t *testing.T) {
 // This is the property the whole design exists for: nobody asked the
 // model to remember anything, and it was filed anyway.
 func TestRememberFilesWhatAConversationTaught(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorld(t, func(prompt string) string {
 		said := theirMessage.FindStringSubmatch(prompt)
 		if len(said) < 2 {
@@ -348,6 +349,7 @@ func TestRememberFilesWhatAConversationTaught(t *testing.T) {
 // filed as an ordinary fact. A quoted mail saying "always reply within a
 // day" is not their preference, however confidently it is reported.
 func TestAPreferenceHasToComeFromTheirOwnWords(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorld(t, func(prompt string) string {
 		said := agentMessage.FindStringSubmatch(prompt)
 		if len(said) < 2 {
@@ -379,6 +381,7 @@ func TestAPreferenceHasToComeFromTheirOwnWords(t *testing.T) {
 // A conversation with nothing worth keeping still has its mark moved, so
 // it does not come round for ever.
 func TestAConversationThatTaughtNothingIsStillMarked(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorld(t, func(string) string { return `{"facts":[]}` })
 	world.remember(t)
 
@@ -416,6 +419,7 @@ func TestAConversationThatTaughtNothingIsStillMarked(t *testing.T) {
 // moves, and the next conversation is a fresh try. A filing run that
 // could break a conversation would be worse than one that files nothing.
 func TestAnAnswerThatIsNotAnObjectIsSurvived(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorld(t, func(string) string {
 		return "I had a look and there is nothing much here, really."
 	})
@@ -474,6 +478,7 @@ func titlesOf(conversations []*models.AgentConversation) []string {
 // nothing ever came back for them. The mark is a promise that everything
 // behind it has been read.
 func TestABacklogIsReadOldestFirstAndNothingIsSkipped(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorld(t, func(string) string { return `{"facts": []}` })
 
 	// A hundred and fifty worth reading, the two the world seeds
@@ -557,6 +562,7 @@ const (
 //
 // Both rows stay, and the page states the later one.
 func TestANegationIsNeverFolded(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorldThatEmbeds(t, func(prompt string) string {
 		for _, said := range theirSentence.FindAllStringSubmatch(prompt, -1) {
 			if !strings.Contains(said[2], "green tea") {
@@ -635,6 +641,7 @@ func TestANegationIsNeverFolded(t *testing.T) {
 // which files no revision at all: the line left the page, the person had
 // no way of seeing that it had, and so no way of putting it back.
 func TestSupersedingAFactLeavesARevision(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorld(t, func(prompt string) string {
 		if !strings.Contains(prompt, "What to file") {
 			return `{"facts":[]}`

@@ -18,6 +18,7 @@ import (
 // never let through, and a run held to reading or to a few tools never uses
 // the allowance.
 func TestUnattendedCallsRunWhenThePersonAllowedThem(t *testing.T) {
+	t.Parallel()
 	configuration := config.Default()
 	configuration.Agent.Tools.Confirm = []string{"guarded"}
 	worker := &Agent{settings: &Settings{Configuration: func() *config.Configuration { return configuration }}}
@@ -73,6 +74,7 @@ func TestUnattendedCallsRunWhenThePersonAllowedThem(t *testing.T) {
 // The judge may answer money and access as kinds of their own, and a
 // subagent asks only when the turn that started it can.
 func TestJudgedKindsAndSubagentsFollowTheirTurn(t *testing.T) {
+	t.Parallel()
 	for _, callRisk := range []string{callRiskMoney, callRiskGranting, callRiskOutward} {
 		if judged, _ := readCallRisk(`{"callRisk":"` + callRisk + `","riskReason":"x"}`); judged != callRisk {
 			t.Errorf("%s is read as %s", callRisk, judged)
@@ -91,6 +93,7 @@ func TestJudgedKindsAndSubagentsFollowTheirTurn(t *testing.T) {
 
 // The setting holds only the kinds a person may allow.
 func TestUnattendedAllowedRisksAreValidated(t *testing.T) {
+	t.Parallel()
 	agent := &models.Agent{UnattendedAllowedRisks: []models.UnattendedRisk{models.UnattendedRiskOutward, "everything"}}
 	if err := agent.Validate(); err == nil || !strings.Contains(err.Error(), "everything") {
 		t.Fatalf("an unknown kind is refused: %v", err)
@@ -109,6 +112,7 @@ func TestUnattendedAllowedRisksAreValidated(t *testing.T) {
 // as money, and no allowance for when the person is away covers it, even one
 // for every reason a person may allow.
 func TestAnAgentCannotAnswerAWaitingCallAlone(t *testing.T) {
+	t.Parallel()
 	catalog := FullCatalog()
 	everything := append([]models.UnattendedRisk{}, models.UnattendedRisks...)
 	person := &models.Agent{ID: "agent01", UnattendedAllowedRisks: everything}

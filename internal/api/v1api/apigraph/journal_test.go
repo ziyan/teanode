@@ -176,6 +176,7 @@ func asList(t *testing.T, value any) []any {
 // day after today, a save based on an older version, and a person without the
 // permission.
 func TestJournalWordsAndMoodMakeTheDay(t *testing.T) {
+	t.Parallel()
 	world := newJournalWorld(t)
 
 	data := world.run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "Rowed on the harbor."})
@@ -257,6 +258,7 @@ func TestJournalWordsAndMoodMakeTheDay(t *testing.T) {
 // A save based on the version the caller read goes through and one based on an
 // older version is refused as a conflict, with the words still as they were.
 func TestJournalWordsRefuseASaveBasedOnAnOlderVersion(t *testing.T) {
+	t.Parallel()
 	world := newJournalWorld(t)
 	first := asMap(t, asMap(t, world.run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "One."})["SetJournalWords"])["words"])
 	second := asMap(t, asMap(t, world.run(t, world.ada, setJournalWordsQuery, map[string]any{
@@ -279,6 +281,7 @@ func TestJournalWordsRefuseASaveBasedOnAnOlderVersion(t *testing.T) {
 // original, comes with the instruction, and is made again when the words
 // change; ben's agent is switched off, so what he asks is kept and answered all the same.
 func TestJournalTouchUpQueuesOneJobAndKeepsTheRequest(t *testing.T) {
+	t.Parallel()
 	world := newJournalWorld(t)
 
 	failure := world.refusal(t, world.ada, touchUpJournalQuery, map[string]any{"day": "2026-03-04"})
@@ -334,6 +337,7 @@ func TestJournalTouchUpQueuesOneJobAndKeepsTheRequest(t *testing.T) {
 // A period's looking back is kept for the period that contains the day, a week
 // starting as the person's calendar starts it, and its view is a period's.
 func TestJournalLookingBackBelongsToThePeriodContainingTheDay(t *testing.T) {
+	t.Parallel()
 	world := newJournalWorld(t)
 
 	today := journal.Today(world.ada, time.Now())
@@ -390,6 +394,7 @@ func TestJournalLookingBackBelongsToThePeriodContainingTheDay(t *testing.T) {
 // twenty of at most five hundred characters; today cannot be written; deleting
 // the narrative keeps the corrections.
 func TestJournalCorrectionsAndWritingTheNarrative(t *testing.T) {
+	t.Parallel()
 	world := newJournalWorld(t)
 	target := models.JournalTarget{Day: "2026-03-04"}
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
@@ -478,6 +483,7 @@ func TestJournalCorrectionsAndWritingTheNarrative(t *testing.T) {
 // kind that is not one is refused; removing a pin takes it off and removing
 // the agent's choice hides it.
 func TestJournalPinsOnlyReadableRecordsAndHidesChoices(t *testing.T) {
+	t.Parallel()
 	world := newJournalWorld(t)
 
 	data := world.run(t, world.ada, pinJournalQuery, map[string]any{"day": "2026-03-04", "recordKind": "contact", "recordId": world.adaContact.ID, "linkReason": " Lunch "})
@@ -545,6 +551,7 @@ func TestJournalPinsOnlyReadableRecordsAndHidesChoices(t *testing.T) {
 // time that is not a time of day, and name the narrative depth and the
 // provider the agent's model is run by.
 func TestJournalSettings(t *testing.T) {
+	t.Parallel()
 	world := newJournalWorld(t)
 
 	settings := asMap(t, world.run(t, world.ada, readJournalSettingsQuery, nil)["ReadJournalSettings"])
@@ -573,6 +580,7 @@ func TestJournalSettings(t *testing.T) {
 // A search finds the words and the narratives of the caller's days and
 // periods only, and says which period a hit is.
 func TestJournalSearchAndErase(t *testing.T) {
+	t.Parallel()
 	world := newJournalWorld(t)
 	world.run(t, world.ada, setJournalWordsQuery, map[string]any{"day": "2026-03-04", "words": "Rowed on the harbor before breakfast."})
 	world.run(t, world.ada, setJournalLookingBackQuery, map[string]any{"periodKind": "month", "day": "2026-03-04", "lookingBack": "March was the harbor month."})
@@ -626,6 +634,7 @@ func TestJournalSearchAndErase(t *testing.T) {
 // The timeline is newest first, pages by first and offset, takes a range, and
 // never lists a day after today even when asked for one.
 func TestJournalTimelinePagesAndRanges(t *testing.T) {
+	t.Parallel()
 	world := newJournalWorld(t)
 	for _, day := range []string{"2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04"} {
 		world.run(t, world.ada, setJournalWordsQuery, map[string]any{"day": day, "words": "Words of " + day})
@@ -708,6 +717,7 @@ func TestJournalClientDocumentsMatchTheSchema(t *testing.T) {
 // address book not given to it), may not pin them, and may not take back what
 // is the person's to take back. The person reads and does all of it.
 func TestJournalAnswersTheAgentOnlyWhatItWasGiven(t *testing.T) {
+	t.Parallel()
 	world := newJournalWorld(t)
 	target := models.JournalTarget{Day: "2026-03-04"}
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {

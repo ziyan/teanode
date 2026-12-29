@@ -16,6 +16,7 @@ import (
 // names the message, the emoji and who reacted; taking it away is the
 // same event with no emoji.
 func TestAReactionReachesEveryInstanceWatchingTheConversation(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	configuration := config.Default()

@@ -40,6 +40,7 @@ func (self *passwordsWorld) holdPasswordsLocks(test *testing.T) (release func())
 // A save, a delete and the rest that give up on the locks answer "Passwords is
 // busy", as a re-share does, and not a server fault about a failed commit.
 func TestAChangeBehindAHeldLockAnswersThatPasswordsIsBusy(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada := newPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)

@@ -19,6 +19,7 @@ import (
 // no conversation, is listed and read back by the person whose it is and
 // by nobody else, and stops.
 func TestASurveyStartedThroughTheAPIIsQueuedReadAndStopped(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 
@@ -125,6 +126,7 @@ func TestASurveyStartedThroughTheAPIIsQueuedReadAndStopped(t *testing.T) {
 // every call beyond it, whatever the person may do: what a subagent in
 // the background is held to, the permissions of the turn that started it.
 func TestNarrowedOperationsAreRefusedBeyondTheirLimit(t *testing.T) {
+	t.Parallel()
 	endpoint, _, reader := mcpEndpoint(t)
 	graphApi := graphapi.New()
 	var query Query = endpoint

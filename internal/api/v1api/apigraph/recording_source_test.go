@@ -13,6 +13,7 @@ import (
 )
 
 func TestRecordingSourceKeepsItsInternalName(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	var owner *models.User

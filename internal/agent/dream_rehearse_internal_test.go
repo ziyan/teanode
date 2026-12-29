@@ -16,6 +16,7 @@ import (
 // put to the graph is neither answered nor a gap, and a night whose model
 // was unreachable read as a night with nothing missing.
 func TestAFailedRehearsalIsUnknownAndNotAGap(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		name  string
 		said  string
@@ -48,6 +49,7 @@ func TestAFailedRehearsalIsUnknownAndNotAGap(t *testing.T) {
 // like any other and the budget is what keeps a night from eating the
 // day.
 func TestRehearsalWithNothingLeftToSpendIsUnknown(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	spent := &dreamBudget{allowed: 1000, spent: 1000}
 	facts := []*models.AgentFact{{Text: "the portal is the site customers log in to"}}

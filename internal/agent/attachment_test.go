@@ -14,6 +14,7 @@ import (
 // A text file is read to the model, whole; a picture is not text; what
 // is neither is named, never read.
 func TestExtractAttachmentTextReadsTextOnly(t *testing.T) {
+	t.Parallel()
 	if got := ExtractAttachmentText(t.Context(), "notes.txt", "text/plain", []byte("hello")); got != "hello" {
 		t.Fatalf("a text file: %q", got)
 	}
@@ -35,6 +36,7 @@ func TestExtractAttachmentTextReadsTextOnly(t *testing.T) {
 // A turn shows the first page of a long file and says how to read on; a
 // short file is shown whole with no such line; nine pictures all ride.
 func TestUserTurnPagesALongFileAndKeepsEveryPicture(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("y", tools.AttachmentPageCharacters+250)
 	pictures := map[string][]byte{}
 	attachments := []*models.AgentAttachment{{ID: "doc", Name: "long.txt", ContentType: "text/plain", Text: long}}
@@ -62,6 +64,7 @@ func TestUserTurnPagesALongFileAndKeepsEveryPicture(t *testing.T) {
 // dashes always masked, nine digits alone masked in a text that reads like
 // a tax document and kept as an order number elsewhere.
 func TestExtractAttachmentTextMasksTaxpayerNumbers(t *testing.T) {
+	t.Parallel()
 	form := ExtractAttachmentText(t.Context(), "form.txt", "text/plain", []byte("Employee's social security number 987654321"))
 	if strings.Contains(form, "987654321") || !strings.Contains(form, "XXXXX4321") {
 		t.Fatalf("a tax document's number is masked: %q", form)
@@ -73,6 +76,7 @@ func TestExtractAttachmentTextMasksTaxpayerNumbers(t *testing.T) {
 }
 
 func TestUserTurnCarriesWhatTheModelCanRead(t *testing.T) {
+	t.Parallel()
 	store := &fakeFiles{files: map[string][]byte{"pic": {0x89, 'P', 'N', 'G'}}}
 	attachments := []*models.AgentAttachment{
 		{ID: "pic", Name: "boat.png", ContentType: "image/png", Size: 4},
@@ -110,6 +114,7 @@ func TestUserTurnCarriesWhatTheModelCanRead(t *testing.T) {
 
 // A turn without files or references is the words alone.
 func TestUserTurnPlain(t *testing.T) {
+	t.Parallel()
 	message := userTurn(context.Background(), nil, "hi", nil, nil, nil)
 	if message.Content != "hi" || len(message.Parts) != 0 {
 		t.Fatalf("message %+v", message)

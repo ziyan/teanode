@@ -9,6 +9,7 @@ import "testing"
 // nights it needed -- to somebody watching a hundred and fifty thousand
 // documents go by and deciding whether to wait up.
 func TestTheNightsLeftAreCountedAtTheNightsOwnPace(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		what     string
 		backlog  int

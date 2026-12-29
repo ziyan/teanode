@@ -43,6 +43,7 @@ func holdPasswordsLocks(test *testing.T, database db.Database, holder *models.Us
 // ErrPasswordsBusy ("Passwords is busy with other changes"), not a failed
 // commit that reads as a server fault.
 func TestEveryChangeThatTimesOutOnTheLocksLeavesTheTransactionAbleToCommit(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld

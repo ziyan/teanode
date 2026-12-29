@@ -48,6 +48,7 @@ func connectionInit(t *testing.T, world *impersonationWorld, username string) (s
 // acknowledging it lifts the deadline that closes a socket nobody speaks on,
 // so a stranger could hold it open for as long as they liked.
 func TestASocketThatIsNotSignedInIsRefused(t *testing.T) {
+	t.Parallel()
 	world := newImpersonationWorld(t)
 
 	if reply, err := connectionInit(t, world, ""); err == nil {

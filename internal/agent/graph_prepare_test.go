@@ -35,6 +35,7 @@ func (self *pageTransactionDatabase) TransactionContext(ctx context.Context, fun
 }
 
 func TestMemoryNotePreparesEmbeddingBeforeTransaction(test *testing.T) {
+	test.Parallel()
 	for _, fixture := range []struct {
 		name                  string
 		isProviderUnavailable bool

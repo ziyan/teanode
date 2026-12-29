@@ -44,6 +44,7 @@ func TestATableCellCannotForgeARowOrAColumn(test *testing.T) {
 // help, and a card's number and security code can be read from standard input
 // as a login's password can.
 func TestEverySecretFlagWarnsAboutTheProcessList(test *testing.T) {
+	test.Parallel()
 	flagsByName := map[string]cli.Flag{}
 	for _, flag := range passwordsFieldFlags() {
 		flagsByName[flag.Names()[0]] = flag

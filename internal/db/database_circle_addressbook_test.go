@@ -13,6 +13,7 @@ import (
 // managed by an admin; a person outside the circle reaches nothing, and a
 // person who leaves stops reaching it at once.
 func TestACircleAddressBookBelongsToItsMembers(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -129,6 +130,7 @@ func TestACircleAddressBookBelongsToItsMembers(t *testing.T) {
 
 // Deleting the circle deletes its book and every card in it.
 func TestDeletingACircleDeletesItsAddressBook(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -158,6 +160,7 @@ func TestDeletingACircleDeletesItsAddressBook(t *testing.T) {
 // What is owner only never reads a circle's book: the known-sender check, the
 // account link, the suggestions, and the agent's grant.
 func TestOwnerOnlyReadsIgnoreACircleAddressBook(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

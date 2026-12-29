@@ -22,6 +22,7 @@ import (
 // question: what recall carried, the graded answer, and where each claim
 // is said.
 func TestAScenarioFilesDreamsAndReports(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -154,6 +155,7 @@ func TestAScenarioFilesDreamsAndReports(t *testing.T) {
 // An answer the provider refuses is that answer missed, with why, and the
 // checkpoint goes on: one failed call does not lose the other questions.
 func TestAScenarioAnswerThatFailsIsMissed(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

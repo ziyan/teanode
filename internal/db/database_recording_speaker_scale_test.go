@@ -14,14 +14,17 @@ import (
 )
 
 const (
-	scalePieceCount            = 150
+	scalePieceCount = 150
+	// scaleSlicedPieceCount is enough for a knowledge sync to take more than
+	// two slices, for the tests that are not about how long it takes.
+	scaleSlicedPieceCount      = 30
 	scalePassagesPerPiece      = 20
 	scalePieceDurationMS       = 20000
 	scaleSpeakerCallLimit      = 2 * time.Second
 	scaleTimelineFirstPageSize = 250
 )
 
-// scaleFixture is a captured recording of scalePieceCount pieces, each with
+// scaleFixture is a captured recording of pieceCount pieces, each with
 // scalePassagesPerPiece passages. The first speaker of the first piece is a
 // temporary speaker whose sample was sent to every later piece, so naming it
 // writes a correction in every piece.
@@ -31,32 +34,33 @@ type scaleFixture struct {
 	speaker      *models.RecordingTemporarySpeaker
 	firstAttempt *models.RecordingTranscriptionAttempt
 	attemptIds   []string
+	pieceCount   int
 }
 
-func newScaleFixture(test *testing.T) *scaleFixture {
+func newScaleFixture(test *testing.T, pieceCount int) *scaleFixture {
 	test.Helper()
 	fixture := newTranscriptFixtureOfOrigin(test, models.RecordingOriginCapture)
-	scale := &scaleFixture{transcriptFixture: fixture, recordingId: fixture.media.RecordingID}
-	blobs := make([]*models.RecordingBlob, scalePieceCount)
-	chunks := make([]*models.RecordingAudioChunk, scalePieceCount)
-	for pieceIndex := 0; pieceIndex < scalePieceCount; pieceIndex++ {
+	scale := &scaleFixture{transcriptFixture: fixture, recordingId: fixture.media.RecordingID, pieceCount: pieceCount}
+	blobs := make([]*models.RecordingBlob, pieceCount)
+	chunks := make([]*models.RecordingAudioChunk, pieceCount)
+	for pieceIndex := 0; pieceIndex < pieceCount; pieceIndex++ {
 		digest := sha256.Sum256([]byte(fmt.Sprintf("derived-wave-bytes-%d", pieceIndex)))
 		blobs[pieceIndex] = &models.RecordingBlob{ID: db.RecordingAudioFileID(fixture.transcriptRun.ID, pieceIndex), BlobSizeBytes: 128, BlobSHA256: hex.EncodeToString(digest[:])}
 	}
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
-		for pieceIndex := 0; pieceIndex < scalePieceCount; pieceIndex++ {
+		for pieceIndex := 0; pieceIndex < pieceCount; pieceIndex++ {
 			var err error
 			chunks[pieceIndex], err = transaction.CreateRecordingAudioChunk(fixture.userId, fixture.transcriptRun.ID, fixture.claim, &models.RecordingAudioChunk{ChunkIndex: pieceIndex, TimelineStartMS: int64(2000 + pieceIndex*scalePieceDurationMS), AudioDurationMS: scalePieceDurationMS}, blobs[pieceIndex], 1<<30)
 			if err != nil {
 				test.Fatal(err)
 			}
 		}
-		for pieceIndex := 0; pieceIndex < scalePieceCount; pieceIndex++ {
+		for pieceIndex := 0; pieceIndex < pieceCount; pieceIndex++ {
 			if err := transaction.VerifyRecordingBlob(fixture.userId, blobs[pieceIndex].ID, blobs[pieceIndex].BlobSHA256); err != nil {
 				test.Fatal(err)
 			}
 		}
-		if err := transaction.UpdateRecordingTranscriptProgress(fixture.userId, fixture.transcriptRun.ID, fixture.claim, models.RecordingProcessingTranscribing, "", scalePieceCount*scalePieceDurationMS); err != nil {
+		if err := transaction.UpdateRecordingTranscriptProgress(fixture.userId, fixture.transcriptRun.ID, fixture.claim, models.RecordingProcessingTranscribing, "", int64(pieceCount*scalePieceDurationMS)); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -83,7 +87,7 @@ func newScaleFixture(test *testing.T) *scaleFixture {
 		return attempt
 	}
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
-		for pieceIndex := 0; pieceIndex < scalePieceCount; pieceIndex++ {
+		for pieceIndex := 0; pieceIndex < pieceCount; pieceIndex++ {
 			targetLabel := "Speaker 1"
 			otherLabel := "Speaker 2"
 			if pieceIndex == 0 {
@@ -93,7 +97,7 @@ func newScaleFixture(test *testing.T) *scaleFixture {
 			scale.attemptIds = append(scale.attemptIds, attempt.ID)
 		}
 		scale.firstAttempt = &models.RecordingTranscriptionAttempt{ID: scale.attemptIds[0]}
-		if err := transaction.UpdateRecordingTranscriptProgress(fixture.userId, fixture.transcriptRun.ID, fixture.claim, models.RecordingProcessingComplete, "", scalePieceCount*scalePieceDurationMS); err != nil {
+		if err := transaction.UpdateRecordingTranscriptProgress(fixture.userId, fixture.transcriptRun.ID, fixture.claim, models.RecordingProcessingComplete, "", int64(pieceCount*scalePieceDurationMS)); err != nil {
 			test.Fatal(err)
 		}
 		var err error
@@ -131,7 +135,7 @@ func knowledgeOf(test *testing.T, scale *scaleFixture) string {
 // Naming a speaker of a recording of 150 pieces stores the naming and returns;
 // the passages read the new name at once and the memory is left to a job.
 func TestNamingATemporarySpeakerOfALongRecordingIsQuick(test *testing.T) {
-	scale := newScaleFixture(test)
+	scale := newScaleFixture(test, scalePieceCount)
 	stopScaleCapture(test, scale)
 	var elapsed time.Duration
 	dbtest.RunTransactionOn(test, scale.database, func(transaction db.Transaction) {
@@ -171,7 +175,7 @@ func TestNamingATemporarySpeakerOfALongRecordingIsQuick(test *testing.T) {
 
 // Group naming of one speaker of one piece is one batch of inserts however many passages it has.
 func TestCorrectingAWholeSpeakerOfALongPieceIsQuick(test *testing.T) {
-	scale := newScaleFixture(test)
+	scale := newScaleFixture(test, scalePieceCount)
 	var elapsed time.Duration
 	dbtest.RunTransactionOn(test, scale.database, func(transaction db.Transaction) {
 		current, err := transaction.GetRecording(scale.userId, scale.recordingId)
@@ -194,7 +198,8 @@ func TestCorrectingAWholeSpeakerOfALongPieceIsQuick(test *testing.T) {
 // Namings in a row queue one knowledge sync, and a sync read in slices, each in
 // a transaction of its own, leaves the memory the one inline pass would.
 func TestKnowledgeSyncQueuedByNamingsMatchesTheInlinePass(test *testing.T) {
-	scale := newScaleFixture(test)
+	test.Parallel()
+	scale := newScaleFixture(test, scaleSlicedPieceCount)
 	stopScaleCapture(test, scale)
 	for _, name := range []string{"Participant One", "Participant Two", "Participant One"} {
 		if err := scale.database.Transaction(func(transaction db.Transaction) error {
@@ -221,11 +226,11 @@ func TestKnowledgeSyncQueuedByNamingsMatchesTheInlinePass(test *testing.T) {
 			test.Fatal(err)
 		}
 	}
-	if sliceCount < scalePieceCount*scalePassagesPerPiece/250 {
+	if sliceCount < scale.pieceCount*scalePassagesPerPiece/250 {
 		test.Fatal("the pass was not read in slices", sliceCount)
 	}
 	bySlices := knowledgeOf(test, scale)
-	if !strings.HasSuffix(bySlices, fmt.Sprintf(":%d", scalePieceCount*scalePassagesPerPiece)) {
+	if !strings.HasSuffix(bySlices, fmt.Sprintf(":%d", scale.pieceCount*scalePassagesPerPiece)) {
 		test.Fatal("not every passage reached the memory", bySlices)
 	}
 	// The inline pass over the same recording changes nothing the job wrote.
@@ -297,7 +302,8 @@ func awaitingKnowledgeSyncIds(test *testing.T, scale *scaleFixture) []string {
 // more. The generation the sync recorded is behind, so once the job is over the
 // sweep asks for another, and a sync that catches up ends the asking.
 func TestKnowledgeSyncSweepAsksAgainForAChangeThatLandedDuringASync(test *testing.T) {
-	scale := newScaleFixture(test)
+	test.Parallel()
+	scale := newScaleFixture(test, scaleSlicedPieceCount)
 	stopScaleCapture(test, scale)
 	if len(awaitingKnowledgeSyncIds(test, scale)) != 0 {
 		test.Fatal("a recording nothing asked to sync was swept")
@@ -354,7 +360,7 @@ func TestKnowledgeSyncSweepAsksAgainForAChangeThatLandedDuringASync(test *testin
 
 // Editing a title or the words of a passage stores the edit and queues the sync.
 func TestEditingALongRecordingQueuesTheKnowledgeSyncInsteadOfRunningIt(test *testing.T) {
-	scale := newScaleFixture(test)
+	scale := newScaleFixture(test, scalePieceCount)
 	stopScaleCapture(test, scale)
 	var elapsed time.Duration
 	dbtest.RunTransactionOn(test, scale.database, func(transaction db.Transaction) {

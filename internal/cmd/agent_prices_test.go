@@ -5,6 +5,7 @@ import "testing"
 // A price of zero is how the configuration says it does not know the price,
 // so it is written as not set rather than as free.
 func TestAPriceOfZeroIsNotSetNotFree(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		price float64
 		want  string

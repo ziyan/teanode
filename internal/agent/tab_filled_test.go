@@ -11,6 +11,7 @@ import (
 // the same tab locked and the same values hidden, and a commit the new
 // connection reports (numbered from the start again) is what unlocks it.
 func TestAFilledTabStaysLockedWhenTheBrowserConnectsAgain(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	first := &recordingBrowser{}
 	worker.ConnectBrowser("a1", first, "Shop", "https://shop.example/sign-in", true)
@@ -54,6 +55,7 @@ func TestAFilledTabStaysLockedWhenTheBrowserConnectsAgain(t *testing.T) {
 // The tab the actions go to is what the extension last said, and what its
 // answers to opening, switching and listing say.
 func TestTheCurrentTabIsWhatTheBrowserSaid(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	worker.ConnectBrowser("a1", &recordingBrowser{}, "Shop", "https://shop.example/", true)
 	tab := worker.tabFor("a1")

@@ -111,6 +111,7 @@ func linkSavingsAndTransfer(t *testing.T, tx db.Transaction, world *financeShare
 // spending and transactions only (a balance belongs to one account), and
 // sharing again changes the level of the same share.
 func TestShareAllFinanceNeedsACircleInCommonAndHasTwoLevels(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -183,6 +184,7 @@ func TestShareAllFinanceNeedsACircleInCommonAndHasTwoLevels(t *testing.T) {
 // owner's own spending summary leaves it out, so nothing is counted twice; and
 // the reader is told no account name, mask or balance.
 func TestSharedAllFinanceSpendingIsTheSumOfEveryAccount(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -278,6 +280,7 @@ func TestSharedAllFinanceSpendingIsTheSumOfEveryAccount(t *testing.T) {
 // At the spending level a range of days is widened to whole months, and at the
 // transactions level it is kept as given.
 func TestSharedAllFinanceSpendingWidensARangeBelowTransactions(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -307,6 +310,7 @@ func TestSharedAllFinanceSpendingWidensARangeBelowTransactions(t *testing.T) {
 // currency, merchant and category and nothing that names an account, only at
 // the transactions level, and are paged.
 func TestSharedAllFinanceTransactionsAreOnePageAcrossAccounts(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -368,6 +372,7 @@ func TestSharedAllFinanceTransactionsAreOnePageAcrossAccounts(t *testing.T) {
 // more: a person outside the circle reads nothing, a person without agent:use
 // reads nothing, and nothing is read from an owner whose agent is off.
 func TestAnAllFinanceShareReachesOnlyPeopleWhoMayUseFinance(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -457,6 +462,7 @@ func TestAnAllFinanceShareReachesOnlyPeopleWhoMayUseFinance(t *testing.T) {
 // level of the account is the higher of the two. A share of all finance names
 // no account, so it adds none to the list of accounts.
 func TestTheHighestLevelWinsBetweenAllFinanceAndOneAccount(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -527,6 +533,7 @@ func mustAllShares(t *testing.T, tx db.Transaction, world *financeShareWorld) []
 // possible, as it does the shares of one account, and a member who leaves
 // simply stops being reached.
 func TestLeavingACircleEndsTheAllFinanceSharesItMadePossible(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -573,6 +580,7 @@ func TestLeavingACircleEndsTheAllFinanceSharesItMadePossible(t *testing.T) {
 // A circle shared with all of somebody's finance is sensitive, lists the owner
 // among those who share, and a share made to a person by name can be declined.
 func TestAnAllFinanceShareCountsAmongTheSharesOfACircleAndCanBeDeclined(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -608,6 +616,7 @@ func TestAnAllFinanceShareCountsAmongTheSharesOfACircleAndCanBeDeclined(t *testi
 
 // The shares go with the person who owns them.
 func TestDeletingTheOwnerDeletesTheirAllFinanceShares(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

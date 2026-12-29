@@ -14,6 +14,7 @@ import (
 // one that speaks of an earlier day does not, because the line it would
 // retire is the newer news.
 func TestALateCorrectionRetiresWhatItCorrects(t *testing.T) {
+	t.Parallel()
 	monday := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
 	retiring := &models.AgentFact{ID: "old", NodeID: "page", Kind: models.FactEvent, HappenedAt: &monday, Confidence: 1}
 	weekLater, weekEarlier := monday.AddDate(0, 0, 7), monday.AddDate(0, 0, -7)
@@ -30,6 +31,7 @@ func TestALateCorrectionRetiresWhatItCorrects(t *testing.T) {
 // Two nights rewriting one page at once, both asked to merge the same
 // pair: the pair is merged once, and neither run fails.
 func TestTwoConsolidationsOfOnePageMergeOnce(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	answer := `{"summary": "A boat kept at the pier.", "same": [[2, 1]]}`

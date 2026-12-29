@@ -14,6 +14,7 @@ import (
 )
 
 func TestAssistantTurnWithoutHostedCollections(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	model, _ := fakeModel(test, []string{declinedRound})

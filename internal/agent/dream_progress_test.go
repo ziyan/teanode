@@ -74,6 +74,7 @@ func TestDreamBookkeepingBoundsAStalledDatabase(test *testing.T) {
 }
 
 func TestDreamBookkeepingPersistsAfterCancellation(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	var document *models.AgentDocument
 	var record *models.AgentDream

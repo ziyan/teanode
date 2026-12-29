@@ -59,6 +59,7 @@ func pauseTimeOf(t *testing.T, timeValue any) time.Time {
 // ListSharedLocations; the person still sees their own; and after they resume
 // the position is shown again.
 func TestAViewerSeesThePauseAndNoPositionWhilePaused(t *testing.T) {
+	t.Parallel()
 	for _, level := range []string{"current", "history"} {
 		t.Run(level, func(t *testing.T) { viewerSeesThePause(t, level) })
 	}
@@ -126,6 +127,7 @@ func viewerSeesThePause(t *testing.T, level string) {
 // A pause that ended by itself shows nothing: the viewer sees the position as
 // it was before.
 func TestAPauseThatEndedIsNotShown(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
 	world.report(t, world.ada, pointInput(40, -75, ago(3*time.Hour)), "")
@@ -141,6 +143,7 @@ func TestAPauseThatEndedIsNotShown(t *testing.T) {
 // viewer is never left seeing the person at a place for the length of it, and
 // pausing again changes only the end of the pause.
 func TestPausingEndsTheVisitInProgressAndPausingAgainChangesTheEnd(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.report(t, world.ada, pointInput(40, -75, ago(5*time.Minute)), visitInput("home", 40, -75, ago(20*time.Minute), ""))
 	if visits := world.visitsOf(t, world.ada); len(visits) != 1 || visits[0]["departedAt"] != nil {
@@ -176,6 +179,7 @@ func TestPausingEndsTheVisitInProgressAndPausingAgainChangesTheEnd(t *testing.T)
 // The end of a pause is after now and at most thirty days ahead; the agent
 // pauses as the person does.
 func TestThePauseBoundsAndTheAgentPausing(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	for name, endedAt := range map[string]time.Time{
 		"in the past":      time.Now().Add(-time.Minute),
@@ -212,6 +216,7 @@ func TestThePauseBoundsAndTheAgentPausing(t *testing.T) {
 // none of them and counts them, whatever the phone knew: the part outside the
 // pause is stored.
 func TestAReportInsideAPauseStoresNothingAndCountsIt(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	// Paused from 3 hours ago to 2 hours ago.
 	world.pastPause(t, world.ada, 3*time.Hour, 2*time.Hour)
@@ -254,6 +259,7 @@ func TestAReportInsideAPauseStoresNothingAndCountsIt(t *testing.T) {
 // A report while the pause is in effect says so, so that a phone learns of a
 // pause set somewhere else, and drops what it measured since.
 func TestAReportAnswersThePauseInEffect(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.call(t, world.ada, `mutation { PauseLocation { id } }`)
 	soon := time.Now().Add(time.Minute).UTC().Format(time.RFC3339)
@@ -342,6 +348,7 @@ func TestALaterDepartureOfAVisitBeforeAPauseEndsItAtThePause(t *testing.T) {
 // A visit that arrived before two pauses and left inside the second ends where
 // the first began, since it is not known where the person was from then on.
 func TestAVisitAcrossTwoPausesThatLeftInTheSecondEndsAtTheFirst(t *testing.T) {
+	t.Parallel()
 	at := func(hour, minute int) time.Time { return time.Date(2026, 3, 4, hour, minute, 0, 0, time.UTC) }
 	pauseBetween := func(startedAt, endedAt time.Time) *models.LocationPause {
 		return &models.LocationPause{StartedAt: startedAt, EndedAt: &endedAt}
@@ -370,6 +377,7 @@ func TestAVisitAcrossTwoPausesThatLeftInTheSecondEndsAtTheFirst(t *testing.T) {
 // A departure cut to the start of a pause is not told to anybody, and a visit
 // measured entirely inside one makes no notice.
 func TestADepartureCutAtAPauseIsNotToldAndAVisitInsideItIsNotStored(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		startedAt := time.Now().Add(-3 * time.Hour)
@@ -401,6 +409,7 @@ func TestADepartureCutAtAPauseIsNotToldAndAVisitInsideItIsNotStored(t *testing.T
 // A check-in is a visit measured now, which a pause does not store: it is
 // refused while paused, in words that say when the pause ends.
 func TestACheckInIsRefusedWhileThePersonIsPaused(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.call(t, world.ada, `mutation { SavePlace(placeName: "Corner Cafe", latitudeDegrees: 40, longitudeDegrees: -75) { id } }`)
 	places := world.call(t, world.ada, `query { ListPlaces { places { id } } }`)["ListPlaces"].(map[string]any)["places"].([]any)
@@ -428,6 +437,7 @@ func TestACheckInIsRefusedWhileThePersonIsPaused(t *testing.T) {
 // report that had not yet been sent by then would see the pause too, so the
 // test cannot fail for a slow start, only pass.
 func TestAReportThatWaitedForTheLockSeesThePauseThatBeganMeanwhile(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	type reportOutcome struct {
 		answerData     map[string]any
@@ -474,6 +484,7 @@ func TestAReportThatWaitedForTheLockSeesThePauseThatBeganMeanwhile(t *testing.T)
 // lock like a report, and takes its time after it: a pause that began while it
 // waited is in effect for it, so it is not kept.
 func TestAPositionTheBrowserGaveWaitsForTheLock(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	principal := &api.Principal{User: world.ada, Permissions: &models.EffectivePermissions{Everywhere: []models.Permission{models.PermissionLocationUse}}}
 	isKept := make(chan bool, 1)
@@ -504,6 +515,7 @@ func TestAPositionTheBrowserGaveWaitsForTheLock(t *testing.T) {
 // The pauses of a range are the person's own, and another person's at level
 // history only, by the reach rules of the visits.
 func TestPausesAreListedByTheReachRulesOfVisits(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
 	world.pastPause(t, world.ada, 3*time.Hour, 2*time.Hour)
@@ -535,6 +547,7 @@ func TestPausesAreListedByTheReachRulesOfVisits(t *testing.T) {
 // Erasing history erases past pauses and leaves the one in effect, so it does
 // not resume recording.
 func TestErasingHistoryLeavesThePauseInEffect(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.pastPause(t, world.ada, 3*time.Hour, 2*time.Hour)
 	world.call(t, world.ada, `mutation { PauseLocation { id } }`)
@@ -548,6 +561,7 @@ func TestErasingHistoryLeavesThePauseInEffect(t *testing.T) {
 // Pausing and resuming are news to the maps that follow the person, so that
 // they read again and show the pause, and a report inside a pause is not news.
 func TestPausingAndResumingAreNewsToTheMapsFollowingThePerson(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
 	world.call(t, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: "current") { id } }`, world.ben.ID))
@@ -580,6 +594,7 @@ func TestPausingAndResumingAreNewsToTheMapsFollowingThePerson(t *testing.T) {
 // A position the browser gave the agent is not kept while the person has
 // paused, like a phone's, and is kept after.
 func TestAPositionTheBrowserGaveIsNotKeptWhilePaused(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	principal := &api.Principal{User: world.ada, Permissions: &models.EffectivePermissions{Everywhere: []models.Permission{models.PermissionLocationUse}}}
 	answer := &agent.LocationAnswer{LatitudeDegrees: 40, LongitudeDegrees: -75, AccuracyMeters: 30}
@@ -606,6 +621,7 @@ func TestAPositionTheBrowserGaveIsNotKeptWhilePaused(t *testing.T) {
 // the server took the resume. One earlier than that, one that left before the
 // end, and one in a pause with no end are still not kept.
 func TestAnArrivalAtTheMomentOfAResumeCountsFromTheEnd(t *testing.T) {
+	t.Parallel()
 	at := func(minute, second, millisecond int) time.Time {
 		return time.Date(2026, 3, 4, 12, minute, second, millisecond*int(time.Millisecond), time.UTC)
 	}
@@ -643,6 +659,7 @@ func TestAnArrivalAtTheMomentOfAResumeCountsFromTheEnd(t *testing.T) {
 // The same through a report: a visit arriving a second before the pause ended
 // is stored, from the end.
 func TestAVisitReportedAsThePauseEndedIsStored(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.pastPause(t, world.ada, time.Hour, 3*time.Second)
 

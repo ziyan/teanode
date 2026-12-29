@@ -20,6 +20,7 @@ import (
 // cut at the provider's limit, and it goes on in the next round. No round asks
 // the provider for an output limit of its own.
 func TestARoundCutAtTheOutputLimitIsContinuedNotRun(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

@@ -12,6 +12,7 @@ import (
 // A sign-in begun in one transaction is found by another with its code, and an
 // expired one is removed when the next begins.
 func TestAgentProviderSignInCreateGetDelete(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	if err := database.SetSecret([]byte("a-server-secret-for-the-test")); err != nil {
@@ -66,6 +67,7 @@ func TestAgentProviderSignInCreateGetDelete(t *testing.T) {
 // replaced by the next, kept apart from the sign-ins waiting for a code, and
 // not removed with the expired ones.
 func TestAgentProviderAccessTokenPutGet(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	now := time.Now()

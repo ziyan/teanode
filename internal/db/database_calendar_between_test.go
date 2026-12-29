@@ -13,6 +13,7 @@ import (
 // The reminders a day looks for are the ones due in it, from the time kept
 // beside each, and the ones marked done, from the status kept beside each.
 func TestCalendarObjectsDoneSinceListsOnlyFinishedReminders(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

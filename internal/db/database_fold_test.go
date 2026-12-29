@@ -18,6 +18,7 @@ import (
 // again the next night. Six runs in a row folded the same sixty-eight with
 // nothing read between them, which is how it was caught.
 func TestTheEarlierTwinIsFoundPastTheOldScan(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 

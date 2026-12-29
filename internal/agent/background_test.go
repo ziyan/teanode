@@ -74,6 +74,7 @@ func endingOf(t *testing.T, id, conversationId, agentId string, isUnwakeable boo
 // fenced, and the ending acknowledged once the turn is over. Two that end
 // together are one turn.
 func TestAnEndedBackgroundCommandWakesItsConversation(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, []string{answerRound}, "")
 	defer world.close()
 	computer := &backgroundComputer{worker: world.worker, agentId: world.found.ID}
@@ -128,6 +129,7 @@ func TestAnEndedBackgroundCommandWakesItsConversation(t *testing.T) {
 // A command a run of its own (a night) started wakes nothing; its ending is
 // acknowledged so it is not said again.
 func TestAnEndingFromARunOfItsOwnWakesNothing(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, []string{answerRound}, "")
 	defer world.close()
 	computer := &backgroundComputer{worker: world.worker, agentId: world.found.ID}
@@ -214,6 +216,7 @@ func (self *bridge) WriteJSON(value any) error {
 // person's turn starts a command in the background and ends; the command
 // ends a second later; the conversation is woken with what it printed.
 func TestABackgroundCommandTheAgentStartedWakesItWhenItEnds(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("the shell here is sh")
 	}

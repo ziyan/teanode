@@ -14,6 +14,7 @@ import (
 // grader; a grader that answers with something unreadable is ungraded,
 // not wrong.
 func TestAnAnswerIsGradedAgainstTheExpectedOne(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		name        string
 		grade       string
@@ -50,6 +51,7 @@ func TestAnAnswerIsGradedAgainstTheExpectedOne(t *testing.T) {
 // "not known" is decided without a grader: right for an abstain question,
 // a miss for one with an answer.
 func TestNotKnownIsAMissOrARightAbstain(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		expected    string
 		wantVerdict string
@@ -75,6 +77,7 @@ func TestNotKnownIsAMissOrARightAbstain(t *testing.T) {
 
 // What to answer from is checked before anything is asked.
 func TestAnAnswerFromNowhereIsRefused(t *testing.T) {
+	t.Parallel()
 	if _, err := (&Agent{}).EvaluateAnswer(t.Context(), &models.Agent{}, &models.User{}, "Where?", "Here.", "", "rumour", nil); err == nil || !strings.Contains(err.Error(), "memory, sources, both") {
 		t.Fatalf("an unknown source was not refused: %v", err)
 	}

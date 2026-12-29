@@ -13,6 +13,7 @@ import (
 // A day's notes are the ones written or changed that day, each with all its
 // versions so that the caller can tell which is the note as it stands now.
 func TestNoteItemsBetweenFindsNotesWrittenOrChangedInTheStretch(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

@@ -24,6 +24,7 @@ func newCodingAgent(t *testing.T, tx db.Transaction, username string) *models.Ag
 }
 
 func TestCodingQuestionsAreNumberedInTheirProjectAndComeInTheirTurn(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -81,6 +82,7 @@ func TestCodingQuestionsAreNumberedInTheirProjectAndComeInTheirTurn(t *testing.T
 }
 
 func TestCodingAssignmentsPromptsAndWatchesAreKept(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -152,6 +154,7 @@ func TestCodingAssignmentsPromptsAndWatchesAreKept(t *testing.T) {
 }
 
 func TestTheLastProgressOfASessionIsKept(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

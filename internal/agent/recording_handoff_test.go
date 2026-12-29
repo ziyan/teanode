@@ -32,6 +32,7 @@ func timelineStarts(segments []*models.RecordingTranscriptSegment) []int64 {
 // next are sent together, so the sentence comes back whole, and the timeline
 // shows it once, at the time it was spoken.
 func TestASentenceAcrossACutIsReadOnceAndWhole(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	fixture.provider.answer = func(requestIndex int, request fakeTranscriptionRequest) []fakeTranscriptionSegment {
 		switch requestIndex {
@@ -96,6 +97,7 @@ func TestASentenceAcrossACutIsReadOnceAndWhole(test *testing.T) {
 // When the last passage ended two seconds before the cut, the speech did not
 // run into it and the next piece is sent alone.
 func TestNoHandoffWhenTheLastPassageEndedBeforeTheCut(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	fixture.provider.answer = func(requestIndex int, request fakeTranscriptionRequest) []fakeTranscriptionSegment {
 		if requestIndex == 0 {
@@ -120,6 +122,7 @@ func TestNoHandoffWhenTheLastPassageEndedBeforeTheCut(test *testing.T) {
 // more than 15 seconds before the cut is not re-read, because replacing only
 // its end would show its beginning twice.
 func TestNoHandoffAcrossAPauseOrFromALongPassage(test *testing.T) {
+	test.Parallel()
 	for name, scenario := range map[string]struct {
 		firstPieceMS int64
 		gapMS        int64
@@ -152,6 +155,7 @@ func TestNoHandoffAcrossAPauseOrFromALongPassage(test *testing.T) {
 // looked before the first had its transcript. The second one's own request does
 // not wait, only its publication does.
 func TestAPieceIsTranscribedBeforeButPublishedAfterThePieceBeforeIt(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	fixture.provider.answer = func(requestIndex int, request fakeTranscriptionRequest) []fakeTranscriptionSegment {
 		switch {

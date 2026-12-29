@@ -12,6 +12,7 @@ import (
 
 // An idea keeps what became of it however often the catalog is read.
 func TestAnIdeaKeepsItsStatusWhenItsWordsRefresh(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -73,6 +74,7 @@ func TestAnIdeaKeepsItsStatusWhenItsWordsRefresh(t *testing.T) {
 // offer, since nothing carries it out any more; one already done stays
 // done and only loses the link to a conversation that is gone.
 func TestDeletingItsConversationPutsAStartedIdeaBackOnOffer(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -135,6 +137,7 @@ func TestDeletingItsConversationPutsAStartedIdeaBackOnOffer(t *testing.T) {
 // offer, done stays done, and a link to a conversation that is still there
 // is left alone.
 func TestTheMigrationClearsLinksToDeletedConversations(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	var agentId, startedId, doneId, livingId string
@@ -200,6 +203,7 @@ func TestTheMigrationClearsLinksToDeletedConversations(t *testing.T) {
 // takes it out of expired leaves no reason behind to be shown beside a
 // status it no longer explains.
 func TestAnIdeaKeepsWhyItExpiredOnlyWhileExpired(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

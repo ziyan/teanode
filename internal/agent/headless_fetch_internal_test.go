@@ -14,6 +14,7 @@ import (
 // A research run fetches only an address a web_search in the same run
 // returned, however the address is spelled, and nothing it or a page made up.
 func TestResearchRunFetchesOnlyWhatASearchReturned(t *testing.T) {
+	t.Parallel()
 	configuration := config.Default()
 	worker := &Agent{settings: &Settings{Configuration: func() *config.Configuration { return configuration }}}
 	var fetched []string

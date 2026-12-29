@@ -21,6 +21,7 @@ import (
 // count as the night that was dreamed (the six hours between nights must not
 // start), says so in its row, and returns the job to the queue for the reset.
 func TestDreamWaitsForTheResetWhenTheProviderIsOutOfAllowance(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

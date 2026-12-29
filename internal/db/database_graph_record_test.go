@@ -21,6 +21,7 @@ func aPersonPage(t *testing.T, tx db.Transaction, agent *models.Agent, path stri
 // The same page, record and relation said twice is one link; a different
 // relation, or a different passage of one recording, is another.
 func TestRecordLinkUniqueKey(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -62,6 +63,7 @@ func TestRecordLinkUniqueKey(t *testing.T) {
 // A link is checked before it is stored, and a page that is not the
 // agent's cannot be linked to by it.
 func TestRecordLinkIsValidatedAndScopedToTheAgent(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -112,6 +114,7 @@ func TestRecordLinkIsValidatedAndScopedToTheAgent(t *testing.T) {
 // A person confirming a proposal states it, and a proposal made again
 // never takes a statement back.
 func TestRecordLinkStatementIsNotTakenBack(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -142,6 +145,7 @@ func TestRecordLinkStatementIsNotTakenBack(t *testing.T) {
 
 // Which pages link to a moment of a recording is a range overlap.
 func TestRecordBacklinksOverlapARecordingRange(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -188,6 +192,7 @@ func TestRecordBacklinksOverlapARecordingRange(t *testing.T) {
 // Folding one page into another brings its links, and the card it names,
 // and deleting a page takes its links.
 func TestRecordLinksFollowAMergeAndGoWithAPage(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -231,6 +236,7 @@ func TestRecordLinksFollowAMergeAndGoWithAPage(t *testing.T) {
 // Naming a card on a page writes that one column and refuses a page that
 // is not the agent's.
 func TestSetAgentNodeContactIsScopedToTheAgent(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -259,6 +265,7 @@ func TestSetAgentNodeContactIsScopedToTheAgent(t *testing.T) {
 // A link taken away by hand is remembered for the automatic passes, making
 // it by hand again forgets that, and a link made while dreaming does not.
 func TestRemovedRecordLinksAreRememberedUntilMadeByHand(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -308,6 +315,7 @@ func TestRemovedRecordLinksAreRememberedUntilMadeByHand(t *testing.T) {
 
 // Newest first by the message's own time needs no other option to say so.
 func TestItemsByReceivedTimeNeedNoOtherOption(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -348,6 +356,7 @@ func TestItemsByReceivedTimeNeedNoOtherOption(t *testing.T) {
 // What the person took off a page that is folded into another stays off the
 // survivor, so the next dream does not make the link again.
 func TestRemovedRecordLinksFollowAMerge(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -394,6 +403,7 @@ func TestRemovedRecordLinksFollowAMerge(t *testing.T) {
 // own proposal, or a card swapped for another, leaves the link free to be
 // proposed again.
 func TestWithdrawingARecordLinkIsNotRemembered(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -418,6 +428,7 @@ func TestWithdrawingARecordLinkIsNotRemembered(t *testing.T) {
 // A stated link to a card names it on a person's page, a proposal does not,
 // and removing that one link (and no other to the same card) clears it.
 func TestAStatedContactLinkNamesTheCardAndItsRemovalClearsIt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

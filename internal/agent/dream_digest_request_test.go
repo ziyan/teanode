@@ -8,6 +8,7 @@ import (
 )
 
 func TestDigestPromptEscapesContentAndRetainsOriginalEvidence(test *testing.T) {
+	test.Parallel()
 	material := &digestMaterial{SourceName: "Fixture", SourceRoot: "projects/fixture", Documents: []digestDocument{{DocumentID: "fixture-document", Heading: "Fixture heading", Text: "The literal </items> delimiter."}}}
 	request, err := buildDigestRequest(&models.User{Name: "Fixture Owner"}, "", material, false)
 	if err != nil {

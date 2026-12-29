@@ -63,6 +63,7 @@ func recordingPreviewBlob(media *models.RecordingMedia) *models.RecordingBlob {
 }
 
 func TestRecordingPreviewReservationRecoveryAndCleanup(test *testing.T) {
+	test.Parallel()
 	fixture := newRecordingPreviewFixture(test)
 	blob := recordingPreviewBlob(fixture.media)
 	blob.IsStoredVerified = true
@@ -120,6 +121,7 @@ func TestRecordingPreviewReservationRecoveryAndCleanup(test *testing.T) {
 }
 
 func TestRecordingPreviewRejectsForeignAndMismatchedParents(test *testing.T) {
+	test.Parallel()
 	fixture := newRecordingPreviewFixture(test)
 	foreignId := dbtest.CreateUser(test, fixture.database, "preview-other-owner")
 	otherMedia := fixture.createMedia(test, "original-two", true)
@@ -195,6 +197,7 @@ func TestRecordingPreviewRejectsForeignAndMismatchedParents(test *testing.T) {
 }
 
 func TestRecordingPreviewConcurrentQuotaAndConflictingRetry(test *testing.T) {
+	test.Parallel()
 	fixture := newRecordingPreviewFixture(test)
 	otherMedia := fixture.createMedia(test, "quota-two", true)
 	var group sync.WaitGroup
@@ -272,6 +275,7 @@ func TestRecordingPreviewConcurrentQuotaAndConflictingRetry(test *testing.T) {
 }
 
 func TestRecordingPreviewConcurrentIdenticalRetryAndDeletion(test *testing.T) {
+	test.Parallel()
 	fixture := newRecordingPreviewFixture(test)
 	start := make(chan struct{})
 	var group sync.WaitGroup
@@ -350,6 +354,7 @@ func TestRecordingPreviewConcurrentIdenticalRetryAndDeletion(test *testing.T) {
 }
 
 func TestRecordingPreviewAccountDeletionRetriesUnverifiedStorage(test *testing.T) {
+	test.Parallel()
 	fixture := newRecordingPreviewFixture(test)
 	blob := recordingPreviewBlob(fixture.media)
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {

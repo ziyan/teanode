@@ -34,6 +34,7 @@ func newTestCard(userId, agentId, title string) *models.AgentFeedItem {
 // A post with the key of an open card replaces it: one card, moved to the
 // top and unread again, and a like on it is kept.
 func TestPostingWithTheSameCoalesceKeyReplacesTheCard(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -90,6 +91,7 @@ func TestPostingWithTheSameCoalesceKeyReplacesTheCard(t *testing.T) {
 // out the dismissed and the expired, and keeps one person's cards from
 // another's.
 func TestTheFeedPagesNewestFirstAndCountsUnread(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -160,6 +162,7 @@ func TestTheFeedPagesNewestFirstAndCountsUnread(t *testing.T) {
 // A decision is settled once, never expires while it waits, and keeps what
 // was chosen; the outcome line arrives later.
 func TestADecisionIsSettledOnce(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -202,6 +205,7 @@ func TestADecisionIsSettledOnce(t *testing.T) {
 // A page already linked by an open card of the last thirty days is found,
 // and one only a dismissed card linked is not.
 func TestASourceURLIsFoundInAnOpenCard(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -230,6 +234,7 @@ func TestASourceURLIsFoundInAnOpenCard(t *testing.T) {
 }
 
 func TestTheFeedCursorOfNothingIsNoCursor(t *testing.T) {
+	t.Parallel()
 	if cursor, err := db.DecodeFeedCursor(""); cursor != nil || err != nil {
 		t.Fatalf("empty: %v %v", cursor, err)
 	}
@@ -243,6 +248,7 @@ func TestTheFeedCursorOfNothingIsNoCursor(t *testing.T) {
 // card is never touched, and a restore brings back what was dismissed except
 // what a choice settled.
 func TestDismissingCardsByIdsStackAndReadAndRestoringThem(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -373,6 +379,7 @@ func TestDismissingCardsByIdsStackAndReadAndRestoringThem(t *testing.T) {
 // The dismissed cards are listed on their own, the most recently dismissed
 // first, every card an entry even inside a stack, and a page at a time.
 func TestTheDismissedCardsAreListedMostRecentlyDismissedFirst(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -429,6 +436,7 @@ func TestTheDismissedCardsAreListedMostRecentlyDismissedFirst(t *testing.T) {
 // one subject the one dismissed last comes back, and a card answered a day
 // ago is swept to the dismissed cards.
 func TestRestoringRespectsAnswersAndSubjectsAndAnsweredCardsAreSwept(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -520,6 +528,7 @@ func TestRestoringRespectsAnswersAndSubjectsAndAnsweredCardsAreSwept(t *testing.
 // and a post with the card's coalesce key is a new state of the subject that
 // starts unresolved, while the charts are kept with the card.
 func TestAResolvedCardIsResolvedOnceAndAReplacementStartsUnresolved(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -589,6 +598,7 @@ func TestAResolvedCardIsResolvedOnceAndAReplacementStartsUnresolved(t *testing.T
 // so a card answered with an action two days ago stays a day after it is put
 // back.
 func TestARestoredAnsweredCardSurvivesTheSweep(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -627,6 +637,7 @@ func TestARestoredAnsweredCardSurvivesTheSweep(t *testing.T) {
 // candidates would break the unique index of open cards. That card is left out
 // and the transaction goes on, so the other cards of the call still come back.
 func TestRestoringACardWhoseKeyWasTakenMeanwhileLeavesItOut(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -674,6 +685,7 @@ func TestRestoringACardWhoseKeyWasTakenMeanwhileLeavesItOut(t *testing.T) {
 // theirs points at the card), acted on, dismissed, read or not, and cards of
 // another source or another goal are not counted.
 func TestListGoalCardReactions(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

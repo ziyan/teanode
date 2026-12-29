@@ -73,6 +73,7 @@ const watchedStoresQuery = `query { ListWatchedStores(latitudeDegrees: 40, longi
 // and nothing is watched for a store or a list the person was asked not to be
 // reminded of.
 func TestThePhoneWatchesTheNearestBranchesOfAStoreAListNeeds(t *testing.T) {
+	t.Parallel()
 	world, searches := newStoreWatchWorld(t)
 	listId := world.call(t, world.ada, `mutation { CreateShoppingList(listName: "Groceries") { id } }`)["CreateShoppingList"].(map[string]any)["id"].(string)
 	world.call(t, world.ada, fmt.Sprintf(`mutation { AddShoppingItems(shoppingListId: %q, shoppingItems: [
@@ -118,6 +119,7 @@ func TestThePhoneWatchesTheNearestBranchesOfAStoreAListNeeds(t *testing.T) {
 // reminder is for, the next one is at the same place, and the branch is then
 // watched as that place.
 func TestAVisitToAWatchedBranchIsAtThatStore(t *testing.T) {
+	t.Parallel()
 	world, _ := newStoreWatchWorld(t)
 	configuration := config.Default()
 	configuration.Server.Secret = "a secret for sealing in this test"
@@ -200,6 +202,7 @@ func TestAVisitToAWatchedBranchIsAtThatStore(t *testing.T) {
 // searches must not turn the query into an error: the branches already found
 // are given, and the stores not yet searched wait for the next time.
 func TestWatchedStoresGiveWhatWasFoundWhenTheSearchLimitIsReached(t *testing.T) {
+	t.Parallel()
 	world, searches := newStoreWatchWorld(t)
 	listId := world.call(t, world.ada, `mutation { CreateShoppingList(listName: "Groceries") { id } }`)["CreateShoppingList"].(map[string]any)["id"].(string)
 	world.call(t, world.ada, fmt.Sprintf(`mutation { AddShoppingItems(shoppingListId: %q, shoppingItems: [
@@ -227,6 +230,7 @@ func TestWatchedStoresGiveWhatWasFoundWhenTheSearchLimitIsReached(t *testing.T) 
 // With nothing found yet and no search left, the answer is no branches, not
 // an error.
 func TestWatchedStoresAreNoneWhenTheSearchLimitIsReachedFirst(t *testing.T) {
+	t.Parallel()
 	world, searches := newStoreWatchWorld(t)
 	listId := world.call(t, world.ada, `mutation { CreateShoppingList(listName: "Groceries") { id } }`)["CreateShoppingList"].(map[string]any)["id"].(string)
 	world.call(t, world.ada, fmt.Sprintf(`mutation { AddShoppingItems(shoppingListId: %q, shoppingItems: [{itemDescription: "Soup", storeName: "Example Market"}]) { isMerged } }`, listId))
@@ -244,6 +248,7 @@ func TestWatchedStoresAreNoneWhenTheSearchLimitIsReachedFirst(t *testing.T) {
 // apart; the typographic apostrophe is the one difference the search does
 // not keep, since it is made plain before the provider is asked.
 func TestWatchedStoreSearchesAreKeptByTheWordsSearched(t *testing.T) {
+	t.Parallel()
 	cacheKey := func(storeName string) string { return watchedStoreCacheKey(storeName, 40.0, -75.0) }
 	if cacheKey("Example Market") == cacheKey("Example-Market") {
 		t.Error("two spellings share one cached answer")
@@ -262,6 +267,7 @@ func TestWatchedStoreSearchesAreKeptByTheWordsSearched(t *testing.T) {
 // A branch reported with no name is not told from any place, so its visit is
 // at the place that holds it and no second place is made for it.
 func TestAVisitToABranchWithNoNameMakesNoPlace(t *testing.T) {
+	t.Parallel()
 	world, _ := newStoreWatchWorld(t)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		if _, err := tx.CreatePlace(world.ada.ID, &models.Place{
@@ -281,6 +287,7 @@ func TestAVisitToABranchWithNoNameMakesNoPlace(t *testing.T) {
 // A place the map has not named, at the branch, is taken for the branch
 // rather than given a twin.
 func TestAVisitToABranchTakesAnUnnamedPlaceThere(t *testing.T) {
+	t.Parallel()
 	world, _ := newStoreWatchWorld(t)
 	var unnamedId string
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {

@@ -37,6 +37,7 @@ func captureServer(test *testing.T, isAsked bool) (*httptest.Server, map[string]
 }
 
 func TestCaptureReadsAComputersNewSessionsNow(test *testing.T) {
+	test.Parallel()
 	server, variables := captureServer(test, true)
 	output, _, err := runRecordCommand(test, server, "capture", "codex", "--computer", "desk")
 	if err != nil {
@@ -51,6 +52,7 @@ func TestCaptureReadsAComputersNewSessionsNow(test *testing.T) {
 }
 
 func TestCaptureSaysWhenNoSourceReadsTheSessions(test *testing.T) {
+	test.Parallel()
 	server, _ := captureServer(test, false)
 	output, _, err := runRecordCommand(test, server, "capture", "claude-code", "--computer", "desk")
 	if err != nil {
@@ -62,6 +64,7 @@ func TestCaptureSaysWhenNoSourceReadsTheSessions(test *testing.T) {
 }
 
 func TestCaptureRefusesAnAssistantItDoesNotKnow(test *testing.T) {
+	test.Parallel()
 	server, variables := captureServer(test, true)
 	if _, _, err := runRecordCommand(test, server, "capture", "gemini", "--computer", "desk"); err == nil {
 		test.Fatal("an unknown assistant is refused")

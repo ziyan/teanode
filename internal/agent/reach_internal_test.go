@@ -12,6 +12,7 @@ import (
 // The computer argument is this server's, and comes off before a connected
 // server sees the call.
 func TestTheComputerArgumentIsTakenOffACall(t *testing.T) {
+	t.Parallel()
 	named, rest := takeComputer(json.RawMessage(`{"query":"open issues","computer":"desk"}`))
 	if named != "desk" {
 		t.Errorf("named %q", named)
@@ -27,6 +28,7 @@ func TestTheComputerArgumentIsTakenOffACall(t *testing.T) {
 
 // Naming a computer raises a read to asking first; a write already asks.
 func TestNamingAComputerAsksFirst(t *testing.T) {
+	t.Parallel()
 	read := asksWhenAComputerIsNamed(tools.RiskRead)
 	if risk := read(json.RawMessage(`{}`)); risk != tools.RiskRead {
 		t.Errorf("a read naming no computer is %v", risk)
@@ -43,6 +45,7 @@ func TestNamingAComputerAsksFirst(t *testing.T) {
 // A server that runs on the person's computer runs on the one named, or the
 // only one; with several and none named it says so rather than choosing.
 func TestAServerOnTheComputerRunsWhereItIsSet(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	worker.AttachComputer("a1", nil, ComputerIdentity{Name: "alpha", System: "linux"})
 	if on, err := worker.computerForServer("a1", "tracker", ""); err != nil || on.name != "alpha" {
@@ -65,6 +68,7 @@ func TestAServerOnTheComputerRunsWhereItIsSet(t *testing.T) {
 // That argument is the skill's and means something of its own; this server
 // must not read it as a computer to go through, nor ask first because of it.
 func TestASkillsOwnComputerArgumentIsLeftAlone(t *testing.T) {
+	t.Parallel()
 	declared := &skills.Tool{Name: "status", Parameters: map[string]any{
 		"type": "object",
 		"properties": map[string]any{
@@ -84,6 +88,7 @@ func TestASkillsOwnComputerArgumentIsLeftAlone(t *testing.T) {
 // A skill's command is held to the shell tool's rule, a write that does not
 // ask by its class; whether a call asks is judged (see judgedToAsk).
 func TestASkillsCommandIsHeldToTheShellRule(t *testing.T) {
+	t.Parallel()
 	declared := &skills.Tool{Name: "notes", Type: skills.KindShell, Command: []string{"notes"}, Parameters: map[string]any{"type": "object"}}
 	tool := (&Agent{}).skillTool(&skills.Skill{Name: "notebook"}, "server", declared)
 	if tool.Risk != tools.RiskWrite || tools.NeedsConfirmation(tool, json.RawMessage(`{}`), nil, nil) {

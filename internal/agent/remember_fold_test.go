@@ -15,6 +15,7 @@ import (
 // sentence about a second occurrence a year later stays a second fact,
 // and the same sentence about the same day is said once.
 func TestTheFoldKeepsAnEventOnAnotherDay(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorldThatEmbeds(t, func(string) string { return "" })
 	lastYear := time.Date(2025, 5, 1, 0, 0, 0, 0, time.UTC)
 	thisYear := time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)

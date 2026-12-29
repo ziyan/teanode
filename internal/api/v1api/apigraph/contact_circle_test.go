@@ -29,6 +29,7 @@ func (self *circleWorld) circleBookOf(t *testing.T, circleId string, creatorName
 // Any member makes the circle's address book, once; every member lists, reads
 // and edits it, and a person outside the circle finds nothing.
 func TestACircleAddressBookIsMadeByAMemberAndUsedByEveryMember(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	world.grantContactsAndPhotos(t, world.alice, world.bob, world.carol, world.erin)
 	circleId := world.makeCircle(t, world.alice, "Family", "family")
@@ -107,6 +108,7 @@ func TestACircleAddressBookIsMadeByAMemberAndUsedByEveryMember(t *testing.T) {
 // An admin renames and deletes the circle's book; a member is told it is the
 // admin's to do; a person's own book cannot be deleted.
 func TestOnlyAnAdminRenamesOrDeletesACircleAddressBook(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	world.grantContactsAndPhotos(t, world.alice, world.bob)
 	circleId := world.makeCircle(t, world.alice, "Family", "family")
@@ -138,6 +140,7 @@ func TestOnlyAnAdminRenamesOrDeletesACircleAddressBook(t *testing.T) {
 // The picture route serves a card in a circle's book to its members only, and
 // a card in somebody's own book to nobody else.
 func TestTheContactPictureOfACircleCardIsServedToMembersOnly(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	world.grantContactsAndPhotos(t, world.alice, world.bob, world.carol)
 	circleId := world.makeCircle(t, world.alice, "Family", "family")
@@ -184,6 +187,7 @@ func TestTheContactPictureOfACircleCardIsServedToMembersOnly(t *testing.T) {
 // book reaches the circle's, and deleting it, or taking its picture off, leaves
 // the person's own alone.
 func TestAContactInACircleBookIsReachedByNamingTheBook(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	world.grantContactsAndPhotos(t, world.alice, world.bob)
 	circleId := world.makeCircle(t, world.alice, "Family", "family")
@@ -244,6 +248,7 @@ func TestAContactInACircleBookIsReachedByNamingTheBook(t *testing.T) {
 // A member whose roles lack circle:use does not list the circle's book, and
 // reads nothing in it.
 func TestACircleAddressBookNeedsCircleUse(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	world.grantContactsAndPhotos(t, world.alice, world.dave)
 	circleId := world.makeCircle(t, world.alice, "Family", "family")
@@ -264,6 +269,7 @@ func TestACircleAddressBookNeedsCircleUse(t *testing.T) {
 // gave their agent and no others: not a circle's, and not one of their own
 // they kept back, as the agent's address book tool does.
 func TestAMarkedCommandLineRequestReadsOnlyTheBooksGivenToTheAgent(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	world.grantContactsAndPhotos(t, world.alice, world.bob)
 	circleId := world.makeCircle(t, world.alice, "Family", "family")

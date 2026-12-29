@@ -15,6 +15,7 @@ import (
 // bill wrongly called paid is never reminded, and that is worse than a
 // reminder that was not needed.
 func TestFollowUpPaymentMatch(t *testing.T) {
+	t.Parallel()
 	bill := func(change func(*models.AgentFollowUp)) *models.AgentFollowUp {
 		followUp := &models.AgentFollowUp{
 			FollowUpKind: models.AgentFollowUpBill, FollowUpState: models.AgentFollowUpOpen,
@@ -82,6 +83,7 @@ func TestFollowUpPaymentMatch(t *testing.T) {
 // description of the payment, says nothing about it, and leaves the bills no
 // transaction paid alone.
 func TestMatchFollowUpPaymentsClosesPaidBills(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixtureWith(t, "", "UTC")
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
 		source, err := tx.PutAgentSource(&models.AgentKnowledgeSource{

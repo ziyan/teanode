@@ -10,6 +10,7 @@ import (
 )
 
 func TestCalendarCancellationAPIStopsFreshRequestAndReturnsCompletion(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, sender := calendarEventFixture(test)
 	arguments.RequestID = "stopped"
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {

@@ -13,6 +13,7 @@ import (
 )
 
 func TestRecordingCorrectionsDoNotNameOrRewriteOverlappingSpeakers(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -107,6 +108,7 @@ func TestRecordingCorrectionsDoNotNameOrRewriteOverlappingSpeakers(test *testing
 }
 
 func TestRecordingTextProjectionRejectsCompetingOriginalSegments(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -173,6 +175,7 @@ func TestRecordingTextProjectionRejectsCompetingOriginalSegments(test *testing.T
 }
 
 func TestRecordingKnowledgeTitleKeepsStableSourceIdentity(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	completeLegacyRecording(test, fixture)
 	var originalSource *models.AgentKnowledgeSource
@@ -224,6 +227,7 @@ func TestRecordingKnowledgeTitleKeepsStableSourceIdentity(test *testing.T) {
 }
 
 func TestRecordingRenamedSourceCannotReviveOrRetainEvidence(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -290,6 +294,7 @@ func TestRecordingRenamedSourceCannotReviveOrRetainEvidence(test *testing.T) {
 }
 
 func TestNamingASpeakerNamesEachOfItsPassagesThatOverlapANeighbor(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -324,6 +329,7 @@ func TestNamingASpeakerNamesEachOfItsPassagesThatOverlapANeighbor(test *testing.
 }
 
 func TestTheUnnamedPassagesAreTheOnesLeftToLabel(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)

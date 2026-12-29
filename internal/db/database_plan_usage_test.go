@@ -11,6 +11,7 @@ import (
 // A reading is kept by provider, and an older one heard late, from a second
 // instance say, does not overwrite a newer one.
 func TestPlanUsageKeepsTheNewestReading(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

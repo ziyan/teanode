@@ -13,6 +13,7 @@ import (
 // Each window answers its own photos: counted, earliest first, cut to the
 // preview, with the trash, other people and the edges left out.
 func TestListVisitPhotos(t *testing.T) {
+	t.Parallel()
 	dbtest.RunTransaction(t, func(transaction db.Transaction) {
 		owner, err := transaction.CreateUser(&models.User{Username: "visit-photo-owner"})
 		if err != nil {

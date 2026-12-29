@@ -12,6 +12,7 @@ import (
 )
 
 func TestJobDeferralsKeepFailureAllowance(test *testing.T) {
+	test.Parallel()
 	finishedAt := time.Unix(1000, 0)
 	job := &models.AgentJob{Attempts: 20, FailureCount: 0}
 	for claimCount := 0; claimCount < 5; claimCount++ {
@@ -39,6 +40,7 @@ func TestJobDeferralsKeepFailureAllowance(test *testing.T) {
 }
 
 func TestShutdownDoesNotConsumeFailureAllowance(test *testing.T) {
+	test.Parallel()
 	outcome := outcomeForJob(&models.AgentJob{FailureCount: 2}, fmt.Errorf("stopping: %w", context.Canceled), time.Now())
 	if outcome.JobStatus != models.AgentJobQueued || outcome.FailureCount != 2 {
 		test.Fatalf("shutdown outcome: %+v", outcome)
@@ -46,6 +48,7 @@ func TestShutdownDoesNotConsumeFailureAllowance(test *testing.T) {
 }
 
 func TestJobClaimsOutlastWorkAndCompletion(test *testing.T) {
+	test.Parallel()
 	for _, jobKind := range []models.AgentJobKind{models.AgentJobNoop, models.AgentJobDream, models.AgentJobIngest} {
 		if jobClaimLifetime(jobKind) <= jobTimeout(jobKind)+jobCompletionTimeout {
 			test.Fatalf("claim may expire during completion: %s", jobKind)
@@ -61,6 +64,7 @@ func TestJobClaimsOutlastWorkAndCompletion(test *testing.T) {
 // needed longer than its bound sat parked for an hour and forty minutes
 // with two hundred and ten documents left to read.
 func TestReachingTheBoundDoesNotConsumeFailureAllowance(test *testing.T) {
+	test.Parallel()
 	outcome := outcomeForJob(&models.AgentJob{FailureCount: 3}, fmt.Errorf("the night: %w", context.DeadlineExceeded), time.Now())
 	if outcome.JobStatus != models.AgentJobQueued {
 		test.Fatalf("a job that ran out of time goes back in the queue: %+v", outcome)
@@ -82,6 +86,7 @@ func TestReachingTheBoundDoesNotConsumeFailureAllowance(test *testing.T) {
 // provider failing: it takes the retry ladder and ends dead, where the job's
 // own bound or a shutdown goes back in the queue with no mark against it.
 func TestAHangingProviderCountsAsAFailure(test *testing.T) {
+	test.Parallel()
 	finishedAt := time.Unix(1000, 0)
 	job := &models.AgentJob{}
 	hung := fmt.Errorf("asking: %w", llm.NewProviderTimeout("nothing arrived from the provider for 3m0s"))
@@ -110,6 +115,7 @@ func TestAHangingProviderCountsAsAFailure(test *testing.T) {
 // for the time the provider gave, however far along the retry ladder it
 // already is, and is never given up for it.
 func TestProviderLimitDefersJobWithoutFailure(test *testing.T) {
+	test.Parallel()
 	finishedAt := time.Unix(1000, 0)
 	until := finishedAt.Add(30 * time.Hour)
 	cases := []struct {
@@ -149,6 +155,7 @@ func TestProviderLimitDefersJobWithoutFailure(test *testing.T) {
 // times, for a plan's weekly window, or one claimed often within a day,
 // keeps waiting.
 func TestEndlessLimitTakesTheRetryLadder(test *testing.T) {
+	test.Parallel()
 	createdAt := time.Unix(1000, 0)
 	limit := &llm.LimitError{Provider: "fixture", Until: createdAt.Add(time.Minute), Err: errors.New("slow down")}
 	cases := []struct {

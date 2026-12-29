@@ -14,6 +14,7 @@ import (
 // operator and whoever manages accounts see it and a manager of one domain
 // does not.
 func TestOnlyTheOperatorListsEveryMailbox(test *testing.T) {
+	test.Parallel()
 	fixture := newSetupProfileFixture(test)
 	list := func(principal *api.Principal) ([]*MailboxSummary, error) {
 		var summaries []*MailboxSummary

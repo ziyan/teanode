@@ -14,6 +14,7 @@ import (
 // the model: never embedded, or embedded by another whose name sorts before
 // or after it. Another agent's passages are not in it.
 func TestPassagesWaitingForAVectorAreThoseOfAnyOtherModel(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -66,6 +67,7 @@ func TestPassagesWaitingForAVectorAreThoseOfAnyOtherModel(test *testing.T) {
 // With nearly everything embedded the question is looked up in the index.
 // Written with "<>" it read the whole table each time.
 func TestPassagesWaitingForAVectorAreLookedUpNotScannedFor(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 

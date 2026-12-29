@@ -42,6 +42,7 @@ func assertDigestProgress(test *testing.T, database db.Database, record *models.
 }
 
 func TestDreamDigestCommitsFactsMarkersAndProgressTogether(test *testing.T) {
+	test.Parallel()
 	for _, failure := range []string{"none", "read marker", "progress"} {
 		test.Run(failure, func(test *testing.T) {
 			database, release := dbtest.AcquireDatabase(test)
@@ -77,6 +78,7 @@ func TestDreamDigestCommitsFactsMarkersAndProgressTogether(test *testing.T) {
 }
 
 func TestDreamDigestSplitRetainsEachCompletedHalf(test *testing.T) {
+	test.Parallel()
 	for _, shouldFail := range []bool{false, true} {
 		test.Run(fmt.Sprint(shouldFail), func(test *testing.T) {
 			database, release := dbtest.AcquireDatabase(test)
@@ -110,6 +112,7 @@ func TestDreamDigestSplitRetainsEachCompletedHalf(test *testing.T) {
 }
 
 func TestConcurrentDigestCompletionsAccumulate(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	provider, _ := digestSplitProvider(2)
@@ -142,6 +145,7 @@ func TestConcurrentDigestCompletionsAccumulate(test *testing.T) {
 }
 
 func TestDreamDigestCompletesAcceptedOutcomesWithoutFacts(test *testing.T) {
+	test.Parallel()
 	for _, outcome := range []string{"oversized", "malformed"} {
 		test.Run(outcome, func(test *testing.T) {
 			database, release := dbtest.AcquireDatabase(test)
@@ -178,6 +182,7 @@ func TestDreamDigestCompletesAcceptedOutcomesWithoutFacts(test *testing.T) {
 }
 
 func TestDigestCompletionRequiresPersistedDream(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	provider, _ := digestSplitProvider(2)

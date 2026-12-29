@@ -40,6 +40,7 @@ func requestedTools(request map[string]any) map[string]bool {
 // run with nobody present, a program over MCP -- the tool is not offered,
 // and the agent gives a link instead.
 func TestOpenPageMovesTheDrawerAndIsOfferedNowhereElse(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

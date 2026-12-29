@@ -25,6 +25,7 @@ func (self *domainAPIMailer) AcceptSubmission(_ context.Context, transaction db.
 }
 
 func TestDomainSendReplaysBeforeTemplateReadsAndPreservesAcceptanceAfterRetention(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	sender := &domainAPIMailer{}
@@ -76,6 +77,7 @@ func TestDomainSendReplaysBeforeTemplateReadsAndPreservesAcceptanceAfterRetentio
 }
 
 func TestDomainSendSchemaSupportsLegacyAndIdentifiedRequests(test *testing.T) {
+	test.Parallel()
 	resolver := &graph{schema: buildSchemaForValidation(test)}
 	for _, document := range []string{
 		`query ($domainId: String!, $submissionId: String!) { GetDomainSubmission(domainId: $domainId, submissionId: $submissionId) { submissionId mailId acceptedAt } }`,

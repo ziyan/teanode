@@ -14,6 +14,7 @@ import (
 // database as readings come and go, and the counts a page, a report and the
 // agent read are those and not a count of the readings.
 func TestHealthTotalsFollowEveryInsertAndDelete(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -103,6 +104,7 @@ func TestHealthTotalsFollowEveryInsertAndDelete(t *testing.T) {
 
 // The settings of the account are read without the readings.
 func TestHealthChoicesAreReadFromTheAccount(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -130,6 +132,7 @@ func TestHealthChoicesAreReadFromTheAccount(t *testing.T) {
 // A phone that deleted a reading and never got the answer is answered the
 // same when it asks again, for 30 days, and no longer.
 func TestADeletedReadingIsRememberedFor30Days(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -189,6 +192,7 @@ func TestADeletedReadingIsRememberedFor30Days(t *testing.T) {
 // does not wait for all of them, and says so; a count of every reading of a
 // kind is the total the database keeps and is exact.
 func TestACountOfARangeOfHealthSamplesStopsAtALimit(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -224,6 +228,7 @@ func TestACountOfARangeOfHealthSamplesStopsAtALimit(t *testing.T) {
 // The kinds a person has are those with readings and those with only day
 // summaries, each named once.
 func TestHealthTypeNamesIncludeKindsWithOnlyDaySummaries(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

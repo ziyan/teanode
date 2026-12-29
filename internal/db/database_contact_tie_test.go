@@ -14,6 +14,7 @@ import (
 // still theirs, so deleting one copy unties nothing, and deleting a whole
 // address book unties what its contacts were named by.
 func TestDeletingAContactUntiesWhatNamedIt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

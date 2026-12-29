@@ -10,6 +10,7 @@ import (
 // one emoji, any emoji, with a heart accepted without its variation
 // selector, and anything else is no reaction at all.
 func TestParseAcknowledgement(t *testing.T) {
+	t.Parallel()
 	for name, testCase := range map[string]struct {
 		answer string
 		want   string
@@ -50,6 +51,7 @@ func TestParseAcknowledgement(t *testing.T) {
 // Only a person's own message in a conversation they read, on a surface
 // that draws reactions, is acknowledged.
 func TestShouldAcknowledge(t *testing.T) {
+	t.Parallel()
 	conversation := func(kind models.AgentConversationKind) *models.AgentConversation {
 		return &models.AgentConversation{Kind: kind}
 	}

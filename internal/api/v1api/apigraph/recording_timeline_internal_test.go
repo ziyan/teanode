@@ -9,6 +9,7 @@ import (
 // A merged label says which label it was merged into, and a label that stands
 // on its own says nothing.
 func TestTheTimelineSaysWhichLabelEachMergedLabelJoined(test *testing.T) {
+	test.Parallel()
 	first := &models.RecordingTemporarySpeaker{ID: "speaker-first", SpeakerLabel: "Speaker 1"}
 	second := &models.RecordingTemporarySpeaker{ID: "speaker-second", SpeakerLabel: "Speaker 2"}
 	merged := &models.RecordingTemporarySpeaker{ID: "speaker-merged", SpeakerLabel: "Speaker 3", MergedIntoTemporarySpeakerID: "speaker-first"}

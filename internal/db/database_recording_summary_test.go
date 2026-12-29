@@ -34,6 +34,7 @@ func completeFixtureTranscript(test *testing.T, fixture *transcriptFixture) *mod
 }
 
 func TestRecordingTitleSourceFollowsWhoWroteTheTitle(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	recordingId := fixture.media.RecordingID
 	read := func() *models.Recording {
@@ -99,6 +100,7 @@ func TestRecordingTitleSourceFollowsWhoWroteTheTitle(test *testing.T) {
 }
 
 func TestRecordingSummarySweepOffersEachUntitledTranscribedRecordingOnce(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	list := func() []*models.Recording {
 		var recordings []*models.Recording
@@ -150,6 +152,7 @@ func TestRecordingSummarySweepOffersEachUntitledTranscribedRecordingOnce(test *t
 }
 
 func TestRecordingImportDurationFollowsTheLastVerifiedOriginal(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	test.Cleanup(closeDatabase)
 	userId := dbtest.CreateUser(test, database, "duration-owner")
@@ -197,6 +200,7 @@ func TestRecordingImportDurationFollowsTheLastVerifiedOriginal(test *testing.T) 
 }
 
 func TestRecordingImportDurationMigrationBackfillsOnlyEmptyLengths(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	dbtest.Exec(test, fixture.database, `UPDATE recording_media SET media_duration_ms = 30000`)
 	dbtest.Exec(test, fixture.database, `UPDATE recording SET timeline_duration_ms = 0`)
@@ -227,6 +231,7 @@ func TestRecordingImportDurationMigrationBackfillsOnlyEmptyLengths(test *testing
 }
 
 func TestRecordingAccountOwnerIsOnePerAccountAndMarksSegments(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	attempt := completeFixtureTranscript(test, fixture)
 	confirm := func(clientCorrectionId, localSpeakerId, name string, isAccountOwner bool) {
@@ -276,6 +281,7 @@ func TestRecordingAccountOwnerIsOnePerAccountAndMarksSegments(test *testing.T) {
 }
 
 func TestRecordingSummaryMigrationBackfillsTitleSourceAndReverses(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
 		if _, err := transaction.CreateRecording(&models.Recording{UserID: fixture.userId, ClientRecordingID: "titled-source", RecordingTitle: "Typed before", RecordingOrigin: models.RecordingOriginCapture}); err != nil {
@@ -302,6 +308,7 @@ func TestRecordingSummaryMigrationBackfillsTitleSourceAndReverses(test *testing.
 }
 
 func TestRecordingTranscriptRunsReportTheirSegmentCount(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	completeFixtureTranscript(test, fixture)
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {

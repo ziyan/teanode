@@ -119,6 +119,7 @@ func (self *skillShareWorld) answer(callId string, isApproved bool) string {
 // declares, bounded when a tool pays. Every refusal that is about who answers
 // not found.
 func TestOnlyTheOwnerSharesASkillWithinACircle(t *testing.T) {
+	t.Parallel()
 	world := newSkillShareWorld(t)
 
 	for name, query := range map[string]string{
@@ -172,6 +173,7 @@ func TestOnlyTheOwnerSharesASkillWithinACircle(t *testing.T) {
 // The owner lists the shares she made and ben the ones made to him; nobody else
 // sees either, nor the calls; only the owner takes one back.
 func TestSkillSharesAndTheirCallsAreSeenByTheTwoPeopleAndNoOneElse(t *testing.T) {
+	t.Parallel()
 	world := newSkillShareWorld(t)
 	shareId := world.shareWithBen(t)
 	callId := world.waitingCall(t, shareId)
@@ -215,6 +217,7 @@ func TestSkillSharesAndTheirCallsAreSeenByTheTwoPeopleAndNoOneElse(t *testing.T)
 // stranger, and not the owner's own agent, whose operations carry the agent as
 // the actor. A refused answer leaves the call waiting and runs nothing.
 func TestOnlyTheOwnerAsAPersonAnswersACall(t *testing.T) {
+	t.Parallel()
 	world := newSkillShareWorld(t)
 	shareId := world.shareWithBen(t)
 	callId := world.waitingCall(t, shareId)
@@ -263,6 +266,7 @@ func TestOnlyTheOwnerAsAPersonAnswersACall(t *testing.T) {
 // The same call answered from the phone and the drawer at once runs once; the
 // other answer is told it is not waiting any more.
 func TestTwoAnswersToACallRunItOnce(t *testing.T) {
+	t.Parallel()
 	world := newSkillShareWorld(t)
 	shareId := world.shareWithBen(t)
 	callId := world.waitingCall(t, shareId)
@@ -294,6 +298,7 @@ func TestTwoAnswersToACallRunItOnce(t *testing.T) {
 // The owner's computer being away leaves the call waiting and says so, and a
 // decline needs no computer.
 func TestApprovingNeedsTheOwnersComputer(t *testing.T) {
+	t.Parallel()
 	world := newSkillShareWorld(t)
 	shareId := world.shareWithBen(t)
 	callId := world.waitingCall(t, shareId)
@@ -312,6 +317,7 @@ func TestApprovingNeedsTheOwnersComputer(t *testing.T) {
 // Leaving the circle ends the share and with it the calls, for both people, in
 // the same step; the shared tools go from the other person's next turn.
 func TestLeavingTheCircleEndsASkillShare(t *testing.T) {
+	t.Parallel()
 	world := newSkillShareWorld(t)
 	shareId := world.shareWithBen(t)
 	world.waitingCall(t, shareId)
@@ -335,6 +341,7 @@ func TestLeavingTheCircleEndsASkillShare(t *testing.T) {
 // asking, would let the other person spend without bound, so that share asks
 // every time from then on. Shares that still qualify are left as they are.
 func TestSavingASkillMakesSharesThatNoLongerQualifyAskEveryTime(t *testing.T) {
+	t.Parallel()
 	world := newSkillShareWorld(t)
 	content, err := os.ReadFile("../../../skills/testdata/payments.md")
 	if err != nil {
@@ -434,6 +441,7 @@ func (self *skillShareWorld) shareOf(t *testing.T) map[string]any {
 // accepted for anything that lets a call through unasked. What only takes
 // away, asking every time and lowering what a share allows, is open to all.
 func TestLendingMoneyIsOnlyAcceptedFromATap(t *testing.T) {
+	t.Parallel()
 	world := newSkillShareWorld(t)
 	limits := func(payment, monthly int, extra string) string {
 		return world.shareQuery(`["pay"]`, world.ben.ID, fmt.Sprintf(`, paymentLimitMinor: %d, monthlyLimitMinor: %d, currencyCode: "usd"%s`, payment, monthly, extra))
@@ -523,6 +531,7 @@ func TestLendingMoneyIsOnlyAcceptedFromATap(t *testing.T) {
 // person's tap. A command line token is refused with where to approve it and
 // the call stays waiting; the same token may decline, which only says no.
 func TestApprovingACallIsOnlyAcceptedFromATap(t *testing.T) {
+	t.Parallel()
 	world := newSkillShareWorld(t)
 	shareId := world.shareWithBen(t)
 
@@ -567,6 +576,7 @@ func TestApprovingACallIsOnlyAcceptedFromATap(t *testing.T) {
 // waiting is expired. A share made again between the two starts the month with
 // what the earlier one spent.
 func TestTheOwnersRecordOfCallsSurvivesTheShareEnding(t *testing.T) {
+	t.Parallel()
 	world := newSkillShareWorld(t)
 	shareId := world.shareWithBen(t)
 	ranId := world.waitingCall(t, shareId)

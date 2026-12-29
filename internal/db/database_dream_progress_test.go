@@ -11,6 +11,7 @@ import (
 
 // Committed progress survives a restart without finishing the dream.
 func TestADreamWritesDownWhatItHasReadBeforeItIsOver(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	test.Cleanup(release)
 

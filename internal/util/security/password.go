@@ -2,6 +2,7 @@ package security
 
 import (
 	"errors"
+	"testing"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -11,9 +12,22 @@ import (
 // makes an offline attack on a leaked configuration file costlier.
 const PasswordCost = 12
 
+// passwordCost is PasswordCost everywhere but in tests.
+var passwordCost = PasswordCost
+
+// HashPasswordsCheaplyInTests makes HashPassword take a millisecond, for tests
+// that are not about hashing: under the race detector one hash takes seconds.
+// It panics outside a test, so that no program can weaken a password.
+func HashPasswordsCheaplyInTests() {
+	if !testing.Testing() {
+		panic("security: passwords are hashed cheaply only in tests")
+	}
+	passwordCost = bcrypt.MinCost
+}
+
 // HashPassword returns a bcrypt hash of a password.
 func HashPassword(password string) ([]byte, error) {
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), PasswordCost)
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), passwordCost)
 	if err != nil {
 		return nil, err
 	}

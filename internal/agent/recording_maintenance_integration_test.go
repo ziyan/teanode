@@ -25,6 +25,7 @@ func (self *failingRecordingReferenceDeletion) DeleteFileEverywhere(ctx context.
 }
 
 func TestRecordingStoreMaintenanceWithoutModelWorkers(test *testing.T) {
+	test.Parallel()
 	fixture := newRecordingCurationFixture(test, 1)
 	var sourceId string
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {

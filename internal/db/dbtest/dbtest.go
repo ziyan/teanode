@@ -24,6 +24,10 @@ import (
 
 var log = logging.MustGetLogger("dbtest") //nolint:unused
 
+func init() {
+	security.HashPasswordsCheaplyInTests()
+}
+
 func closeDatabase(database *gorm.DB) error {
 	sqlDb, err := database.DB()
 	if err != nil {

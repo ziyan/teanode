@@ -63,6 +63,7 @@ func (self *sharedWorld) calendarEvent(t *testing.T, isPrivate bool) *models.Cal
 // to a reader, whatever the owner chose about quotes, and the fact is named as
 // read in recordings.
 func TestAFactReadInARecordingIsNeverQuoted(t *testing.T) {
+	t.Parallel()
 	world := newSharedWorld(t)
 	recordingDocument := world.document(t, models.SourceRecording, models.DocumentJournal, "recording-passage")
 	world.fact(t, "people/a", &models.AgentFact{
@@ -112,6 +113,7 @@ func TestAFactReadInARecordingIsNeverQuoted(t *testing.T) {
 // from, so a page with a fact read in a recording leaves it out, as it does
 // for a chat, even when the owner shares quotes.
 func TestASummaryQuotingARecordingIsLeftOutEvenWhenQuotesAreShared(t *testing.T) {
+	t.Parallel()
 	world := newSharedWorld(t)
 	quoting := "Lives by the sea. Somebody said \"we meet at the old pier\" last week."
 	world.setSummary(t, "people/a", quoting)
@@ -138,6 +140,7 @@ func TestASummaryQuotingARecordingIsLeftOutEvenWhenQuotesAreShared(t *testing.T)
 // fact with any other evidence, or one the person stated, stays, and the
 // quote shown is never the one of such evidence.
 func TestAFactReadOnlyInPrivateKindsIsNotShared(t *testing.T) {
+	t.Parallel()
 	world := newSharedWorld(t)
 	recordingDocument := world.document(t, models.SourceRecording, models.DocumentJournal, "recording-passage")
 	locationDocument := world.document(t, models.SourceLocation, models.DocumentJournal, "location-day")
@@ -210,6 +213,7 @@ func TestAFactReadOnlyInPrivateKindsIsNotShared(t *testing.T) {
 // its summary out even when it quotes nobody, and a search does not find the
 // page by a word on it. A page whose facts are all shown keeps its summary.
 func TestASummaryIsLeftOutWhenAFactOnThePageIsWithheld(t *testing.T) {
+	t.Parallel()
 	world := newSharedWorld(t)
 	chatDocument := world.document(t, models.SourceArchive, models.DocumentChat, "chat-day")
 	world.setSummary(t, "people/a", "Paid the boatyard on the first. Keeps the lighthouse key.")
@@ -273,6 +277,7 @@ func TestASummaryIsLeftOutWhenAFactOnThePageIsWithheld(t *testing.T) {
 // the page, so it can carry that fact's words: the page's summary is left out
 // for a withheld fact that is no longer live, though the fact is not shown.
 func TestASummaryIsLeftOutForADormantOrSupersededWithheldFact(t *testing.T) {
+	t.Parallel()
 	world := newSharedWorld(t)
 	world.setSummary(t, "people/a", "Paid the boatyard on the first. Keeps the lighthouse key.")
 	world.setSummary(t, "people/a/doctor", "Watches the quay gate. Keeps the lighthouse lamp.")
@@ -331,6 +336,7 @@ func TestASummaryIsLeftOutForADormantOrSupersededWithheldFact(t *testing.T) {
 // A page shows its reader only its live facts: one gone dormant, or replaced
 // by a correction, is not shown, though nothing it cites is withheld.
 func TestADormantOrSupersededFactIsNotShown(t *testing.T) {
+	t.Parallel()
 	world := newSharedWorld(t)
 	world.fact(t, "people/a", &models.AgentFact{
 		Text: "Used to row on Sundays.", Dormant: true,
@@ -371,6 +377,7 @@ func TestADormantOrSupersededFactIsNotShown(t *testing.T) {
 // event deleted since the fact was filed, a document gone from the archive,
 // and an event in a circle's calendar, which is not the owner's own.
 func TestAFactCitingSomethingThatCannotBeFoundIsNotShared(t *testing.T) {
+	t.Parallel()
 	world := newSharedWorld(t)
 	var circleEvent *models.CalendarObject
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {

@@ -15,6 +15,7 @@ import (
 // under the names a grouped tool hides, since the catalog offers some as one
 // tool with an action.
 func TestEveryWithheldCredentialToolExists(test *testing.T) {
+	test.Parallel()
 	catalog := agenttools.Build()
 	known := map[string]bool{}
 	for _, tool := range catalog.All() {

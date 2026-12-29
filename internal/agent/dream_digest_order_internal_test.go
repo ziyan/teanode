@@ -12,6 +12,7 @@ import (
 // sessions that interleave newest first are batched together without being
 // read ahead of the person's own material.
 func TestADigestPageKeepsItsTiersAndGroupsBySourceInsideOne(test *testing.T) {
+	test.Parallel()
 	unit := func(externalId, sourceId string, kind models.AgentDocumentKind, participants ...any) *models.AgentDocument {
 		return &models.AgentDocument{
 			ExternalID: externalId, SourceID: sourceId, Kind: kind,

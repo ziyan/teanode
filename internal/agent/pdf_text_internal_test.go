@@ -61,6 +61,7 @@ func requirePoppler(t *testing.T) {
 
 // A PDF is known by its first bytes, not by its name or declared type.
 func TestIsPDFContentReadsTheFirstBytes(t *testing.T) {
+	t.Parallel()
 	if !isPDFContent(inventedPDF("hello")) {
 		t.Fatalf("a PDF is a PDF")
 	}
@@ -75,6 +76,7 @@ func TestIsPDFContentReadsTheFirstBytes(t *testing.T) {
 // a declared type that says something, or bytes that are not a PDF,
 // keep what was declared.
 func TestAttachmentContentTypeCorrectsAGenericPDF(t *testing.T) {
+	t.Parallel()
 	content := inventedPDF("hello")
 	for _, declared := range []string{"", "application/octet-stream", " Application/Octet-Stream "} {
 		if got := AttachmentContentType(declared, content); got != "application/pdf" {
@@ -92,6 +94,7 @@ func TestAttachmentContentTypeCorrectsAGenericPDF(t *testing.T) {
 // The text of a PDF is read whole with its layout; a blank page reads
 // empty and renders to one PNG.
 func TestReadPDFTextAndRenderPDFPages(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	text, err := readPDFText(t.Context(), inventedPDF("CORNER BAKERY", "TOTAL 7.25"))
 	if err != nil {
@@ -113,6 +116,7 @@ func TestReadPDFTextAndRenderPDFPages(t *testing.T) {
 // Uploaded, a PDF's text is kept like a text file's, whatever it was
 // declared as; a PDF with no text keeps none.
 func TestExtractAttachmentTextReadsAPDF(t *testing.T) {
+	t.Parallel()
 	requirePoppler(t)
 	if got := ExtractAttachmentText(t.Context(), ".pdf", "application/octet-stream", inventedPDF("TOTAL 7.25")); got != "TOTAL 7.25" {
 		t.Fatalf("the PDF's text is kept: %q", got)
@@ -198,6 +202,7 @@ func TestReceiptJobShowsAScannedPDFAsPictures(t *testing.T) {
 // A program's output past the limit stops it rather than filling memory,
 // and a PDF too large is not read at all.
 func TestPDFReadingIsBounded(t *testing.T) {
+	t.Parallel()
 	output := &limitedBuffer{limit: 4}
 	if count, err := output.Write([]byte("abc")); err != nil || count != 3 {
 		t.Fatalf("within the limit: %d %v", count, err)

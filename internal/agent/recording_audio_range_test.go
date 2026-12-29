@@ -11,6 +11,7 @@ import (
 // A piece's length can say a millisecond more than its file holds; a read
 // that runs to its end gets what the file has and silence after it.
 func TestAReadPastTheEndOfAPieceIsSilenceNotAnError(test *testing.T) {
+	test.Parallel()
 	files, err := storage.Open(&storage.Settings{Directory: test.TempDir()})
 	if err != nil {
 		test.Fatal(err)

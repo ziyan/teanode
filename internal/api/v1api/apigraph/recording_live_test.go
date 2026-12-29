@@ -22,6 +22,7 @@ import (
 
 // The cleaned words are valid text without control characters, bounded.
 func TestTheProvidersWordsAreCleanedBeforeTheyAreKept(t *testing.T) {
+	t.Parallel()
 	if got := recordingLiveCleanText("  Hello\x07 there \nfriend \xff ", false); got != "Hello there friend" {
 		t.Fatalf("cleaned: %q", got)
 	}
@@ -37,6 +38,7 @@ func TestTheProvidersWordsAreCleanedBeforeTheyAreKept(t *testing.T) {
 // Times the provider gives are placed on the recording's timeline; times it
 // does not give, or gives nonsense, come from the audio it was sent.
 func TestLiveTimesAreBoundedByTheAudioSent(t *testing.T) {
+	t.Parallel()
 	for _, example := range []struct {
 		startMS, endMS, previousEndMS, appendedMS, streamStartMS int64
 		wantStartMS, wantEndMS                                   int64
@@ -58,6 +60,7 @@ func TestLiveTimesAreBoundedByTheAudioSent(t *testing.T) {
 // agent's day. Anyone else, a stopped capture, a server with the setting
 // off and an agent out of budget are refused.
 func TestTheRecordingSocketTranscribesALiveCaptureForItsOwner(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	var agentId, ownerId, captureId, stoppedId, strangersId string

@@ -15,6 +15,7 @@ import (
 // words a terminal can read: the chart's numbers with where they were read,
 // the still's camera and time, and when and by whom it was resolved.
 func TestACardWithChartsAStillAndAResolutionIsPrinted(t *testing.T) {
+	t.Parallel()
 	value := 1200.5
 	resolvedAt := time.Date(2026, 11, 19, 6, 41, 0, 0, time.UTC)
 	item := &client.AgentFeedItem{
@@ -49,6 +50,7 @@ func TestACardWithChartsAStillAndAResolutionIsPrinted(t *testing.T) {
 // The post command takes charts and camera stills as JSON and refuses what is
 // not a list.
 func TestThePostCommandHasTheChartAndStillFlagsAndResolveTakesANote(t *testing.T) {
+	t.Parallel()
 	commands := map[string]*cli.Command{}
 	for _, subcommand := range newAgentFeedCommand().Commands {
 		commands[subcommand.Name] = subcommand

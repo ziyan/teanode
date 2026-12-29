@@ -15,6 +15,7 @@ import (
 // open yet opens one there: a cart filled in the headless browser is a
 // session they never see.
 func TestABrowserCallGoesToTheConnectedBrowser(t *testing.T) {
+	t.Parallel()
 	tool := FullCatalog().Get("browser")
 	if tool == nil {
 		t.Skip("the browser tool is not built into this catalog")

@@ -12,6 +12,7 @@ import (
 )
 
 func TestDigestResponseRejectsPartialAnswers(test *testing.T) {
+	test.Parallel()
 	for _, responseText := range []string{
 		"No object.",
 		`{"facts":"invalid"}`,
@@ -31,6 +32,7 @@ func TestDigestResponseRejectsPartialAnswers(test *testing.T) {
 }
 
 func TestDigestResponsePreservesWireFields(test *testing.T) {
+	test.Parallel()
 	expected := &RememberAnswer{
 		Facts:      []RememberedFact{{Path: "projects/fixture", NodeKind: "project", NodeName: "Fixture", Kind: "fact", Text: "Fixture uses blue.", Happened: "today", Quote: "uses blue", MessageID: "fixture-document"}},
 		Links:      []RememberedLink{{From: "projects/fixture", To: "self", Relation: "about", Note: "Fixture link"}},
@@ -44,6 +46,7 @@ func TestDigestResponsePreservesWireFields(test *testing.T) {
 }
 
 func TestDigestResponseRecoversProseWithinItsBudget(test *testing.T) {
+	test.Parallel()
 	for _, scenario := range []string{"object", "invalid", "exhausted"} {
 		test.Run(scenario, func(test *testing.T) {
 			database, release := dbtest.AcquireDatabase(test)
@@ -77,6 +80,7 @@ func TestDigestResponseRecoversProseWithinItsBudget(test *testing.T) {
 // A cut-off answer is not repaired into an empty one: `{"facts":` is half
 // an answer, and taking it for "nothing found" marked the batch read.
 func TestDigestResponseRefusesACutOffAnswer(test *testing.T) {
+	test.Parallel()
 	for _, responseText := range []string{`{"facts":`, `{"facts": [{"text": "one"}, {"text": "tw`} {
 		if answer, err := (&Agent{}).parseDigestResponse(test.Context(), nil, nil, responseText); err == nil || answer != nil {
 			test.Fatalf("a cut-off answer was taken: %+v, %v", answer, err)

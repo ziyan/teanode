@@ -145,6 +145,7 @@ func (self *recallWorld) overlay() string {
 // that did not fit ended the loop, so one long page hid every shorter one
 // behind it.
 func TestAPageOverTheBudgetIsPassedOver(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 
 	// Two facts of nearly a thousand characters and an opening of six
@@ -187,6 +188,7 @@ func TestAPageOverTheBudgetIsPassedOver(t *testing.T) {
 // `used_at` moved on every fact in them, which feeds importance, decay,
 // and what the index carries tomorrow.
 func TestTheOverlayCarriesEveryBlockThatWasMarkedAsUsed(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 
 	// More pages and more loose facts than either bound, all small, so
@@ -234,6 +236,7 @@ func TestTheOverlayCarriesEveryBlockThatWasMarkedAsUsed(t *testing.T) {
 // is measuring: the second run of the same set would be graded against a
 // graph the first run had already rearranged.
 func TestRecallingForAQuestionMarksNothingAsUsed(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 
 	node := world.page(t, "projects/portal", "Portal", "The customer-facing portal.",
@@ -266,6 +269,7 @@ func TestRecallingForAQuestionMarksNothingAsUsed(t *testing.T) {
 // about the one project the agent thinks most important was answered from
 // a single line of description.
 func TestAnIndexedPageStillGetsItsFacts(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 
 	node := world.page(t, "projects/portal", "Portal", "The customer-facing portal.",
@@ -302,6 +306,7 @@ func TestAnIndexedPageStillGetsItsFacts(t *testing.T) {
 // not carry work/portal saying August 27" while work/portal was right
 // there in the overlay.
 func TestAnExpandedPageShowsTheFactsTheQuestionHit(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 
 	var written []string
@@ -354,6 +359,7 @@ func TestAnExpandedPageShowsTheFactsTheQuestionHit(t *testing.T) {
 // `#n` references jump about stops reading like a page, and those
 // numbers are how the model cites back to the person what it was given.
 func TestAnExpandedPageShowsItsFactsInNumberOrder(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 
 	var written []string
@@ -380,6 +386,7 @@ func TestAnExpandedPageShowsItsFactsInNumberOrder(t *testing.T) {
 // A page the search hit no fact on shows its opening and its first
 // facts, by number: enough to say what it is, not five of its lines.
 func TestAPageTheSearchDidNotHitShowsItsFirstFacts(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 
 	var written []string
@@ -411,6 +418,7 @@ func TestAPageTheSearchDidNotHitShowsItsFirstFacts(t *testing.T) {
 // the page would not find there -- and the fact that reads best against
 // a question is often exactly the one that was corrected.
 func TestWhatThePageNoLongerSaysIsNotCarried(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 
 	node := world.page(t, "projects/portal", "Portal", "The customer-facing portal.",
@@ -461,6 +469,7 @@ func TestWhatThePageNoLongerSaysIsNotCarried(t *testing.T) {
 // sentence that answered the question sat at the top of the fact search
 // and never reached the prompt.
 func TestAMatchedFactIsCarriedPastPagesThatWouldSpendItAll(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 
 	// Pages that each fit and together do not, which is what a month
@@ -493,6 +502,7 @@ func TestAMatchedFactIsCarriedPastPagesThatWouldSpendItAll(t *testing.T) {
 // with it. They are in the order the search ranked them, so what stood
 // behind a long one was still the best of what the search found.
 func TestALongFactDoesNotEndTheFactsBehindIt(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 
 	// Long facts, each inside the thousand characters a fact may have,
@@ -529,6 +539,7 @@ func TestALongFactDoesNotEndTheFactsBehindIt(t *testing.T) {
 // nothing. What it does hold is the other half: carrying the index changes
 // what a page costs and never whether it is found.
 func TestRecallingForAQuestionStillFindsTheAnswer(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 
 	world.page(t, "projects/portal", "Portal", "The customer-facing portal.",
@@ -560,6 +571,7 @@ func TestRecallingForAQuestionStillFindsTheAnswer(t *testing.T) {
 // shown for their oldest lines, and the facts that answered the question
 // were the fourth and later loose ones that never went in.
 func TestLooseFactsGoInTogetherAndUnhitPagesAreBounded(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 
 	var unhit []*models.AgentNode
@@ -616,6 +628,7 @@ func TestLooseFactsGoInTogetherAndUnhitPagesAreBounded(t *testing.T) {
 // fact was carried: the page the question hit carried with the overview
 // section its words point at, and the fact the search found shown on it.
 func TestExplainingARecallSaysWhatItCarriedAndWhy(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 	portal := world.page(t, "projects/portal", "Portal", "The customer-facing portal.",
 		"Runs on the Frankfurt cluster.")
@@ -677,6 +690,7 @@ func TestExplainingARecallSaysWhatItCarriedAndWhy(t *testing.T) {
 // strongly linked to the top page comes along one hop: the message alone
 // names nothing the graph holds.
 func TestRecallFollowsThePlannedSearchesAndOneHop(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 	policy := world.page(t, "things/car-insurance", "Car insurance", "The policy on the family car.",
 		"The car insurance renews every March.")
@@ -752,6 +766,7 @@ func carriedOf(explanation *RecallExplanation) string {
 // the same pages, facts, sections and tokens: they run one retrieval, and
 // the replay asks no model for the plan and marks nothing as used.
 func TestALiveTurnAndItsReplayCarryTheSame(t *testing.T) {
+	t.Parallel()
 	for _, plan := range []*RetrievalPlan{nil, {Searches: []string{"car insurance"}}, {Searches: []string{"car insurance"}, IsBroad: true}} {
 		world := planWorld(t)
 		const message = "who else is on it?"
@@ -779,6 +794,7 @@ func TestALiveTurnAndItsReplayCarryTheSame(t *testing.T) {
 // hop from it, with the fused rank beside each. Basic recall has the
 // message's query alone. A broad question is told a survey reads the area.
 func TestTheExplanationNamesEachQueryOfThePlan(t *testing.T) {
+	t.Parallel()
 	world := planWorld(t)
 	_, basic, err := world.run.agent.ExplainRecall(context.Background(), world.agent, world.run.settings.Owner, "who else is on it?", nil)
 	if err != nil {

@@ -16,6 +16,7 @@ import (
 // the card names, and to nobody else: another person and a request that is not
 // signed in are turned away, and a picture not fetched yet has no address.
 func TestACardsPictureIsServedOnlyToItsPerson(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	world.router.Path(api.PathFeedMedia).Methods(http.MethodGet, http.MethodHead).HandlerFunc(world.graph.feedMediaView)
 	if err := world.files.PutFile(t.Context(), "feed-picture-test", []byte("a kept picture")); err != nil {

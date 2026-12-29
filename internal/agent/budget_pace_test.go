@@ -17,6 +17,7 @@ func days(amounts ...int64) []*big.Rat {
 }
 
 func TestProjectSpendingCategoryMonth(t *testing.T) {
+	t.Parallel()
 	for _, testCase := range []struct {
 		name               string
 		input              *SpendingCategoryMonthInput
@@ -121,6 +122,7 @@ func TestProjectSpendingCategoryMonth(t *testing.T) {
 }
 
 func TestProjectIncomeCategoryMonth(t *testing.T) {
+	t.Parallel()
 	for _, testCase := range []struct {
 		name                    string
 		input                   *IncomeCategoryMonthInput
@@ -206,6 +208,7 @@ func TestProjectIncomeCategoryMonth(t *testing.T) {
 }
 
 func TestProjectSavingMonth(t *testing.T) {
+	t.Parallel()
 	for _, testCase := range []struct {
 		name               string
 		input              *SavingMonthInput

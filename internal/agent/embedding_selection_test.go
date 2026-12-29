@@ -15,6 +15,7 @@ import (
 )
 
 func TestEmbeddingKeepsRegistryIdentityUntilRestart(test *testing.T) {
+	test.Parallel()
 	for _, pendingModel := range []string{"fixture:replacement", ""} {
 		test.Run("pending="+pendingModel, func(test *testing.T) {
 			database, worker, run, source, _ := sentPageFixture(test, 1)

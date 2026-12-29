@@ -96,6 +96,7 @@ func levelOf(test *testing.T, tx db.Transaction, readerUserId, recordingId strin
 // person or membership of a circle, says not found rather than why, and
 // sharing again changes the level of the same share.
 func TestARecordingShareIsTheOwnersAndNeedsACircleInCommon(test *testing.T) {
+	test.Parallel()
 	world := newRecordingShareWorld(test)
 	dbtest.RunTransactionOn(test, world.fixture.database, func(tx db.Transaction) {
 		share := world.share(test, tx, world.sam.ID, "", models.RecordingShareLevelSummary)
@@ -153,6 +154,7 @@ func TestARecordingShareIsTheOwnersAndNeedsACircleInCommon(test *testing.T) {
 
 // A reader sees what their level shows and nothing the other level adds.
 func TestAReaderSeesOnlyWhatTheirLevelShows(test *testing.T) {
+	test.Parallel()
 	world := newRecordingShareWorld(test)
 	dbtest.RunTransactionOn(test, world.fixture.database, func(tx db.Transaction) {
 		if _, err := tx.ReadSharedRecording(world.sam.ID, world.recordingId, 0, 50); !errors.Is(err, db.ErrNotFound) {
@@ -215,6 +217,7 @@ func TestAReaderSeesOnlyWhatTheirLevelShows(test *testing.T) {
 // contact or the processing of the recording is in what a reader is given, at
 // either level.
 func TestASharedRecordingCarriesNoAudioVoiceOrContact(test *testing.T) {
+	test.Parallel()
 	world := newRecordingShareWorld(test)
 	dbtest.RunTransactionOn(test, world.fixture.database, func(tx db.Transaction) {
 		world.share(test, tx, world.sam.ID, "", models.RecordingShareLevelTranscript)
@@ -251,6 +254,7 @@ func TestASharedRecordingCarriesNoAudioVoiceOrContact(test *testing.T) {
 // and a disabled owner, a reader or an owner without the permission, a deleted
 // recording and a recording with no owner reach nobody.
 func TestARecordingShareReachesOnlyWhoItShouldAndTheHighestLevelWins(test *testing.T) {
+	test.Parallel()
 	world := newRecordingShareWorld(test)
 	dbtest.RunTransactionOn(test, world.fixture.database, func(tx db.Transaction) {
 		if level := levelOf(test, tx, world.sam.ID, world.recordingId); level != "" {
@@ -287,6 +291,7 @@ func TestARecordingShareReachesOnlyWhoItShouldAndTheHighestLevelWins(test *testi
 }
 
 func TestARecordingShareDoesNotReachWhenTheOwnerOrTheRecordingIsGone(test *testing.T) {
+	test.Parallel()
 	disable := func(world *recordingShareWorld, userId string) {
 		dbtest.RunTransactionOn(test, world.fixture.database, func(tx db.Transaction) {
 			if _, err := tx.UpdateUser(userId, func(account *models.User) error {
@@ -344,6 +349,7 @@ func TestARecordingShareDoesNotReachWhenTheOwnerOrTheRecordingIsGone(test *testi
 // to a circle ends when the owner leaves it; one to a circle somebody else
 // left stays and simply stops reaching them.
 func TestLeavingACircleEndsTheRecordingSharesItMadePossible(test *testing.T) {
+	test.Parallel()
 	world := newRecordingShareWorld(test)
 	dbtest.RunTransactionOn(test, world.fixture.database, func(tx db.Transaction) {
 		world.share(test, tx, world.sam.ID, "", models.RecordingShareLevelSummary)
@@ -381,6 +387,7 @@ func TestLeavingACircleEndsTheRecordingSharesItMadePossible(test *testing.T) {
 
 // Deleting a recording takes its shares with it.
 func TestDeletingARecordingEndsItsShares(test *testing.T) {
+	test.Parallel()
 	world := newRecordingShareWorld(test)
 	dbtest.RunTransactionOn(test, world.fixture.database, func(tx db.Transaction) {
 		world.share(test, tx, world.sam.ID, "", models.RecordingShareLevelSummary)
@@ -403,6 +410,7 @@ func TestDeletingARecordingEndsItsShares(test *testing.T) {
 // entry for a recording that is reached twice. Taking a share back is the
 // owner's alone.
 func TestTheRecordingShareListings(test *testing.T) {
+	test.Parallel()
 	world := newRecordingShareWorld(test)
 	dbtest.RunTransactionOn(test, world.fixture.database, func(tx db.Transaction) {
 		direct := world.share(test, tx, world.sam.ID, "", models.RecordingShareLevelSummary)
@@ -460,6 +468,7 @@ func TestTheRecordingShareListings(test *testing.T) {
 // a share to a circle is not found, and the circle's owners are listed with
 // recordings among the kinds.
 func TestDecliningARecordingShareEndsOnlyTheShareMadeByName(test *testing.T) {
+	test.Parallel()
 	world := newRecordingShareWorld(test)
 	dbtest.RunTransactionOn(test, world.fixture.database, func(tx db.Transaction) {
 		direct := world.share(test, tx, world.sam.ID, "", models.RecordingShareLevelTranscript)

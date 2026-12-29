@@ -279,6 +279,7 @@ func card(minor int, currency string) map[string]any {
 // card come first, offers no choice of the owner's computer, asks for the
 // reason, and loses the tool the moment the share is taken back.
 func TestSharedToolsAreOfferedByOwnerAndGoWithTheShare(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay", "spend_requests"}, PaymentLimitMinor: dollars(10000), MonthlyLimitMinor: dollars(40000), CurrencyCode: "usd"})
 
@@ -336,6 +337,7 @@ func TestSharedToolsAreOfferedByOwnerAndGoWithTheShare(t *testing.T) {
 
 // A name that is not safe for a tool is made safe, kept short, and kept apart.
 func TestSharedToolNamesAreSafeShortAndDistinct(t *testing.T) {
+	t.Parallel()
 	taken := map[string]bool{}
 	first := sharedToolName("pay", "Ada.L-Name", taken)
 	taken[first] = true
@@ -356,6 +358,7 @@ func TestSharedToolNamesAreSafeShortAndDistinct(t *testing.T) {
 // own runner, is recorded as ran with what it paid, and what it printed comes
 // back to the grantee's agent. Nothing is waiting for the owner.
 func TestAPaymentWithinTheLimitsRunsOnTheOwnersComputer(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, PaymentLimitMinor: dollars(10000), MonthlyLimitMinor: dollars(40000), CurrencyCode: "usd"})
 	fixture.replies["paycli"] = `{"id":"req_0001abcd","state":"pending"}`
@@ -396,6 +399,7 @@ func TestAPaymentWithinTheLimitsRunsOnTheOwnersComputer(t *testing.T) {
 // The grantee cannot choose the owner's computer: an argument naming one is
 // dropped before the runner sees it.
 func TestTheGranteeCannotNameTheOwnersComputer(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, PaymentLimitMinor: dollars(10000), CurrencyCode: "usd"})
 	arguments := card(2500, "usd")
@@ -417,6 +421,7 @@ func TestTheGranteeCannotNameTheOwnersComputer(t *testing.T) {
 // her phone that only opens the app, and the grantee's agent is told to stop
 // and wait.
 func TestACallThatNeedsTheOwnerWaitsForHer(t *testing.T) {
+	t.Parallel()
 	for name, test := range map[string]struct {
 		share     *models.SkillShare
 		tool      string
@@ -481,6 +486,7 @@ func TestACallThatNeedsTheOwnerWaitsForHer(t *testing.T) {
 // call that still waits paid nothing, and one that failed counts, since a
 // failure after the command acted cannot be told from one before it.
 func TestTheMonthsLimitCountsRanAndFailedCalls(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, PaymentLimitMinor: dollars(20000), MonthlyLimitMinor: dollars(40000), CurrencyCode: "usd"})
 	for index, expected := range []string{"ran", "ran", "waiting_for_approval"} {
@@ -525,6 +531,7 @@ func (self *skillShareFixture) attachComputerAgain() {
 // With the owner's computer not connected the call answers that, nothing is
 // recorded as ran, and nothing is stored at all.
 func TestACallWithTheOwnersComputerAwayAnswersThatAndRecordsNothing(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, PaymentLimitMinor: dollars(10000), CurrencyCode: "usd"})
 	fixture.worker.DetachComputer(fixture.adaAgent.ID, nil)
@@ -559,6 +566,7 @@ func TestACallWithTheOwnersComputerAwayAnswersThatAndRecordsNothing(t *testing.T
 // without looking at the limits again; the grantee's conversation is told once
 // and their phone is told; nobody but the owner answers.
 func TestApprovingRunsTheStoredCallOnceAndTellsTheGrantee(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, PaymentLimitMinor: dollars(10000), CurrencyCode: "usd"})
 	if _, err := fixture.benCalls(t, share, "pay", card(14000, "usd")); err != nil {
@@ -617,6 +625,7 @@ func (self *skillShareFixture) waitUntilTold(t *testing.T, callId string) {
 
 // Two answers at once, from the phone and the drawer, run the call once.
 func TestTwoAnswersRunTheCallOnce(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, IsApprovalRequired: true})
 	if _, err := fixture.benCalls(t, share, "pay", card(2500, "usd")); err != nil {
@@ -647,6 +656,7 @@ func TestTwoAnswersRunTheCallOnce(t *testing.T) {
 // Declining stops the call, tells the grantee, and a call declined is not
 // approved afterwards.
 func TestDecliningStopsTheCall(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, IsApprovalRequired: true})
 	if _, err := fixture.benCalls(t, share, "pay", card(2500, "usd")); err != nil {
@@ -670,6 +680,7 @@ func TestDecliningStopsTheCall(t *testing.T) {
 // A call nobody answered in a day expires in the sweep, once, and the grantee
 // hears of it; a call within its day is left alone.
 func TestACallExpiresAfterADayAndTheGranteeHearsOfIt(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, IsApprovalRequired: true})
 	for range 2 {
@@ -707,6 +718,7 @@ func TestACallExpiresAfterADayAndTheGranteeHearsOfIt(t *testing.T) {
 // A tool that works on a request a share made is allowed only for an
 // identifier an earlier call of that share printed, and never for a listing.
 func TestARequestIsReachedOnlyThroughTheShareThatMadeIt(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay", "spend_requests"}, PaymentLimitMinor: dollars(10000), CurrencyCode: "usd"})
 	fixture.replies["retrieve"] = `{"id":"req_0001abcd","state":"approved"}`
@@ -754,6 +766,7 @@ func TestARequestIsReachedOnlyThroughTheShareThatMadeIt(t *testing.T) {
 // Two people who no longer share a circle share nothing, even when the share
 // row is still there: it is checked again at every call.
 func TestNotSharingACircleRefusesAtCallTime(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, PaymentLimitMinor: dollars(10000), CurrencyCode: "usd"})
 	tool := fixture.benTool(t, "pay")
@@ -781,6 +794,7 @@ func TestNotSharingACircleRefusesAtCallTime(t *testing.T) {
 // ahead: reading, changing and spending go ahead inside the share, and speaking
 // for the owner, giving access or destroying something wait for her.
 func TestTheOwnersJudgeCanHoldACallForHer(t *testing.T) {
+	t.Parallel()
 	for judged, waits := range map[string]bool{
 		callRiskRead: false, callRiskChange: false, callRiskMoney: false,
 		callRiskOutward: true, callRiskGranting: true, callRiskDestructive: true,
@@ -806,6 +820,7 @@ func TestTheOwnersJudgeCanHoldACallForHer(t *testing.T) {
 
 // With no model to judge a command, the call waits for the owner.
 func TestACommandThatCannotBeJudgedWaitsForTheOwner(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	fixture.worker.settings.Registry = nil
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, PaymentLimitMinor: dollars(10000), CurrencyCode: "usd"})
@@ -819,6 +834,7 @@ func TestACommandThatCannotBeJudgedWaitsForTheOwner(t *testing.T) {
 // An owner whose agent is switched off has no computer attached, and is not
 // offered as a source of tools.
 func TestSharedToolsStopWithTheOwnersAgent(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, PaymentLimitMinor: dollars(10000), CurrencyCode: "usd"})
 	tool := fixture.benTool(t, "pay")
@@ -846,6 +862,7 @@ func TestSharedToolsStopWithTheOwnersAgent(t *testing.T) {
 // The reason is the other person's words, cut and cleaned, and a skill taken
 // off the server takes its shared tools with it.
 func TestTheReasonIsCleanedAndAnUninstalledSkillIsNotOffered(t *testing.T) {
+	t.Parallel()
 	if got := cleanSharedReason("  groceries\n\tfor the week \x00\x07 " + strings.Repeat("x", 600)); strings.ContainsAny(got, "\n\t\x00\x07") || len([]rune(got)) > sharedReasonCharacters+1 || !strings.HasPrefix(got, "groceries for the week ") {
 		t.Errorf("the reason is %q", got)
 	}
@@ -864,6 +881,7 @@ func TestTheReasonIsCleanedAndAnUninstalledSkillIsNotOffered(t *testing.T) {
 // An agent that asks again and again cannot bury the owner: past a score of
 // calls waiting, the next is turned back until she answers some.
 func TestTooManyWaitingCallsAreTurnedBack(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, IsApprovalRequired: true})
 	for range sharedWaitingMost {
@@ -895,6 +913,7 @@ func TestTooManyWaitingCallsAreTurnedBack(t *testing.T) {
 // A call that waited counts toward the month it was approved in, not the one it
 // was asked in.
 func TestAnApprovedCallCountsWhereItRan(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, PaymentLimitMinor: dollars(10000), MonthlyLimitMinor: dollars(15000), CurrencyCode: "usd"})
 	if answered, err := fixture.benCalls(t, share, "pay", card(14000, "usd")); err != nil || answered["callState"] != "waiting_for_approval" {
@@ -919,6 +938,7 @@ func TestAnApprovedCallCountsWhereItRan(t *testing.T) {
 // Arguments too large to show on a card are turned back before anything is
 // stored.
 func TestArgumentsTooLargeForACardAreTurnedBack(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, IsApprovalRequired: true})
 	arguments := card(100, "usd")
@@ -936,6 +956,7 @@ func TestArgumentsTooLargeForACardAreTurnedBack(t *testing.T) {
 // tools are not offered, a call is turned back, and the owner's answer to a
 // call that waits is refused. It works again when they can.
 func TestSharedToolsStopWhileEitherAccountIsDisabledOrTheOwnerMayNotUseAgents(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, PaymentLimitMinor: dollars(10000), CurrencyCode: "usd"})
 	waiting, err := fixture.benCalls(t, share, "pay", card(25000, "usd"))
@@ -1021,6 +1042,7 @@ func TestSharedToolsStopWhileEitherAccountIsDisabledOrTheOwnerMayNotUseAgents(t 
 // their main conversation, naming who it is shared with and the tools, and
 // nothing is paid meanwhile.
 func TestTheOwnerIsToldWhenAShareNowAsksEveryTime(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"balance"}})
 	if err := fixture.worker.tellSkillSharesNowAsk(t.Context(), fixture.adaAgent.ID, "payments", []*models.SkillShare{share}); err != nil {
@@ -1046,6 +1068,7 @@ func TestTheOwnerIsToldWhenAShareNowAsksEveryTime(t *testing.T) {
 // room, and the others in it would read what came of somebody's payment. The
 // wake says which chat the call came from.
 func TestTheOutcomeOfACallMadeInAChatIsToldInTheMainConversation(t *testing.T) {
+	t.Parallel()
 	fixture := newSkillShareFixture(t)
 	share := fixture.share(t, &models.SkillShare{ToolNames: []string{"pay"}, PaymentLimitMinor: dollars(10000), CurrencyCode: "usd"})
 	var chatConversation *models.AgentConversation

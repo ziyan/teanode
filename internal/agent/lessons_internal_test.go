@@ -30,6 +30,7 @@ func lessonWindow() []*models.AgentMessage {
 // background id, numbered in order, each with how it ended; a tool that
 // runs no command is not one.
 func TestTheCommandsOfAStretchOfWork(t *testing.T) {
+	t.Parallel()
 	calls, byToolCallId := lessonCallsOf(lessonWindow())
 	if len(calls) != 3 || byToolCallId["c4"] != nil {
 		t.Fatalf("%d commands: %+v", len(calls), calls)
@@ -49,6 +50,7 @@ func TestTheCommandsOfAStretchOfWork(t *testing.T) {
 // naming the failed build, the running server, a command that is not
 // there, or none, is the model's word alone.
 func TestALessonIsKeptOnlyWhenACommandBearsItOut(t *testing.T) {
+	t.Parallel()
 	calls, _ := lessonCallsOf(lessonWindow())
 	var answer lessonAnswer
 	for _, verifiedBy := range [][]int{{2}, {1}, {3}, {9}, nil, {1, 2}} {
@@ -81,6 +83,7 @@ func TestALessonIsKeptOnlyWhenACommandBearsItOut(t *testing.T) {
 // mid-JSON when long. The exit code is read either way, and the terminal's
 // exit_code as well as the shell's exitCode.
 func TestACommandResultIsReadAsItIsStored(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("compiling a module\n", 3000)
 	cut := untrustedOpen + "\n" + `{"exitCode":0,"stdout":"` + long[:20000] + "\n[cut here: the result goes on]\n" + untrustedClose
 	for name, expected := range map[string]struct {
@@ -105,6 +108,7 @@ func TestACommandResultIsReadAsItIsStored(t *testing.T) {
 // The lesson window starts just after the previous mark, and runs through
 // the results answering the calls of the last message read.
 func TestTheLessonWindowCoversTheCommandsAtItsEnds(t *testing.T) {
+	t.Parallel()
 	messages := lessonWindow()
 	window := lessonWindowOf(messages, "m1", messages[5])
 	if len(window) != 6 || window[0].ID != "m2" || window[len(window)-1].ID != "m7" {
@@ -122,6 +126,7 @@ func TestTheLessonWindowCoversTheCommandsAtItsEnds(t *testing.T) {
 // A long output is shown as its head and its tail, with how many characters
 // were left out between them said where they were; a short one is whole.
 func TestALongCommandOutputShowsItsHeadAndTail(t *testing.T) {
+	t.Parallel()
 	output := "running the test suite\n" + strings.Repeat("ok package\n", 500) + "FAIL: two tests failed"
 	window := []*models.AgentMessage{
 		{ID: "m1", Role: string(llm.RoleAssistant), ToolCalls: []models.AgentToolCall{{ID: "c1", Name: "shell", Arguments: `{"command":"make test"}`}}},
@@ -164,6 +169,7 @@ func longSession(commandCount int) []*models.AgentMessage {
 // message ends and the next begins, each about a call's size, each with its
 // own commands, and together they are the whole window.
 func TestALongWindowIsReadInParts(t *testing.T) {
+	t.Parallel()
 	window := longSession(80)
 	calls, byToolCallId := lessonCallsOf(window)
 	parts := lessonParts(window, byToolCallId, lessonPartRunes)

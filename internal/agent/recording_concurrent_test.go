@@ -91,6 +91,7 @@ func speechAcrossEveryCut(fixture *liveRecordingFixture) func(requestIndex int, 
 // one slowest, yet they are published in the order they were recorded and each
 // is stitched to the one before it.
 func TestPiecesAreTranscribedTogetherAndPublishedInOrderWithTheHandoff(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	fixture.provider.answer = speechAcrossEveryCut(fixture)
 	release := make(chan struct{})
@@ -158,6 +159,7 @@ func TestPiecesAreTranscribedTogetherAndPublishedInOrderWithTheHandoff(test *tes
 // A piece waiting for the one before it is made due when that one is
 // published, and runs without waiting for a tick.
 func TestPublishingAPieceWakesTheNextOne(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	fixture.provider.answer = speechAcrossEveryCut(fixture)
 	firstRun := fixture.queue(fixture.addPiece(10000, 0))
@@ -268,6 +270,7 @@ func TestAClaimLostWithTheInstanceIsRecoveredOnStart(test *testing.T) {
 
 // A piece whose job has given up is not waited for.
 func TestAPieceIsNotPublishedAfterAPieceThatHasNoJobLeft(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	fixture.provider.answer = speechAcrossEveryCut(fixture)
 	firstRun := fixture.queue(fixture.addPiece(10000, 0))
@@ -290,6 +293,7 @@ func TestAPieceIsNotPublishedAfterAPieceThatHasNoJobLeft(test *testing.T) {
 // backlog cannot take every slot, and the ones beyond are queued waiting
 // instead of being claimed again and again.
 func TestOnlyAFewPiecesOfARecordingAreInFlightAtOnce(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	fixture.provider.answer = speechAcrossEveryCut(fixture)
 	var runs []*models.RecordingTranscriptRun
@@ -327,6 +331,7 @@ func TestOnlyAFewPiecesOfARecordingAreInFlightAtOnce(test *testing.T) {
 // The second pass over the words of a piece comes after its publication, so the
 // piece after it is stitched while that pass is still running.
 func TestTheNextPieceDoesNotWaitForTheSecondPassOverThePieceBeforeIt(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	fixture.configuration.Agent.Recording.IsAccurateWordsEnabled = nil
 	fixture.provider.answer = speechAcrossEveryCut(fixture)

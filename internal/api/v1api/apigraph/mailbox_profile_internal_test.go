@@ -41,6 +41,7 @@ func setupProfilePath(token string) string {
 // A setup profile holds a password, so its address works once, and the
 // download refuses whatever else is parked in the same store.
 func TestASetupProfileDownloadsOnceAndOnlyAsAProfile(test *testing.T) {
+	test.Parallel()
 	ctx := context.Background()
 	world := &graph{ceremonies: ceremony.NewMemoryStore(), settings: &api.Settings{Secret: setupProfileTestSecret}}
 	box, err := world.setupProfileBox()
@@ -184,6 +185,7 @@ func consoleRequest() *http.Request {
 // made only over https or on the server itself. The Host header alone is the
 // client's word: a proxy forwarding plain http can set it to 127.0.0.1.
 func TestASetupProfileIsRefusedOverPlainHTTP(test *testing.T) {
+	test.Parallel()
 	fixture := newSetupProfileFixture(test)
 	visitor := httptest.NewRequest(http.MethodPost, api.PathGraphQL, nil)
 	visitor.Host = "mail.example.com"
@@ -205,6 +207,7 @@ func TestASetupProfileIsRefusedOverPlainHTTP(test *testing.T) {
 // Only the mailbox's owner, holding mailbox manage, makes one: anybody else
 // is told the mailbox is not there.
 func TestOnlyTheMailboxOwnerMakesASetupProfile(test *testing.T) {
+	test.Parallel()
 	fixture := newSetupProfileFixture(test)
 	strangerId := dbtest.CreateUser(test, fixture.database, "profile-stranger")
 	stranger := &api.Principal{User: &models.User{ID: strangerId}, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionMailboxManage}})}
@@ -220,6 +223,7 @@ func TestOnlyTheMailboxOwnerMakesASetupProfile(test *testing.T) {
 // A server that serves no IMAP has nothing for Mail to sign in to, and is
 // told so before an app password is spent.
 func TestASetupProfileNeedsAnIMAPPort(test *testing.T) {
+	test.Parallel()
 	fixture := newSetupProfileFixture(test)
 	fixture.configuration.Listen.IMAPS = ""
 	fixture.configuration.Listen.IMAP = ""
@@ -236,6 +240,7 @@ func TestASetupProfileNeedsAnIMAPPort(test *testing.T) {
 // cannot open: the link is built from the server's name instead, and without
 // one it is refused unless the caller downloads the file itself.
 func TestASetupProfileLinkIsOneTheDeviceCanOpen(test *testing.T) {
+	test.Parallel()
 	fixture := newSetupProfileFixture(test)
 	created, _, err := fixture.make(test, fixture.owner, consoleRequest(), false)
 	if err != nil {
@@ -284,6 +289,7 @@ func TestASetupProfileLinkIsOneTheDeviceCanOpen(test *testing.T) {
 // Made through the resolver, the profile carries the new app password and
 // downloads once.
 func TestAMadeSetupProfileDownloadsOnce(test *testing.T) {
+	test.Parallel()
 	fixture := newSetupProfileFixture(test)
 	created, appPasswordCount, err := fixture.make(test, fixture.owner, consoleRequest(), false)
 	if err != nil {

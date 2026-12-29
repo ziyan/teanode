@@ -8,6 +8,7 @@ import (
 )
 
 func TestSyncProfilePreservesExplicitScopesAndMailboxBoundary(test *testing.T) {
+	test.Parallel()
 	cases := []struct {
 		arguments     []string
 		hasMailAccess bool

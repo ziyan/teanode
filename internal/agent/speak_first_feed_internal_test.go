@@ -31,6 +31,7 @@ func (self *alertFixture) fileRoutine(t *testing.T, count int) {
 // counted from mail the last look has not seen, and only for an agent whose
 // unasked words go to the feed.
 func TestTheMailOrganizeLookIsDueOnlyAboveTheThresholdAndOnlyForNewMail(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixtureWith(t, "", "UTC")
 	now := time.Now()
 	onboarded := now.Add(-48 * time.Hour)
@@ -108,6 +109,7 @@ func TestTheMailOrganizeLookIsDueOnlyAboveTheThresholdAndOnlyForNewMail(t *testi
 // What the weekly look is told: read, change nothing, and one decision card
 // with the three buttons and a pile's facts.
 func TestTheMailOrganizeLookIsToldToChangeNothingAndOfferOneCard(t *testing.T) {
+	t.Parallel()
 	lines := mailOrganizeLines
 	for _, wanted := range []string{"Change nothing", "ONE card", "decision", "tray.full", "mail-organize", "Approve", "Discuss", "Not now", "fact_rows", "approving sends \"Approve\" as their message"} {
 		if !strings.Contains(lines, wanted) {

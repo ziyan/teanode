@@ -11,6 +11,7 @@ import (
 )
 
 func TestCancelledTransactionDoesNotStart(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -27,6 +28,7 @@ func TestCancelledTransactionDoesNotStart(test *testing.T) {
 }
 
 func TestCancellationRollsBackWrites(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -51,6 +53,7 @@ func TestCancellationRollsBackWrites(test *testing.T) {
 }
 
 func TestReopenedTransactionKeepsCancellation(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -80,6 +83,7 @@ func TestReopenedTransactionKeepsCancellation(test *testing.T) {
 }
 
 func TestCancellationInterruptsLockWait(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	userId := dbtest.CreateUser(test, database, "locked-fixture")

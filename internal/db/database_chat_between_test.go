@@ -13,6 +13,7 @@ import (
 // what was said before they joined, or after they left, is not theirs to
 // find in their journal.
 func TestChatActivityBetweenCountsOnlyWhatThePersonCouldRead(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

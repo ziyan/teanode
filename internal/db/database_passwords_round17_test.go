@@ -16,6 +16,7 @@ import (
 // key and gets a new revision, so that Ada's devices see it and seal a new key
 // that leaves him out.
 func TestDeletingAnAccountEndsItsPasswordsSharesAsLeavingACircleDoes(test *testing.T) {
+	test.Parallel()
 	for _, scenario := range []string{"the recipient leaves the circle", "the recipient's account is deleted"} {
 		test.Run(scenario, func(test *testing.T) {
 			database, closeDatabase := dbtest.AcquireDatabase(test)
@@ -78,6 +79,7 @@ func TestDeletingAnAccountEndsItsPasswordsSharesAsLeavingACircleDoes(test *testi
 // The deleted account's own items go with it, and the people they were shared
 // with no longer see them or hold a key.
 func TestDeletingAnOwnerRemovesWhatWasSharedWithOthers(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld

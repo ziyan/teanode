@@ -15,6 +15,7 @@ import (
 // whether the source said what each is in its metadata or only in its
 // identifier.
 func TestCheckoutActivityCountsCommitsIssuesAndMergeRequests(test *testing.T) {
+	test.Parallel()
 	database, _, _, source := ingestionPageFixture(test)
 	now := time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC)
 	daysAgo := func(days int) *time.Time {
@@ -68,6 +69,7 @@ func TestCheckoutActivityCountsCommitsIssuesAndMergeRequests(test *testing.T) {
 
 // A count is said as the range it falls in.
 func TestActivityRanges(test *testing.T) {
+	test.Parallel()
 	for count, want := range map[int]string{
 		0: "no commits", 1: "1-5 commits", 5: "1-5 commits", 6: "6-20 commits", 20: "6-20 commits",
 		21: "21-50 commits", 51: "51-100 commits", 100: "51-100 commits", 101: "more than 100 commits",
@@ -82,6 +84,7 @@ func TestActivityRanges(test *testing.T) {
 // overview as it was: the activity line is not rewritten, so the hash
 // of what the overview is written from does not move.
 func TestActivityWithinItsRangesLeavesTheOverviewAlone(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	inputsAfter := func(commitCount int) string {
 		page := exampleCheckouts(true, true)

@@ -51,6 +51,7 @@ func passWith(test *testing.T, database db.Database, worker *Agent, run *Run, so
 // source's exclude setting now matches it) goes, and so does a memory
 // note whose file was deleted, since only conversations are kept.
 func TestAConversationOutlivesItsDeletedFile(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := keptWhenGoneFixture(test)
 	left := passWith(test, database, worker, run, source, ingestPage{
 		// The second session and the note were deleted; the third is
@@ -68,6 +69,7 @@ func TestAConversationOutlivesItsDeletedFile(test *testing.T) {
 // A computer that lists none of the conversations' files -- the source
 // moved to another computer, or its folder is not there -- keeps them all.
 func TestAPassThatListsNoConversationKeepsThemAll(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := keptWhenGoneFixture(test)
 	left := passWith(test, database, worker, run, source, ingestPage{Entries: []computer.ScanEntry{
 		{ExternalID: "projects/elsewhere/new.jsonl#turn-1", Kind: "chat", Hash: "new", Text: "A conversation on the new computer.", IsKeptWhenGone: true},
@@ -81,6 +83,7 @@ func TestAPassThatListsNoConversationKeepsThemAll(test *testing.T) {
 // its container: what was marked stays marked and stays, and the rest is
 // swept as it always was.
 func TestAnOlderComputerTakesNoMarkBack(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := keptWhenGoneFixture(test)
 	left := passWith(test, database, worker, run, source, ingestPage{Entries: []computer.ScanEntry{
 		{ExternalID: "projects/demo/first.jsonl#turn-1", Kind: "chat", Hash: "changed", Text: "A conversation that went on."},
@@ -96,6 +99,7 @@ func TestAnOlderComputerTakesNoMarkBack(test *testing.T) {
 // Only the page that begins a pass says what the pass listed: a later
 // page saying nothing does not keep anything.
 func TestOnlyThePageThatBeginsAPassKeepsWhatIsGone(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := keptWhenGoneFixture(test)
 	page := ingestPage{NextCursor: "", IsComplete: true, Entries: []computer.ScanEntry{
 		{ExternalID: "projects/demo/first.jsonl#turn-1", Kind: "chat", Hash: "projects/demo/first.jsonl#turn-1", Unchanged: true, IsKeptWhenGone: true},
@@ -112,6 +116,7 @@ func TestOnlyThePageThatBeginsAPassKeepsWhatIsGone(test *testing.T) {
 // is finished by this one: its sweep spares every conversation kept when
 // gone, and takes the rest it did not see as before.
 func TestAPassBegunBeforeTheUpgradeSparesWhatIsKeptWhenGone(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := keptWhenGoneFixture(test)
 	started := time.Now().Add(-time.Hour)
 	page := ingestPage{IsComplete: true, Entries: []computer.ScanEntry{
@@ -133,6 +138,7 @@ func TestAPassBegunBeforeTheUpgradeSparesWhatIsKeptWhenGone(test *testing.T) {
 // A pass this server begins says so in the cursor, and the mark goes when
 // the pass is done.
 func TestAPassThisServerBeginsMarksGone(test *testing.T) {
+	test.Parallel()
 	source := &models.AgentKnowledgeSource{Kind: models.SourceComputer}
 	cursor := map[string]any{}
 	if markPassStart(source, cursor, time.Now()).IsZero() || cursor[cursorPassMarksGone] != true {
@@ -148,6 +154,7 @@ func TestAPassThisServerBeginsMarksGone(test *testing.T) {
 // Marking a named document kept when gone: an unchanged entry is not
 // filed again, so the mark is written beside its seen time.
 func TestAnUnchangedEntryIsMarkedKeptWhenGone(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	if _, err := worker.fileDocument(test.Context(), run, source, computer.ScanEntry{ExternalID: "projects/demo/first.jsonl#turn-1", Kind: "chat", Hash: "same", Text: "A conversation."}, ""); err != nil {
 		test.Fatal(err)

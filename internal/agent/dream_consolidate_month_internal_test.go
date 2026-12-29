@@ -13,6 +13,7 @@ import (
 // page of any other kind with an opening and no facts left is still due,
 // to have the opening cleared.
 func TestAMonthAndAFolderKeepTheirOpenings(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	_, run := digestSplitWorld(t, database, "http://127.0.0.1:1")

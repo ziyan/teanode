@@ -183,6 +183,7 @@ func longConversation(t *testing.T, note, answer string, contextLength int) (ask
 }
 
 func TestCompactionKeepsTheRecentTurns(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -347,6 +348,7 @@ func TestCompactionKeepsTheRecentTurns(t *testing.T) {
 // whole: the history is measured against the window, not a line drawn for
 // a small model.
 func TestLargeWindowIsNotCompactedEarly(t *testing.T) {
+	t.Parallel()
 	const answered = "The regatta is on the 21st."
 	ask, requests, notes := longConversation(t, "a note that should not be written", answered, 400000)
 
@@ -379,6 +381,7 @@ func toString(value any) string {
 // compacts before its round, is most of the window. A window nobody knows
 // keeps the small line for both.
 func TestTheSoftLimitIsASizeAndTheHardLimitMostOfTheWindow(t *testing.T) {
+	t.Parallel()
 	for _, case_ := range []struct {
 		contextLength, soft, hard int
 	}{
@@ -441,6 +444,7 @@ func TestAQuietConversationIsCompactedAfterTheTurnNotBeforeIt(t *testing.T) {
 // mark past what those parts read, so the next compaction goes on from
 // there instead of starting over.
 func TestACompactionCutShortKeepsThePartsItRead(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

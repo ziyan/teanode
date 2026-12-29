@@ -142,6 +142,7 @@ func toolsNamed(names []string) map[string]bool {
 // night that has to search for the machine before it may use it spends a
 // round of its allowance discovering what the prompt could have told it.
 func TestTheNightIsOfferedThePersonsWholeToolKit(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -194,6 +195,7 @@ func TestTheNightIsOfferedThePersonsWholeToolKit(t *testing.T) {
 // the ingest's side of that: it looks a page up so a link can point
 // somewhere real, and it has no business on anybody's machine.
 func TestDescribingACheckoutStillOnlyLooksThingsUp(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -236,6 +238,7 @@ func TestDescribingACheckoutStillOnlyLooksThingsUp(t *testing.T) {
 // refusal and nothing else. This is the other half -- the command reaches
 // the daemon and what it printed comes back.
 func TestTheNightCanRunSomethingOnTheMachine(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -306,6 +309,7 @@ func (self *sendingOperations) Permissions() *models.EffectivePermissions {
 // unattended_internal_test.go). Worth a test that fails loudly if the
 // default ever changes.
 func TestTheNightIsRefusedWhatLeavesTheServer(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -360,6 +364,7 @@ func transcriptOf(t *testing.T, database db.Database, conversation *models.Agent
 // a model that has read the memory tool's own description -- which invites
 // it to note what it learns -- and a graph written to unattended.
 func TestTheNightIsRefusedAChangeToTheGraph(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -407,6 +412,7 @@ func TestTheNightIsRefusedAChangeToTheGraph(t *testing.T) {
 // before it files anything -- which is how a fact ends up on a second page
 // for a person who already has one.
 func TestTheNightMayStillLookInTheGraph(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -441,6 +447,7 @@ func TestTheNightMayStillLookInTheGraph(t *testing.T) {
 // changes something on it runs, in the same kind of run where `note` comes
 // back refused.
 func TestTheNightsMachineIsNotHeldToReading(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -491,6 +498,7 @@ func TestTheNightsMachineIsNotHeldToReading(t *testing.T) {
 // refusal it gets is the turn's, not the night's, and a reader who sees
 // the new wording in an ingest knows the two have been confused again.
 func TestDescribingACheckoutIsRefusedByTheWholeTurn(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

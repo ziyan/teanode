@@ -11,6 +11,7 @@ import (
 // save that leaves it out keeps it, and it is listed among the kinds of
 // work, after the scan.
 func TestTheSynthesizeModelIsSavedAndReadBack(t *testing.T) {
+	t.Parallel()
 	configuration := &config.Configuration{}
 	synthesizeModel := "local:judge"
 	if err := applyAgentSettings(configuration, &AgentParameters{Models: &AgentModelsParameters{Synthesize: &synthesizeModel}}); err != nil {
@@ -36,6 +37,7 @@ func TestTheSynthesizeModelIsSavedAndReadBack(t *testing.T) {
 // The quick model is saved and read back like every other slot, and a save
 // that leaves it out keeps it.
 func TestTheQuickModelIsSavedAndReadBack(t *testing.T) {
+	t.Parallel()
 	configuration := &config.Configuration{}
 	quickModel := "local:small"
 	if err := applyAgentSettings(configuration, &AgentParameters{Models: &AgentModelsParameters{Quick: &quickModel}}); err != nil {

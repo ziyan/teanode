@@ -12,6 +12,7 @@ import (
 // the time the sweep at the end compares against has to be the time the
 // walk started and not the time it finished.
 func TestAPassWritesDownWhenItBegan(t *testing.T) {
+	t.Parallel()
 	source := &models.AgentKnowledgeSource{ID: "one", Kind: models.SourceArchive}
 	cursor := map[string]any{}
 
@@ -43,6 +44,7 @@ func TestAPassWritesDownWhenItBegan(t *testing.T) {
 // nothing, and leaves the sweeping to the next one, which starts at the
 // top.
 func TestAPassAlreadyHalfwayDownTakesNothing(t *testing.T) {
+	t.Parallel()
 	source := &models.AgentKnowledgeSource{ID: "one", Kind: models.SourceComputer}
 	cursor := map[string]any{"after": "src/main.go"}
 	if started := markPassStart(source, cursor, time.Now()); !started.IsZero() {
@@ -58,6 +60,7 @@ func TestAPassAlreadyHalfwayDownTakesNothing(t *testing.T) {
 // is over, so what it did not name this time it may simply not have
 // reached.
 func TestOnlyAWholeTreeMayLoseDocuments(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []models.AgentKnowledgeKind{models.SourceComputer, models.SourceArchive} {
 		cursor := map[string]any{}
 		if started := markPassStart(&models.AgentKnowledgeSource{ID: "one", Kind: kind}, cursor, time.Now()); started.IsZero() {
@@ -77,6 +80,7 @@ func TestOnlyAWholeTreeMayLoseDocuments(t *testing.T) {
 
 // Empty and legacy partial passes cannot authorize deletion.
 func TestAPassShownNothingTakesNothing(t *testing.T) {
+	t.Parallel()
 	if shouldSweepIngestPass(map[string]any{cursorPassSeen: 0}, time.Now(), time.Now()) {
 		t.Fatal("empty pass authorized sweeping")
 	}
@@ -88,6 +92,7 @@ func TestAPassShownNothingTakesNothing(t *testing.T) {
 // A pass part of whose reading ran out of time did not see everything, so
 // it deletes nothing, however much it was shown.
 func TestAnUnfinishedPassTakesNothing(t *testing.T) {
+	t.Parallel()
 	started := time.Now().Add(-time.Hour)
 	if !shouldSweepIngestPass(map[string]any{cursorPassSeen: 4000}, started, time.Now()) {
 		t.Fatal("a whole pass did not sweep")
@@ -100,6 +105,7 @@ func TestAnUnfinishedPassTakesNothing(t *testing.T) {
 // What the cursor is keeping comes back from the database as JSON, so a
 // number written as an int is read as a float.
 func TestACountSurvivesTheCursor(t *testing.T) {
+	t.Parallel()
 	if count := countInCursor(map[string]any{cursorPassSeen: 12}, cursorPassSeen); count != 12 {
 		t.Fatalf("written this run: %d", count)
 	}
@@ -121,6 +127,7 @@ func TestACountSurvivesTheCursor(t *testing.T) {
 // context and the job was given ten minutes: the scan was abandoned on
 // the deadline every time, and the source never got past its first page.
 func TestAnIngestJobOutlastsTheRefreshWait(t *testing.T) {
+	t.Parallel()
 	if jobTimeout(models.AgentJobIngest) <= ingestRefreshWait {
 		t.Fatalf("an ingest job (%s) outlasts the refresh it waits for (%s)",
 			jobTimeout(models.AgentJobIngest), ingestRefreshWait)
@@ -140,6 +147,7 @@ func TestAnIngestJobOutlastsTheRefreshWait(t *testing.T) {
 // row, and came round again every fifteen seconds until the computer was
 // back -- for a laptop that is closed for the weekend, for days.
 func TestACursorWithNothingInItIsNotMidTree(t *testing.T) {
+	t.Parallel()
 	if partWayThroughTree(map[string]any{}) {
 		t.Fatalf("a source that has read nothing is at the beginning, not the middle")
 	}
@@ -158,6 +166,7 @@ func TestACursorWithNothingInItIsNotMidTree(t *testing.T) {
 }
 
 func TestMonthSpanSaysOneMonthOnce(t *testing.T) {
+	t.Parallel()
 	july := time.Date(2026, time.July, 3, 0, 0, 0, 0, time.UTC)
 	later := time.Date(2026, time.July, 28, 0, 0, 0, 0, time.UTC)
 	if got := monthSpan(&july, &later); got != "July 2026" {

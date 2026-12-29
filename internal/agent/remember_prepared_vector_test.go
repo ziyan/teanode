@@ -16,6 +16,7 @@ import (
 // The page is opened before the fact's embedding request. Renaming it in
 // that request reproduces a real edit between preparation and filing.
 func TestRememberDoesNotStoreMeaningPreparedForOldPageName(t *testing.T) {
+	t.Parallel()
 	const words = "The boiler needs an annual inspection."
 	message := regexp.MustCompile(`\[([a-zA-Z0-9]+)\] them: ` + regexp.QuoteMeta(words))
 	world := newRememberWorldThatEmbeds(t, func(prompt string) string {

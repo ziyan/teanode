@@ -43,6 +43,7 @@ func ideaCatalogForTest(t *testing.T) {
 // entry say where it stops. A skill, named by a prefix, may be anything
 // the skill says, so it is taken to act.
 func TestTheCatalogIsWrittenToTheRules(t *testing.T) {
+	t.Parallel()
 	toolRisks := map[string]tools.Risk{}
 	for _, tool := range tools.Build().All() {
 		toolRisks[tool.Name] = tool.Risk
@@ -83,6 +84,7 @@ func TestTheCatalogIsWrittenToTheRules(t *testing.T) {
 // An idea may only promise what the person's tools do, and says where it
 // stops to ask when a tool acts toward somebody else.
 func TestAnIdeaPromisesOnlyWhatItsToolsDo(t *testing.T) {
+	t.Parallel()
 	good := func() *models.AgentIdea {
 		return &models.AgentIdea{
 			IdeaKind: models.IdeaPersonal, IdeaCategory: "mail", Emoji: "📬",
@@ -437,6 +439,7 @@ func TestAProposedIdeaIsKeptOnlyWithEvidenceAndAnHonestVerdict(t *testing.T) {
 // ones they dismiss sink, the ones they take up rise, and never past a
 // kind.
 func TestWhatThePersonDidMovesACategory(t *testing.T) {
+	t.Parallel()
 	ideas := []*models.AgentIdea{
 		{IdeaCategory: "home", IdeaStatus: models.IdeaDismissed},
 		{IdeaCategory: "home", IdeaStatus: models.IdeaDismissed},

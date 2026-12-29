@@ -25,6 +25,7 @@ import (
 // filled: the same batch was fetched and sent again for as long as the
 // job had, thousands of times, against the person's account.
 func TestEmbeddingStopsWhenTheModelAnswersWithNothing(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

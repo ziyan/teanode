@@ -57,6 +57,7 @@ func (self *impersonationWorld) tokenWorks(token string) bool {
 // The token making the call is the one kept, so the caller still gets an
 // answer.
 func TestEndingSessionsAlsoEndsTokens(t *testing.T) {
+	t.Parallel()
 	world := newImpersonationWorld(t)
 	person := world.person
 

@@ -12,6 +12,7 @@ import (
 )
 
 func TestAgentDraftCleanupRollbackKeepsContent(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	files, err := storage.Open(&storage.Settings{Directory: test.TempDir()})

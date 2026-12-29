@@ -11,6 +11,7 @@ import (
 // The reminders list is a calendar in the agent's sources, so the view says
 // what each holds and a client can pick the one with events.
 func TestTheAgentsCollectionsSayWhatEachCalendarHolds(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	userId := dbtest.CreateUser(test, database, "source-owner")

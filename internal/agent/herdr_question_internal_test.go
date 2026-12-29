@@ -15,6 +15,7 @@ import (
 // as it was, and so do the chat apps that follow it. The computer is told it
 // was heard each time it says it, and a question said again is told once.
 func TestACodingQuestionIsToldToThePhoneAndNotWrittenIntoTheMainConversation(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	var mutex sync.Mutex
 	var acknowledged []string

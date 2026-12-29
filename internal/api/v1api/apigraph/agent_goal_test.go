@@ -16,6 +16,7 @@ import (
 // A goal started through the API is the person's: listed and read back
 // with what it made, told and closed by them, and by nobody else.
 func TestAGoalStartedThroughTheAPIIsListedReadAndClosed(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 
@@ -154,6 +155,7 @@ func TestAGoalStartedThroughTheAPIIsListedReadAndClosed(t *testing.T) {
 
 // Starting a goal with a time that is not one starts nothing.
 func TestAGoalWithATimeThatIsNotOneIsNotStarted(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	var person *models.User

@@ -18,6 +18,7 @@ import (
 // used their day's tokens has none made, and the model is not asked. Nothing
 // is marked, so the title comes once the day has room.
 func TestADescriptionWaitsForTheDailyLimit(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

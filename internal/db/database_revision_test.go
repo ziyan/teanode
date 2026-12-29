@@ -15,6 +15,7 @@ import (
 // Without the "before", a history can be read but not undone, which is
 // the half of it somebody actually wants at the moment they go looking.
 func TestRevisionsRecordWhatChangedAndWhoChangedIt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -68,6 +69,7 @@ func TestRevisionsRecordWhatChangedAndWhoChangedIt(t *testing.T) {
 // A link is a change to both pages it joins, and each page's history
 // names the other end. "Linked it to something" tells nobody anything.
 func TestRevisionsNameTheOtherEndOfALink(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

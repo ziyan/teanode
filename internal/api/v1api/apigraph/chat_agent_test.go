@@ -185,6 +185,7 @@ func (self *chatWorld) chatIdOf(t *testing.T, user *models.User, conversationId 
 // agent's answer is a message everyone reads under its name, the work stays his,
 // and Grace can read none of it.
 func TestAnOwnerAsksTheirAgentInAChatAndEveryoneReadsTheAnswer(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	requests := world.withModel(t, []string{clockRound, dentistRound})
 	world.shareCircle(t, world.frank, "Home", world.grace)
@@ -254,6 +255,7 @@ func TestAnOwnerAsksTheirAgentInAChatAndEveryoneReadsTheAnswer(t *testing.T) {
 // Nobody can ask somebody else's agent unless its owner allowed it for the
 // chat, and then the turn is held; the asker is told, in a note only they see.
 func TestAskingSomebodyElsesAgentNeedsTheirLeave(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	requests := world.withModel(t, []string{dentistRound})
 	world.shareCircle(t, world.frank, "Home", world.grace)
@@ -329,6 +331,7 @@ func TestAskingSomebodyElsesAgentNeedsTheirLeave(t *testing.T) {
 // Addressing an agent that is switched off starts nothing and says so; so does
 // an agent that is not in the chat.
 func TestAddressingASwitchedOffAgentStartsNothingAndSaysItIsOff(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	requests := world.withModel(t, []string{dentistRound})
 	world.shareCircle(t, world.frank, "Home", world.grace)
@@ -365,6 +368,7 @@ func TestAddressingASwitchedOffAgentStartsNothingAndSaysItIsOff(t *testing.T) {
 
 // An agent's message starts no turn, of any agent, even one that names agents.
 func TestWhatAnAgentSaysInAChatStartsNoTurn(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	requests := world.withModel(t, []string{dentistRound})
 	world.shareCircle(t, world.frank, "Home", world.grace)
@@ -393,6 +397,7 @@ func TestWhatAnAgentSaysInAChatStartsNoTurn(t *testing.T) {
 // members, make and end the chat as a source of their agent, and end with
 // their place in the chat.
 func TestTheTwoSwitchesAreEachMembersOwn(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.frank, "Home", world.grace, world.alice)
 	frankChat := world.openDirect(t, world.frank, world.grace)
@@ -491,6 +496,7 @@ func TestTheTwoSwitchesAreEachMembersOwn(t *testing.T) {
 
 // Leaving a chat ends both switches with the place in it.
 func TestLeavingAChatSwitchesBothOff(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.frank, "Home", world.grace, world.alice)
 	data := world.call(t, world.frank, fmt.Sprintf(`mutation { CreateGroupChat(title: "Trip", userIds: [%q, %q]) %s }`, world.grace.ID, world.alice.ID, chatAgentFields))
@@ -527,6 +533,7 @@ func TestLeavingAChatSwitchesBothOff(t *testing.T) {
 // may use agents, and only if the asker may use agents too. Otherwise nothing
 // starts, and the asker is told.
 func TestAskingSomebodyElsesAgentNeedsBothAccountsToUseAgents(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	requests := world.withModel(t, []string{dentistRound})
 	world.shareCircle(t, world.frank, "Home", world.grace, world.bob)
@@ -589,6 +596,7 @@ func TestAskingSomebodyElsesAgentNeedsBothAccountsToUseAgents(t *testing.T) {
 // sequence, so a count of sequences per run, meant for the worker's feed that
 // replays, would have dropped all but the first.
 func TestAChatTurnStreamsToEveryFollowerThroughTheResolver(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.frank, "Home", world.grace)
 	frankChat := world.openDirect(t, world.frank, world.grace)
@@ -646,6 +654,7 @@ func TestAChatTurnStreamsToEveryFollowerThroughTheResolver(t *testing.T) {
 // A turn that fails after some of its words were streamed to the room takes
 // the provisional line off every screen: no message will ever replace it.
 func TestAFailedChatTurnRetractsTheWordsItStreamed(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	// The model says the beginning of an answer, then the connection drops.
 	model := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -691,6 +700,7 @@ func TestAFailedChatTurnRetractsTheWordsItStreamed(t *testing.T) {
 // and for the owner's own agent in the turn itself; the turn of another
 // person's agent takes no effort at all, so the word is not looked at there.
 func TestTheEffortOfATurnInAChatIsChecked(t *testing.T) {
+	t.Parallel()
 	owner := chat.AgentTurn{AgentTurnKind: chat.AgentTurnOwner}
 	member := chat.AgentTurn{AgentTurnKind: chat.AgentTurnMember}
 	for effort, isValid := range map[string]bool{"": true, "low": true, "medium": true, "high": true, "extreme": false, "LOW": false, " low": false} {
@@ -705,6 +715,7 @@ func TestTheEffortOfATurnInAChatIsChecked(t *testing.T) {
 }
 
 func TestAWordThatIsNotAnEffortIsRefusedBeforeAChatMessageIsStored(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	aliceChat := world.openDirect(t, world.alice, world.bob)
@@ -726,6 +737,7 @@ func TestAWordThatIsNotAnEffortIsRefusedBeforeAChatMessageIsStored(t *testing.T)
 // names only the message (the command line) means the same. A reply to a
 // person addresses nobody.
 func TestAReplyToAnAgentsMessageAddressesThatAgent(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	requests := world.withModel(t, []string{dentistRound})
 	world.shareCircle(t, world.frank, "Home", world.grace)
@@ -775,6 +787,7 @@ func TestAReplyToAnAgentsMessageAddressesThatAgent(t *testing.T) {
 // in the chat are mentioned, and an agent's @ before a member's name in its
 // answer mentions them.
 func TestAMentionOfAPersonIsNotAddressingTheirAgent(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	answer := `{"id":"s3","model":"m","choices":[{"delta":{"content":"@` + world.grace.Name + ` Thursday at 3."},"finish_reason":"stop"}]}
 {"id":"s3","choices":[],"usage":{"prompt_tokens":120,"completion_tokens":8}}`

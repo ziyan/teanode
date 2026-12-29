@@ -13,6 +13,7 @@ import (
 // reads back with empty lists rather than nulls, and a provider never checked
 // reads back as none.
 func TestAgentBillingCheckIsReplacedByTheNext(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -67,6 +68,7 @@ func TestAgentBillingCheckIsReplacedByTheNext(test *testing.T) {
 // amount, days are listed from the day since falls on up to but not including
 // the day until falls on, and older days can be deleted.
 func TestAgentBilledDaysAreReplacedListedAndDeleted(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 

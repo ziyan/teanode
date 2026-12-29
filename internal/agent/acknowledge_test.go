@@ -26,6 +26,7 @@ import (
 // takes a moment, as it does when it is working, so the reaction lands
 // before the turn ends and is not cut off with it.
 func TestTheServerReactsToThePersonsMessage(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

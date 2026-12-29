@@ -36,6 +36,7 @@ func journalMoodLevel(level int) *int { return &level }
 // zone; a save based on an older version is refused to the microsecond and
 // changes nothing; a save based on nothing always goes.
 func TestJournalWordsAreSavedOnceAndConflictsAreRefused(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -114,6 +115,7 @@ func TestJournalWordsAreSavedOnceAndConflictsAreRefused(t *testing.T) {
 // person chose; choosing replaces the one from Apple Health; clearing leaves
 // no mood at all.
 func TestJournalMoodFromTheDevicesNeverReplacesTheOneThePersonChose(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -151,6 +153,7 @@ func TestJournalMoodFromTheDevicesNeverReplacesTheOneThePersonChose(t *testing.T
 // Facts make the row only for a day with activity; for a day without, they
 // update a row that is there and never make one. Weather needs a row.
 func TestJournalFactsMakeARowOnlyWhenTheDayHadActivity(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -215,6 +218,7 @@ func TestJournalFactsMakeARowOnlyWhenTheDayHadActivity(t *testing.T) {
 // first, within the range, and counts them all; a day that only has a row is
 // not in it.
 func TestJournalListsOnlyDaysWithSomethingInThem(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -275,6 +279,7 @@ func TestJournalListsOnlyDaysWithSomethingInThem(t *testing.T) {
 // the result clears the wait; changing the original asks again, and a result
 // made while it was turned off is not stored.
 func TestJournalTouchUpFollowsTheOriginal(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -406,6 +411,7 @@ func TestJournalTouchUpFollowsTheOriginal(t *testing.T) {
 // A period keeps looking back the way a day keeps words, in the table of its
 // own, with the conflict check, touching up and a start that fits its kind.
 func TestJournalPeriodsKeepLookingBack(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -486,6 +492,7 @@ func TestJournalPeriodsKeepLookingBack(t *testing.T) {
 // wait, and a deleted narrative takes the headline, the text and the choices
 // that are shown, and nothing else.
 func TestJournalNarrativeReplacesChoicesAndKeepsPinsAndHiddenOnes(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -643,6 +650,7 @@ func TestJournalNarrativeReplacesChoicesAndKeepsPinsAndHiddenOnes(t *testing.T) 
 // A correction is kept with its time, however many and however long; one
 // is removed by its place; both ask for the narrative to be written again.
 func TestJournalCorrectionsAreKeptWholeAndAskForANewNarrative(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -690,6 +698,7 @@ func TestJournalCorrectionsAreKeptWholeAndAskForANewNarrative(t *testing.T) {
 // spacing, adds nothing and asks for no writing, even when the narrative
 // keeps as many as it can.
 func TestAJournalCorrectionAlreadyKeptAddsNothing(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -730,6 +739,7 @@ func TestAJournalCorrectionAlreadyKeptAddsNothing(t *testing.T) {
 // the agent, hidden or not, into the person's; removing a pin deletes it and
 // removing a choice hides it.
 func TestJournalPinsAndHiddenChoices(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -796,6 +806,7 @@ func TestJournalPinsAndHiddenChoices(t *testing.T) {
 // in any case, newest first, with a snippet around the match; a percent sign or
 // an underscore in the query matches only itself.
 func TestJournalSearchFindsDaysAndPeriods(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -876,6 +887,7 @@ func TestJournalSearchFindsDaysAndPeriods(t *testing.T) {
 // Settings live on the person's own row, start as the migration made them, and
 // refuse a time that is not a time of day.
 func TestJournalSettings(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -913,6 +925,7 @@ func TestJournalSettings(t *testing.T) {
 // Erasing deletes every day, period and link of the person, says how many,
 // and leaves the settings and everybody else's journal alone.
 func TestJournalEraseTakesOnlyThePersonsOwn(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -962,6 +975,7 @@ func TestJournalEraseTakesOnlyThePersonsOwn(t *testing.T) {
 // The narratives waiting to be written come oldest request first, days and
 // periods together.
 func TestJournalNarrativesWaitingOldestRequestFirst(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -993,6 +1007,7 @@ func TestJournalNarrativesWaitingOldestRequestFirst(t *testing.T) {
 // Erasing Health or where the person went erases the journal's copies of it:
 // the numbers it kept and a mood that came from Apple Health.
 func TestErasingHealthOrPlacesErasesTheJournalsCopies(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -1034,6 +1049,7 @@ func TestErasingHealthOrPlacesErasesTheJournalsCopies(t *testing.T) {
 // without Health, the person's words and a page the timeline wrote itself.
 // Removing a month's narrative, or erasing the journal, takes its page too.
 func TestErasingDataForgetsWhatWasWrittenFromIt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -1125,6 +1141,7 @@ func TestErasingDataForgetsWhatWasWrittenFromIt(t *testing.T) {
 // Erasing where the person went in a range forgets the narratives of the days
 // in it that had a place, and no others.
 func TestErasingPlacesForgetsTheNarrativesOfTheDaysInTheRange(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

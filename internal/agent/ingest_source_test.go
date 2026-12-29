@@ -13,6 +13,7 @@ import (
 )
 
 func TestIngestionRejectsRevokedAndChangedSources(test *testing.T) {
+	test.Parallel()
 	for _, change := range []string{"disabled", "deleted", "path", "root", "instance", "reset", "pause-resume"} {
 		test.Run(change, func(test *testing.T) {
 			database, worker, run, source := ingestionPageFixture(test)
@@ -77,6 +78,7 @@ func TestIngestionRejectsRevokedAndChangedSources(test *testing.T) {
 }
 
 func TestIngestionWriteWaitsForSourceRevocation(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	ctx, cancel := context.WithTimeout(test.Context(), 10*time.Second)
 	defer cancel()
@@ -109,6 +111,7 @@ func TestIngestionWriteWaitsForSourceRevocation(test *testing.T) {
 }
 
 func TestSourceProgressDoesNotInvalidateCurrentIngestion(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	if err := worker.markSource(test.Context(), source, map[string]any{"after": "next"}, db.SourceCounts{}, true, "", time.Time{}); err != nil {
 		test.Fatal(err)
@@ -129,6 +132,7 @@ func TestSourceProgressDoesNotInvalidateCurrentIngestion(test *testing.T) {
 }
 
 func TestStaleSourceSaveCannotOverwriteOrRecreateSource(test *testing.T) {
+	test.Parallel()
 	database, _, _, source := ingestionPageFixture(test)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		changed := *source
@@ -153,6 +157,7 @@ func TestStaleSourceSaveCannotOverwriteOrRecreateSource(test *testing.T) {
 }
 
 func TestSourceGenerationMigrationPreservesSourceAndDocuments(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	if _, err := worker.fileDocument(test.Context(), run, source, computer.ScanEntry{ExternalID: "retained", Kind: "file", Text: "Retained document."}, ""); err != nil {
 		test.Fatal(err)

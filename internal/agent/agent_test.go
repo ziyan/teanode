@@ -16,6 +16,7 @@ import (
 // agent, inside the caller's transaction; the worker claims what is due,
 // runs it, and records how it ended.
 func TestDeliveryHookAndWorker(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

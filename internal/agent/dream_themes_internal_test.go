@@ -135,6 +135,7 @@ func themeMembers(t *testing.T, tx db.Transaction, agentId, themePath string) []
 // them where they are as a member moves and another joins, asking the
 // model nothing; and when a group comes apart its theme sleeps.
 func TestTheNightKeepsThemesInTwoLevels(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	provider, sentPrompts := promptedProvider(t, namingAnswer)
@@ -304,6 +305,7 @@ func pathsOf(pages []*models.AgentNode) []string {
 // A night of naming stops at the budget: a group it cannot pay to name
 // is left for tomorrow, and nothing is made without a name.
 func TestThemesAreNotNamedWithoutBudget(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	provider, sentPrompts := promptedProvider(t, namingAnswer)
@@ -321,6 +323,7 @@ func TestThemesAreNotNamedWithoutBudget(t *testing.T) {
 // pages; the large theme keeps its links to all of them, and a later
 // night that finds the same parts keeps their pages where they are.
 func TestThePartsOfALargeThemeAreThemesUnderIt(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	_, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -392,6 +395,7 @@ func TestThePartsOfALargeThemeAreThemesUnderIt(t *testing.T) {
 // A part is named against the theme it is part of and the names already
 // taken, so it is not called what its parent or a sibling is.
 func TestAPartIsNamedApartFromItsThemeAndOthers(t *testing.T) {
+	t.Parallel()
 	prompt, err := render("theme_name.txt", map[string]any{
 		"KnowledgeLanguage": "English",
 		"PersonName":        "Robin",

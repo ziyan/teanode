@@ -293,6 +293,7 @@ func TestCirclePeopleShowsWhatEachIsToThePerson(test *testing.T) {
 // Every word the server offers is in the help of "circle relate", which is
 // built from the same list in models.
 func TestCircleRelateOffersEveryTerm(test *testing.T) {
+	test.Parallel()
 	help := relationshipTermsHelp()
 	for _, term := range models.RelationshipTerms() {
 		if !strings.Contains(help, term.Term) {

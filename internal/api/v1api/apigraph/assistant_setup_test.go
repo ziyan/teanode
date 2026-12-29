@@ -17,6 +17,7 @@ import (
 // Each service starts on a model worth talking to, never on the first of a
 // long list, and on an embedding model where it has one.
 func TestAnAssistantStartsOnAModelWorthTalkingTo(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name        string
 		kind        string
@@ -56,6 +57,7 @@ func TestAnAssistantStartsOnAModelWorthTalkingTo(t *testing.T) {
 // and embedding models, agents offered, setup finished, and the caller's
 // own agent on. A key the server refuses changes nothing.
 func TestTheAssistantIsSetUpInOneStep(t *testing.T) {
+	t.Parallel()
 	modelServer := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.URL.Path != "/v1/models" {
 			http.NotFound(writer, request)

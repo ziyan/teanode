@@ -25,6 +25,7 @@ import (
 // the agent's day. A page of another site, or one not signed in, is
 // refused, and with voice off there is no socket at all.
 func TestTheVoiceSocketTranscribesForThePersonsAgent(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	var agentId string
@@ -280,6 +281,7 @@ func TestTheTranscriptionPromptFollowsThePurpose(t *testing.T) {
 // prompt, and reads nothing aloud; one that names a purpose or a place the
 // server does not know is refused.
 func TestTheVoiceSocketDictates(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

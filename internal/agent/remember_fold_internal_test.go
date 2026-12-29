@@ -18,6 +18,7 @@ import (
 // went dormant, normal recall carried last year's, and the person was
 // never told.
 func TestAChangedAmountOrDateOrFrequencyIsNotATwin(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		name  string
 		older string
@@ -61,6 +62,7 @@ func TestAChangedAmountOrDateOrFrequencyIsNotATwin(t *testing.T) {
 // both say the boat's name the same way, and a page that says it twice
 // is a page every answer is drawn differently from.
 func TestTheSameSentenceFiledTwiceStillFolds(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		name  string
 		older string
@@ -100,6 +102,7 @@ func TestTheSameSentenceFiledTwiceStillFolds(t *testing.T) {
 // person said had the agent's own paraphrase win an argument with its
 // source, with nobody present to object.
 func TestAnInferredContradictionDoesNotSupersedeWhatWasStated(t *testing.T) {
+	t.Parallel()
 	yesterday := time.Now().Add(-24 * time.Hour)
 	stated := &models.AgentFact{
 		Text: "She prefers tea.", Confidence: 1, CreatedAt: yesterday,
@@ -132,6 +135,7 @@ func TestAnInferredContradictionDoesNotSupersedeWhatWasStated(t *testing.T) {
 // is not a twin at all: both rows stay rather than one of them carrying
 // the other's amount away with it.
 func TestANegationThatAlsoChangesTheAmountKeepsBoth(t *testing.T) {
+	t.Parallel()
 	if !differsInQuantity("The standing order is 4200 monthly.", "The standing order is no longer 3100 monthly.") {
 		t.Fatal("4200 and 3100 are not the same amount")
 	}
@@ -140,6 +144,7 @@ func TestANegationThatAlsoChangesTheAmountKeepsBoth(t *testing.T) {
 // One rule for the same fact: the same words about another day, or filed
 // as another kind, are a second fact, at the fold as before writing.
 func TestTheSameWordsOnAnotherDayAreAnotherFact(t *testing.T) {
+	t.Parallel()
 	lastYear := time.Date(2025, 5, 1, 0, 0, 0, 0, time.UTC)
 	thisYear := time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)
 	event := func(when *time.Time) *models.AgentFact {

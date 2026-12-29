@@ -27,6 +27,7 @@ func locationKnowledgeAgent(t *testing.T, tx db.Transaction, username string) *m
 // it is asked for and found again after that. It has no schedule, because
 // nothing reads it from anywhere.
 func TestLocationSourceIsMadeOncePerAgent(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -62,6 +63,7 @@ func TestLocationSourceIsMadeOncePerAgent(t *testing.T) {
 // chunk. The same words again change nothing, so the day is not read twice;
 // different words replace the chunk and the hash.
 func TestLocationDayDocumentIsWrittenOnceAndRewrittenWhenItChanges(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

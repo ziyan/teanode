@@ -16,6 +16,7 @@ import (
 )
 
 func TestGraphPreparationRejectsBeforeDatabaseAccess(test *testing.T) {
+	test.Parallel()
 	// No database or account is supplied: every transport must reject the
 	// document without trying to resolve permissions or begin a transaction.
 	graph := &graph{schema: buildSchemaForValidation(test)}
@@ -78,6 +79,7 @@ func TestGraphPreparationRejectsBeforeDatabaseAccess(test *testing.T) {
 }
 
 func TestPreparedGraphRequestPreservesExecutionArguments(test *testing.T) {
+	test.Parallel()
 	graph := &graph{schema: buildSchemaForValidation(test)}
 	request := &graphRequest{
 		Query: `query Other { __typename }
@@ -103,6 +105,7 @@ func TestPreparedGraphRequestPreservesExecutionArguments(test *testing.T) {
 }
 
 func TestGraphPreparationRejectsFragmentCycles(test *testing.T) {
+	test.Parallel()
 	graph := &graph{schema: buildSchemaForValidation(test)}
 	_, rejected := graph.prepareGraphRequest(&graphRequest{Query: "query { ...Loop } fragment Loop on Query { ...Loop }"})
 	if rejected == nil || len(rejected.Errors) == 0 || !strings.Contains(rejected.Errors[0].Message, "Cannot spread fragment") {
@@ -111,6 +114,7 @@ func TestGraphPreparationRejectsFragmentCycles(test *testing.T) {
 }
 
 func TestGraphPreparationBoundsDocumentWork(test *testing.T) {
+	test.Parallel()
 	schema := buildSchemaForValidation(test)
 	for _, fixture := range []struct {
 		name         string
@@ -136,6 +140,7 @@ func TestGraphPreparationBoundsDocumentWork(test *testing.T) {
 }
 
 func TestGraphPreparationDoesNotCountQuotedDelimiters(test *testing.T) {
+	test.Parallel()
 	graph := &graph{schema: buildSchemaForValidation(test)}
 	_, rejected := graph.prepareGraphRequest(&graphRequest{Query: `{ __type(name: "` + strings.Repeat("{", 100) + `") { name } } # {{{`})
 	if rejected != nil {
@@ -144,6 +149,7 @@ func TestGraphPreparationDoesNotCountQuotedDelimiters(test *testing.T) {
 }
 
 func TestGraphPreparationAllowsClientAndAgentDocuments(test *testing.T) {
+	test.Parallel()
 	graph := &graph{schema: buildSchemaForValidation(test)}
 	operations := append(readClientOperations(test), readAgentDocuments(test)...)
 	for _, operation := range operations {
@@ -157,6 +163,7 @@ func TestGraphPreparationAllowsClientAndAgentDocuments(test *testing.T) {
 // mutation runs each in a transaction of its own, so without a limit one
 // stranger's request can start as many as the document has room for.
 func TestAnonymousRequestsAreLimitedInRootFields(test *testing.T) {
+	test.Parallel()
 	graph := &graph{schema: buildSchemaForValidation(test), config: config.NewMemoryStore(config.Default())}
 	ask := func(document string) string {
 		body, err := json.Marshal(graphRequest{Query: document})

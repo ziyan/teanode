@@ -15,6 +15,7 @@ import (
 // bound the range on the last activity, and tell a turn in flight from one cut
 // or gone quiet.
 func TestOversightConversationsAreFilteredAndPaged(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -126,6 +127,7 @@ func TestOversightConversationsAreFilteredAndPaged(test *testing.T) {
 // A failed note is a failed turn, newest first, but not in a chat between
 // people.
 func TestFailedAgentTurnsAreListedFromTheirNotes(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -186,6 +188,7 @@ func TestFailedAgentTurnsAreListedFromTheirNotes(test *testing.T) {
 // audit row, and a read that waits behind one that rolls back writes it
 // instead of skipping it.
 func TestConcurrentObservedReadsWriteOneAuditRow(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 

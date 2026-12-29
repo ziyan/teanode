@@ -50,6 +50,7 @@ func (self *speakFirstWorld) unresolveFeed(t *testing.T, resolver *agent.FeedRes
 // what cleared, and the first resolution stands: a second is refused and its
 // note does not replace the first.
 func TestAResolvedCardKeepsItsPlaceAndTheFirstResolutionStands(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	world.post(t, &models.AgentFeedItem{Title: "The freezer is warm", Body: "It read 9 degrees at breakfast.", FeedItemKind: models.FeedItemAlert})
 	var card *models.AgentFeedItem
@@ -90,6 +91,7 @@ func TestAResolvedCardKeepsItsPlaceAndTheFirstResolutionStands(t *testing.T) {
 // A goal resolves any card, the card saying which goal did, and the first
 // resolution stands until somebody takes it off, a goal included.
 func TestAGoalResolvesAnyCardAndTheFirstResolutionStands(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	goalCard := world.post(t, &models.AgentFeedItem{Title: "A parcel is due", FeedSourceKind: models.FeedSourceGoal, FeedSourceID: "goal-parcels"})
 	otherCard := world.post(t, &models.AgentFeedItem{Title: "A different goal's card", FeedSourceKind: models.FeedSourceGoal, FeedSourceID: "goal-weather"})
@@ -125,6 +127,7 @@ func TestAGoalResolvesAnyCardAndTheFirstResolutionStands(t *testing.T) {
 // Posting the same subject again is a new state of it and clears the
 // resolution; a change of the text keeps it.
 func TestRepostingASubjectClearsTheResolutionAndAnUpdateKeepsIt(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	card := world.post(t, &models.AgentFeedItem{Title: "The freezer is warm", CoalesceKey: "freezer"})
 	if _, err := world.resolveFeed(t, &agent.FeedResolver{Kind: models.FeedResolverAgent}, card.ID, "Cooled down"); err != nil {
@@ -146,6 +149,7 @@ func TestRepostingASubjectClearsTheResolutionAndAnUpdateKeepsIt(t *testing.T) {
 // The note is one line of at most 160 characters; a longer one is cut and the
 // answer says so.
 func TestAResolutionNoteIsOneLineAndCutWithANote(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	card := world.post(t, &models.AgentFeedItem{Title: "A leak"})
 	resolved, err := world.resolveFeed(t, &agent.FeedResolver{Kind: models.FeedResolverAgent}, card.ID, "The leak\nwas fixed "+strings.Repeat("and checked ", 30))
@@ -177,6 +181,7 @@ func floatPointer(value float64) *float64 { return &value }
 // A chart is stored as it was given, with its role defaulted and no list left
 // nil, and read back the same.
 func TestAChartIsStoredAndReadBack(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	bars := models.FeedChartBlock{
 		ChartKind: models.FeedChartKindBars, ChartTitle: "Spending by shop", Unit: "USD", Provenance: "Read from the card statement at 18:05 PST",
@@ -205,6 +210,7 @@ func TestAChartIsStoredAndReadBack(t *testing.T) {
 
 // Every chart that cannot be drawn is refused with the field named.
 func TestAChartThatCannotBeDrawnIsRefusedWithTheFieldNamed(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	change := func(modify func(chart *models.FeedChartBlock)) []models.FeedChartBlock {
 		chart := seriesChart()
@@ -261,6 +267,7 @@ func TestAChartThatCannotBeDrawnIsRefusedWithTheFieldNamed(t *testing.T) {
 // series, and are refused with a pointer to the chart; rows that are not are
 // kept.
 func TestFactRowsThatAreASeriesAreRefused(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	rows := func(pairs ...string) []models.FeedFactRow {
 		var result []models.FeedFactRow
@@ -295,6 +302,7 @@ func TestFactRowsThatAreASeriesAreRefused(t *testing.T) {
 // A spaced dash becomes a comma and an unspaced one a hyphen, in a card's
 // title, body, fact rows, choice labels, chart text and layout text.
 func TestDashesAreRewrittenInEveryText(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	chart := seriesChart()
 	chart.ChartTitle = "Balance — this week"
@@ -339,6 +347,7 @@ func TestDashesAreRewrittenInEveryText(t *testing.T) {
 // draws plain, leaves its words, and a row or entry with no link of its own
 // opens what the first one pointed at.
 func TestALinkInALayoutsTextBecomesWhatTheRowOpens(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	list := world.post(t, &models.AgentFeedItem{
 		Title: "Mail worth reading", Body: "Two messages.",
@@ -400,6 +409,7 @@ func TestALinkInALayoutsTextBecomesWhatTheRowOpens(t *testing.T) {
 // refusing the card; a card that is changed does not list again what an
 // earlier post cut.
 func TestATextThatIsTooLongIsCutAndListedNotRefused(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	long := func(characters int) string { return strings.Repeat("w", characters) }
 	item := &models.AgentFeedItem{
@@ -436,6 +446,7 @@ func TestATextThatIsTooLongIsCutAndListedNotRefused(t *testing.T) {
 // An update keeps every field it leaves out: title, kind, body, choices,
 // media, charts and layout.
 func TestAnUpdateKeepsEveryFieldItLeavesOut(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	attachment := snapshotAttachment(t, world, "image/png", stillPicture(t))
 	posted, _, err := world.worker.PostFeedItem(context.Background(), &agent.FeedPost{AgentID: world.agent.ID, Item: &models.AgentFeedItem{
@@ -515,6 +526,7 @@ func cameraStillEntry(attachmentId string) models.FeedMedia {
 // own time, and kept by an update only while its camera and moment are the
 // same.
 func TestACameraStillIsKeptFromARunsFileAndAnUpdateKeepsItOnlyWhenUnchanged(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	attachment := snapshotAttachment(t, world, "image/png", stillPicture(t))
 	posted, _, err := world.worker.PostFeedItem(context.Background(), &agent.FeedPost{AgentID: world.agent.ID, Item: &models.AgentFeedItem{
@@ -573,6 +585,7 @@ func TestACameraStillIsKeptFromARunsFileAndAnUpdateKeepsItOnlyWhenUnchanged(t *t
 // A still whose picture cannot be read is left off with a note in the answer,
 // and the card still posts; so are the refusals of its own words.
 func TestACameraStillWithNoReadablePictureIsLeftOffAndTheCardPosts(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	notAPicture := snapshotAttachment(t, world, "application/pdf", []byte("%PDF-1.4"))
 	brokenPicture := snapshotAttachment(t, world, "image/jpeg", []byte("not really a picture"))
@@ -607,6 +620,7 @@ func TestACameraStillWithNoReadablePictureIsLeftOffAndTheCardPosts(t *testing.T)
 // posts it: an image the agent fetched in another conversation is left off
 // with a note, and one of this run's own is kept.
 func TestACameraStillFromAnotherConversationIsLeftOff(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	posted, _, err := world.worker.PostFeedItem(context.Background(), &agent.FeedPost{AgentID: world.agent.ID, Item: &models.AgentFeedItem{Title: "A parcel was left"}})
 	if err != nil {

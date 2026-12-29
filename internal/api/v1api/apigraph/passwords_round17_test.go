@@ -16,6 +16,7 @@ import (
 // objects of the account are not deleted by a deletion that did not happen.
 // Once the listing is done the same deletion goes through and removes them.
 func TestDeletingACircleOrAnAccountWhilePasswordsIsBusySaysSo(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	inTransaction := func(steps func(tx db.Transaction)) {
 		test.Helper()

@@ -17,6 +17,7 @@ import (
 // Pages are rewritten dreamRewriteConcurrency at a time, and every one is
 // counted.
 func TestPagesAreRewrittenAsManyAtOnceAsTheNightAllows(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	var mutex sync.Mutex

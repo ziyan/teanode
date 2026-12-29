@@ -12,6 +12,7 @@ import (
 )
 
 func TestRecordingSplitMergedSpeakerRetiresWholeAttribution(test *testing.T) {
+	test.Parallel()
 	fixture := newRecordingCurationFixture(test, 1)
 	var fact *models.AgentFact
 	var ownerAgentId string
@@ -141,6 +142,7 @@ func TestRecordingSplitMergedSpeakerRetiresWholeAttribution(test *testing.T) {
 }
 
 func TestRecordingCurationRejectsOverlappingAndUncertainSourcePassages(test *testing.T) {
+	test.Parallel()
 	for _, sourceCondition := range []string{"different-speaker-overlap", "same-label-overlap", "cross-request-overlap", "uncertain-source"} {
 		test.Run(sourceCondition, func(test *testing.T) {
 			passages := []*models.RecordingTranscriptSegment{{LocalSpeakerID: "speaker-one", SegmentStartMS: 0, SegmentEndMS: 6000, TranscriptText: "A synthetic merged statement."}}

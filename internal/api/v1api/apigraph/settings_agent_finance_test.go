@@ -12,6 +12,7 @@ import (
 // back out, and a save that leaves the secret out or sends the redacted
 // placeholder keeps it; an empty one clears it.
 func TestFinanceSettingsKeepTheSecretAndNeverReturnIt(t *testing.T) {
+	t.Parallel()
 	configuration := &config.Configuration{}
 	offered := []string{config.AgentFinanceProviderPlaid, config.AgentFinanceProviderSimpleFIN}
 	environment := config.AgentPlaidEnvironmentSandbox
@@ -81,6 +82,7 @@ func TestFinanceSettingsKeepTheSecretAndNeverReturnIt(t *testing.T) {
 // The categorize model is saved and read back like the decide model, and a
 // save that leaves it out keeps it.
 func TestTheCategorizeModelIsSavedAndReadBack(t *testing.T) {
+	t.Parallel()
 	configuration := &config.Configuration{}
 	categorizeModel := "judge:jev-latest"
 	if err := applyAgentSettings(configuration, &AgentParameters{Models: &AgentModelsParameters{Categorize: &categorizeModel}}); err != nil {

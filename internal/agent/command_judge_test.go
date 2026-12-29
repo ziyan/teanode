@@ -13,6 +13,7 @@ import (
 
 // A judgement that cannot be read asks; one that can is taken as said.
 func TestTheCallJudgementIsReadOrAsks(t *testing.T) {
+	t.Parallel()
 	for text, expectedRisk := range map[string]string{
 		`{"callRisk": "read", "riskReason": "shows a thread"}`:  callRiskRead,
 		`{"callRisk": "Change", "riskReason": "writes a file"}`: callRiskChange,
@@ -30,6 +31,7 @@ func TestTheCallJudgementIsReadOrAsks(t *testing.T) {
 // The judge is shown the commands of the action chosen, as written, and
 // the arguments that fill them, and never a secret's value.
 func TestTheJudgeSeesTheChosenCommands(t *testing.T) {
+	t.Parallel()
 	declared := &skills.Tool{
 		Name: "notes", Description: "the person's notes", Type: skills.KindWorkflow, ActionField: "action",
 		Actions: map[string][]*skills.Step{
@@ -60,6 +62,7 @@ func TestTheJudgeSeesTheChosenCommands(t *testing.T) {
 // A call already judged in the turn is not judged again, and says why it
 // asks; a tool with nothing to judge never asks by judgement.
 func TestACallIsJudgedOncePerTurn(t *testing.T) {
+	t.Parallel()
 	run := &AskRun{judgedCalls: map[string]models.UnattendedRisk{"posts a message": models.UnattendedRiskOutward, "shows a thread": ""}}
 	judged := func(said string) *Tool {
 		return &Tool{Name: "notes", JudgedCall: func(json.RawMessage) string { return said }}
@@ -78,6 +81,7 @@ func TestACallIsJudgedOncePerTurn(t *testing.T) {
 // What the judgements cost is carried once, by the next answer, so that the
 // turn's cost includes them and no answer counts them twice.
 func TestJudgementsAreCarriedByTheNextAnswer(t *testing.T) {
+	t.Parallel()
 	run := &AskRun{judgementUsage: models.AgentUsageNote{PromptTokens: 300, CompletionTokens: 40, Cost: 0.002}}
 	first := &models.AgentUsageNote{PromptTokens: 1000, CompletionTokens: 100, Cost: 0.01}
 	run.carryJudgements(first)

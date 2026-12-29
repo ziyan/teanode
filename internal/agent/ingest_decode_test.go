@@ -8,6 +8,7 @@ import (
 )
 
 func TestIngestPageDecodesExistingDeviceFormat(test *testing.T) {
+	test.Parallel()
 	for _, wire := range []computer.ScanResult{
 		{},
 		{Entries: []computer.ScanEntry{}, Next: "next-page"},
@@ -28,6 +29,7 @@ func TestIngestPageDecodesExistingDeviceFormat(test *testing.T) {
 }
 
 func TestIngestPageRejectsFalseCompletionAndRepeatedCursor(test *testing.T) {
+	test.Parallel()
 	for _, answer := range []string{`null`, `{}`, `{"next":"later"}`, `{"entries":{}}`, `{"entries":[],"next":42}`, `{"entries":[],"next":"previous-page"}`, `{"entries":[],"filesKeptToProfile":-1}`} {
 		if page, err := decodeIngestPage(json.RawMessage(answer), "previous-page"); err == nil || page.IsComplete {
 			test.Fatalf("accepted malformed page %s: %+v, %v", answer, page, err)
@@ -36,6 +38,7 @@ func TestIngestPageRejectsFalseCompletionAndRepeatedCursor(test *testing.T) {
 }
 
 func TestUnvalidatedPageCannotMeanCompletion(test *testing.T) {
+	test.Parallel()
 	worker := &Agent{}
 	if next, _, err := worker.fileComputerPage(test.Context(), nil, nil, ingestPage{}, nil); err == nil || next != "" {
 		test.Fatalf("zero page completed: %q, %v", next, err)

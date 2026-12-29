@@ -11,6 +11,7 @@ import (
 )
 
 func TestCommandFailurePreservesSuccessfulSiblings(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	if err := database.Transaction(func(transaction db.Transaction) error {
@@ -43,6 +44,7 @@ func TestCommandFailurePreservesSuccessfulSiblings(test *testing.T) {
 }
 
 func TestCancelledCommandRollsBackWithoutCancellingParent(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	if err := database.Transaction(func(transaction db.Transaction) error {
@@ -70,6 +72,7 @@ func TestCancelledCommandRollsBackWithoutCancellingParent(test *testing.T) {
 }
 
 func TestSuccessfulCommandStillBelongsToOuterTransaction(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	outerFailure := errors.New("outer failure")
@@ -95,6 +98,7 @@ func TestSuccessfulCommandStillBelongsToOuterTransaction(test *testing.T) {
 }
 
 func TestPanickingCommandRollsBackBeforeParentContinues(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	if err := database.Transaction(func(transaction db.Transaction) error {

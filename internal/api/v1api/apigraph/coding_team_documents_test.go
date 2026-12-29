@@ -21,6 +21,7 @@ var (
 // The client, the dashboard and the two phone apps write their documents by hand; each is read
 // from where it is written and validated against the schema.
 func TestEveryCodingTeamDocumentIsValidAgainstTheSchema(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	documents := map[string]string{}
 	for name, document := range client.CodingTeamDocuments {

@@ -15,6 +15,7 @@ import (
 // one at a time, read back whole, and the identifiers stored mail points at
 // never change under an edit.
 func TestDomainRowsRoundTrip(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	if err := database.SetSecret([]byte("a-secret-long-enough-to-seal-with")); err != nil {
@@ -108,6 +109,7 @@ func TestDomainRowsRoundTrip(t *testing.T) {
 // The signing key is sealed at rest with the server secret, and opens with
 // it: the column must not hold the key in the clear.
 func TestTheSigningKeyIsSealedAtRest(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	if err := database.SetSecret([]byte("a-secret-long-enough-to-seal-with")); err != nil {
@@ -137,6 +139,7 @@ func TestTheSigningKeyIsSealedAtRest(t *testing.T) {
 // Who may do what: a user in a group holds the group's roles over the group's
 // domains, additively across groups, and nothing attaches to a user directly.
 func TestEffectivePermissionsComeFromGroups(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -232,6 +235,7 @@ func TestEffectivePermissionsComeFromGroups(t *testing.T) {
 // Every administrative change writes one audit row in the same transaction,
 // naming the actor the transaction was opened for, with secrets removed.
 func TestAdministrativeChangesAreAudited(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -286,6 +290,7 @@ func TestAdministrativeChangesAreAudited(t *testing.T) {
 // An alias's relay password is sealed at rest like the signing key, and a row
 // written before it was sealed still reads and is sealed by its next save.
 func TestTheAliasMailServerPasswordIsSealedAtRest(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	const password = "relay-password-for-the-test"

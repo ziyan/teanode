@@ -14,6 +14,7 @@ import (
 // works after the day is built again. A trip that is the stored one again is
 // not written.
 func TestReplacingTripsKeepsTheIdsOfTripsAndLegsThatStartTogether(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -78,6 +79,7 @@ func TestReplacingTripsKeepsTheIdsOfTripsAndLegsThatStartTogether(t *testing.T) 
 // Correcting the second leg of an older correction that covers two legs
 // leaves the first leg corrected as it was.
 func TestCorrectingOneLegKeepsTheRestOfAnOlderCorrection(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -134,6 +136,7 @@ func TestCorrectingOneLegKeepsTheRestOfAnOlderCorrection(t *testing.T) {
 // A trip that began before an erased range and ended inside it is erased
 // with it.
 func TestErasingHistoryErasesATripThatEndedInsideTheRange(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -168,6 +171,7 @@ func TestErasingHistoryErasesATripThatEndedInsideTheRange(t *testing.T) {
 // Trips that began more than TripLongestDuration before the range are not
 // looked at: none lasts that long.
 func TestListingTripsLeavesOutTheOnesThatBeganTooLongBefore(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

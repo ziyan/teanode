@@ -46,6 +46,7 @@ func sharedCategoriesOf(t *testing.T, tx db.Transaction, viewerUserId, ownerUser
 // categories, they are kept in the Health app's order, and an empty list takes
 // the share back.
 func TestHealthShareNeedsACircleInCommonAndReplacesItsCategories(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -118,6 +119,7 @@ func TestHealthShareNeedsACircleInCommonAndReplacesItsCategories(t *testing.T) {
 // The viewer gets the categories that reach them together, their own Health is
 // theirs without a share, and a person nobody shares with gets nothing.
 func TestAViewerGetsTheHealthCategoriesReachingThem(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -182,6 +184,7 @@ func TestAViewerGetsTheHealthCategoriesReachingThem(t *testing.T) {
 // Health reaches only people who may use it, and only from an owner who may:
 // taking the permission from a role switches Health off for those people.
 func TestAHealthShareReachesOnlyPeopleWhoMayUseHealth(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -210,6 +213,7 @@ func TestAHealthShareReachesOnlyPeopleWhoMayUseHealth(t *testing.T) {
 // A share to a person ends when the two no longer share a circle, and a share
 // to a circle ends when the sharer leaves it.
 func TestLeavingACircleEndsTheHealthSharesItMadePossible(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

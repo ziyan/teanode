@@ -10,6 +10,7 @@ import (
 // A part is as large as the model's window allows, within bounds: each part
 // writes the whole note again.
 func TestAPartOfAConversationFollowsTheWindow(t *testing.T) {
+	t.Parallel()
 	for contextLength, wanted := range map[int]int{0: 12000, 32000: 12000, 120000: 20000, 1000000: 60000} {
 		if limit := compactChunkLimit(contextLength); limit != wanted {
 			t.Errorf("a window of %d reads %d tokens at a time, not %d", contextLength, limit, wanted)
@@ -22,6 +23,7 @@ func TestAPartOfAConversationFollowsTheWindow(t *testing.T) {
 // followed by long tool results used to be cut past, and the model,
 // left with tool results and no request, ended the turn with nothing.
 func TestTheCutKeepsTheTurnsOwnMessage(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("a fact drafted for the check, at length. ", 400)
 	history := []llm.ChatMessage{
 		{Role: llm.RoleUser, Content: "An earlier question."},

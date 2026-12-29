@@ -14,6 +14,7 @@ import (
 // has before a moment, whichever source it is in, and nothing when there is
 // no earlier thing.
 func TestLatestJournalSourceTimeBeforeFindsTheNewestOfAllTheSources(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

@@ -16,6 +16,7 @@ import (
 // They ask for a list of thirty statements to be kept. The run files the
 // thirty, and twenty more of its own choosing: all fifty are kept.
 func TestEveryFactTheRunFoundIsFiled(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorld(t, func(prompt string) string {
 		if !strings.Contains(prompt, "What to file") {
 			return `{"facts":[]}`

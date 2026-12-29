@@ -17,6 +17,7 @@ import (
 // or not, and an answer that is not that object is an error rather than a
 // night that found nothing.
 func TestTheIdeaStepReadsTheObjectItEndsWith(t *testing.T) {
+	t.Parallel()
 	object := `{"ideas":[{"headline":"I can remind you before the boiler service.","body":"I put it in your calendar a week ahead.","opening_request":"Remind me about the boiler.","suggestion_reason":"the service is due","idea_category":"home","emoji":"🔧","evidence":[{"evidenceKind":"page","evidenceId":"things/boiler","evidenceSummary":"the boiler"}],"needed_tool_names":["calendar"],"expires_on":"2030-01-02"}]}`
 	for _, each := range []struct {
 		name string

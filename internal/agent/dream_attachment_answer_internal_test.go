@@ -55,6 +55,7 @@ func answeringWith(reply string) *httptest.Server {
 // file is passed over by every night after. One error object could
 // therefore take a batch out of the reading queue for good.
 func TestAnErrorObjectDoesNotDeclineTheBatch(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -81,6 +82,7 @@ func TestAnErrorObjectDoesNotDeclineTheBatch(test *testing.T) {
 // The pair is the point: these two answers are opposite and they decode
 // the same, so a test for one of them alone would pass against the bug.
 func TestAnEmptyListDoesDeclineTheBatch(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -105,6 +107,7 @@ func TestAnEmptyListDoesDeclineTheBatch(test *testing.T) {
 // The night opens every file the model asked for by name: what it spends is
 // bounded by the budget, not by a share of the batch.
 func TestTheNightOpensEveryFileTheModelNames(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 

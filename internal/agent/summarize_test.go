@@ -24,6 +24,7 @@ import (
 // the next message rewrites the summary from the previous one and only the
 // messages since, and opening a fresh one asks the model nothing.
 func TestSummarizeThroughTheWorker(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

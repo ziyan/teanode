@@ -102,6 +102,7 @@ func connectedBrowser(worker *Agent) *recordingBrowser {
 }
 
 func TestTabViewerIsToldTheTabsAndWhoHoldsThem(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	connectedBrowser(worker)
 	viewer := &recordingViewer{}
@@ -122,6 +123,7 @@ func TestTabViewerIsToldTheTabsAndWhoHoldsThem(t *testing.T) {
 }
 
 func TestTabViewerStreamsOnlyWhatIsWatched(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	browser := connectedBrowser(worker)
 	first, second := &recordingViewer{}, &recordingViewer{}
@@ -164,6 +166,7 @@ func castsOfTab(browser *recordingBrowser, tab float64) []map[string]any {
 }
 
 func TestTabFrameFromAReplacedConnectionReachesNobody(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	old := connectedBrowser(worker)
 	viewer := &recordingViewer{}
@@ -183,6 +186,7 @@ func TestTabFrameFromAReplacedConnectionReachesNobody(t *testing.T) {
 }
 
 func TestTabInputPassesOnlyWhileThePersonHoldsTheTab(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	browser := connectedBrowser(worker)
 	viewer := &recordingViewer{}
@@ -215,6 +219,7 @@ func TestTabInputPassesOnlyWhileThePersonHoldsTheTab(t *testing.T) {
 }
 
 func TestTakenOverTabGoesBackToTheAgentWhenNobodyWatches(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	connectedBrowser(worker)
 	viewer := &recordingViewer{}
@@ -237,6 +242,7 @@ func TestTakenOverTabGoesBackToTheAgentWhenNobodyWatches(t *testing.T) {
 }
 
 func TestTabListDropsAViewOfATabThatWent(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	browser := connectedBrowser(worker)
 	viewer := &recordingViewer{}
@@ -252,6 +258,7 @@ func TestTabListDropsAViewOfATabThatWent(t *testing.T) {
 }
 
 func TestTabViewerIsToldWhenTheBrowserGoes(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	browser := connectedBrowser(worker)
 	viewer := &recordingViewer{}
@@ -264,6 +271,7 @@ func TestTabViewerIsToldWhenTheBrowserGoes(t *testing.T) {
 }
 
 func TestTabCannotBeTakenOverWithoutAStreamingExtension(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	old := &recordingBrowser{}
 	worker.ConnectBrowser("a1", old, "Shop", "https://shop.example/", true)
@@ -273,6 +281,7 @@ func TestTabCannotBeTakenOverWithoutAStreamingExtension(t *testing.T) {
 }
 
 func TestTabStreamThatEndedOnItsOwnLeavesItsViewsWatchingNothing(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	browser := connectedBrowser(worker)
 	viewer := &recordingViewer{}
@@ -290,6 +299,7 @@ func TestTabStreamThatEndedOnItsOwnLeavesItsViewsWatchingNothing(t *testing.T) {
 }
 
 func TestTabFramesNobodyAskedForStopTheirStream(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	browser := connectedBrowser(worker)
 	worker.TabFrame("a1", browser, "12", "stray", 1280, 800)
@@ -303,6 +313,7 @@ func TestTabFramesNobodyAskedForStopTheirStream(t *testing.T) {
 // Viewers coming and going while the extension reports its tabs and the
 // person takes over and hands back: the race detector is the check.
 func TestTabRoomHoldsUpUnderConcurrentUse(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	browser := connectedBrowser(worker)
 	var group sync.WaitGroup
@@ -333,6 +344,7 @@ func TestTabRoomHoldsUpUnderConcurrentUse(t *testing.T) {
 // held, and as it is again when it is handed back or the phone goes; a
 // wide view, or a tab nobody holds, changes nothing.
 func TestTabHeldFromAPhoneIsLaidOutAtItsSize(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	browser := connectedBrowser(worker)
 	phone := &recordingViewer{}
@@ -376,6 +388,7 @@ func TestTabHeldFromAPhoneIsLaidOutAtItsSize(t *testing.T) {
 }
 
 func TestTabLaidOutForAPhoneGoesBackWhenThePhoneGoes(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	browser := connectedBrowser(worker)
 	laptop, phone := &recordingViewer{}, &recordingViewer{}
@@ -402,6 +415,7 @@ func TestTabLaidOutForAPhoneGoesBackWhenThePhoneGoes(t *testing.T) {
 // another tab, or the stream ending, puts the tab back, and a stream
 // ended by Chrome is not laid out again when it starts.
 func TestTabPhoneLayoutFollowsThePhone(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	browser := connectedBrowser(worker)
 	phone := &recordingViewer{}
@@ -452,6 +466,7 @@ func TestTabPhoneLayoutFollowsThePhone(t *testing.T) {
 // A size the phone sends while the browser is away is kept, and the
 // browser is laid out at it when it connects again.
 func TestTabPhoneLayoutSentWhileTheBrowserIsAwayIsAppliedWhenItReturns(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	browser := connectedBrowser(worker)
 	phone := &recordingViewer{}

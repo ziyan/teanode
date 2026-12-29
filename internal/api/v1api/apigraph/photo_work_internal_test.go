@@ -106,6 +106,7 @@ const savePhotoDocument = `mutation ($agentAttachmentId: String!) { SavePhotoFro
 // attachment does not do it inside the request's transaction: no transaction is
 // open while the file is read.
 func TestSavingAnAttachmentReadsTheFileWithNoTransactionOpen(test *testing.T) {
+	test.Parallel()
 	world, watched, attachment, _ := savingWorld(test, "save-over-http")
 	body, _ := json.Marshal(map[string]any{"query": savePhotoDocument, "variables": map[string]any{"agentAttachmentId": attachment.ID}})
 	response := world.do(http.MethodPost, api.PathGraphQL, func(request *http.Request) {
@@ -169,6 +170,7 @@ func TestSavingAnAttachmentReadsTheFileWithNoTransactionOpen(test *testing.T) {
 // The agent's tools run the same document as the person, with the agent's
 // limits, and the same holds: no transaction is open while the file is read.
 func TestTheAgentSavesAnAttachmentWithNoTransactionOpenAndWithinItsLimits(test *testing.T) {
+	test.Parallel()
 	world, watched, attachment, ownerId := savingWorld(test, "save-by-agent")
 	var owner *models.User
 	dbtest.RunTransactionOn(test, world.database, func(transaction db.Transaction) {
@@ -203,6 +205,7 @@ func TestTheAgentSavesAnAttachmentWithNoTransactionOpenAndWithinItsLimits(test *
 }
 
 func TestRetryingPhotoProcessingIsTheOwnersAndNeedsThePermission(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	ownerId := world.person("retry-owner", models.PermissionPhotosUse)
 	otherId := world.person("retry-other", models.PermissionPhotosUse)
@@ -233,6 +236,7 @@ func TestRetryingPhotoProcessingIsTheOwnersAndNeedsThePermission(test *testing.T
 // A date a person corrects comes with the offset it was written in, which
 // replaces the offset of the date it corrects.
 func TestCorrectingADateStoresTheOffsetItWasWrittenIn(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	world.withSchema()
 	ownerId := world.person("date-owner", models.PermissionPhotosUse)
@@ -279,6 +283,7 @@ func TestCorrectingADateStoresTheOffsetItWasWrittenIn(test *testing.T) {
 // The objects the previews and the upload parts of an account are go with the
 // account; the files' blobs stay for the cleanup of blobs.
 func TestDeletingAnAccountDeletesItsPreviewsAndUploadParts(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	adminId := world.person("account-admin", models.PermissionUserManage)
 	ownerId := world.person("account-owner", models.PermissionPhotosUse)
@@ -369,6 +374,7 @@ func TestDeletingAnAccountDeletesItsPreviewsAndUploadParts(test *testing.T) {
 // count a page asks for together, and read again for other words, for another
 // account, and after a few seconds.
 func TestTheReadingOfASearchIsKeptForAFewSeconds(test *testing.T) {
+	test.Parallel()
 	var cache photoSearchMeaningCache
 	calls := 0
 	embed := func() *db.PhotoSearchMeaning {

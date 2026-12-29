@@ -61,6 +61,7 @@ func (self *chatWorld) sendVoiceMessage(t *testing.T, from *models.User, convers
 // other member, who fetches the file by range; with no one to pay for the words
 // it says so; and it cannot be edited, only deleted.
 func TestAVoiceMessageIsPostedAsOneRecordingWithNoWords(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob, world.carol)
 	aliceChat := world.openDirect(t, world.alice, world.bob)
@@ -142,6 +143,7 @@ func TestAVoiceMessageIsPostedAsOneRecordingWithNoWords(t *testing.T) {
 // Only a recording the caller uploaded as a voice message, alone, can be sent
 // as one, and only in a chat with people.
 func TestAVoiceMessageIsRefusedWhenItIsMoreThanOneRecording(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	aliceChat := world.openDirect(t, world.alice, world.bob)
@@ -212,6 +214,7 @@ func transcriptionProvider(t *testing.T, words string) *httptest.Server {
 // committed, and the other member is told the message changed; one left with
 // no words is transcribed by a member who asks, paid by their agent.
 func TestAVoiceMessageGetsItsWordsFromAnAgentInTheChat(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.configuration.Agent.Enabled = true
 	world.configuration.Agent.Features.Dreaming = new(bool)
@@ -283,6 +286,7 @@ func TestAVoiceMessageGetsItsWordsFromAnAgentInTheChat(t *testing.T) {
 // words; with no ffmpeg the server says so. Without the parameter an upload is
 // left as it is.
 func TestUploadingAVoiceMessagePreparesTheRecording(t *testing.T) {
+	t.Parallel()
 	if !voicemessage.IsAvailable() {
 		t.Skip("ffmpeg is not installed")
 	}
@@ -354,6 +358,7 @@ func TestUploadingAVoiceMessagePreparesTheRecording(t *testing.T) {
 // there, with the agent on or off, and with the permission to use an agent or
 // only to chat.
 func TestVoiceMessageAvailabilityDoesNotDependOnTheAgent(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	want := voicemessage.IsAvailable()
 	for _, person := range []*models.User{world.frank, world.grace, world.bob} {

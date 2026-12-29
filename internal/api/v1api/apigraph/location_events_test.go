@@ -37,6 +37,7 @@ func received(events <-chan db.LocationEvent, userId string, wait time.Duration)
 // more so that the map drops them, and a batch the server already had is not
 // news.
 func TestAMapFollowsOnlyThoseSharingWithIt(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
 	hub := &world.graph.locationEvents
@@ -109,6 +110,7 @@ func TestAMapFollowsOnlyThoseSharingWithIt(t *testing.T) {
 // location that stopped reaching it, in both directions, so that it drops the
 // last position it holds.
 func TestAMapDropsWhoseLocationACircleChangeEnded(t *testing.T) {
+	t.Parallel()
 	changes := map[string]func(world *locationWorld){
 		"leaving": func(world *locationWorld) {
 			world.call(t, world.ben, fmt.Sprintf(`mutation { LeaveCircle(circleId: %q) }`, world.home))
@@ -166,6 +168,7 @@ func TestAMapDropsWhoseLocationACircleChangeEnded(t *testing.T) {
 // One account follows the map in a limited number of places, and the listener
 // goes away with the last one.
 func TestAnAccountFollowsTheMapInAFewPlaces(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	hub := &world.graph.locationEvents
 	var releases []func()
@@ -196,6 +199,7 @@ func TestAnAccountFollowsTheMapInAFewPlaces(t *testing.T) {
 
 // Two sends of one report at the same moment make one visit at one place.
 func TestAReportSentTwiceAtOnceIsOneVisit(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	var group sync.WaitGroup
 	for count := 0; count < 4; count++ {
@@ -219,6 +223,7 @@ func TestAReportSentTwiceAtOnceIsOneVisit(t *testing.T) {
 // Checking in where the person already is changes nothing and tells nobody
 // they left and arrived.
 func TestCheckingInWhereYouAreChangesNothing(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.report(t, world.ada, pointInput(40.0, -75.0, ago(5*time.Minute)), visitInput("k1", 40.0, -75.0, ago(60*time.Minute), ""))
 	open := world.call(t, world.ada, `query { GetLocation { openVisit { id place { id } } } }`)["GetLocation"].(map[string]any)["openVisit"].(map[string]any)
@@ -235,6 +240,7 @@ func TestCheckingInWhereYouAreChangesNothing(t *testing.T) {
 // Somebody a location is shared with sees the place and where it is, and not
 // the owner's own records about it.
 func TestAViewerSeesAReducedPlace(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
 	world.report(t, world.ada, pointInput(40, -75, ago(5*time.Minute)), visitInput("k1", 40, -75, ago(60*time.Minute), ""))
@@ -272,6 +278,7 @@ func TestAViewerSeesAReducedPlace(t *testing.T) {
 // The map is for people who may use Location, and for a limited number of
 // files a minute.
 func TestTheMapNeedsLocationAndIsLimited(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	upstream, _ := styleHost(t)
 	if err := world.graph.config.Update(func(configuration *config.Configuration) error {

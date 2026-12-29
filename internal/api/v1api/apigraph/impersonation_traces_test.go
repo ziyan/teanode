@@ -15,6 +15,7 @@ import (
 // page they hold open does not say the person is here. The person's own
 // calls still do all three.
 func TestAnImpersonatorLeavesNoTraceOfLooking(t *testing.T) {
+	t.Parallel()
 	world := newFeedWorld(t)
 	var operator *models.User
 	dbtest.RunTransactionOn(t, world.resolver.database, func(tx db.Transaction) {

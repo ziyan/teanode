@@ -15,6 +15,7 @@ import (
 // is delivered whatever the hour, a sixth in a day included, and none is held
 // for the morning.
 func TestNoQuietHoursAndNoDailyMost(t *testing.T) {
+	t.Parallel()
 	location := time.UTC
 	labeled := func(count int) []*labeledCandidate {
 		entries := make([]*labeledCandidate, 0, count)
@@ -74,6 +75,7 @@ func (self *alertFixture) droppedCount(t *testing.T, dropReason string) string {
 // no job is queued for it; one it does not match waits as before. Unmuted,
 // the sender is heard again.
 func TestMutedCandidatesAreDroppedAsMuted(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixture(t)
 	urgent := func(category string) *models.MailInsight {
 		return &models.MailInsight{Category: category, AlertSignal: models.AlertSignalNow, AlertReason: "worth a look"}
@@ -134,6 +136,7 @@ func TestMutedCandidatesAreDroppedAsMuted(t *testing.T) {
 // sender is dropped as muted without asking a model, and an alert whose
 // subject key they muted is not said.
 func TestTheAlertJobKeepsTheMutes(t *testing.T) {
+	t.Parallel()
 	provider := &alertModel{answers: []string{`{"alerts":[{"subject_key":"School trip","is_urgent":false,"candidate_ids":["c1"],"alert_text":"The trip form is due tomorrow."}],"dropped":[]}`}}
 	server := provider.serve(t)
 	fixture := newAlertFixtureWith(t, server.URL, zoneAtHour(t, 12))
@@ -161,6 +164,7 @@ func TestTheAlertJobKeepsTheMutes(t *testing.T) {
 // The switches: the agent's off tells nothing, a mailbox's off tells
 // nothing of that mailbox, and a mailbox that never said is on.
 func TestAlertSwitchesAreTheGate(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixture(t)
 	if fixture.mailbox.Agent.Alerts != nil || !isAlertingAllowed(fixture.run().Configuration(), fixture.agent, fixture.mailbox.Agent) {
 		t.Fatal("a mailbox that never said alerts where it is sorted")
@@ -185,6 +189,7 @@ func TestAlertSwitchesAreTheGate(t *testing.T) {
 // A mute from an alert takes its target from what the alert was about;
 // an alert recorded without its terms has them read from its candidates.
 func TestMuteFromAnAlertTakesItsTarget(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixture(t)
 	mail := fixture.arrive(t, "Security <security@bank.example.com>", "New device added", &models.MailInsight{Category: "notification", AlertSignal: models.AlertSignalNow})
 	waiting := fixture.waiting(t)
@@ -237,6 +242,7 @@ func TestMuteFromAnAlertTakesItsTarget(t *testing.T) {
 // the same sender, are dropped as muted before any model is asked,
 // whatever subject key the model would have given them.
 func TestMuteFromAnAlertHoldsWhateverTheModelCallsTheNext(t *testing.T) {
+	t.Parallel()
 	provider := &alertModel{answers: []string{
 		`{"alerts":[{"subject_key":"Photo App sign-in codes","is_urgent":false,"candidate_ids":["c1"],"alert_text":"Someone has been asking for sign-in codes to your photo app."}],"dropped":[]}`,
 		`{"alerts":[{"subject_key":"a new device at the bank","is_urgent":false,"candidate_ids":["c1"],"alert_text":"A new device was added to your bank account."}],"dropped":[]}`,
@@ -298,6 +304,7 @@ func TestMuteFromAnAlertHoldsWhateverTheModelCallsTheNext(t *testing.T) {
 // A target named without a scope is read: an address, a domain, else a
 // subject; a burst key, which has an address in it, is a subject.
 func TestMuteScopeIsReadFromTheTarget(t *testing.T) {
+	t.Parallel()
 	for target, want := range map[string]models.AlertMuteScope{
 		"offers@shop.example.com":                  models.AlertMuteSender,
 		"Offers <offers@shop.example.com>":         models.AlertMuteSubjectKey,
@@ -326,6 +333,7 @@ func TestMuteScopeIsReadFromTheTarget(t *testing.T) {
 // and it matches only the follow-up candidates of that kind (or all of
 // them, for follow_up).
 func TestFollowUpKindsAreKindsToMute(t *testing.T) {
+	t.Parallel()
 	for _, target := range []string{"follow_up", "bill", "parcel", "deadline", "event"} {
 		normalized, err := NormalizeAlertMute(models.AlertMuteKind, " "+strings.ToUpper(target))
 		if err != nil || normalized != target {
@@ -346,6 +354,7 @@ func TestFollowUpKindsAreKindsToMute(t *testing.T) {
 // default, rather than the one reminder's subject key, which would silence
 // nothing that is said next; and one about the week's roundup offers event.
 func TestMuteOfAFollowUpAlertOffersItsKind(t *testing.T) {
+	t.Parallel()
 	for subjectKey, wanted := range map[string]string{
 		"parcel:ex123456789:delivered":          "parcel",
 		"bill:example water 2026-11-03:overdue": "bill",
@@ -369,6 +378,7 @@ func TestMuteOfAFollowUpAlertOffersItsKind(t *testing.T) {
 // A kind nothing can match is refused, since it would show as muted and
 // silence nothing, and the person's own categories are kinds too.
 func TestAKindToMuteIsAKindThereIs(t *testing.T) {
+	t.Parallel()
 	agent := &models.Agent{Categories: []models.AgentCategory{{Name: "School"}}}
 	for kind, isKind := range map[string]bool{
 		"burst": true, "budget": true, "follow_up": true, "bill": true, "notification": true, "school": true,

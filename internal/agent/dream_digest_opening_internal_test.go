@@ -14,6 +14,7 @@ import (
 // A dream reads the whole of a document: what a long conversation says after
 // its first exchanges is read.
 func TestTheReadingIsShownTheWholeDocument(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	configuration := config.Default()
 	run.settings.Configuration = func() *config.Configuration { return configuration }

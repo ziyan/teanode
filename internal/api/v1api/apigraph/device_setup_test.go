@@ -53,6 +53,7 @@ func deviceProfileStrings(test *testing.T, written []byte) map[string]string {
 }
 
 func TestDeviceProfileUsesSeparateCredentialsAndSelectedPayloads(test *testing.T) {
+	test.Parallel()
 	for _, selection := range []struct {
 		selectionName      string
 		hasMailAccess      bool
@@ -159,6 +160,7 @@ func (self *failingDeviceProfileStore) Park(context.Context, *ceremony.Ceremony)
 }
 
 func TestDeviceProfileFailureRollsBackBothCredentials(test *testing.T) {
+	test.Parallel()
 	fixture := newSetupProfileFixture(test)
 	fixture.world.ceremonies = &failingDeviceProfileStore{Store: fixture.world.ceremonies}
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {

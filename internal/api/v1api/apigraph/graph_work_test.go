@@ -12,6 +12,7 @@ import (
 )
 
 func TestGraphPageSizeBoundsIntegerConversion(test *testing.T) {
+	test.Parallel()
 	schema := graphWorkSchema(test)
 	field := schema.QueryType().Fields()["items"]
 	selected := &ast.Field{Arguments: []*ast.Argument{{
@@ -56,6 +57,7 @@ func graphWorkSchema(test *testing.T) graphql.Schema {
 }
 
 func TestGraphWorkBoundsPaginationAndExpansion(test *testing.T) {
+	test.Parallel()
 	configuration := config.Default()
 	configuration.GraphQL.MaximumWorkCount = 3000
 	graph := &graph{schema: graphWorkSchema(test), config: config.NewMemoryStore(configuration)}

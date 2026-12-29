@@ -160,6 +160,7 @@ func listed(t *testing.T, data map[string]any, operation string) []map[string]an
 // A calendar shared at titles shows the title and place and not the notes or
 // the guests, a private event is busy, and the owner sees all of it.
 func TestACalendarSharedAtTitlesShowsTitlesOnly(t *testing.T) {
+	t.Parallel()
 	world := newCalendarShareWorld(t)
 	world.putEvent(t, world.adaCalendar, event("dentist", "Dentist", "20300102T100000Z", "20300102T110000Z",
 		"LOCATION:Elm Street", "DESCRIPTION:Bring the form", "ORGANIZER:mailto:ada@example.com", "ATTENDEE:mailto:guest@example.net",
@@ -252,6 +253,7 @@ func TestACalendarSharedAtTitlesShowsTitlesOnly(t *testing.T) {
 
 // A calendar shared at busy shows gray blocks and no events.
 func TestACalendarSharedAtBusyShowsOnlyWhenTheOwnerIsBusy(t *testing.T) {
+	t.Parallel()
 	world := newCalendarShareWorld(t)
 	world.putEvent(t, world.adaCalendar, event("one", "Dentist", "20300102T100000Z", "20300102T110000Z", "LOCATION:Elm Street"))
 	world.putEvent(t, world.adaCalendar, event("two", "Lunch", "20300102T110000Z", "20300102T120000Z"))
@@ -285,6 +287,7 @@ func TestACalendarSharedAtBusyShowsOnlyWhenTheOwnerIsBusy(t *testing.T) {
 // The title of a calendar can say what is in it, so a calendar shared at busy
 // is listed under its owner's name, and its own title is told from titles up.
 func TestACalendarSharedAtBusyIsListedUnderItsOwnersName(t *testing.T) {
+	t.Parallel()
 	world := newCalendarShareWorld(t)
 	world.call(t, world.ada, fmt.Sprintf(`mutation { SaveCalendar(id: %q, name: "Surprise party plans") { id } }`, world.adaCalendar))
 	world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "busy")
@@ -310,6 +313,7 @@ func TestACalendarSharedAtBusyIsListedUnderItsOwnersName(t *testing.T) {
 // Taking calendar:use from a role stops a calendar reaching anybody, and does
 // not stop the person who shared it from seeing and ending what they shared.
 func TestAnOwnerWithoutCalendarUseCanStillEndAShare(t *testing.T) {
+	t.Parallel()
 	world := newCalendarShareWorld(t)
 	first := world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "details")
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
@@ -348,6 +352,7 @@ func TestAnOwnerWithoutCalendarUseCanStillEndAShare(t *testing.T) {
 
 // Writing needs edit, never touches an event with guests, and says why.
 func TestAWriteToASharedCalendarNeedsEditAndNoGuests(t *testing.T) {
+	t.Parallel()
 	world := newCalendarShareWorld(t)
 	world.putEvent(t, world.adaCalendar, event("plain", "Plain", "20300102T100000Z", "20300102T110000Z"))
 	world.putEvent(t, world.adaCalendar, event("meeting", "Meeting", "20300103T100000Z", "20300103T110000Z",
@@ -411,6 +416,7 @@ func TestAWriteToASharedCalendarNeedsEditAndNoGuests(t *testing.T) {
 
 // Sharing needs a circle in common, and only the owner shares or unshares.
 func TestSharingNeedsACircleAndTheOwner(t *testing.T) {
+	t.Parallel()
 	world := newCalendarShareWorld(t)
 	shareWith := func(user *models.User, level string) string {
 		return fmt.Sprintf(`mutation { ShareCalendar(calendarId: %q, granteeUserId: %q, shareLevel: %q) { id } }`, world.adaCalendar, user.ID, level)
@@ -460,6 +466,7 @@ func TestSharingNeedsACircleAndTheOwner(t *testing.T) {
 // When the owner leaves the circle, the people she shared with no longer see
 // the calendar, on any surface.
 func TestLeavingTheCircleEndsWhatWasSharedThroughIt(t *testing.T) {
+	t.Parallel()
 	world := newCalendarShareWorld(t)
 	world.putEvent(t, world.adaCalendar, event("dentist", "Dentist", "20300102T100000Z", "20300102T110000Z"))
 	world.share(t, world.ada, world.adaCalendar, userGrantee(world.ben), "titles")
@@ -487,6 +494,7 @@ func TestLeavingTheCircleEndsWhatWasSharedThroughIt(t *testing.T) {
 // A circle has one calendar, which its members read and write and nobody
 // else reaches.
 func TestACircleCalendarIsEveryMembersAndNobodyElses(t *testing.T) {
+	t.Parallel()
 	world := newCalendarShareWorld(t)
 	made := world.call(t, world.ada, fmt.Sprintf(`mutation { CreateCircleCalendar(circleId: %q, name: "The household") { id name shareLevel isCircleCalendar circleId circleName ownerUserId ownerName calendarKind } }`, world.home))
 	family := made["CreateCircleCalendar"].(map[string]any)
@@ -547,6 +555,7 @@ func TestACircleCalendarIsEveryMembersAndNobodyElses(t *testing.T) {
 // An admin of the circle renames and deletes its calendar, which no member
 // who is not an admin and nobody outside can, and which nobody could before.
 func TestAnAdminOfTheCircleRenamesAndDeletesItsCalendar(t *testing.T) {
+	t.Parallel()
 	world := newCalendarShareWorld(t)
 	made := world.call(t, world.ada, fmt.Sprintf(`mutation { CreateCircleCalendar(circleId: %q, name: "The household") { id } }`, world.home))
 	familyId := made["CreateCircleCalendar"].(map[string]any)["id"].(string)
@@ -605,6 +614,7 @@ func TestAnAdminOfTheCircleRenamesAndDeletesItsCalendar(t *testing.T) {
 // Free-busy answers for the people who shared with the caller and their own,
 // the same way the owner's is worked out, and says nothing for anyone else.
 func TestFreeBusyIsAnsweredForThePeopleWhoSharedAndNobodyElse(t *testing.T) {
+	t.Parallel()
 	world := newCalendarShareWorld(t)
 	world.putEvent(t, world.adaCalendar, event("one", "Dentist", "20300102T100000Z", "20300102T110000Z"))
 	world.putEvent(t, world.adaCalendar, event("two", "Lunch", "20300102T110000Z", "20300102T120000Z"))

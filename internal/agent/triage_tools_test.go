@@ -154,6 +154,7 @@ const sortedObject = `{\"category\":\"personal\",\"priority\":\"high\",\"needs_r
 // The run is a turn of the conversation loop now, with a short read-only set
 // of tools, and it answers with the same object it always did.
 func TestSortingCanLookSomethingUpFirst(t *testing.T) {
+	t.Parallel()
 	searched := `{"id":"s1","model":"m","choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"mail_search","arguments":"{\"query\":\"maria@example.net\"}"}}]},"finish_reason":"tool_calls"}]}
 {"id":"s1","choices":[],"usage":{"prompt_tokens":100,"completion_tokens":10}}`
 	answered := `{"id":"s2","model":"m","choices":[{"delta":{"content":"` + sortedObject + `"},"finish_reason":"stop"}]}
@@ -218,6 +219,7 @@ func TestSortingCanLookSomethingUpFirst(t *testing.T) {
 // job says why -- which is a failure the person can see and retry, rather
 // than a sorting done quietly by another route.
 func TestSortingWillNotFileProseAsAnInsight(t *testing.T) {
+	t.Parallel()
 	prose := `{"id":"s1","model":"m","choices":[{"delta":{"content":"I think this one is personal, and fairly urgent."},"finish_reason":"stop"}]}
 {"id":"s1","choices":[],"usage":{"prompt_tokens":100,"completion_tokens":10}}`
 	// Nothing outside the loop should be asked at all; this is what such a

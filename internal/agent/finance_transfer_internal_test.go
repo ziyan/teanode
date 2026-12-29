@@ -62,6 +62,7 @@ func TestFinanceSyncGivesTransfersTheTransferCategory(t *testing.T) {
 // The categorize model is never offered the transfer category: what it
 // cannot place is spending until something surer says otherwise.
 func TestCategorizeModelIsNotOfferedTheTransferCategory(t *testing.T) {
+	t.Parallel()
 	choices := spendingCategoryChoices([]*models.SpendingCategory{
 		{ID: "groceries", SpendingCategoryName: finance.SpendingCategoryGroceries},
 		{ID: "income", SpendingCategoryName: finance.SpendingCategoryIncome, IsIncome: true},

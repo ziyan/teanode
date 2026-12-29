@@ -56,6 +56,7 @@ func (self *liveRecordingFixture) usage() models.AgentUsageTotals {
 }
 
 func TestTheSecondPassReplacesTheWordsOfEachTurnAndKeepsSpeakersAndTimes(test *testing.T) {
+	test.Parallel()
 	fixture := accurateFixture(test)
 	fixture.transcribe(fixture.addPiece(20000, 0))
 	segments := fixture.timeline()
@@ -105,6 +106,7 @@ func TestTheSecondPassReplacesTheWordsOfEachTurnAndKeepsSpeakersAndTimes(test *t
 }
 
 func TestAFailedSecondPassKeepsTheFirstWordsAndTheRunCompletes(test *testing.T) {
+	test.Parallel()
 	fixture := accurateFixture(test)
 	fixture.provider.plainStatus = 500
 	fixture.transcribe(fixture.addPiece(20000, 0))
@@ -118,6 +120,7 @@ func TestAFailedSecondPassKeepsTheFirstWordsAndTheRunCompletes(test *testing.T) 
 }
 
 func TestAnEmptySecondPassKeepsTheFirstWords(test *testing.T) {
+	test.Parallel()
 	fixture := accurateFixture(test)
 	fixture.provider.plainAnswer = func(int, fakeTranscriptionRequest) string { return "  " }
 	fixture.transcribe(fixture.addPiece(20000, 0))
@@ -127,6 +130,7 @@ func TestAnEmptySecondPassKeepsTheFirstWords(test *testing.T) {
 }
 
 func TestTurnsAreSkippedWhenTheSettingIsOff(test *testing.T) {
+	test.Parallel()
 	fixture := accurateFixture(test)
 	fixture.configuration.Agent.Recording.IsAccurateWordsEnabled = new(false)
 	fixture.transcribe(fixture.addPiece(20000, 0))
@@ -136,6 +140,7 @@ func TestTurnsAreSkippedWhenTheSettingIsOff(test *testing.T) {
 }
 
 func TestTheSecondPassStopsWhenTheBudgetIsSpent(test *testing.T) {
+	test.Parallel()
 	fixture := accurateFixture(test)
 	fixture.configuration.Agent.Limits.DailyTokensPerAgent = 50
 	fixture.transcribe(fixture.addPiece(20000, 0))
@@ -149,6 +154,7 @@ func TestTheSecondPassStopsWhenTheBudgetIsSpent(test *testing.T) {
 }
 
 func TestAPersonsCorrectionWinsOverTheAccurateWords(test *testing.T) {
+	test.Parallel()
 	fixture := accurateFixture(test)
 	fixture.transcribe(fixture.addPiece(20000, 0))
 	segments := fixture.timeline()
@@ -173,6 +179,7 @@ func TestAPersonsCorrectionWinsOverTheAccurateWords(test *testing.T) {
 // The glossary pass looks for a phrase in what a passage reads as; the phrase
 // "pallet" is only in the second pass's words.
 func TestTheGlossaryPassCorrectsTheAccurateWords(test *testing.T) {
+	test.Parallel()
 	fixture := accurateFixture(test)
 	fixture.transcribe(fixture.addPiece(20000, 0))
 	segments := fixture.timeline()
@@ -189,6 +196,7 @@ func TestTheGlossaryPassCorrectsTheAccurateWords(test *testing.T) {
 }
 
 func TestTheSecondPassIsDoneBeforeTheRunCompletes(test *testing.T) {
+	test.Parallel()
 	fixture := accurateFixture(test)
 	transcriptRun := fixture.queue(fixture.addPiece(20000, 0))
 	if err := fixture.execute(transcriptRun); err != nil {
@@ -201,6 +209,7 @@ func TestTheSecondPassIsDoneBeforeTheRunCompletes(test *testing.T) {
 }
 
 func TestAJobThatStartsOverDoesNotSendATurnTwice(test *testing.T) {
+	test.Parallel()
 	fixture := accurateFixture(test)
 	transcriptRun := fixture.transcribe(fixture.addPiece(20000, 0))
 	run := &Run{Job: fixture.claimedJobs[transcriptRun.ID], Agent: fixture.assistant, Owner: fixture.owner, settings: fixture.worker.settings}
@@ -222,6 +231,7 @@ func TestAJobThatStartsOverDoesNotSendATurnTwice(test *testing.T) {
 }
 
 func TestTurnsAreCutAtASpeakerChangeAndAtThirtySeconds(test *testing.T) {
+	test.Parallel()
 	chunk := &models.RecordingAudioChunk{TimelineStartMS: 0, AudioDurationMS: 120000}
 	passage := func(speaker string, startMS, endMS int64) *models.RecordingTranscriptSegment {
 		return &models.RecordingTranscriptSegment{LocalSpeakerID: speaker, SegmentStartMS: startMS, SegmentEndMS: endMS}
@@ -236,6 +246,7 @@ func TestTurnsAreCutAtASpeakerChangeAndAtThirtySeconds(test *testing.T) {
 }
 
 func TestATurnsWordsAreSharedOutByTime(test *testing.T) {
+	test.Parallel()
 	passage := func(identifier string, startMS, endMS int64) *models.RecordingTranscriptSegment {
 		return &models.RecordingTranscriptSegment{ID: identifier, SegmentStartMS: startMS, SegmentEndMS: endMS}
 	}
@@ -257,6 +268,7 @@ func TestATurnsWordsAreSharedOutByTime(test *testing.T) {
 }
 
 func TestASecondReadingThatIsNotWhatWasSaidKeepsTheFirstWords(test *testing.T) {
+	test.Parallel()
 	first := []*models.RecordingTranscriptSegment{{ID: "a", SegmentStartMS: 0, SegmentEndMS: 6000, TranscriptText: "the fixture lift moves the crate onto the second shelf before noon"}}
 	for _, accurateText := range []string{`{"lift":"shelf"}`, `["crate"]`, "the crate", strings.Repeat("the fixture lift moves the crate onto the second shelf ", 3)} {
 		if texts := splitRecordingTurnText(accurateText, first); texts != nil {
@@ -280,6 +292,7 @@ func TestASecondReadingThatIsNotWhatWasSaidKeepsTheFirstWords(test *testing.T) {
 }
 
 func TestTheEndOfTheTurnBeforeStartsAtAWord(test *testing.T) {
+	test.Parallel()
 	text := strings.Repeat("alpha beta ", 40)
 	tail := recordingTurnContext(text, recordingTurnContextCharacters)
 	if len([]rune(tail)) > recordingTurnContextCharacters || !strings.HasPrefix(tail, "alpha") && !strings.HasPrefix(tail, "beta") {
@@ -290,6 +303,7 @@ func TestTheEndOfTheTurnBeforeStartsAtAWord(test *testing.T) {
 // Each passage starts where its own words line up with the accurate text,
 // however long it took to say them.
 func TestSplitFollowsTheWordsNotTheTime(test *testing.T) {
+	test.Parallel()
 	passage := func(identifier, transcriptText string, startMS, endMS int64) *models.RecordingTranscriptSegment {
 		return &models.RecordingTranscriptSegment{ID: identifier, TranscriptText: transcriptText, SegmentStartMS: startMS, SegmentEndMS: endMS}
 	}

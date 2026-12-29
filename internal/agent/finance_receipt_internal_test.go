@@ -321,6 +321,7 @@ func TestMatchReceiptRefusesATotalOfNothingPlainly(t *testing.T) {
 // The finance tool reads that as the person being there, so an MCP client
 // may replace the person's annotation; this pins that choice.
 func TestDirectRunCountsAsThePersonPresent(t *testing.T) {
+	t.Parallel()
 	run := &directRun{surface: "mcp"}
 	if !run.CanAsk() || run.Headless() {
 		t.Fatalf("a direct run can ask and is not headless: canAsk %v, headless %v", run.CanAsk(), run.Headless())

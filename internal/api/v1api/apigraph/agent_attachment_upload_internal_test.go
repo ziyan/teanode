@@ -18,6 +18,7 @@ import (
 // then posted to the person's main chat; an address with a bad signature, or
 // one used already, takes nothing.
 func TestAFileUploadedForTheMainChatIsPostedOnce(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	world.withAssistant()
 	userId := world.person("upload-sender", models.PermissionAgentUse)
@@ -83,6 +84,7 @@ func TestAFileUploadedForTheMainChatIsPostedOnce(test *testing.T) {
 // sandbox an artifact is shown in. A PDF handed over in a conversation opens
 // in place too.
 func TestAPageSentToTheMainChatOpensInItsSandbox(test *testing.T) {
+	test.Parallel()
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/agent/attachments/attachment-3", nil)
 	recorder := httptest.NewRecorder()
 	page := &models.AgentAttachment{ID: "attachment-3", Name: "notes.html", ContentType: "text/html; charset=utf-8", SentBy: "Example Coder"}
@@ -110,6 +112,7 @@ func TestAPageSentToTheMainChatOpensInItsSandbox(test *testing.T) {
 // An upload for the feed becomes a card once its bytes arrive, and not
 // before; the card shows the file at the address that hands it back.
 func TestAFileUploadedForTheFeedIsACardOnceItArrives(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	world.withAssistant()
 	userId := world.person("feed-sender", models.PermissionAgentUse)

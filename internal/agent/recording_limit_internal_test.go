@@ -50,6 +50,7 @@ func (self *refusedTranscriber) Transcribe(ctx context.Context, request *llm.Tra
 }
 
 func TestRecordingChunkRefusedForWantOfAllowanceIsSentAgain(test *testing.T) {
+	test.Parallel()
 	for _, testCase := range []struct {
 		name    string
 		refusal error
@@ -192,6 +193,7 @@ func TestRecordingChunkRefusedForWantOfAllowanceIsSentAgain(test *testing.T) {
 }
 
 func TestRecordingTermsDefersToTheResetWhenTheProviderIsOutOfAllowance(test *testing.T) {
+	test.Parallel()
 	fixture := newTermsFixture(test, "{}")
 	fixture.addNode(test, "projects/ferncroft", "Ferncroft", models.NodeProject)
 	server, requestCount := refusingProvider(test, "120")

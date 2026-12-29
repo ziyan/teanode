@@ -19,6 +19,7 @@ import (
 // answers left behind would be dropped as orphans when the history loads. It
 // is made before the call instead.
 func TestCheckpointThroughsKeepToolCallsWithTheirAnswers(t *testing.T) {
+	t.Parallel()
 	part := []llm.ChatMessage{
 		{Role: llm.RoleUser, SourceID: "m1"},
 		{Role: llm.RoleAssistant, SourceID: "m2", ToolCalls: []llm.ToolCall{{ID: "call-1"}, {ID: "call-2"}}},
@@ -41,6 +42,7 @@ func TestCheckpointThroughsKeepToolCallsWithTheirAnswers(t *testing.T) {
 // of the last whole exchange in the part, not none at all, so a compaction
 // cut short still keeps what it read.
 func TestCheckpointThroughsStopBeforeACallAnsweredInTheNextPart(t *testing.T) {
+	t.Parallel()
 	chunks := [][]llm.ChatMessage{
 		{
 			{Role: llm.RoleUser, SourceID: "m1"},
@@ -65,6 +67,7 @@ func TestCheckpointThroughsStopBeforeACallAnsweredInTheNextPart(t *testing.T) {
 // In a group chat other people's messages can come between a tool call and
 // its answer, so the part after a checkpoint need not open with the answer.
 func TestCheckpointThroughsRefuseAnAnswerAfterOtherMessages(t *testing.T) {
+	t.Parallel()
 	chunks := [][]llm.ChatMessage{
 		{
 			{Role: llm.RoleUser, SourceID: "m1"},
@@ -117,6 +120,7 @@ func newCheckpointTestRun(t *testing.T, database db.Database, quiet bool) (*AskR
 // the mark first, is given the history from the stored mark, with the
 // notice it holds that was never stored, not the history that was too long.
 func TestASupersededForegroundCompactionReloadsFromTheStoredMark(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	run, conversation := newCheckpointTestRun(t, database, false)
@@ -173,6 +177,7 @@ func TestASupersededForegroundCompactionReloadsFromTheStoredMark(t *testing.T) {
 // the same run moved the mark does not read the summarized messages again and
 // does not write a checkpoint before the stored mark.
 func TestACompactionStartsFromTheStoredMark(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	run, conversation := newCheckpointTestRun(t, database, true)
@@ -224,6 +229,7 @@ func TestACompactionStartsFromTheStoredMark(t *testing.T) {
 // Every stored checkpoint carries the notice for shared words read so far,
 // and a notice the note has is not added twice.
 func TestWithSharedNoticesAddsEachNoticeOnce(t *testing.T) {
+	t.Parallel()
 	read := []llm.ChatMessage{{Role: llm.RoleTool, Content: tools.SharedPageMarker + "\nwords"}}
 	noted := withSharedNotices("A note.", read)
 	if !strings.Contains(noted, tools.SharedPageMarker) || strings.Contains(noted, tools.SharedRecordingMarker) {
@@ -240,6 +246,7 @@ func TestWithSharedNoticesAddsEachNoticeOnce(t *testing.T) {
 // A turn cut short while its compaction had stored a note ends on that
 // note, which is progress and not an answer.
 func TestACompactionRowIsTurnProgress(t *testing.T) {
+	t.Parallel()
 	if !isTurnProgressNote(&models.AgentMessage{Role: roleCompaction, CreatedAt: time.Now()}) {
 		t.Fatal("a compaction's stored note is not the end of a turn")
 	}
@@ -252,6 +259,7 @@ func TestACompactionRowIsTurnProgress(t *testing.T) {
 // stores nothing: its note is older than the one kept, and moving the mark
 // to its message would put it under the newer note.
 func TestAnOlderCompactionDoesNotMoveTheMarkPastANewerNote(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

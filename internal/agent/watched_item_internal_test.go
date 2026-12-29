@@ -202,6 +202,7 @@ func (self *judgingModel) judged(fragment string) bool {
 // prompt and by the watch's own guidance, and the alert job tells both.
 // A third look over the same items judges nothing again.
 func TestSkillWatchesNoteFirstThenJudgeWhatIsNew(t *testing.T) {
+	t.Parallel()
 	provider := &judgingModel{}
 	server := provider.serve(t)
 	fixture := newAlertFixtureWith(t, server.URL, zoneAtHour(t, 12))
@@ -310,6 +311,7 @@ func TestSkillWatchesNoteFirstThenJudgeWhatIsNew(t *testing.T) {
 }
 
 func TestWatchedItemMomentsAreReadInTheUsualForms(t *testing.T) {
+	t.Parallel()
 	for written, want := range map[string]time.Time{
 		"2026-03-04T05:06:07Z": time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC),
 		"2026-03-04 05:06":     time.Date(2026, 3, 4, 5, 6, 0, 0, time.UTC),
@@ -349,6 +351,7 @@ func TestWatchedItemMomentsAreReadInTheUsualForms(t *testing.T) {
 // run at all; one whose list prints something unreadable counts the look,
 // so that it does not stall there.
 func TestWatchesTheJudgeRefusesDoNotRunAndUnreadableListsDoNotStall(t *testing.T) {
+	t.Parallel()
 	provider := &judgingModel{}
 	server := provider.serve(t)
 	fixture := newAlertFixtureWith(t, server.URL, zoneAtHour(t, 12))

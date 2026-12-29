@@ -131,6 +131,7 @@ func waitUntil(t *testing.T, what string, isDone func() bool) {
 // ends. The other instance knows whose it is without having heard of it,
 // and a second message there waits for it rather than running beside it.
 func TestATurnOnOneInstanceIsWaitedForOnTheOther(t *testing.T) {
+	t.Parallel()
 	world := newTwoInstances(t)
 	conversation := world.conversation(t)
 	first := world.ask(t, world.here, conversation, "Find the invoice from the plumber.")
@@ -161,6 +162,7 @@ func TestATurnOnOneInstanceIsWaitedForOnTheOther(t *testing.T) {
 
 // Deleting a conversation on one instance stops its turn on the other.
 func TestStoppingAConversationStopsItsTurnOnTheOtherInstance(t *testing.T) {
+	t.Parallel()
 	world := newTwoInstances(t)
 	conversation := world.conversation(t)
 	run := world.ask(t, world.here, conversation, "Find the invoice from the plumber.")
@@ -195,6 +197,7 @@ func TestATurnCutByOneInstanceIsCarriedOnByTheOtherOnce(t *testing.T) {
 // A run on one instance can be read on the other, from what that instance
 // heard of it: the words it began with, and its end.
 func TestARunOnOneInstanceIsReadOnTheOther(t *testing.T) {
+	t.Parallel()
 	world := newTwoInstances(t)
 	conversation := world.conversation(t)
 	// The other instance's LISTEN takes a moment to be in place.

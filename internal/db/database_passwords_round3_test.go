@@ -34,6 +34,7 @@ func savePasswordItemAs(test *testing.T, tx db.Transaction, owner *models.User, 
 // when that content was the person's, even when a version was kept a moment
 // ago: otherwise a token saving within the hour of an edit would lose it.
 func TestAPersonsEditIsKeptWhenATokenSavesOverItWithinTheHour(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -72,6 +73,7 @@ func TestAPersonsEditIsKeptWhenATokenSavesOverItWithinTheHour(test *testing.T) {
 // The versions of content the person saved have a count of their own: a flood
 // of saves cannot push them out, and they cannot push out the others.
 func TestTheVersionsOfThePersonsContentHaveACountOfTheirOwn(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -128,6 +130,7 @@ func TestTheVersionsOfThePersonsContentHaveACountOfTheirOwn(test *testing.T) {
 // each other: the save holds the circle lock from its first statement, and a
 // person leaving a circle in between waits for the whole request.
 func TestASaveThenAShareDoesNotDeadlockWithLeavingACircle(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -193,6 +196,7 @@ func TestASaveThenAShareDoesNotDeadlockWithLeavingACircle(test *testing.T) {
 // The database marks an item that needs a new key in the same transaction that
 // narrows access, and only a re-key clears the mark; a restore keeps it.
 func TestAnItemIsMarkedWhenAccessToItNarrows(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -291,6 +295,7 @@ func TestAnItemIsMarkedWhenAccessToItNarrows(test *testing.T) {
 // raises only the revisions of the items it changed, and refuses a key sealed
 // from an item key the item no longer has.
 func TestShareKeysAreStoredOnlyWhereNoneIsWorking(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 

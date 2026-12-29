@@ -99,6 +99,7 @@ func TestEveryReceiptChecksOffWhatTheShoppingListsNeeded(t *testing.T) {
 // A place is the store the person named it, else its name on the map; things
 // for any store are bought only at a grocery-type shop.
 func TestAPlaceIsTheStoreItIsNamed(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		place     *models.Place
 		storeName string
@@ -120,6 +121,7 @@ func TestAPlaceIsTheStoreItIsNamed(t *testing.T) {
 // The arrival reminder names a few items of each list and how many more,
 // and a store brand's picture is searched for under the store's name.
 func TestTheArrivalReminderNamesAFewItemsOfEachList(t *testing.T) {
+	t.Parallel()
 	names := map[string][]string{
 		"Groceries": {"Soup", "2 Apples", "Oranges", "Chili", "Bread", "Milk", "Eggs"},
 		"Party":     {"Napkins"},
@@ -139,6 +141,7 @@ func TestTheArrivalReminderNamesAFewItemsOfEachList(t *testing.T) {
 
 // The same notice is claimed once in its interval, and again after it.
 func TestAShoppingNoticeIsClaimedOncePerInterval(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	claim := func(key string, now time.Time) bool {

@@ -23,6 +23,7 @@ func (self recordingDownloadTransport) RoundTrip(request *http.Request) (*http.R
 	return self(request)
 }
 func TestRecordingDownloadNeverReplacesExistingDestination(test *testing.T) {
+	test.Parallel()
 	original := []byte("fixture original")
 	digest := sha256.Sum256(original)
 	media := &models.RecordingMedia{ID: "fixture-media", OriginalSizeBytes: int64(len(original)), OriginalSHA256: hex.EncodeToString(digest[:]), RecordingUploadState: models.RecordingUploadComplete}
@@ -76,6 +77,7 @@ func TestRecordingDownloadNeverReplacesExistingDestination(test *testing.T) {
 }
 
 func TestCompatiblePlaybackDownloadPreservesDestinationOnIntegrityFailure(test *testing.T) {
+	test.Parallel()
 	content := []byte("fixture compatible audio")
 	digest := sha256.Sum256(content)
 	playback := &client.RecordingPlayback{RecordingMediaID: "fixture-media", PlaybackPath: client.RecordingPlaybackPath("fixture-media"), PlaybackContentType: "audio/wav", PlaybackSizeBytes: int64(len(content)), PlaybackSHA256: hex.EncodeToString(digest[:]), PlaybackDurationMS: 1000}
@@ -123,6 +125,7 @@ func TestCompatiblePlaybackDownloadPreservesDestinationOnIntegrityFailure(test *
 }
 
 func TestRecordingSpeakerConfirmOffersMeAndImportNeedsNoTitle(test *testing.T) {
+	test.Parallel()
 	var speakerConfirm *cli.Command
 	for _, command := range recordingActionCommands() {
 		if command.Name == "speaker-confirm" {
@@ -191,6 +194,7 @@ func TestRecordingSpeakerConfirmOffersMeAndImportNeedsNoTitle(test *testing.T) {
 }
 
 func TestRecordingSpeakerContactCommandTiesOrUntiesAndNamingCommandsTakeAContact(test *testing.T) {
+	test.Parallel()
 	flagsOf := func(commandName string) map[string]bool {
 		for _, command := range recordingActionCommands() {
 			if command.Name != commandName {

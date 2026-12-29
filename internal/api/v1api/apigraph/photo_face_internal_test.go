@@ -98,6 +98,7 @@ func (self *photoWorld) keepContact(userId, name string) string {
 }
 
 func TestPhotoFaceOperationsNameMergeHideAndRemoveGroups(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	if err := world.config.Update(func(configuration *config.Configuration) error {
 		configuration.Services.Contacts.IsEnabled = new(true)
@@ -262,6 +263,7 @@ func TestPhotoFaceOperationsNameMergeHideAndRemoveGroups(test *testing.T) {
 }
 
 func TestNamingAFaceGroupNeedsContactsAndTheCallersOwnContact(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	if err := world.config.Update(func(configuration *config.Configuration) error {
 		configuration.Services.Contacts.IsEnabled = new(true)
@@ -343,6 +345,7 @@ func TestNamingAFaceGroupNeedsContactsAndTheCallersOwnContact(test *testing.T) {
 // transaction the naming is in goes on after the picture's savepoint is rolled
 // back.
 func TestNamingAFaceGroupSucceedsWhenTheAddressBookHasNoRoomForThePicture(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	if err := world.config.Update(func(configuration *config.Configuration) error {
 		configuration.Services.Contacts.IsEnabled = new(true)
@@ -392,6 +395,7 @@ func TestNamingAFaceGroupSucceedsWhenTheAddressBookHasNoRoomForThePicture(test *
 }
 
 func TestPhotoFaceOperationsRefuseWithoutThePermissionOrTheService(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	userId := world.person("face-refused", models.PermissionCalendarUse)
 	calls := map[string]func(ctx context.Context) error{
@@ -452,6 +456,7 @@ func TestPhotoFaceOperationsRefuseWithoutThePermissionOrTheService(test *testing
 }
 
 func TestAFacePictureIsServedToTheOwnerOnlyAndCached(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	ownerId := world.person("face-picture-owner", models.PermissionPhotosUse)
 	world.person("face-picture-other", models.PermissionPhotosUse)
@@ -504,6 +509,7 @@ func TestAFacePictureIsServedToTheOwnerOnlyAndCached(test *testing.T) {
 // against the schema the server builds, and so are the photo documents that
 // gained the face filters and the people of a photo.
 func TestPhotoFaceClientDocumentsMatchTheBuiltSchema(test *testing.T) {
+	test.Parallel()
 	schema := buildSchemaForValidation(test)
 	for name, source := range map[string]string{
 		"ListPhotoFaceGroups":      client.DocumentListPhotoFaceGroups,
@@ -533,6 +539,7 @@ func TestPhotoFaceClientDocumentsMatchTheBuiltSchema(test *testing.T) {
 // once: while the turns are taken a request waits, and one whose browser goes
 // away is given up on without decoding anything.
 func TestFacePicturesAreCutAFewAtATime(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	ownerId := world.person("face-slots-owner", models.PermissionPhotosUse)
 	stored := world.storePhoto(ownerId, "face slots", "face.jpg", []byte("original"), map[models.PhotoPreviewSize][]byte{models.PhotoPreviewLarge: facePictureJpeg(test)})
@@ -598,6 +605,7 @@ func (self *photoWorld) chooseOwnContact(userId, contactId string) {
 }
 
 func TestAGroupNamedByTheCallersOwnContactIsTheCaller(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	if err := world.config.Update(func(configuration *config.Configuration) error {
 		configuration.Services.Contacts.IsEnabled = new(true)
@@ -741,6 +749,7 @@ func TestAGroupNamedByTheCallersOwnContactIsTheCaller(test *testing.T) {
 }
 
 func TestNoGroupIsTheCallerWhenTheyHaveNoOwnContact(test *testing.T) {
+	test.Parallel()
 	if isOwnContact("", "") || isOwnContact("", "contact-one") || isOwnContact("contact-one", "") || isOwnContact("contact-one", "contact-two") || !isOwnContact("contact-one", "contact-one") {
 		test.Fatal("a group is the caller only when both name the same contact")
 	}

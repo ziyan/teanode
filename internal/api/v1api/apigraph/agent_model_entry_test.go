@@ -87,6 +87,7 @@ const saveModelEntryDocument = `mutation ($providerName: String!, $entry: AgentM
 const deleteModelEntryDocument = `mutation ($providerName: String!, $model: String!) { DeleteAgentModelEntry(providerName: $providerName, model: $model) }`
 
 func TestSavingAndDeletingModelEntries(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	userId := dbtest.CreateUser(test, database, "model-manager")
@@ -195,6 +196,7 @@ func TestSavingAndDeletingModelEntries(test *testing.T) {
 // The settings list each provider's models with what uses them, and the old
 // allow, deny and modelPricing fields answer empty.
 func TestSettingsListModelEntriesWithTheirRoles(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	userId := dbtest.CreateUser(test, database, "model-reader")
@@ -266,6 +268,7 @@ func TestModelEntryClientDocumentsMatchTheSchema(test *testing.T) {
 // model's own and a null price is the provider's, and the model the voice
 // settings use cannot be deleted.
 func TestModelEntryIdentityPricingAndImplicitRoles(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	userId := dbtest.CreateUser(test, database, "model-manager")

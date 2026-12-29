@@ -37,6 +37,7 @@ func (self *themeWorld) clique(paths ...string) {
 
 // Two groups joined by one link are two themes, not one.
 func TestTwoGroupsJoinedByOneLinkAreTwoThemes(t *testing.T) {
+	t.Parallel()
 	world := &themeWorld{}
 	world.clique("projects/orchard-a", "projects/orchard-b", "projects/orchard-c", "projects/orchard-d")
 	world.clique("topics/tide-a", "topics/tide-b", "topics/tide-c", "topics/tide-d")
@@ -55,6 +56,7 @@ func TestTwoGroupsJoinedByOneLinkAreTwoThemes(t *testing.T) {
 // The person's own page, time, folders and themes are not clustered:
 // their links reach everything.
 func TestThePersonTimeFoldersAndThemesAreLeftOut(t *testing.T) {
+	t.Parallel()
 	world := &themeWorld{}
 	world.page("self", models.NodeSelf)
 	world.page("time/2026/05", models.NodePeriod)
@@ -78,6 +80,7 @@ func TestThePersonTimeFoldersAndThemesAreLeftOut(t *testing.T) {
 // page has two links of its own and one to the hub, so the hub's label
 // would otherwise be the one every page sees most.
 func TestAHubLinkedToEverythingDoesNotMergeEverything(t *testing.T) {
+	t.Parallel()
 	world := &themeWorld{}
 	world.page("organizations/example-guild", models.NodeOrganization)
 	for chain := 0; chain < 6; chain++ {
@@ -115,6 +118,7 @@ func TestAHubLinkedToEverythingDoesNotMergeEverything(t *testing.T) {
 // Three themes linked to one another form a group of themes; a fourth
 // linked to none of them stands alone.
 func TestThreeLinkedThemesFormASecondLevel(t *testing.T) {
+	t.Parallel()
 	world := &themeWorld{}
 	world.clique("projects/kiln-a", "projects/kiln-b", "projects/kiln-c", "projects/kiln-d")
 	world.clique("projects/glaze-a", "projects/glaze-b", "projects/glaze-c", "projects/glaze-d")
@@ -142,6 +146,7 @@ func TestThreeLinkedThemesFormASecondLevel(t *testing.T) {
 // everything; it is divided again within each root of the tree, and says
 // so.
 func TestAGiantGroupIsDividedByTheRootsOfTheTree(t *testing.T) {
+	t.Parallel()
 	world := &themeWorld{}
 	var paths []string
 	for index := 0; index < 12; index++ {
@@ -166,6 +171,7 @@ func TestAGiantGroupIsDividedByTheRootsOfTheTree(t *testing.T) {
 }
 
 func TestThemeOverlapIsMoreThanHalfOfTheMembers(t *testing.T) {
+	t.Parallel()
 	members := map[string]bool{"a": true, "b": true, "c": true, "d": true}
 	if _, isMatch := themeOverlap([]string{"a", "b", "x"}, members); isMatch {
 		t.Errorf("two of four matched")
@@ -179,6 +185,7 @@ func TestThemeOverlapIsMoreThanHalfOfTheMembers(t *testing.T) {
 // another here and there, divides into three themes of a hundred, none
 // of which divides again.
 func TestALargeGroupDividesIntoTheGroupsInsideIt(t *testing.T) {
+	t.Parallel()
 	world := &themeWorld{}
 	var memberIds []string
 	seed := uint32(7)

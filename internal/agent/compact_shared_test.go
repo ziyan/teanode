@@ -24,6 +24,7 @@ import (
 // a recording another person shared. A note written from a part that read
 // none carries neither marker.
 func TestCompactionNoteCarriesTheSharedPageMarker(t *testing.T) {
+	t.Parallel()
 	for name, readMarker := range map[string]string{
 		"with a shared page read":      tools.SharedPageMarker,
 		"with a shared recording read": tools.SharedRecordingMarker,

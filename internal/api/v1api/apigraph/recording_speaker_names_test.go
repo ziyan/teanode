@@ -13,6 +13,7 @@ import (
 // Names come from the person's memory before their contacts, each once, and
 // only those containing what was typed.
 func TestSpeakerNamesComeFromMemoryThenContactsOnce(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "speaker-names-owner")
@@ -69,6 +70,7 @@ func TestSpeakerNamesComeFromMemoryThenContactsOnce(test *testing.T) {
 // multibyte characters is cut between characters, and a name of the longest
 // length speaker names may have is still offered.
 func TestSpeakerNamesForTheAgentSkipAddressBooksNotGranted(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "speaker-names-agent-owner")

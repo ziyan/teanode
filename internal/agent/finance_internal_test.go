@@ -470,6 +470,7 @@ func TestCategorizeTakesTheDecisionWhereSureAndAsksAChatModelElsewhere(t *testin
 // The categorize model resolves to the decider path when it names a
 // decision model and to the chat path when it names a chat model.
 func TestCategorizeModelsResolvesAChatModel(t *testing.T) {
+	t.Parallel()
 	configuration := config.Default()
 	configuration.Agent.Enabled = true
 	configuration.Agent.Providers = []config.AgentProvider{{Name: "p", Kind: "openai", BaseURL: "http://model.example.com", APIKey: "k"}}
@@ -575,6 +576,7 @@ func TestBudgetCandidateWrittenOncePerKeyAndMutedSpendingCategorySkipped(t *test
 // A budget candidate's facts are what a mute of it names: its spending
 // category, the budget kind, and its key.
 func TestBudgetCandidateFactsMatchTheBudgetMutes(t *testing.T) {
+	t.Parallel()
 	candidate := &models.AgentAlertCandidate{CandidateKind: models.AlertCandidateBudget, BudgetKey: "spending-category:category-1:2026-09:at_risk"}
 	facts := candidateFacts(candidate, "", "")
 	for _, mute := range []*models.AgentAlertMute{
@@ -677,6 +679,7 @@ func TestCategorizeRunThatPlacesNothingIsNotRepeated(t *testing.T) {
 // What a merchant charged two counted spending categories this month is
 // added together, not the one read last.
 func TestFixedChargesAddWhatAMerchantChargedThisMonth(t *testing.T) {
+	t.Parallel()
 	counted := map[string]bool{"category-parent": true, "category-child": true}
 	history := []*models.MerchantMonthSpending{}
 	for _, spendingMonth := range []string{"2026-06", "2026-07", "2026-08"} {

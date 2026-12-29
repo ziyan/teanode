@@ -67,6 +67,7 @@ func TestAReadingCutByItsDeadlineRecordsNoSilence(t *testing.T) {
 // on the night's row, with what was waiting, so the nights that follow can
 // be seen to stop.
 func TestAReadingThatCannotStartSaysWhy(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -101,6 +102,7 @@ func TestAReadingThatCannotStartSaysWhy(t *testing.T) {
 // A reading that answered nothing from a small queue still says so: fewer
 // batches than dreamSilences never reach the count of silences.
 func TestASmallQueueThatIsNeverAnsweredRecordsAFault(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -122,6 +124,7 @@ func TestASmallQueueThatIsNeverAnsweredRecordsAFault(t *testing.T) {
 // Running out of allowance after a night has read something is not a night
 // that stopped reading.
 func TestAnAllowanceSpentAfterReadingRecordsNoFault(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

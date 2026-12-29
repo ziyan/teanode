@@ -11,6 +11,7 @@ import (
 // colors left, whatever their identifiers hash to, and the same list always
 // gives the same colors, the person's own first.
 func TestCalendarsInAListGetDifferentColors(t *testing.T) {
+	t.Parallel()
 	build := func(identifiers ...string) []*CalendarView {
 		views := []*CalendarView{}
 		for _, identifier := range identifiers {

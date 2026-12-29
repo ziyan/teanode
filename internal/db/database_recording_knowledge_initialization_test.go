@@ -34,6 +34,7 @@ func completeLegacyRecording(test *testing.T, fixture *transcriptFixture) {
 }
 
 func TestRecordingKnowledgeInitializationRecoversOnceWithModelsDisabled(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	completeLegacyRecording(test, fixture)
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
@@ -93,6 +94,7 @@ func TestRecordingKnowledgeInitializationRecoversOnceWithModelsDisabled(test *te
 }
 
 func TestRecordingKnowledgeInitializationPreservesStoppedAndPausedSources(test *testing.T) {
+	test.Parallel()
 	for _, sourceCondition := range []string{"paused", "deleted", "renamed", "disabled-owner", "no-permission"} {
 		test.Run(sourceCondition, func(test *testing.T) {
 			fixture := newTranscriptFixture(test)
@@ -148,6 +150,7 @@ func TestRecordingKnowledgeInitializationPreservesStoppedAndPausedSources(test *
 }
 
 func TestRecordingKnowledgeInitializationSeparatesOwners(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	completeLegacyRecording(test, fixture)
 	otherOwnerId := dbtest.CreateUser(test, fixture.database, "second-legacy-owner")
@@ -214,6 +217,7 @@ func TestRecordingKnowledgeInitializationSeparatesOwners(test *testing.T) {
 }
 
 func TestRecordingKnowledgeCorrectionsDoNotRestartStoppedReading(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	completeLegacyRecording(test, fixture)
 	var fact *models.AgentFact
@@ -272,6 +276,7 @@ func TestRecordingKnowledgeCorrectionsDoNotRestartStoppedReading(test *testing.T
 }
 
 func TestRecordingKnowledgeDoesNotCreateSourceWithoutSpeech(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
 		if err := transaction.SyncRecordingKnowledge(fixture.userId, fixture.media.RecordingID); err != nil {
@@ -302,6 +307,7 @@ func TestRecordingKnowledgeDoesNotCreateSourceWithoutSpeech(test *testing.T) {
 }
 
 func TestRecordingKnowledgeExplicitResumeUsesCurrentCorrections(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	completeLegacyRecording(test, fixture)
 	var sourceGeneration int64

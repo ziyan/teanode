@@ -14,6 +14,7 @@ import (
 // reflections, and the quiet half never retires a theme for going
 // unused, since whether a theme is live is the theme phase's to say.
 func TestAThemeIsNeitherConsolidatedNorRetired(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -64,6 +65,7 @@ func TestAThemeIsNeitherConsolidatedNorRetired(t *testing.T) {
 // The night reflects on a theme when its overview is newer than the last
 // time it did, and records when that was.
 func TestAThemeIsDueAReflectionWhenItsOverviewIsNewer(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -105,6 +107,7 @@ func TestAThemeIsDueAReflectionWhenItsOverviewIsNewer(t *testing.T) {
 // The top of the themes is the live pages directly under themes, and
 // the pages with overviews are the live ones that have one.
 func TestTheTopThemesAndThePagesWithOverviewsAreListed(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

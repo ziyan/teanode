@@ -18,6 +18,7 @@ import (
 // installing twice leaves one set of TeaNode's; uninstalling takes out
 // only TeaNode's.
 func TestInstallingHooksKeepsEveryOtherHook(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	original := `{"model": "opus", "hooks": {"SessionStart": [{"matcher": "*", "hooks": [{"type": "command", "command": "bash ~/.claude/hooks/other-tool session", "timeout": 10}]}]}}`
 	if err := os.WriteFile(file, []byte(original), 0o640); err != nil {
@@ -60,6 +61,7 @@ func TestInstallingHooksKeepsEveryOtherHook(t *testing.T) {
 }
 
 func TestATeaNodeHookIsKnownByItsCommand(t *testing.T) {
+	t.Parallel()
 	for hookCommand, isTeaNode := range map[string]bool{
 		"/opt/bin/teanode hook claude-code":                      true,
 		"'/opt/my tools/teanode' hook claude-code":               true,
@@ -77,6 +79,7 @@ func TestATeaNodeHookIsKnownByItsCommand(t *testing.T) {
 // A page shown to a session is held back for a few prompts, then may be
 // shown again: by then the tool may have compacted it away.
 func TestAShownPageIsHeldBackForAFewPrompts(t *testing.T) {
+	t.Parallel()
 	state := &hookState{ShownAtPrompt: map[string]int{}}
 	state.remember([]string{"projects/seedling"})
 	for prompt := 1; prompt <= hookShownPrompts; prompt++ {
@@ -94,6 +97,7 @@ func TestAShownPageIsHeldBackForAFewPrompts(t *testing.T) {
 // What a hook prints is the form both tools read additional context in,
 // and nothing at all where there is nothing to show.
 func TestAHookPrintsAdditionalContext(t *testing.T) {
+	t.Parallel()
 	var output bytes.Buffer
 	if err := writeHookOutput(&output, "UserPromptSubmit", ""); err != nil || output.Len() != 0 {
 		t.Fatalf("nothing to show prints nothing: %q %v", output.String(), err)
@@ -111,6 +115,7 @@ func TestAHookPrintsAdditionalContext(t *testing.T) {
 }
 
 func TestShellQuoteWordsReadsBackAsTheSameWords(t *testing.T) {
+	t.Parallel()
 	words := []string{"/opt/my tools/teanode", "--profile", "it's", "hook", "codex"}
 	got := shellQuoteWords(words)
 	want := `'/opt/my tools/teanode' --profile 'it'\''s' hook codex`
@@ -157,6 +162,7 @@ func hookCommandsOf(settings map[string]any) string {
 // one with no commands in it, and the file keeps its characters and stays
 // the link it was.
 func TestEditingHooksLeavesOtherGroupsAndTheFileAlone(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	real := filepath.Join(directory, "dotfiles-settings.json")
 	link := filepath.Join(directory, "settings.json")
@@ -229,6 +235,7 @@ func TestTheHookReadsTheCheckoutFromGit(t *testing.T) {
 // tool's environment carries: a shell that loaded a development server's
 // variables would otherwise send every prompt there.
 func TestTheHookTalksToTheProfileItNames(t *testing.T) {
+	t.Parallel()
 	root := &cli.Command{Flags: []cli.Flag{
 		&cli.StringFlag{Name: "url", Value: "http://127.0.0.1:9"},
 		&cli.StringFlag{Name: "token", Value: "from-the-environment"},

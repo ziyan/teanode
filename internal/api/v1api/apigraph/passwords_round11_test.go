@@ -27,6 +27,7 @@ const (
 // no other form: no white space, the fields in their order, the size of a
 // sealed 32 byte key.
 func TestOnlyTheCanonicalTextOfASealedKeyIsAccepted(test *testing.T) {
+	test.Parallel()
 	canonical := sealedForKeyPairOf("item key for ben")
 	if len(canonical) > passwordsSealedKeyMostBytes || !isSealedKeyForKeyPairText(canonical) {
 		test.Fatalf("the text every client writes (%d bytes) is not accepted", len(canonical))
@@ -57,6 +58,7 @@ func TestOnlyTheCanonicalTextOfASealedKeyIsAccepted(test *testing.T) {
 // row it replaces and take the recipient past the bounds on what is shared with
 // them without being counted. The agent's copy and a re-key are the same.
 func TestAPaddedShareKeyIsRefusedEverywhereItCouldBeSent(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -169,6 +171,7 @@ func TestADocumentNamesAtMostTwentyFivePasswordsMutations(test *testing.T) {
 // Every mutation the interface declares is counted, with no list to keep in
 // step.
 func TestEveryPasswordsMutationIsCountedInADocument(test *testing.T) {
+	test.Parallel()
 	mutations := reflect.TypeOf((*PasswordsMutation)(nil)).Elem()
 	if len(passwordsMutationNames) != mutations.NumMethod() || mutations.NumMethod() < 15 {
 		test.Fatalf("%d names for %d mutations", len(passwordsMutationNames), mutations.NumMethod())
@@ -186,6 +189,7 @@ func TestEveryPasswordsMutationIsCountedInADocument(test *testing.T) {
 // A change that could not get the locks in time is told to try again, as a
 // limit, and not as a failure of the server.
 func TestAChangeThatTimedOutOnTheLocksIsToldToTryAgain(test *testing.T) {
+	test.Parallel()
 	for name, cause := range map[string]error{
 		"the locks of a change": db.ErrPasswordsBusy,
 		"a row lock after them": fmt.Errorf("lock a row: %w", &pgconn.PgError{Code: "55P03", Message: "canceling statement due to lock timeout"}),
@@ -202,6 +206,7 @@ func TestAChangeThatTimedOutOnTheLocksIsToldToTryAgain(test *testing.T) {
 // one back makes it the item, ends what other people and the agent had of the
 // old key, and marks the item for a new key.
 func TestListingAndRestoringAnItemsEarlierVersions(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)

@@ -118,6 +118,7 @@ func financeTransactionsByProviderId(t *testing.T, tx db.Transaction, agentId st
 // account gets one asset, and a day gets one valuation per asset however
 // often it syncs, the latest balance winning.
 func TestApplyFinanceSyncIsIdempotent(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-idempotent")
@@ -184,6 +185,7 @@ func TestApplyFinanceSyncIsIdempotent(t *testing.T) {
 // provider when it changes or stops being given, and is empty for an
 // account the provider gave none for.
 func TestApplyFinanceSyncKeepsTheCreditLimit(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-credit-limit")
@@ -236,6 +238,7 @@ func TestApplyFinanceSyncKeepsTheCreditLimit(t *testing.T) {
 // spending category anything else gave when what it was judged from
 // changed.
 func TestApplyFinanceSyncKeepsWhatThePersonChose(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-person")
@@ -308,6 +311,7 @@ func TestApplyFinanceSyncKeepsWhatThePersonChose(t *testing.T) {
 // replaced deletes the ones in that window it did not send again, and
 // keeps the ones before it; a removal deletes its row.
 func TestApplyFinanceSyncReplacesPending(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-pending")
@@ -348,6 +352,7 @@ func TestApplyFinanceSyncReplacesPending(t *testing.T) {
 // transaction the person decided about pairs with nothing, and a provider
 // transfer category is a transfer on its own.
 func TestDetectFinanceTransfersPairsAccounts(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-transfer")
@@ -402,6 +407,7 @@ func TestDetectFinanceTransfersPairsAccounts(t *testing.T) {
 }
 
 func TestListFinanceTransactionsFiltersAndPages(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-paging")
@@ -476,6 +482,7 @@ func TestListFinanceTransactionsFiltersAndPages(t *testing.T) {
 // cursor does, and its total counts what the filters match on every page,
 // not what is left after the page.
 func TestListFinanceTransactionsByOffsetCountsTheTotal(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-offset")
@@ -566,6 +573,7 @@ func cursorAfter(t *testing.T, tx db.Transaction, agentId string) string {
 // Transfers are neither spending nor income, and the summary groups by
 // what it is asked to.
 func TestFinanceSpendingSummaryLeavesOutTransfers(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-summary")
@@ -634,6 +642,7 @@ func TestFinanceSpendingSummaryLeavesOutTransfers(t *testing.T) {
 // Another person's agent id never reads or changes a row, whatever id it
 // is given.
 func TestFinanceRowsAreTheirOwnersOnly(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	owner := createFinanceFixture(t, database, "finance-owner")
@@ -733,6 +742,7 @@ func TestFinanceRowsAreTheirOwnersOnly(t *testing.T) {
 // The reporting currency is kept on the agent row, read back and
 // validated with the rest of its settings.
 func TestFinanceReportingCurrencyIsKeptOnTheAgent(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-currency")
@@ -763,6 +773,7 @@ func TestFinanceReportingCurrencyIsKeptOnTheAgent(t *testing.T) {
 // account and amount a few days later, equal charges taken in order; and
 // under either, to the same row when the provider keeps its id.
 func TestPersonDecisionsFollowAPendingTransactionThatPosts(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-pending-decisions")
@@ -869,6 +880,7 @@ func TestPersonDecisionsFollowAPendingTransactionThatPosts(t *testing.T) {
 // amount on Tuesday stays spending. A finance transaction the person
 // categorized, or that is already a transfer, is not paired.
 func TestDetectFinanceTransfersPairsOneToOne(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-transfer-one-to-one")
@@ -930,6 +942,7 @@ func TestDetectFinanceTransfersPairsOneToOne(t *testing.T) {
 // it: otherwise the credit counts as a refund on the card. The checking
 // side, once paired, is not taken by a second credit of the same amount.
 func TestDetectFinanceTransfersPairsWithAProviderMarkedSide(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-transfer-provider-marked")
@@ -967,6 +980,7 @@ func TestDetectFinanceTransfersPairsWithAProviderMarkedSide(t *testing.T) {
 // listed for it again, until what it is judged from changes; a change of
 // amount alone is not that.
 func TestCategorizeAttemptedIsListedAgainOnlyWhenChanged(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-categorize-attempted")
@@ -1011,6 +1025,7 @@ func TestCategorizeAttemptedIsListedAgainOnlyWhenChanged(t *testing.T) {
 // and the posted row would find its partner already marked and be counted
 // as spending. The pair is made once both have posted.
 func TestDetectFinanceTransfersWaitsForPendingToPost(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-transfer-pending")

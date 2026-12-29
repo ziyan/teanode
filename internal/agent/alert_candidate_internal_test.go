@@ -15,6 +15,7 @@ import (
 )
 
 func TestAlertSubjectPatternTakesOutWhatChanges(t *testing.T) {
+	t.Parallel()
 	for _, pair := range [][2]string{
 		{"Your code is 481 022", "Your code is 99310"},
 		{"  Your  CODE is 1234 ", "your code is 5678"},
@@ -33,6 +34,7 @@ func TestAlertSubjectPatternTakesOutWhatChanges(t *testing.T) {
 }
 
 func TestIsBurstGrownByHalf(t *testing.T) {
+	t.Parallel()
 	if isBurstGrown(5, 6) || isBurstGrown(5, 7) {
 		t.Fatal("six or seven after five is the same burst")
 	}
@@ -174,6 +176,7 @@ func (self *alertFixture) alertJobs(t *testing.T) []*models.AgentJob {
 // as many again, is news. Another service's codes and a conversation's
 // replies are not counted with them.
 func TestBurstOfCodesMakesOneCandidate(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixture(t)
 	for index := 0; index < 4; index++ {
 		fixture.arrive(t, "no-reply@photos.example.com", fmt.Sprintf("Your sign-in code is %06d", 100000+index*7919), nil)
@@ -212,6 +215,7 @@ func TestBurstOfCodesMakesOneCandidate(t *testing.T) {
 // candidate; one it says nothing of is not, and neither is one it called
 // phishing, nor an old one sorted because the mailbox was granted today.
 func TestSortedMessageMakesACandidate(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixture(t)
 	fixture.arrive(t, "news@shop.example.com", "This week's offers", &models.MailInsight{Category: "promotion", AlertSignal: models.AlertSignalNone})
 	fixture.arrive(t, "office@daycare.example.org", "A note about the Sunflower room", &models.MailInsight{Category: "personal", AlertSignal: models.AlertSignalNow, AlertReason: "A child in the class has croup."})
@@ -238,6 +242,7 @@ func TestSortedMessageMakesACandidate(t *testing.T) {
 // A job held for the morning is brought forward by a candidate that may
 // not wait, and left where it is by one that may.
 func TestPressingCandidateBringsTheJobForward(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixture(t)
 	morning := time.Now().Add(5 * time.Hour)
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
@@ -262,6 +267,7 @@ func TestPressingCandidateBringsTheJobForward(t *testing.T) {
 // and neither is old mail moved into the mailbox now, which was received
 // long before the window.
 func TestBurstIsOneSendersFreshMail(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixture(t)
 	for _, name := range []string{"avery", "blake", "casey", "devon", "emery"} {
 		fixture.arrive(t, name+"@team.example.com", "Lunch on Friday", nil)

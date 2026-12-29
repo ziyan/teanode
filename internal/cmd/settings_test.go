@@ -11,6 +11,7 @@ import (
 // Two "-" values piped in are two lines of one input: the second secret is
 // the second line, not the end of what the first read swallowed.
 func TestTwoPipedSecretsAreReadInTurn(t *testing.T) {
+	t.Parallel()
 	piped := strings.NewReader("first-invented-secret\nsecond-invented-secret\n")
 	value := map[string]any{"plaid": map[string]any{"clientId": "-", "secret": "-"}}
 	replaced, err := readSecretsIn(value, "finance", func(string) (string, error) { return readPipedSecret(piped) })
@@ -26,6 +27,7 @@ func TestTwoPipedSecretsAreReadInTurn(t *testing.T) {
 // A "-" inside a JSON value is read from the terminal like a top-level one,
 // so a section whose secret is nested never stores the dash itself.
 func TestSecretsInsideAJSONValueAreRead(t *testing.T) {
+	t.Parallel()
 	value := map[string]any{
 		"offeredProviders": []any{"plaid", "-"},
 		"plaid":            map[string]any{"clientId": "client-one", "secret": "-"},
@@ -52,6 +54,7 @@ func TestSecretsInsideAJSONValueAreRead(t *testing.T) {
 }
 
 func TestSettingsDescriptionReadsNestedInputObjects(test *testing.T) {
+	test.Parallel()
 	limitsType := &client.Type{Name: "AgentLimitsInput", Kind: "INPUT_OBJECT", InputFields: []*client.Argument{{Name: "dailyTokensPerAgent", Type: &client.TypeReference{Name: "Int64", Kind: "SCALAR"}}}}
 	agentType := &client.Type{Name: "AgentInput", Kind: "INPUT_OBJECT", InputFields: []*client.Argument{{Name: "limits", Type: &client.TypeReference{Kind: "NON_NULL", OfType: &client.TypeReference{Name: limitsType.Name, Kind: "INPUT_OBJECT"}}}}}
 	schema := &client.Schema{Types: map[string]*client.Type{agentType.Name: agentType, limitsType.Name: limitsType}, Operations: map[string]*client.Operation{

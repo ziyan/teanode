@@ -54,6 +54,7 @@ func firstVisitOf(t *testing.T, data map[string]any) map[string]any {
 // else. A family member reading the same visits, and a person who may not use
 // Photos, get nulls.
 func TestVisitsListThePhotosTakenDuringThem(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
 	world.allowPhotos(t, world.ada)
@@ -102,6 +103,7 @@ func TestVisitsListThePhotosTakenDuringThem(t *testing.T) {
 // More photos than the preview holds are counted, and only the first four are
 // listed. A visit that has no arrival, and one nobody ended, are handled.
 func TestVisitPhotoPreviewHoldsTheFirstFour(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.allowPhotos(t, world.ada)
 	arrival := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
@@ -118,6 +120,7 @@ func TestVisitPhotoPreviewHoldsTheFirstFour(t *testing.T) {
 // A visit nobody ended whose person has since been somewhere else ends at
 // their latest position, not at now: a photo taken after it is not in it.
 func TestOpenVisitThePersonLeftEndsAtTheirLatestPosition(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.allowPhotos(t, world.ada)
 	arrival := time.Now().Add(-5 * 24 * time.Hour).UTC().Truncate(time.Second)

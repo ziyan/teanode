@@ -13,6 +13,7 @@ import (
 // A page's aliases enter its own embedding, and its name enters every fact
 // embedding on that page. Other page controls do not change either input.
 func TestGraphPageMetadataInvalidatesOnlyAffectedVectors(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -127,6 +128,7 @@ func TestGraphPageMetadataInvalidatesOnlyAffectedVectors(t *testing.T) {
 }
 
 func TestGraphConflictingPageInsertInvalidatesWinnerVectors(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	const model = "conflicting-page"
@@ -225,6 +227,7 @@ func TestGraphConflictingPageInsertInvalidatesWinnerVectors(t *testing.T) {
 }
 
 func TestGraphGuardedVectorWriteAndPageEditSerialize(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	const model = "guarded-page-edit"
@@ -358,6 +361,7 @@ func waitForGraphLock(t *testing.T, database db.Database, queryCondition string,
 }
 
 func TestGraphMetadataVectorInvalidationRollsBack(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	const model = "metadata-rollback"
@@ -421,6 +425,7 @@ func TestGraphMetadataVectorInvalidationRollsBack(t *testing.T) {
 }
 
 func TestGraphMovingFactInvalidatesChangedPageName(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	const model = "moved-fact"

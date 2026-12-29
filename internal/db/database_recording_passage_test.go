@@ -10,6 +10,7 @@ import (
 )
 
 func TestRecordingTranscriptPassageOffsetUsesOwnedOriginalVersion(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)

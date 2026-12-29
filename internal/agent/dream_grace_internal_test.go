@@ -10,6 +10,7 @@ import (
 // the night has run out, or is about to; a night with time left keeps its
 // own deadline.
 func TestTheLastWorkOfANightGetsTimeOfItsOwn(t *testing.T) {
+	t.Parallel()
 	ample, cancelAmple := context.WithTimeout(context.Background(), time.Hour)
 	defer cancelAmple()
 	kept, stop := graceAfter(ample, time.Minute)

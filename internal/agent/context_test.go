@@ -6,6 +6,7 @@ import (
 )
 
 func TestStripQuotedCutsHistoryAndQuotedLines(t *testing.T) {
+	t.Parallel()
 	text := "Thanks, Thursday works.\n\n> earlier line\nOne more thing: bring the key.\n\nOn Tue, 9 Sep 2026 at 10:00, Maria <maria@example.net> wrote:\n> Can you do Thursday?\n> Maria"
 	got := stripQuoted(text)
 	if got != "Thanks, Thursday works.\n\nOne more thing: bring the key." {
@@ -18,6 +19,7 @@ func TestStripQuotedCutsHistoryAndQuotedLines(t *testing.T) {
 }
 
 func TestHTMLToTextKeepsWordsDropsScriptsAndBreaksBlocks(t *testing.T) {
+	t.Parallel()
 	html := `<html><head><style>p{color:red}</style></head><body><p>Hello <b>there</b></p><script>alert(1)</script><div>Second<br>line</div><ul><li>one</li><li>two</li></ul></body></html>`
 	got := normalizeText(HTMLToText(html))
 	for _, want := range []string{"Hello there", "Second\nline", "one", "two"} {
@@ -33,6 +35,7 @@ func TestHTMLToTextKeepsWordsDropsScriptsAndBreaksBlocks(t *testing.T) {
 }
 
 func TestRenderListsWhatTheModelIsGiven(t *testing.T) {
+	t.Parallel()
 	message := &MessageContext{From: "Maria <maria@example.net>", To: "alice@example.com", Date: "2026-09-10 09:00 UTC", Subject: "Thursday", Attachments: []string{"plan.pdf (application/pdf)"}, Facts: []string{"SPF: pass"}, Text: "Can you do Thursday?"}
 	got := message.Render()
 	for _, want := range []string{"From: Maria", "Subject: Thursday", "Attachments: plan.pdf (application/pdf)", "Server facts: SPF: pass", "Can you do Thursday?"} {

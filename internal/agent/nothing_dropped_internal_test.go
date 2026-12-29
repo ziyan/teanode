@@ -12,6 +12,7 @@ import (
 // A message longer than a chunk is read in parts, in order, and every
 // character of it is in some part: the note is written from all of it.
 func TestCompactionReadsALongMessageInParts(t *testing.T) {
+	t.Parallel()
 	var lines []string
 	for index := range 4000 {
 		lines = append(lines, fmt.Sprintf("line %d of a long tool answer", index))
@@ -45,6 +46,7 @@ func TestCompactionReadsALongMessageInParts(t *testing.T) {
 
 // A message that fits a chunk is not split.
 func TestCompactionKeepsAShortMessageWhole(t *testing.T) {
+	t.Parallel()
 	history := []llm.ChatMessage{{Role: llm.RoleUser, Content: "one"}, {Role: llm.RoleAssistant, Content: "two"}}
 	chunks := chunkHistory(history, 3000)
 	if len(chunks) != 1 || len(chunks[0]) != 2 || chunks[0][0].Content != "one" {
@@ -55,6 +57,7 @@ func TestCompactionKeepsAShortMessageWhole(t *testing.T) {
 // What an agent says in a chat is posted whole: split at a blank line, a line
 // end or a space into messages of at most the limit, every word kept in order.
 func TestALongChatAnswerIsSplitNotCut(t *testing.T) {
+	t.Parallel()
 	var paragraphs []string
 	for index := range 40 {
 		paragraphs = append(paragraphs, fmt.Sprintf("Paragraph %d. %s", index, strings.Repeat("word ", 40)))
@@ -84,6 +87,7 @@ func TestALongChatAnswerIsSplitNotCut(t *testing.T) {
 // A long transcript is summarized a part at a time, cut at line ends, and the
 // parts are the whole transcript.
 func TestACallTranscriptIsSplitAtLineEnds(t *testing.T) {
+	t.Parallel()
 	var lines []string
 	for index := range 300 {
 		lines = append(lines, fmt.Sprintf("speaker%d: %s", index%3, strings.Repeat("said ", 20)))
@@ -106,6 +110,7 @@ func TestACallTranscriptIsSplitAtLineEnds(t *testing.T) {
 // A chat of the owner's is compacted while it is quiet, like any
 // conversation; a member's turn is not.
 func TestAChatIsDueForQuietCompaction(t *testing.T) {
+	t.Parallel()
 	conversation := &models.AgentConversation{ID: "conversation1"}
 	owner := &AskRun{settings: &AskSettings{Conversation: conversation, Chat: &ChatTurn{}}, lastHistoryTokens: askSoftHistoryTokens + 1}
 	if !owner.isIdleCompactionDue() {

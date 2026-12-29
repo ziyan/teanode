@@ -5,6 +5,7 @@ import "testing"
 // A quote is the document's words in order, whatever marked them up. The
 // words the model did not find there are still refused.
 func TestAQuoteIsMatchedByItsWords(t *testing.T) {
+	t.Parallel()
 	text := "## Changes\n\n- Stop the `capacity` getter from allocating the **staging** buffer, it is not needed.\n" +
 		"- The count is now fetched on demand.\n\nverifier = 32 random bytes\nticket = base64url(verifier)\n" +
 		"会議は来週の火曜日に延期されました。\n" +

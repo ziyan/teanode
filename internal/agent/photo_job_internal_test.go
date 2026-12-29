@@ -273,6 +273,7 @@ const lighthouseAnswer = `{"photoDescription": "A red lighthouse on a rocky poin
 // and the photo is found by a word of the description and, with an embedding
 // model, by a question that means the same.
 func TestThePhotoJobDescribesAPhotoAndItIsFoundByWhatIsInIt(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoJobFixture(test, true, lighthouseAnswer)
 	other := fixture.addPhoto(test, "plain-one", "Hillcrest, Exampleland", true)
 	fixture.request(test, fixture.photo)
@@ -330,6 +331,7 @@ func TestThePhotoJobDescribesAPhotoAndItIsFoundByWhatIsInIt(test *testing.T) {
 // video, it is not handed on as a document. Without a video preview the
 // poster is all it sees.
 func TestThePhotoJobShowsAVideoAsFramesAcrossIt(test *testing.T) {
+	test.Parallel()
 	for _, name := range []string{"ffmpeg", "ffprobe"} {
 		if _, err := exec.LookPath(name); err != nil {
 			test.Skipf("%s is not installed", name)
@@ -389,6 +391,7 @@ func TestThePhotoJobShowsAVideoAsFramesAcrossIt(test *testing.T) {
 // An answer that cannot be read leaves the photo undescribed and the request
 // cleared, since asking again would ask the same.
 func TestThePhotoJobLeavesAPhotoUndescribedWhenTheAnswerCannotBeRead(test *testing.T) {
+	test.Parallel()
 	for _, answer := range []string{"I cannot tell what this is.", `{"photoDescription": "   ", "visibleText": ""}`, `{"visibleText": "STOP"}`} {
 		fixture := newPhotoJobFixture(test, true, answer)
 		fixture.request(test, fixture.photo)
@@ -411,6 +414,7 @@ func TestThePhotoJobLeavesAPhotoUndescribedWhenTheAnswerCannotBeRead(test *testi
 // The words read in a picture may come back as a list, which some models
 // answer with, and an over-long answer is cut.
 func TestThePhotoJobAcceptsAListOfWordsAndCutsWhatIsTooLong(test *testing.T) {
+	test.Parallel()
 	long := strings.Repeat("word ", db.MaximumPhotoDescriptionCharacters)
 	fixture := newPhotoJobFixture(test, false, fmt.Sprintf(`{"photoDescription": %q, "visibleText": ["OPEN", "ALL DAY"]}`, long))
 	fixture.request(test, fixture.photo)
@@ -426,6 +430,7 @@ func TestThePhotoJobAcceptsAListOfWordsAndCutsWhatIsTooLong(test *testing.T) {
 // With no embedding model the photo is still described and still found by its
 // words.
 func TestThePhotoJobDescribesWithoutAnEmbeddingModel(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoJobFixture(test, false, lighthouseAnswer)
 	fixture.request(test, fixture.photo)
 	if err := fixture.worker.runDescribePhoto(test.Context(), fixture.run(fixture.photo)); err != nil {
@@ -442,6 +447,7 @@ func TestThePhotoJobDescribesWithoutAnEmbeddingModel(test *testing.T) {
 // A person with no model for pictures is told so on the run and the request
 // is cleared, without a model being called.
 func TestThePhotoJobRefusesQuietlyWithoutAModel(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoJobFixture(test, true)
 	fixture.request(test, fixture.photo)
 	if err := fixture.worker.runDescribePhoto(test.Context(), fixture.run(fixture.photo)); err != nil {
@@ -459,6 +465,7 @@ func TestThePhotoJobRefusesQuietlyWithoutAModel(test *testing.T) {
 // A photo already described, and not asked for again, is not described a
 // second time by a job that was queued twice; one asked for again is.
 func TestThePhotoJobDescribesAgainOnlyWhenAskedTo(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoJobFixture(test, true, lighthouseAnswer, `{"photoDescription": "A stone bridge over a river.", "visibleText": ""}`)
 	fixture.request(test, fixture.photo)
 	if err := fixture.worker.runDescribePhoto(test.Context(), fixture.run(fixture.photo)); err != nil {
@@ -488,6 +495,7 @@ func TestThePhotoJobDescribesAgainOnlyWhenAskedTo(test *testing.T) {
 // A photo moved while the model looked at it keeps no description: it was
 // written knowing the old place, which the move cleared.
 func TestThePhotoJobKeepsNothingForAPhotoMovedMeanwhile(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoJobFixture(test, true, lighthouseAnswer)
 	fixture.request(test, fixture.photo)
 	fixture.provider.onChat = func() {
@@ -512,6 +520,7 @@ func TestThePhotoJobKeepsNothingForAPhotoMovedMeanwhile(test *testing.T) {
 // A photo whose previews are not made yet is tried again later, one whose
 // previews failed is refused, and one that is gone ends the job.
 func TestThePhotoJobWaitsForPreviewsAndLetsGoOfWhatIsGone(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoJobFixture(test, true, lighthouseAnswer)
 	waiting := fixture.addPhoto(test, "waiting-one", "", false)
 	fixture.request(test, waiting)
@@ -537,6 +546,7 @@ func TestThePhotoJobWaitsForPreviewsAndLetsGoOfWhatIsGone(test *testing.T) {
 // Asking marks the photo and queues one job however often it is asked, and a
 // photo of somebody else's is not found.
 func TestQueuingADescriptionMarksThePhotoAndQueuesOneJob(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoJobFixture(test, true, lighthouseAnswer)
 	var first, second *models.AgentJob
 	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
@@ -572,6 +582,7 @@ func TestQueuingADescriptionMarksThePhotoAndQueuesOneJob(test *testing.T) {
 }
 
 func TestThePhotoDescriptionIsUnavailableWithoutTheAssistantOrAModel(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoJobFixture(test, true, lighthouseAnswer)
 	if why := fixture.worker.PhotoDescriptionUnavailableMessage(fixture.configuration); why != "" {
 		test.Fatalf("available but %q", why)

@@ -14,6 +14,7 @@ import (
 // way the journal shows them: only the person's own conversations, only what
 // was said (not a tool's result), and only inside the stretch asked for.
 func TestAgentConversationActivityBetweenCountsWhatWasSaidInTheStretch(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 
@@ -96,6 +97,7 @@ func TestAgentConversationActivityBetweenCountsWhatWasSaidInTheStretch(t *testin
 // thing they wrote, passing over the turns the agent opened itself, and only
 // inside the time given.
 func TestThePersonsWordAfterAMessagePassesOverTheAgentsOwnTurns(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

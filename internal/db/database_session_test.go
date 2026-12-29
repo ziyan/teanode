@@ -13,6 +13,7 @@ import (
 // TestSessionRoundTrip covers what the authenticator does on every request,
 // against the real column types rather than a map.
 func TestSessionRoundTrip(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	ziyan := dbtest.CreateUser(t, database, "ziyan")
@@ -67,6 +68,7 @@ func TestSessionRoundTrip(t *testing.T) {
 // instances touching the same session do not both write and a flush that lost
 // a race cannot move the column backwards.
 func TestTouchSessionIsThrottled(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	ziyan := dbtest.CreateUser(t, database, "ziyan")
@@ -113,6 +115,7 @@ func TestTouchSessionIsThrottled(t *testing.T) {
 // TestRevokeAndList covers the list the settings page shows, including that a
 // revoked session stays visible for a while rather than vanishing.
 func TestRevokeAndList(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	ziyan := dbtest.CreateUser(t, database, "ziyan")
@@ -177,6 +180,7 @@ func TestRevokeAndList(t *testing.T) {
 // TestScavenge removes what nobody is looking at any more, and keeps what
 // somebody might be.
 func TestScavenge(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	ziyan := dbtest.CreateUser(t, database, "ziyan")
@@ -224,6 +228,7 @@ func TestScavenge(t *testing.T) {
 // TestTokenRoundTrip is the same for tokens, which differ in having a name and
 // in usually having no expiry at all.
 func TestTokenRoundTrip(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	ziyan := dbtest.CreateUser(t, database, "ziyan")

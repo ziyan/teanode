@@ -13,6 +13,7 @@ import (
 // batch there. The turn is judged by the whole conversation, not by the part
 // after the mark, so the answer is not filed.
 func TestAFilingWindowThatStartsAfterThePrivateCallLeavesOutTheAnswer(t *testing.T) {
+	t.Parallel()
 	message := func(id string, role llm.Role, content, toolName, arguments string) *models.AgentMessage {
 		found := &models.AgentMessage{ID: id, Role: string(role), Content: content}
 		if toolName != "" {

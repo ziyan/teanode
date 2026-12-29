@@ -104,6 +104,7 @@ func duplicateOfByProviderId(t *testing.T, tx db.Transaction, agentId string) ma
 // duplicate; two charges on one account, and a different amount or day,
 // are none.
 func TestMirroredFinanceTransactionsWithinOneSource(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createPlaidFinanceFixture(t, database, "mirrored-one-source")
@@ -159,6 +160,7 @@ func TestMirroredFinanceTransactionsWithinOneSource(t *testing.T) {
 // Copies are looked for within one connection only: the same fee from
 // two finance sources is two charges.
 func TestMirroredFinanceTransactionsNeverAcrossSources(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createPlaidFinanceFixture(t, database, "mirrored-two-sources")
@@ -197,6 +199,7 @@ func TestMirroredFinanceTransactionsNeverAcrossSources(t *testing.T) {
 // counted copy that is removed count one of them, a copy whose amount
 // changed counts again, and a copy arriving later never takes over.
 func TestMirroredFinanceTransactionsAreDecidedAgain(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createPlaidFinanceFixture(t, database, "mirrored-again")
@@ -239,6 +242,7 @@ func TestMirroredFinanceTransactionsAreDecidedAgain(t *testing.T) {
 // taking that back hands it to detection, which marks it again at once.
 // Counting one that is not a duplicate is refused.
 func TestMirroredFinanceTransactionCountedByThePerson(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createPlaidFinanceFixture(t, database, "mirrored-person")
@@ -287,6 +291,7 @@ func TestMirroredFinanceTransactionCountedByThePerson(t *testing.T) {
 // deleted: spending, income, cash flow, merchant months and the spending
 // summary each count the charge once.
 func TestMirroredFinanceTransactionsCountOnce(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createPlaidFinanceFixture(t, database, "mirrored-totals")
@@ -401,6 +406,7 @@ func containsLine(text, line string) bool {
 // holds accounts from different ones, whose same-day fees are separate
 // charges.
 func TestMirroredFinanceTransactionsOnlyInPlaidSources(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	for _, sourceType := range []finance.ProviderKind{finance.ProviderKindSimpleFIN, finance.ProviderKindStatement} {
@@ -421,6 +427,7 @@ func TestMirroredFinanceTransactionsOnlyInPlaidSources(t *testing.T) {
 // and neither are two brokerage accounts with a deposit account beside
 // them.
 func TestMirroredFinanceTransactionsOnlyOnInvestmentAccounts(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createPlaidFinanceFixture(t, database, "mirrored-deposit")
@@ -457,6 +464,7 @@ func TestMirroredFinanceTransactionsOnlyOnInvestmentAccounts(t *testing.T) {
 // other. The posted rows that replace the pending ones stay duplicates of
 // the copy that posted first.
 func TestMirroredPendingCopiesCountOnce(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createPlaidFinanceFixture(t, database, "mirrored-pending")
@@ -538,6 +546,7 @@ func countedWireFeeIds(t *testing.T, tx db.Transaction, agentId string) []string
 // times. The copy that posts first counts from then on, whether or not its
 // pending copy was the counted one.
 func TestMirroredCopiesPostingOnDifferentSyncsCountOnce(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	for _, order := range [][]string{{"joint", "individual", "retirement"}, {"individual", "retirement", "joint"}} {
@@ -571,6 +580,7 @@ func TestMirroredCopiesPostingOnDifferentSyncsCountOnce(t *testing.T) {
 // that replaces it counts by the person's word, and detection does not
 // mark it a duplicate of the other account's copy again.
 func TestMirroredPersonCountSurvivesPosting(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createPlaidFinanceFixture(t, database, "mirrored-person-posting")
@@ -610,6 +620,7 @@ func TestMirroredPersonCountSurvivesPosting(t *testing.T) {
 // sync of the source and every count runs, decides them again so exactly
 // one of them counts.
 func TestMirroredCountedCopyDeletedOutsideASync(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createPlaidFinanceFixture(t, database, "mirrored-account-deleted")
@@ -630,6 +641,7 @@ func TestMirroredCountedCopyDeletedOutsideASync(t *testing.T) {
 // A duplicate's category counts for nothing, so it is neither listed as
 // uncategorized nor handed to the categorize model.
 func TestMirroredCopiesAreNotUncategorized(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createPlaidFinanceFixture(t, database, "mirrored-uncategorized")
@@ -695,6 +707,7 @@ func mirroredJointCopy(t *testing.T, database db.Database, fixture financeFixtur
 // Detection waits for the person counting a copy of the same source to
 // finish, so it reads their word rather than what was there before.
 func TestMirroredDetectionWaitsForThePersonCounting(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createPlaidFinanceFixture(t, database, "mirrored-count-lock")
@@ -746,6 +759,7 @@ func TestMirroredDetectionWaitsForThePersonCounting(t *testing.T) {
 // detection wrote it, is left alone: detection checks again that the
 // person has not decided it, on the row as it is by then.
 func TestMirroredDetectionNeverWritesOverThePerson(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createPlaidFinanceFixture(t, database, "mirrored-count-race")
@@ -804,6 +818,7 @@ func TestMirroredDetectionNeverWritesOverThePerson(t *testing.T) {
 // Migration 0144 marks the copies already stored the way detection marks
 // them after a sync, and its reverse takes the columns away again.
 func TestMirroredMigrationMarksStoredCopies(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createPlaidFinanceFixture(t, database, "mirrored-migration")

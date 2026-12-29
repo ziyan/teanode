@@ -20,6 +20,7 @@ import (
 )
 
 func TestRecordingPlaybackHTTPAndQueryKeepOwnershipAndRanges(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	test.Cleanup(closeDatabase)
 	files, err := storage.Open(&storage.Settings{Directory: test.TempDir()})

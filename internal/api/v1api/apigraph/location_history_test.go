@@ -89,6 +89,7 @@ const visitFieldsForTest = `id arrivedAt departedAt durationSeconds accuracyMete
 // that keeps its arrival and its accuracy, and a visit is at a place that is
 // named for now after its city.
 func TestAReportIsOneVisitWhenSentInPieces(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	arrival := ago(40 * time.Minute)
 	departure := ago(10 * time.Minute)
@@ -132,6 +133,7 @@ func TestAReportIsOneVisitWhenSentInPieces(t *testing.T) {
 // A visit that is still going is reported while the latest position is at the
 // place, and not once a later position is somewhere else.
 func TestAVisitNobodyEndedIsNotForEver(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.report(t, world.ada, pointInput(40.0, -75.0, ago(50*time.Minute)), visitInput("k1", 40.0, -75.0, ago(60*time.Minute), ""))
 	stillThere := world.call(t, world.ada, `query { GetLocation { openVisit { id place { placeName } } } }`)["GetLocation"].(map[string]any)
@@ -148,6 +150,7 @@ func TestAVisitNobodyEndedIsNotForEver(t *testing.T) {
 // A second visit near the first is at the same place, and a place keeps the
 // name and label the person gave it.
 func TestVisitsAtOnePlaceAndNamingIt(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.report(t, world.ada, "", visitInput("k1", 40.0, -75.0, ago(300*time.Minute), ago(280*time.Minute)))
 	world.report(t, world.ada, "", visitInput("k2", 40.0002, -75.0002, ago(100*time.Minute), ago(80*time.Minute)))
@@ -209,6 +212,7 @@ func TestVisitsAtOnePlaceAndNamingIt(t *testing.T) {
 // holds the point, and otherwise makes a place called after its city that is
 // not yet named, so that it is named from OpenStreetMap after the commit.
 func TestCheckInWithCoordinatesOnly(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	placeAt := func(placeId string) *models.Place {
 		var found *models.Place
@@ -247,6 +251,7 @@ func TestCheckInWithCoordinatesOnly(t *testing.T) {
 // A check-in ends the visit in progress and starts one, at an existing place or
 // a found one.
 func TestCheckInEndsTheVisitInProgress(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.report(t, world.ada, pointInput(40.0, -75.0, ago(20*time.Minute)), visitInput("k1", 40.0, -75.0, ago(60*time.Minute), ""))
 	checked := world.call(t, world.ada, `mutation { CheckIn(latitudeDegrees: 40.0004, longitudeDegrees: -75.0004, placeName: "Corner Cafe", osmType: "node", osmId: 42, osmCategory: "amenity=cafe") { `+visitFieldsForTest+` } }`)["CheckIn"].(map[string]any)
@@ -273,6 +278,7 @@ func TestCheckInEndsTheVisitInProgress(t *testing.T) {
 
 // A batch that is wrong anywhere is refused whole, in words.
 func TestAReportThatIsWrongIsRefusedWhole(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	cases := map[string][2]string{
 		"not on the earth":   {pointInput(95, 0, ago(time.Minute)), ""},
@@ -305,6 +311,7 @@ func TestAReportThatIsWrongIsRefusedWhole(t *testing.T) {
 
 // Positions of a path: at most two days and the person's own.
 func TestThePathOfADayHasLimits(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.report(t, world.ada, pointInput(1, 1, ago(3*time.Hour))+","+pointInput(1.001, 1, ago(2*time.Hour)), "")
 	points := world.call(t, world.ada, fmt.Sprintf(`query { ListLocationPoints(from: %q, until: %q) { latitudeDegrees locationSource } }`, ago(24*time.Hour), ago(0)))["ListLocationPoints"].([]any)
@@ -317,6 +324,7 @@ func TestThePathOfADayHasLimits(t *testing.T) {
 
 // Erasing history deletes a range, and the places that leaves unused.
 func TestErasingHistory(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.report(t, world.ada, pointInput(1, 1, ago(5*time.Hour)), visitInput("k1", 1, 1, ago(5*time.Hour), ago(4*time.Hour)))
 	erased := world.call(t, world.ada, `mutation { EraseLocationHistory { pointCount visitCount placeCount } }`)["EraseLocationHistory"].(map[string]any)
@@ -329,6 +337,7 @@ func TestErasingHistory(t *testing.T) {
 // Another person's location is reached only as far as it is shared, and only
 // while the two share a circle.
 func TestWhoReachesWhoseLocation(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
 	world.report(t, world.ada, pointInput(40, -75, ago(5*time.Minute)), visitInput("k1", 40, -75, ago(60*time.Minute), ago(30*time.Minute)))
@@ -396,6 +405,7 @@ func (self *locationWorld) makeNobody(t *testing.T) *models.User {
 
 // A person without location:use is refused everything, as not found.
 func TestLocationNeedsItsPermission(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	nobody := world.makeNobody(t)
 	for _, document := range []string{
@@ -412,6 +422,7 @@ func TestLocationNeedsItsPermission(t *testing.T) {
 // With the provider off, finding places says whose switch it is; with one,
 // the nearby list holds the map's answer and the person's own places.
 func TestPlacesFromTheProvider(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	if err := world.graph.config.Update(func(configuration *config.Configuration) error {
 		configuration.Places.ProviderKind = ""
@@ -491,6 +502,7 @@ func TestPlacesFromTheProvider(t *testing.T) {
 // A place a report made is named at once, whether or not the agent runs, and
 // not before the report is answered; a person's own name is never replaced.
 func TestANewPlaceIsNamedRightAfterTheReport(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	provider := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
@@ -547,7 +559,7 @@ func (self *locationWorld) listedVisits(t *testing.T, user *models.User, base ti
 // person has gone on, and a visit that was joined before the one between its
 // parts arrived is split again.
 func TestVisitsDeliveredInAnyOrderEndUpAsInOrder(t *testing.T) {
-	world := newLocationWorld(t)
+	t.Parallel()
 	base := time.Now().Add(-12 * time.Hour).Truncate(time.Minute)
 	at := func(minutes int) string {
 		return base.Add(time.Duration(minutes) * time.Minute).UTC().Format(time.RFC3339)
@@ -557,115 +569,128 @@ func TestVisitsDeliveredInAnyOrderEndUpAsInOrder(t *testing.T) {
 		longitude                               = -75.0
 	)
 
-	// Home, work, and home again.
-	deliverInEveryOrder(t, world, base, []string{
-		visitInput("home-1", homeLatitude, longitude, at(0), ""),
-		visitInput("home-1", homeLatitude, longitude, "", at(60)),
-		visitInput("work-1", workLatitude, longitude, at(60), ""),
-		visitInput("work-1", workLatitude, longitude, "", at(300)),
-		visitInput("home-2", homeLatitude, longitude, at(330), ""),
-		visitInput("home-2", homeLatitude, longitude, "", at(500)),
-	}, []string{"0 to 60", "60 to 300", "330 to 500"})
+	t.Run("home, work, home", func(t *testing.T) {
+		t.Parallel()
+		deliverInEveryOrder(t, base, []string{
+			visitInput("home-1", homeLatitude, longitude, at(0), ""),
+			visitInput("home-1", homeLatitude, longitude, "", at(60)),
+			visitInput("work-1", workLatitude, longitude, at(60), ""),
+			visitInput("work-1", workLatitude, longitude, "", at(300)),
+			visitInput("home-2", homeLatitude, longitude, at(330), ""),
+			visitInput("home-2", homeLatitude, longitude, "", at(500)),
+		}, []string{"0 to 60", "60 to 300", "330 to 500"})
+	})
 
-	// Home, the gym, and home again, the last still going.
-	deliverInEveryOrder(t, world, base, []string{
-		visitInput("home-1", homeLatitude, longitude, at(0), ""),
-		visitInput("home-1", homeLatitude, longitude, "", at(100)),
-		visitInput("gym-1", gymLatitude, longitude, at(100), ""),
-		visitInput("gym-1", gymLatitude, longitude, "", at(160)),
-		visitInput("home-2", homeLatitude, longitude, at(170), ""),
-		visitInput("work-1", workLatitude, longitude, at(400), ""),
-	}, []string{"0 to 100", "100 to 160", "170 to 400", "400 to open"})
+	// The last visit is still going.
+	t.Run("home, gym, home, work", func(t *testing.T) {
+		t.Parallel()
+		deliverInEveryOrder(t, base, []string{
+			visitInput("home-1", homeLatitude, longitude, at(0), ""),
+			visitInput("home-1", homeLatitude, longitude, "", at(100)),
+			visitInput("gym-1", gymLatitude, longitude, at(100), ""),
+			visitInput("gym-1", gymLatitude, longitude, "", at(160)),
+			visitInput("home-2", homeLatitude, longitude, at(170), ""),
+			visitInput("work-1", workLatitude, longitude, at(400), ""),
+		}, []string{"0 to 100", "100 to 160", "170 to 400", "400 to open"})
+	})
 }
 
 // deliverInEveryOrder sends the events, one report each, in every order of
-// them (by Heap's algorithm), and checks that the person's visits end up the
-// ones the first order, which is the order they happened in, makes.
-func deliverInEveryOrder(t *testing.T, world *locationWorld, base time.Time, events []string, wantSuffixes []string) {
+// them, and compares each result with the one in order. The orders that start
+// with one event have a database of their own, so that they run side by side.
+func deliverInEveryOrder(t *testing.T, base time.Time, events []string, wantSuffixes []string) {
 	t.Helper()
-	erase := func() {
-		world.call(t, world.ada, `mutation { EraseLocationHistory { visitCount } }`)
-		// Each order starts with the allowance for new places full.
-		world.graph.locationLimits()
-		world.graph.locationLimitsValue = newLocationRateLimits()
+	inOrder := make([]int, len(events))
+	for index := range inOrder {
+		inOrder[index] = index
 	}
-	erase()
-	for _, event := range events {
-		world.report(t, world.ada, "", event)
+	orderCountEach := 1
+	for count := 2; count < len(events); count++ {
+		orderCountEach *= count
 	}
-	inOrder := world.listedVisits(t, world.ada, base)
-	if len(inOrder) != len(wantSuffixes) {
-		t.Fatalf("in order: %v, want %v", inOrder, wantSuffixes)
+	for first := range events {
+		t.Run(fmt.Sprintf("starting with event %d", first), func(t *testing.T) {
+			t.Parallel()
+			world := newLocationWorld(t)
+			deliver := func(order []int) []string {
+				world.call(t, world.ada, `mutation { EraseLocationHistory { visitCount } }`)
+				// Each order starts with the allowance for new places full.
+				world.graph.locationLimits()
+				world.graph.locationLimitsValue = newLocationRateLimits()
+				for _, index := range order {
+					world.report(t, world.ada, "", events[index])
+				}
+				return world.listedVisits(t, world.ada, base)
+			}
+			want := deliver(inOrder)
+			if len(want) != len(wantSuffixes) {
+				t.Fatalf("in order: %v, want %v", want, wantSuffixes)
+			}
+			for index, suffix := range wantSuffixes {
+				if !strings.HasSuffix(want[index], " "+suffix) {
+					t.Fatalf("in order: %v, want %v", want, wantSuffixes)
+				}
+			}
+			orders := ordersStartingWith([]int{first}, len(events))
+			if len(orders) != orderCountEach {
+				t.Fatalf("%d orders, want %d", len(orders), orderCountEach)
+			}
+			for _, order := range orders {
+				if got := deliver(order); !areSameVisits(got, want) {
+					t.Errorf("order %v: %v, in order %v", order, got, want)
+				}
+			}
+		})
 	}
-	for index, want := range wantSuffixes {
-		if !strings.HasSuffix(inOrder[index], " "+want) {
-			t.Fatalf("in order: %v, want %v", inOrder, wantSuffixes)
-		}
-	}
+}
 
-	order := make([]int, len(events))
-	for index := range order {
-		order[index] = index
+// ordersStartingWith is every order of the numbers below count that begins
+// with these.
+func ordersStartingWith(started []int, count int) [][]int {
+	if len(started) == count {
+		return [][]int{started}
 	}
-	orderCount, lastOrder := 0, ""
-	t.Cleanup(func() {
-		if t.Failed() {
-			t.Logf("the last order started was %s", lastOrder)
+	var orders [][]int
+	for next := range count {
+		if !slices.Contains(started, next) {
+			orders = append(orders, ordersStartingWith(append(slices.Clone(started), next), count)...)
 		}
-	})
-	var permute func(size int)
-	permute = func(size int) {
-		if size == 1 {
-			orderCount++
-			lastOrder = fmt.Sprint(order)
-			erase()
-			for _, index := range order {
-				world.report(t, world.ada, "", events[index])
-			}
-			// Place ids differ after an erase: compare the times, and which
-			// visits are at the same place.
-			got := world.listedVisits(t, world.ada, base)
-			if len(got) != len(inOrder) {
-				t.Errorf("order %v: %v, in order %v", order, got, inOrder)
-				return
-			}
-			for first := range got {
-				if got[first][strings.Index(got[first], " "):] != inOrder[first][strings.Index(inOrder[first], " "):] {
-					t.Errorf("order %v: %v, in order %v", order, got, inOrder)
-					return
-				}
-				for second := range got {
-					if (strings.Fields(got[first])[0] == strings.Fields(got[second])[0]) != (strings.Fields(inOrder[first])[0] == strings.Fields(inOrder[second])[0]) {
-						t.Errorf("order %v: places %v, in order %v", order, got, inOrder)
-						return
-					}
-				}
-			}
-			return
+	}
+	return orders
+}
+
+// areSameVisits compares the times of two lists of visits, and which visits
+// are at the same place: the ids of places differ after an erase.
+func areSameVisits(got, want []string) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	split := func(visit string) (string, string) {
+		placeId, times, _ := strings.Cut(visit, " ")
+		return placeId, times
+	}
+	for first := range got {
+		gotPlace, gotTimes := split(got[first])
+		wantPlace, wantTimes := split(want[first])
+		if gotTimes != wantTimes {
+			return false
 		}
-		for index := 0; index < size; index++ {
-			permute(size - 1)
-			if size%2 == 1 {
-				order[0], order[size-1] = order[size-1], order[0]
-			} else {
-				order[index], order[size-1] = order[size-1], order[index]
+		for second := range got {
+			gotOther, _ := split(got[second])
+			wantOther, _ := split(want[second])
+			if (gotPlace == gotOther) != (wantPlace == wantOther) {
+				return false
 			}
 		}
 	}
-	permute(len(order))
-	factorial := 1
-	for count := 2; count <= len(events); count++ {
-		factorial *= count
-	}
-	if orderCount != factorial {
-		t.Fatalf("%d orders, want %d", orderCount, factorial)
-	}
+	return true
 }
 
 // A person at the most places they may have loses only the visit that needs a
 // new place: the positions and the visits at places they have are stored, and
 // the answer says how many visits were left out.
 func TestAReportAtTheMostPlacesLeavesOutOnlyTheVisitThatNeedsAPlace(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		for index := 0; index < db.PlaceCountMost; index++ {
@@ -690,6 +715,7 @@ func TestAReportAtTheMostPlacesLeavesOutOnlyTheVisitThatNeedsAPlace(t *testing.T
 // places it made: a full report of new places passes, and a report that made
 // none takes nothing.
 func TestTheAllowanceForNewPlacesIsTakenAfterTheReportForThePlacesItMade(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	available := func() int64 { return world.graph.locationLimits().newPlaces.For(world.ada.ID).Available() }
 	const visitCountMost = 50
@@ -715,6 +741,7 @@ func TestTheAllowanceForNewPlacesIsTakenAfterTheReportForThePlacesItMade(t *test
 // location is shared with that the person left, and a visit with only an
 // arrival that they arrived.
 func TestANewClosedVisitIsToldAsALeaving(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	reported := func(arrivedAt, departedAt *time.Time) *visitNotice {
 		var notice *visitNotice
@@ -745,6 +772,7 @@ func TestANewClosedVisitIsToldAsALeaving(t *testing.T) {
 // the phone saying again where the person is: it joins that visit and is not
 // told. An arrival at another place is.
 func TestAnArrivalWhereThePersonAlreadyIsIsNotTold(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	reported := func(key string, source models.VisitSource, latitude float64, arrivedAt time.Time) *visitNotice {
 		var notice *visitNotice
@@ -779,6 +807,7 @@ func TestAnArrivalWhereThePersonAlreadyIsIsNotTold(t *testing.T) {
 // Everybody who shares with the viewer is described from one read of the
 // positions and one of the visits in progress.
 func TestListSharedLocationsDescribesEverySharer(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	circleId := world.makeCircle(t, world.ada, "Neighbors")
 	world.join(t, world.ada, circleId, world.ben)
@@ -889,6 +918,7 @@ func (self *locationWorld) addressProvider(t *testing.T) *providerRequests {
 // caller has a place, and puts the matches nearest the place being given an
 // address first.
 func TestSearchAddressesFromTheProvider(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	const search = `query { SearchAddresses(query: "6 rue example") { placeName addressText latitudeDegrees longitudeDegrees distanceMeters placeId placeLabel isNamedByPerson } }`
 	if message := world.refused(t, world.ada, search); !strings.Contains(message, "operator") || !strings.Contains(message, "OpenStreetMap") {
@@ -973,6 +1003,7 @@ func TestSearchAddressesFromTheProvider(t *testing.T) {
 // A labeled place moved to an address keeps its label, holds the address, is
 // called by the first part of it, and is left alone by the naming job.
 func TestSavePlaceMovedToATypedAddress(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	requests := world.addressProvider(t)
 
@@ -1016,6 +1047,7 @@ func TestSavePlaceMovedToATypedAddress(t *testing.T) {
 // An address the place provider does not know is kept as typed, on a place
 // that stays where it is, keeps its label, and is not named again.
 func TestSavePlaceKeepsATypedAddressWithoutMovingThePlace(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	requests := world.addressProvider(t)
 
@@ -1064,6 +1096,7 @@ func TestSavePlaceKeepsATypedAddressWithoutMovingThePlace(t *testing.T) {
 // address and the name and leaves the place to the naming job no more than
 // before.
 func TestSavePlaceMadeFromATypedAddressKeepsItWhenMoved(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	requests := world.addressProvider(t)
 
@@ -1093,6 +1126,7 @@ func TestSavePlaceMadeFromATypedAddressKeepsItWhenMoved(t *testing.T) {
 
 // A check-in keeps the accuracy the device reported on its visit.
 func TestCheckInKeepsTheAccuracy(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	answer := world.call(t, world.ada, `mutation { CheckIn(latitudeDegrees: 40.0, longitudeDegrees: -75.0, accuracyMeters: 850) { accuracyMeters } }`)["CheckIn"].(map[string]any)
 	if answer["accuracyMeters"] != 850.0 {
@@ -1108,6 +1142,7 @@ func TestCheckInKeepsTheAccuracy(t *testing.T) {
 // Typing an address for home uses the place the caller already has there, and
 // makes one that is not renamed when there is none.
 func TestMakingHomeFromAnAddressReusesAnOwnPlaceThere(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	requests := world.addressProvider(t)
 
@@ -1137,6 +1172,7 @@ func TestMakingHomeFromAnAddressReusesAnOwnPlaceThere(t *testing.T) {
 // One place is read by its id: the caller's own, another person's at history
 // level; not below it, and an unknown id is not found.
 func TestReadPlaceByID(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
 	world.report(t, world.ada, pointInput(40, -75, ago(5*time.Minute)), visitInput("k1", 40, -75, ago(60*time.Minute), ago(30*time.Minute)))
@@ -1170,6 +1206,7 @@ func TestReadPlaceByID(t *testing.T) {
 // what the caller sees comes back and shows in what they see: While Using
 // sees where people are and no visits, Location off sees nobody.
 func TestAPhoneThatCannotRecordVisitsSeesNobodysVisits(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
 	world.report(t, world.ada, pointInput(40, -75, ago(5*time.Minute)), visitInput("k1", 40, -75, ago(60*time.Minute), ago(30*time.Minute)))
@@ -1211,6 +1248,7 @@ func TestAPhoneThatCannotRecordVisitsSeesNobodysVisits(t *testing.T) {
 // The places of somebody who shares their history carry how often and when
 // last they were there, as the owner's own list does.
 func TestAViewerSeesTheVisitCountOfASharedPlace(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
 	world.report(t, world.ada, "", visitInput("k1", 40, -75, ago(5*time.Hour), ago(4*time.Hour))+","+visitInput("k2", 40, -75, ago(3*time.Hour), ago(2*time.Hour)))

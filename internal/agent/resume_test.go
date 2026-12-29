@@ -144,6 +144,7 @@ func (self *resumeWorld) modelCalls() int {
 // look found answered is left as it is, and a second start does not carry
 // the first on again.
 func TestARestartCarriesOnTheTurnItCut(t *testing.T) {
+	t.Parallel()
 	world := newResumeWorld(t)
 	cut := world.conversation(t, models.AgentConversationMain,
 		&models.AgentMessage{Role: "user", Content: "Find the invoice from the plumber."},
@@ -189,6 +190,7 @@ func TestARestartCarriesOnTheTurnItCut(t *testing.T) {
 // the conversation ends on a tool result of a turn that began with the
 // marker, which is not the person's.
 func TestARestartDoesNotCarryOnACarriedOnTurnAgain(t *testing.T) {
+	t.Parallel()
 	world := newResumeWorld(t)
 	world.conversation(t, models.AgentConversationMain,
 		&models.AgentMessage{Role: "user", Content: "Find the invoice from the plumber."},
@@ -205,6 +207,7 @@ func TestARestartDoesNotCarryOnACarriedOnTurnAgain(t *testing.T) {
 // The person's own message, with nothing after it, is a turn cut before it
 // began.
 func TestARestartAnswersAMessageItCutBeforeTheFirstRound(t *testing.T) {
+	t.Parallel()
 	world := newResumeWorld(t)
 	cut := world.conversation(t, models.AgentConversationMain,
 		&models.AgentMessage{Role: "user", Content: "Remind me what I asked for."},
@@ -219,6 +222,7 @@ func TestARestartAnswersAMessageItCutBeforeTheFirstRound(t *testing.T) {
 // person stopped, one that failed, a card waiting for the person, a turn
 // the agent began on its own, and the record of a background job.
 func TestARestartLeavesAlonePeopleWhoWereNotWaiting(t *testing.T) {
+	t.Parallel()
 	world := newResumeWorld(t)
 	person := &models.AgentMessage{Role: "user", Content: "Find the invoice from the plumber."}
 	call := func() *models.AgentMessage {
@@ -265,6 +269,7 @@ func TestARestartLeavesAlonePeopleWhoWereNotWaiting(t *testing.T) {
 // A turn cut twenty minutes before the start is too old to answer out of
 // the blue; the person has moved on.
 func TestARestartLeavesATurnTwentyMinutesOldAlone(t *testing.T) {
+	t.Parallel()
 	world := newResumeWorld(t)
 	cut := world.conversation(t, models.AgentConversationMain,
 		&models.AgentMessage{Role: "user", Content: "Find the invoice from the plumber."},
@@ -279,6 +284,7 @@ func TestARestartLeavesATurnTwentyMinutesOldAlone(t *testing.T) {
 
 // At most three conversations of an agent are carried on, the newest first.
 func TestARestartCarriesOnTheNewestFewConversations(t *testing.T) {
+	t.Parallel()
 	world := newResumeWorld(t)
 	var conversations []*models.AgentConversation
 	for index := 0; index < 5; index++ {
@@ -297,6 +303,7 @@ func TestARestartCarriesOnTheNewestFewConversations(t *testing.T) {
 
 // With the agent off for this person nothing is carried on.
 func TestARestartLeavesAnAgentThatIsOffAlone(t *testing.T) {
+	t.Parallel()
 	world := newResumeWorld(t)
 	cut := world.conversation(t, models.AgentConversationMain, &models.AgentMessage{Role: "user", Content: "Hello"})
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {

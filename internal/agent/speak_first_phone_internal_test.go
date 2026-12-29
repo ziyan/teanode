@@ -8,6 +8,7 @@ import (
 // Location is offered on the tour only to a person who may use it, and it is
 // the last of the offers that cost nothing to set up, before mail.
 func TestPhoneTourOffersLocationOnlyWhenThePersonCanUseIt(t *testing.T) {
+	t.Parallel()
 	without := phoneTourInstructions(phoneTourFacts{isPushEnabled: true})
 	if strings.Contains(without, "Location") {
 		t.Errorf("Location is offered to a person without location:use:\n%s", without)
@@ -27,6 +28,7 @@ func TestPhoneTourOffersLocationOnlyWhenThePersonCanUseIt(t *testing.T) {
 // Health is offered on the tour only to a person who may use it, and the
 // offer says the agent reads it only once they let it.
 func TestPhoneTourOffersHealthOnlyWhenThePersonCanUseIt(t *testing.T) {
+	t.Parallel()
 	without := phoneTourInstructions(phoneTourFacts{isPushEnabled: true})
 	if strings.Contains(without, "Health") {
 		t.Errorf("Health is offered to a person without health:use:\n%s", without)
@@ -42,6 +44,7 @@ func TestPhoneTourOffersHealthOnlyWhenThePersonCanUseIt(t *testing.T) {
 // An Android phone is not offered Siri, Control Center or the Apple Health
 // words, and is told of Health Connect instead.
 func TestPhoneTourOnAnAndroidPhoneOffersNothingOfApple(test *testing.T) {
+	test.Parallel()
 	text := phoneTourInstructions(phoneTourFacts{isPushEnabled: true, isVoiceOn: true, hasHealth: true, hasMailbox: true, isAndroid: true})
 	for _, unwanted := range []string{"Siri", "Control Center", "Apple", "Lock Screen", "iPhone"} {
 		if strings.Contains(text, unwanted) {

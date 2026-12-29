@@ -9,6 +9,7 @@ import (
 )
 
 func TestDeviceCursorPreservesLegacyMaps(test *testing.T) {
+	test.Parallel()
 	now := time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
 	for _, original := range []map[string]any{
 		nil, {}, {"after": "fixture-page"},
@@ -42,6 +43,7 @@ func TestDeviceCursorPreservesLegacyMaps(test *testing.T) {
 }
 
 func TestDeviceCursorRejectsUnsafePersistedValues(test *testing.T) {
+	test.Parallel()
 	now := time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
 	for _, cursor := range []map[string]any{
 		{"after": 12}, {cursorKnownID: []string{"invalid"}}, {cursorKnownSent: true},
@@ -56,6 +58,7 @@ func TestDeviceCursorRejectsUnsafePersistedValues(test *testing.T) {
 }
 
 func TestInvalidDeviceCursorStopsBeforeDeviceAccess(test *testing.T) {
+	test.Parallel()
 	worker := &Agent{}
 	if _, _, err := worker.readFromComputer(test.Context(), nil, nil, map[string]any{"after": 42}); err == nil {
 		test.Fatal("invalid cursor reached device access")
@@ -63,6 +66,7 @@ func TestInvalidDeviceCursorStopsBeforeDeviceAccess(test *testing.T) {
 }
 
 func TestFuturePassCannotSweepFreshDocuments(test *testing.T) {
+	test.Parallel()
 	if shouldSweepIngestPass(map[string]any{cursorPassSeen: 1}, time.Now().Add(time.Hour), time.Now()) {
 		test.Fatal("future pass authorized sweeping")
 	}

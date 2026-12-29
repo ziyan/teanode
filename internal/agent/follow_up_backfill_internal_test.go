@@ -13,6 +13,7 @@ import (
 )
 
 func TestLooksLikeFollowUp(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct {
 		category, subject string
 		want              bool
@@ -100,6 +101,7 @@ func (self *alertFixture) backfill(t *testing.T, now time.Time, isForced bool) i
 // form, an RSVP or a notice; never junk, phishing or promotions, never one
 // filed in Junk or Trash, never one that was not sorted, and not chatter.
 func TestBackfillChoosesTheMessagesThatLookLikeFollowUps(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixture(t)
 	inbox, junk, trash := models.MailboxFolderKindInbox, models.MailboxFolderKindJunk, models.MailboxFolderKindTrash
 	chosen := map[string]*models.Mail{
@@ -164,6 +166,7 @@ func TestBackfillChoosesTheMessagesThatLookLikeFollowUps(t *testing.T) {
 // Every message that looks like a follow-up is queued, however many and
 // however old, the newest first.
 func TestBackfillQueuesEveryMessageTheNewestFirst(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixture(t)
 	const count = 160
 	for index := 0; index < count; index++ {
@@ -182,6 +185,7 @@ func TestBackfillQueuesEveryMessageTheNewestFirst(t *testing.T) {
 // can read. Run on demand it runs again, and the extract jobs already
 // waiting are not doubled.
 func TestBackfillRunsOnceAndOnDemandAgain(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixture(t)
 	first := fixture.fileSorted(t, "Your water statement is ready", "notification", false, 4, models.MailboxFolderKindInbox)
 	now := time.Now()
@@ -228,6 +232,7 @@ func TestBackfillRunsOnceAndOnDemandAgain(t *testing.T) {
 }
 
 func TestBackfillWaitsForAlertsAndAMailbox(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixture(t)
 	fixture.fileSorted(t, "Your water statement is ready", "notification", false, 4, models.MailboxFolderKindInbox)
 	now := time.Now()
@@ -287,6 +292,7 @@ func TestBackfillWaitsForAlertsAndAMailbox(t *testing.T) {
 // stalled, once), and a bill long past, while a bill only a few days past is
 // told as overdue, once.
 func TestBackfilledFollowUpsWhoseDayHasGoneAreNotAnnounced(t *testing.T) {
+	t.Parallel()
 	fixture := newAlertFixtureWith(t, "", "UTC")
 	today := time.Now().UTC()
 	day := func(daysAgo int) string { return today.AddDate(0, 0, -daysAgo).Format(time.DateOnly) }
@@ -327,6 +333,7 @@ func TestBackfilledFollowUpsWhoseDayHasGoneAreNotAnnounced(t *testing.T) {
 // them, offers no cards, and no message offers an appointment whose time
 // has come; an all-day one lasts until its day is over.
 func TestOnlyCurrentProposalsAreOffered(t *testing.T) {
+	t.Parallel()
 	location := time.UTC
 	now := time.Date(2026, 10, 16, 15, 0, 0, 0, location)
 	proposals := []models.MailProposal{

@@ -24,6 +24,7 @@ import (
 // and so a listing or a count that has words is read in phases: no database
 // transaction is open while the model is asked.
 func TestSearchingPhotosEmbedsTheWordsWithNoTransactionOpen(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	watched := &queryTransactionDatabase{Database: world.database}
 	world.graph.database = watched

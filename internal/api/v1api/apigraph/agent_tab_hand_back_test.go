@@ -23,6 +23,7 @@ import (
 // something else and stays open, as does a question. Naming a request by
 // its run and call answers that one instead.
 func TestHandingBackAnswersOnlyTheNewestRequestOrTheOneNamed(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

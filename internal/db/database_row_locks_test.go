@@ -14,6 +14,7 @@ import (
 // row. Two instances doing that at once take turns, so neither change is
 // written over by the other.
 func TestChangingOneDeliveryAtOnceLosesNoChange(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	test.Cleanup(closeDatabase)
 	var deliveryId string
@@ -65,6 +66,7 @@ func TestChangingOneDeliveryAtOnceLosesNoChange(test *testing.T) {
 // and another instance asking meanwhile is not given those, nor made to wait
 // for them.
 func TestRecurringEventsBeingExtendedAreNotGivenToAnotherInstance(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	test.Cleanup(closeDatabase)
 	var objectId string

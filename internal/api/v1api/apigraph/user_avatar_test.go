@@ -185,6 +185,7 @@ func avatarAddress(t *testing.T, data map[string]any, operation string) string {
 }
 
 func TestAPersonSetsAndRemovesTheirOwnPicture(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 
 	data, errors := world.ask(t, world.person, setAvatar("", picture(t, color.RGBA{R: 200, A: 255})))
@@ -268,6 +269,7 @@ func TestAPersonSetsAndRemovesTheirOwnPicture(t *testing.T) {
 }
 
 func TestAPictureThatCannotBeUsedIsRefusedInPlainWords(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	for name, content := range map[string]string{
 		"text":   base64.StdEncoding.EncodeToString([]byte("not a picture")),
@@ -289,6 +291,7 @@ func TestAPictureThatCannotBeUsedIsRefusedInPlainWords(t *testing.T) {
 }
 
 func TestChangingSomebodyElsesPictureNeedsUserManage(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	content := picture(t, color.RGBA{G: 200, A: 255})
 
@@ -320,6 +323,7 @@ func TestChangingSomebodyElsesPictureNeedsUserManage(t *testing.T) {
 }
 
 func TestWhoMayFetchAPicture(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	if _, errors := world.ask(t, world.person, setAvatar("", picture(t, color.RGBA{R: 90, A: 255}))); len(errors) > 0 {
 		t.Fatalf("SetUserAvatar: %v", errors)
@@ -352,6 +356,7 @@ func TestWhoMayFetchAPicture(t *testing.T) {
 }
 
 func TestCanSeeAvatarIsTheOnePlaceThatDecides(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 
 	principalOf := func(user *models.User, permissions ...models.Grant) *api.Principal {
@@ -387,6 +392,7 @@ func TestCanSeeAvatarIsTheOnePlaceThatDecides(t *testing.T) {
 // A chat shows each member's name to the others, so the picture goes with it:
 // for as long as they are both in it, whatever circles they share.
 func TestPeopleInAChatTogetherSeeEachOthersPicture(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	own := &api.Principal{User: world.other, Permissions: models.NewEffectivePermissions(nil)}
 	canSee := func() bool {
@@ -429,6 +435,7 @@ func TestPeopleInAChatTogetherSeeEachOthersPicture(t *testing.T) {
 }
 
 func TestTheSessionAndTheUserListCarryThePicture(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	if _, errors := world.ask(t, world.person, setAvatar("", picture(t, color.RGBA{R: 90, A: 255}))); len(errors) > 0 {
 		t.Fatalf("SetUserAvatar: %v", errors)
@@ -463,6 +470,7 @@ func TestTheSessionAndTheUserListCarryThePicture(t *testing.T) {
 // and the picture goes up inside the mutation, so a signed-in request has
 // room for the eight megabytes a picture may be.
 func TestAPhotographLargerThanAStrangersRequestGoesUp(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	noise := image.NewNRGBA(image.Rect(0, 0, 700, 700))
 	seed := uint32(1)
@@ -496,6 +504,7 @@ func TestAPhotographLargerThanAStrangersRequestGoesUp(t *testing.T) {
 // Deleting an account deletes the file its picture was kept in: no row names
 // it any more, and nothing else would.
 func TestDeletingAnAccountDeletesItsPictureFile(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	if _, errors := world.ask(t, world.other, setAvatar("", picture(t, color.RGBA{R: 200, A: 255}))); len(errors) > 0 {
 		t.Fatalf("SetUserAvatar: %v", errors)

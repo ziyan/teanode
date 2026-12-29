@@ -11,6 +11,7 @@ import (
 // marks them @you, and the server names them, so the night reads the
 // conversation as one they were in.
 func TestAPostMarkedYouIsThePersons(t *testing.T) {
+	t.Parallel()
 	owner := &models.User{Username: "sam"}
 	entry := computer.ScanEntry{
 		Kind: "chat", Hash: "unchanged-hash",
