@@ -105,7 +105,7 @@ func (self *mainChatFixture) attachment(test *testing.T, attachmentId string) *m
 
 // A file sent to the main chat is posted there as a file the agent handed
 // over: a marked line saying who sent it, the call, the file as its answer,
-// and the caption, which is what the phone and a chat app are told.
+// and the caption, which is what the phone is told.
 func TestAFileSentToTheMainChatIsPostedAsAHandedOverFile(t *testing.T) {
 	t.Parallel()
 	fixture := newMainChatFixture(t)

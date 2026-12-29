@@ -406,7 +406,7 @@ data class AgentServerSettings(
     companion object {
         /** The features in the order the dashboard lists them. */
         val FEATURE_NAMES = listOf(
-            "triage", "summaries", "draftReplies", "search", "research", "autoReply", "ask", "schedules", "browser", "connectedServers", "computer", "chatApps",
+            "triage", "summaries", "draftReplies", "search", "research", "autoReply", "ask", "schedules", "browser", "connectedServers", "computer",
             "skills", "subagents", "remember", "knowledge", "dreaming",
         )
 

@@ -96,7 +96,7 @@ var areaTables = map[Area][]string{
 	},
 	AreaOther: {
 		"acme_challenge", "addressbook", "agent", "agent_alert", "agent_alert_candidate", "agent_alert_mute",
-		"agent_background_work", "agent_billed_day", "agent_billing_check", "agent_budget", "agent_channel",
+		"agent_background_work", "agent_billed_day", "agent_billing_check", "agent_budget",
 		"agent_evaluation_answer", "agent_evaluation_question", "agent_evaluation_run", "agent_feedback",
 		"agent_follow_up", "agent_goal_activity", "agent_goal_artifact", "agent_job", "agent_mcp_connection",
 		"agent_page_share", "agent_phone", "agent_plan_usage",

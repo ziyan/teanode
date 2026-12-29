@@ -1769,7 +1769,7 @@ public struct AgentServerSettings: Codable, Hashable, Sendable {
     /// The features in the order the dashboard lists them.
     public static let featureNames = [
         "triage", "summaries", "draftReplies", "search", "research", "autoReply", "ask", "schedules", "browser",
-        "connectedServers", "computer", "chatApps", "skills", "subagents", "remember", "knowledge", "dreaming",
+        "connectedServers", "computer", "skills", "subagents", "remember", "knowledge", "dreaming",
     ]
     /// The finance providers and Plaid products, in the order the server
     /// lists them.
@@ -2856,7 +2856,7 @@ extension Documents {
           enabled instructions allowPrivateAddresses skipCertificateCheck
           providers { name kind baseUrl hasApiKey hasBillingApiKey hasRefreshToken account privacyUrl enabled pricingInput pricingOutput pricingCacheRead pricingCacheWrite pricingAudioInput models { model name contextWindow reportedContextWindow pricing { input output cacheRead cacheWrite audioInput } isEnabled usedFor } planUsage { planName observedAt windows { usedPercent windowMinutes resetsAt } } limitedUntil isOutOfCredit }
           models { default fast quick embedding triage research summarize reply ask schedule compact scan synthesize decide categorize transcription embeddingDimensions choices }
-          features { triage summaries draftReplies search research autoReply ask schedules browser connectedServers computer chatApps skills subagents remember knowledge dreaming }
+          features { triage summaries draftReplies search research autoReply ask schedules browser connectedServers computer skills subagents remember knowledge dreaming }
           limits { dailyTokensPerAgent monthlyTokensPerServer dailyCostPerAgent monthlyCostPerServer }
           currency
           search { kind hasApiKey }

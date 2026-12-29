@@ -446,8 +446,7 @@ func FullCatalog() *Catalog {
 	return tools.Build()
 }
 
-// OperationsFor is what a run made for a person outside a request — a
-// scheduled run, a turn from a chat app — may do: what the person may.
+// OperationsFor is what a run outside a request may do as the person.
 func (self *Agent) OperationsFor(ctx context.Context, owner *models.User) (Operations, error) {
 	if self.operations == nil {
 		return nil, fmt.Errorf("agent: no way to act as the person")

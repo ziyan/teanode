@@ -43,7 +43,7 @@ const settingsSelection = `{
 		providers { name kind baseUrl hasApiKey hasBillingApiKey enabled pricingInput pricingOutput pricingCacheRead pricingCacheWrite pricingAudioInput models { ` + agentModelEntryFields + ` } }
 		skillSecrets { skill key hasValue }
 		models { default fast quick embedding triage research summarize reply ask schedule compact choices scan synthesize decide categorize embeddingDimensions }
-		features { triage summaries draftReplies search research autoReply ask schedules browser connectedServers computer chatApps skills subagents remember knowledge dreaming }
+		features { triage summaries draftReplies search research autoReply ask schedules browser connectedServers computer skills subagents remember knowledge dreaming }
 		limits { dailyTokensPerAgent monthlyTokensPerServer dailyCostPerAgent monthlyCostPerServer }
 		search { kind hasApiKey }
 		voice { enabled provider transcriptionModel silenceMS eagerness speechModel speechVoice askModel }

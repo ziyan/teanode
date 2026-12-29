@@ -470,8 +470,8 @@ the agent refused for good.
 
 The agent can ask for this. `ask_to_take_over` with `text` saying what the
 person should do raises a card of the kind `take_over`, kept like a
-question's: it reaches the conversation, the phone ("Your agent needs you")
-and the chat apps, and the dashboard's card opens the Browser page, which shows the request above
+question's: it reaches the conversation and the phone ("Your agent needs you"),
+and the dashboard's card opens the Browser page, which shows the request above
 the picture. Handing the tab back answers the newest open take-over card, and
 only that one, with `models.InteractionHandedBack` and the note: an older one,
 in another conversation or left for days, asked for something else. A reply

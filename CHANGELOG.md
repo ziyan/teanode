@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.262.0] - 2026-12-29
+
+### Removed
+
+- Telegram and Discord integrations. Use the iPhone and Android apps to chat with your agent and receive notifications. (#953)
+
 ## [0.261.1] - 2026-12-29
 
 ### Fixed

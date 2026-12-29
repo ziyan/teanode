@@ -63,7 +63,7 @@ func withoutPrivateHistory(history []llm.ChatMessage, isPrivate []bool) []llm.Ch
 
 // historyForRun is the history as this run may read it. A run the person
 // started reads all of it, so they can go on talking about the note they just
-// had read. Any other run (a chat app, a mail, a goal, a schedule the agent
+// had read. Any other run (a mail, a goal, a schedule the agent
 // wrote, a command left running, a program speaking MCP, a card the person
 // answered after a turn of those) is given the private turns as the marker.
 func (self *AskRun) historyForRun(history []llm.ChatMessage) []llm.ChatMessage {

@@ -20,11 +20,11 @@ func TestOnlyATurnThePersonStartedIsTheirs(t *testing.T) {
 			t.Errorf("a turn the person typed on %q", surface)
 		}
 	}
-	// A surface that is not a person typing: content, chat apps, goals,
+	// A surface that is not a person typing: content, goals,
 	// dreams, the agent writing first, a command left running, a restart
 	// resumed, a program that speaks MCP (another program, not the person),
 	// and no surface at all.
-	for _, surface := range []string{"mcp", "telegram", "discord", "chat", "research", "goal", "background", "resume", "subagent", "speak-first:overnight", "dream", "evaluate", "a-surface-made-up-later", ""} {
+	for _, surface := range []string{"mcp", "chat", "research", "goal", "background", "resume", "subagent", "speak-first:overnight", "dream", "evaluate", "a-surface-made-up-later", ""} {
 		if person(surface).IsStartedByPerson() {
 			t.Errorf("a turn on %q is not the person's", surface)
 		}
@@ -164,7 +164,7 @@ func TestAProgramThePersonConnectedOverMCPActsForThem(t *testing.T) {
 	if !inChat.IsCalledByPersonsProgram() || !inChat.IsAnsweringInChat() {
 		t.Error("a teanode_ask turn in a chat is the program's and answers in the chat")
 	}
-	for _, surface := range []string{"drawer", "telegram", "mail", "schedule", "goal", "background", ""} {
+	for _, surface := range []string{"drawer", "mail", "schedule", "goal", "background", ""} {
 		if (&AskRun{settings: &AskSettings{Surface: surface, Message: "x"}}).IsCalledByPersonsProgram() {
 			t.Errorf("a turn on %q is not a program's", surface)
 		}

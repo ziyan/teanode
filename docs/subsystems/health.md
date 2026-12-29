@@ -127,7 +127,7 @@ of it; new readings of that type still arrive while Health is on.
   turn woken by a background command or survey, a goal the agent wrote, a run an
   inbound mail steers, a speak-first run or any other run the person did not
   start is refused. So is a turn whose answer others could
-  read: over Telegram or Discord, or in a chat room with other members. There
+  read: in a chat room with other members. There
   every action but set_up answers in one sentence, that Health is read only in
   the TeaNode app and on the dashboard. An operator with `agent:act` speaking as
   the person, and a client of the MCP surfaces, reach the tool only through the
@@ -160,8 +160,8 @@ of it; new readings of that type still arrive while Health is on.
 
 What the agent reads goes to the model's provider, like every tool result, and
 the switch names that provider. The agent reads Health only in the person's own
-conversations in the app and on the dashboard, never over Telegram or Discord
-and never in a chat with other people. Conversation titles and summaries are
+conversations in the app and on the dashboard,
+never in a chat with other people. Conversation titles and summaries are
 not refreshed from a turn that read Health. Nothing else leaves: Health data
 never goes to the push relay or into a notification's text, the server log
 does not print the values of a statement, and it is never used for anything but showing it to the

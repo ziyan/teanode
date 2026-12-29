@@ -34,7 +34,7 @@ const (
 	resumeTailMessages = 200
 
 	// resumeSurface is the surface of the turn that carries on: the
-	// person's drawer, phone and chat app see it as any turn the agent
+	// person's drawer and phone see it as any turn the agent
 	// began, through the marker.
 	resumeSurface = "resume"
 )

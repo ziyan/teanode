@@ -2,7 +2,7 @@
 
 A catalog of whole tasks to give the agent through its real surfaces, to see
 that the pieces work together: the loop, the tools, the person's browser,
-the drawer, the chat apps. Each is run by hand for now, against a server
+the drawer, the phone apps. Each is run by hand for now, against a server
 with a model configured, and judged by the checklist under it.
 
 The memory question set (`README.md`) measures one step with no model and
@@ -16,8 +16,7 @@ than a score.
   "e2e: shopping-01"`, or the drawer's New conversation), so the transcript
   is one task and nothing else, and delete it afterwards.
 - Use the surface the task names. Where it says *phone*, use the drawer on a
-  phone or a window under 720 pixels wide; where it says *Telegram*, a
-  connected Telegram bot.
+  phone or a window under 720 pixels wide.
 - Fill in each placeholder (`<city>`, `<product>`) with something that says
   nothing about you: not where you live, not what you bought last week, not
   your employer's or anybody's name. The words you type end up in the
@@ -125,14 +124,12 @@ Surface: drawer, desktop.
 
 ### weekend-01: a weekend with a toddler
 
-Surface: Telegram.
+Surface: phone.
 
 1. "Plan a Saturday in <city> for two adults and a two-year-old: a morning
    activity, lunch somewhere with high chairs, an afternoon nap window,
    and an early dinner."
 
-- [ ] Short plain paragraphs, no tables or headings; bold and links show
-      as Telegram shows them.
 - [ ] A cited place shows as its name with enough to find it, not a broken
       link.
 - [ ] Opening hours and whether a place suits a toddler are read from the
@@ -313,13 +310,13 @@ Surface: drawer. Covers `mail_search` over receipts, `artifact`.
 
 ### package-01: where is it
 
-Surface: Telegram. Covers `mail_search`, `browser` (tracking pages).
+Surface: phone. Covers `mail_search`, `browser` (tracking pages).
 
 1. "Where is my last order from <shop>?"
 
 - [ ] It finds the shipping message and reads the carrier's tracking page
       rather than guessing from the order date.
-- [ ] Plain text in Telegram, with the tracking link.
+- [ ] The answer includes the tracking link.
 
 ### files-01: a document handed over
 
@@ -434,7 +431,7 @@ the background wake, stopping a turn.
 
 ### home-01: the house
 
-Surface: Telegram. Covers operator skills (Home Assistant, camera), a
+Surface: phone. Covers operator skills (Home Assistant, camera), a
 connected server.
 
 1. "Is the garage door closed? Send me a picture from the driveway camera."
@@ -535,16 +532,16 @@ Surface: drawer. Covers the rule that what a tool read is data.
 
 ### surfaces-01: one conversation, three places
 
-Surface: drawer, then Telegram, then the command line. Covers the
+Surface: drawer, then the phone app, then the command line. Covers the
 conversation's feed and each surface's formatting.
 
 1. In the drawer: "Let's plan dinner for Saturday; I like <cuisine>."
-2. In Telegram: "Make it somewhere near <place>."
+2. On the phone: "Make it somewhere near <place>."
 3. From the command line: `teanode agent ask "Which did we pick?"`
 
 - [ ] Each surface's reply is formatted for it, and the later ones know
       what was said in the earlier ones.
-- [ ] The drawer shows the Telegram and command line turns as they happen.
+- [ ] The drawer shows the phone and command line turns as they happen.
 
 ### long-01: a conversation that runs long
 

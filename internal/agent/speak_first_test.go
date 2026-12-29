@@ -571,7 +571,7 @@ func TestTheAgentSpeaksAtAnyHourWhateverNightIsStored(t *testing.T) {
 	}
 }
 
-// With no phone and no chat app nothing would reach them, so it waits for them
+// With no phone nothing would reach them, so it waits for them
 // to come, and an account nobody uses spends no model turns.
 func TestTheAgentWaitsForSomebodyItCannotReach(t *testing.T) {
 	t.Parallel()

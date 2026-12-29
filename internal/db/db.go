@@ -304,7 +304,6 @@ type Transaction interface {
 	RevisionOperation
 	MemoryOperation
 	ConnectionOperation
-	ChannelOperation
 	PhoneOperation
 	EvaluationOperation
 	InteractionOperation

@@ -4,7 +4,6 @@ import com.teanode.kit.Connection
 import com.teanode.kit.chats.AgentStatus
 import com.teanode.kit.settings.variablesOf
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /** A value an installed skill asks this person for, and whether it is kept. */
@@ -40,38 +39,6 @@ data class AgentReach(val kind: String, val name: String, val computerName: Stri
         computers.forEach { computer -> options += Option(computer.name, OptionKind.ThroughComputer) }
         if (computerName.isNotEmpty() && computers.none { computer -> computer.name == computerName }) options += Option(computerName, OptionKind.ThroughComputerNotAttached)
         return options
-    }
-}
-
-/** The person's own bot in a chat app: whether its token is kept, the chat it is linked to or the code that links one, and whether it runs. */
-@Serializable
-data class AgentChatChannel(
-    val kind: String,
-    val hasToken: Boolean = false,
-    val botName: String? = null,
-    val linked: Boolean = false,
-    val linkedName: String? = null,
-    val linkCode: String? = null,
-    val enabled: Boolean = false,
-    val running: Boolean = false,
-    val lastError: String? = null,
-) {
-    enum class Condition { Off, NotAnswering, Running, Starting }
-
-    val condition: Condition
-        get() = when {
-            !enabled -> Condition.Off
-            !lastError.isNullOrEmpty() -> Condition.NotAnswering
-            running -> Condition.Running
-            else -> Condition.Starting
-        }
-
-    /** What the person sends the bot in the chat to link it. */
-    val linkCommand: String? get() = linkCode?.takeIf { code -> code.isNotEmpty() && !linked }?.let { code -> "/link $code" }
-
-    companion object {
-        /** The chat apps a bot can be set up in, in the order offered. */
-        val kinds = listOf("telegram", "discord")
     }
 }
 
@@ -122,8 +89,6 @@ data class AgentReplyPage(val total: Int = 0, val replies: List<AgentReply> = em
 
 @Serializable private class AgentComputersAnswer(val computers: List<AgentStatus.Computer> = emptyList())
 
-@Serializable private class ListAgentChannelsAnswer(val ListAgentChannels: List<AgentChatChannel?>)
-
 @Serializable private class GetAgentBackgroundWorkAnswer(val GetAgentBackgroundWork: AgentBackgroundWork? = null)
 
 @Serializable private class ListAgentRepliesAnswer(val ListAgentReplies: AgentReplyPage)
@@ -156,25 +121,6 @@ suspend fun Connection.agentReaches(): AgentReaches {
 /** Sends a skill's or server's requests through a computer, or through this server with an empty name. */
 suspend fun Connection.setAgentReach(kind: String, name: String, computerName: String) {
     execute<JsonObject>(AgentUpkeepDocuments.SET_AGENT_REACH, variablesOf("kind" to kind, "name" to name, "computerName" to computerName))
-}
-
-suspend fun Connection.chatChannels(): List<AgentChatChannel> = execute<ListAgentChannelsAnswer>(AgentUpkeepDocuments.CHAT_CHANNELS).ListAgentChannels.filterNotNull()
-
-/** Keeps a bot's token, turns a bot on or off, or both. */
-suspend fun Connection.setChatChannel(kind: String, token: String? = null, isEnabled: Boolean? = null) {
-    val variables = mutableMapOf<String, JsonElement>()
-    variables.putAll(variablesOf("kind" to kind))
-    if (!token.isNullOrEmpty()) variables.putAll(variablesOf("token" to token))
-    isEnabled?.let { variables.putAll(variablesOf("enabled" to it)) }
-    execute<JsonObject>(AgentUpkeepDocuments.SET_CHAT_CHANNEL, variables)
-}
-
-suspend fun Connection.unlinkChatChannel(kind: String) {
-    execute<JsonObject>(AgentUpkeepDocuments.UNLINK_CHAT_CHANNEL, variablesOf("kind" to kind))
-}
-
-suspend fun Connection.removeChatChannel(kind: String) {
-    execute<JsonObject>(AgentUpkeepDocuments.REMOVE_CHAT_CHANNEL, variablesOf("kind" to kind))
 }
 
 /** One piece of background work with what came of it. */

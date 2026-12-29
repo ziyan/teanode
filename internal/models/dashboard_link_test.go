@@ -39,17 +39,3 @@ func TestDashboardPath(t *testing.T) {
 		}
 	}
 }
-
-func TestLinkDashboardLinks(t *testing.T) {
-	t.Parallel()
-
-	const text = "See [Mooring invoice](mail:item42), [Some Person](memory:people/some-person#2), [a trick](memory:../settings) and [the club](https://example.org/club)."
-	if got, want := models.LinkDashboardLinks(text, "https://mail.example.com"),
-		"See [Mooring invoice](https://mail.example.com/mailbox/starred/item42), [Some Person](https://mail.example.com/knowledge/people/some-person), a trick and [the club](https://example.org/club)."; got != want {
-		t.Errorf("with the dashboard's address:\n got %q\nwant %q", got, want)
-	}
-	if got, want := models.UnlinkDashboardLinks(text),
-		"See Mooring invoice, Some Person, a trick and [the club](https://example.org/club)."; got != want {
-		t.Errorf("without it:\n got %q\nwant %q", got, want)
-	}
-}

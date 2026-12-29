@@ -31,8 +31,7 @@ calls it is making have come back, stores it after their results, and the
 model reads it before deciding what to do next. A turn that gives its final
 answer while a message waits goes one round more rather than ending. The
 message's own run relays the running turn's events to whoever follows it, so
-the command line and the chat apps still see the answer; the chat apps no
-longer refuse a message mid-turn. A message stopped before it is read is never
+the command line still sees the answer. A message stopped before it is read is never
 said, and if the running turn ends without reading what it was handed (an
 error, a stop, the round limit), each message becomes a turn of its own, one
 after another.
@@ -231,9 +230,7 @@ an event, and waits ten minutes.
 A run puts one card at a time (`takeCardSlot`). The reads of a round run
 together, and two subagents among them, or a subagent and `ask_user`, can
 each come to something that asks; a subagent's card is shown in the
-parent's conversation, so both would be there at once. A chat app keeps
-one card waiting per chat, so its "yes" would answer the second while the
-first waited out its time, and a message typed into the drawer answers
+parent's conversation, so both would be there at once. A message typed into the drawer answers
 the newest question. So the second card waits for the first to be
 answered, and the work around them goes on. A card still waiting when the
 turn is stopped is never put.
@@ -320,8 +317,8 @@ on a card still waiting for the person, or in a turn the agent began on its
 own, is left alone, and so is an agent that is off or out of budget. The turn
 opens with `models.RestartResumeMarker`, on the surface `resume`, and tells the
 model to carry on from the transcript without repeating a call whose result is
-there; it is read like any turn the agent began, by the drawer, the phone
-push and the chat relay. The turn it makes is not counted as a person's, and it
+there; it is read like any turn the agent began, by the drawer and phone
+push. The turn it makes is not counted as a person's, and it
 is looked for only once per start, so one that is cut again by the next restart
 is not carried on a third time. No switch of the person's governs it: the
 speak-first switches are for the agent starting a conversation, and this

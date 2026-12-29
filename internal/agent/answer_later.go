@@ -25,7 +25,7 @@ import (
 
 const (
 	// answerLaterSurface is the surface of the turn that answers after a
-	// limit, which the person's drawer, phone and chat app see as any turn
+	// limit, which the person's drawer and phone see as any turn
 	// the agent began, through the marker.
 	answerLaterSurface = "answer_later"
 
@@ -36,8 +36,7 @@ const (
 )
 
 // answerLaterMessage is what the turn that answers after a limit is given.
-// It begins with the restart marker so that the transcripts, the clients and
-// the chat relay all know the person did not write it and send its answer on.
+// It begins with the restart marker so that the clients know the person did not write it.
 const answerLaterMessage = models.RestartResumeMarker + " The model was out of allowance when the person wrote, and it takes requests again. This is not the person speaking; they may not be watching.\n\n" +
 	"Answer the person's last message, and any they wrote after the first that is still unanswered, using what the transcript above shows."
 

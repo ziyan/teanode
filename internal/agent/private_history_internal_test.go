@@ -64,7 +64,7 @@ func TestACompactionInsideAPrivateTurnStillHidesTheAnswer(t *testing.T) {
 	// The compaction stands in for m1 to m3: the cut fell before the answer.
 	history := historyOf(stored, "m3")
 
-	for _, surface := range []string{"goal", "mail", "telegram", "agent_command", ""} {
+	for _, surface := range []string{"goal", "mail", "agent_command", ""} {
 		run := &AskRun{settings: &AskSettings{Surface: surface, Headless: true}}
 		if run.IsStartedByPerson() {
 			t.Fatalf("a run on %q counts as the person's", surface)
