@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.260.1] - 2026-12-29
+
+### Security
+
+- A server upgrades itself only to a release that is signed with a key kept off GitHub, so a release swapped there is refused. (#947)
+
 ## [0.260.0] - 2026-12-29
 
 ### Added
