@@ -181,7 +181,10 @@ beforeEach(() => {
     return { [operation]: answers[operation] } as never
   })
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 function open(path: string) {
   render(
@@ -301,6 +304,19 @@ it('holds the project page until its first read, then opens immediately from a k
   expect(screen.getByText('Since you last looked')).toBeTruthy()
 })
 
+it('shows a placeholder for an unread preview after one minute', async () => {
+  const fetchedAt = Date.now()
+  rememberCodingProject('stale-preview', {
+    teamProject, sinceAt: NOW, workItems: [], workFailures: [], isWorkTruncated: false,
+    metGoalSessionNames: [], answeredPromptCount: 0,
+  }, team)
+  vi.spyOn(Date, 'now').mockReturnValue(fetchedAt + 61_000)
+  open('/coding/projects/stale-preview')
+  expect(screen.getAllByRole('status', { name: 'loading…' }).length).toBeGreaterThan(0)
+  expect(screen.queryByText('Since you last looked')).toBeNull()
+  expect(await screen.findByRole('link', { name: '#12' })).toBeTruthy()
+})
+
 it('keeps the merged list and its since moment on a return to the project', async () => {
   const mergedItem: TeamWorkItem = {
     teamWorkState: 'merged', itemLabel: '#33', itemTitle: 'Finish the gate',
@@ -311,7 +327,9 @@ it('keeps the merged list and its since moment on a return to the project', asyn
     teamProject, sinceAt: NOW, workItems: [mergedItem], workFailures: [],
     isWorkTruncated: false, metGoalSessionNames: [], answeredPromptCount: 0,
   }
+  const openedAt = Date.now()
   rememberCodingProject('return-visit', projectRead, team, true, NOW)
+  vi.spyOn(Date, 'now').mockReturnValue(openedAt + 9 * 60_000)
   execute.mockImplementation(async (document, variables = {}) => {
     answered.push({ document, variables })
     if (document === CODING_TEAM_DOCUMENTS.GetCodingProject) return { GetCodingProject: {
