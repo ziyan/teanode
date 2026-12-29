@@ -208,10 +208,12 @@ type chatRateLimits struct {
 	typing   *ratelimit.Registry
 }
 
-func newChatRateLimits() *chatRateLimits {
+// newChatRateLimits makes them; messagesPerSecond is how fast a spent allowance
+// comes back.
+func newChatRateLimits(messagesPerSecond float64) *chatRateLimits {
 	return &chatRateLimits{
-		// A message a second, in bursts of up to a minute's worth.
-		messages: ratelimit.NewRegistry(float64(models.ChatMessagesPerMinute)/60, models.ChatMessagesPerMinute, 10000, 5*time.Minute),
+		// Bursts of up to a minute's worth.
+		messages: ratelimit.NewRegistry(messagesPerSecond, models.ChatMessagesPerMinute, 10000, 5*time.Minute),
 		// A notice that someone is typing at most every two seconds.
 		typing: ratelimit.NewRegistry(0.5, 1, 10000, time.Minute),
 	}
@@ -1162,6 +1164,6 @@ func (self *graph) SetChatTyping(ctx context.Context, arguments SetChatTypingArg
 
 // chatLimits are the per-person limits, made the first time they are wanted.
 func (self *graph) chatLimits() *chatRateLimits {
-	self.chatLimitsOnce.Do(func() { self.chatLimitsValue = newChatRateLimits() })
+	self.chatLimitsOnce.Do(func() { self.chatLimitsValue = newChatRateLimits(float64(models.ChatMessagesPerMinute) / 60) })
 	return self.chatLimitsValue
 }
