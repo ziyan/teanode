@@ -34,7 +34,7 @@ const PhoneKeyBytes = 32
 
 // Content is a notification as the phone shows it, before encryption.
 type Content struct {
-	// NotificationKind is what this is: alert, herdr_question,
+	// NotificationKind is what this is: alert, herdr_question, coding_question,
 	// goal_needs_you, speak_first, feed, approval, question, answer, circle, chat,
 	// skill_share_call, photo, location, shopping, journalEveningQuestion or test.
 	NotificationKind string `json:"notificationKind"`
@@ -80,6 +80,11 @@ type Content struct {
 	Computer            string `json:"computer,omitempty"`
 	PaneID              string `json:"paneId,omitempty"`
 	QuestionFingerprint string `json:"questionFingerprint,omitempty"`
+
+	// For a coding project's question (notificationKind coding_question): the
+	// project to open, and the question in it.
+	CodingProjectID  string `json:"codingProjectId,omitempty"`
+	CodingQuestionID string `json:"codingQuestionId,omitempty"`
 
 	// Wording, when set, writes the title and body in the language of the
 	// person the phone belongs to (see PhoneLanguage), on the copy made for

@@ -1489,13 +1489,13 @@ func (self *AskRun) turn() error {
 			}
 		}
 	}
-	// The herdr tool goes only where a computer whose program watches herdr
-	// is attached: without one it can do nothing, and every turn would
-	// carry its definition for nothing.
+	// The herdr and team tools go only where a computer whose program watches herdr
+	// is attached: without one they can do nothing, and every turn would
+	// carry their definitions for nothing.
 	if !self.hasHerdrComputer() {
 		withoutHerdr := self.offered[:0:0]
 		for _, tool := range self.offered {
-			if tool.Name != "herdr" {
+			if tool.Name != "herdr" && tool.Name != "team" {
 				withoutHerdr = append(withoutHerdr, tool)
 			}
 		}

@@ -1,0 +1,40 @@
+package team
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/ziyan/teanode/internal/agent/tools"
+)
+
+func teamTool(t *testing.T) *tools.Tool {
+	t.Helper()
+	tool := tools.Build().Get("team")
+	if tool == nil {
+		t.Fatal("team is not registered")
+	}
+	return tool
+}
+
+func TestLookingIsARead(t *testing.T) {
+	tool := teamTool(t)
+	for arguments, risk := range map[string]tools.Risk{
+		`{"action":"overview"}`: tools.RiskRead, `{}`: tools.RiskRead, `{"action":"project","project":"KIT"}`: tools.RiskRead, `{"action":"answer"}`: tools.RiskWrite,
+		`{"action":"delete_project"}`: tools.RiskDestructive, `not json`: tools.RiskWrite,
+	} {
+		if said := tool.RiskOf(json.RawMessage(arguments)); said != risk {
+			t.Errorf("%s is %v, not %v", arguments, said, risk)
+		}
+	}
+}
+
+func TestOnlyTheSettingsGivenAreChanged(t *testing.T) {
+	var asked arguments
+	if err := json.Unmarshal([]byte(`{"questions_at_once":0,"lead":"","command_prompts_ask":true}`), &asked); err != nil {
+		t.Fatal(err)
+	}
+	changes := asked.changes()
+	if len(changes) != 3 || changes["questionsShownMost"] != 0 || changes["leadPane"] != "" || changes["commandPromptPolicy"] != "ask" {
+		t.Fatalf("zero and empty are said, the rest is not: %+v", changes)
+	}
+}

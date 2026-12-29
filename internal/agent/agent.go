@@ -266,6 +266,20 @@ type Agent struct {
 	computersMutex sync.Mutex
 	computers      map[string]map[string]*attachedComputer
 
+	// teamReports is what each computer last said of its coding sessions,
+	// teamWork the open work of each repository, both by agent, and
+	// tendingTeams says the tick's look at them is under way.
+	teamMutex     sync.Mutex
+	teamReports   map[string]*keptTeamReport
+	teamWork      map[string]*keptTeamWork
+	tendingTeams  atomic.Bool
+	lastLeadLook  time.Time
+	lastWatchLook time.Time
+
+	// assignMutex is held while work is typed into sessions, so that no line is
+	// typed twice.
+	assignMutex sync.Mutex
+
 	// The background commands and work that ended and have a turn still
 	// to come, by id, and what each conversation has waiting to wake it.
 	// How many turns they have woken since the person last wrote is on
@@ -615,6 +629,7 @@ func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	self.queuePhotoDocumentBackfills(ctx, now)
 	self.refreshJournals(ctx, now)
 	self.askJournalEveningQuestions(ctx, now)
+	self.tendCodingTeams(ctx, now)
 	self.queueEvaluating(ctx, now)
 	self.sweepBackgroundWork(ctx, now)
 	self.sweepSkillShareCalls(ctx, now)

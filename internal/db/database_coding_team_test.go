@@ -1,0 +1,152 @@
+package db_test
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/models"
+)
+
+func newCodingAgent(t *testing.T, tx db.Transaction, username string) *models.Agent {
+	t.Helper()
+	owner, err := tx.CreateUser(&models.User{Username: username})
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent, err := tx.CreateAgent(&models.Agent{UserID: owner.ID, Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return agent
+}
+
+func TestCodingQuestionsAreNumberedInTheirProjectAndComeInTheirTurn(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		agent, other := newCodingAgent(t, tx, "alice"), newCodingAgent(t, tx, "bob")
+		project := func(name, key string) *models.CodingProject {
+			created, err := tx.CreateCodingProject(&models.CodingProject{AgentID: agent.ID, ProjectName: name, ProjectKey: key, QuestionAsker: models.CodingQuestionAskerSession,
+				CommandPromptPolicy: models.CodingCommandPromptAsk, SessionMatches: []string{"github.com/example/" + name}, QuestionsShownMost: 3})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return created
+		}
+		kitchen, garden := project("kitchen", "KIT"), project("garden", "GAR")
+		if _, err := tx.CreateCodingProject(&models.CodingProject{AgentID: agent.ID, ProjectName: "x", ProjectKey: "X", QuestionAsker: "everyone", CommandPromptPolicy: models.CodingCommandPromptAsk}); !errors.Is(err, db.ErrInvalidArguments) {
+			t.Fatalf("who asks is one of three: %v", err)
+		}
+		ask := func(project *models.CodingProject, text string, isUrgent bool) *models.CodingQuestion {
+			question, err := tx.CreateCodingQuestion(&models.CodingQuestion{AgentID: agent.ID, ProjectID: project.ID, QuestionText: text, IsUrgent: isUrgent, AnswerOptions: []string{"a", "b"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return question
+		}
+		first, second, elsewhere, urgent := ask(kitchen, "first", false), ask(kitchen, "second", false), ask(garden, "elsewhere", false), ask(kitchen, "urgent", true)
+		if first.QuestionNumber != 1 || second.QuestionNumber != 2 || elsewhere.QuestionNumber != 1 || urgent.QuestionNumber != 3 || len(first.AnswerOptions) != 2 {
+			t.Fatalf("each project counts its own: %+v %+v %+v %+v", first, second, elsewhere, urgent)
+		}
+		now := time.Now()
+		if _, err := tx.UpdateCodingQuestion(agent.ID, first.ID, func(question *models.CodingQuestion) error { question.PostponedAt = &now; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		waiting, err := tx.ListCodingQuestions(agent.ID, kitchen.ID, models.CodingQuestionWaiting, 0)
+		if err != nil || len(waiting) != 3 || waiting[0].ID != urgent.ID || waiting[1].ID != second.ID || waiting[2].ID != first.ID {
+			t.Fatalf("urgent first, put off last: %+v %v", waiting, err)
+		}
+		if _, err := tx.UpdateCodingQuestion(other.ID, first.ID, func(*models.CodingQuestion) error { return nil }); !errors.Is(err, db.ErrNotFound) {
+			t.Fatalf("another person's question cannot be answered: %v", err)
+		}
+		if _, err := tx.UpdateCodingQuestion(agent.ID, second.ID, func(question *models.CodingQuestion) error {
+			question.QuestionStatus, question.AnswerText, question.AnsweredAt = models.CodingQuestionAnswered, "b", &now
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if undelivered, err := tx.ListUndeliveredCodingQuestions(now.Add(-time.Hour)); err != nil || len(undelivered) != 1 || undelivered[0].ID != second.ID {
+			t.Fatalf("the answer waits to be typed: %+v %v", undelivered, err)
+		}
+		if err := tx.DeleteCodingProject(agent.ID, kitchen.ID); err != nil {
+			t.Fatal(err)
+		}
+		if left, err := tx.ListCodingQuestions(agent.ID, "", models.CodingQuestionWaiting, 0); err != nil || len(left) != 1 || left[0].ID != elsewhere.ID {
+			t.Fatalf("a project takes its questions with it: %+v %v", left, err)
+		}
+	})
+}
+
+func TestCodingAssignmentsPromptsAndWatchesAreKept(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		agent := newCodingAgent(t, tx, "alice")
+		project, err := tx.CreateCodingProject(&models.CodingProject{AgentID: agent.ID, ProjectName: "Kitchen", ProjectKey: "KIT", QuestionAsker: models.CodingQuestionAskerLead,
+			CommandPromptPolicy: models.CodingCommandPromptAsk, FactRows: []models.FeedFactRow{{FactLabel: "Doors", FactValue: "2"}}})
+		if err != nil || len(project.FactRows) != 1 {
+			t.Fatalf("a project with a figure: %+v %v", project, err)
+		}
+		if tended, err := tx.ListCodingProjectsToTend(); err != nil || len(tended) != 0 {
+			t.Fatalf("nothing on a clock: %+v %v", tended, err)
+		}
+		if _, err := tx.UpdateCodingProject(agent.ID, project.ID, func(project *models.CodingProject) error { project.StatusUpdateMinutes = 60; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if tended, err := tx.ListCodingProjectsToTend(); err != nil || len(tended) != 1 {
+			t.Fatalf("one to ask every hour: %+v %v", tended, err)
+		}
+
+		assignment, err := tx.CreateCodingAssignment(&models.CodingAssignment{AgentID: agent.ID, ComputerName: "laptop", PaneID: "p1", GoalText: "Done.", AssignmentStatus: models.CodingAssignmentWaitingForIdle})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if open, err := tx.ListOpenCodingAssignments(); err != nil || len(open) != 1 || open[0].ID != assignment.ID {
+			t.Fatalf("on its way: %+v %v", open, err)
+		}
+		if _, err := tx.UpdateCodingAssignment(agent.ID, assignment.ID, func(assignment *models.CodingAssignment) error {
+			assignment.AssignmentStatus = models.CodingAssignmentSent
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if open, err := tx.ListOpenCodingAssignments(); err != nil || len(open) != 0 {
+			t.Fatalf("no more: %+v %v", open, err)
+		}
+		if recent, err := tx.ListCodingAssignments(agent.ID, time.Now().Add(-time.Hour)); err != nil || len(recent) != 1 {
+			t.Fatalf("still listed for a while: %+v %v", recent, err)
+		}
+
+		for range 3 {
+			if _, err := tx.CreateCodingPrompt(&models.CodingPrompt{AgentID: agent.ID, ProjectID: project.ID, ComputerName: "laptop", PaneID: "p1", PromptText: "make"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if prompts, count, err := tx.ListCodingPrompts(agent.ID, project.ID, 2, 2); err != nil || count != 3 || len(prompts) != 1 {
+			t.Fatalf("the second page of three: %d of %d %v", len(prompts), count, err)
+		}
+
+		if _, err := tx.CreateCodingWatch(&models.CodingWatch{AgentID: agent.ID, WatchKind: "weather"}); !errors.Is(err, db.ErrInvalidArguments) {
+			t.Fatalf("not anything can be watched: %v", err)
+		}
+		watch, err := tx.CreateCodingWatch(&models.CodingWatch{AgentID: agent.ID, WatcherComputerName: "laptop", WatcherPaneID: "p1", WatchKind: models.CodingWatchProject, ProjectID: project.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.UpdateCodingWatch(agent.ID, watch.ID, func(watch *models.CodingWatch) error { watch.SeenStates["laptop/p2"] = "idle"; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if watches, err := tx.ListCodingWatches(""); err != nil || len(watches) != 1 || watches[0].SeenStates["laptop/p2"] != "idle" || watches[0].ProjectID != project.ID {
+			t.Fatalf("how things stood is kept: %+v %v", watches, err)
+		}
+		if err := tx.DeleteCodingWatch(agent.ID, watch.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.UpdateCodingWatch(agent.ID, watch.ID, func(*models.CodingWatch) error { return nil }); !errors.Is(err, db.ErrNotFound) {
+			t.Fatalf("gone: %v", err)
+		}
+	})
+}

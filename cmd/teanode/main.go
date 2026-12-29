@@ -104,6 +104,7 @@ func main() {
 			cmd.NewAgentCommand(),
 			cmd.NewHookCommand(),
 			cmd.NewComputerCommand(),
+			cmd.NewTeamCommand(),
 			cmd.NewTerminalCommand(),
 			cmd.NewMailCommand(),
 			cmd.NewDeliveryCommand(),

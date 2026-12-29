@@ -222,6 +222,11 @@ func (self *Agent) ReadHerdrSession(ctx context.Context, agentId, computerName s
 	if err := tools.ResolveHerdrArtifacts(ctx, self.settings.Database, agentId, result.Turns); err != nil {
 		return nil, err
 	}
+	for _, turn := range result.Turns {
+		if turn.HerdrTurnRole == computer.HerdrTurnRoleAgent {
+			turn.TurnText = linkNumbers(turn.TurnText, result.RepositoryURL)
+		}
+	}
 	return &HerdrRead{ComputerName: attached.name, HerdrReadResult: result}, nil
 }
 
@@ -554,7 +559,7 @@ func herdrToldKey(computerName string, event *computer.HerdrEvent) string {
 // reconnect is told once.
 func (self *Agent) tellHerdrQuestion(agentId string, attached *attachedComputer, event *computer.HerdrEvent) {
 	session := event.HerdrSession
-	if session.Question != nil {
+	if session.Question != nil && !self.answerCommandPrompt(agentId, attached, session) {
 		key := herdrToldKey(attached.name, event)
 		self.backgroundMutex.Lock()
 		if self.herdrTold == nil {

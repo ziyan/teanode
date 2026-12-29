@@ -77,16 +77,17 @@ func NewHookCommand() *cli.Command {
 		})
 	}
 	commands = append(commands,
+		newHookStatusLineCommand(),
 		&cli.Command{
 			Name:      "install",
-			Usage:     "add the hooks to Claude Code's settings or Codex's hooks file, keeping every other hook there",
+			Usage:     "add the hooks to Claude Code's settings or Codex's hooks file, keeping every other hook there, and the skill for working in a team",
 			ArgsUsage: "<claude-code|codex>",
 			Flags:     []cli.Flag{computerFlag, everywhereFlag},
 			Action:    runHookInstall,
 		},
 		&cli.Command{
 			Name:      "uninstall",
-			Usage:     "take TeaNode's hooks out of the tool's file, leaving every other hook",
+			Usage:     "take TeaNode's hooks and skill out of the tool, leaving every other",
 			ArgsUsage: "<claude-code|codex>",
 			Action:    runHookUninstall,
 		},
@@ -206,7 +207,7 @@ func codingPlaceOf(ctx context.Context, command *cli.Command, event *hookEvent) 
 // repository, or this one at another commit.
 func codingPlaceAt(ctx context.Context, command *cli.Command, directory, sessionId string) *client.AgentCodingPlace {
 	home, _ := os.UserHomeDir()
-	place := &client.AgentCodingPlace{Directory: directory, ComputerName: computerNameOf(command), HomeDirectory: home, SessionID: sessionId}
+	place := &client.AgentCodingPlace{Directory: directory, ComputerName: computerNameOf(command), HomeDirectory: home, SessionID: sessionId, PaneID: os.Getenv(ownPaneVariable)}
 	gitContext, cancel := context.WithTimeout(ctx, hookGitWait)
 	defer cancel()
 	git := func(arguments ...string) string {
@@ -571,6 +572,23 @@ func runHookInstall(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	_, _ = fmt.Fprintf(command.Root().Writer, "Installed in %s: %s\n", file, hookCommand)
+	if skillFile, err := installTeamSkill(tool); err != nil {
+		_, _ = fmt.Fprintf(command.Root().Writer, "The skill for working in a team is not installed: %s\n", err)
+	} else {
+		_, _ = fmt.Fprintf(command.Root().Writer, "Installed the skill for working in a team in %s\n", skillFile)
+	}
+	if tool == "claude-code" {
+		statusCommand := shellQuoteWords([]string{executable, "hook", "status-line"})
+		isOther, err := setStatusLine(statusCommand)
+		switch {
+		case err != nil:
+			return err
+		case isOther:
+			_, _ = fmt.Fprintln(command.Root().Writer, "Your own status line is left as it is; for teanode team to know how much of the plan is used, see teanode hook status-line --help.")
+		default:
+			_, _ = fmt.Fprintln(command.Root().Writer, "Installed a status line, which tells teanode team how much of the plan is used")
+		}
+	}
 	if tool == "codex" {
 		_, _ = fmt.Fprintln(command.Root().Writer, "Codex runs hooks only with `hooks = true` under [features] in ~/.codex/config.toml, and asks you to trust a new hook before it first runs: answer it, or review it with /hooks.")
 	}
@@ -588,6 +606,14 @@ func runHookUninstall(ctx context.Context, command *cli.Command) error {
 	}
 	if err := editHookFile(file, func(hooks map[string]any) { removeTeaNodeHooks(hooks, tool) }); err != nil {
 		return err
+	}
+	if err := uninstallTeamSkill(tool); err != nil {
+		return err
+	}
+	if tool == "claude-code" {
+		if _, err := setStatusLine(""); err != nil {
+			return err
+		}
 	}
 	_, _ = fmt.Fprintf(command.Root().Writer, "Removed TeaNode's hooks from %s\n", file)
 	return nil
@@ -652,6 +678,22 @@ func removeTeaNodeHooks(hooks map[string]any, tool string) {
 // the file back with everything else in it as it was. A file that is not
 // JSON is left alone rather than replaced.
 func editHookFile(file string, change func(hooks map[string]any)) error {
+	return editSettingsFile(file, func(settings map[string]any) {
+		hooks, _ := settings["hooks"].(map[string]any)
+		if hooks == nil {
+			hooks = map[string]any{}
+		}
+		change(hooks)
+		if len(hooks) == 0 {
+			delete(settings, "hooks")
+		} else {
+			settings["hooks"] = hooks
+		}
+	})
+}
+
+// editSettingsFile changes a tool's JSON file, everything else in it as it was.
+func editSettingsFile(file string, change func(settings map[string]any)) error {
 	// The file a link points at, so that a settings file kept in a
 	// dotfiles repository stays a link rather than being replaced by a copy.
 	if target, err := filepath.EvalSymlinks(file); err == nil {
@@ -675,16 +717,7 @@ func editHookFile(file string, change func(hooks map[string]any)) error {
 			return fmt.Errorf("%s is not JSON this can edit safely: %w", file, err)
 		}
 	}
-	hooks, _ := settings["hooks"].(map[string]any)
-	if hooks == nil {
-		hooks = map[string]any{}
-	}
-	change(hooks)
-	if len(hooks) == 0 {
-		delete(settings, "hooks")
-	} else {
-		settings["hooks"] = hooks
-	}
+	change(settings)
 	// Without escaping < > and &, which other hooks' commands are full
 	// of: the file is one people read and edit by hand.
 	var written bytes.Buffer

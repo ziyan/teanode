@@ -56,6 +56,7 @@ type Query interface {
 	AgentCodingQuery
 	AgentEvaluationQuery
 	AgentIdeaQuery
+	AgentTeamQuery
 	AgentAlertQuery
 	AgentInteractionQuery
 	AgentConnectionQuery
@@ -166,6 +167,7 @@ type Mutation interface {
 	AgentSpeakFirstMutation
 	AgentEvaluationMutation
 	AgentIdeaMutation
+	AgentTeamMutation
 	AgentAlertMutation
 	AgentConnectionMutation
 	AgentReachMutation

@@ -39,13 +39,17 @@ const (
 	FeedSourceAlert         FeedSourceKind = "alert"
 	FeedSourceSpeakFirst    FeedSourceKind = "speak_first"
 	FeedSourceCodingSession FeedSourceKind = "coding_session"
+
+	// FeedSourceCodingProject is the status of a project of coding sessions,
+	// by the project's id.
+	FeedSourceCodingProject FeedSourceKind = "coding_project"
 	FeedSourceAgent         FeedSourceKind = "agent"
 )
 
 // IsFeedSourceKind says whether a word is one of the kinds of source.
 func IsFeedSourceKind(value FeedSourceKind) bool {
 	switch value {
-	case FeedSourceGoal, FeedSourceAlert, FeedSourceSpeakFirst, FeedSourceCodingSession, FeedSourceAgent:
+	case FeedSourceGoal, FeedSourceAlert, FeedSourceSpeakFirst, FeedSourceCodingSession, FeedSourceCodingProject, FeedSourceAgent:
 		return true
 	}
 	return false

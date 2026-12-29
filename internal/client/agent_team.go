@@ -1,0 +1,472 @@
+package client
+
+import (
+	"context"
+	"time"
+)
+
+// The person's coding sessions as a team: accounts, computers, projects with a
+// lead, questions and work on its way into a session.
+
+// CodingTeam is everything at once.
+type CodingTeam struct {
+	ObservedAt           time.Time           `json:"observedAt"`
+	Accounts             []*TeamAccount      `json:"accounts"`
+	Computers            []*TeamComputer     `json:"computers"`
+	Projects             []*TeamProject      `json:"projects"`
+	OtherSessions        []*TeamSession      `json:"otherSessions"`
+	Assignments          []*CodingAssignment `json:"assignments"`
+	WaitingQuestionCount int                 `json:"waitingQuestionCount"`
+}
+
+// TeamAccount is a Claude or Codex account and what is left of its plan.
+type TeamAccount struct {
+	AccountKey       string               `json:"accountKey"`
+	CodingAgentKind  string               `json:"codingAgentKind"`
+	AccountEmail     string               `json:"accountEmail"`
+	OrganizationName string               `json:"organizationName"`
+	PlanName         string               `json:"planName"`
+	ComputerNames    []string             `json:"computerNames"`
+	SessionCount     int                  `json:"sessionCount"`
+	UsageObservedAt  *time.Time           `json:"usageObservedAt"`
+	UsageWindows     []*CodingUsageWindow `json:"usageWindows"`
+	IsUsageLow       bool                 `json:"isUsageLow"`
+}
+
+// CodingUsageWindow is one limit of a plan.
+type CodingUsageWindow struct {
+	WindowMinutes int        `json:"windowMinutes"`
+	UsedPercent   float64    `json:"usedPercent"`
+	ResetsAt      *time.Time `json:"resetsAt"`
+	HasReset      bool       `json:"hasReset"`
+}
+
+// TeamComputer is a computer and how loaded it is.
+type TeamComputer struct {
+	ComputerName        string          `json:"computerName"`
+	SessionCount        int             `json:"sessionCount"`
+	WorkingSessionCount int             `json:"workingSessionCount"`
+	IsProgramTooOld     bool            `json:"isProgramTooOld"`
+	IsAnswering         bool            `json:"isAnswering"`
+	ComputerHealth      *ComputerHealth `json:"computerHealth"`
+}
+
+// ComputerHealth is how loaded a computer is; a nil figure is not known.
+type ComputerHealth struct {
+	LoadAverage        *float64        `json:"loadAverage"`
+	CoreCount          int             `json:"coreCount"`
+	CPUUsedPercent     *float64        `json:"cpuUsedPercent"`
+	MemoryUsedBytes    *int64          `json:"memoryUsedBytes"`
+	MemoryTotalBytes   *int64          `json:"memoryTotalBytes"`
+	TemperatureCelsius *float64        `json:"temperatureCelsius"`
+	Disks              []*ComputerDisk `json:"disks"`
+}
+
+// ComputerDisk is a file system.
+type ComputerDisk struct {
+	MountPath  string `json:"mountPath"`
+	FreeBytes  int64  `json:"freeBytes"`
+	TotalBytes int64  `json:"totalBytes"`
+}
+
+// TeamSession is a coding session and what it does.
+type TeamSession struct {
+	ComputerName         string              `json:"computerName"`
+	PaneID               string              `json:"paneId"`
+	PaneName             string              `json:"paneName"`
+	CodingAgentKind      string              `json:"codingAgentKind"`
+	HerdrSessionState    string              `json:"herdrSessionState"`
+	WorkingDirectory     string              `json:"workingDirectory"`
+	RepositoryURL        string              `json:"repositoryUrl"`
+	AccountKey           string              `json:"accountKey"`
+	SessionName          string              `json:"sessionName"`
+	IsLead               bool                `json:"isLead"`
+	GoalText             string              `json:"goalText"`
+	CodingGoalState      string              `json:"codingGoalState"`
+	GoalReason           string              `json:"goalReason"`
+	LastAgentText        string              `json:"lastAgentText"`
+	LastAgentTextAt      *time.Time          `json:"lastAgentTextAt"`
+	LastWrittenAt        *time.Time          `json:"lastWrittenAt"`
+	Changes              []*TeamChange       `json:"changes"`
+	RunningCommandCount  int                 `json:"runningCommandCount"`
+	OldestCommandAt      *time.Time          `json:"oldestCommandAt"`
+	RunningSubagentCount int                 `json:"runningSubagentCount"`
+	TeamAttention        string              `json:"teamAttention"`
+	Question             *AgentHerdrQuestion `json:"question"`
+}
+
+// TeamChange is a pull or merge request.
+type TeamChange struct {
+	ChangeLabel string `json:"changeLabel"`
+	ChangeURL   string `json:"changeUrl"`
+}
+
+// TeamProject is a project with its sessions.
+type TeamProject struct {
+	Project             *CodingProject  `json:"project"`
+	Sessions            []*TeamSession  `json:"sessions"`
+	IsLeadMissing       bool            `json:"isLeadMissing"`
+	WorkingSessionCount int             `json:"workingSessionCount"`
+	AttentionCount      int             `json:"attentionCount"`
+	ShownQuestions      []*TeamQuestion `json:"shownQuestions"`
+	LaterQuestionCount  int             `json:"laterQuestionCount"`
+}
+
+// CodingProject is a project's settings.
+type CodingProject struct {
+	ID                            string         `json:"id"`
+	ProjectName                   string         `json:"projectName"`
+	ProjectKey                    string         `json:"projectKey"`
+	SessionMatches                []string       `json:"sessionMatches"`
+	LeadComputerName              string         `json:"leadComputerName"`
+	LeadPaneID                    string         `json:"leadPaneId"`
+	IsLeadKeptRunning             bool           `json:"isLeadKeptRunning"`
+	QuestionAsker                 string         `json:"questionAsker"`
+	QuestionsShownMost            int            `json:"questionsShownMost"`
+	CommonQuestions               []string       `json:"commonQuestions"`
+	StatusUpdateMinutes           int            `json:"statusUpdateMinutes"`
+	CommandPromptPolicy           string         `json:"commandPromptPolicy"`
+	IsAskingBeforeDelete          bool           `json:"isAskingBeforeDelete"`
+	IsAskingBeforeSudoOrForcePush bool           `json:"isAskingBeforeSudoOrForcePush"`
+	FactRows                      []*TeamFactRow `json:"factRows"`
+	FactsPublishedAt              *time.Time     `json:"factsPublishedAt"`
+	LastLookedAt                  *time.Time     `json:"lastLookedAt"`
+}
+
+// TeamFactRow is a figure a project's sessions published.
+type TeamFactRow struct {
+	FactLabel string `json:"factLabel"`
+	FactValue string `json:"factValue"`
+}
+
+// TeamQuestion is a question and what to call it.
+type TeamQuestion struct {
+	QuestionLabel string          `json:"questionLabel"`
+	ProjectName   string          `json:"projectName"`
+	Question      *CodingQuestion `json:"question"`
+}
+
+// CodingQuestion is a question that a session put to the person.
+type CodingQuestion struct {
+	ID                string     `json:"id"`
+	QuestionText      string     `json:"questionText"`
+	QuestionDetail    string     `json:"questionDetail"`
+	SuggestedAnswer   string     `json:"suggestedAnswer"`
+	AnswerOptions     []string   `json:"answerOptions"`
+	IsUrgent          bool       `json:"isUrgent"`
+	AskerName         string     `json:"askerName"`
+	AskerComputerName string     `json:"askerComputerName"`
+	QuestionStatus    string     `json:"questionStatus"`
+	AnswerText        string     `json:"answerText"`
+	AnsweredAt        *time.Time `json:"answeredAt"`
+	AnsweredFrom      string     `json:"answeredFrom"`
+	DeliveredAt       *time.Time `json:"deliveredAt"`
+	DeliveryError     string     `json:"deliveryError"`
+	CreatedAt         time.Time  `json:"createdAt"`
+}
+
+// CodingQuestionResult is what became of a question, and what is next.
+type CodingQuestionResult struct {
+	Question     *TeamQuestion `json:"question"`
+	IsShown      bool          `json:"isShown"`
+	NextQuestion *TeamQuestion `json:"nextQuestion"`
+	WaitingCount int           `json:"waitingCount"`
+	DeliveryText string        `json:"deliveryText"`
+}
+
+// CodingAssignment is work on its way into a session.
+type CodingAssignment struct {
+	ID               string    `json:"id"`
+	ComputerName     string    `json:"computerName"`
+	PaneID           string    `json:"paneId"`
+	PaneName         string    `json:"paneName"`
+	TaskName         string    `json:"taskName"`
+	GoalText         string    `json:"goalText"`
+	InstructionText  string    `json:"instructionText"`
+	SourcePaneName   string    `json:"sourcePaneName"`
+	AssignmentStatus string    `json:"assignmentStatus"`
+	FailureText      string    `json:"failureText"`
+	CreatedAt        time.Time `json:"createdAt"`
+}
+
+// CodingProjectPage is one project whole.
+type CodingProjectPage struct {
+	TeamProject         *TeamProject    `json:"teamProject"`
+	SinceAt             time.Time       `json:"sinceAt"`
+	WorkItems           []*TeamWorkItem `json:"workItems"`
+	WorkFailures        []string        `json:"workFailures"`
+	IsWorkTruncated     bool            `json:"isWorkTruncated"`
+	MetGoalSessionNames []string        `json:"metGoalSessionNames"`
+	AnsweredPromptCount int             `json:"answeredPromptCount"`
+}
+
+// TeamWorkItem is a pull request, a merge request or a ticket.
+type TeamWorkItem struct {
+	TeamWorkState     string     `json:"teamWorkState"`
+	ItemLabel         string     `json:"itemLabel"`
+	ItemTitle         string     `json:"itemTitle"`
+	ItemURL           string     `json:"itemUrl"`
+	IsChange          bool       `json:"isChange"`
+	IsDraft           bool       `json:"isDraft"`
+	HasConflict       bool       `json:"hasConflict"`
+	ChangeChecksState string     `json:"changeChecksState"`
+	UpdatedAt         *time.Time `json:"updatedAt"`
+	MergedAt          *time.Time `json:"mergedAt"`
+	SessionName       string     `json:"sessionName"`
+	ComputerName      string     `json:"computerName"`
+}
+
+// CodingPromptPage is a page of the permission prompts answered with yes.
+type CodingPromptPage struct {
+	Prompts    []*CodingPrompt `json:"prompts"`
+	TotalCount int             `json:"totalCount"`
+}
+
+// CodingPrompt is one of them.
+type CodingPrompt struct {
+	ComputerName string    `json:"computerName"`
+	PaneName     string    `json:"paneName"`
+	PromptText   string    `json:"promptText"`
+	AnsweredWith string    `json:"answeredWith"`
+	CreatedAt    time.Time `json:"createdAt"`
+}
+
+// CodingWatch is something a session is told of.
+type CodingWatch struct {
+	ID                  string     `json:"id"`
+	WatcherComputerName string     `json:"watcherComputerName"`
+	WatcherName         string     `json:"watcherName"`
+	WatchKind           string     `json:"watchKind"`
+	TargetComputerName  string     `json:"targetComputerName"`
+	TargetName          string     `json:"targetName"`
+	ChangeURL           string     `json:"changeUrl"`
+	LastToldAt          *time.Time `json:"lastToldAt"`
+	CreatedAt           time.Time  `json:"createdAt"`
+}
+
+const (
+	codingProjectFields = `{ id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker questionsShownMost
+  commonQuestions statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush
+  factRows { factLabel factValue } factsPublishedAt lastLookedAt }`
+
+	teamSessionFields = `{ computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey sessionName isLead
+  goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }
+  runningCommandCount oldestCommandAt runningSubagentCount teamAttention
+  question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } } }`
+
+	teamQuestionFields = `{ questionLabel projectName question { id questionText questionDetail suggestedAnswer answerOptions isUrgent askerName askerComputerName
+  questionStatus answerText answeredAt answeredFrom deliveredAt deliveryError createdAt } }`
+
+	teamProjectFields = `{ project ` + codingProjectFields + ` sessions ` + teamSessionFields + ` isLeadMissing workingSessionCount attentionCount
+  shownQuestions ` + teamQuestionFields + ` laterQuestionCount }`
+
+	codingAssignmentFields = `{ id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus failureText createdAt }`
+
+	codingQuestionResultFields = `{ question ` + teamQuestionFields + ` isShown nextQuestion ` + teamQuestionFields + ` waitingCount deliveryText }`
+
+	DocumentGetCodingTeam = `query { GetCodingTeam { observedAt
+  accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageObservedAt
+    usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow }
+  computers { computerName sessionCount workingSessionCount isProgramTooOld isAnswering
+    computerHealth { loadAverage coreCount cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } }
+  projects ` + teamProjectFields + ` otherSessions ` + teamSessionFields + ` assignments ` + codingAssignmentFields + ` waitingQuestionCount } }`
+
+	DocumentGetCodingProject = `query ($project: String!, $since: DateTime) { GetCodingProject(project: $project, since: $since) {
+  teamProject ` + teamProjectFields + ` sinceAt
+  workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict changeChecksState updatedAt mergedAt sessionName computerName }
+  workFailures isWorkTruncated metGoalSessionNames answeredPromptCount } }`
+
+	DocumentListCodingQuestions = `query ($project: String, $questionStatus: String, $limit: Int) {
+  ListCodingQuestions(project: $project, questionStatus: $questionStatus, limit: $limit) ` + teamQuestionFields + ` }`
+
+	DocumentListCodingPrompts = `query ($project: String!, $limit: Int, $offset: Int) { ListCodingPrompts(project: $project, limit: $limit, offset: $offset) {
+  prompts { computerName paneName promptText answeredWith createdAt } totalCount } }`
+
+	DocumentSaveCodingProject = `mutation ($project: String, $projectName: String, $projectKey: String, $sessionMatches: [String!], $leadComputer: String, $leadPane: String,
+  $isLeadKeptRunning: Boolean, $questionAsker: String, $questionsShownMost: Int, $commonQuestions: [String!], $statusUpdateMinutes: Int,
+  $commandPromptPolicy: String, $isAskingBeforeDelete: Boolean, $isAskingBeforeSudoOrForcePush: Boolean) {
+  SaveCodingProject(project: $project, projectName: $projectName, projectKey: $projectKey, sessionMatches: $sessionMatches, leadComputer: $leadComputer, leadPane: $leadPane,
+    isLeadKeptRunning: $isLeadKeptRunning, questionAsker: $questionAsker, questionsShownMost: $questionsShownMost, commonQuestions: $commonQuestions,
+    statusUpdateMinutes: $statusUpdateMinutes, commandPromptPolicy: $commandPromptPolicy, isAskingBeforeDelete: $isAskingBeforeDelete,
+    isAskingBeforeSudoOrForcePush: $isAskingBeforeSudoOrForcePush) ` + codingProjectFields + ` }`
+
+	DocumentDeleteCodingProject = `mutation ($project: String!) { DeleteCodingProject(project: $project) }`
+
+	DocumentOrderCodingProjects = `mutation ($projects: [String!]!) { OrderCodingProjects(projects: $projects) ` + codingProjectFields + ` }`
+
+	DocumentPublishCodingFacts = `mutation ($project: String!, $factRows: [FeedFactRowInput!]!) { PublishCodingFacts(project: $project, factRows: $factRows) ` + codingProjectFields + ` }`
+
+	DocumentAskCodingQuestion = `mutation ($project: String, $computer: String, $pane: String, $askerName: String, $questionText: String!, $questionDetail: String,
+  $suggestedAnswer: String, $answerOptions: [String!], $isUrgent: Boolean) {
+  AskCodingQuestion(project: $project, computer: $computer, pane: $pane, askerName: $askerName, questionText: $questionText, questionDetail: $questionDetail,
+    suggestedAnswer: $suggestedAnswer, answerOptions: $answerOptions, isUrgent: $isUrgent) ` + codingQuestionResultFields + ` }`
+
+	DocumentAnswerCodingQuestion = `mutation ($question: String!, $answerText: String!) { AnswerCodingQuestion(question: $question, answerText: $answerText) ` + codingQuestionResultFields + ` }`
+
+	DocumentPostponeCodingQuestion = `mutation ($question: String!) { PostponeCodingQuestion(question: $question) ` + codingQuestionResultFields + ` }`
+
+	DocumentWithdrawCodingQuestion = `mutation ($question: String!) { WithdrawCodingQuestion(question: $question) ` + codingQuestionResultFields + ` }`
+
+	DocumentAssignCodingWork = `mutation ($computer: String, $pane: String!, $taskName: String, $goalText: String, $instructionText: String, $isGoalCleared: Boolean,
+  $shouldReplaceGoal: Boolean, $fromComputer: String, $fromPane: String) {
+  AssignCodingWork(computer: $computer, pane: $pane, taskName: $taskName, goalText: $goalText, instructionText: $instructionText, isGoalCleared: $isGoalCleared,
+    shouldReplaceGoal: $shouldReplaceGoal, fromComputer: $fromComputer, fromPane: $fromPane) ` + codingAssignmentFields + ` }`
+
+	DocumentCancelCodingAssignment = `mutation ($assignmentId: String!) { CancelCodingAssignment(assignmentId: $assignmentId) ` + codingAssignmentFields + ` }`
+
+	DocumentWatchCodingTeam = `mutation ($computer: String, $pane: String!, $targetComputer: String, $targetPane: String, $changeUrl: String, $isStopped: Boolean) {
+  WatchCodingTeam(computer: $computer, pane: $pane, targetComputer: $targetComputer, targetPane: $targetPane, changeUrl: $changeUrl, isStopped: $isStopped) {
+    id watcherComputerName watcherName watchKind targetComputerName targetName changeUrl lastToldAt createdAt } }`
+
+	DocumentAskCodingLead = `mutation ($project: String!, $text: String!) { AskCodingLead(project: $project, text: $text) ` + teamSessionFields + ` }`
+)
+
+// CodingTeamDocuments are the documents by their operation.
+var CodingTeamDocuments = map[string]string{
+	"GetCodingTeam":          DocumentGetCodingTeam,
+	"GetCodingProject":       DocumentGetCodingProject,
+	"ListCodingQuestions":    DocumentListCodingQuestions,
+	"ListCodingPrompts":      DocumentListCodingPrompts,
+	"SaveCodingProject":      DocumentSaveCodingProject,
+	"DeleteCodingProject":    DocumentDeleteCodingProject,
+	"OrderCodingProjects":    DocumentOrderCodingProjects,
+	"PublishCodingFacts":     DocumentPublishCodingFacts,
+	"AskCodingQuestion":      DocumentAskCodingQuestion,
+	"AnswerCodingQuestion":   DocumentAnswerCodingQuestion,
+	"PostponeCodingQuestion": DocumentPostponeCodingQuestion,
+	"WithdrawCodingQuestion": DocumentWithdrawCodingQuestion,
+	"AssignCodingWork":       DocumentAssignCodingWork,
+	"CancelCodingAssignment": DocumentCancelCodingAssignment,
+	"WatchCodingTeam":        DocumentWatchCodingTeam,
+	"AskCodingLead":          DocumentAskCodingLead,
+}
+
+// executeTeam sends an operation's document and gives its answer.
+func executeTeam[Result any](ctx context.Context, executor Executor, operation string, variables map[string]any) (Result, error) {
+	var result map[string]Result
+	var none Result
+	document := CodingTeamDocuments[operation]
+	if err := executor.Execute(ctx, document, variables, &result); err != nil {
+		return none, err
+	}
+	return result[operation], nil
+}
+
+func GetCodingTeam(ctx context.Context, executor Executor) (*CodingTeam, error) {
+	return executeTeam[*CodingTeam](ctx, executor, "GetCodingTeam", nil)
+}
+
+func GetCodingProject(ctx context.Context, executor Executor, project string) (*CodingProjectPage, error) {
+	return executeTeam[*CodingProjectPage](ctx, executor, "GetCodingProject", map[string]any{"project": project})
+}
+
+func ListCodingQuestions(ctx context.Context, executor Executor, project, questionStatus string, limit int) ([]*TeamQuestion, error) {
+	return executeTeam[[]*TeamQuestion](ctx, executor, "ListCodingQuestions",
+		map[string]any{"project": project, "questionStatus": questionStatus, "limit": limit})
+}
+
+func ListCodingPrompts(ctx context.Context, executor Executor, project string, limit, offset int) (*CodingPromptPage, error) {
+	return executeTeam[*CodingPromptPage](ctx, executor, "ListCodingPrompts", map[string]any{"project": project, "limit": limit, "offset": offset})
+}
+
+// SaveCodingProject changes the settings named in changes, by the operation's
+// own argument names, and leaves the rest; without a project it makes one.
+func SaveCodingProject(ctx context.Context, executor Executor, project string, changes map[string]any) (*CodingProject, error) {
+	variables := map[string]any{"project": project}
+	for name, value := range changes {
+		variables[name] = value
+	}
+	return executeTeam[*CodingProject](ctx, executor, "SaveCodingProject", variables)
+}
+
+func DeleteCodingProject(ctx context.Context, executor Executor, project string) error {
+	_, err := executeTeam[bool](ctx, executor, "DeleteCodingProject", map[string]any{"project": project})
+	return err
+}
+
+func OrderCodingProjects(ctx context.Context, executor Executor, projects []string) ([]*CodingProject, error) {
+	return executeTeam[[]*CodingProject](ctx, executor, "OrderCodingProjects", map[string]any{"projects": projects})
+}
+
+func PublishCodingFacts(ctx context.Context, executor Executor, project string, factRows []*TeamFactRow) (*CodingProject, error) {
+	rows := make([]map[string]any, 0, len(factRows))
+	for _, row := range factRows {
+		rows = append(rows, map[string]any{"factLabel": row.FactLabel, "factValue": row.FactValue})
+	}
+	return executeTeam[*CodingProject](ctx, executor, "PublishCodingFacts", map[string]any{"project": project, "factRows": rows})
+}
+
+// CodingQuestionAsk is a question to put to the person: from a session, named
+// by its computer and pane, or from somebody else, by a name.
+type CodingQuestionAsk struct {
+	Project         string
+	Computer        string
+	Pane            string
+	AskerName       string
+	QuestionText    string
+	QuestionDetail  string
+	SuggestedAnswer string
+	AnswerOptions   []string
+	IsUrgent        bool
+}
+
+func AskCodingQuestion(ctx context.Context, executor Executor, ask *CodingQuestionAsk) (*CodingQuestionResult, error) {
+	return executeTeam[*CodingQuestionResult](ctx, executor, "AskCodingQuestion", map[string]any{
+		"project": ask.Project, "computer": ask.Computer, "pane": ask.Pane, "askerName": ask.AskerName, "questionText": ask.QuestionText, "questionDetail": ask.QuestionDetail,
+		"suggestedAnswer": ask.SuggestedAnswer, "answerOptions": append([]string{}, ask.AnswerOptions...), "isUrgent": ask.IsUrgent})
+}
+
+func AnswerCodingQuestion(ctx context.Context, executor Executor, question, answerText string) (*CodingQuestionResult, error) {
+	return executeTeam[*CodingQuestionResult](ctx, executor, "AnswerCodingQuestion", map[string]any{"question": question, "answerText": answerText})
+}
+
+func PostponeCodingQuestion(ctx context.Context, executor Executor, question string) (*CodingQuestionResult, error) {
+	return executeTeam[*CodingQuestionResult](ctx, executor, "PostponeCodingQuestion", map[string]any{"question": question})
+}
+
+func WithdrawCodingQuestion(ctx context.Context, executor Executor, question string) (*CodingQuestionResult, error) {
+	return executeTeam[*CodingQuestionResult](ctx, executor, "WithdrawCodingQuestion", map[string]any{"question": question})
+}
+
+// CodingAssign is work for a session.
+type CodingAssign struct {
+	Computer          string
+	Pane              string
+	TaskName          string
+	GoalText          string
+	InstructionText   string
+	IsGoalCleared     bool
+	ShouldReplaceGoal bool
+	FromComputer      string
+	FromPane          string
+}
+
+func AssignCodingWork(ctx context.Context, executor Executor, assign *CodingAssign) (*CodingAssignment, error) {
+	return executeTeam[*CodingAssignment](ctx, executor, "AssignCodingWork", map[string]any{
+		"computer": assign.Computer, "pane": assign.Pane, "taskName": assign.TaskName, "goalText": assign.GoalText, "instructionText": assign.InstructionText,
+		"isGoalCleared": assign.IsGoalCleared, "shouldReplaceGoal": assign.ShouldReplaceGoal, "fromComputer": assign.FromComputer, "fromPane": assign.FromPane})
+}
+
+func CancelCodingAssignment(ctx context.Context, executor Executor, assignmentId string) (*CodingAssignment, error) {
+	return executeTeam[*CodingAssignment](ctx, executor, "CancelCodingAssignment", map[string]any{"assignmentId": assignmentId})
+}
+
+// CodingWatchAsk says which session is told of what: a session, a change, or
+// with neither the project it leads.
+type CodingWatchAsk struct {
+	Computer       string
+	Pane           string
+	TargetComputer string
+	TargetPane     string
+	ChangeURL      string
+	IsStopped      bool
+}
+
+func WatchCodingTeam(ctx context.Context, executor Executor, ask *CodingWatchAsk) ([]*CodingWatch, error) {
+	return executeTeam[[]*CodingWatch](ctx, executor, "WatchCodingTeam", map[string]any{"computer": ask.Computer, "pane": ask.Pane,
+		"targetComputer": ask.TargetComputer, "targetPane": ask.TargetPane, "changeUrl": ask.ChangeURL, "isStopped": ask.IsStopped})
+}
+
+func AskCodingLead(ctx context.Context, executor Executor, project, text string) (*TeamSession, error) {
+	return executeTeam[*TeamSession](ctx, executor, "AskCodingLead", map[string]any{"project": project, "text": text})
+}

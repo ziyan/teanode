@@ -214,6 +214,15 @@ type HerdrArguments struct {
 	// gave it, for herdr_file; IsThumbnail asks for its preview.
 	HerdrFileReference string `json:"herdrFileReference,omitempty"`
 	IsThumbnail        bool   `json:"isThumbnail,omitempty"`
+
+	// ResumeCodingSessionID has a session opened go on with the conversation
+	// of one that ended.
+	ResumeCodingSessionID string `json:"resumeCodingSessionId,omitempty"`
+
+	// RepositoryURL is the page of the repository whose open work is asked
+	// for, and MergedSince from when on its merged changes are wanted.
+	RepositoryURL string     `json:"repositoryUrl,omitempty"`
+	MergedSince   *time.Time `json:"mergedSince,omitempty"`
 }
 
 // HerdrFile is one file a send carries.
@@ -245,6 +254,9 @@ type HerdrReadResult struct {
 	// offset that reads them.
 	IsTruncated bool `json:"isTruncated"`
 	NextOffset  int  `json:"nextOffset,omitempty"`
+	// RepositoryURL is the page of the repository the session works in, by
+	// which a number such as #12 in what it says becomes a link.
+	RepositoryURL string `json:"repositoryUrl,omitempty"`
 }
 
 // HerdrScreenResult is a session's screen.
@@ -321,6 +333,9 @@ type Herdr struct {
 	events      []*HerdrEvent
 	notify      func(*HerdrEvent)
 	listener    int64
+
+	// team is what the team report keeps between looks.
+	team *teamReader
 
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -412,7 +427,7 @@ func NewHerdr(home string) *Herdr {
 	return &Herdr{client: newHerdrClient(home), home: home, sessions: map[string]*HerdrSession{},
 		appearances: loadAppearances(home), watches: loadWatches(home), answers: map[string]string{},
 		answering: map[string]*sync.Mutex{}, screens: map[string]*herdrKeptScreen{},
-		foundSessions: map[string]*herdrFoundSession{}, checkedSessions: map[string]*herdrCheckedSession{}, sentPrompts: map[string][]*herdrSentPrompt{}}
+		foundSessions: map[string]*herdrFoundSession{}, checkedSessions: map[string]*herdrCheckedSession{}, sentPrompts: map[string][]*herdrSentPrompt{}, team: newTeamReader()}
 }
 
 // Start looks at every pane from now until Close.
@@ -1024,11 +1039,27 @@ func RunHerdr(ctx context.Context, herdr *Herdr, action string, arguments *Herdr
 		return herdr.focus(ctx, arguments)
 	case "herdr_setup":
 		return setUpHooks(herdr.home, arguments.IsRemoval)
+	case "herdr_team":
+		return herdr.teamReport(ctx)
+	case "herdr_work":
+		return herdr.repositoryWork(ctx, arguments.RepositoryURL, arguments.MergedSince)
 	}
 	return nil, fmt.Errorf("%q is not something this program does", action)
 }
 
 func (self *Herdr) read(ctx context.Context, arguments *HerdrArguments) (*HerdrReadResult, error) {
+	result, err := self.readTurns(ctx, arguments)
+	if err != nil {
+		return nil, err
+	}
+	directory := self.expandHome(result.HerdrSession.WorkingDirectory)
+	self.team.mutex.Lock()
+	defer self.team.mutex.Unlock()
+	result.RepositoryURL = self.team.repositoryOf(ctx, directory, time.Now())
+	return result, nil
+}
+
+func (self *Herdr) readTurns(ctx context.Context, arguments *HerdrArguments) (*HerdrReadResult, error) {
 	session, err := self.session(ctx, arguments.PaneID)
 	if err != nil {
 		return nil, err
@@ -1110,15 +1141,21 @@ func (self *Herdr) subagents(ctx context.Context, arguments *HerdrArguments) (*H
 	if err != nil {
 		return nil, err
 	}
+	return self.subagentsOf(ctx, session, arguments.Offset)
+}
+
+// subagentsOf reads the agents of a session already looked at.
+func (self *Herdr) subagentsOf(ctx context.Context, session *HerdrSession, offset int) (*HerdrSubagentsResult, error) {
 	if session.TranscriptPath == "" {
 		return &HerdrSubagentsResult{HerdrSession: session, Subagents: []*HerdrSubagent{}}, nil
 	}
 	var subagents *HerdrSubagentsResult
+	var err error
 	switch session.CodingAgentKind {
 	case CodingAgentKindClaude:
-		subagents, err = readSubagents(session.TranscriptPath, session.HerdrSessionState, time.Now(), arguments.Offset)
+		subagents, err = readSubagents(session.TranscriptPath, session.HerdrSessionState, time.Now(), offset)
 	case CodingAgentKindCodex:
-		subagents, err = readCodexSubagents(ctx, self.home, session.TranscriptPath, session.CodingSessionID, arguments.Offset)
+		subagents, err = readCodexSubagents(ctx, self.home, session.TranscriptPath, session.CodingSessionID, offset)
 	default:
 		return &HerdrSubagentsResult{HerdrSession: session, Subagents: []*HerdrSubagent{}}, nil
 	}
@@ -1436,6 +1473,14 @@ type HerdrCloseResult struct {
 // it acts.
 var herdrSkipPermissionsFlags = map[string]string{CodingAgentKindClaude: "--dangerously-skip-permissions", CodingAgentKindCodex: "--yolo"}
 
+// herdrResumeArguments are how each coding agent is told to go on with a
+// session of before, followed by the session's id.
+var herdrResumeArguments = map[string]string{CodingAgentKindClaude: "--resume", CodingAgentKindCodex: "resume"}
+
+// resumedSessionIDPattern is a session's id as both coding agents make them,
+// which is what may go on their command line.
+var resumedSessionIDPattern = regexp.MustCompile(`^[0-9a-fA-F][0-9a-fA-F-]{7,63}$`)
+
 // herdrAgentNamePattern is what herdr takes as an agent's name.
 var herdrAgentNamePattern = regexp.MustCompile(`[^a-z0-9_-]+`)
 
@@ -1552,8 +1597,18 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 		}
 	}()
 	start := map[string]any{"name": name, "kind": kind, "pane_id": paneId, "timeout_ms": 60000}
+	var startArguments []string
+	if resumed := strings.TrimSpace(arguments.ResumeCodingSessionID); resumed != "" {
+		if !resumedSessionIDPattern.MatchString(resumed) {
+			return nil, fmt.Errorf("%q is not the id of a session", resumed)
+		}
+		startArguments = append(startArguments, herdrResumeArguments[kind], resumed)
+	}
 	if arguments.ShouldSkipPermissions {
-		start["args"] = []string{herdrSkipPermissionsFlags[kind]}
+		startArguments = append(startArguments, herdrSkipPermissionsFlags[kind])
+	}
+	if len(startArguments) > 0 {
+		start["args"] = startArguments
 	}
 	// A pane just opened refuses an agent until its shell is up.
 	startDeadline := time.Now().Add(herdrStartWait)

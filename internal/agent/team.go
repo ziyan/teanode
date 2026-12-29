@@ -1,0 +1,617 @@
+package agent
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/models"
+)
+
+// The person's coding sessions as a team: which project each belongs to, what
+// it does, what it needs, how much of each plan is left, and how loaded each
+// computer is. Read from the computers when somebody looks, and kept for a
+// moment; only the projects and what waits in them are stored.
+// docs/subsystems/coding-team.md.
+
+const (
+	// teamReportWait is how long a computer's report is waited for: the first
+	// after a start reads the end of every history file.
+	teamReportWait = 20 * time.Second
+
+	// teamReportKept is how long a report is used again, so that several
+	// screens open at once ask a computer once.
+	teamReportKept = 4 * time.Second
+
+	// teamReportStale is how long the last report of a computer that does not
+	// answer still stands for it.
+	teamReportStale = 10 * time.Minute
+
+	// teamSilentAfter is how long a session may work without writing a line
+	// before it needs a look, teamIdleAfter how long one may wait, with a goal
+	// it has not met, and teamForgottenAfter how long one without.
+	teamSilentAfter    = 30 * time.Minute
+	teamIdleAfter      = 10 * time.Minute
+	teamForgottenAfter = 24 * time.Hour
+
+	// teamLowPercent is the use of a plan from which it is called low.
+	teamLowPercent = 90
+)
+
+// Why a session needs a look.
+const (
+	TeamAttentionAsking        = "asking"
+	TeamAttentionGoalFailed    = "goal_failed"
+	TeamAttentionIdleWithGoal  = "idle_with_goal"
+	TeamAttentionSilent        = "silent"
+	TeamAttentionForgotten     = "forgotten"
+	TeamAttentionChangesMerged = "changes_merged"
+)
+
+// CodingTeam is everything on one page.
+type CodingTeam struct {
+	ObservedAt time.Time       `json:"observedAt"`
+	Accounts   []*TeamAccount  `json:"accounts"`
+	Computers  []*TeamComputer `json:"computers"`
+	Projects   []*TeamProject  `json:"projects"`
+	// OtherSessions belong to no project.
+	OtherSessions []*TeamSession             `json:"otherSessions"`
+	Assignments   []*models.CodingAssignment `json:"assignments"`
+	// WaitingQuestionCount is every question that waits, shown or held back.
+	WaitingQuestionCount int `json:"waitingQuestionCount"`
+}
+
+// TeamAccount is a sign-in to Claude or Codex, wherever it is signed in.
+type TeamAccount struct {
+	AccountKey       string                        `json:"accountKey"`
+	CodingAgentKind  string                        `json:"codingAgentKind"`
+	AccountEmail     string                        `json:"accountEmail"`
+	OrganizationName string                        `json:"organizationName"`
+	PlanName         string                        `json:"planName"`
+	ComputerNames    []string                      `json:"computerNames"`
+	SessionCount     int                           `json:"sessionCount"`
+	UsageObservedAt  *time.Time                    `json:"usageObservedAt"`
+	UsageWindows     []*computer.CodingUsageWindow `json:"usageWindows"`
+	// IsUsageLow says a limit of its plan is nearly used up.
+	IsUsageLow bool `json:"isUsageLow"`
+}
+
+// TeamComputer is one computer and how loaded it is.
+type TeamComputer struct {
+	ComputerName        string `json:"computerName"`
+	SessionCount        int    `json:"sessionCount"`
+	WorkingSessionCount int    `json:"workingSessionCount"`
+	// IsProgramTooOld says its program does not report any of this yet, and
+	// IsAnswering that it answered just now.
+	IsProgramTooOld bool                     `json:"isProgramTooOld"`
+	IsAnswering     bool                     `json:"isAnswering"`
+	ComputerHealth  *computer.ComputerHealth `json:"computerHealth"`
+}
+
+// TeamSession is one coding session and what it does.
+type TeamSession struct {
+	ComputerName      string `json:"computerName"`
+	PaneID            string `json:"paneId"`
+	PaneName          string `json:"paneName"`
+	WorkspaceLabel    string `json:"workspaceLabel"`
+	TabLabel          string `json:"tabLabel"`
+	CodingAgentKind   string `json:"codingAgentKind"`
+	CodingSessionID   string `json:"codingSessionId"`
+	HerdrSessionState string `json:"herdrSessionState"`
+	WorkingDirectory  string `json:"workingDirectory"`
+	RepositoryURL     string `json:"repositoryUrl"`
+	AccountKey        string `json:"accountKey"`
+	// SessionName is what to call it: the name of its task, or its pane's.
+	SessionName     string `json:"sessionName"`
+	IsLead          bool   `json:"isLead"`
+	GoalText        string `json:"goalText"`
+	CodingGoalState string `json:"codingGoalState"`
+	GoalReason      string `json:"goalReason"`
+	// LastAgentText is the last thing it said, in Markdown.
+	LastAgentText        string        `json:"lastAgentText"`
+	LastAgentTextAt      *time.Time    `json:"lastAgentTextAt"`
+	LastWrittenAt        *time.Time    `json:"lastWrittenAt"`
+	Changes              []*TeamChange `json:"changes"`
+	RunningCommandCount  int           `json:"runningCommandCount"`
+	OldestCommandAt      *time.Time    `json:"oldestCommandAt"`
+	RunningSubagentCount int           `json:"runningSubagentCount"`
+	// TeamAttention is why it needs a look, empty when it does not.
+	TeamAttention string `json:"teamAttention"`
+	// Question is the form it waits on, on its screen.
+	Question *computer.HerdrQuestion `json:"question"`
+}
+
+// TeamChange is a pull or merge request a session worked on.
+type TeamChange struct {
+	ChangeLabel string `json:"changeLabel"`
+	ChangeURL   string `json:"changeUrl"`
+}
+
+// TeamProject is a project with its sessions, the lead first.
+type TeamProject struct {
+	Project  *models.CodingProject `json:"project"`
+	Sessions []*TeamSession        `json:"sessions"`
+	// IsLeadMissing says a lead was chosen and is not running, on a computer
+	// that answers.
+	IsLeadMissing       bool `json:"isLeadMissing"`
+	WorkingSessionCount int  `json:"workingSessionCount"`
+	AttentionCount      int  `json:"attentionCount"`
+	// ShownQuestions are the questions to answer now, and LaterQuestionCount
+	// how many are held back until one of them is answered.
+	ShownQuestions     []*TeamQuestion `json:"shownQuestions"`
+	LaterQuestionCount int             `json:"laterQuestionCount"`
+}
+
+// TeamQuestion is a question with the words to call it by.
+type TeamQuestion struct {
+	// QuestionLabel is the project's key and the question's number, as KIT-7.
+	QuestionLabel string                 `json:"questionLabel"`
+	ProjectName   string                 `json:"projectName"`
+	Question      *models.CodingQuestion `json:"question"`
+}
+
+// keptTeamReport is what a computer last reported.
+type keptTeamReport struct {
+	report     *computer.CodingTeamReport
+	sessions   []*computer.HerdrSession
+	isTooOld   bool
+	observedAt time.Time
+}
+
+// teamView is what the computers say now: the material of every answer here.
+type teamView struct {
+	observedAt time.Time
+	projects   []*models.CodingProject
+	sessions   []*TeamSession
+	computers  []*TeamComputer
+	accounts   []*TeamAccount
+	// projectOf is the project each session belongs to.
+	projectOf map[*TeamSession]*models.CodingProject
+}
+
+// teamReportOf is one computer's report, asked now unless one was a moment
+// ago. The bool says it answered.
+func (self *Agent) teamReportOf(ctx context.Context, agentId string, attached *attachedComputer, now time.Time) (*keptTeamReport, bool) {
+	key := agentId + "\x00" + attached.name
+	self.teamMutex.Lock()
+	if self.teamReports == nil {
+		self.teamReports = map[string]*keptTeamReport{}
+	}
+	kept := self.teamReports[key]
+	self.teamMutex.Unlock()
+	if kept != nil && now.Sub(kept.observedAt) < teamReportKept {
+		return kept, true
+	}
+	fresh := &keptTeamReport{isTooOld: !attached.HasFeature(computer.FeatureCodingTeam)}
+	var sessionsErr, reportErr error
+	var waitGroup sync.WaitGroup
+	waitGroup.Add(1)
+	go func() {
+		defer waitGroup.Done()
+		var sessions *[]*computer.HerdrSession
+		if sessions, sessionsErr = askHerdr[[]*computer.HerdrSession](ctx, attached, "herdr_list", &computer.HerdrArguments{}, herdrListWait); sessionsErr == nil {
+			fresh.sessions = *sessions
+		}
+	}()
+	if !fresh.isTooOld {
+		fresh.report, reportErr = askHerdr[computer.CodingTeamReport](ctx, attached, "herdr_team", &computer.HerdrArguments{}, teamReportWait)
+	}
+	waitGroup.Wait()
+	// A computer without herdr running still reports itself and its accounts.
+	if reportErr != nil || (sessionsErr != nil && fresh.report == nil) {
+		log.Debugf("cannot read the coding team on %q: %v", attached.name, errors.Join(sessionsErr, reportErr))
+		if kept != nil && now.Sub(kept.observedAt) < teamReportStale {
+			return kept, false
+		}
+		return nil, false
+	}
+	fresh.observedAt = time.Now()
+	self.teamMutex.Lock()
+	self.teamReports[key] = fresh
+	self.teamMutex.Unlock()
+	return fresh, true
+}
+
+// forgetTeamReports has the next look ask the computers again, after something
+// was typed into a session.
+func (self *Agent) forgetTeamReports(agentId string) {
+	self.teamMutex.Lock()
+	defer self.teamMutex.Unlock()
+	for key, kept := range self.teamReports {
+		if strings.HasPrefix(key, agentId+"\x00") {
+			kept.observedAt = kept.observedAt.Add(-teamReportKept)
+		}
+	}
+}
+
+// viewTeam asks every computer at once and puts each session in its project.
+func (self *Agent) viewTeam(ctx context.Context, agentId string) (*teamView, error) {
+	view := &teamView{observedAt: time.Now(), projectOf: map[*TeamSession]*models.CodingProject{}}
+	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		view.projects, err = tx.ListCodingProjects(agentId)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	attached := self.herdrComputers(agentId)
+	reports := make([]*keptTeamReport, len(attached))
+	isAnswering := make([]bool, len(attached))
+	var waitGroup sync.WaitGroup
+	for index, one := range attached {
+		waitGroup.Add(1)
+		go func() {
+			defer waitGroup.Done()
+			reports[index], isAnswering[index] = self.teamReportOf(ctx, agentId, one, view.observedAt)
+		}()
+	}
+	waitGroup.Wait()
+	for index, one := range attached {
+		view.add(one.name, reports[index], isAnswering[index])
+	}
+	view.sortIntoProjects()
+	return view, nil
+}
+
+// add puts one computer's report into the view.
+func (self *teamView) add(computerName string, kept *keptTeamReport, isAnswering bool) {
+	one := &TeamComputer{ComputerName: computerName, IsAnswering: isAnswering}
+	self.computers = append(self.computers, one)
+	if kept == nil {
+		return
+	}
+	one.IsProgramTooOld = kept.isTooOld
+	reported := map[string]*computer.CodingSessionReport{}
+	if kept.report != nil {
+		one.ComputerHealth = kept.report.Health
+		for _, session := range kept.report.Sessions {
+			reported[session.PaneID] = session
+		}
+	}
+	for _, listed := range kept.sessions {
+		session := &TeamSession{
+			ComputerName: computerName, PaneID: listed.PaneID, PaneName: paneNameOf(listed), WorkspaceLabel: listed.WorkspaceLabel, TabLabel: listed.TabLabel,
+			CodingAgentKind: listed.CodingAgentKind, CodingSessionID: listed.CodingSessionID, HerdrSessionState: listed.HerdrSessionState,
+			WorkingDirectory: listed.WorkingDirectory, Question: listed.Question, Changes: []*TeamChange{},
+		}
+		session.SessionName = session.PaneName
+		if report := reported[listed.PaneID]; report != nil {
+			if report.TaskName != "" {
+				session.SessionName = report.TaskName
+			}
+			session.RepositoryURL, session.AccountKey = report.RepositoryURL, report.AccountKey
+			session.GoalText, session.CodingGoalState, session.GoalReason = report.GoalText, report.CodingGoalState, report.GoalReason
+			session.LastAgentText, session.LastAgentTextAt = linkNumbers(report.LastAgentText, report.RepositoryURL), report.LastAgentTextAt
+			session.LastWrittenAt = report.LastWrittenAt
+			session.RunningCommandCount, session.OldestCommandAt = report.RunningCommandCount, report.OldestCommandAt
+			session.RunningSubagentCount = report.RunningSubagentCount
+			for _, changeUrl := range report.ChangeURLs {
+				if label := changeLabelOf(changeUrl); label != "" {
+					session.Changes = append(session.Changes, &TeamChange{ChangeLabel: label, ChangeURL: changeUrl})
+				}
+			}
+		}
+		one.SessionCount++
+		if session.HerdrSessionState == computer.HerdrSessionStateWorking {
+			one.WorkingSessionCount++
+		}
+		self.sessions = append(self.sessions, session)
+	}
+	if kept.report == nil {
+		return
+	}
+	for _, account := range kept.report.Accounts {
+		self.addAccount(computerName, account)
+	}
+}
+
+// addAccount puts an account in the view once, with the newest usage any of
+// its computers says.
+func (self *teamView) addAccount(computerName string, reported *computer.CodingAccount) {
+	index := slices.IndexFunc(self.accounts, func(account *TeamAccount) bool { return account.AccountKey == reported.AccountKey })
+	if index < 0 {
+		self.accounts = append(self.accounts, &TeamAccount{AccountKey: reported.AccountKey, CodingAgentKind: reported.CodingAgentKind, AccountEmail: reported.AccountEmail,
+			OrganizationName: reported.OrganizationName, PlanName: reported.PlanName, ComputerNames: []string{}, UsageWindows: []*computer.CodingUsageWindow{}})
+		index = len(self.accounts) - 1
+	}
+	account := self.accounts[index]
+	account.ComputerNames = append(account.ComputerNames, computerName)
+	if reported.UsageObservedAt == nil || (account.UsageObservedAt != nil && !reported.UsageObservedAt.After(*account.UsageObservedAt)) {
+		return
+	}
+	account.UsageObservedAt, account.UsageWindows, account.IsUsageLow = reported.UsageObservedAt, []*computer.CodingUsageWindow{}, false
+	for _, window := range reported.UsageWindows {
+		one := *window
+		one.HasReset = one.ResetsAt != nil && one.ResetsAt.Before(self.observedAt)
+		account.UsageWindows = append(account.UsageWindows, &one)
+		account.IsUsageLow = account.IsUsageLow || (!one.HasReset && one.UsedPercent >= teamLowPercent)
+	}
+}
+
+// sortIntoProjects gives each session its project and says which needs a look.
+func (self *teamView) sortIntoProjects() {
+	sessionCounts := map[string]int{}
+	for _, session := range self.sessions {
+		sessionCounts[session.AccountKey]++
+		session.TeamAttention = teamAttentionOf(session, self.observedAt)
+	}
+	for _, account := range self.accounts {
+		account.SessionCount = sessionCounts[account.AccountKey]
+	}
+	for _, project := range self.projects {
+		if lead := leadOf(project, self.sessions); lead != nil && self.projectOf[lead] == nil {
+			lead.IsLead = true
+			self.projectOf[lead] = project
+		}
+	}
+	for _, session := range self.sessions {
+		if self.projectOf[session] != nil {
+			continue
+		}
+		best := 0
+		for _, project := range self.projects {
+			if strength := matchStrength(project, session); strength > best {
+				best = strength
+				self.projectOf[session] = project
+			}
+		}
+	}
+	// The lead first, then those that need a look, then those at work, each
+	// by name.
+	rank := func(session *TeamSession) int {
+		switch {
+		case session.IsLead:
+			return 0
+		case session.TeamAttention != "":
+			return 1
+		case session.HerdrSessionState == computer.HerdrSessionStateWorking:
+			return 2
+		}
+		return 3
+	}
+	sort.SliceStable(self.sessions, func(left, right int) bool {
+		first, second := self.sessions[left], self.sessions[right]
+		if rank(first) != rank(second) {
+			return rank(first) < rank(second)
+		}
+		return strings.ToLower(first.SessionName) < strings.ToLower(second.SessionName)
+	})
+}
+
+// sessionsOf is a project's sessions, the lead first; those of no project for
+// nil.
+func (self *teamView) sessionsOf(project *models.CodingProject) []*TeamSession {
+	found := []*TeamSession{}
+	for _, session := range self.sessions {
+		if self.projectOf[session] == project {
+			found = append(found, session)
+		}
+	}
+	return found
+}
+
+// session is the session in a pane, or nil.
+func (self *teamView) session(computerName, paneId string) *TeamSession {
+	for _, session := range self.sessions {
+		if strings.EqualFold(session.ComputerName, computerName) && session.PaneID == paneId {
+			return session
+		}
+	}
+	return nil
+}
+
+// isAnswering says whether a computer answered just now.
+func (self *teamView) isAnswering(computerName string) bool {
+	return slices.ContainsFunc(self.computers, func(one *TeamComputer) bool {
+		return strings.EqualFold(one.ComputerName, computerName) && one.IsAnswering
+	})
+}
+
+// leadOf is a project's lead among sessions: the one that carries on the
+// conversation the person chose, wherever its pane is now, or else the one in
+// the pane they chose, which began a new conversation.
+func leadOf(project *models.CodingProject, sessions []*TeamSession) *TeamSession {
+	if project.LeadComputerName == "" {
+		return nil
+	}
+	var inPane *TeamSession
+	for _, session := range sessions {
+		if !strings.EqualFold(session.ComputerName, project.LeadComputerName) {
+			continue
+		}
+		if project.LeadCodingSessionID != "" && session.CodingSessionID == project.LeadCodingSessionID {
+			return session
+		}
+		if session.PaneID == project.LeadPaneID {
+			inPane = session
+		}
+	}
+	return inPane
+}
+
+// The strengths of what puts a session in a project: the label of its
+// workspace says it outright, a directory is closer than a repository, and the
+// longer of two of a kind is the closer.
+const (
+	matchByWorkspace = 1 << 20
+	matchByDirectory = 1 << 10
+)
+
+// matchStrength is how closely a project's matches fit a session, zero when
+// none does.
+func matchStrength(project *models.CodingProject, session *TeamSession) int {
+	best := 0
+	repository := strings.ToLower(strings.TrimPrefix(session.RepositoryURL, "https://"))
+	directory := homeAsTilde(session.WorkingDirectory)
+	for _, match := range project.SessionMatches {
+		match = strings.TrimSpace(match)
+		strength := 0
+		switch {
+		case match == "":
+		case strings.HasPrefix(match, "~") || strings.HasPrefix(match, "/"):
+			if isPathUnder(directory, homeAsTilde(match)) {
+				strength = matchByDirectory + len(match)
+			}
+		case isRepositoryMatch(match):
+			if isPathUnder(repository, strings.ToLower(match)) {
+				strength = min(len(match), matchByDirectory-1)
+			}
+		case strings.EqualFold(match, strings.TrimSpace(session.WorkspaceLabel)):
+			strength = matchByWorkspace
+		}
+		best = max(best, strength)
+	}
+	return best
+}
+
+// isRepositoryMatch says a match names a repository, or an owner of several:
+// a host with a dot in it, and a path.
+func isRepositoryMatch(match string) bool {
+	host, _, hasPath := strings.Cut(match, "/")
+	return hasPath && strings.Contains(host, ".") && !strings.Contains(match, " ")
+}
+
+func isPathUnder(path, above string) bool {
+	above = strings.TrimSuffix(above, "/")
+	return above != "" && (path == above || strings.HasPrefix(path, above+"/"))
+}
+
+// homeAsTilde says a path under a home directory from ~, since the same
+// project is under another home on another computer.
+func homeAsTilde(path string) string {
+	for _, homes := range []string{"/home/", "/Users/"} {
+		if rest, isUnder := strings.CutPrefix(path, homes); isUnder {
+			_, below, hasBelow := strings.Cut(rest, "/")
+			if !hasBelow {
+				return "~"
+			}
+			return "~/" + below
+		}
+	}
+	return path
+}
+
+// teamAttentionOf is why a session needs a look, or empty.
+func teamAttentionOf(session *TeamSession, now time.Time) string {
+	isLongerThan := func(at *time.Time, wait time.Duration) bool { return at != nil && now.Sub(*at) > wait }
+	switch session.HerdrSessionState {
+	case computer.HerdrSessionStateAsking:
+		return TeamAttentionAsking
+	case computer.HerdrSessionStateWorking:
+		if isLongerThan(session.LastWrittenAt, teamSilentAfter) {
+			return TeamAttentionSilent
+		}
+		return ""
+	}
+	switch {
+	case session.CodingGoalState == computer.CodingGoalStateFailed:
+		return TeamAttentionGoalFailed
+	case session.CodingGoalState == computer.CodingGoalStateActive && session.RunningCommandCount == 0 && session.RunningSubagentCount == 0 && isLongerThan(session.LastWrittenAt, teamIdleAfter):
+		return TeamAttentionIdleWithGoal
+	case isLongerThan(session.LastWrittenAt, teamForgottenAfter):
+		return TeamAttentionForgotten
+	}
+	return ""
+}
+
+// changeLabelOf is a pull or merge request's number as its service writes it,
+// from the address of its page; empty for another address.
+func changeLabelOf(changeUrl string) string {
+	page, err := url.Parse(changeUrl)
+	if err != nil {
+		return ""
+	}
+	for path, mark := range map[string]string{"/pull/": "#", "/-/merge_requests/": "!"} {
+		if _, after, isChange := strings.Cut(page.Path, path); isChange {
+			number, _, _ := strings.Cut(after, "/")
+			if _, err := strconv.Atoi(number); err == nil {
+				return mark + number
+			}
+		}
+	}
+	return ""
+}
+
+// CodingTeam is the person's coding sessions as a team.
+func (self *Agent) CodingTeam(ctx context.Context, agentId string) (*CodingTeam, error) {
+	view, err := self.viewTeam(ctx, agentId)
+	if err != nil {
+		return nil, err
+	}
+	var questions []*models.CodingQuestion
+	var assignments []*models.CodingAssignment
+	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		if questions, err = tx.ListCodingQuestions(agentId, "", models.CodingQuestionWaiting, 0); err != nil {
+			return err
+		}
+		assignments, err = tx.ListCodingAssignments(agentId, view.observedAt.Add(-time.Hour))
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	team := &CodingTeam{ObservedAt: view.observedAt, Accounts: append([]*TeamAccount{}, view.accounts...), Computers: append([]*TeamComputer{}, view.computers...),
+		Projects: []*TeamProject{}, OtherSessions: view.sessionsOf(nil), Assignments: assignments, WaitingQuestionCount: len(questions)}
+	for _, project := range view.projects {
+		team.Projects = append(team.Projects, self.teamProjectOf(view, project, questions))
+	}
+	return team, nil
+}
+
+// teamProjectOf is one project of the view, with the questions that wait in
+// it.
+func (self *Agent) teamProjectOf(view *teamView, project *models.CodingProject, questions []*models.CodingQuestion) *TeamProject {
+	one := &TeamProject{Project: project, Sessions: view.sessionsOf(project), ShownQuestions: []*TeamQuestion{}}
+	hasLead := false
+	for _, session := range one.Sessions {
+		hasLead = hasLead || session.IsLead
+		if session.HerdrSessionState == computer.HerdrSessionStateWorking {
+			one.WorkingSessionCount++
+		}
+		if session.TeamAttention != "" {
+			one.AttentionCount++
+		}
+		if len(session.Changes) > 0 && session.TeamAttention == TeamAttentionIdleWithGoal && self.areChangesMerged(project.AgentID, session) {
+			session.TeamAttention = TeamAttentionChangesMerged
+		}
+	}
+	one.IsLeadMissing = project.LeadComputerName != "" && !hasLead && view.isAnswering(project.LeadComputerName)
+	shown, laterCount := shownCodingQuestions(project, questions)
+	for _, question := range shown {
+		one.ShownQuestions = append(one.ShownQuestions, teamQuestionOf(project, question))
+	}
+	one.LaterQuestionCount = laterCount
+	return one
+}
+
+// shownCodingQuestions are the project's questions to answer now, out of the
+// waiting ones in their order, and how many are held back: every urgent one,
+// and the first of the rest up to the project's number.
+func shownCodingQuestions(project *models.CodingProject, waiting []*models.CodingQuestion) ([]*models.CodingQuestion, int) {
+	var shown []*models.CodingQuestion
+	laterCount, shownCount := 0, 0
+	for _, question := range waiting {
+		switch {
+		case question.ProjectID != project.ID:
+		case question.IsUrgent:
+			shown = append(shown, question)
+		case shownCount < project.QuestionsShownMost:
+			shown = append(shown, question)
+			shownCount++
+		default:
+			laterCount++
+		}
+	}
+	return shown, laterCount
+}
+
+func teamQuestionOf(project *models.CodingProject, question *models.CodingQuestion) *TeamQuestion {
+	return &TeamQuestion{QuestionLabel: fmt.Sprintf("%s-%d", project.ProjectKey, question.QuestionNumber), ProjectName: project.ProjectName, Question: question}
+}
