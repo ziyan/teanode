@@ -23,6 +23,16 @@ public struct HerdrQuestion: Decodable, Hashable, Sendable {
     public let isMultipleChoice: Bool
     public let isFromTranscript: Bool
     public let options: [HerdrQuestionOption]
+
+    /// The question of the session named, as the conversation's card holds it.
+    func codingQuestion(computer: String, paneId: String, codingAgentKind: String, sessionName: String) -> CodingQuestion {
+        CodingQuestion(
+            computer: computer, paneId: paneId, questionFingerprint: questionFingerprint, codingAgentKind: codingAgentKind,
+            sessionName: sessionName, questionText: questionText, isMultipleChoice: isMultipleChoice,
+            options: options.map {
+                CodingQuestion.Option(optionNumber: $0.optionNumber, optionLabel: $0.optionLabel, optionDescription: $0.optionDescription, herdrOptionKind: $0.herdrOptionKind)
+            })
+    }
 }
 
 /// HerdrSession is one coding session in one herdr pane.
@@ -108,14 +118,7 @@ public struct HerdrSession: Decodable, Hashable, Sendable, Identifiable {
     /// The question as the conversation's card holds it, so one answering
     /// path serves both.
     public var codingQuestion: CodingQuestion? {
-        guard let question else { return nil }
-        return CodingQuestion(
-            computer: computer, paneId: paneId, questionFingerprint: question.questionFingerprint,
-            codingAgentKind: codingAgentKind, sessionName: tabTitle, questionText: question.questionText,
-            isMultipleChoice: question.isMultipleChoice,
-            options: question.options.map {
-                CodingQuestion.Option(optionNumber: $0.optionNumber, optionLabel: $0.optionLabel, optionDescription: $0.optionDescription, herdrOptionKind: $0.herdrOptionKind)
-            })
+        question?.codingQuestion(computer: computer, paneId: paneId, codingAgentKind: codingAgentKind, sessionName: tabTitle)
     }
 }
 

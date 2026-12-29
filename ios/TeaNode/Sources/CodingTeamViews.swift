@@ -508,19 +508,10 @@ struct CodingQuestionLinks: View {
 struct CodingScreenQuestionLink: View {
     let session: CodingTeamSession
 
-    private var headline: String {
-        guard let question = session.question else { return "" }
-        return CodingQuestion(
-            computer: session.computerName, paneId: session.paneId, questionFingerprint: question.questionFingerprint,
-            codingAgentKind: session.codingAgentKind, sessionName: session.sessionName, questionText: question.questionText,
-            isMultipleChoice: question.isMultipleChoice, options: []
-        ).headline
-    }
-
     var body: some View {
         NavigationLink(value: CodingTarget(computer: session.computerName, paneId: session.paneId)) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: headline)
+                Text(verbatim: session.questionHeadline)
                     .lineLimit(3)
                 Text(verbatim: [session.sessionName, session.computerName].joined(separator: " · "))
                     .font(.footnote)

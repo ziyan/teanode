@@ -94,6 +94,10 @@ public struct CodingTeamSession: Decodable, Hashable, Sendable, Identifiable {
 
     public var id: String { "\(computerName)/\(paneId)" }
     public var codingAgentName: String { CodingTeam.agentName(codingAgentKind) }
+    /// What its screen asks, in one line; empty when it asks nothing.
+    public var questionHeadline: String {
+        question?.codingQuestion(computer: computerName, paneId: paneId, codingAgentKind: codingAgentKind, sessionName: sessionName).headline ?? ""
+    }
     /// Whether new work with a goal of its own would take the place of one.
     public var hasActiveGoal: Bool { codingGoalState == "active" && !goalText.isEmpty }
     /// Whether its goal is over, which the person can clear.
