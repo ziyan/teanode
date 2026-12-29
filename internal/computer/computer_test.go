@@ -248,17 +248,20 @@ func TestARequestEndsWithItsConnection(t *testing.T) {
 	connection.next(t, "hello")
 	connection.incoming <- message{Type: "welcome", Protocol: Protocol}
 
+	started := filepath.Join(root, "started")
 	marker := filepath.Join(root, "finished")
-	encoded, _ := json.Marshal(ShellArguments{Command: "sleep 3 && touch " + marker, Timeout: 60})
+	encoded, _ := json.Marshal(ShellArguments{Command: "touch " + started + " && sleep 3 && touch " + marker, Timeout: 60})
 	connection.incoming <- message{Type: "act", ID: 1, Action: "shell", Args: encoded}
-	time.Sleep(500 * time.Millisecond)
+	waitForFile(t, started)
 	close(connection.incoming)
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatalf("Serve did not return when the connection ended")
 	}
-	time.Sleep(4 * time.Second)
+	if answer := connection.next(t, "result"); answer.OK || answer.ID != 1 {
+		t.Fatalf("the request was not canceled: %+v", answer)
+	}
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatalf("the request went on after its connection ended")
 	}
@@ -349,5 +352,24 @@ func TestListSearchAndGrepPageWithOffset(t *testing.T) {
 	cut := matches[len(matches)-1].(map[string]any)
 	if cut["lineBytes"] != float64(len(long)) || len(cut["text"].(string)) != grepLineBytes {
 		t.Fatalf("a long line says it was cut and how long it was: %+v", cut)
+	}
+}
+
+func waitForFile(t *testing.T, path string) {
+	t.Helper()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(5 * time.Second)
+	for {
+		if _, err := os.Stat(path); err == nil {
+			return
+		} else if !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatalf("never saw %s", path)
+		}
 	}
 }

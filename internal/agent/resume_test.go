@@ -24,6 +24,7 @@ import (
 // ones it leaves alone.
 
 type resumeWorld struct {
+	registry *llm.Registry
 	// conversations are the ones made in this world, each recorded as having
 	// a turn cut in it at the next look.
 	conversations []*models.AgentConversation
@@ -73,7 +74,7 @@ func newConfiguredResumeWorldOn(t *testing.T, database db.Database, model *httpt
 	worker := agent.New(&agent.Settings{Database: database, Storage: store, Registry: registry, Configuration: func() *config.Configuration { return configuration }, Instance: "test", Tick: time.Hour})
 	operations := &fakeOperations{permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
 	worker.SetOperationsFactory(func(context.Context, *models.User) (agent.Operations, error) { return operations, nil })
-	world := &resumeWorld{database: database, worker: worker, requests: requests, model: model}
+	world := &resumeWorld{registry: registry, database: database, worker: worker, requests: requests, model: model}
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		var err error
 		if world.owner, err = tx.CreateUser(&models.User{Username: "robin", Timezone: "UTC", TimezoneMode: "fixed"}); err != nil {
