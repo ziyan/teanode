@@ -271,15 +271,35 @@ func (self *Herdr) gitHubWork(ctx context.Context, repository string, since time
 // gitHubCheck is a check run, which has a status and a conclusion, or an
 // older commit status, which has a state.
 type gitHubCheck struct {
-	Status     string `json:"status"`
-	Conclusion string `json:"conclusion"`
-	State      string `json:"state"`
+	Name         string `json:"name"`
+	WorkflowName string `json:"workflowName"`
+	Status       string `json:"status"`
+	Conclusion   string `json:"conclusion"`
+	State        string `json:"state"`
 }
 
+func (self gitHubCheck) isCancelled() bool {
+	return self.Conclusion == "CANCELLED" || self.Conclusion == "STALE"
+}
+
+// gitHubChecksState says how the checks stand together. A cancelled check
+// proved nothing, so it counts as failed, unless the same check also ran in
+// another run.
 func gitHubChecksState(checks []gitHubCheck) string {
+	type checkName struct{ workflowName, name string }
+	ran := map[checkName]bool{}
+	for _, check := range checks {
+		if !check.isCancelled() {
+			ran[checkName{check.WorkflowName, check.Name}] = true
+		}
+	}
 	state := ""
 	for _, check := range checks {
 		switch {
+		case check.isCancelled():
+			if !ran[checkName{check.WorkflowName, check.Name}] {
+				return ChangeChecksFailed
+			}
 		case check.State == "FAILURE" || check.State == "ERROR",
 			check.Conclusion == "FAILURE", check.Conclusion == "TIMED_OUT", check.Conclusion == "STARTUP_FAILURE", check.Conclusion == "ACTION_REQUIRED":
 			return ChangeChecksFailed
