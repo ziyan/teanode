@@ -460,17 +460,7 @@ func (self *AskRun) tellChat(build func(member *models.ChatMember) Event) {
 // streamChatText tells every member the words as they come, as a message that
 // the stored one replaces.
 func (self *AskRun) streamChatText(delta string) {
-	progress := &self.chatProgress
-	progress.mutex.Lock()
-	progress.pending.WriteString(delta)
-	var text string
-	if time.Since(progress.flushedAt) >= chatTextEvery {
-		text = progress.pending.String()
-		progress.pending.Reset()
-		progress.flushedAt = time.Now()
-		progress.hasStreamed = progress.hasStreamed || text != ""
-	}
-	progress.mutex.Unlock()
+	text := self.gatherChatText(delta)
 	if text == "" {
 		return
 	}
@@ -478,6 +468,23 @@ func (self *AskRun) streamChatText(delta string) {
 	self.tellChat(func(*models.ChatMember) Event {
 		return Event{Kind: EventText, RunID: self.ID, Text: text, Name: agentName, AuthorAgentID: agentId, AuthorOwnerName: ownerName}
 	})
+}
+
+// gatherChatText adds words to those not yet told, and takes them all when it
+// is time to tell them.
+func (self *AskRun) gatherChatText(delta string) string {
+	progress := &self.chatProgress
+	progress.mutex.Lock()
+	defer progress.mutex.Unlock()
+	progress.pending.WriteString(delta)
+	if time.Since(progress.flushedAt) < chatTextEvery {
+		return ""
+	}
+	text := progress.pending.String()
+	progress.pending.Reset()
+	progress.flushedAt = time.Now()
+	progress.hasStreamed = progress.hasStreamed || text != ""
+	return text
 }
 
 // ChatStreamingKey is the identifier of the provisional line a screen draws
@@ -490,12 +497,15 @@ func ChatStreamingKey(runId string) string {
 
 // forgetChatText drops the words not yet told: the message they were part of
 // is stored and told whole, which replaces the provisional line on a screen.
-func (self *AskRun) forgetChatText() {
+// It says whether any had been streamed.
+func (self *AskRun) forgetChatText() bool {
 	progress := &self.chatProgress
 	progress.mutex.Lock()
 	defer progress.mutex.Unlock()
+	hasStreamed := progress.hasStreamed
 	progress.pending.Reset()
 	progress.hasStreamed = false
+	return hasStreamed
 }
 
 // retractChatText takes the provisional line off every member's screen when
@@ -508,13 +518,7 @@ func (self *AskRun) retractChatText() {
 	if self.settings.Chat == nil {
 		return
 	}
-	progress := &self.chatProgress
-	progress.mutex.Lock()
-	hasStreamed := progress.hasStreamed
-	progress.pending.Reset()
-	progress.hasStreamed = false
-	progress.mutex.Unlock()
-	if !hasStreamed {
+	if !self.forgetChatText() {
 		return
 	}
 	key := ChatStreamingKey(self.ID)

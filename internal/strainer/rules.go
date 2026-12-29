@@ -673,8 +673,8 @@ func (self *Strainer) SetRules(text string) (loaded int, skipped int) {
 	set := parseRules(text)
 
 	self.rulesMutex.Lock()
+	defer self.rulesMutex.Unlock()
 	self.rules = set
-	self.rulesMutex.Unlock()
 
 	return set.loaded, set.skipped
 }

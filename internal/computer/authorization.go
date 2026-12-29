@@ -89,23 +89,7 @@ func RunAuthorizationForward(arguments *AuthorizationForwardArguments) (*Authori
 	key := forward.String()
 	ctx, cancel := context.WithTimeout(context.Background(), lifetime)
 	waiting := &waitingAuthorization{cancel: cancel, openedAt: time.Now()}
-	authorizationListenersMutex.Lock()
-	if earlier := authorizationListeners[key]; earlier != nil {
-		earlier.cancel()
-		delete(authorizationListeners, key)
-	}
-	for len(authorizationListeners) >= authorizationListenersAtMost {
-		oldestKey := ""
-		for candidate, each := range authorizationListeners {
-			if oldestKey == "" || each.openedAt.Before(authorizationListeners[oldestKey].openedAt) {
-				oldestKey = candidate
-			}
-		}
-		authorizationListeners[oldestKey].cancel()
-		delete(authorizationListeners, oldestKey)
-	}
-	authorizationListeners[key] = waiting
-	authorizationListenersMutex.Unlock()
+	keepWaitingAuthorization(key, waiting)
 	release := func() {
 		cancel()
 		authorizationListenersMutex.Lock()
@@ -160,6 +144,28 @@ func RunAuthorizationForward(arguments *AuthorizationForwardArguments) (*Authori
 		_ = server.Shutdown(shutdown)
 	}()
 	return &AuthorizationForwardResult{RedirectURL: fmt.Sprintf("http://localhost:%d/callback", port)}, nil
+}
+
+// keepWaitingAuthorization records a listener under key, ending the one that
+// had the key and the oldest ones past the bound.
+func keepWaitingAuthorization(key string, waiting *waitingAuthorization) {
+	authorizationListenersMutex.Lock()
+	defer authorizationListenersMutex.Unlock()
+	if earlier := authorizationListeners[key]; earlier != nil {
+		earlier.cancel()
+		delete(authorizationListeners, key)
+	}
+	for len(authorizationListeners) >= authorizationListenersAtMost {
+		oldestKey := ""
+		for candidate, each := range authorizationListeners {
+			if oldestKey == "" || each.openedAt.Before(authorizationListeners[oldestKey].openedAt) {
+				oldestKey = candidate
+			}
+		}
+		authorizationListeners[oldestKey].cancel()
+		delete(authorizationListeners, oldestKey)
+	}
+	authorizationListeners[key] = waiting
 }
 
 // forwardedURL is the forward address with the authorization's parameters

@@ -467,9 +467,25 @@ func (self *Herdr) Close() {
 // listen makes notify the way events are told, and says again every one
 // not yet acknowledged. It returns what undoes it.
 func (self *Herdr) listen(notify func(*HerdrEvent)) func() {
+	listener, unheard := self.setNotify(notify)
+	for _, event := range unheard {
+		notify(event)
+	}
+	return func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		if self.listener == listener {
+			self.notify = nil
+		}
+	}
+}
+
+// setNotify makes notify the listener, and gives its number and the events
+// nobody has heard.
+func (self *Herdr) setNotify(notify func(*HerdrEvent)) (int64, []*HerdrEvent) {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.listener++
-	listener := self.listener
 	self.notify = notify
 	// A question that came and was answered while no server listened is
 	// not told: it would reach the person already answered.
@@ -490,17 +506,7 @@ func (self *Herdr) listen(notify func(*HerdrEvent)) func() {
 		}
 		unheard = append(unheard, event)
 	}
-	self.mutex.Unlock()
-	for _, event := range unheard {
-		notify(event)
-	}
-	return func() {
-		self.mutex.Lock()
-		defer self.mutex.Unlock()
-		if self.listener == listener {
-			self.notify = nil
-		}
-	}
+	return self.listener, unheard
 }
 
 // acknowledge marks events the server has heard.
@@ -575,7 +581,20 @@ func (self *Herdr) refresh(ctx context.Context) ([]*HerdrSession, error) {
 		return observed[left].PaneID < observed[right].PaneID
 	})
 
+	notify, told := self.record(observed)
+	if notify != nil {
+		for _, event := range told {
+			notify(event)
+		}
+	}
+	return observed, nil
+}
+
+// record takes in one look at every pane, and gives the listener and what
+// there is to tell it.
+func (self *Herdr) record(observed []*HerdrSession) (func(*HerdrEvent), []*HerdrEvent) {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	var told []*HerdrEvent
 	seen := map[string]bool{}
 	for _, session := range observed {
@@ -619,17 +638,10 @@ func (self *Herdr) refresh(ctx context.Context) ([]*HerdrSession, error) {
 		delete(self.watches, paneId)
 		self.saveWatchesLocked()
 	}
-	notify := self.notify
 	for _, session := range observed {
 		session.IsWatched = len(self.watches[session.PaneID]) > 0
 	}
-	self.mutex.Unlock()
-	if notify != nil {
-		for _, event := range told {
-			notify(event)
-		}
-	}
-	return observed, nil
+	return self.notify, told
 }
 
 // recordLocked keeps what was seen of one pane and queues what it changed.
@@ -1441,17 +1453,21 @@ func (self *Herdr) watch(ctx context.Context, arguments *HerdrArguments) (*Herdr
 	if err != nil {
 		return nil, err
 	}
-	self.mutex.Lock()
-	self.watches[session.PaneID] = append(self.watches[session.PaneID], &herdrWatch{
-		Origin: arguments.Origin, Since: time.Now(), HasSeenWorking: session.HerdrSessionState == HerdrSessionStateWorking,
-	})
-	self.saveWatchesLocked()
-	self.mutex.Unlock()
+	self.keepWatch(session, arguments.Origin)
 	// A copy: the one looked at is the one kept, which an event may be
 	// carrying to the server now.
 	watched := *session
 	watched.IsWatched = true
 	return &watched, nil
+}
+
+func (self *Herdr) keepWatch(session *HerdrSession, origin json.RawMessage) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.watches[session.PaneID] = append(self.watches[session.PaneID], &herdrWatch{
+		Origin: origin, Since: time.Now(), HasSeenWorking: session.HerdrSessionState == HerdrSessionStateWorking,
+	})
+	self.saveWatchesLocked()
 }
 
 // hasControlCharacters says text holds a character a terminal reads as a
@@ -1699,13 +1715,7 @@ func (self *Herdr) answer(ctx context.Context, arguments *HerdrArguments) (*Herd
 	if err != nil {
 		return nil, err
 	}
-	self.mutex.Lock()
-	paneLock := self.answering[session.PaneID]
-	if paneLock == nil {
-		paneLock = &sync.Mutex{}
-		self.answering[session.PaneID] = paneLock
-	}
-	self.mutex.Unlock()
+	paneLock := self.answeringLock(session.PaneID)
 	paneLock.Lock()
 	defer paneLock.Unlock()
 	// Looked at again under the lock: an answer that held it may have
@@ -1762,11 +1772,7 @@ func (self *Herdr) answer(ctx context.Context, arguments *HerdrArguments) (*Herd
 			}
 		}
 	}
-	self.mutex.Lock()
-	if appearance := self.appearances[session.PaneID]; appearance != nil && appearanceFingerprint(appearance) == question.QuestionFingerprint {
-		appearance.isAnswerPressed = true
-	}
-	self.mutex.Unlock()
+	self.markAnswerPressed(session.PaneID, question.QuestionFingerprint)
 	time.Sleep(herdrAnswerSettle)
 	after, err := self.session(ctx, session.PaneID)
 	if err != nil {
@@ -1805,11 +1811,35 @@ func (self *Herdr) answer(ctx context.Context, arguments *HerdrArguments) (*Herd
 		isAccepted = false
 	}
 	if isAccepted {
-		self.mutex.Lock()
-		self.answers[question.QuestionFingerprint] = answeredWith
-		self.mutex.Unlock()
+		self.keepAnswer(question.QuestionFingerprint, answeredWith)
 	}
 	return &HerdrAnswerResult{HerdrSession: after, IsAnswerAccepted: isAccepted, AnsweredWith: answeredWith}, nil
+}
+
+// answeringLock is the lock that keeps answers into one pane apart.
+func (self *Herdr) answeringLock(paneId string) *sync.Mutex {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	paneLock := self.answering[paneId]
+	if paneLock == nil {
+		paneLock = &sync.Mutex{}
+		self.answering[paneId] = paneLock
+	}
+	return paneLock
+}
+
+func (self *Herdr) markAnswerPressed(paneId, questionFingerprint string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if appearance := self.appearances[paneId]; appearance != nil && appearanceFingerprint(appearance) == questionFingerprint {
+		appearance.isAnswerPressed = true
+	}
+}
+
+func (self *Herdr) keepAnswer(questionFingerprint, answeredWith string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.answers[questionFingerprint] = answeredWith
 }
 
 // answerSteps are the keys that answer a question with the options chosen,

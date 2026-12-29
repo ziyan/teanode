@@ -254,15 +254,19 @@ func (self *FCM) sendFailure(statusCode int, answer []byte) error {
 		}
 	case "UNAUTHENTICATED", "THIRD_PARTY_AUTH_ERROR":
 		// An access token Google no longer takes is traded for again.
-		self.mutex.Lock()
-		self.accessToken = ""
-		self.mutex.Unlock()
+		self.forgetAccessToken()
 		return fmt.Errorf("push: Firebase did not accept the relay's credential (%d %s); try again later", statusCode, errorCode)
 	}
 	if statusCode == http.StatusTooManyRequests || statusCode >= 500 {
 		return fmt.Errorf("push: Firebase answered %d %s; try again later", statusCode, errorCode)
 	}
 	return fmt.Errorf("%w: %d %s", ErrRefused, statusCode, errorCode)
+}
+
+func (self *FCM) forgetAccessToken() {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.accessToken = ""
 }
 
 // fcmDataBytes is what a message's data weighs against FCM's 4 KB limit:

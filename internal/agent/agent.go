@@ -772,9 +772,7 @@ func (self *Agent) execute(job *models.AgentJob, now time.Time) {
 		run.Now = now
 	}
 	if err == nil {
-		self.handlersMutex.RLock()
-		handler := self.handlers[job.Kind]
-		self.handlersMutex.RUnlock()
+		handler := self.handlerFor(job.Kind)
 		if handler == nil {
 			err = fmt.Errorf("no handler for a %s job", job.Kind)
 		} else {
@@ -804,6 +802,13 @@ func (self *Agent) execute(job *models.AgentJob, now time.Time) {
 		log.Errorf("cannot record how job %s ended: %s", job.ID, err)
 	}
 
+}
+
+// handlerFor is what runs a kind of job, or nil.
+func (self *Agent) handlerFor(kind models.AgentJobKind) Handler {
+	self.handlersMutex.RLock()
+	defer self.handlersMutex.RUnlock()
+	return self.handlers[kind]
 }
 
 // resolve loads what every handler needs. A job whose agent has been turned

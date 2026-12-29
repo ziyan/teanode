@@ -341,11 +341,7 @@ func (self *dbStore) Update(mutate func(*Configuration) error) error {
 			if err := self.database.SetSecret(changed.Secret()); err != nil {
 				return err
 			}
-			// After any Reload that read the version before this save, so
-			// that it cannot put the older copy back over this one.
-			self.reloadMutex.Lock()
-			self.store(changed, saved)
-			self.reloadMutex.Unlock()
+			self.storeSaved(changed, saved)
 			self.notify(changed)
 			return nil
 		}
@@ -357,6 +353,14 @@ func (self *dbStore) Update(mutate func(*Configuration) error) error {
 			return err
 		}
 	}
+}
+
+// storeSaved keeps what was just saved, after any Reload that read the version
+// before the save, so that it cannot put the older copy back over this one.
+func (self *dbStore) storeSaved(configuration *Configuration, version int64) {
+	self.reloadMutex.Lock()
+	defer self.reloadMutex.Unlock()
+	self.store(configuration, version)
 }
 
 func (self *dbStore) Subscribe(subscriber func(*Configuration)) func() {

@@ -128,9 +128,7 @@ func fitPictures(messages []ChatMessage, budgetBytes int) []ChatMessage {
 // read or made any smaller.
 func shrinkPicture(picture ContentPart, maximumBytes int) (ContentPart, error) {
 	key := sha256.Sum256(picture.Data)
-	pictureShrinksMutex.Lock()
-	shrunk, isKept := pictureShrinks[key]
-	pictureShrinksMutex.Unlock()
+	shrunk, isKept := keptShrink(key)
 	if isKept && len(shrunk.Data) <= maximumBytes {
 		return shrunk, nil
 	}
@@ -187,6 +185,13 @@ func shrinkPicture(picture ContentPart, maximumBytes int) (ContentPart, error) {
 	}
 	pictureShrinks[key] = shrunk
 	return shrunk, nil
+}
+
+func keptShrink(key [sha256.Size]byte) (ContentPart, bool) {
+	pictureShrinksMutex.Lock()
+	defer pictureShrinksMutex.Unlock()
+	shrunk, isKept := pictureShrinks[key]
+	return shrunk, isKept
 }
 
 // scalePicture returns source with its longest side no longer than

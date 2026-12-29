@@ -126,11 +126,11 @@ func (self *Agent) StopBackgroundWork(tx db.Transaction, agentId, workId string)
 // called.
 func (self *Agent) holdRunningWork(workId string, cancel context.CancelCauseFunc) (release func()) {
 	self.backgroundMutex.Lock()
+	defer self.backgroundMutex.Unlock()
 	if self.runningWork == nil {
 		self.runningWork = map[string]context.CancelCauseFunc{}
 	}
 	self.runningWork[workId] = cancel
-	self.backgroundMutex.Unlock()
 	return func() {
 		self.backgroundMutex.Lock()
 		defer self.backgroundMutex.Unlock()
@@ -139,12 +139,16 @@ func (self *Agent) holdRunningWork(workId string, cancel context.CancelCauseFunc
 }
 
 func (self *Agent) cancelRunningWork(workId string) {
-	self.backgroundMutex.Lock()
-	cancel := self.runningWork[workId]
-	self.backgroundMutex.Unlock()
+	cancel := self.runningWorkCancel(workId)
 	if cancel != nil {
 		cancel(errBackgroundWorkStopped)
 	}
+}
+
+func (self *Agent) runningWorkCancel(workId string) context.CancelCauseFunc {
+	self.backgroundMutex.Lock()
+	defer self.backgroundMutex.Unlock()
+	return self.runningWork[workId]
 }
 
 // runBackgroundWork is the job: it runs the work its subject names and

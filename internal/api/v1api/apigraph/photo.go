@@ -567,12 +567,9 @@ type photoSearchMeaningEntry struct {
 func (self *photoSearchMeaningCache) read(userId, searchText string, embed func() *db.PhotoSearchMeaning) *db.PhotoSearchMeaning {
 	key := userId + "\x00" + searchText
 	now := time.Now()
-	self.mutex.Lock()
-	if entry, isKept := self.entries[key]; isKept && now.Before(entry.expiresAt) {
-		self.mutex.Unlock()
+	if entry, isKept := self.lookup(key); isKept && now.Before(entry.expiresAt) {
 		return entry.meaning
 	}
-	self.mutex.Unlock()
 
 	meaning := embed()
 
@@ -593,6 +590,13 @@ func (self *photoSearchMeaningCache) read(userId, searchText string, embed func(
 	}
 	self.entries[key] = photoSearchMeaningEntry{meaning: meaning, expiresAt: now.Add(photoSearchMeaningLifetime)}
 	return meaning
+}
+
+func (self *photoSearchMeaningCache) lookup(key string) (photoSearchMeaningEntry, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	entry, isKept := self.entries[key]
+	return entry, isKept
 }
 
 // CountPhotos is how many photos the filters of a listing keep. The paging

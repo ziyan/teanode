@@ -352,9 +352,11 @@ func decideSpendingCategories(ctx context.Context, decider llm.Decider, items []
 			})
 			if err != nil {
 				if refusal, isLimit := llm.LimitOf(err); isLimit {
-					limitMutex.Lock()
-					limit = refusal
-					limitMutex.Unlock()
+					func() {
+						limitMutex.Lock()
+						defer limitMutex.Unlock()
+						limit = refusal
+					}()
 				}
 				log.Debugf("the decision model could not categorize finance transaction %q: %s", item.financeTransactionId, err)
 				return

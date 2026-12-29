@@ -513,22 +513,28 @@ func (self *manager) adoptStoredCertificates(states []*certificateState) {
 			continue
 		}
 
-		self.certificateMutex.Lock()
-		isNewer := true
-		if usable(state.certificate) {
-			// An error here means the certificate held is no good, and any
-			// valid stored one is better.
-			if heldExpiry, err := validateCertificate(state.certificate, state.hosts); err == nil {
-				isNewer = storedExpiry.After(heldExpiry)
-			}
+		self.adoptIfNewer(state, stored, storedExpiry)
+	}
+}
+
+// adoptIfNewer serves stored instead of the certificate held when it expires
+// later, or when the one held cannot be used.
+func (self *manager) adoptIfNewer(state *certificateState, stored *tls.Certificate, storedExpiry time.Time) {
+	self.certificateMutex.Lock()
+	defer self.certificateMutex.Unlock()
+	isNewer := true
+	if usable(state.certificate) {
+		// An error here means the certificate held is no good, and any
+		// valid stored one is better.
+		if heldExpiry, err := validateCertificate(state.certificate, state.hosts); err == nil {
+			isNewer = storedExpiry.After(heldExpiry)
 		}
-		if isNewer {
-			state.certificate = stored
-			state.failures = 0
-			state.nextAttempt = time.Time{}
-			log.Noticef("serving the certificate for %v that another instance obtained", state.hosts)
-		}
-		self.certificateMutex.Unlock()
+	}
+	if isNewer {
+		state.certificate = stored
+		state.failures = 0
+		state.nextAttempt = time.Time{}
+		log.Noticef("serving the certificate for %v that another instance obtained", state.hosts)
 	}
 }
 

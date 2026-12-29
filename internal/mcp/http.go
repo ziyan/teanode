@@ -88,19 +88,15 @@ func (self *HTTPTransport) send(ctx context.Context, message any) (*http.Respons
 			}
 		}
 	}
-	self.mutex.Lock()
-	if self.session != "" {
-		request.Header.Set("Mcp-Session-Id", self.session)
+	if session := self.currentSession(); session != "" {
+		request.Header.Set("Mcp-Session-Id", session)
 	}
-	self.mutex.Unlock()
 	response, err := self.client.Do(request)
 	if err != nil {
 		return nil, err
 	}
 	if session := response.Header.Get("Mcp-Session-Id"); session != "" {
-		self.mutex.Lock()
-		self.session = session
-		self.mutex.Unlock()
+		self.keepSession(session)
 	}
 	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
 		_ = response.Body.Close()
@@ -118,6 +114,26 @@ func (self *HTTPTransport) send(ctx context.Context, message any) (*http.Respons
 		return nil, fmt.Errorf("mcp: the server answered %d: %s", response.StatusCode, strings.TrimSpace(string(excerpt)))
 	}
 	return response, nil
+}
+
+func (self *HTTPTransport) currentSession() string {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.session
+}
+
+func (self *HTTPTransport) keepSession(session string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.session = session
+}
+
+func (self *HTTPTransport) takeSession() string {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	session := self.session
+	self.session = ""
+	return session
 }
 
 // Call posts a request and reads its response from JSON or from the
@@ -190,10 +206,7 @@ func (self *HTTPTransport) Notify(ctx context.Context, notification *Request) er
 
 // Close ends the session on the server, where the server supports it.
 func (self *HTTPTransport) Close() error {
-	self.mutex.Lock()
-	session := self.session
-	self.session = ""
-	self.mutex.Unlock()
+	session := self.takeSession()
 	if session == "" {
 		return nil
 	}

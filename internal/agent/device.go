@@ -100,10 +100,7 @@ func (self *deviceLink) AskFor(ctx context.Context, action string, args any, wai
 		return nil, err
 	}
 	id := deviceRequestCount.Add(1)
-	self.mutex.Lock()
-	channel := make(chan deviceAnswer, 1)
-	self.pending[id] = channel
-	self.mutex.Unlock()
+	channel := self.awaitAnswer(id)
 	forget := func() {
 		self.mutex.Lock()
 		defer self.mutex.Unlock()
@@ -134,6 +131,15 @@ func (self *deviceLink) AskFor(ctx context.Context, action string, args any, wai
 	}
 }
 
+// awaitAnswer is where the answer to a request will arrive.
+func (self *deviceLink) awaitAnswer(id int64) chan deviceAnswer {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	channel := make(chan deviceAnswer, 1)
+	self.pending[id] = channel
+	return channel
+}
+
 // unansweredError is a request that reached the device and was not answered:
 // what it asked for may have been done.
 type unansweredError struct{ error }
@@ -142,33 +148,45 @@ func (self *unansweredError) Unwrap() error { return self.error }
 
 // answered is the device answering a request.
 func (self *deviceLink) answered(id int64, ok bool, data json.RawMessage, failure string) {
-	self.mutex.Lock()
-	channel, found := self.pending[id]
-	if found {
-		delete(self.pending, id)
-	}
-	self.mutex.Unlock()
+	channel, found := self.takePending(id)
 	if found {
 		channel <- deviceAnswer{OK: ok, Data: data, Error: failure}
 	}
 }
 
-// drop tells whoever is waiting that the device went.
-func (self *deviceLink) drop() {
+// takePending is who waits for a request's answer, no longer waiting.
+func (self *deviceLink) takePending(id int64) (chan deviceAnswer, bool) {
 	self.mutex.Lock()
-	for id, channel := range self.pending {
-		close(channel)
+	defer self.mutex.Unlock()
+	channel, found := self.pending[id]
+	if found {
 		delete(self.pending, id)
 	}
-	sessions := self.sessions
-	self.sessions = nil
-	self.mutex.Unlock()
+	return channel, found
+}
+
+// drop tells whoever is waiting that the device went.
+func (self *deviceLink) drop() {
+	sessions := self.releaseWaiting()
 	// And whatever it was holding open is over, as far as this side is
 	// concerned: the device kills those processes when its own connection
 	// ends, and anybody reading one should be told rather than left waiting.
 	for _, held := range sessions {
 		held.finished(-1)
 	}
+}
+
+// releaseWaiting closes every waiting request and takes the held sessions.
+func (self *deviceLink) releaseWaiting() map[string]*deviceSession {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	for id, channel := range self.pending {
+		close(channel)
+		delete(self.pending, id)
+	}
+	sessions := self.sessions
+	self.sessions = nil
+	return sessions
 }
 
 // AttachedAt is when the device was attached.

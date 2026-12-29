@@ -154,9 +154,7 @@ func (self *Context) otherTargets(ctx context.Context) ([]pageTarget, error) {
 	if err := self.browser.connection.call(ctx, "", "Target.getTargets", nil, &listed); err != nil {
 		return nil, err
 	}
-	self.mutex.Lock()
-	contextID, targetID := self.contextId, self.targetId
-	self.mutex.Unlock()
+	contextID, targetID := self.pageIds()
 	var others []pageTarget
 	for _, target := range listed.TargetInfos {
 		if target.BrowserContextID == contextID && target.TargetID != targetID {
@@ -164,6 +162,12 @@ func (self *Context) otherTargets(ctx context.Context) ([]pageTarget, error) {
 		}
 	}
 	return others, nil
+}
+
+func (self *Context) pageIds() (string, string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.contextId, self.targetId
 }
 
 // isWindow says a target is a page or a window of the web, which a script can
@@ -291,25 +295,11 @@ func (self *Context) PrepareToFill(ctx context.Context) {
 	}
 	entries, entriesErr := self.history(ctx)
 
-	self.mutex.Lock()
-	if entriesErr == nil {
-		self.currentEntryID = entries.currentID
-		if self.knownEntryIDs == nil {
-			self.knownEntryIDs = map[int]bool{}
-		}
-		for _, identifier := range entries.ids {
-			self.knownEntryIDs[identifier] = true
-		}
-		if document.Address == "" {
-			document.Address = entries.address
-		}
+	if entriesErr == nil && document.Address == "" {
+		document.Address = entries.address
 	}
-	document.CommitCount = self.commitCount
-	isWatching := self.isWatching
-	self.isWatching = true
-	watch := self.filledWatch
-	sessionId := self.sessionId
-	self.mutex.Unlock()
+	commitCount, isWatching, watch, sessionId := self.startWatching(entries, entriesErr)
+	document.CommitCount = commitCount
 
 	self.filled.Lock("", document)
 	if isWatching || watch == nil {
@@ -341,6 +331,29 @@ func (self *Context) PrepareToFill(ctx context.Context) {
 			}
 		}
 	}()
+}
+
+// startWatching keeps the history's entries when they were read, and marks the
+// page as watched. It says whether it already was.
+func (self *Context) startWatching(entries *historyEntries, entriesErr error) (int64, bool, chan struct{}, string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if entriesErr == nil {
+		self.keepEntriesLocked(entries)
+	}
+	isWatching := self.isWatching
+	self.isWatching = true
+	return self.commitCount, isWatching, self.filledWatch, self.sessionId
+}
+
+func (self *Context) keepEntriesLocked(entries *historyEntries) {
+	self.currentEntryID = entries.currentID
+	if self.knownEntryIDs == nil {
+		self.knownEntryIDs = map[int]bool{}
+	}
+	for _, identifier := range entries.ids {
+		self.knownEntryIDs[identifier] = true
+	}
 }
 
 // CheckCurrentDocument asks the browser which document the page shows right
@@ -404,22 +417,22 @@ func (self *Context) readHistoryAfterCommit(stop <-chan struct{}) (*historyEntri
 // through it, which leaves the lock as it is.
 func (self *Context) committed(loaderID, address string, stop <-chan struct{}) {
 	entries, err := self.readHistoryAfterCommit(stop)
-	isBackForward := true
-	self.mutex.Lock()
-	self.commitCount++
-	count := self.commitCount
-	if err == nil {
-		isBackForward = self.knownEntryIDs[entries.currentID] && entries.currentID != self.currentEntryID
-		self.currentEntryID = entries.currentID
-		if self.knownEntryIDs == nil {
-			self.knownEntryIDs = map[int]bool{}
-		}
-		for _, identifier := range entries.ids {
-			self.knownEntryIDs[identifier] = true
-		}
-	}
-	self.mutex.Unlock()
+	isBackForward, count := self.countCommit(entries, err)
 	self.filled.Committed("", Commit{DocumentID: loaderID, Address: address, IsBackForward: isBackForward, Count: count})
+}
+
+// countCommit numbers a commit, and says whether it was a move back or
+// forward, which it is taken to be when the history could not be read.
+func (self *Context) countCommit(entries *historyEntries, historyErr error) (bool, int64) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.commitCount++
+	if historyErr != nil {
+		return true, self.commitCount
+	}
+	isBackForward := self.knownEntryIDs[entries.currentID] && entries.currentID != self.currentEntryID
+	self.keepEntriesLocked(entries)
+	return isBackForward, self.commitCount
 }
 
 // FieldKind is what a field is to hold, which the field must be able to hold.
@@ -646,9 +659,7 @@ func (self *Context) AddPasskey(ctx context.Context, passkey Passkey) error {
 	lifetime := passkeyLifetime
 	events, stopListening := self.browser.connection.listen(self.session())
 	held := &heldPasskey{done: make(chan struct{}), authenticatorID: added.AuthenticatorID}
-	self.mutex.Lock()
-	self.heldPasskey = held
-	self.mutex.Unlock()
+	self.holdPasskey(held)
 	go func() {
 		defer deferutil.Recover()
 		defer stopListening()
@@ -680,14 +691,23 @@ func (self *Context) AddPasskey(ctx context.Context, passkey Passkey) error {
 	return nil
 }
 
+func (self *Context) holdPasskey(held *heldPasskey) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.heldPasskey = held
+}
+
 // RemovePasskey takes the virtual authenticator away, if there is one.
 func (self *Context) RemovePasskey() {
-	self.mutex.Lock()
-	held := self.heldPasskey
-	self.mutex.Unlock()
-	if held != nil {
+	if held := self.currentPasskey(); held != nil {
 		self.removePasskeyOf(held)
 	}
+}
+
+func (self *Context) currentPasskey() *heldPasskey {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.heldPasskey
 }
 
 // HasPasskey says whether a virtual authenticator is in the page.
@@ -707,14 +727,10 @@ type heldPasskey struct {
 // removePasskeyOf removes the authenticator once, however many of the
 // navigation, the timer and a newer passkey ask.
 func (self *Context) removePasskeyOf(held *heldPasskey) {
-	self.mutex.Lock()
-	if self.heldPasskey != held {
-		self.mutex.Unlock()
+	isClosed, isStillHeld := self.letGoOfPasskey(held)
+	if !isStillHeld {
 		return
 	}
-	self.heldPasskey = nil
-	isClosed := self.closed
-	self.mutex.Unlock()
 	close(held.done)
 	if isClosed {
 		return
@@ -723,4 +739,16 @@ func (self *Context) removePasskeyOf(held *heldPasskey) {
 	defer cancel()
 	_ = self.call(ctx, "WebAuthn.removeVirtualAuthenticator", map[string]any{"authenticatorId": held.authenticatorID}, nil)
 	_ = self.call(ctx, "WebAuthn.disable", nil, nil)
+}
+
+// letGoOfPasskey forgets held if it is still the page's authenticator, and
+// says whether the page is closed.
+func (self *Context) letGoOfPasskey(held *heldPasskey) (bool, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.heldPasskey != held {
+		return false, false
+	}
+	self.heldPasskey = nil
+	return self.closed, true
 }

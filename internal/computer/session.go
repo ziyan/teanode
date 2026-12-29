@@ -158,14 +158,10 @@ func (self *sessions) start(ctx context.Context, options *Options, arguments *Se
 	// under one lock, so that two starts at once cannot both pass the
 	// check and end up one over the bound or two under one name. A start
 	// that fails after this gives the reservation back.
-	self.mutex.Lock()
-	if _, taken := self.open[arguments.Session]; taken {
-		self.mutex.Unlock()
+	reserved, isReserved := self.reserve(arguments.Session, kind)
+	if !isReserved {
 		return nil, fmt.Errorf("a session called %q is already open", arguments.Session)
 	}
-	reserved := &session{id: arguments.Session, kind: kind, done: make(chan struct{})}
-	self.open[arguments.Session] = reserved
-	self.mutex.Unlock()
 	release := func() {
 		self.mutex.Lock()
 		defer self.mutex.Unlock()
@@ -219,9 +215,7 @@ func (self *sessions) start(ctx context.Context, options *Options, arguments *Se
 	}
 
 	// The reservation becomes the running session.
-	self.mutex.Lock()
-	reserved.command, reserved.stdin = command, stdin
-	self.mutex.Unlock()
+	self.keepProcess(reserved, command, stdin)
 
 	var pumping sync.WaitGroup
 	pumping.Add(2)
@@ -258,6 +252,24 @@ func (self *sessions) start(ctx context.Context, options *Options, arguments *Se
 	}()
 
 	return &SessionStartResult{Session: arguments.Session, PID: command.Process.Pid}, nil
+}
+
+// reserve takes the name, unless a session already has it.
+func (self *sessions) reserve(id, kind string) (*session, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if _, taken := self.open[id]; taken {
+		return nil, false
+	}
+	reserved := &session{id: id, kind: kind, done: make(chan struct{})}
+	self.open[id] = reserved
+	return reserved, true
+}
+
+func (self *sessions) keepProcess(held *session, command *exec.Cmd, stdin io.WriteCloser) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	held.command, held.stdin = command, stdin
 }
 
 // pump reads one stream until it ends, sending what it reads across as it
@@ -370,10 +382,14 @@ func (self *sessions) close(arguments *SessionCloseArguments) (*SessionResult, e
 	}
 	// Forgotten now: a closed session is not read again, and the name is
 	// free for the next one.
-	self.mutex.Lock()
-	delete(self.open, arguments.Session)
-	self.mutex.Unlock()
+	self.forget(arguments.Session)
 	return &SessionResult{Session: arguments.Session, OK: true}, nil
+}
+
+func (self *sessions) forget(id string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	delete(self.open, id)
 }
 
 // finish records that the process ended. The session stays open -- it is
@@ -410,13 +426,7 @@ func (self *session) waitForEnd(wait time.Duration) bool {
 // closeAll ends every session, for when the connection goes. A process
 // started for a conversation that is over has nobody to answer.
 func (self *sessions) closeAll() {
-	self.mutex.Lock()
-	held := make([]*session, 0, len(self.open))
-	for _, one := range self.open {
-		held = append(held, one)
-	}
-	self.mutex.Unlock()
-	for _, one := range held {
+	for _, one := range self.listOpen() {
 		if one.command == nil {
 			continue // reserved, never started
 		}
@@ -430,6 +440,16 @@ func (self *sessions) closeAll() {
 			_ = one.command.Process.Kill()
 		}
 	}
+}
+
+func (self *sessions) listOpen() []*session {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	held := make([]*session, 0, len(self.open))
+	for _, one := range self.open {
+		held = append(held, one)
+	}
+	return held
 }
 
 // quoted is a string as a JSON string, for the Data field a session's output

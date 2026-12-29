@@ -419,13 +419,9 @@ func (self *graph) deleteLinkPreviewImage(ctx context.Context, imageFileId strin
 // pruneLinkPreviews removes the oldest rows past linkPreviewKeptFor, and their
 // pictures, at most once an interval and a batch at a time.
 func (self *graph) pruneLinkPreviews(ctx context.Context, now time.Time) {
-	self.linkPreviews.pruneMutex.Lock()
-	if now.Sub(self.linkPreviews.prunedAt) < linkPreviewPruneInterval {
-		self.linkPreviews.pruneMutex.Unlock()
+	if !self.linkPreviews.takePruneTurn(now) {
 		return
 	}
-	self.linkPreviews.prunedAt = now
-	self.linkPreviews.pruneMutex.Unlock()
 
 	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		old, err := transaction.ListLinkPreviewsFetchedBefore(now.Add(-linkPreviewKeptFor), linkPreviewPruneBatch)
@@ -449,6 +445,18 @@ func (self *graph) pruneLinkPreviews(ctx context.Context, now time.Time) {
 	}); err != nil {
 		log.Warningf("cannot remove old link previews: %s", err)
 	}
+}
+
+// takePruneTurn says whether an interval has passed since the last prune, and
+// if so counts this one.
+func (self *linkPreviewState) takePruneTurn(now time.Time) bool {
+	self.pruneMutex.Lock()
+	defer self.pruneMutex.Unlock()
+	if now.Sub(self.prunedAt) < linkPreviewPruneInterval {
+		return false
+	}
+	self.prunedAt = now
+	return true
 }
 
 // linkPreviewImageView serves the picture of a link preview to a signed-in

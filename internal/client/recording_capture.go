@@ -237,32 +237,44 @@ func (self *recordingPieceUploads) take() (recordingPiece, bool) {
 }
 
 func (self *recordingPieceUploads) release(pieceBytes int) {
-	self.mutex.Lock()
-	self.heldBytes -= pieceBytes
-	self.mutex.Unlock()
+	self.forget(pieceBytes)
 	self.changed.Broadcast()
+}
+
+func (self *recordingPieceUploads) forget(pieceBytes int) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.heldBytes -= pieceBytes
 }
 
 func (self *recordingPieceUploads) add(pieceIndex int, timelineStartMS int64, pcm []byte) {
 	if len(pcm) == 0 {
 		return
 	}
-	self.mutex.Lock()
-	for self.heldBytes > 0 && self.heldBytes+len(pcm) > recordingPieceQueueLimitBytes {
-		self.changed.Wait()
-	}
-	self.heldBytes += len(pcm)
-	self.pending = append(self.pending, recordingPiece{pieceIndex: pieceIndex, timelineStartMS: timelineStartMS, pcm: pcm})
-	self.mutex.Unlock()
+	self.queueWhenThereIsRoom(recordingPiece{pieceIndex: pieceIndex, timelineStartMS: timelineStartMS, pcm: pcm})
 	self.changed.Broadcast()
 }
 
-func (self *recordingPieceUploads) wait() error {
+func (self *recordingPieceUploads) queueWhenThereIsRoom(piece recordingPiece) {
 	self.mutex.Lock()
-	self.isClosed = true
-	self.mutex.Unlock()
+	defer self.mutex.Unlock()
+	for self.heldBytes > 0 && self.heldBytes+len(piece.pcm) > recordingPieceQueueLimitBytes {
+		self.changed.Wait()
+	}
+	self.heldBytes += len(piece.pcm)
+	self.pending = append(self.pending, piece)
+}
+
+func (self *recordingPieceUploads) wait() error {
+	self.markClosed()
 	self.changed.Broadcast()
 	return <-self.done
+}
+
+func (self *recordingPieceUploads) markClosed() {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.isClosed = true
 }
 
 // uploadWithRetry uploads a piece, and when that fails tries again
@@ -426,22 +438,16 @@ func (self *recordingLiveStream) read(options RecordingCaptureOptions) {
 		}
 		switch event.VoiceEvent {
 		case "ready":
-			self.stateMutex.Lock()
-			self.isReady = true
-			self.stateMutex.Unlock()
+			self.markReady()
 		case "speechStopped":
-			self.stateMutex.Lock()
-			self.utteranceEnd, self.hasEnded = event.UtteranceEndMS, true
-			self.stateMutex.Unlock()
+			self.keepUtteranceEnd(event.UtteranceEndMS)
 		case "transcriptFinal":
 			if options.OnUtterance != nil && strings.TrimSpace(event.TranscriptText) != "" {
 				options.OnUtterance(event.TranscriptText, event.UtteranceStartMS, event.UtteranceEndMS)
 			}
 		case "refused":
 			// Asking again would be refused again.
-			self.stateMutex.Lock()
-			self.isRefused = true
-			self.stateMutex.Unlock()
+			self.markRefused()
 			problem(options, "live words stopped: "+event.ErrorMessage)
 			return
 		case "error":
@@ -449,6 +455,24 @@ func (self *recordingLiveStream) read(options RecordingCaptureOptions) {
 			return
 		}
 	}
+}
+
+func (self *recordingLiveStream) markReady() {
+	self.stateMutex.Lock()
+	defer self.stateMutex.Unlock()
+	self.isReady = true
+}
+
+func (self *recordingLiveStream) keepUtteranceEnd(utteranceEndMS int64) {
+	self.stateMutex.Lock()
+	defer self.stateMutex.Unlock()
+	self.utteranceEnd, self.hasEnded = utteranceEndMS, true
+}
+
+func (self *recordingLiveStream) markRefused() {
+	self.stateMutex.Lock()
+	defer self.stateMutex.Unlock()
+	self.isRefused = true
 }
 
 // recordingLiveReopenAfter is the least time a live stream is left alone before
@@ -464,22 +488,31 @@ func (self *Client) refreshRecordingLiveStream(ctx context.Context, live *record
 	if live == nil {
 		return nil
 	}
-	live.stateMutex.Lock()
-	isReopenable := live.isBroken && !live.isRefused && time.Since(live.openedAt) >= recordingLiveReopenAfter
-	live.stateMutex.Unlock()
-	if !isReopenable || ctx.Err() != nil {
+	if !live.isReopenable() || ctx.Err() != nil {
 		return live
 	}
 	live.close()
 	reopened, err := self.openRecordingLiveStream(ctx, recordingId, timelineMS, options)
 	if err != nil {
 		problem(options, "live words are still off: "+err.Error())
-		live.stateMutex.Lock()
-		live.openedAt = time.Now()
-		live.stateMutex.Unlock()
+		live.restartReopenWait()
 		return live
 	}
 	return reopened
+}
+
+// isReopenable says whether the stream broke, was not refused and has been
+// left alone long enough.
+func (self *recordingLiveStream) isReopenable() bool {
+	self.stateMutex.Lock()
+	defer self.stateMutex.Unlock()
+	return self.isBroken && !self.isRefused && time.Since(self.openedAt) >= recordingLiveReopenAfter
+}
+
+func (self *recordingLiveStream) restartReopenWait() {
+	self.stateMutex.Lock()
+	defer self.stateMutex.Unlock()
+	self.openedAt = time.Now()
 }
 
 // isConnected says whether the stream is ready and has not broken.

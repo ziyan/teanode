@@ -21,9 +21,7 @@ func Register(factory func() []*Tool) {
 
 // Build is a catalog of everything registered, in registration order.
 func Build() *Catalog {
-	registry.mutex.Lock()
-	factories := append([]func() []*Tool(nil), registry.factories...)
-	registry.mutex.Unlock()
+	factories := registeredFactories()
 	catalog := NewCatalog()
 	for _, factory := range factories {
 		for _, tool := range factory() {
@@ -31,6 +29,13 @@ func Build() *Catalog {
 		}
 	}
 	return catalog
+}
+
+// registeredFactories is a copy of what has registered so far.
+func registeredFactories() []func() []*Tool {
+	registry.mutex.Lock()
+	defer registry.mutex.Unlock()
+	return append([]func() []*Tool(nil), registry.factories...)
 }
 
 // Reset forgets every factory, for a test that registers its own.

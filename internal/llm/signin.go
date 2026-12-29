@@ -236,9 +236,7 @@ func (self *signIn) token(ctx context.Context) (string, error) {
 		return access, nil
 	}
 
-	self.mutex.Lock()
-	store, provider := self.store, self.provider
-	self.mutex.Unlock()
+	store, provider := self.sharedStore()
 	if store == nil {
 		return self.fetch(ctx)
 	}
@@ -249,6 +247,22 @@ func (self *signIn) token(ctx context.Context) (string, error) {
 		return err
 	})
 	return access, err
+}
+
+// sharedStore is where the sign-in is shared, nil when it is not, and the
+// provider it is kept under.
+func (self *signIn) sharedStore() (SignInStore, string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.store, self.provider
+}
+
+// expiringRefresh is the refresh token held and when the access token it
+// bought runs out.
+func (self *signIn) expiringRefresh() (string, time.Time) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.refresh, self.expires
 }
 
 // tokenSharing is token with the lock of the provider's sign-in held.
@@ -276,9 +290,7 @@ func (self *signIn) tokenSharing(ctx context.Context, store SignInStore, provide
 	if err != nil {
 		return "", err
 	}
-	self.mutex.Lock()
-	refresh, expires := self.refresh, self.expires
-	self.mutex.Unlock()
+	refresh, expires := self.expiringRefresh()
 	if err := store.Save(ctx, provider, refresh, &SignInAccessToken{AccessToken: access, ForRefreshToken: refresh, ExpiresAt: expires}); err != nil {
 		// The access token is good and this instance holds the rotated
 		// refresh token, so the request in hand goes ahead. What is lost is
@@ -322,19 +334,8 @@ func (self *signIn) adopt(refresh string) {
 
 func (self *signIn) adoptWith(ctx context.Context, refresh string) {
 	refresh = strings.TrimSpace(refresh)
-	self.mutex.Lock()
-	if refresh == "" || self.held[refresh] {
-		self.mutex.Unlock()
-		return
-	}
-	self.refresh = refresh
-	self.held[refresh] = true
-	self.access = ""
-	self.expires = time.Time{}
-	store, provider := self.store, self.provider
-	self.mutex.Unlock()
-
-	if store == nil {
+	store, provider, isNew := self.takeRefresh(refresh)
+	if !isNew || store == nil {
 		return
 	}
 	fetched, err := store.LoadAccessToken(ctx, provider)
@@ -343,6 +344,21 @@ func (self *signIn) adoptWith(ctx context.Context, refresh string) {
 		return
 	}
 	self.takeAccess(fetched)
+}
+
+// takeRefresh holds a refresh token not held before and drops the access token
+// the old one bought, and says whether it did, with where the sign-in is shared.
+func (self *signIn) takeRefresh(refresh string) (SignInStore, string, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if refresh == "" || self.held[refresh] {
+		return nil, "", false
+	}
+	self.refresh = refresh
+	self.held[refresh] = true
+	self.access = ""
+	self.expires = time.Time{}
+	return self.store, self.provider, true
 }
 
 // current is the refresh token held now, the newest a rotation gave.
@@ -356,9 +372,7 @@ func (self *signIn) current() string {
 // held, and the mutex is not: the network is slow and a configuration
 // arriving meanwhile (adopt) must not wait for it.
 func (self *signIn) fetch(ctx context.Context) (string, error) {
-	self.mutex.Lock()
-	refresh := self.refresh
-	self.mutex.Unlock()
+	refresh := self.current()
 	form := url.Values{
 		"grant_type":    {"refresh_token"},
 		"refresh_token": {refresh},

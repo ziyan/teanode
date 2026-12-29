@@ -43,13 +43,18 @@ func (self *Agent) dreamConsolidate(ctx context.Context, run *Run, record *model
 			defer group.Done()
 			defer func() { <-slots }()
 			if self.consolidatePage(ctx, run, record, page, budget) {
-				budget.mutex.Lock()
-				record.Rewritten++
-				budget.mutex.Unlock()
+				budget.countOne(&record.Rewritten)
 			}
 		}()
 	}
 	group.Wait()
+}
+
+// countOne adds to one of the night's counts, under the budget's lock.
+func (self *dreamBudget) countOne(count *int) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	*count++
 }
 
 // consolidatePage rewrites one page and merges what it says twice.

@@ -182,11 +182,7 @@ func (self *Manager) Start() {
 func (self *Manager) Stop() {
 	self.cancel()
 	self.wait.Wait()
-	self.mutex.Lock()
-	bots := self.running
-	self.running = map[string]*runningBot{}
-	self.mutex.Unlock()
-	for id, bot := range bots {
+	for id, bot := range self.takeRunning() {
 		bot.cancel()
 		<-bot.done
 		_ = self.settings.Database.Transaction(func(tx db.Transaction) error {
@@ -254,6 +250,23 @@ func (self *Manager) tick() {
 	}
 }
 
+func (self *Manager) takeRunning() map[string]*runningBot {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	bots := self.running
+	self.running = map[string]*runningBot{}
+	return bots
+}
+
+// forgetRunning drops an ended bot, unless another has taken its channel.
+func (self *Manager) forgetRunning(channelId string, bot *runningBot) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.running[channelId] == bot {
+		delete(self.running, channelId)
+	}
+}
+
 func (self *Manager) stopAll() {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
@@ -279,11 +292,7 @@ func (self *Manager) start(channel *models.AgentChannel) {
 			log.Warningf("the %s bot of agent %s stopped: %s", channel.Kind, channel.AgentID, err)
 			self.note(channel.ID, "", err.Error(), nil)
 		}
-		self.mutex.Lock()
-		if self.running[channel.ID] == bot {
-			delete(self.running, channel.ID)
-		}
-		self.mutex.Unlock()
+		self.forgetRunning(channel.ID, bot)
 		if ctx.Err() != nil {
 			_ = self.settings.Database.Transaction(func(tx db.Transaction) error {
 				return tx.ReleaseAgentChannel(channel.ID, self.settings.Instance)
@@ -417,29 +426,55 @@ func (self *chatState) handle(ctx context.Context, incoming *Incoming, chat Chat
 		return
 	}
 	// A card waits: this is its answer.
-	self.mutex.Lock()
-	pending := self.pending
-	self.mutex.Unlock()
+	pending := self.waitingCard()
 	if pending != nil {
 		self.answerCard(ctx, pending, chat, incoming, text)
 		return
 	}
-	self.mutex.Lock()
-	if self.turning {
-		self.mutex.Unlock()
+	if !self.claimTurn() {
 		// Written while a turn runs: handed to it, which reads it at its
 		// next round and answers in the reply it is already writing.
 		self.turn(ctx, channel, incoming, chat, text)
 		return
 	}
-	self.turning = true
-	self.mutex.Unlock()
-	defer func() {
-		self.mutex.Lock()
-		defer self.mutex.Unlock()
-		self.turning = false
-	}()
+	defer self.endTurn()
 	self.turn(ctx, channel, incoming, chat, text)
+}
+
+func (self *chatState) waitingCard() *pendingCard {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.pending
+}
+
+func (self *chatState) setPending(pending *pendingCard) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.pending = pending
+}
+
+// claimTurn marks a turn under way, and says false when one already is.
+func (self *chatState) claimTurn() bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.turning {
+		return false
+	}
+	self.turning = true
+	return true
+}
+
+func (self *chatState) endTurn() {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.turning = false
+}
+
+// progress says whether a turn is under way and whether a card waits.
+func (self *chatState) progress() (bool, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.turning, self.pending != nil
 }
 
 func ptr[T any](value T) *T { return &value }
@@ -518,9 +553,7 @@ func (self *chatState) command(ctx context.Context, channel *models.AgentChannel
 		}
 		_ = owner
 		self.manager.settings.Worker.StopConversation(conversation.ID)
-		self.mutex.Lock()
-		self.pending = nil
-		self.mutex.Unlock()
+		self.setPending(nil)
 		reply = "Stopped."
 	case "new":
 		found, _, err := self.person(channel)
@@ -544,9 +577,7 @@ func (self *chatState) command(ctx context.Context, channel *models.AgentChannel
 			reply = err.Error()
 			break
 		}
-		self.mutex.Lock()
-		turning, pending := self.turning, self.pending != nil
-		self.mutex.Unlock()
+		turning, pending := self.progress()
 		state := "idle"
 		if pending {
 			state = "waiting for your answer"
@@ -734,9 +765,7 @@ func (self *chatState) follow(ctx context.Context, run *agent.AskRun, chat Chat,
 				}
 			case agent.EventConfirmation:
 				live.finish(ctx, "")
-				self.mutex.Lock()
-				self.pending = &pendingCard{run: run, callId: event.CallID}
-				self.mutex.Unlock()
+				self.setPending(&pendingCard{run: run, callId: event.CallID})
 				card := event.Note
 				if event.Risk != "" {
 					card += " (" + event.Risk + ")"
@@ -744,9 +773,7 @@ func (self *chatState) follow(ctx context.Context, run *agent.AskRun, chat Chat,
 				_, _ = chat.Send(ctx, "The agent needs your word: "+card+"\n\nReply yes or no.", "")
 			case agent.EventQuestion:
 				live.finish(ctx, "")
-				self.mutex.Lock()
-				self.pending = &pendingCard{run: run, callId: event.CallID, question: true}
-				self.mutex.Unlock()
+				self.setPending(&pendingCard{run: run, callId: event.CallID, question: true})
 				question := "The agent asks: " + event.Note
 				if event.Tool == "browser" {
 					// A request to take the browser tab over, which is done
@@ -773,9 +800,7 @@ func (self *chatState) follow(ctx context.Context, run *agent.AskRun, chat Chat,
 			case agent.EventDone:
 				live.finish(ctx, "")
 				self.sendArtifacts(ctx, chat, artifacts)
-				self.mutex.Lock()
-				self.pending = nil
-				self.mutex.Unlock()
+				self.setPending(nil)
 				return
 			}
 		case <-ctx.Done():

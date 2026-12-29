@@ -119,9 +119,7 @@ func (self *sessions) startTerminalWith(reserved *session, release func(), comma
 	}
 
 	drawn := &screen{terminal: vt10x.New(vt10x.WithSize(columns, rows)), columns: columns, rows: rows}
-	self.mutex.Lock()
-	reserved.command, reserved.pty, reserved.screen = command, file, drawn
-	self.mutex.Unlock()
+	self.keepTerminal(reserved, command, file, drawn)
 
 	// Everything the program writes goes to the screen, where it is read
 	// on request; it is not streamed. A terminal is read as a screen. When
@@ -162,6 +160,12 @@ func (self *sessions) startTerminalWith(reserved *session, release func(), comma
 	return &SessionStartResult{Session: arguments.Session, PID: command.Process.Pid}, nil
 }
 
+func (self *sessions) keepTerminal(held *session, command *exec.Cmd, file *os.File, drawn *screen) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	held.command, held.pty, held.screen = command, file, drawn
+}
+
 // parse feeds the emulator until the reader has nothing more for now, and
 // marks the screen changed.
 func (self *screen) parse(reader *bufio.Reader) error {
@@ -179,17 +183,13 @@ func (self *screen) parse(reader *bufio.Reader) error {
 // read renders the screen as text and says whether it changed since the last
 // read.
 func (self *screen) read() (text string, cursorX, cursorY int, changed bool) {
-	self.mutex.Lock()
-	changed, self.changed = self.changed, false
-	self.mutex.Unlock()
+	changed = self.takeChanged()
 
 	// String locks the state itself; Cursor does not. Locking around both
 	// was a deadlock against String's own lock, since a Go mutex does not
 	// re-enter -- so the cursor is read under the lock and the rendering
 	// is left to take it.
-	self.terminal.Lock()
-	cursor := self.terminal.Cursor()
-	self.terminal.Unlock()
+	cursor := self.cursor()
 	rendered := self.terminal.String()
 
 	// Trailing blank rows are what an empty screen mostly is, and nothing
@@ -202,6 +202,26 @@ func (self *screen) read() (text string, cursorX, cursorY int, changed bool) {
 		lines = lines[:len(lines)-1]
 	}
 	return strings.Join(lines, "\n"), cursor.X, cursor.Y, changed
+}
+
+func (self *screen) takeChanged() bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	changed := self.changed
+	self.changed = false
+	return changed
+}
+
+func (self *screen) cursor() vt10x.Cursor {
+	self.terminal.Lock()
+	defer self.terminal.Unlock()
+	return self.terminal.Cursor()
+}
+
+func (self *screen) size() (int, int) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.columns, self.rows
 }
 
 // resize changes the pty and the screen together.
@@ -229,17 +249,20 @@ func (self *sessions) readScreen(arguments *SessionReadArguments) (*SessionScree
 		return nil, fmt.Errorf("the session %q is not a terminal; its output arrives as it is written", arguments.Session)
 	}
 	text, cursorX, cursorY, changed := held.screen.read()
-	held.screen.mutex.Lock()
-	columns, rows := held.screen.columns, held.screen.rows
-	held.screen.mutex.Unlock()
-	self.mutex.Lock()
-	ended, code := held.ended, held.code
-	self.mutex.Unlock()
+	columns, rows := held.screen.size()
+	ended, code := self.ending(held)
 	return &SessionScreen{
 		Session: arguments.Session, Columns: columns, Rows: rows,
 		Text: text, CursorX: cursorX, CursorY: cursorY, Changed: changed,
 		Ended: ended, Code: code,
 	}, nil
+}
+
+// ending says whether the process ended, and with what code.
+func (self *sessions) ending(held *session) (bool, int) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return held.ended, held.code
 }
 
 // resizeTerminal answers a resize.
@@ -276,10 +299,7 @@ func (self *sessions) attachTerminal(ctx context.Context, options *Options, ende
 		}
 	}
 
-	self.mutex.Lock()
-	reserved := &session{id: AttachedSession, kind: "pty", done: make(chan struct{})}
-	self.open[AttachedSession] = reserved
-	self.mutex.Unlock()
+	reserved := self.reserveAttached()
 	release := func() {
 		self.mutex.Lock()
 		defer self.mutex.Unlock()
@@ -325,4 +345,13 @@ func (self *sessions) attachTerminal(ctx context.Context, options *Options, ende
 		}()
 	}
 	return reserved, nil
+}
+
+// reserveAttached takes the attached session's name, replacing what had it.
+func (self *sessions) reserveAttached() *session {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	reserved := &session{id: AttachedSession, kind: "pty", done: make(chan struct{})}
+	self.open[AttachedSession] = reserved
+	return reserved
 }

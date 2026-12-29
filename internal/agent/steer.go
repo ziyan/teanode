@@ -71,10 +71,7 @@ func (self *AskRun) closeToSteering() bool {
 // takeSteering stores what the person wrote since the last round, in the
 // order they wrote it, and returns it as the model reads it.
 func (self *AskRun) takeSteering(ctx context.Context) ([]llm.ChatMessage, error) {
-	self.mutex.Lock()
-	taken := self.steering
-	self.steering = nil
-	self.mutex.Unlock()
+	taken := self.takeQueuedMessages()
 	messages := make([]llm.ChatMessage, 0, len(taken))
 	for _, message := range taken {
 		// One the person stopped before it was read is left unsaid.
@@ -102,6 +99,14 @@ func (self *AskRun) takeSteering(ctx context.Context) ([]llm.ChatMessage, error)
 		message.markTakenIn()
 	}
 	return messages, nil
+}
+
+func (self *AskRun) takeQueuedMessages() []*AskRun {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	taken := self.steering
+	self.steering = nil
+	return taken
 }
 
 // markTakenIn records that the running turn read this message.
@@ -167,11 +172,7 @@ func (self *AskRun) relay(event Event) {
 // turn of its own, one after another as they were written, and the last
 // is what the next one waits for.
 func (self *AskRun) handBackSteering() {
-	self.mutex.Lock()
-	pending := self.steering
-	self.steering = nil
-	self.isClosedToSteering = true
-	self.mutex.Unlock()
+	pending := self.takeQueuedAndClose()
 	if len(pending) == 0 {
 		return
 	}
@@ -185,6 +186,16 @@ func (self *AskRun) handBackSteering() {
 	if self.agent.latest[self.settings.Conversation.ID] == self {
 		self.agent.latest[self.settings.Conversation.ID] = pending[len(pending)-1]
 	}
+}
+
+// takeQueuedAndClose takes what is queued and lets nothing more be handed in.
+func (self *AskRun) takeQueuedAndClose() []*AskRun {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	pending := self.steering
+	self.steering = nil
+	self.isClosedToSteering = true
+	return pending
 }
 
 // SteeredInto is the running turn this message was handed to, or nil when
