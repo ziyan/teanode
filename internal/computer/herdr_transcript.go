@@ -752,6 +752,7 @@ func claudeAnswerOf(path, questionText string) string {
 // codexLifecycle is what the end of a Codex history file says about now:
 // whether a turn runs, and the question waiting for the person, if any.
 type codexLifecycle struct {
+	turnId          string
 	isWorking       bool
 	question        *HerdrQuestion
 	queuedQuestions []*HerdrQuestion
@@ -823,6 +824,7 @@ func readCodexLifecycleNow(path string, byteLimit int64) (*codexLifecycle, error
 		var record struct {
 			Type    string `json:"type"`
 			Payload struct {
+				TurnID    string          `json:"turn_id"`
 				Type      string          `json:"type"`
 				Role      string          `json:"role"`
 				Name      string          `json:"name"`
@@ -847,6 +849,7 @@ func readCodexLifecycleNow(path string, byteLimit int64) (*codexLifecycle, error
 		switch {
 		case record.Type == "event_msg" && payload.Type == "task_started":
 			lifecycle.isWorking = true
+			lifecycle.turnId = payload.TurnID
 		case record.Type == "event_msg" && (payload.Type == "task_complete" || payload.Type == "turn_aborted"):
 			lifecycle.isWorking = false
 		case record.Type == "event_msg" && payload.Type == "item_completed" && payload.Item.Type == "AgentMessage":

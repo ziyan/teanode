@@ -55,6 +55,7 @@ export interface HerdrSession {
   paneName: string
   codingAgentKind: string
   codingSessionId: string
+  currentTurnId?: string
   herdrSessionState: HerdrSessionState
   herdrAgentStatus: string
   paneTitle: string
@@ -151,7 +152,7 @@ export interface HerdrSubagentsRead {
 
 // The fields of a session, the same as the command line's
 // client.HerdrSessionFields.
-const SESSION_FIELDS = `computer paneId paneName codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused
+const SESSION_FIELDS = `computer paneId paneName codingAgentKind codingSessionId currentTurnId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused
   question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }`
 
 // The Files view asks for filesystem dates independently of ordinary turns.
@@ -208,8 +209,8 @@ export const HERDR_DOCUMENTS = {
   FocusAgentHerdrSession: `mutation ($computer: String, $paneId: String!) {
     FocusAgentHerdrSession(computer: $computer, paneId: $paneId) { ${SESSION_FIELDS} }
   }`,
-  InterruptAgentHerdrSession: `mutation ($computer: String, $paneId: String!) {
-    InterruptAgentHerdrSession(computer: $computer, paneId: $paneId) { ${SESSION_FIELDS} }
+  InterruptAgentHerdrSession: `mutation ($computer: String, $paneId: String!, $expectedTurnId: String) {
+    InterruptAgentHerdrSession(computer: $computer, paneId: $paneId, expectedTurnId: $expectedTurnId) { ${SESSION_FIELDS} }
   }`,
   PressAgentHerdrKeys: `mutation ($computer: String, $paneId: String!, $keyNames: [String!]!, $shouldKeepColor: Boolean) {
     PressAgentHerdrKeys(computer: $computer, paneId: $paneId, keyNames: $keyNames, shouldKeepColor: $shouldKeepColor) { herdrSession { ${SESSION_FIELDS} } screenText }
@@ -781,7 +782,7 @@ export function HerdrSendForm({
     try {
       const response = await graphql<{ InterruptAgentHerdrSession: HerdrSession }>(
         HERDR_DOCUMENTS.InterruptAgentHerdrSession,
-        { computer: session.computer, paneId: session.paneId },
+        { computer: session.computer, paneId: session.paneId, expectedTurnId: session.currentTurnId },
       )
       forgetHerdrSessions()
       onSent(response.InterruptAgentHerdrSession)
