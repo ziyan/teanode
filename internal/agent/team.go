@@ -743,7 +743,7 @@ func (self *Agent) teamProjectOf(view *teamView, project *models.CodingProject, 
 		}
 	}
 	one.IsLeadMissing = project.LeadComputerName != "" && !hasLead && view.isAnswering(project.LeadComputerName)
-	shown, laterCount := shownCodingQuestions(project, questions)
+	shown, laterCount := shownCodingQuestions(project, questions, time.Now())
 	for _, question := range shown {
 		one.ShownQuestions = append(one.ShownQuestions, teamQuestionOf(project, question))
 	}
@@ -759,8 +759,9 @@ func (self *Agent) teamProjectOf(view *teamView, project *models.CodingProject, 
 
 // shownCodingQuestions are the project's questions to answer now, out of the
 // waiting ones in their order, and how many are held back: every urgent one,
-// and the first of the rest up to the project's number.
-func shownCodingQuestions(project *models.CodingProject, waiting []*models.CodingQuestion) ([]*models.CodingQuestion, int) {
+// and the first of the rest up to the project's number. One the person put off
+// is held back for a while, however few there are.
+func shownCodingQuestions(project *models.CodingProject, waiting []*models.CodingQuestion, now time.Time) ([]*models.CodingQuestion, int) {
 	var shown []*models.CodingQuestion
 	laterCount, shownCount := 0, 0
 	for _, question := range waiting {
@@ -768,6 +769,8 @@ func shownCodingQuestions(project *models.CodingProject, waiting []*models.Codin
 		case question.ProjectID != project.ID:
 		case question.IsUrgent:
 			shown = append(shown, question)
+		case question.PostponedAt != nil && now.Sub(*question.PostponedAt) < codingQuestionPutOff:
+			laterCount++
 		case shownCount < project.QuestionsShownMost:
 			shown = append(shown, question)
 			shownCount++

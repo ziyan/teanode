@@ -159,6 +159,9 @@ type HerdrSession struct {
 	// IsWatched says somebody asked to be told when it next finishes.
 	IsWatched bool           `json:"isWatched,omitempty"`
 	Question  *HerdrQuestion `json:"question,omitempty"`
+	// SuggestedText is what the coding agent suggests to say next, while it
+	// is idle.
+	SuggestedText string `json:"suggestedText,omitempty"`
 
 	// isScreenUnread says the screen could not be read this time, so what
 	// was seen of the pane before stands.
@@ -182,8 +185,11 @@ type HerdrArguments struct {
 	ShouldIncludeToolDetail bool `json:"shouldIncludeToolDetail,omitempty"`
 	// ShouldKeepColor asks for the screen with its colors, as the codes
 	// that select them and nothing else a terminal would act on.
-	ShouldKeepColor     bool   `json:"shouldKeepColor,omitempty"`
-	Text                string `json:"text,omitempty"`
+	ShouldKeepColor bool   `json:"shouldKeepColor,omitempty"`
+	Text            string `json:"text,omitempty"`
+	// ShouldKeepDraft has a send refused while the input holds a message that
+	// somebody has not finished: the text and enter would send it with theirs.
+	ShouldKeepDraft     bool   `json:"shouldKeepDraft,omitempty"`
 	WaitSeconds         int    `json:"waitSeconds,omitempty"`
 	QuestionFingerprint string `json:"questionFingerprint,omitempty"`
 	OptionNumbers       []int  `json:"optionNumbers,omitempty"`
@@ -320,6 +326,8 @@ type Herdr struct {
 	// to one question are not both pressed: the second finds the question
 	// gone.
 	answering map[string]*sync.Mutex
+	// unsent are the words last found in the panes' inputs, by pane.
+	unsent map[string]unsentWords
 	// screens are the panes' screens as last read by a look, by pane, held
 	// with refreshes.
 	screens map[string]*herdrKeptScreen
@@ -431,7 +439,7 @@ func (self *Herdr) saveWatchesLocked() {
 func NewHerdr(home string) *Herdr {
 	return &Herdr{client: newHerdrClient(home), home: home, sessions: map[string]*HerdrSession{},
 		appearances: loadAppearances(home), watches: loadWatches(home), interruptedAt: map[string]time.Time{}, answers: map[string]string{},
-		answering: map[string]*sync.Mutex{}, screens: map[string]*herdrKeptScreen{},
+		answering: map[string]*sync.Mutex{}, unsent: map[string]unsentWords{}, screens: map[string]*herdrKeptScreen{},
 		foundSessions: map[string]*herdrFoundSession{}, checkedSessions: map[string]*herdrCheckedSession{}, sentPrompts: map[string][]*herdrSentPrompt{}, team: newTeamReader()}
 }
 
@@ -813,6 +821,9 @@ func (self *Herdr) observe(ctx context.Context, agent *herdrAgent, reports map[s
 	case agent.AgentStatus == "idle" || agent.AgentStatus == "done":
 		session.HerdrSessionState = HerdrSessionStateIdle
 	}
+	if err == nil && session.HerdrSessionState == HerdrSessionStateIdle {
+		session.SuggestedText = self.suggestion(ctx, agent)
+	}
 	return session
 }
 
@@ -832,6 +843,32 @@ type herdrKeptScreen struct {
 	err     error
 	readAt  time.Time
 	stateOf string
+
+	// suggestedText is what the agent suggests on this screen, once looked for.
+	suggestedText         string
+	isSuggestionLookedFor bool
+}
+
+// suggestion is what the agent suggests on the screen last read of it. Only its
+// color tells it from typed words, so a screen with words in the input is read
+// once more, with colors. Called with refreshes held.
+func (self *Herdr) suggestion(ctx context.Context, agent *herdrAgent) string {
+	kept := self.screens[agent.PaneID]
+	if kept == nil {
+		return ""
+	}
+	if kept.isSuggestionLookedFor {
+		return kept.suggestedText
+	}
+	kept.isSuggestionLookedFor = true
+	input, isPrompt := promptInput(agent.Agent, kept.screen)
+	if !isPrompt || !slices.ContainsFunc(input, func(line screenLine) bool { return inputWords(line.shown) != "" }) {
+		return ""
+	}
+	if colored, err := self.client.readAgentColored(ctx, agent.PaneID, "visible"); err == nil {
+		kept.suggestedText = suggestedText(agent.Agent, colored)
+	}
+	return kept.suggestedText
 }
 
 // visibleScreen is what the pane shows, read again only when something
@@ -1293,6 +1330,15 @@ func (self *Herdr) send(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 		editor := codexQuestionEditorOnScreen(screen)
 		if editor.isExpanded || editor.questionCount > 0 || recognizeQuestion(session.CodingAgentKind, screen) != nil {
 			return nil, fmt.Errorf("%s is asking a question; answer it first", session.named())
+		}
+	}
+	if arguments.ShouldKeepDraft {
+		screen, err := self.client.readAgentColored(ctx, session.PaneID, "visible")
+		if err != nil {
+			return nil, fmt.Errorf("cannot check whether somebody is writing in %s: %w", session.named(), err)
+		}
+		if self.isBeingWrittenIn(session.PaneID, session.CodingAgentKind, screen, time.Now()) {
+			return nil, fmt.Errorf("%s has an unfinished message or a menu open; it has to be sent, cleared or answered first", session.named())
 		}
 	}
 	text := strings.TrimSpace(arguments.Text)

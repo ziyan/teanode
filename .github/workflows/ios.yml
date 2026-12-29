@@ -475,6 +475,9 @@ jobs:
           shoot coding-session-files-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-files
           shoot coding-session-working-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-working
           shoot coding-session-working-dark dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-working
+          shoot coding-session-suggested-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-suggested
+          shoot coding-session-suggested-dark dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-suggested
+          shoot coding-session-suggested-largest-text light accessibility-extra-extra-extra-large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-session-suggested
           shoot coding-hooks-light light large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-hooks
           shoot coding-hooks-dark dark large -TeaNodeDemo -TeaNodeTab coding -TeaNodeScreen coding-hooks
           shoot contacts-light light large -TeaNodeDemo -TeaNodeTab contacts

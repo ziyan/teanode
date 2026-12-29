@@ -329,6 +329,27 @@ func TestQuestionsAreDealtOutAndTheAnswerGoesBack(t *testing.T) {
 	}
 }
 
+func TestAQuestionPutOffGoesAwayForAWhile(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	fixture.change(t, &CodingProjectChange{QuestionsShownMost: pointerTo(3)})
+	if _, err := fixture.worker.AskCodingQuestion(t.Context(), fixture.agent.ID, &CodingQuestionAsk{PaneID: "p2", QuestionText: "Gas or electric?", IsUrgent: true}); err != nil {
+		t.Fatal(err)
+	}
+	putOff, err := fixture.worker.PostponeCodingQuestion(t.Context(), fixture.agent.ID, "KIT-1")
+	if err != nil || putOff.IsShown || putOff.WaitingCount != 1 || !strings.Contains(putOff.DeliveryText, "4 hours") {
+		t.Fatalf("not shown although it is the only one: %+v %v", putOff, err)
+	}
+	waiting := []*models.CodingQuestion{putOff.Question.Question}
+	project := &models.CodingProject{ID: putOff.Question.Question.ProjectID, QuestionsShownMost: 3}
+	if shown, laterCount := shownCodingQuestions(project, waiting, time.Now().Add(3*time.Hour)); len(shown) != 0 || laterCount != 1 {
+		t.Fatalf("still away: %d shown, %d later", len(shown), laterCount)
+	}
+	if shown, _ := shownCodingQuestions(project, waiting, time.Now().Add(5*time.Hour)); len(shown) != 1 {
+		t.Fatal("back after a while")
+	}
+}
+
 func TestWhoMayAskIsTheProjectsChoice(t *testing.T) {
 	t.Parallel()
 	fixture := newTeamFixture(t)

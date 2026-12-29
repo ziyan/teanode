@@ -317,11 +317,14 @@ func (self *Agent) ReadHerdrScreen(ctx context.Context, agentId, computerName, p
 // SendHerdrSession types text into a session, followed by enter; a session
 // at work takes it as a message in its turn.
 func (self *Agent) SendHerdrSession(ctx context.Context, agentId, computerName, paneId, text string, attachmentIds []string) (*HerdrSent, error) {
+	return self.sendHerdrSession(ctx, agentId, computerName, &computer.HerdrArguments{PaneID: paneId, Text: text}, attachmentIds)
+}
+
+func (self *Agent) sendHerdrSession(ctx context.Context, agentId, computerName string, asked *computer.HerdrArguments, attachmentIds []string) (*HerdrSent, error) {
 	attached, err := self.herdrComputer(agentId, computerName)
 	if err != nil {
 		return nil, err
 	}
-	asked := &computer.HerdrArguments{PaneID: paneId, Text: text}
 	wait := herdrActionWait
 	if len(attachmentIds) > 0 {
 		if !attached.HasFeature(computer.FeatureHerdrFiles) {

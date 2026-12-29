@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/ziyan/teanode/internal/computer"
 )
 
 var terminalSequence = regexp.MustCompile(`\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?)`)
@@ -22,11 +24,12 @@ func typableText(text string) string {
 	}, text))
 }
 
-// typeIntoSession types a text of the team's into a session. isUncertain says
+// typeIntoSession types a text of the team's into a session, and not while
+// somebody is writing a message in it. isUncertain says
 // that it failed after the text may have been typed: a person then has to look,
 // since typing it again could say it twice.
 func (self *Agent) typeIntoSession(ctx context.Context, agentId, computerName, paneId, text string) (isUncertain bool, err error) {
-	if _, err = self.SendHerdrSession(ctx, agentId, computerName, paneId, typableText(text), nil); err == nil {
+	if _, err = self.sendHerdrSession(ctx, agentId, computerName, &computer.HerdrArguments{PaneID: paneId, Text: typableText(text), ShouldKeepDraft: true}, nil); err == nil {
 		return false, nil
 	}
 	var unanswered *unansweredError

@@ -187,6 +187,18 @@ it('uploads the files chosen and sends them with the text', async () => {
   expect(screen.queryByText('error.png')).toBeNull()
 })
 
+it('puts what the session suggests in the box, to be changed or sent', () => {
+  const suggesting: HerdrSession = { ...session, herdrSessionState: 'idle', suggestedText: 'Water the beds' }
+  const { rerender } = render(<HerdrSendForm session={suggesting} onSent={vi.fn()} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Water the beds' }))
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Water the beds')
+  expect(screen.queryByRole('button', { name: 'Water the beds' })).toBeNull()
+  expect(execute).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } })
+  rerender(<HerdrSendForm session={{ ...suggesting, herdrSessionState: 'asking' }} onSent={vi.fn()} />)
+  expect(screen.queryByRole('button', { name: 'Water the beds' })).toBeNull()
+})
+
 it('sends on Enter, and not while the session asks', async () => {
   const idle: HerdrSession = { ...session, herdrSessionState: 'idle' }
   execute.mockResolvedValue({ SendAgentHerdrSession: idle })

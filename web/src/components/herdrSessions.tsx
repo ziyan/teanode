@@ -71,6 +71,8 @@ export interface HerdrSession {
   tabNumber?: number
   // Herdr shows this session's tab on the computer's screen now.
   isTabFocused?: boolean
+  // What the coding agent suggests to say next, while it is idle.
+  suggestedText?: string
   question?: HerdrQuestion | null
 }
 
@@ -149,7 +151,7 @@ export interface HerdrSubagentsRead {
 
 // The fields of a session, the same as the command line's
 // client.HerdrSessionFields.
-const SESSION_FIELDS = `computer paneId paneName codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused
+const SESSION_FIELDS = `computer paneId paneName codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused
   question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }`
 
 // The Files view asks for filesystem dates independently of ordinary turns.
@@ -796,6 +798,21 @@ export function HerdrSendForm({
             (dictation.state === 'starting' ? t('dictation.starting') : t('dictation.listening'))}
         </div>
       )}
+      {/* What Claude Code suggests in its own box: pressed, it stands in this
+          one, to be changed or sent. */}
+      {session.suggestedText && isSendable && !isSending && text === '' ? (
+        <div className="agent-suggested-replies herdr-suggested" role="group" aria-label={t('herdr.suggested')}>
+          <button
+            type="button"
+            onClick={() => {
+              setText(session.suggestedText ?? '')
+              box.current?.focus()
+            }}
+          >
+            {session.suggestedText}
+          </button>
+        </div>
+      ) : null}
       <form
         className="agent-drawer-input herdr-send"
         onSubmit={(event) => {

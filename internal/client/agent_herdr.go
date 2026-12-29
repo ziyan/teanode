@@ -25,6 +25,7 @@ type AgentHerdrSession struct {
 	HerdrSessionState string              `json:"herdrSessionState"`
 	HerdrAgentStatus  string              `json:"herdrAgentStatus"`
 	PaneTitle         string              `json:"paneTitle"`
+	SuggestedText     string              `json:"suggestedText"`
 	WorkingDirectory  string              `json:"workingDirectory"`
 	TranscriptPath    string              `json:"transcriptPath"`
 	IsWatched         bool                `json:"isWatched"`
@@ -155,7 +156,7 @@ type AgentHerdrSetup struct {
 
 // HerdrSessionFields are a session's fields, with its question, for every
 // document that answers with one; the dashboard asks for the same.
-const HerdrSessionFields = `computer paneId paneName workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched
+const HerdrSessionFields = `computer paneId paneName workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText
 	question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }`
 
 // The documents the command line sends, exported so a test can check them

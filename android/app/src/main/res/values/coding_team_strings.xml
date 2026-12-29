@@ -177,8 +177,8 @@
         <item quantity="other">%1$d sessions work on %2$s.</item>
     </plurals>
     <plurals name="coding_team_later">
-        <item quantity="one">1 more later. It appears when you answer one of these.</item>
-        <item quantity="other">%1$d more later. The next appears when you answer one of these.</item>
+        <item quantity="one">1 more later</item>
+        <item quantity="other">%1$d more later</item>
     </plurals>
     <plurals name="coding_team_merged">
         <item quantity="one">1 merged</item>

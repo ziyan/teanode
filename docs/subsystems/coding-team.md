@@ -42,7 +42,7 @@ own identifier, plan and address leave the computer, never a token. Claude Code
 tells its usage only to its status line, so the one `teanode hook install` adds
 saves it to a file; without that the usage is "not known". Codex writes it in
 its history. Nothing moves between accounts by itself: a plan that runs low is
-a warning with a button to hand a session off.
+marked, with a button to hand a session off.
 
 ## A project at a glance
 
@@ -75,7 +75,8 @@ on the card.
 Who may put a question to the person is set per project: only the lead, every
 session, or nobody. A session that may not is told what to do instead. So many
 show at once as the project says, urgent ones always, and the next one appears
-when one is answered. "Later" puts a question behind the rest.
+when one is answered. "Later" puts a question away for
+4 hours, and then behind the rest.
 
 An answer is typed into the session that asked, or into the lead when that
 session is gone, once it shows no form of its own. The first answer counts, from
@@ -118,6 +119,23 @@ It is off until the person turns it on, on the dashboard or in a phone app. An
 API token, the command line and the agent's tool are refused: a coding session
 has all three within reach and could loosen its own checks.
 
+## Typing into a session
+
+What TeaNode types of its own accord, such as a line for a lead, work, or the
+answer to a question, waits while somebody has begun a message in that session
+and has not sent it: the enter after it would send theirs too, half written. The
+computer looks at the input right before it types, tells typed words from the
+program's faint suggestion, and refuses; the server tries again a little later.
+Words in Claude Code's input that do not change for ten minutes no longer hold a
+line back, so that a suggestion drawn another way cannot do so for good. A menu
+is never typed into, since a key there is an answer.
+What a person sends to a session themselves goes at once.
+
+What Claude Code suggests in its empty input while it is idle comes with the
+session (`suggestedText`). The session's screen on every surface shows it on the
+message box; pressed, it stands in the box, to be changed or sent. Its own hints
+of how to use it are left out, and Codex suggests nothing there.
+
 ## Work
 
 `/rename` and `/goal` are taken only at an idle prompt, so an assignment waits
@@ -140,8 +158,8 @@ retired: another session is made the lead first. It is an assignment like any
 other in the database (`waiting_to_retire`, `retired`, `retire_failed`), so a
 restart of the server forgets none of it.
 
-The lead is told of both in one line, typed in when it can take it, unless it is
-the lead that did it.
+The lead is told of both in one line, typed in when it can take it, except of
+one it opened itself.
 
 ## Status updates and watches
 
