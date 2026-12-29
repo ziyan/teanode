@@ -3,14 +3,14 @@
    a box for a chart. Served at /assets/artifact.css for the page to link;
    the page is shown in a sandbox, so nothing else of the dashboard reaches
    it. The tokens are the dashboard's own (src/tokens.css), bundled in. */
-@import '../tokens.css';
+@import url('../tokens.css');
 
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
-  padding: 16px;
+  padding: var(--space-4);
   background: var(--background);
   color: var(--text);
   font:
@@ -25,7 +25,7 @@ body {
 h1,
 h2,
 h3 {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   font-weight: 600;
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -37,10 +37,10 @@ h2 {
   font-size: 16px;
 }
 h3 {
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 p {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
 }
 a {
   color: inherit;
@@ -53,9 +53,9 @@ code {
   color: var(--muted);
 }
 .card {
-  padding: 16px;
+  padding: var(--space-4);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   background: var(--surface);
 }
 .card + .card,
@@ -65,7 +65,7 @@ code {
 }
 .grid {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
 /* As wide as its box whatever the page said, since the box is what the
@@ -85,13 +85,13 @@ table {
 }
 th,
 td {
-  padding: 6px 8px;
+  padding: var(--space-1) var(--space-2);
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
 }
 th {
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 600;
   color: var(--muted);
 }

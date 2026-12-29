@@ -14,6 +14,27 @@ RELEASE_NOTES="${1:?usage: distribute-integration.sh \"release notes\"}"
 INTEGRATION_DIRECTORY="${INTEGRATION_DIRECTORY:-${HOME}/.cache/claude-tmp/teanode-integration}"
 REPOSITORY="${REPOSITORY:-git@github.com:ziyan/teanode.git}"
 
+# Resolve relative paths before changing to the integration checkout.
+executable() {
+    local program
+    if ! program="$(type -P -- "$1")" || [[ ! -f "$program" || ! -x "$program" ]]; then
+        echo "integration: cannot run $1, install it or set $2 to its executable" >&2
+        return 1
+    fi
+    if [[ "$program" != /* ]]; then
+        program="$PWD/$program"
+    fi
+    printf '%s\n' "$program"
+}
+
+# Gradle signs local builds itself.
+if [[ -n "${UNSIGNED_APK_COMMAND:-}" ]]; then
+    APKSIGNER="$(executable "${APKSIGNER:-apksigner}" APKSIGNER)"
+    export APKSIGNER
+fi
+FIREBASE_BINARY="$(executable "${FIREBASE_BINARY:-firebase}" FIREBASE_BINARY)"
+export FIREBASE_BINARY
+
 if [[ ! -d "${INTEGRATION_DIRECTORY}/.git" ]]; then
     git clone -q "${REPOSITORY}" "${INTEGRATION_DIRECTORY}"
 fi
