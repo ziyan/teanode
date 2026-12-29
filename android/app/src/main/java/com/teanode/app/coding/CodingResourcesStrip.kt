@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -55,7 +56,7 @@ internal fun CodingResourcesStrip(accounts: List<TeamAccount>, computers: List<T
                     Text(stringResource(R.string.coding_status_ring_hint), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(Modifier.fillMaxWidth().then(if (hasLargeText) Modifier.horizontalScroll(rememberScrollState()) else Modifier), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    accounts.forEach { account -> CodingAccountRing(account, if (hasLargeText) Modifier.width(130.dp) else Modifier.weight(1f)) }
+                    accounts.forEach { account -> CodingAccountRing(account, codingAccountText(account, accounts), if (hasLargeText) Modifier.width(130.dp) else Modifier.weight(1f)) }
                 }
             }
             if (computers.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -72,7 +73,7 @@ internal fun CodingResourcesStrip(accounts: List<TeamAccount>, computers: List<T
 }
 
 @Composable
-private fun CodingAccountRing(account: TeamAccount, modifier: Modifier = Modifier) {
+private fun CodingAccountRing(account: TeamAccount, accountText: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val short = account.usageWindows.firstOrNull { it.windowMinutes == 300 } ?: account.shortWindow
     val week = account.usageWindows.firstOrNull { it.windowMinutes == 10080 } ?: account.longWindow
@@ -103,20 +104,41 @@ private fun CodingAccountRing(account: TeamAccount, modifier: Modifier = Modifie
         }
         val toolName = when (account.codingAgentKind) { "claude" -> "Claude"; "codex" -> "Codex"; else -> account.codingAgentKind }
         Text(toolName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-        Text(account.planName.ifEmpty { account.accountEmail.ifEmpty { account.accountKey } }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
+        Text(accountText, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
         if (isWarned) {
-            val reset = (if (shortLeft <= weekLeft) short else week)?.resetsAt ?: account.usedUpUntil
+            val reset = codingAccountRecoveryAt(account)
             val timeText = reset?.let { moment -> feedEpochMS(moment) }?.let { milliseconds ->
                 DateUtils.formatDateTime(context, milliseconds, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL)
             }
             if (timeText != null) {
                 val spokenTime = stringResource(R.string.coding_status_back_at, timeText)
-                Text(stringResource(R.string.coding_status_back), style = MaterialTheme.typography.labelSmall, color = warningColor)
-                Text(timeText, Modifier.semantics { contentDescription = spokenTime }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(stringResource(R.string.coding_status_back), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelSmall, color = warningColor)
+                Text(timeText, Modifier.fillMaxWidth().semantics { contentDescription = spokenTime }, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall, color = warningColor)
             }
         }
     }
+}
+
+internal fun codingAccountText(account: TeamAccount, accounts: List<TeamAccount>): String {
+    val sameToolAccounts = accounts.filter { other -> other !== account && other.codingAgentKind == account.codingAgentKind }
+    if (account.planName.isNotEmpty() && sameToolAccounts.none { other -> other.planName == account.planName }) return account.planName
+    if (account.organizationName.isNotEmpty() && sameToolAccounts.none { other -> other.organizationName == account.organizationName }) return account.organizationName
+    return account.accountEmail.ifEmpty { account.organizationName.ifEmpty { account.planName } }
+}
+
+internal fun codingAccountRecoveryAt(account: TeamAccount): String? {
+    if (account.isUsedUp && account.usedUpUntil != null) return account.usedUpUntil
+    val short = account.usageWindows.firstOrNull { it.windowMinutes == 300 } ?: account.shortWindow
+    val week = account.usageWindows.firstOrNull { it.windowMinutes == 10080 } ?: account.longWindow
+    val shortLeft = if (short?.hasReset == true) 100 else short?.leftPercent ?: 100
+    val weekLeft = if (week?.hasReset == true) 100 else week?.leftPercent ?: 100
+    if (shortLeft <= 0 && weekLeft <= 0) {
+        return listOfNotNull(short?.resetsAt, week?.resetsAt).maxByOrNull { feedEpochMS(it) ?: Long.MIN_VALUE }
+    }
+    return (if (shortLeft <= weekLeft) short else week)?.resetsAt
 }
 
 @Composable

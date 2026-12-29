@@ -470,7 +470,7 @@ internal fun CodingSessionScreen(initialId: String, onBack: () -> Unit, initialP
         isInterrupting = true
         scope.launch {
             try {
-                model.upsert(connection.interruptHerdrSession(current.computer, current.paneId))
+                model.upsert(connection.interruptHerdrSession(current.computer, current.paneId, current.currentTurnId))
                 refresh()
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled

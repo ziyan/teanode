@@ -109,19 +109,19 @@ private fun overviewWorkshopProject() = overviewProject(
     leadComputer = "attic",
 )
 
-private fun account(key: String, kind: String, plan: String, computers: String, sessionCount: Int, week: Int, hours: Int, isLow: Boolean) =
-    """{"accountKey":"$key","codingAgentKind":"$kind","accountEmail":"gardener@example.com","organizationName":"","planName":"$plan","computerNames":$computers,"sessionCount":$sessionCount,"usageObservedAt":"${secondsAgo(120)}","usageWindows":[{"windowMinutes":10080,"usedPercent":$week,"resetsAt":"${secondsAhead(3 * 86_400)}","hasReset":false},{"windowMinutes":300,"usedPercent":$hours,"resetsAt":"${secondsAhead(7_200)}","hasReset":false}],"isUsageLow":$isLow}"""
+private fun account(key: String, kind: String, plan: String, computers: String, sessionCount: Int, week: Int, hours: Int, isLow: Boolean, accountEmail: String = "gardener@example.com") =
+    """{"accountKey":"$key","codingAgentKind":"$kind","accountEmail":"$accountEmail","organizationName":"","planName":"$plan","computerNames":$computers,"sessionCount":$sessionCount,"usageObservedAt":"${secondsAgo(120)}","usageWindows":[{"windowMinutes":10080,"usedPercent":$week,"resetsAt":"${secondsAhead(3 * 86_400)}","hasReset":false},{"windowMinutes":300,"usedPercent":$hours,"resetsAt":"${secondsAhead(7_200)}","hasReset":false}],"isUsageLow":$isLow}"""
 
 private fun assignments() =
     """[{"id":"assignment-1","computerName":"laptop","paneId":"p3","paneName":"Frost dates","taskName":"Harvest calendar","goalText":"","instructionText":"","sourcePaneName":"","assignmentStatus":"waiting_for_idle","failureText":"","createdAt":"${secondsAgo(300)}"}]"""
 
 private fun demoTeam(): String {
     val accounts = listOf(
-        account("claude-garden", "claude", "Max", """["laptop","desk"]""", 3, week = 93, hours = 41, isLow = true),
+        account("claude-garden", "claude", "Max", """["laptop","desk"]""", 3, week = 93, hours = 41, isLow = true, accountEmail = "a@x.test"),
         account("claude-home", "claude", "home", """["tower"]""", 1, week = 26, hours = 20, isLow = false),
         account("codex-garden", "codex", "Pro", """["laptop"]""", 1, week = 22, hours = 8, isLow = false),
         account("codex-home", "codex", "home", """["attic"]""", 1, week = 42, hours = 12, isLow = false),
-        account("claude-lab", "claude", "lab", """["desk"]""", 1, week = 7, hours = 4, isLow = false),
+        account("claude-lab", "claude", "Max", """["desk"]""", 1, week = 7, hours = 4, isLow = false, accountEmail = "b@x.test"),
     )
     val computers = listOf(
         """{"computerName":"laptop","sessionCount":3,"workingSessionCount":1,"isProgramTooOld":false,"isAnswering":true,"computerHealth":{"loadAverage":3.4,"coreCount":8,"cpuUsedPercent":37,"memoryUsedBytes":12884901888,"memoryTotalBytes":34359738368,"temperatureCelsius":61,"disks":[{"mountPath":"/","freeBytes":128849018880,"totalBytes":536870912000},{"mountPath":"/data","freeBytes":1649267441664,"totalBytes":2199023255552}]},"computerSamples":[{"sampledAt":"${secondsAgo(600)}","cpuUsedPercent":20},{"sampledAt":"${secondsAgo(300)}","cpuUsedPercent":38},{"sampledAt":"${secondsAgo(60)}","cpuUsedPercent":34}]}""",

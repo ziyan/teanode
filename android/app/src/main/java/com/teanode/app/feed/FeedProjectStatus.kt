@@ -28,6 +28,7 @@ import com.teanode.app.chats.MarkdownView
 import com.teanode.app.coding.CodingProjectActivityGraph
 import com.teanode.app.coding.CodingProjectProgress
 import com.teanode.app.coding.CodingProjectSteps
+import com.teanode.app.coding.inlineMarkdown
 import com.teanode.app.coding.shortMomentText
 import com.teanode.app.session.LocalConnection
 import com.teanode.app.ui.components.LocalSnackbar
@@ -55,7 +56,7 @@ internal fun FeedProjectStatus(project: FeedProject, item: AgentFeedItemView, ac
             }
             CodingProjectProgress(fraction, project.progressChange)
         }
-        if (project.headlineText.isNotEmpty()) Text(project.headlineText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (project.headlineText.isNotEmpty()) Text(inlineMarkdown(project.headlineText), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         else if (item.body.isNotEmpty()) MarkdownView(item.body)
         if (project.projectSteps.isNotEmpty()) CodingProjectSteps(project.projectSteps)
         if (item.plainCardMedia.isNotEmpty()) FeedMediaBlock(item.plainCardMedia, actions)
@@ -79,7 +80,7 @@ internal fun FeedProjectStatus(project: FeedProject, item: AgentFeedItemView, ac
         if (project.nextText.isNotEmpty()) Text(stringResource(R.string.feed_project_next, project.nextText))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { actions.openProject(project.projectId) }) { Text(stringResource(R.string.feed_project_open)) }
-            OutlinedButton(onClick = { actions.openProject(project.projectId) }) { Text(stringResource(R.string.feed_project_ask_lead)) }
+            OutlinedButton(onClick = { actions.askProjectLead(project.projectId) }) { Text(stringResource(R.string.feed_project_ask_lead)) }
         }
     }
 }

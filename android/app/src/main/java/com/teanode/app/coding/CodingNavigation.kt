@@ -12,6 +12,7 @@ private const val SESSION_ROUTE = "coding/session/{computer}/{paneId}"
 
 private const val AGENTS_ROUTE = "coding/agents/{computer}/{paneId}"
 private const val PROJECT_ROUTE = "coding/project/{projectId}"
+private const val PROJECT_ASK_ROUTE = "coding/project/{projectId}/ask-lead"
 private const val ASSIGN_ROUTE = "coding/assign?handoff={handoff}&account={account}&target={target}&source={source}"
 private const val SETTINGS_ROUTE = "coding/project-settings?project={project}&suggested={suggested}"
 private const val OPEN_ROUTE = "coding/open?project={project}"
@@ -25,7 +26,8 @@ internal const val CODING_RESOURCES_ROUTE = "coding/resources"
 internal fun codingAgentsRoute(computer: String, paneId: String): String = "coding/agents/${Uri.encode(computer)}/${Uri.encode(paneId)}"
 
 /** What opens one project. */
-fun codingProjectRoute(projectId: String): String = "coding/project/${Uri.encode(projectId)}"
+fun codingProjectRoute(projectId: String, shouldFocusLead: Boolean = false): String =
+    "coding/project/${Uri.encode(projectId)}" + if (shouldFocusLead) "/ask-lead" else ""
 
 internal fun codingAssignRoute(isHandoff: Boolean = false, accountKey: String = "", targetKey: String = "", sourceKey: String = ""): String =
     "coding/assign?handoff=$isHandoff&account=${Uri.encode(accountKey)}&target=${Uri.encode(targetKey)}&source=${Uri.encode(sourceKey)}"
@@ -62,6 +64,9 @@ fun NavGraphBuilder.codingRoutes(navigator: AppNavigator) {
     }
     composable(PROJECT_ROUTE, deepLinks = Routes.deepLinks(PROJECT_ROUTE)) { entry ->
         CodingProjectScreen(projectId = entry.arguments?.getString("projectId").orEmpty(), onBack = { navigator.back() })
+    }
+    composable(PROJECT_ASK_ROUTE, deepLinks = Routes.deepLinks(PROJECT_ASK_ROUTE)) { entry ->
+        CodingProjectScreen(projectId = entry.arguments?.getString("projectId").orEmpty(), onBack = { navigator.back() }, shouldFocusLead = true)
     }
     composable(ASSIGN_ROUTE, deepLinks = Routes.deepLinks(ASSIGN_ROUTE)) { entry ->
         CodingAssignScreen(

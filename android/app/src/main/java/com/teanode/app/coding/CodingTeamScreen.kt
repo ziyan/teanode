@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -132,7 +133,6 @@ private const val OTHER_SESSIONS = "other"
 @Composable
 private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
     val navigator = LocalAppNavigator.current
-    val columnCount = if (LocalConfiguration.current.screenWidthDp >= 700) 2 else 1
     var chosenProjectId by rememberSaveable { mutableStateOf("") }
     // The cards opened or folded by hand; the first project is open before that.
     var openedIds by rememberSaveable { mutableStateOf<String?>(null) }
@@ -147,7 +147,7 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
     val shownQuestions = questionProjects.flatMap { project -> project.shownQuestions.drop(1) }
     val laterCount = questionProjects.sumOf { project -> project.laterQuestionCount }
 
-    LazyVerticalStaggeredGrid(StaggeredGridCells.Fixed(columnCount), Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyVerticalStaggeredGrid(StaggeredGridCells.Fixed(1), Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "resources", span = StaggeredGridItemSpan.FullLine) { CodingResourcesStrip(team.accounts, team.computers) { navigator.navigate(CODING_RESOURCES_ROUTE) } }
         item(key = "summary", span = StaggeredGridItemSpan.FullLine) { CodingSummary(team) }
         item(key = "actions", span = StaggeredGridItemSpan.FullLine) {
@@ -163,7 +163,7 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
         items(team.projects, key = { project -> "project-${project.id}" }) { project ->
             ProjectCard(project, team.observedAt, actions)
         }
-        if (screenQuestionSessions.isNotEmpty() || shownQuestions.isNotEmpty() || laterCount > 0) {
+        if (team.screenQuestionSessions.isNotEmpty() || team.projects.any { project -> project.shownQuestions.size > 1 || project.laterQuestionCount > 0 }) {
             item(key = "waiting", span = StaggeredGridItemSpan.FullLine) {
                 Column {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -176,11 +176,13 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
                                 selected = chosenProject == null, onClick = { chosenProjectId = "" },
+                                modifier = Modifier.testTag("coding-question-filter-all"),
                                 label = { Text(stringResource(R.string.coding_team_all_count, team.waitingCount)) },
                             )
                             team.projects.filter { project -> project.waitingCount > 0 || project.laterQuestionCount > 0 || project.id == chosenProject?.id }.forEach { project ->
                                 FilterChip(
                                     selected = project.id == chosenProject?.id, onClick = { chosenProjectId = project.id },
+                                    modifier = Modifier.testTag("coding-question-filter-${project.id}"),
                                     label = { Text("${project.project.projectName} ${project.waitingCount}") },
                                 )
                             }
