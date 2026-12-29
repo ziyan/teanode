@@ -784,6 +784,9 @@ type AgentToolCall struct {
 
 // AgentUsageNote is what one model call cost, on the message it produced.
 type AgentUsageNote struct {
+	// ReactionChanges records only changes shown in this request, keyed by message.
+	ReactionChanges map[string]string `json:"reactionChanges,omitempty" graphapi:"ignore"`
+
 	Model            string `json:"model"`
 	Kind             string `json:"kind"`
 	PromptTokens     int    `json:"promptTokens"`
