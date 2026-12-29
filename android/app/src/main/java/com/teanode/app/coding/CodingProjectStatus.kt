@@ -100,7 +100,7 @@ internal fun CodingProjectSteps(steps: List<CodingProjectStep>) {
     val track = MaterialTheme.colorScheme.outlineVariant
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val totalWidth = if (fontScale > 1.3f) maxOf(maxWidth, steps.size * 92.dp) else maxWidth
+        val totalWidth = if (fontScale > 1.3f) maxOf(maxWidth, 92.dp * steps.size) else maxWidth
         val itemWidth = totalWidth / steps.size
         val lastDone = steps.indexOfLast { step -> step.stepState == "done" }
         Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
