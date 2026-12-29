@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.260.7] - 2026-12-29
+
+### Fixed
+
+- Android chats can stay open across midnight with an unanswered question without repeating a day divider. (#964)
+
 ## [0.260.6] - 2026-12-29
 
 ### Fixed
