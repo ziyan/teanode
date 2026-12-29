@@ -80,6 +80,7 @@ func (self *deviceSession) take() ([]byte, int, bool, int) {
 // program said most recently is what somebody driving it wants.
 func (self *deviceSession) arrived(data []byte) {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.touched = time.Now()
 	self.output = append(self.output, data...)
 	if excess := len(self.output) - sessionBuffer; excess > 0 {
@@ -92,14 +93,13 @@ func (self *deviceSession) arrived(data []byte) {
 		self.dropped += excess
 	}
 	self.wake()
-	self.mutex.Unlock()
 }
 
 func (self *deviceSession) finished(code int) {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.ended, self.code, self.touched = true, code, time.Now()
 	self.wake()
-	self.mutex.Unlock()
 }
 
 // wake releases anybody waiting for something to happen. Called with the
@@ -235,8 +235,8 @@ func (self *deviceLink) Session(id string) *deviceSession {
 
 func (self *deviceLink) forgetSession(id string) {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	delete(self.sessions, id)
-	self.mutex.Unlock()
 }
 
 // sessionSaid is the device saying something about a session without being

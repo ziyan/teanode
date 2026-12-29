@@ -792,6 +792,7 @@ func (self *Agent) forgetRun(runId string) {
 		timer.Stop()
 	}
 	self.runsMutex.Lock()
+	defer self.runsMutex.Unlock()
 	if run := self.runs[runId]; run != nil {
 		conversationId := run.settings.Conversation.ID
 		if latest := self.latest[conversationId]; latest != nil && latest.ID == runId {
@@ -799,7 +800,6 @@ func (self *Agent) forgetRun(runId string) {
 		}
 	}
 	delete(self.runs, runId)
-	self.runsMutex.Unlock()
 }
 
 // isFinished says whether the run is over.

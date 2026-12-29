@@ -496,10 +496,10 @@ func (self *Herdr) listen(notify func(*HerdrEvent)) func() {
 	}
 	return func() {
 		self.mutex.Lock()
+		defer self.mutex.Unlock()
 		if self.listener == listener {
 			self.notify = nil
 		}
-		self.mutex.Unlock()
 	}
 }
 

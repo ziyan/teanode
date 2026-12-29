@@ -323,11 +323,11 @@ func (self *hub) subscribe(folderId string) (chan struct{}, func()) {
 	self.mutex.Unlock()
 	return wake, func() {
 		self.mutex.Lock()
+		defer self.mutex.Unlock()
 		delete(self.waiting[folderId], wake)
 		if len(self.waiting[folderId]) == 0 {
 			delete(self.waiting, folderId)
 		}
-		self.mutex.Unlock()
 	}
 }
 

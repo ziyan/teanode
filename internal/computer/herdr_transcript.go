@@ -791,11 +791,11 @@ func readCodexLifecycle(path string, byteLimit int64) (*codexLifecycle, error) {
 		return nil, err
 	}
 	codexLifecycleMutex.Lock()
+	defer codexLifecycleMutex.Unlock()
 	if len(codexLifecycleReads) > 256 {
 		codexLifecycleReads = map[string]*codexLifecycleRead{}
 	}
 	codexLifecycleReads[path] = &codexLifecycleRead{byteCount: info.Size(), byteLimit: byteLimit, modifiedAt: info.ModTime(), lifecycle: lifecycle}
-	codexLifecycleMutex.Unlock()
 	return lifecycle, nil
 }
 

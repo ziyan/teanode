@@ -114,12 +114,12 @@ func (self *StdioTransport) read() {
 		}
 	}
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.failure = fmt.Errorf("mcp: the server closed its output")
 	for id, channel := range self.pending {
 		delete(self.pending, id)
 		close(channel)
 	}
-	self.mutex.Unlock()
 }
 
 func (self *StdioTransport) write(message any) error {

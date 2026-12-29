@@ -106,8 +106,8 @@ func (self *deviceLink) AskFor(ctx context.Context, action string, args any, wai
 	self.mutex.Unlock()
 	forget := func() {
 		self.mutex.Lock()
+		defer self.mutex.Unlock()
 		delete(self.pending, id)
-		self.mutex.Unlock()
 	}
 	message, _ := json.Marshal(deviceMessage{Type: "act", ID: id, Action: action, Args: encoded})
 	if err := self.connection.Send(message); err != nil {

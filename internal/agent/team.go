@@ -229,8 +229,8 @@ func (self *Agent) teamReportOf(ctx context.Context, agentId string, attached *a
 	}
 	fresh.observedAt = time.Now()
 	self.teamMutex.Lock()
+	defer self.teamMutex.Unlock()
 	self.teamReports[key] = fresh
-	self.teamMutex.Unlock()
 	return fresh, true
 }
 

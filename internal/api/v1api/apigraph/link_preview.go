@@ -288,8 +288,8 @@ func (self *graph) ReadLinkPreviews(ctx context.Context, arguments ReadLinkPrevi
 				return
 			}
 			mutex.Lock()
+			defer mutex.Unlock()
 			cached[found.key] = fetched
-			mutex.Unlock()
 		}()
 	}
 	group.Wait()

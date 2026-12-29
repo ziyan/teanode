@@ -473,11 +473,11 @@ func (self *Agent) judgedWatchCall(ctx context.Context, run *Run, text string) (
 	}
 	log.Infof("a watch's command was judged %s: %s", callRisk, riskReason)
 	self.watchMutex.Lock()
+	defer self.watchMutex.Unlock()
 	if self.watchJudgements == nil {
 		self.watchJudgements = map[string]string{}
 	}
 	self.watchJudgements[text] = callRisk
-	self.watchMutex.Unlock()
 	return callRisk, true
 }
 

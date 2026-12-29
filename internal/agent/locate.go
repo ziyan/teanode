@@ -60,8 +60,8 @@ func (self *AskRun) Locate(ctx context.Context, callId string) (*tools.BrowserLo
 	self.mutex.Unlock()
 	defer func() {
 		self.mutex.Lock()
+		defer self.mutex.Unlock()
 		delete(self.locations, callId)
-		self.mutex.Unlock()
 	}()
 	self.emit(Event{Kind: EventLocate, CallID: callId, Tool: "location", DrawerID: self.settings.DrawerID})
 	timer := time.NewTimer(locationWait)

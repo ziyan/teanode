@@ -49,10 +49,10 @@ func (self *Agent) browserFor(ctx context.Context, run *AskRun) (*browser.Contex
 	}
 	release := func() {
 		self.contextsMutex.Lock()
+		defer self.contextsMutex.Unlock()
 		if self.contextsOpen > 0 {
 			self.contextsOpen--
 		}
-		self.contextsMutex.Unlock()
 	}
 	opened, err := browser.Connect(ctx, &browser.Settings{
 		Endpoint:     configuration.Agent.Browser.CDPEndpoint,
@@ -139,10 +139,10 @@ func (self *browserRunner) close() {
 	_ = self.browser.Close()
 	self.browser, self.page = nil, nil
 	self.agent.contextsMutex.Lock()
+	defer self.agent.contextsMutex.Unlock()
 	if self.agent.contextsOpen > 0 {
 		self.agent.contextsOpen--
 	}
-	self.agent.contextsMutex.Unlock()
 }
 
 // idle says whether the turn's browser has sat unused past the timeout.

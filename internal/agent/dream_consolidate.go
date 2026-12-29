@@ -156,8 +156,8 @@ func (self *Agent) consolidatePage(ctx context.Context, run *Run, record *models
 	// Under the budget's lock: pages are rewritten several at once, and
 	// the night's counts are shared between them.
 	budget.mutex.Lock()
+	defer budget.mutex.Unlock()
 	record.Merged += merged
-	budget.mutex.Unlock()
 	return true
 }
 

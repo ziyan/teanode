@@ -168,10 +168,10 @@ func (self *sessions) start(ctx context.Context, options *Options, arguments *Se
 	self.mutex.Unlock()
 	release := func() {
 		self.mutex.Lock()
+		defer self.mutex.Unlock()
 		if self.open[arguments.Session] == reserved {
 			delete(self.open, arguments.Session)
 		}
-		self.mutex.Unlock()
 	}
 
 	// The same directory rule the shell tool follows, so that a session is
@@ -381,11 +381,11 @@ func (self *sessions) close(arguments *SessionCloseArguments) (*SessionResult, e
 // read by whoever was driving it.
 func (self *sessions) finish(held *session, code int) {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	if !held.ended {
 		held.ended, held.code = true, code
 		close(held.done)
 	}
-	self.mutex.Unlock()
 }
 
 func (self *session) hasEnded() bool {

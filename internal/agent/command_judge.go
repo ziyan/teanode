@@ -72,11 +72,11 @@ func (self *AskRun) judgedReason(ctx context.Context, tool *Tool, arguments json
 	}
 	log.Infof("the agent of %q judged a call of %s %s: %s", self.settings.Owner.Username, tool.Name, callRisk, riskReason)
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	if self.judgedCalls == nil {
 		self.judgedCalls = map[string]models.UnattendedRisk{}
 	}
 	self.judgedCalls[call] = unattendedRisk
-	self.mutex.Unlock()
 	return unattendedRisk
 }
 

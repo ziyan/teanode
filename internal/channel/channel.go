@@ -436,8 +436,8 @@ func (self *chatState) handle(ctx context.Context, incoming *Incoming, chat Chat
 	self.mutex.Unlock()
 	defer func() {
 		self.mutex.Lock()
+		defer self.mutex.Unlock()
 		self.turning = false
-		self.mutex.Unlock()
 	}()
 	self.turn(ctx, channel, incoming, chat, text)
 }
@@ -635,10 +635,10 @@ func (self *chatState) answerCard(ctx context.Context, pending *pendingCard, cha
 
 func (self *chatState) clearPending(pending *pendingCard) {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	if self.pending == pending {
 		self.pending = nil
 	}
-	self.mutex.Unlock()
 }
 
 // yesOrNo reads an answer to a card.

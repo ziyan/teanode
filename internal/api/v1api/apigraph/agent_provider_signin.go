@@ -99,11 +99,11 @@ func lockFinishing(signInId string) func() {
 	return func() {
 		entry.mutex.Unlock()
 		finishing.Lock()
+		defer finishing.Unlock()
 		entry.callerCount--
 		if entry.callerCount == 0 {
 			delete(finishing.byID, signInId)
 		}
-		finishing.Unlock()
 	}
 }
 

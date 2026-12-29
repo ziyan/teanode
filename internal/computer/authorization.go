@@ -109,10 +109,10 @@ func RunAuthorizationForward(arguments *AuthorizationForwardArguments) (*Authori
 	release := func() {
 		cancel()
 		authorizationListenersMutex.Lock()
+		defer authorizationListenersMutex.Unlock()
 		if authorizationListeners[key] == waiting {
 			delete(authorizationListeners, key)
 		}
-		authorizationListenersMutex.Unlock()
 	}
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

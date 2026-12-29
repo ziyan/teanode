@@ -133,8 +133,8 @@ func (self *Agent) holdRunningWork(workId string, cancel context.CancelCauseFunc
 	self.backgroundMutex.Unlock()
 	return func() {
 		self.backgroundMutex.Lock()
+		defer self.backgroundMutex.Unlock()
 		delete(self.runningWork, workId)
-		self.backgroundMutex.Unlock()
 	}
 }
 

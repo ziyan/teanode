@@ -181,11 +181,11 @@ func shrinkPicture(picture ContentPart, maximumBytes int) (ContentPart, error) {
 	}
 	shrunk = ContentPart{Type: "image", MediaType: "image/jpeg", Data: bytes.Clone(encoded.Bytes())}
 	pictureShrinksMutex.Lock()
+	defer pictureShrinksMutex.Unlock()
 	if len(pictureShrinks) >= pictureShrinksKept {
 		clear(pictureShrinks)
 	}
 	pictureShrinks[key] = shrunk
-	pictureShrinksMutex.Unlock()
 	return shrunk, nil
 }
 

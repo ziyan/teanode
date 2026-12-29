@@ -406,8 +406,8 @@ func (self *recordingLiveStream) read(options RecordingCaptureOptions) {
 	defer deferutil.Recover()
 	defer func() {
 		self.stateMutex.Lock()
+		defer self.stateMutex.Unlock()
 		self.isBroken = true
-		self.stateMutex.Unlock()
 	}()
 	for {
 		_, message, err := self.connection.ReadMessage()

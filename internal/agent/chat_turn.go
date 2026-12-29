@@ -493,9 +493,9 @@ func ChatStreamingKey(runId string) string {
 func (self *AskRun) forgetChatText() {
 	progress := &self.chatProgress
 	progress.mutex.Lock()
+	defer progress.mutex.Unlock()
 	progress.pending.Reset()
 	progress.hasStreamed = false
-	progress.mutex.Unlock()
 }
 
 // retractChatText takes the provisional line off every member's screen when

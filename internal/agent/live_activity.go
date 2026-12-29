@@ -97,8 +97,8 @@ func (self *AskRun) RegisterLiveActivity(pushRegistration string) error {
 // that says so.
 func (self *AskRun) leaveCardOpen() error {
 	self.live.mutex.Lock()
+	defer self.live.mutex.Unlock()
 	self.live.isCardLeftOpen = true
-	self.live.mutex.Unlock()
 	return ErrLeftOpen
 }
 

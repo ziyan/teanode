@@ -193,10 +193,10 @@ func (self *BackgroundCommands) listen(notify func(*BackgroundStatus)) func() {
 	}
 	return func() {
 		self.mutex.Lock()
+		defer self.mutex.Unlock()
 		if self.listener == listener {
 			self.notify = nil
 		}
-		self.mutex.Unlock()
 	}
 }
 

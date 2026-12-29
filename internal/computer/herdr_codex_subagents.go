@@ -280,11 +280,11 @@ func readCodexSubagentHistory(ctx context.Context, transcriptPath, ownerId strin
 		return nil, err
 	}
 	codexSubagentHistories.Lock()
+	defer codexSubagentHistories.Unlock()
 	if len(codexSubagentHistories.byPath) >= subagentsCachedMost {
 		codexSubagentHistories.byPath = map[string]cachedCodexSubagentHistory{}
 	}
 	codexSubagentHistories.byPath[transcriptPath] = cachedCodexSubagentHistory{fileInfo: fileInfo, parsedThrough: parsedThrough, history: history}
-	codexSubagentHistories.Unlock()
 	return history, nil
 }
 

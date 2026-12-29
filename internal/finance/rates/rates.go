@@ -167,9 +167,9 @@ func (self *Fetcher) EnsureRates(ctx context.Context, on string) error {
 	self.mutex.Unlock()
 	defer func() {
 		self.mutex.Lock()
+		defer self.mutex.Unlock()
 		self.fetchInFlight = nil
 		close(done)
-		self.mutex.Unlock()
 	}()
 
 	err = self.fetch(ctx, latest, today)

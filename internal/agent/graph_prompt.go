@@ -134,13 +134,13 @@ func indexLines(nodes []*models.AgentNode, budget int, isReadCut, canList bool) 
 func (self *AskRun) carryIndex(ctx context.Context, budget int) []string {
 	lines, carried := self.agent.graphIndex(ctx, self.settings.Agent, self.settings.Owner, budget)
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	if self.promptMemories == nil {
 		self.promptMemories = map[string]bool{}
 	}
 	for _, id := range carried {
 		self.promptMemories[id] = true
 	}
-	self.mutex.Unlock()
 	return lines
 }
 

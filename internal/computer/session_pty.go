@@ -171,8 +171,8 @@ func (self *screen) parse(reader *bufio.Reader) error {
 		return err
 	}
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.changed = true
-	self.mutex.Unlock()
 	return nil
 }
 
@@ -214,8 +214,8 @@ func (self *screen) resize(file *os.File, columns, rows int) error {
 	}
 	self.terminal.Resize(columns, rows)
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.columns, self.rows, self.changed = columns, rows, true
-	self.mutex.Unlock()
 	return nil
 }
 
@@ -282,8 +282,8 @@ func (self *sessions) attachTerminal(ctx context.Context, options *Options, ende
 	self.mutex.Unlock()
 	release := func() {
 		self.mutex.Lock()
+		defer self.mutex.Unlock()
 		delete(self.open, AttachedSession)
-		self.mutex.Unlock()
 	}
 
 	command := exec.Command(shell)

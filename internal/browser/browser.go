@@ -185,8 +185,8 @@ func (self *Browser) NewContext(ctx context.Context) (*Context, error) {
 	page := &Context{browser: self, contextId: opened.contextId, targetId: opened.targetId, sessionId: opened.sessionId, lastAt: time.Now(), filledWatch: make(chan struct{}), pageDone: make(chan struct{})}
 	go page.guardRequests(opened.sessionId, page.pageDone)
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.contexts[opened.contextId] = page
-	self.mutex.Unlock()
 	return page, nil
 }
 
@@ -388,8 +388,8 @@ func (self *Context) allowed(address string) error {
 
 func (self *Context) touch() {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.lastAt = time.Now()
-	self.mutex.Unlock()
 }
 
 // LastUsed is when the context last did anything, for the idle sweep.

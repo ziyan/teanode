@@ -181,10 +181,10 @@ func (self *AskRun) handBackSteering() {
 		pending[index].previous = pending[index-1]
 	}
 	self.agent.runsMutex.Lock()
+	defer self.agent.runsMutex.Unlock()
 	if self.agent.latest[self.settings.Conversation.ID] == self {
 		self.agent.latest[self.settings.Conversation.ID] = pending[len(pending)-1]
 	}
-	self.agent.runsMutex.Unlock()
 }
 
 // SteeredInto is the running turn this message was handed to, or nil when
