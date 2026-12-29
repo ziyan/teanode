@@ -405,6 +405,7 @@ func (self *agentOperations) Execute(ctx context.Context, document string, varia
 	}
 	prepared, rejected := self.graph.prepareGraphRequest(&graphRequest{Query: document, Variables: variables})
 	if rejected != nil {
+		personGraphErrors(rejected)
 		return errors.New(rejected.Errors[0].Message)
 	}
 	ctx = api.ContextWithAuthenticatedUsername(ctx, self.user.Username)

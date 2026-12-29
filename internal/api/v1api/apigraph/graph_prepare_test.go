@@ -97,6 +97,10 @@ func TestGraphLimitKeepsItsHTTPText(test *testing.T) {
 	if response.Code != http.StatusOK || len(answer.Errors) != 1 || answer.Errors[0].Message != "GraphQL document exceeds maximum token count" {
 		test.Fatalf("GraphQL answer: status %d, errors %+v", response.Code, answer.Errors)
 	}
+	operations := &agentOperations{graph: resolver}
+	if err := operations.Execute(context.Background(), "{ __typename }", nil, nil); err == nil || err.Error() != "GraphQL document exceeds maximum token count" {
+		test.Fatalf("agent answer: %v", err)
+	}
 }
 
 func TestPreparedGraphRequestPreservesExecutionArguments(test *testing.T) {
