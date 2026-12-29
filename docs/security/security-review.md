@@ -499,7 +499,7 @@ mattered:
 - Four ways for one message from anyone on port 25 to cost the server hours
   of CPU or unbounded memory (SEC-16 to SEC-19).
 
-What remains open is the trust in the release pipeline (SEC-31), the
+What remained open is the trust in the release pipeline (SEC-31, fixed since), the
 database password the compose file ships with (SEC-32), and three smaller
 items recorded at the end.
 
