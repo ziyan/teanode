@@ -1,6 +1,9 @@
 package db
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // The words of a search that carry meaning.
 //
@@ -87,4 +90,38 @@ func SearchText(query string) string {
 		kept = kept[:searchWordsMost]
 	}
 	return strings.Join(kept, " ")
+}
+
+// A query of this many words is also searched for with one of them left out.
+// With two, one word would be enough, which matches far too much; in a longer
+// one, leaving out a single word finds next to nothing more and costs more.
+const (
+	allButOneWordsLeast = 3
+	allButOneWordsMost  = 6
+)
+
+// allButOneWord is the queries whose words, every one of them, a passage has
+// to hold: the query with each word left out in turn when it is short, and
+// otherwise the query itself.
+func allButOneWord(query string) []string {
+	var words []string
+	seen := map[string]bool{}
+	for _, word := range strings.Fields(query) {
+		// A word said twice is one word: leaving out one of the two leaves
+		// the other, and is no word left out.
+		key := strings.Trim(strings.ToLower(word), "-_/.")
+		if key == "" || seen[key] {
+			continue
+		}
+		seen[key] = true
+		words = append(words, word)
+	}
+	if len(words) < allButOneWordsLeast || len(words) > allButOneWordsMost {
+		return []string{query}
+	}
+	alternatives := make([]string, 0, len(words))
+	for left := range words {
+		alternatives = append(alternatives, strings.Join(slices.Concat(words[:left], words[left+1:]), " "))
+	}
+	return alternatives
 }
