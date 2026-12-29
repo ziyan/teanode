@@ -2,7 +2,8 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { RedirectKeepingQuery } from './components/redirectKeepingQuery'
 
-import { Session, framedDrawer, getSession, logout, signInWithToken } from './api'
+import { Session, framedDrawer, getSession, signInWithToken } from './api'
+import { logoutAndForgetCodingProjects } from './appSession'
 import { forgetHandedToken, listenForHandedToken, peekHandedToken, whenTokenIsHanded } from './handedToken'
 import { LoginPage } from './pages/login'
 import { AuthorizePage } from './pages/authorize'
@@ -544,7 +545,7 @@ export function App() {
                     onToggleSidebar={desktop ? toggleSidebar : undefined}
                     onLogout={async () => {
                       lockPasswords()
-                      await logout()
+                      await logoutAndForgetCodingProjects()
                       await refresh()
                     }}
                   />

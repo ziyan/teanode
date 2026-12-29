@@ -1403,7 +1403,7 @@ export const ja: Catalog = {
   'coding.sessionsAtWorkOnly': '作業中のセッション',
   'coding.accountRingsHelp': '残り：外側が週、内側が5時間',
   'coding.computerGraphHelp': '直近1時間のプロセッサー、下はメモリ',
-  'coding.noComputerReadings': '測定値なし',
+  'coding.noComputerReadings': 'データなし',
   'coding.finishedSince': '{time} 以降の完了',
   'coding.finished': '完了',
   'coding.moreFinished': 'ほか {count} 件',

@@ -15,6 +15,11 @@ export interface ProjectStep {
   stepState: string
 }
 
+const STEP_CLASSES: Record<string, string> = {
+  done: 'is-done', in_progress: 'is-in-progress', waiting_for_person: 'is-waiting-for-person',
+  not_started: 'is-not-started', unknown: 'is-unknown',
+}
+
 export interface ProjectActivity {
   activityStartsAt: string
   activityStepMinutes: number
@@ -59,6 +64,9 @@ export function CodingOverviewStrip({ accounts, computers }: { accounts: TeamAcc
         const hasSharedPlan = accounts.some((other) => other !== account && other.codingAgentKind === account.codingAgentKind && other.planName === account.planName)
         const accountLabel = (hasSharedPlan ? account.organizationName || account.accountEmail : account.planName)
           || account.organizationName || account.accountEmail
+        const backAt = low && until ? new Date(until) : null
+        const backText = backAt ? t('coding.backAt', { time: backAt.toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' }) }) : ''
+        const backShortText = backAt ? t('coding.backAt', { time: backAt.toLocaleTimeString(language, { hour: 'numeric' }) }) : ''
         return <div key={account.accountKey} className="coding-status-account">
           <div className="coding-status-rings" role="img"
             aria-label={low ? t('coding.runsOut') : t('coding.percentLeft', { percent: remainder ?? 0 })}>
@@ -71,9 +79,8 @@ export function CodingOverviewStrip({ accounts, computers }: { accounts: TeamAcc
             <strong>{low ? <svg className="coding-status-warning" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 23 22H1Z" /><path d="M12 8v7m0 3v.5" /></svg> : remainder}</strong>
           </div>
           <b>{codingAgentName(account.codingAgentKind)}</b>
-          <span className={low && until ? 'warn' : 'muted'} title={accountLabel}>{low && until
-            ? t('coding.backAt', { time: new Date(until).toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' }) })
-            : accountLabel}</span>
+          <span className="muted" title={accountLabel}>{accountLabel}</span>
+          {backAt ? <small className="warn" title={backText} aria-label={backText}>{backShortText}</small> : null}
         </div>
       })}</div>
     </div>
@@ -147,7 +154,7 @@ export function ProjectSteps({ steps }: { steps?: ProjectStep[] | null }) {
         const isKnown = ['done', 'in_progress', 'waiting_for_person', 'not_started'].includes(step.stepState)
         const state = isKnown ? step.stepState : 'unknown'
         return (
-          <li key={index} className={`is-${state} ${index < lastDoneIndex ? 'has-finished-line' : ''}`}>
+          <li key={index} className={`${STEP_CLASSES[state]} ${index < lastDoneIndex ? 'has-finished-line' : ''}`}>
             <span className="project-status-step-mark" aria-hidden="true">
               <svg viewBox="0 0 24 24" focusable="false">
                 <circle cx="12" cy="12" r="9" className="step-circle" />

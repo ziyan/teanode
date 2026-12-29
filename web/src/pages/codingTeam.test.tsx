@@ -304,7 +304,7 @@ it('holds the project page until its first read, then opens immediately from a k
   expect(screen.getByText('Since you last looked')).toBeTruthy()
 })
 
-it('shows a placeholder for an unread preview after one minute', async () => {
+it('keeps an unread preview visible while read-ahead is due again', async () => {
   const fetchedAt = Date.now()
   rememberCodingProject('stale-preview', {
     teamProject, sinceAt: NOW, workItems: [], workFailures: [], isWorkTruncated: false,
@@ -312,9 +312,20 @@ it('shows a placeholder for an unread preview after one minute', async () => {
   }, team)
   vi.spyOn(Date, 'now').mockReturnValue(fetchedAt + 61_000)
   open('/coding/projects/stale-preview')
+  expect(screen.getByText('Since you last looked')).toBeTruthy()
+  expect(await screen.findByRole('link', { name: '#12' })).toBeTruthy()
+})
+
+it('waits for a fresh read after an unread preview is ten minutes old', () => {
+  const fetchedAt = Date.now()
+  rememberCodingProject('expired-preview', {
+    teamProject, sinceAt: NOW, workItems: [], workFailures: [], isWorkTruncated: false,
+    metGoalSessionNames: [], answeredPromptCount: 0,
+  }, team)
+  vi.spyOn(Date, 'now').mockReturnValue(fetchedAt + 10 * 60_000 + 1)
+  open('/coding/projects/expired-preview')
   expect(screen.getAllByRole('status', { name: 'loading…' }).length).toBeGreaterThan(0)
   expect(screen.queryByText('Since you last looked')).toBeNull()
-  expect(await screen.findByRole('link', { name: '#12' })).toBeTruthy()
 })
 
 it('keeps the merged list and its since moment on a return to the project', async () => {

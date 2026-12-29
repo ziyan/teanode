@@ -37,8 +37,6 @@ const generatedClasses = [
   [/^shortcut-section-(?:go|page)$/, 'navigationShortcuts.tsx appends the section'],
   [/^finance-receipt-(?:item|discount|tax|fee|tip)$/, 'financeReceipts.tsx appends the receipt line kind'],
   [/^maplibregl-canvas$/, 'the map library creates this element'],
-  // Remove this exception after the project view branch merges.
-  [/^herdr-question-done$/, 'the parallel project view branch owns this selector'],
 ]
 
 const classLocations = new Map()
