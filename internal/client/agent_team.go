@@ -15,8 +15,16 @@ type CodingTeam struct {
 	Computers            []*TeamComputer     `json:"computers"`
 	Projects             []*TeamProject      `json:"projects"`
 	OtherSessions        []*TeamSession      `json:"otherSessions"`
+	SuggestedProjects    []*SuggestedProject `json:"suggestedProjects"`
 	Assignments          []*CodingAssignment `json:"assignments"`
 	WaitingQuestionCount int                 `json:"waitingQuestionCount"`
+}
+
+// SuggestedProject is a repository several sessions of no project work on.
+type SuggestedProject struct {
+	ProjectName     string `json:"projectName"`
+	RepositoryMatch string `json:"repositoryMatch"`
+	SessionCount    int    `json:"sessionCount"`
 }
 
 // TeamAccount is a Claude or Codex account and what is left of its plan.
@@ -272,7 +280,7 @@ const (
     usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow }
   computers { computerName sessionCount workingSessionCount isProgramTooOld isAnswering
     computerHealth { loadAverage coreCount cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } }
-  projects ` + teamProjectFields + ` otherSessions ` + teamSessionFields + ` assignments ` + codingAssignmentFields + ` waitingQuestionCount } }`
+  projects ` + teamProjectFields + ` otherSessions ` + teamSessionFields + ` suggestedProjects { projectName repositoryMatch sessionCount } assignments ` + codingAssignmentFields + ` waitingQuestionCount } }`
 
 	DocumentGetCodingProject = `query ($project: String!, $since: DateTime) { GetCodingProject(project: $project, since: $since) {
   teamProject ` + teamProjectFields + ` sinceAt

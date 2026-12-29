@@ -119,6 +119,7 @@ const team: CodingTeam = {
   ],
   projects: [teamProject],
   otherSessions: [],
+  suggestedProjects: [],
   assignments: [],
   waitingQuestionCount: 3,
 }
@@ -215,6 +216,23 @@ it('offers a first project where there is none', async () => {
   open('/coding')
   expect(await screen.findByRole('button', { name: 'New project' })).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Garden lead' })).toBeTruthy()
+})
+
+it('makes a project of the sessions that share a repository', async () => {
+  teamAnswered = {
+    ...team,
+    otherSessions: teamProject.sessions,
+    suggestedProjects: [{ projectName: 'pantry', repositoryMatch: 'github.com/example/pantry', sessionCount: 2 }],
+  }
+  open('/coding')
+  expect(await screen.findByText('2 sessions work on github.com/example/pantry.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Make pantry a project' }))
+  const dialog = await screen.findByRole('dialog')
+  const written = [...dialog.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')].map(
+    (field) => field.value,
+  )
+  expect(written).toContain('pantry')
+  expect(written).toContain('github.com/example/pantry')
 })
 
 it('shows what is left and asks the lead', async () => {

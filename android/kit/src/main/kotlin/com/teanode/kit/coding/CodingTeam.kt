@@ -236,6 +236,15 @@ data class CodingAssignment(
     val isOpen: Boolean get() = assignmentStatus == "waiting_for_handoff" || assignmentStatus == "waiting_for_idle" || assignmentStatus == "failed"
 }
 
+/** A repository several sessions of no project work on. */
+@Serializable
+data class SuggestedProject(
+    val projectName: String = "",
+    /** What puts its sessions in a project: one of its session matches. */
+    val repositoryMatch: String = "",
+    val sessionCount: Int = 0,
+)
+
 @Serializable
 data class CodingTeam(
     val observedAt: String = "",
@@ -244,6 +253,7 @@ data class CodingTeam(
     val projects: List<TeamProject> = emptyList(),
     /** Sessions of no project. */
     val otherSessions: List<TeamSession> = emptyList(),
+    val suggestedProjects: List<SuggestedProject> = emptyList(),
     val assignments: List<CodingAssignment> = emptyList(),
     val waitingQuestionCount: Int = 0,
 ) {
@@ -457,7 +467,7 @@ object CodingTeamDocuments {
             "  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }\n" +
             "  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt\n" +
             "  question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript\n" +
-            "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } assignments { id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus\n" +
+            "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } suggestedProjects { projectName repositoryMatch sessionCount } assignments { id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus\n" +
             "  failureText createdAt } } }"
     const val GET_CODING_PROJECT =
         "query (\$project: String!, \$since: DateTime) { GetCodingProject(project: \$project, since: \$since) {\n" +

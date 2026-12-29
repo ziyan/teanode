@@ -122,6 +122,7 @@
     <string name="coding_team_lead_missing">负责会话没有运行。</string>
     <string name="coding_team_show">显示</string>
     <string name="coding_team_hide">隐藏</string>
+    <string name="coding_team_make_project">将 %1$s 设为项目</string>
     <string name="coding_team_everything_else">其他</string>
     <string name="coding_team_work_merging">正在合并</string>
     <string name="coding_team_work_open">打开的拉取请求</string>
@@ -168,6 +169,9 @@
     </plurals>
     <plurals name="coding_team_need_look">
         <item quantity="other">%1$d 个需要看一下</item>
+    </plurals>
+    <plurals name="coding_team_suggested">
+        <item quantity="other">%1$d 个会话在 %2$s 上工作。</item>
     </plurals>
     <plurals name="coding_team_later">
         <item quantity="other">还有 %1$d 个稍后显示，回答其中一个后就会出现下一个。</item>

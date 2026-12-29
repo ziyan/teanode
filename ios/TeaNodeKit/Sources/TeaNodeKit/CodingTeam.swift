@@ -193,12 +193,23 @@ public struct CodingAssignment: Decodable, Hashable, Sendable, Identifiable {
     public var title: String { [taskName, goalText, instructionText].first { !$0.isEmpty } ?? paneName }
 }
 
+/// CodingSuggestedProject is a repository several sessions of no project work on.
+public struct CodingSuggestedProject: Decodable, Hashable, Sendable, Identifiable {
+    public let projectName: String
+    /// What puts its sessions in a project: one of its session matches.
+    public let repositoryMatch: String
+    public let sessionCount: Int
+
+    public var id: String { repositoryMatch }
+}
+
 public struct CodingTeam: Decodable, Hashable, Sendable {
     public let observedAt: String
     public let accounts: [CodingAccount]
     public let computers: [CodingTeamComputer]
     public let projects: [CodingTeamProject]
     public let otherSessions: [CodingTeamSession]
+    public let suggestedProjects: [CodingSuggestedProject]
     public let assignments: [CodingAssignment]
 
     /// Every session, those of a project first.
@@ -349,7 +360,8 @@ extension Documents {
             observedAt
             accounts { accountKey codingAgentKind accountEmail planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow }
             computers { computerName sessionCount isProgramTooOld isAnswering computerHealth { loadAverage coreCount cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } }
-            projects { \(codingTeamProjectFields) } otherSessions { \(codingTeamSessionFields) } assignments { \(codingAssignmentFields) }
+            projects { \(codingTeamProjectFields) } otherSessions { \(codingTeamSessionFields) }
+            suggestedProjects { projectName repositoryMatch sessionCount } assignments { \(codingAssignmentFields) }
           }
         }
         """

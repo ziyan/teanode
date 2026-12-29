@@ -185,6 +185,14 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
                         isOpen, onToggle = { toggle(OTHER_SESSIONS) }, onOpen = null,
                     )
                     CardCounts(sessionCountsText(team.otherSessions), attentionCountText(team.otherSessions))
+                    team.suggestedProjects.forEach { suggested ->
+                        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                            MutedText(pluralStringResource(R.plurals.coding_team_suggested, suggested.sessionCount, suggested.sessionCount, suggested.repositoryMatch))
+                            OutlinedButton(onClick = { navigator.navigate(codingProjectSettingsRoute("", suggested.repositoryMatch)) }) {
+                                Text(stringResource(R.string.coding_team_make_project, suggested.projectName))
+                            }
+                        }
+                    }
                     if (isOpen) TeamSessionRows(team.otherSessions, team.observedAt, actions)
                 }
             }

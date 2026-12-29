@@ -91,6 +91,9 @@ func CodingTeamText(team *CodingTeam) string {
 	if len(team.OtherSessions) > 0 {
 		fmt.Fprintf(&text, "\nIN NO PROJECT: %s\n", counted(len(team.OtherSessions), "session"))
 		writeSessions(&text, team.OtherSessions, now)
+		for _, suggested := range team.SuggestedProjects {
+			fmt.Fprintf(&text, "  %s work on %s and are in no project: save a project, say %s, that it belongs to\n", counted(suggested.SessionCount, "session"), suggested.RepositoryMatch, suggested.ProjectName)
+		}
 	}
 	isFirst := true
 	for _, assignment := range team.Assignments {

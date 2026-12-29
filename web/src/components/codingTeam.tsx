@@ -158,12 +158,20 @@ export interface CodingAssignment {
   createdAt: string
 }
 
+// A repository several sessions of no project work on.
+export interface SuggestedProject {
+  projectName: string
+  repositoryMatch: string
+  sessionCount: number
+}
+
 export interface CodingTeam {
   observedAt: string
   accounts: TeamAccount[]
   computers: TeamComputer[]
   projects: TeamProject[]
   otherSessions: TeamSession[]
+  suggestedProjects: SuggestedProject[]
   assignments: CodingAssignment[]
   waitingQuestionCount: number
 }
@@ -226,7 +234,8 @@ export const CODING_TEAM_DOCUMENTS = {
       usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow }
     computers { computerName sessionCount workingSessionCount isProgramTooOld isAnswering computerHealth { loadAverage coreCount
       cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } }
-    projects { ${TEAM_PROJECT_FIELDS} } otherSessions { ${TEAM_SESSION_FIELDS} } assignments { ${ASSIGNMENT_FIELDS} } } }`,
+    projects { ${TEAM_PROJECT_FIELDS} } otherSessions { ${TEAM_SESSION_FIELDS} }
+    suggestedProjects { projectName repositoryMatch sessionCount } assignments { ${ASSIGNMENT_FIELDS} } } }`,
   GetCodingProject: `query ($project: String!, $since: DateTime) { GetCodingProject(project: $project, since: $since) {
     teamProject { ${TEAM_PROJECT_FIELDS} } sinceAt workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict
       changeChecksState sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount } }`,

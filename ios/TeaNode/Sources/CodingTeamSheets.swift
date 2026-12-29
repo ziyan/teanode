@@ -13,12 +13,15 @@ enum CodingTeamSheet: Identifiable, Hashable {
     case assign(CodingAssignStart)
     /// A project's settings; nil makes a new one.
     case project(CodingProject?)
+    /// A new project of the sessions that share a repository.
+    case suggested(CodingSuggestedProject)
     case order
 
     var id: String {
         switch self {
         case .assign: "assign"
         case .project(let project): "project-\(project?.id ?? "")"
+        case .suggested(let suggested): "suggested-\(suggested.id)"
         case .order: "order"
         }
     }
@@ -33,6 +36,7 @@ struct CodingTeamSheetView: View {
         switch sheet {
         case .assign(let start): CodingAssignSheet(start: start, model: model, doneText: $doneText)
         case .project(let project): CodingProjectSheet(project: project, model: model, doneText: $doneText)
+        case .suggested(let suggested): CodingProjectSheet(project: nil, suggested: suggested, model: model, doneText: $doneText)
         case .order: CodingOrderSheet(model: model, doneText: $doneText)
         }
     }
@@ -244,13 +248,13 @@ struct CodingProjectSheet: View {
 
     private static let statusMinutes = [0, 15, 30, 60, 120, 240, 480]
 
-    init(project: CodingProject?, model: CodingTeamModel, doneText: Binding<String?>) {
+    init(project: CodingProject?, suggested: CodingSuggestedProject? = nil, model: CodingTeamModel, doneText: Binding<String?>) {
         self.project = project
         self.model = model
         _doneText = doneText
-        _projectName = State(initialValue: project?.projectName ?? "")
+        _projectName = State(initialValue: project?.projectName ?? suggested?.projectName ?? "")
         _projectKey = State(initialValue: project?.projectKey ?? "")
-        _matchesText = State(initialValue: (project?.sessionMatches ?? []).joined(separator: "\n"))
+        _matchesText = State(initialValue: (project?.sessionMatches ?? [suggested?.repositoryMatch].compactMap { $0 }).joined(separator: "\n"))
         _leadId = State(initialValue: Self.leadId(of: project))
         _isLeadKeptRunning = State(initialValue: project?.isLeadKeptRunning ?? false)
         _questionAsker = State(initialValue: project?.questionAsker ?? "session")

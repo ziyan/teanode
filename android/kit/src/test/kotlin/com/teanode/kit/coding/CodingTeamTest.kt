@@ -21,6 +21,7 @@ class CodingTeamTest {
               "question":{"questionFingerprint":"f","herdrQuestionKind":"question","questionText":"Which bed?","isMultipleChoice":false,"isFromTranscript":false,"options":[]}}],
            "shownQuestions":[{"questionLabel":"SEED-1","question":{"id":"q1","questionText":"Tomatoes or beans?","suggestedAnswer":"Beans"}}],"laterQuestionCount":2}],
          "otherSessions":[{"computerName":"porch","paneId":"p9","repositoryUrl":"https://github.com/example/pantry"}],
+         "suggestedProjects":[{"projectName":"pantry","repositoryMatch":"github.com/example/pantry","sessionCount":2}],
          "assignments":[{"id":"as1","computerName":"shed","paneId":"w1:p1","goalText":"Water the beds","assignmentStatus":"waiting_for_idle"},{"id":"as2","assignmentStatus":"sent"}]}
     """.trimIndent()
 

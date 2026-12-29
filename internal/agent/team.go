@@ -1,10 +1,12 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net/url"
+	"path"
 	"slices"
 	"sort"
 	"strconv"
@@ -65,10 +67,22 @@ type CodingTeam struct {
 	Computers  []*TeamComputer `json:"computers"`
 	Projects   []*TeamProject  `json:"projects"`
 	// OtherSessions belong to no project.
-	OtherSessions []*TeamSession             `json:"otherSessions"`
-	Assignments   []*models.CodingAssignment `json:"assignments"`
+	OtherSessions []*TeamSession `json:"otherSessions"`
+	// SuggestedProjects are repositories several of them work on.
+	SuggestedProjects []*SuggestedProject        `json:"suggestedProjects"`
+	Assignments       []*models.CodingAssignment `json:"assignments"`
 	// WaitingQuestionCount is every question that waits, shown or held back.
 	WaitingQuestionCount int `json:"waitingQuestionCount"`
+}
+
+// SuggestedProject is a repository that several sessions of no project work
+// on, and what a project of them would be called.
+type SuggestedProject struct {
+	ProjectName string `json:"projectName"`
+	// RepositoryMatch is what puts its sessions in the project: one of its
+	// SessionMatches.
+	RepositoryMatch string `json:"repositoryMatch"`
+	SessionCount    int    `json:"sessionCount"`
 }
 
 // TeamAccount is a sign-in to Claude or Codex, wherever it is signed in.
@@ -583,10 +597,38 @@ func (self *Agent) CodingTeam(ctx context.Context, agentId string) (*CodingTeam,
 	}
 	team := &CodingTeam{ObservedAt: view.observedAt, Accounts: append([]*TeamAccount{}, view.accounts...), Computers: append([]*TeamComputer{}, view.computers...),
 		Projects: []*TeamProject{}, OtherSessions: view.sessionsOf(nil), Assignments: assignments, WaitingQuestionCount: len(questions)}
+	team.SuggestedProjects = suggestedProjects(team.OtherSessions)
 	for _, project := range view.projects {
 		team.Projects = append(team.Projects, self.teamProjectOf(view, project, questions))
 	}
 	return team, nil
+}
+
+// suggestedProjectsMost is how many projects are suggested at once.
+const suggestedProjectsMost = 3
+
+// suggestedProjects are the repositories that more than one of the sessions
+// work on, those with the most sessions first.
+func suggestedProjects(sessions []*TeamSession) []*SuggestedProject {
+	suggested := []*SuggestedProject{}
+	byRepository := map[string]*SuggestedProject{}
+	for _, session := range sessions {
+		repository := strings.TrimPrefix(session.RepositoryURL, "https://")
+		if !isRepositoryMatch(repository) {
+			continue
+		}
+		key := strings.ToLower(repository)
+		if byRepository[key] == nil {
+			byRepository[key] = &SuggestedProject{ProjectName: path.Base(repository), RepositoryMatch: repository}
+			suggested = append(suggested, byRepository[key])
+		}
+		byRepository[key].SessionCount++
+	}
+	suggested = slices.DeleteFunc(suggested, func(each *SuggestedProject) bool { return each.SessionCount < 2 })
+	slices.SortFunc(suggested, func(left, right *SuggestedProject) int {
+		return cmp.Or(right.SessionCount-left.SessionCount, strings.Compare(left.RepositoryMatch, right.RepositoryMatch))
+	})
+	return suggested[:min(len(suggested), suggestedProjectsMost)]
 }
 
 // teamProjectOf is one project of the view, with the questions that wait in

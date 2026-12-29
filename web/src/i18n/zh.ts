@@ -1467,6 +1467,8 @@ export const zh: Catalog = {
   'coding.leadMissing': '负责会话没有运行。',
   'coding.show': '显示',
   'coding.hide': '隐藏',
+  'coding.suggestedProject': '{count} 个会话在 {repository} 上工作。',
+  'coding.makeProject': '将 {project} 设为项目',
   'coding.everythingElse': '其他',
   'coding.workMerging': '正在合并',
   'coding.workOpen': '打开的拉取请求',

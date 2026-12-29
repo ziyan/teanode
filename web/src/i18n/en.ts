@@ -1522,6 +1522,8 @@ export const en = {
   'coding.leadMissing': 'The lead is not running.',
   'coding.show': 'Show',
   'coding.hide': 'Hide',
+  'coding.suggestedProject': '{count} sessions work on {repository}.',
+  'coding.makeProject': 'Make {project} a project',
   'coding.everythingElse': 'Everything else',
   'coding.workMerging': 'Merging now',
   'coding.workOpen': 'Open pull requests',

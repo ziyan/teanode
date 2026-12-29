@@ -189,6 +189,38 @@ func newTeamFixture(t *testing.T) *teamFixture {
 	return fixture
 }
 
+// A repository that several sessions of no project work on is suggested as a
+// project, the one with the most first; one session is no project.
+func TestRepositoriesOfSeveralSessionsAreSuggested(t *testing.T) {
+	t.Parallel()
+	var sessions []*TeamSession
+	for _, repositoryUrl := range []string{"https://github.com/example/garden", "", "https://git.example.com/group/Pantry", "https://github.com/example/shed",
+		"https://git.example.com/group/pantry", "https://github.com/example/garden", "", "https://github.com/example/garden"} {
+		sessions = append(sessions, &TeamSession{RepositoryURL: repositoryUrl})
+	}
+	suggested := suggestedProjects(sessions)
+	want := []SuggestedProject{{ProjectName: "garden", RepositoryMatch: "github.com/example/garden", SessionCount: 3}, {ProjectName: "Pantry", RepositoryMatch: "git.example.com/group/Pantry", SessionCount: 2}}
+	if len(suggested) != 2 || *suggested[0] != want[0] || *suggested[1] != want[1] {
+		t.Fatalf("suggested %+v", suggested)
+	}
+	// What is suggested puts those sessions in the project made of it.
+	for _, each := range suggested {
+		project := &models.CodingProject{SessionMatches: []string{each.RepositoryMatch}}
+		fittingCount := 0
+		for _, session := range sessions {
+			if matchStrength(project, session) > 0 {
+				fittingCount++
+			}
+		}
+		if fittingCount != each.SessionCount {
+			t.Errorf("%s fits %d sessions, not %d", each.RepositoryMatch, fittingCount, each.SessionCount)
+		}
+	}
+	if none := suggestedProjects(nil); none == nil || len(none) != 0 {
+		t.Errorf("an empty list, not null: %v", none)
+	}
+}
+
 func TestTheTeamPutsEachSessionInItsProject(t *testing.T) {
 	t.Parallel()
 	fixture := newTeamFixture(t)

@@ -1518,6 +1518,8 @@ export const ja: Catalog = {
   'coding.leadMissing': 'リードが動いていません。',
   'coding.show': '表示',
   'coding.hide': '隠す',
+  'coding.suggestedProject': '{count} 件のセッションが {repository} で作業しています。',
+  'coding.makeProject': '{project} をプロジェクトにする',
   'coding.everythingElse': 'そのほか',
   'coding.workMerging': 'マージ中',
   'coding.workOpen': 'オープンなプルリクエスト',

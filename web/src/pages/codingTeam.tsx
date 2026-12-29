@@ -18,6 +18,7 @@ import {
   TeamQuestionRow,
   type CodingProject,
   type CodingTeam,
+  type SuggestedProject,
 } from '../components/codingTeam'
 import {
   AssignWorkDialog,
@@ -65,6 +66,7 @@ export function CodingTeamPage() {
   const [isOneByOne, setOneByOne] = useState(false)
   // The project whose settings are open; 'new' for one being made.
   const [edited, setEdited] = useState<CodingProject | 'new' | null>(null)
+  const [suggested, setSuggested] = useState<SuggestedProject | undefined>()
   const chosenProjectId = parameters.get('questions') ?? ''
 
   useEffect(() => {
@@ -122,6 +124,10 @@ export function CodingTeamPage() {
       </button>
     </>
   )
+  const closeEdited = () => {
+    setEdited(null)
+    setSuggested(undefined)
+  }
   const otherCounts = projectCountsText(team.otherSessions, { t, plural })
 
   return (
@@ -255,6 +261,22 @@ export function CodingTeamPage() {
             <span className="muted">{otherCounts.countsText}</span>
             {otherCounts.attentionText ? <span className="warn">{otherCounts.attentionText}</span> : null}
           </div>
+          {team.suggestedProjects.map((each) => (
+            <div key={each.repositoryMatch} className="coding-notice">
+              <span>
+                {t('coding.suggestedProject', { count: each.sessionCount, repository: each.repositoryMatch })}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSuggested(each)
+                  setEdited('new')
+                }}
+              >
+                {t('coding.makeProject', { project: each.projectName })}
+              </button>
+            </div>
+          ))}
           {openIds.includes(OTHER_SESSIONS) ? (
             <SessionsTable sessions={team.otherSessions} observedAt={team.observedAt} onChanged={reload} />
           ) : null}
@@ -299,15 +321,16 @@ export function CodingTeamPage() {
         <CodingProjectDialog
           team={team}
           project={edited === 'new' ? null : edited}
+          suggested={suggested}
           onDone={() => {
-            setEdited(null)
+            closeEdited()
             reload()
           }}
           onDeleted={() => {
-            setEdited(null)
+            closeEdited()
             reload()
           }}
-          onClose={() => setEdited(null)}
+          onClose={closeEdited}
         />
       ) : null}
     </div>

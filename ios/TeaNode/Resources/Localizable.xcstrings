@@ -100859,6 +100859,38 @@
         }
       }
     },
+    "Make %@ a project": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ をプロジェクトにする"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将 %@ 设为项目"
+          }
+        }
+      }
+    },
+    "%lld sessions work on %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 件のセッションが %2$@ で作業しています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 个会话在 %2$@ 上工作"
+          }
+        }
+      }
+    },
     "Make a project to see its sessions together, with a lead, its questions and what is left.": {
       "localizations": {
         "ja": {

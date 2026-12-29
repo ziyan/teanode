@@ -27,6 +27,7 @@
             case "coding-assign": .assign(CodingAssignStart())
             case "coding-handoff": .assign(CodingAssignStart(isHandoff: true, account: team.accounts.first))
             case "coding-project-settings": .project(team.projects.first?.project)
+            case "coding-project-suggested": team.suggestedProjects.first.map(CodingTeamSheet.suggested)
             case "coding-order": .order
             default: nil
             }
@@ -158,8 +159,10 @@
                 ],
                 "projects": teamProjects,
                 "otherSessions": [
-                    teamSession("desk", "p4", "Sort the notes", paneName: "notes", state: "idle", said: "The notes are sorted by month.")
+                    teamSession("desk", "p4", "Sort the notes", paneName: "notes", state: "idle", said: "The notes are sorted by month."),
+                    teamSession("desk", "p5", "Tag the notes", paneName: "notes, tab 2", state: "working", said: "Half of the notes have a tag."),
                 ],
+                "suggestedProjects": [["projectName": "notes", "repositoryMatch": "github.com/example/notes", "sessionCount": 2] as [String: Any]],
                 "assignments": [
                     [
                         "id": "assignment-1", "computerName": "laptop", "paneId": "p3", "paneName": "Price table", "taskName": "Search on the shop page",

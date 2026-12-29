@@ -160,6 +160,23 @@ struct CodingTeamList: View {
                                 title: team.projects.isEmpty ? String(localized: "Sessions") : String(localized: "Everything else"),
                                 sessions: team.otherSessions)
                         }
+                        ForEach(team.suggestedProjects) { suggested in
+                            Button {
+                                sheet = .suggested(suggested)
+                            } label: {
+                                Label {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Make \(suggested.projectName) a project")
+                                        Text("\(suggested.sessionCount) sessions work on \(suggested.repositoryMatch)")
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                } icon: {
+                                    Image(systemName: "folder.badge.plus")
+                                }
+                            }
+                            .actionColor()
+                        }
                     }
                 }
             }

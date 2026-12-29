@@ -13,6 +13,7 @@ import {
   type TeamAccount,
   type TeamProject,
   type TeamSession,
+  type SuggestedProject,
 } from './codingTeam'
 import { formatTime, Loading } from './common'
 import { ConfirmDialog, FormDialog } from './dialog'
@@ -277,21 +278,26 @@ function Choice({
 export function CodingProjectDialog({
   team,
   project,
+  suggested,
   onDone,
   onDeleted,
   onClose,
 }: {
   team: CodingTeam
   project: CodingProject | null
+  // What a new project starts from.
+  suggested?: SuggestedProject
   onDone: (project: CodingProject) => void
   onDeleted?: () => void
   onClose: () => void
 }) {
   const { t } = useTranslation()
   const toast = useToast()
-  const [projectName, setProjectName] = useState(project?.projectName ?? '')
+  const [projectName, setProjectName] = useState(project?.projectName ?? suggested?.projectName ?? '')
   const [projectKey, setProjectKey] = useState(project?.projectKey ?? '')
-  const [matchesText, setMatchesText] = useState((project?.sessionMatches ?? []).join('\n'))
+  const [matchesText, setMatchesText] = useState(
+    (project?.sessionMatches ?? (suggested ? [suggested.repositoryMatch] : [])).join('\n'),
+  )
   const leadBefore = project && project.leadPaneId ? `${project.leadComputerName}/${project.leadPaneId}` : ''
   const [leadKey, setLeadKey] = useState(leadBefore)
   const [isLeadKeptRunning, setLeadKeptRunning] = useState(project?.isLeadKeptRunning ?? false)

@@ -77,6 +77,7 @@ import com.teanode.kit.coding.CodingProjectDraft
 import com.teanode.kit.coding.CodingPrompt
 import com.teanode.kit.coding.CodingTeam
 import com.teanode.kit.coding.CodingWorkRequest
+import com.teanode.kit.coding.SuggestedProject
 import com.teanode.kit.coding.TeamSession
 import com.teanode.kit.coding.assignCodingWork
 import com.teanode.kit.coding.codingLinesOf
@@ -317,7 +318,7 @@ private fun statusMinutesText(minutes: Int): String = when {
 
 /** The settings of a project, or of a new one when [projectId] is empty. */
 @Composable
-fun CodingProjectSettingsScreen(projectId: String, onBack: () -> Unit) {
+fun CodingProjectSettingsScreen(projectId: String, onBack: () -> Unit, suggestedRepository: String = "") {
     val model = rememberCodingTeamModel()
     val project = model.team?.project(projectId)?.project
     val title = when {
@@ -329,19 +330,20 @@ fun CodingProjectSettingsScreen(projectId: String, onBack: () -> Unit) {
         if (projectId.isNotEmpty() && project == null) {
             EmptyState(Icons.Outlined.Settings, stringResource(R.string.coding_team_project_gone))
         } else {
-            ProjectForm(model, team, project, onBack)
+            ProjectForm(model, team, project, team.suggestedProjects.firstOrNull { suggested -> suggested.repositoryMatch == suggestedRepository }, onBack)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProjectForm(model: CodingTeamModel, team: CodingTeam, project: CodingProject?, onBack: () -> Unit) {
+private fun ProjectForm(model: CodingTeamModel, team: CodingTeam, project: CodingProject?, suggested: SuggestedProject?, onBack: () -> Unit) {
     val connection = LocalConnection.current
     val navigator = LocalAppNavigator.current
     val actions = rememberTeamActions { model.load() }
     var held by rememberSaveable(stateSaver = draftSaver) { mutableStateOf<CodingProjectDraft?>(null) }
-    val draft = held ?: project?.let { existing -> CodingProjectDraft.of(existing) } ?: CodingProjectDraft()
+    val draft = held ?: project?.let { existing -> CodingProjectDraft.of(existing) }
+        ?: CodingProjectDraft(projectName = suggested?.projectName.orEmpty(), matchesText = suggested?.repositoryMatch.orEmpty())
     var isConfirmingDelete by rememberSaveable { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     val sessions = team.allSessions
