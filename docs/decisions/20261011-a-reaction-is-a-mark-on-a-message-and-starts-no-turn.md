@@ -48,6 +48,12 @@ reacted. It belongs to no run, like a conversation's new title, so it is
 never replayed; a drawer that opens later reads the reaction with the
 messages.
 
+## Update
+
+The way the model reads reactions changed. See
+`docs/planning/conversation-prefix.md`. The first consequence below describes
+the old behavior.
+
 ## Consequences
 
 - A reaction on an old message changes the text of that message as the
