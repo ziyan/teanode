@@ -227,8 +227,8 @@ func (self *codex) isNoReasoningRefusal(request *ChatRequest, err error) bool {
 	// Only a refusal of the effort itself: other errors speak of reasoning
 	// too, such as a reasoning item sent without the one that follows it.
 	var refusal *APIError
-	if errors.As(err, &refusal) && refusal.Param != "" {
-		return refusal.Param == "reasoning.effort"
+	if errors.As(err, &refusal) && refusal.Parameter != "" {
+		return refusal.Parameter == "reasoning.effort"
 	}
 	return strings.Contains(strings.ToLower(err.Error()), "reasoning.effort")
 }
@@ -544,10 +544,10 @@ func (self *codex) refused(answer *http.Response) error {
 	var body struct {
 		Detail string `json:"detail"`
 		Error  struct {
-			Type     string `json:"type"`
-			Message  string `json:"message"`
-			Param    string `json:"param"`
-			ResetsAt int64  `json:"resets_at"`
+			Type      string `json:"type"`
+			Message   string `json:"message"`
+			Parameter string `json:"param"`
+			ResetsAt  int64  `json:"resets_at"`
 		} `json:"error"`
 	}
 	if err := json.Unmarshal([]byte(text), &body); err == nil {
@@ -561,7 +561,7 @@ func (self *codex) refused(answer *http.Response) error {
 			}
 		}
 	}
-	apiError := &APIError{Status: answer.StatusCode, Message: text, Param: body.Error.Param, Type: body.Error.Type}
+	apiError := &APIError{Status: answer.StatusCode, Message: text, Parameter: body.Error.Parameter, Type: body.Error.Type}
 	apiError.RetryAfter = retryAfterOf(answer.Header, time.Now())
 	if body.Error.ResetsAt > 0 {
 		apiError.ResetsAt = time.Unix(body.Error.ResetsAt, 0)

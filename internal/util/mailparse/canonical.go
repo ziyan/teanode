@@ -93,9 +93,9 @@ func (self *simpleBodyCanonicalizer) Write(data []byte) (int, error) {
 	}
 	// Keep all \r\n sequences
 	for end >= 2 {
-		prev := data[end-2]
+		previous := data[end-2]
 		cur := data[end-1]
-		if prev != '\r' || cur != '\n' {
+		if previous != '\r' || cur != '\n' {
 			break
 		}
 		end -= 2

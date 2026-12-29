@@ -28,13 +28,13 @@ type backgroundComputer struct {
 
 func (self *backgroundComputer) Send(message []byte) error {
 	var decoded struct {
-		ID     int64           `json:"id"`
-		Action string          `json:"action"`
-		Args   json.RawMessage `json:"args"`
+		ID        int64           `json:"id"`
+		Action    string          `json:"action"`
+		Arguments json.RawMessage `json:"args"`
 	}
 	_ = json.Unmarshal(message, &decoded)
 	self.mutex.Lock()
-	self.asked = append(self.asked, decoded.Action+" "+string(decoded.Args))
+	self.asked = append(self.asked, decoded.Action+" "+string(decoded.Arguments))
 	self.mutex.Unlock()
 	go self.worker.ComputerAnswered(self.agentId, self, decoded.ID, true, json.RawMessage(`{"ok":true}`), "")
 	return nil

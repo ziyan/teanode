@@ -431,9 +431,9 @@ type AgentMCPServerSettings struct {
 	EffectiveTransport    string   `json:"effectiveTransport"`
 	URL                   string   `json:"url"`
 	Command               string   `json:"command"`
-	Args                  []string `json:"args"`
+	Arguments             []string `json:"args"`
 	EnvNames              []string `json:"envNames"`
-	WorkingDir            string   `json:"workingDir"`
+	WorkingDirectory      string   `json:"workingDir"`
 	Auth                  string   `json:"auth"`
 	EffectiveAuth         string   `json:"effectiveAuth"`
 	HasAuthorization      bool     `json:"hasAuthorization"`
@@ -605,9 +605,9 @@ func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
 			EffectiveTransport:    server.ResolvedTransport(),
 			URL:                   server.URL,
 			Command:               server.Command,
-			Args:                  nonNil(server.Args),
+			Arguments:             nonNil(server.Arguments),
 			EnvNames:              envNames,
-			WorkingDir:            server.WorkingDir,
+			WorkingDirectory:      server.WorkingDirectory,
 			Auth:                  server.Auth,
 			EffectiveAuth:         server.ResolvedAuth(),
 			HasAuthorization:      server.Authorization != "",
@@ -889,15 +889,15 @@ type AgentMCPServerParameters struct {
 
 	// PreviousName is what the server was called until this save, so a
 	// rename carries its stored secrets along.
-	PreviousName  string   `json:"previousName" graphapi:"nullable"`
-	Transport     string   `json:"transport" graphapi:"nullable"`
-	URL           string   `json:"url" graphapi:"nullable"`
-	Command       string   `json:"command" graphapi:"nullable"`
-	Args          []string `json:"args" graphapi:"nullable"`
-	Env           []string `json:"env" graphapi:"nullable"`
-	WorkingDir    string   `json:"workingDir" graphapi:"nullable"`
-	Auth          string   `json:"auth" graphapi:"nullable"`
-	Authorization string   `json:"authorization" graphapi:"nullable"`
+	PreviousName     string   `json:"previousName" graphapi:"nullable"`
+	Transport        string   `json:"transport" graphapi:"nullable"`
+	URL              string   `json:"url" graphapi:"nullable"`
+	Command          string   `json:"command" graphapi:"nullable"`
+	Arguments        []string `json:"args" graphapi:"nullable"`
+	Env              []string `json:"env" graphapi:"nullable"`
+	WorkingDirectory string   `json:"workingDir" graphapi:"nullable"`
+	Auth             string   `json:"auth" graphapi:"nullable"`
+	Authorization    string   `json:"authorization" graphapi:"nullable"`
 
 	OAuthClientID         string   `json:"oauthClientId" graphapi:"nullable"`
 	OAuthClientSecret     string   `json:"oauthClientSecret" graphapi:"nullable"`
@@ -1171,14 +1171,14 @@ func applyAgentSettings(configuration *config.Configuration, parameters *AgentPa
 			}
 			enabled := given.Enabled
 			server := config.AgentMCPServer{
-				Name:          name,
-				Transport:     strings.TrimSpace(given.Transport),
-				URL:           strings.TrimSpace(given.URL),
-				Command:       strings.TrimSpace(given.Command),
-				Args:          trimmed(given.Args),
-				WorkingDir:    strings.TrimSpace(given.WorkingDir),
-				Auth:          strings.TrimSpace(given.Auth),
-				Authorization: stored.Authorization,
+				Name:             name,
+				Transport:        strings.TrimSpace(given.Transport),
+				URL:              strings.TrimSpace(given.URL),
+				Command:          strings.TrimSpace(given.Command),
+				Arguments:        trimmed(given.Arguments),
+				WorkingDirectory: strings.TrimSpace(given.WorkingDirectory),
+				Auth:             strings.TrimSpace(given.Auth),
+				Authorization:    stored.Authorization,
 				OAuth: config.AgentMCPOAuth{
 					ClientID:         strings.TrimSpace(given.OAuthClientID),
 					ClientSecret:     stored.OAuth.ClientSecret,

@@ -30,8 +30,8 @@ type view struct {
 	modseq   uint64
 	readOnly bool
 
-	// searchRes is the last SEARCH's result, for the "$" marker.
-	searchRes goimap.UIDSet
+	// searchResult is the last SEARCH's result, for the "$" marker.
+	searchResult goimap.UIDSet
 }
 
 func (self *view) seqOf(uid uint64) uint32 {
@@ -51,12 +51,12 @@ func (self *view) uidAt(seq uint32) (uint64, bool) {
 
 // resolve turns a number set — sequence numbers or UIDs, with "*" — into the
 // UIDs it names that this session knows, in sequence order.
-func (self *view) resolve(numSet goimap.NumSet) []uint64 {
-	if goimap.IsSearchRes(numSet) {
-		numSet = self.searchRes
+func (self *view) resolve(numberSet goimap.NumSet) []uint64 {
+	if goimap.IsSearchRes(numberSet) {
+		numberSet = self.searchResult
 	}
 	var uids []uint64
-	switch set := numSet.(type) {
+	switch set := numberSet.(type) {
 	case goimap.SeqSet:
 		max := uint32(len(self.uids))
 		for _, span := range set {
@@ -373,12 +373,12 @@ func canonical(flag goimap.Flag) goimap.Flag {
 
 // --- FETCH --------------------------------------------------------------------
 
-func (self *session) Fetch(writer *imapserver.FetchWriter, numSet goimap.NumSet, options *goimap.FetchOptions) error {
+func (self *session) Fetch(writer *imapserver.FetchWriter, numberSet goimap.NumSet, options *goimap.FetchOptions) error {
 	current, err := self.requireSelected()
 	if err != nil {
 		return err
 	}
-	uids := current.resolve(numSet)
+	uids := current.resolve(numberSet)
 	var items []*models.MailboxItem
 	if err := self.transaction(func(tx db.Transaction) error {
 		var err error
@@ -498,7 +498,7 @@ func writeMessage(writer *imapserver.FetchResponseWriter, item *models.MailboxIt
 
 // --- STORE --------------------------------------------------------------------
 
-func (self *session) Store(writer *imapserver.FetchWriter, numSet goimap.NumSet, flags *goimap.StoreFlags, options *goimap.StoreOptions) error {
+func (self *session) Store(writer *imapserver.FetchWriter, numberSet goimap.NumSet, flags *goimap.StoreFlags, options *goimap.StoreOptions) error {
 	current, err := self.requireSelected()
 	if err != nil {
 		return err
@@ -506,7 +506,7 @@ func (self *session) Store(writer *imapserver.FetchWriter, numSet goimap.NumSet,
 	if current.readOnly {
 		return &goimap.Error{Type: goimap.StatusResponseTypeNo, Code: goimap.ResponseCodeNoPerm, Text: "The folder was opened read-only"}
 	}
-	uids := current.resolve(numSet)
+	uids := current.resolve(numberSet)
 	var changed []*models.MailboxItem
 	if err := self.transaction(func(tx db.Transaction) error {
 		items, err := self.itemsFor(tx, current, uids)
@@ -593,7 +593,7 @@ func (self *session) Expunge(writer *imapserver.ExpungeWriter, uids *goimap.UIDS
 // dropFromView forgets UIDs the folder no longer holds, telling the client
 // their sequence numbers from the highest down, which is the order in which
 // the numbers that remain stay right.
-func (self *session) dropFromView(removed []uint64, write func(seqNum uint32) error) error {
+func (self *session) dropFromView(removed []uint64, write func(seqNumber uint32) error) error {
 	current := self.view
 	if current == nil || len(removed) == 0 {
 		return nil
@@ -616,7 +616,7 @@ func (self *session) dropFromView(removed []uint64, write func(seqNum uint32) er
 
 // --- COPY and MOVE --------------------------------------------------------------
 
-func (self *session) Copy(numSet goimap.NumSet, destination string) (*goimap.CopyData, error) {
+func (self *session) Copy(numberSet goimap.NumSet, destination string) (*goimap.CopyData, error) {
 	if err := self.requireWrite(); err != nil {
 		return nil, err
 	}
@@ -624,7 +624,7 @@ func (self *session) Copy(numSet goimap.NumSet, destination string) (*goimap.Cop
 	if err != nil {
 		return nil, err
 	}
-	uids := current.resolve(numSet)
+	uids := current.resolve(numberSet)
 	data := &goimap.CopyData{}
 	err = self.transaction(func(tx db.Transaction) error {
 		target, err := self.folderNamed(tx, destination)
@@ -655,7 +655,7 @@ func (self *session) Copy(numSet goimap.NumSet, destination string) (*goimap.Cop
 	return data, nil
 }
 
-func (self *session) Move(writer *imapserver.MoveWriter, numSet goimap.NumSet, destination string) error {
+func (self *session) Move(writer *imapserver.MoveWriter, numberSet goimap.NumSet, destination string) error {
 	current, err := self.requireSelected()
 	if err != nil {
 		return err
@@ -663,7 +663,7 @@ func (self *session) Move(writer *imapserver.MoveWriter, numSet goimap.NumSet, d
 	if current.readOnly {
 		return &goimap.Error{Type: goimap.StatusResponseTypeNo, Code: goimap.ResponseCodeNoPerm, Text: "The folder was opened read-only"}
 	}
-	uids := current.resolve(numSet)
+	uids := current.resolve(numberSet)
 	data := &goimap.CopyData{}
 	var removed []uint64
 	err = self.transaction(func(tx db.Transaction) error {
@@ -770,7 +770,7 @@ func (self *session) Search(kind imapserver.NumKind, criteria *goimap.SearchCrit
 			data.ModSeq = item.ModSeq
 		}
 	}
-	current.searchRes = uidSet
+	current.searchResult = uidSet
 	switch kind {
 	case imapserver.NumKindSeq:
 		data.All = seqSet

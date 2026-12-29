@@ -93,7 +93,7 @@ func Serve(listener net.Listener, handle HandleFunc, locator geoip.Locator, reso
 	}
 
 	for {
-		conn, err := listener.Accept()
+		connection, err := listener.Accept()
 		if err != nil {
 			if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
 				continue
@@ -105,39 +105,39 @@ func Serve(listener net.Listener, handle HandleFunc, locator geoip.Locator, reso
 			select {
 			case connections <- struct{}{}:
 			default:
-				go refuseConnection(conn)
+				go refuseConnection(connection)
 				continue
 			}
 		}
 		releaseHold := func() {}
 		if settings.Holds != nil {
-			release, ok := settings.Holds.Acquire(conn.RemoteAddr())
+			release, ok := settings.Holds.Acquire(connection.RemoteAddr())
 			if !ok {
 				if connections != nil {
 					<-connections
 				}
-				go refuseConnection(conn)
+				go refuseConnection(connection)
 				continue
 			}
 			releaseHold = release
 		}
 
 		// TODO: we should wait for the ongoing connections before exit
-		go func(conn net.Conn) {
+		go func(connection net.Conn) {
 			defer deferutil.Recover()
 			start := time.Now()
-			log.Infof("accepted connection from %s", conn.RemoteAddr())
+			log.Infof("accepted connection from %s", connection.RemoteAddr())
 			defer func() {
-				_ = conn.Close()
+				_ = connection.Close()
 				releaseHold()
 				if connections != nil {
 					<-connections
 				}
-				log.Infof("closed connection from %s, elapsed %s", conn.RemoteAddr(), time.Since(start))
+				log.Infof("closed connection from %s, elapsed %s", connection.RemoteAddr(), time.Since(start))
 			}()
 
 			// check ip against drop list
-			ip := conn.RemoteAddr().(*net.TCPAddr).IP
+			ip := connection.RemoteAddr().(*net.TCPAddr).IP
 			location := locator.Locate(ip)
 			drop, err := dropper.Drop(ip)
 			if err != nil {
@@ -163,7 +163,7 @@ func Serve(listener net.Listener, handle HandleFunc, locator geoip.Locator, reso
 				}
 				if !trusted {
 					log.Debugf("sender %q ip %q from %q is not trusted, delaying for %s", rdns, ip, location, settings.Delay)
-					if err := delay(conn, settings.Delay); err != nil {
+					if err := delay(connection, settings.Delay); err != nil {
 						log.Errorf("failed to delay connection %s from %q: %s", ip, location, err)
 						return
 					}
@@ -171,14 +171,14 @@ func Serve(listener net.Listener, handle HandleFunc, locator geoip.Locator, reso
 			}
 
 			session := &session{
-				outgoing: settings.Outgoing,
-				conn:     conn,
-				text:     textproto.NewConn(conn),
-				ip:       ip,
-				rdns:     rdns,
-				handle:   handle,
-				settings: settings,
-				location: location,
+				outgoing:   settings.Outgoing,
+				connection: connection,
+				text:       textproto.NewConn(connection),
+				ip:         ip,
+				rdns:       rdns,
+				handle:     handle,
+				settings:   settings,
+				location:   location,
 			}
 			// serve always returns an error; io.EOF is how handleQuit
 			// unwinds it after a client says QUIT, which is an ordinary end
@@ -186,19 +186,19 @@ func Serve(listener net.Listener, handle HandleFunc, locator geoip.Locator, reso
 			if err := session.serve(); !errors.Is(err, io.EOF) {
 				log.Errorf("%s: failed to serve connection: %s", session, err)
 			}
-		}(conn)
+		}(connection)
 	}
 }
 
 // refuseConnection tells a client the server is full, and closes. A 421 is
 // what RFC 5321 §4.2.3 gives for this; a client that means well tries
 // another server or comes back later.
-func refuseConnection(conn net.Conn) {
+func refuseConnection(connection net.Conn) {
 	defer deferutil.Recover()
-	defer func() { _ = conn.Close() }()
-	log.Warningf("refusing connection from %s: too many connections", conn.RemoteAddr())
-	_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	_, _ = fmt.Fprintf(conn, "421 4.7.0 Too many connections, try again later\r\n")
+	defer func() { _ = connection.Close() }()
+	log.Warningf("refusing connection from %s: too many connections", connection.RemoteAddr())
+	_ = connection.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	_, _ = fmt.Fprintf(connection, "421 4.7.0 Too many connections, try again later\r\n")
 }
 
 func checkIp(ip net.IP, resolver Resolver, timeout time.Duration) string {
@@ -225,12 +225,12 @@ func checkIp(ip net.IP, resolver Resolver, timeout time.Duration) string {
 	return ""
 }
 
-func delay(conn net.Conn, duration time.Duration) error {
-	if err := conn.SetReadDeadline(time.Now().Add(duration)); err != nil {
+func delay(connection net.Conn, duration time.Duration) error {
+	if err := connection.SetReadDeadline(time.Now().Add(duration)); err != nil {
 		return err
 	}
 	buffer := make([]byte, 1)
-	if _, err := conn.Read(buffer); err != nil {
+	if _, err := connection.Read(buffer); err != nil {
 		if err, ok := err.(net.Error); ok && err.Timeout() {
 			return nil
 		}
@@ -250,8 +250,8 @@ type session struct {
 	handle   HandleFunc
 	settings *Settings
 
-	conn net.Conn
-	text *textproto.Conn
+	connection net.Conn
+	text       *textproto.Conn
 
 	ip       net.IP
 	rdns     string
@@ -288,7 +288,7 @@ func (self *session) String() string {
 	} else {
 		parameters = append(parameters, "incoming")
 	}
-	parameters = append(parameters, fmt.Sprintf("ip=%q", self.conn.RemoteAddr()))
+	parameters = append(parameters, fmt.Sprintf("ip=%q", self.connection.RemoteAddr()))
 	if self.rdns != "" {
 		parameters = append(parameters, fmt.Sprintf("rdns=%q", self.rdns))
 	}
@@ -660,24 +660,24 @@ func (self *session) handleStartTls(arguments string) error {
 	}
 
 	// Establish a TLS connection with the client.
-	tlsConn := tls.Server(self.conn, self.settings.TLSConfig)
-	if err := tlsConn.SetReadDeadline(time.Now().Add(time.Minute)); err != nil {
+	tlsConnection := tls.Server(self.connection, self.settings.TLSConfig)
+	if err := tlsConnection.SetReadDeadline(time.Now().Add(time.Minute)); err != nil {
 		log.Errorf("%s: failed to set read deadline: %s", self, err)
 		return err
 	}
-	if err := tlsConn.SetWriteDeadline(time.Now().Add(time.Minute)); err != nil {
+	if err := tlsConnection.SetWriteDeadline(time.Now().Add(time.Minute)); err != nil {
 		log.Errorf("%s: failed to set write deadline: %s", self, err)
 		return err
 	}
-	if err := tlsConn.Handshake(); err != nil {
+	if err := tlsConnection.Handshake(); err != nil {
 		log.Errorf("%s: failed during tls handshake: %s", self, err)
 		return err
 	}
 
 	// TLS handshake succeeded, switch to using the TLS connection.
-	self.conn = tlsConn
-	self.text = textproto.NewConn(tlsConn)
-	tls := tlsConn.ConnectionState()
+	self.connection = tlsConnection
+	self.text = textproto.NewConn(tlsConnection)
+	tls := tlsConnection.ConnectionState()
 	self.tls = &tls
 
 	// RFC 3207 specifies that the server must discard any prior knowledge obtained from the client.
@@ -755,7 +755,7 @@ func (self *session) handleAuth(arguments string) error {
 func (self *session) writeLines(statusCode int, enhancedStatusCodes string, lines ...string) error {
 	log.Debugf("%s: sending: statusCode = %d, enhancedStatusCodes = %s, lines = %v", self, statusCode, enhancedStatusCodes, lines)
 
-	if err := self.conn.SetWriteDeadline(time.Now().Add(time.Minute)); err != nil {
+	if err := self.connection.SetWriteDeadline(time.Now().Add(time.Minute)); err != nil {
 		log.Errorf("%s: failed to set write deadline: %s", self, err)
 		return err
 	}
@@ -790,7 +790,7 @@ var errLineTooLong = errors.New("smtpd: line too long")
 
 // Read a complete line from the socket.
 func (self *session) readLine() (string, error) {
-	if err := self.conn.SetReadDeadline(time.Now().Add(time.Minute)); err != nil {
+	if err := self.connection.SetReadDeadline(time.Now().Add(time.Minute)); err != nil {
 		log.Errorf("%s: failed to set read deadline: %s", self, err)
 		return "", err
 	}
@@ -843,7 +843,7 @@ func (self *session) readCommand() (string, string, error) {
 
 // Read the message data following a DATA command.
 func (self *session) readData(writer io.Writer, limit int) error {
-	if err := self.conn.SetReadDeadline(time.Now().Add(self.settings.Timeout)); err != nil {
+	if err := self.connection.SetReadDeadline(time.Now().Add(self.settings.Timeout)); err != nil {
 		log.Errorf("%s: failed to set read deadline: %s", self, err)
 		return err
 	}

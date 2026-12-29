@@ -74,14 +74,14 @@ func (self *Settings) tlsConfig() *tls.Config {
 	return &tls.Config{ServerName: self.ServerName, RootCAs: self.RootCAs}
 }
 
-func Send(ctx context.Context, conn net.Conn, username, password, from string, recipients []string, data []byte, settings *Settings) error {
-	cleanUp := connctx.SetDeadlineAndWatchForCancel(ctx, conn)
+func Send(ctx context.Context, connection net.Conn, username, password, from string, recipients []string, data []byte, settings *Settings) error {
+	cleanUp := connctx.SetDeadlineAndWatchForCancel(ctx, connection)
 	defer cleanUp()
 
 	self := &client{
-		settings: settings,
-		conn:     conn,
-		text:     textproto.NewConn(conn),
+		settings:   settings,
+		connection: connection,
+		text:       textproto.NewConn(connection),
 	}
 
 	// On an implicit-TLS port the handshake comes before the banner, so there
@@ -143,7 +143,7 @@ func Send(ctx context.Context, conn net.Conn, username, password, from string, r
 
 type client struct {
 	settings   *Settings
-	conn       net.Conn
+	connection net.Conn
 	text       *textproto.Conn
 	extensions map[string]string
 	tls        bool
@@ -151,7 +151,7 @@ type client struct {
 
 func (self *client) String() string {
 	var parameters []string
-	parameters = append(parameters, fmt.Sprintf("ip=%q", self.conn.RemoteAddr()))
+	parameters = append(parameters, fmt.Sprintf("ip=%q", self.connection.RemoteAddr()))
 	return fmt.Sprintf("<client(%s)>", strings.Join(parameters, ", "))
 }
 
@@ -174,12 +174,12 @@ func (self *client) startTls() error {
 // a certificate this client will not accept is reported as what it is instead
 // of as a confusing failure to read a banner.
 func (self *client) wrapTls() error {
-	tlsConn := tls.Client(self.conn, self.settings.tlsConfig())
-	if err := tlsConn.Handshake(); err != nil {
+	tlsConnection := tls.Client(self.connection, self.settings.tlsConfig())
+	if err := tlsConnection.Handshake(); err != nil {
 		return fmt.Errorf("smtpc: tls handshake with %s failed: %w", self, err)
 	}
-	self.conn = tlsConn
-	self.text = textproto.NewConn(tlsConn)
+	self.connection = tlsConnection
+	self.text = textproto.NewConn(tlsConnection)
 	self.tls = true
 	return nil
 }
@@ -241,7 +241,7 @@ func (self *client) data(data []byte) error {
 		return err
 	}
 
-	if err := self.conn.SetWriteDeadline(time.Now().Add(self.settings.Timeout)); err != nil {
+	if err := self.connection.SetWriteDeadline(time.Now().Add(self.settings.Timeout)); err != nil {
 		return err
 	}
 
@@ -264,7 +264,7 @@ func (self *client) data(data []byte) error {
 }
 
 func (self *client) sendCommand(expectedStatusCode int, format string, arguments ...interface{}) (int, string, error) {
-	if err := self.conn.SetWriteDeadline(time.Now().Add(time.Minute)); err != nil {
+	if err := self.connection.SetWriteDeadline(time.Now().Add(time.Minute)); err != nil {
 		return 0, "", err
 	}
 
@@ -286,7 +286,7 @@ func (self *client) sendCommand(expectedStatusCode int, format string, arguments
 }
 
 func (self *client) receiveResponse(expectedStatusCode int, timeout time.Duration) (int, string, error) {
-	if err := self.conn.SetReadDeadline(time.Now().Add(timeout)); err != nil {
+	if err := self.connection.SetReadDeadline(time.Now().Add(timeout)); err != nil {
 		return 0, "", err
 	}
 	statusCode, message, err := self.text.ReadResponse(expectedStatusCode)

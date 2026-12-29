@@ -368,11 +368,11 @@ func discordsOwn(host string) bool {
 // events until it closes.
 func (self *Client) session(ctx context.Context, address, sessionId string, sequence int64, onMessage func(*Message)) (newSessionId, resumeAt string, lastSequence int64, err error) {
 	dialer := websocket.Dialer{HandshakeTimeout: 15 * time.Second}
-	conn, _, err := dialer.DialContext(ctx, address, nil)
+	connection, _, err := dialer.DialContext(ctx, address, nil)
 	if err != nil {
 		return "", "", sequence, err
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { _ = connection.Close() }()
 	var writes sync.Mutex
 	write := func(op int, data any) error {
 		encoded, err := json.Marshal(map[string]any{"op": op, "d": data})
@@ -381,8 +381,8 @@ func (self *Client) session(ctx context.Context, address, sessionId string, sequ
 		}
 		writes.Lock()
 		defer writes.Unlock()
-		_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-		return conn.WriteMessage(websocket.TextMessage, encoded)
+		_ = connection.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		return connection.WriteMessage(websocket.TextMessage, encoded)
 	}
 	// The sequence and the acknowledgement are shared with the heartbeat
 	// goroutine, so they are atomic.
@@ -400,8 +400,8 @@ func (self *Client) session(ctx context.Context, address, sessionId string, sequ
 		}
 	}()
 	for {
-		_ = conn.SetReadDeadline(time.Now().Add(2 * time.Minute))
-		_, data, err := conn.ReadMessage()
+		_ = connection.SetReadDeadline(time.Now().Add(2 * time.Minute))
+		_, data, err := connection.ReadMessage()
 		if err != nil {
 			if ctx.Err() != nil {
 				return newSessionId, resumeAt, last.Load(), ctx.Err()
@@ -443,7 +443,7 @@ func (self *Client) session(ctx context.Context, address, sessionId string, sequ
 					select {
 					case <-heartbeat.C:
 						if !acked.Load() {
-							_ = conn.Close()
+							_ = connection.Close()
 							return
 						}
 						acked.Store(false)
@@ -456,7 +456,7 @@ func (self *Client) session(ctx context.Context, address, sessionId string, sequ
 						return
 					case <-ctx.Done():
 						_ = write(1000, nil)
-						_ = conn.Close()
+						_ = connection.Close()
 						return
 					}
 				}

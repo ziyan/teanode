@@ -52,9 +52,9 @@ func TestReadMetadataDateWithoutOffsetIsAWallClockInUTC(t *testing.T) {
 		[]testEntry{asciiEntry(tagDateTime, "2021:12:31 23:59:58")},
 		nil,
 		[]testEntry{
-			asciiEntry(tagGpsLatitudeRef, "S"),
+			asciiEntry(tagGpsLatitudeReference, "S"),
 			rationalEntry(order, tagGpsLatitude, [2]uint32{10, 1}, [2]uint32{30, 1}, [2]uint32{0, 1}),
-			asciiEntry(tagGpsLongitudeRef, "W"),
+			asciiEntry(tagGpsLongitudeReference, "W"),
 			rationalEntry(order, tagGpsLongitude, [2]uint32{20, 1}, [2]uint32{15, 1}, [2]uint32{0, 1}),
 		})
 	metadata, err := readMetadataFrom(t, jpegWith(t, image.NewRGBA(image.Rect(0, 0, 8, 8)), tiff))
@@ -92,10 +92,10 @@ func TestReadMetadataLeavesOutValuesItCannotUse(t *testing.T) {
 		[]testEntry{asciiEntry(tagDateTime, "0000:00:00 00:00:00")},
 		[]testEntry{asciiEntry(tagDateTimeOriginal, "not a date"), asciiEntry(tagOffsetTimeOriginal, "+99:99")},
 		[]testEntry{
-			asciiEntry(tagGpsLatitudeRef, "N"),
+			asciiEntry(tagGpsLatitudeReference, "N"),
 			// A zero denominator is not a number.
 			rationalEntry(order, tagGpsLatitude, [2]uint32{10, 0}, [2]uint32{0, 1}, [2]uint32{0, 1}),
-			asciiEntry(tagGpsLongitudeRef, "E"),
+			asciiEntry(tagGpsLongitudeReference, "E"),
 			rationalEntry(order, tagGpsLongitude, [2]uint32{20, 1}, [2]uint32{0, 1}, [2]uint32{0, 1}),
 		})
 	metadata, err := readMetadataFrom(t, jpegWith(t, image.NewRGBA(image.Rect(0, 0, 8, 8)), tiff))

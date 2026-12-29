@@ -34,10 +34,10 @@ import (
 // The JSON-RPC error codes this server answers with. They are the
 // protocol's own, not ours, and a client reads them by number.
 const (
-	codeInvalidRequest = -32600
-	codeMethodNotFound = -32601
-	codeInvalidParams  = -32602
-	codeInternal       = -32603
+	codeInvalidRequest    = -32600
+	codeMethodNotFound    = -32601
+	codeInvalidParameters = -32602
+	codeInternal          = -32603
 )
 
 // Tools is what the server offers and how it runs one.
@@ -184,13 +184,13 @@ func (self *Server) call(ctx context.Context, request *mcp.Request) *mcp.Respons
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
 	}
-	if len(request.Params) > 0 {
-		if err := json.Unmarshal(request.Params, &parameters); err != nil {
-			return self.failure(request, codeInvalidParams, "the parameters of tools/call are not an object")
+	if len(request.Parameters) > 0 {
+		if err := json.Unmarshal(request.Parameters, &parameters); err != nil {
+			return self.failure(request, codeInvalidParameters, "the parameters of tools/call are not an object")
 		}
 	}
 	if parameters.Name == "" {
-		return self.failure(request, codeInvalidParams, "tools/call needs the name of a tool")
+		return self.failure(request, codeInvalidParameters, "tools/call needs the name of a tool")
 	}
 	if len(parameters.Arguments) == 0 {
 		parameters.Arguments = json.RawMessage(`{}`)

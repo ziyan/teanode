@@ -70,8 +70,8 @@ type fakeComputer struct {
 	answers map[string]string
 }
 
-func (self *fakeComputer) Ask(_ context.Context, action string, args any, _ time.Duration) (json.RawMessage, error) {
-	encoded, _ := json.Marshal(args)
+func (self *fakeComputer) Ask(_ context.Context, action string, arguments any, _ time.Duration) (json.RawMessage, error) {
+	encoded, _ := json.Marshal(arguments)
 	self.asked = append(self.asked, action+" "+string(encoded))
 	if answer, found := self.answers[action]; found {
 		return json.RawMessage(answer), nil

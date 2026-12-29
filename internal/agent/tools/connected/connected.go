@@ -230,7 +230,7 @@ func carriedOver(configuration *config.Configuration, except string) []map[strin
 		}
 		servers = append(servers, map[string]any{
 			"name": existing.Name, "transport": existing.Transport, "url": existing.URL,
-			"command": existing.Command, "args": existing.Args, "workingDir": existing.WorkingDir,
+			"command": existing.Command, "args": existing.Arguments, "workingDir": existing.WorkingDirectory,
 			"env": environment, "auth": existing.Auth, "oauthClientId": existing.OAuth.ClientID,
 			"oauthScopes": existing.OAuth.Scopes, "oauthAuthorizationUrl": existing.OAuth.AuthorizationURL,
 			"oauthTokenUrl": existing.OAuth.TokenURL, "oauthRedirect": existing.OAuth.Redirect,

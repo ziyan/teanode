@@ -43,7 +43,7 @@ var ErrDeviceDetached = errors.New("was detached")
 
 // Tab is a person's attached browser tab as the tool drives it.
 type Tab interface {
-	Ask(ctx context.Context, action string, args any) (json.RawMessage, error)
+	Ask(ctx context.Context, action string, arguments any) (json.RawMessage, error)
 	Title() string
 	URL() string
 	// HasTab says there is a tab to act in: a browser connected through

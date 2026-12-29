@@ -127,13 +127,13 @@ func (self *Agent) transportFor(ctx context.Context, server *config.AgentMCPServ
 			if err != nil {
 				return nil, err
 			}
-			writer, reader, closer, err := on.SessionPipes(ctx, server.Command, server.Args, server.WorkingDir, environment)
+			writer, reader, closer, err := on.SessionPipes(ctx, server.Command, server.Arguments, server.WorkingDirectory, environment)
 			if err != nil {
 				return nil, err
 			}
 			return mcp.NewPipedTransport(writer, reader, closer), nil
 		}
-		return mcp.NewStdioTransport(&mcp.StdioSettings{Command: server.Command, Args: server.Args, Env: environment, WorkingDir: server.WorkingDir})
+		return mcp.NewStdioTransport(&mcp.StdioSettings{Command: server.Command, Arguments: server.Arguments, Env: environment, WorkingDirectory: server.WorkingDirectory})
 	}
 	headers := func() (http.Header, error) {
 		header := http.Header{}

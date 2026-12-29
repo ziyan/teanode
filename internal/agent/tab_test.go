@@ -15,7 +15,7 @@ import (
 type fakeTab struct {
 	agent   *Agent
 	agentId string
-	answers func(action string, args json.RawMessage) (bool, string)
+	answers func(action string, arguments json.RawMessage) (bool, string)
 	sent    []string
 }
 
@@ -24,7 +24,7 @@ func (self *fakeTab) Send(message []byte) error {
 	_ = json.Unmarshal(message, &decoded)
 	self.sent = append(self.sent, decoded.Action)
 	go func() {
-		ok, data := self.answers(decoded.Action, decoded.Args)
+		ok, data := self.answers(decoded.Action, decoded.Arguments)
 		if ok {
 			self.agent.TabAnswered(self.agentId, self, decoded.ID, true, json.RawMessage(data), "")
 		} else {
@@ -37,7 +37,7 @@ func (self *fakeTab) Send(message []byte) error {
 func TestTabRelayCarriesRequestsAndAnswers(t *testing.T) {
 	t.Parallel()
 	worker := &Agent{}
-	tab := &fakeTab{agent: worker, agentId: "a1", answers: func(action string, args json.RawMessage) (bool, string) {
+	tab := &fakeTab{agent: worker, agentId: "a1", answers: func(action string, arguments json.RawMessage) (bool, string) {
 		if action == "type" {
 			// Whatever the tab refuses, the refusal reaches the caller
 			// with the tab named in it.

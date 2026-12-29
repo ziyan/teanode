@@ -47,8 +47,8 @@ func newTranscriptionServer(t *testing.T, words string) *transcriptionServer {
 		if fake.delay > 0 {
 			time.Sleep(fake.delay)
 		}
-		_, params, _ := mime.ParseMediaType(request.Header.Get("Content-Type"))
-		reader := multipart.NewReader(request.Body, params["boundary"])
+		_, parameters, _ := mime.ParseMediaType(request.Header.Get("Content-Type"))
+		reader := multipart.NewReader(request.Body, parameters["boundary"])
 		seen := transcriptionRequest{}
 		for {
 			part, err := reader.NextPart()

@@ -112,18 +112,18 @@ func (self *scriptedSiteWorld) newPage() *Context {
 	return page
 }
 
-// refOfIn is the ref of the first line of the page's interactive snapshot that
+// referenceOfIn is the ref of the first line of the page's interactive snapshot that
 // has the description in it, or zero.
-func (self *scriptedSiteWorld) refOfIn(page *Context, description string) int {
+func (self *scriptedSiteWorld) referenceOfIn(page *Context, description string) int {
 	snapshot, err := page.Snapshot(self.ctx, "interactive", 0)
 	if err != nil {
 		return 0
 	}
 	for _, line := range strings.Split(snapshot.Text, "\n") {
-		var ref int
+		var reference int
 		if strings.Contains(line, description) {
-			if _, err := fmt.Sscanf(strings.TrimSpace(line), "[ref=%d]", &ref); err == nil {
-				return ref
+			if _, err := fmt.Sscanf(strings.TrimSpace(line), "[ref=%d]", &reference); err == nil {
+				return reference
 			}
 		}
 	}
@@ -131,13 +131,13 @@ func (self *scriptedSiteWorld) refOfIn(page *Context, description string) int {
 }
 
 func (self *scriptedSiteWorld) fillPassword(page *Context, address string, text string) error {
-	ref := self.refOfIn(page, `input(password)`)
-	if ref == 0 {
+	reference := self.referenceOfIn(page, `input(password)`)
+	if reference == 0 {
 		// A page that cannot be read cannot be filled either: the refusal
 		// of a scripted page comes before the field is looked for.
-		ref = 1
+		reference = 1
 	}
-	return page.FillSecret(self.ctx, FillRequest{Ref: ref, Host: "localhost", Port: portOfAddress(address), Kind: FieldKindPassword, Text: text})
+	return page.FillSecret(self.ctx, FillRequest{Reference: reference, Host: "localhost", Port: portOfAddress(address), Kind: FieldKindPassword, Text: text})
 }
 
 func (self *scriptedSiteWorld) isRefusedAsScripted(err error) bool {
@@ -225,7 +225,7 @@ func TestARealChromeDoesNotFillASiteAWindowTheAgentOpenedCouldReach(test *testin
 	if _, err := page.Evaluate(world.ctx, `document.body.innerHTML='<button id=b>open</button>'; document.getElementById('b').onclick = function(){`+popup+`}; 1`, 100); err != nil {
 		test.Fatal(err)
 	}
-	if _, _, err := page.Click(world.ctx, Target{Ref: world.refOfIn(page, `open`)}); err != nil {
+	if _, _, err := page.Click(world.ctx, Target{Reference: world.referenceOfIn(page, `open`)}); err != nil {
 		test.Fatal(err)
 	}
 	time.Sleep(300 * time.Millisecond)
@@ -278,7 +278,7 @@ func TestARealChromeClosesEveryWindowButThePageBeforeAFill(test *testing.T) {
 	}
 	// Forget that this script counted, to stand for the site's own page.
 	page.filled.ForgetPages()
-	if _, _, err := page.Click(world.ctx, Target{Ref: world.refOfIn(page, `open`)}); err != nil {
+	if _, _, err := page.Click(world.ctx, Target{Reference: world.referenceOfIn(page, `open`)}); err != nil {
 		test.Fatal(err)
 	}
 	time.Sleep(300 * time.Millisecond)

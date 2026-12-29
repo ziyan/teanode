@@ -170,8 +170,8 @@ func (self *trie) String() string {
 		if child == nil {
 			continue
 		}
-		childStr := fmt.Sprintf("\n%s%d--> %s", padding, bits, child.String())
-		children = append(children, childStr)
+		childString := fmt.Sprintf("\n%s%d--> %s", padding, bits, child.String())
+		children = append(children, childString)
 	}
 	return fmt.Sprintf("%s (target_pos:%d:has_entry:%t)%s", self.network, self.targetBitPosition(), self.hasEntry(), strings.Join(children, ""))
 }

@@ -299,7 +299,7 @@ func TestScaleTypesAgree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, isYCbCr := decoded.(*image.YCbCr); !isYCbCr {
+	if _, isPlanarImage := decoded.(*image.YCbCr); !isPlanarImage {
 		t.Fatalf("the decoder made a %T", decoded)
 	}
 	reference := Scale(genericPicture{decoded}, 40).(*image.RGBA)

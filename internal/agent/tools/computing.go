@@ -30,7 +30,7 @@ type Computing interface {
 // across, and the answer it gives.
 type Computer interface {
 	// Ask sends a request and waits up to wait for the answer.
-	Ask(ctx context.Context, action string, args any, wait time.Duration) (json.RawMessage, error)
+	Ask(ctx context.Context, action string, arguments any, wait time.Duration) (json.RawMessage, error)
 	Name() string
 	System() string
 	// Home is the person's home directory there, which ~ and a relative

@@ -430,12 +430,12 @@ func (self *exchange) sendMail(ctx context.Context, sender, recipient string, he
 		}
 	}
 	for _, mx := range mxs {
-		conn, err := self.dialContext(ctx, "tcp", fmt.Sprintf("%s:25", mx.Host))
+		connection, err := self.dialContext(ctx, "tcp", fmt.Sprintf("%s:25", mx.Host))
 		if err != nil {
 			log.Warningf("failed to dial %q: %s", mx.Host, err)
 			continue
 		}
-		if err := smtpc.Send(ctx, conn, "", "", sender, []string{recipient}, data, &smtpc.Settings{
+		if err := smtpc.Send(ctx, connection, "", "", sender, []string{recipient}, data, &smtpc.Settings{
 			Hello:   self.settings.Server,
 			Timeout: time.Hour,
 		}); err != nil {
@@ -454,12 +454,12 @@ func (self *exchange) sendMail(ctx context.Context, sender, recipient string, he
 // it and a relay that will not encrypt is refused rather than fallen back
 // from. See config.Relay for why.
 func (self *exchange) relayMail(ctx context.Context, relay *RelaySettings, sender, recipient string, data []byte) (uint64, error) {
-	conn, err := self.dialContext(ctx, "tcp", relay.Address())
+	connection, err := self.dialContext(ctx, "tcp", relay.Address())
 	if err != nil {
 		return 0, fmt.Errorf("mx: cannot reach the relay at %s: %w", relay.Address(), err)
 	}
 
-	if err := smtpc.Send(ctx, conn, relay.Username, relay.Password, sender, []string{recipient}, data, &smtpc.Settings{
+	if err := smtpc.Send(ctx, connection, relay.Username, relay.Password, sender, []string{recipient}, data, &smtpc.Settings{
 		Hello:      self.settings.Server,
 		Timeout:    time.Hour,
 		TLS:        relay.TLS,
@@ -478,7 +478,7 @@ func (self *exchange) forwardMail(ctx context.Context, sender, recipient string,
 		port = 25
 	}
 	endpoint := fmt.Sprintf("%s:%d", host, port)
-	conn, err := self.dialGuarded(ctx, "tcp", endpoint)
+	connection, err := self.dialGuarded(ctx, "tcp", endpoint)
 	if err != nil {
 		log.Errorf("failed to dial %q: %s", endpoint, err)
 		return 0, err
@@ -510,7 +510,7 @@ func (self *exchange) forwardMail(ctx context.Context, sender, recipient string,
 		settings.TLS = smtpc.TLSRequired
 		settings.ServerName = host
 	}
-	if err := smtpc.Send(ctx, conn, username, password, sender, []string{recipient}, data, settings); err != nil {
+	if err := smtpc.Send(ctx, connection, username, password, sender, []string{recipient}, data, settings); err != nil {
 		log.Errorf("failed to deliver email to %q: %s", recipient, err)
 		return 0, err
 	}

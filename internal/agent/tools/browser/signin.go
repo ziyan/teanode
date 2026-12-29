@@ -174,7 +174,7 @@ func codeOf(login *passwords.LoginFields) (string, time.Duration, error) {
 // whatIsFilled says which of the login's values go into the page, by the
 // refs given, and refuses a value the login does not have.
 func (self *signInTarget) whatIsFilled(arguments *browserArguments) (isUserName, isPassword bool, err error) {
-	isUserName, isPassword = arguments.UserNameRef > 0, arguments.PasswordRef > 0
+	isUserName, isPassword = arguments.UserNameReference > 0, arguments.PasswordReference > 0
 	if !isUserName && !isPassword {
 		return false, false, errors.New("say which fields, by the refs of a snapshot: user_name_ref for the user name, password_ref for the password")
 	}
@@ -238,12 +238,12 @@ func runPasswordAction(ctx context.Context, run tools.Run, page *devtools.Contex
 			page.PrepareToFill(ctx)
 		}
 		if isUserName {
-			if err := page.FillSecret(ctx, devtools.FillRequest{Ref: arguments.UserNameRef, Host: target.host, Port: target.port, Kind: devtools.FieldKindUserName, Text: target.login.UserName}); err != nil {
+			if err := page.FillSecret(ctx, devtools.FillRequest{Reference: arguments.UserNameReference, Host: target.host, Port: target.port, Kind: devtools.FieldKindUserName, Text: target.login.UserName}); err != nil {
 				return nil, secrets.hide(fmt.Errorf("the user name was not filled: %w", err))
 			}
 		}
 		if isPassword {
-			if err := page.FillSecret(ctx, devtools.FillRequest{Ref: arguments.PasswordRef, Host: target.host, Port: target.port, Kind: devtools.FieldKindPassword, Text: target.login.Password}); err != nil {
+			if err := page.FillSecret(ctx, devtools.FillRequest{Reference: arguments.PasswordReference, Host: target.host, Port: target.port, Kind: devtools.FieldKindPassword, Text: target.login.Password}); err != nil {
 				return nil, secrets.hide(fmt.Errorf("the password was not filled: %w", err))
 			}
 		}
@@ -253,7 +253,7 @@ func runPasswordAction(ctx context.Context, run tools.Run, page *devtools.Contex
 		if err != nil {
 			return nil, err
 		}
-		if arguments.Ref <= 0 {
+		if arguments.Reference <= 0 {
 			return nil, errors.New("say which field, by the ref of a snapshot")
 		}
 		code, period, err := codeOf(target.login)
@@ -266,7 +266,7 @@ func runPasswordAction(ctx context.Context, run tools.Run, page *devtools.Contex
 		page.Filled().RememberOneTimeCode(period, code)
 		page.Filled().RememberSecretHost("", target.host)
 		page.PrepareToFill(ctx)
-		if err := page.FillSecret(ctx, devtools.FillRequest{Ref: arguments.Ref, Host: target.host, Port: target.port, Kind: devtools.FieldKindOneTimeCode, Text: code}); err != nil {
+		if err := page.FillSecret(ctx, devtools.FillRequest{Reference: arguments.Reference, Host: target.host, Port: target.port, Kind: devtools.FieldKindOneTimeCode, Text: code}); err != nil {
 			return nil, signInSecrets{code}.hide(fmt.Errorf("the one-time code was not filled: %w", err))
 		}
 		return filledWords("one-time code", target.host, target.login), nil
@@ -320,13 +320,13 @@ func runPasskeySignIn(ctx context.Context, run tools.Run, page *devtools.Context
 // check it against the tab again, the values so that they never pass through
 // the model. A value is empty when its ref is.
 type tabFillLoginArguments struct {
-	Host        string `json:"host"`
-	Port        int    `json:"port"`
-	ExpectedTab string `json:"expectedTab,omitempty"`
-	UserNameRef int    `json:"userNameRef"`
-	PasswordRef int    `json:"passwordRef"`
-	UserName    string `json:"userName"`
-	Password    string `json:"password"`
+	Host              string `json:"host"`
+	Port              int    `json:"port"`
+	ExpectedTab       string `json:"expectedTab,omitempty"`
+	UserNameReference int    `json:"userNameRef"`
+	PasswordReference int    `json:"passwordRef"`
+	UserName          string `json:"userName"`
+	Password          string `json:"password"`
 }
 
 // tabFillOneTimeCodeArguments are what the extension is sent to fill a code.
@@ -334,7 +334,7 @@ type tabFillOneTimeCodeArguments struct {
 	Host        string `json:"host"`
 	Port        int    `json:"port"`
 	ExpectedTab string `json:"expectedTab,omitempty"`
-	Ref         int    `json:"ref"`
+	Reference   int    `json:"ref"`
 	Code        string `json:"code"`
 }
 
@@ -362,16 +362,16 @@ func runPasswordActionOnTab(ctx context.Context, run tools.Run, tab tools.Tab, a
 			return nil, err
 		}
 		tabKey := tab.CurrentTabID()
-		sent := tabFillLoginArguments{Host: target.host, Port: target.port, ExpectedTab: tabKey, UserNameRef: arguments.UserNameRef, PasswordRef: arguments.PasswordRef}
+		sent := tabFillLoginArguments{Host: target.host, Port: target.port, ExpectedTab: tabKey, UserNameReference: arguments.UserNameReference, PasswordReference: arguments.PasswordReference}
 		if isUserName {
 			sent.UserName = target.login.UserName
 		} else {
-			sent.UserNameRef = 0
+			sent.UserNameReference = 0
 		}
 		if isPassword {
 			sent.Password = target.login.Password
 		} else {
-			sent.PasswordRef = 0
+			sent.PasswordReference = 0
 		}
 		// The password is hidden and the tab locked before the extension is
 		// asked; the answer says which document it went into.
@@ -385,7 +385,7 @@ func runPasswordActionOnTab(ctx context.Context, run tools.Run, tab tools.Tab, a
 		}
 		return filledWords(userNameAndPassword(isUserName, isPassword), target.host, target.login), nil
 	case "fill_one_time_code":
-		if arguments.Ref <= 0 {
+		if arguments.Reference <= 0 {
 			return nil, errors.New("say which field, by the ref of a snapshot")
 		}
 		code, period, err := codeOf(target.login)
@@ -393,7 +393,7 @@ func runPasswordActionOnTab(ctx context.Context, run tools.Run, tab tools.Tab, a
 			return nil, err
 		}
 		tabKey := tab.CurrentTabID()
-		sent := tabFillOneTimeCodeArguments{Host: target.host, Port: target.port, ExpectedTab: tabKey, Ref: arguments.Ref, Code: code}
+		sent := tabFillOneTimeCodeArguments{Host: target.host, Port: target.port, ExpectedTab: tabKey, Reference: arguments.Reference, Code: code}
 		tab.Filled().RememberOneTimeCode(period, code)
 		tab.Filled().RememberSecretHost(tabKey, target.host)
 		tab.Filled().Lock(tabKey, devtools.Document{Address: tab.URL()})

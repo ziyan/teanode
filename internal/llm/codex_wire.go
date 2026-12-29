@@ -317,7 +317,7 @@ func (self *codex) read(response *http.Response, model string, events chan<- Str
 			// field of the request.
 			Error *struct {
 				Message         string          `json:"message"`
-				Param           string          `json:"param"`
+				Parameter       string          `json:"param"`
 				Type            string          `json:"type"`
 				Code            streamErrorCode `json:"code"`
 				ResetsAt        int64           `json:"resets_at"`
@@ -392,7 +392,7 @@ func (self *codex) read(response *http.Response, model string, events chan<- Str
 			if event.Response != nil && event.Response.Error != nil && event.Response.Error.Message != "" {
 				message = event.Response.Error.Message
 			}
-			param := ""
+			parameter := ""
 			// What kind of error it was, and when the allowance returns,
 			// from the error that said the message.
 			var errorType string
@@ -408,9 +408,9 @@ func (self *codex) read(response *http.Response, model string, events chan<- Str
 			}
 			if event.Error != nil && event.Error.Message != "" {
 				message = event.Error.Message
-				param = event.Error.Param
-				if param != "" {
-					message += " (" + param + ")"
+				parameter = event.Error.Parameter
+				if parameter != "" {
+					message += " (" + parameter + ")"
 				}
 			}
 			if message == "" {
@@ -428,7 +428,7 @@ func (self *codex) read(response *http.Response, model string, events chan<- Str
 			if IsPolicyRefusal(&APIError{Message: message}) {
 				status = http.StatusBadRequest
 			}
-			events <- StreamEvent{Kind: StreamError, Err: &APIError{Status: status, Message: message, Param: param}}
+			events <- StreamEvent{Kind: StreamError, Err: &APIError{Status: status, Message: message, Parameter: parameter}}
 			return
 		}
 	}

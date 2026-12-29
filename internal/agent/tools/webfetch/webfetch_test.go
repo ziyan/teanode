@@ -19,8 +19,8 @@ import (
 // program on it does.
 type deskComputer struct{}
 
-func (deskComputer) Ask(ctx context.Context, action string, args any, _ time.Duration) (json.RawMessage, error) {
-	encoded, _ := json.Marshal(args)
+func (deskComputer) Ask(ctx context.Context, action string, actionArguments any, _ time.Duration) (json.RawMessage, error) {
+	encoded, _ := json.Marshal(actionArguments)
 	var arguments daemon.HTTPArguments
 	if err := json.Unmarshal(encoded, &arguments); err != nil {
 		return nil, err

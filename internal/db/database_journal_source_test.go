@@ -108,11 +108,11 @@ func TestLatestJournalSourceTimeBeforeFindsTheNewestOfAllTheSources(t *testing.T
 			before time.Time
 			want   *time.Time
 		}{
-			{at(25, 0), ptr(at(20, 8))},
-			{at(20, 8), ptr(at(18, 15))},
-			{at(18, 15), ptr(at(14, 9))},
-			{at(14, 9), ptr(at(12, 9))},
-			{at(12, 9), ptr(at(10, 17))},
+			{at(25, 0), pointer(at(20, 8))},
+			{at(20, 8), pointer(at(18, 15))},
+			{at(18, 15), pointer(at(14, 9))},
+			{at(14, 9), pointer(at(12, 9))},
+			{at(12, 9), pointer(at(10, 17))},
 			{at(10, 17), nil},
 		} {
 			found, err := tx.LatestJournalSourceTimeBefore(userId, agentId, []string{"ada"}, step.before)
@@ -129,4 +129,4 @@ func TestLatestJournalSourceTimeBeforeFindsTheNewestOfAllTheSources(t *testing.T
 	})
 }
 
-func ptr[Value any](value Value) *Value { return &value }
+func pointer[Value any](value Value) *Value { return &value }

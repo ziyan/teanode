@@ -46,12 +46,12 @@ func (self *testResolver) LookupIPAddr(ctx context.Context, host string) ([]net.
 	return nil, fmt.Errorf("host %q not found", host)
 }
 
-func (self *testResolver) LookupAddr(ctx context.Context, addr string) ([]string, error) {
-	switch addr {
+func (self *testResolver) LookupAddr(ctx context.Context, address string) ([]string, error) {
+	switch address {
 	case "127.0.0.1":
 		return []string{"localhost"}, nil
 	}
-	return nil, fmt.Errorf("ip %q unknown", addr)
+	return nil, fmt.Errorf("ip %q unknown", address)
 }
 
 type testDropper struct{}
@@ -98,7 +98,7 @@ func generateTestTlsConfig() (*tls.Config, error) {
 
 var testSecret = []byte("test_secret")
 var testKey = "0123456789abcdef"
-var testListenAddr = "127.0.0.1:0"
+var testListenAddress = "127.0.0.1:0"
 var testMail = []byte("Subject: Test\n\nHello world!\n")
 
 func TestServe(t *testing.T) {
@@ -114,7 +114,7 @@ func TestServe(t *testing.T) {
 	}
 
 	// listen
-	listener, err := net.Listen("tcp", testListenAddr)
+	listener, err := net.Listen("tcp", testListenAddress)
 	if err != nil {
 		t.Fatalf("cannot create listener: %s", err)
 	}
@@ -149,13 +149,13 @@ func TestServe(t *testing.T) {
 
 	// send mail
 	func() {
-		conn, err := net.Dial("tcp", endpoint)
+		connection, err := net.Dial("tcp", endpoint)
 		if err != nil {
 			t.Fatalf("failed to dial: %s", err)
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = connection.Close() }()
 
-		if err := smtpc.Send(context.TODO(), conn, "", "", "sender@localhost", []string{"recipient@localhost"}, testMail, &smtpc.Settings{
+		if err := smtpc.Send(context.TODO(), connection, "", "", "sender@localhost", []string{"recipient@localhost"}, testMail, &smtpc.Settings{
 			Hello:   "localhost",
 			Timeout: 3 * time.Second,
 		}); err != nil {
@@ -185,13 +185,13 @@ func TestServe(t *testing.T) {
 
 	// try auth
 	func() {
-		conn, err := net.Dial("tcp", endpoint)
+		connection, err := net.Dial("tcp", endpoint)
 		if err != nil {
 			t.Fatalf("failed to dial: %s", err)
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = connection.Close() }()
 
-		if err := smtpc.Send(context.TODO(), conn, "username", "password", "sender@localhost", []string{"recipient@localhost"}, testMail, &smtpc.Settings{
+		if err := smtpc.Send(context.TODO(), connection, "username", "password", "sender@localhost", []string{"recipient@localhost"}, testMail, &smtpc.Settings{
 			Hello:   "localhost",
 			Timeout: 3 * time.Second,
 		}); err == nil {
@@ -220,7 +220,7 @@ func TestAuth(t *testing.T) {
 	}
 
 	// listen
-	listener, err := net.Listen("tcp", testListenAddr)
+	listener, err := net.Listen("tcp", testListenAddress)
 	if err != nil {
 		t.Fatalf("cannot create listener: %s", err)
 	}
@@ -254,13 +254,13 @@ func TestAuth(t *testing.T) {
 
 	// send mail with validate credential
 	func() {
-		conn, err := net.Dial("tcp", endpoint)
+		connection, err := net.Dial("tcp", endpoint)
 		if err != nil {
 			t.Fatalf("failed to dial: %s", err)
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = connection.Close() }()
 
-		if err := smtpc.Send(context.TODO(), conn, username, password, "sender@localhost", []string{"recipient@localhost"}, testMail, &smtpc.Settings{
+		if err := smtpc.Send(context.TODO(), connection, username, password, "sender@localhost", []string{"recipient@localhost"}, testMail, &smtpc.Settings{
 			Hello:   "localhost",
 			Timeout: 3 * time.Second,
 		}); err != nil {
@@ -281,13 +281,13 @@ func TestAuth(t *testing.T) {
 
 	// send mail with invalidate credential
 	func() {
-		conn, err := net.Dial("tcp", endpoint)
+		connection, err := net.Dial("tcp", endpoint)
 		if err != nil {
 			t.Fatalf("failed to dial: %s", err)
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = connection.Close() }()
 
-		if err := smtpc.Send(context.TODO(), conn, username, password[:len(password)-1]+"!", "sender@localhost", []string{"recipient@localhost"}, testMail, &smtpc.Settings{
+		if err := smtpc.Send(context.TODO(), connection, username, password[:len(password)-1]+"!", "sender@localhost", []string{"recipient@localhost"}, testMail, &smtpc.Settings{
 			Hello:   "localhost",
 			Timeout: 3 * time.Second,
 		}); err == nil {
@@ -305,7 +305,7 @@ func TestAnEndlessCommandLineIsRefused(t *testing.T) {
 	var waitGroup sync.WaitGroup
 	defer waitGroup.Wait()
 
-	listener, err := net.Listen("tcp", testListenAddr)
+	listener, err := net.Listen("tcp", testListenAddress)
 	if err != nil {
 		t.Fatalf("cannot create listener: %s", err)
 	}
@@ -324,13 +324,13 @@ func TestAnEndlessCommandLineIsRefused(t *testing.T) {
 		})
 	}()
 
-	conn, err := net.Dial("tcp", listener.Addr().String())
+	connection, err := net.Dial("tcp", listener.Addr().String())
 	if err != nil {
 		t.Fatalf("failed to dial: %s", err)
 	}
-	defer func() { _ = conn.Close() }()
-	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
-	reader := bufio.NewReader(conn)
+	defer func() { _ = connection.Close() }()
+	_ = connection.SetDeadline(time.Now().Add(5 * time.Second))
+	reader := bufio.NewReader(connection)
 	if _, err := reader.ReadString('\n'); err != nil {
 		t.Fatalf("no greeting: %s", err)
 	}
@@ -339,7 +339,7 @@ func TestAnEndlessCommandLineIsRefused(t *testing.T) {
 	// reading; the write itself may fail once it has.
 	chunk := bytes.Repeat([]byte("x"), 64*1024)
 	for written := 0; written < 1024*1024; written += len(chunk) {
-		if _, err := conn.Write(chunk); err != nil {
+		if _, err := connection.Write(chunk); err != nil {
 			break
 		}
 	}
@@ -361,7 +361,7 @@ func TestConnectionsPastTheLimitAreRefused(t *testing.T) {
 	var waitGroup sync.WaitGroup
 	defer waitGroup.Wait()
 
-	listener, err := net.Listen("tcp", testListenAddr)
+	listener, err := net.Listen("tcp", testListenAddress)
 	if err != nil {
 		t.Fatalf("cannot create listener: %s", err)
 	}
@@ -382,13 +382,13 @@ func TestConnectionsPastTheLimitAreRefused(t *testing.T) {
 	}()
 
 	greeting := func() string {
-		conn, err := net.Dial("tcp", listener.Addr().String())
+		connection, err := net.Dial("tcp", listener.Addr().String())
 		if err != nil {
 			t.Fatalf("failed to dial: %s", err)
 		}
-		t.Cleanup(func() { _ = conn.Close() })
-		_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
-		reply, err := bufio.NewReader(conn).ReadString('\n')
+		t.Cleanup(func() { _ = connection.Close() })
+		_ = connection.SetDeadline(time.Now().Add(5 * time.Second))
+		reply, err := bufio.NewReader(connection).ReadString('\n')
 		if err != nil {
 			t.Fatalf("no greeting: %s", err)
 		}
@@ -410,7 +410,7 @@ func TestConnectionsPastAnAddressesShareAreRefused(t *testing.T) {
 	var waitGroup sync.WaitGroup
 	defer waitGroup.Wait()
 
-	listener, err := net.Listen("tcp", testListenAddr)
+	listener, err := net.Listen("tcp", testListenAddress)
 	if err != nil {
 		t.Fatalf("cannot create listener: %s", err)
 	}
@@ -432,13 +432,13 @@ func TestConnectionsPastAnAddressesShareAreRefused(t *testing.T) {
 	}()
 
 	greeting := func() string {
-		conn, err := net.Dial("tcp", listener.Addr().String())
+		connection, err := net.Dial("tcp", listener.Addr().String())
 		if err != nil {
 			t.Fatalf("failed to dial: %s", err)
 		}
-		t.Cleanup(func() { _ = conn.Close() })
-		_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
-		reply, err := bufio.NewReader(conn).ReadString('\n')
+		t.Cleanup(func() { _ = connection.Close() })
+		_ = connection.SetDeadline(time.Now().Add(5 * time.Second))
+		reply, err := bufio.NewReader(connection).ReadString('\n')
 		if err != nil {
 			t.Fatalf("no greeting: %s", err)
 		}

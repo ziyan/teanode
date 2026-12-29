@@ -17,7 +17,7 @@ func TestCarriedOverKeepsEveryOtherServerWhole(t *testing.T) {
 	configuration.Agent.MCP.Servers = []config.AgentMCPServer{
 		{
 			Name: "tracker", Transport: "stdio", Command: "/usr/bin/tracker",
-			Args: []string{"--serve"}, WorkingDir: "/srv",
+			Arguments: []string{"--serve"}, WorkingDirectory: "/srv",
 			Env:      []config.AgentMCPEnvironment{{Name: "TRACKER_TOKEN", Value: "a secret"}},
 			Auth:     "user",
 			Headless: true, ReadOnly: []string{"tracker_list"}, Disabled: []string{"tracker_delete"},

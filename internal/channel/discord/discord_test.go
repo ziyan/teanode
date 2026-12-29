@@ -29,15 +29,15 @@ type fakeDiscord struct {
 func (self *fakeDiscord) gateway(t *testing.T) *httptest.Server {
 	upgrader := websocket.Upgrader{}
 	return httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		conn, err := upgrader.Upgrade(writer, request, nil)
+		connection, err := upgrader.Upgrade(writer, request, nil)
 		if err != nil {
 			return
 		}
-		defer func() { _ = conn.Close() }()
-		_ = conn.WriteJSON(map[string]any{"op": 10, "d": map[string]any{"heartbeat_interval": 200}})
+		defer func() { _ = connection.Close() }()
+		_ = connection.WriteJSON(map[string]any{"op": 10, "d": map[string]any{"heartbeat_interval": 200}})
 		for {
 			var received map[string]any
-			if err := conn.ReadJSON(&received); err != nil {
+			if err := connection.ReadJSON(&received); err != nil {
 				return
 			}
 			op, _ := received["op"].(float64)
@@ -45,7 +45,7 @@ func (self *fakeDiscord) gateway(t *testing.T) *httptest.Server {
 			case 2:
 				data := received["d"].(map[string]any)
 				if data["token"] != "TOKEN" {
-					_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(4004, "bad token"), time.Now().Add(time.Second))
+					_ = connection.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(4004, "bad token"), time.Now().Add(time.Second))
 					return
 				}
 				self.mutex.Lock()
@@ -53,13 +53,13 @@ func (self *fakeDiscord) gateway(t *testing.T) *httptest.Server {
 				closeFirst := self.closeFirst
 				self.closeFirst = false
 				self.mutex.Unlock()
-				_ = conn.WriteJSON(map[string]any{"op": 0, "t": "READY", "s": 1, "d": map[string]any{"session_id": "session1", "resume_gateway_url": "ws://" + request.Host}})
+				_ = connection.WriteJSON(map[string]any{"op": 0, "t": "READY", "s": 1, "d": map[string]any{"session_id": "session1", "resume_gateway_url": "ws://" + request.Host}})
 				if closeFirst {
 					// Dropped once: the client comes back with a resume.
-					_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(1001, "going away"), time.Now().Add(time.Second))
+					_ = connection.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(1001, "going away"), time.Now().Add(time.Second))
 					return
 				}
-				_ = conn.WriteJSON(map[string]any{"op": 0, "t": "MESSAGE_CREATE", "s": 2, "d": map[string]any{
+				_ = connection.WriteJSON(map[string]any{"op": 0, "t": "MESSAGE_CREATE", "s": 2, "d": map[string]any{
 					"id": "m1", "channel_id": "c1", "content": "hello <@7>", "author": map[string]any{"id": "42", "username": "alice"},
 					"mentions":    []map[string]any{{"id": "7", "username": "bertie"}},
 					"attachments": []map[string]any{{"id": "a1", "filename": "notes.txt", "content_type": "text/plain", "url": "http://" + request.Host + "/files/notes.txt"}},
@@ -68,15 +68,15 @@ func (self *fakeDiscord) gateway(t *testing.T) *httptest.Server {
 				self.mutex.Lock()
 				self.resumed++
 				self.mutex.Unlock()
-				_ = conn.WriteJSON(map[string]any{"op": 0, "t": "RESUMED", "s": 3, "d": map[string]any{}})
-				_ = conn.WriteJSON(map[string]any{"op": 0, "t": "MESSAGE_CREATE", "s": 4, "d": map[string]any{
+				_ = connection.WriteJSON(map[string]any{"op": 0, "t": "RESUMED", "s": 3, "d": map[string]any{}})
+				_ = connection.WriteJSON(map[string]any{"op": 0, "t": "MESSAGE_CREATE", "s": 4, "d": map[string]any{
 					"id": "m2", "channel_id": "c1", "content": "after the drop", "author": map[string]any{"id": "42", "username": "alice"},
 				}})
 			case 1:
 				self.mutex.Lock()
 				self.heartbeats++
 				self.mutex.Unlock()
-				_ = conn.WriteJSON(map[string]any{"op": 11})
+				_ = connection.WriteJSON(map[string]any{"op": 11})
 			}
 		}
 	}))

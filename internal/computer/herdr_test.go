@@ -80,15 +80,15 @@ func (self *fakeHerdr) serve(connection net.Conn) {
 		return
 	}
 	var request struct {
-		ID     string         `json:"id"`
-		Method string         `json:"method"`
-		Params map[string]any `json:"params"`
+		ID         string         `json:"id"`
+		Method     string         `json:"method"`
+		Parameters map[string]any `json:"params"`
 	}
 	_ = json.Unmarshal(line, &request)
 	self.mutex.Lock()
 	var result any = map[string]any{"type": "ok"}
 	var failure map[string]any
-	target, _ := request.Params["target"].(string)
+	target, _ := request.Parameters["target"].(string)
 	switch request.Method {
 	case "agent.list":
 		result = map[string]any{"type": "agent_list", "agents": self.agents}
@@ -99,13 +99,13 @@ func (self *fakeHerdr) serve(connection net.Conn) {
 	case "agent.read":
 		self.readCounts[target]++
 		text := self.screens[target]
-		if request.Params["format"] == "ansi" && request.Params["strip_ansi"] == false {
+		if request.Parameters["format"] == "ansi" && request.Parameters["strip_ansi"] == false {
 			text = self.coloredScreens[target]
 		}
 		result = map[string]any{"type": "pane_read", "read": map[string]any{"pane_id": target, "text": text}}
 	case "agent.send_keys":
 		var keys []string
-		for _, key := range request.Params["keys"].([]any) {
+		for _, key := range request.Parameters["keys"].([]any) {
 			keys = append(keys, key.(string))
 		}
 		self.pressed = append(self.pressed, strings.Join(keys, " "))
@@ -113,8 +113,8 @@ func (self *fakeHerdr) serve(connection net.Conn) {
 			self.afterKeys(target, keys)
 		}
 	case "workspace.create", "tab.create":
-		entry := request.Method + " " + fmt.Sprint(request.Params["cwd"]) + " " + fmt.Sprint(request.Params["label"])
-		if workspaceId, ok := request.Params["workspace_id"].(string); ok {
+		entry := request.Method + " " + fmt.Sprint(request.Parameters["cwd"]) + " " + fmt.Sprint(request.Parameters["label"])
+		if workspaceId, ok := request.Parameters["workspace_id"].(string); ok {
 			entry += " in " + workspaceId
 		}
 		self.created = append(self.created, entry)
@@ -129,8 +129,8 @@ func (self *fakeHerdr) serve(connection net.Conn) {
 			_, _ = connection.Write(append(data, '\n'))
 			return
 		}
-		self.created = append(self.created, "start "+fmt.Sprint(request.Params["kind"])+" "+fmt.Sprint(request.Params["name"]))
-		self.agents = append(self.agents, map[string]any{"pane_id": "w9:p1", "agent": request.Params["kind"], "agent_status": "idle", "name": request.Params["name"]})
+		self.created = append(self.created, "start "+fmt.Sprint(request.Parameters["kind"])+" "+fmt.Sprint(request.Parameters["name"]))
+		self.agents = append(self.agents, map[string]any{"pane_id": "w9:p1", "agent": request.Parameters["kind"], "agent_status": "idle", "name": request.Parameters["name"]})
 		self.screens["w9:p1"] = ""
 	case "agent.focus":
 		self.created = append(self.created, "focus "+target)
@@ -150,19 +150,19 @@ func (self *fakeHerdr) serve(connection net.Conn) {
 			}
 		}
 	case "pane.close":
-		self.created = append(self.created, "close "+fmt.Sprint(request.Params["pane_id"]))
-		self.agents = slices.DeleteFunc(self.agents, func(each map[string]any) bool { return each["pane_id"] == request.Params["pane_id"] })
+		self.created = append(self.created, "close "+fmt.Sprint(request.Parameters["pane_id"]))
+		self.agents = slices.DeleteFunc(self.agents, func(each map[string]any) bool { return each["pane_id"] == request.Parameters["pane_id"] })
 	case "pane.process_info":
-		paneId, _ := request.Params["pane_id"].(string)
+		paneId, _ := request.Parameters["pane_id"].(string)
 		result = map[string]any{"type": "pane_process_info", "process_info": map[string]any{"pane_id": paneId, "foreground_processes": self.processes[paneId]}}
 	case "pane.send_text":
-		pastedText := request.Params["text"].(string)
+		pastedText := request.Parameters["text"].(string)
 		self.typed = append(self.typed, pastedText)
 		if self.afterText != nil {
-			self.afterText(request.Params["pane_id"].(string), pastedText)
+			self.afterText(request.Parameters["pane_id"].(string), pastedText)
 		}
 	case "agent.prompt":
-		self.prompted = append(self.prompted, request.Params["text"].(string))
+		self.prompted = append(self.prompted, request.Parameters["text"].(string))
 	default:
 		failure = map[string]any{"code": "invalid_request", "message": "unknown variant " + request.Method}
 	}

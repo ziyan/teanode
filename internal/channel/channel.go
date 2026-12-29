@@ -416,7 +416,7 @@ func (self *chatState) handle(ctx context.Context, incoming *Incoming, chat Chat
 		// In a group the bot answers what is said to it, not everything.
 		return
 	}
-	self.manager.note(self.channelId, "", "", ptr(time.Now()))
+	self.manager.note(self.channelId, "", "", pointer(time.Now()))
 	if name == "ask" {
 		text = arguments
 		name = ""
@@ -477,7 +477,7 @@ func (self *chatState) progress() (bool, bool) {
 	return self.turning, self.pending != nil
 }
 
-func ptr[T any](value T) *T { return &value }
+func pointer[T any](value T) *T { return &value }
 
 func (self *chatState) channel() (*models.AgentChannel, error) {
 	var channel *models.AgentChannel
