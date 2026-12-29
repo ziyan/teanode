@@ -181,7 +181,6 @@ struct CodingTeamList: View {
     @Binding var doneText: String?
     @Binding var problemText: String?
     @State private var retired: CodingTeamSession?
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// This many sessions of a project show here: its lead, and those that
     /// need a look. The rest are on the project's own screen.
     private static let sessionsShown = 3
@@ -196,17 +195,10 @@ struct CodingTeamList: View {
                 waitingSection(team)
                 if !team.projects.isEmpty {
                     Section {
-                        Group {
-                            if horizontalSizeClass == .regular {
-                                CodingProjectMasonryLayout {
-                                    ForEach(team.projects) { teamProject in projectCard(teamProject) }
-                                }
-                            } else {
-                                VStack(spacing: 12) {
-                                    ForEach(team.projects) { teamProject in projectCard(teamProject) }
-                                }
-                            }
+                        VStack(spacing: 12) {
+                            ForEach(team.projects) { teamProject in projectCard(teamProject) }
                         }
+                        .frame(maxWidth: .infinity)
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                         .listRowBackground(Color.clear)
                     }
@@ -299,40 +291,8 @@ struct CodingTeamList: View {
         CodingProjectCard(teamProject: teamProject, model: model, sheet: $sheet, retired: $retired,
             problemText: $problemText, sessionsShown: Self.sessionsShown, onOpenProject: onOpenProject)
             .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
-    }
-}
-
-/// Keeps the server's project order while placing each card below the shorter column.
-private struct CodingProjectMasonryLayout: Layout {
-    private let spacing: CGFloat = 12
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 600
-        return CGSize(width: width, height: positions(width: width, subviews: subviews).height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let frames = positions(width: bounds.width, subviews: subviews).frames
-        for (index, subview) in subviews.enumerated() {
-            let frame = frames[index]
-            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                anchor: .topLeading, proposal: ProposedViewSize(width: frame.width, height: frame.height))
-        }
-    }
-
-    private func positions(width: CGFloat, subviews: Subviews) -> (frames: [CGRect], height: CGFloat) {
-        let columnWidth = max(1, (width - spacing) / 2)
-        var columnHeights: [CGFloat] = [0, 0]
-        var frames: [CGRect] = []
-        for subview in subviews {
-            let column = columnHeights[0] <= columnHeights[1] ? 0 : 1
-            let size = subview.sizeThatFits(ProposedViewSize(width: columnWidth, height: nil))
-            frames.append(CGRect(x: CGFloat(column) * (columnWidth + spacing), y: columnHeights[column],
-                width: columnWidth, height: size.height))
-            columnHeights[column] += size.height + spacing
-        }
-        return (frames, max(0, (columnHeights.max() ?? 0) - spacing))
     }
 }
 
