@@ -1089,7 +1089,7 @@ struct CodingSessionView: View {
         return CodingComposer(
             draft: Binding(get: { drafts[sessionId] ?? "" }, set: { drafts[sessionId] = $0 }),
             pendingFiles: Binding(get: { pendingFilesBySession[sessionId] ?? [] }, set: { pendingFilesBySession[sessionId] = $0 }),
-            isSending: isSending, isDisabled: session.isAsking, connection: connection
+            isSending: isSending, isDisabled: session.isAsking, connection: connection, suggestedText: session.suggestedText ?? ""
         ) {
             Task { await send(session) }
         }
@@ -1700,6 +1700,8 @@ struct CodingComposer: View {
     let isSending: Bool
     let isDisabled: Bool
     let connection: Connection
+    /// What the coding agent suggests to say next; tapped, it stands in the field, to be changed or sent.
+    var suggestedText = ""
     let onSend: () -> Void
     @State private var dictation = Dictation()
     /// The rate the server's voice takes; nil while it is not known to offer voice, which hides the microphone.
@@ -1733,6 +1735,23 @@ struct CodingComposer: View {
                     }
                 }
                 .scrollIndicators(.hidden)
+            }
+            if !suggestedText.isEmpty, draft.isEmpty, !isDisabled, !isSending {
+                Button {
+                    draft = suggestedText
+                    isFocused = true
+                } label: {
+                    Text(verbatim: suggestedText)
+                        .font(.subheadline)
+                        .multilineTextAlignment(.leading)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20, style: .continuous))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHint("Puts it in the message field")
             }
             VStack(alignment: .leading, spacing: 4) {
                 TextField(isDisabled ? String(localized: "Answer its question first") : String(localized: "Type an instruction for this session"), text: $draft, axis: .vertical)

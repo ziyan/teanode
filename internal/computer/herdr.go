@@ -159,6 +159,9 @@ type HerdrSession struct {
 	// IsWatched says somebody asked to be told when it next finishes.
 	IsWatched bool           `json:"isWatched,omitempty"`
 	Question  *HerdrQuestion `json:"question,omitempty"`
+	// SuggestedText is what the coding agent suggests to say next, while it
+	// is idle.
+	SuggestedText string `json:"suggestedText,omitempty"`
 
 	// isScreenUnread says the screen could not be read this time, so what
 	// was seen of the pane before stands.
@@ -813,6 +816,9 @@ func (self *Herdr) observe(ctx context.Context, agent *herdrAgent, reports map[s
 	case agent.AgentStatus == "idle" || agent.AgentStatus == "done":
 		session.HerdrSessionState = HerdrSessionStateIdle
 	}
+	if err == nil && session.HerdrSessionState == HerdrSessionStateIdle {
+		session.SuggestedText = self.suggestion(ctx, agent)
+	}
 	return session
 }
 
@@ -823,6 +829,32 @@ type herdrKeptScreen struct {
 	err     error
 	readAt  time.Time
 	stateOf string
+
+	// suggestedText is what the agent suggests on this screen, once looked for.
+	suggestedText         string
+	isSuggestionLookedFor bool
+}
+
+// suggestion is what the agent suggests on the screen last read of it. Only its
+// color tells it from typed words, so a screen with words in the input is read
+// once more, with colors. Called with refreshes held.
+func (self *Herdr) suggestion(ctx context.Context, agent *herdrAgent) string {
+	kept := self.screens[agent.PaneID]
+	if kept == nil {
+		return ""
+	}
+	if kept.isSuggestionLookedFor {
+		return kept.suggestedText
+	}
+	kept.isSuggestionLookedFor = true
+	input, isPrompt := promptInput(agent.Agent, kept.screen)
+	if !isPrompt || !slices.ContainsFunc(input, func(line screenLine) bool { return inputWords(line.shown) != "" }) {
+		return ""
+	}
+	if colored, err := self.client.readAgentColored(ctx, agent.PaneID, "visible"); err == nil {
+		kept.suggestedText = suggestedText(agent.Agent, colored)
+	}
+	return kept.suggestedText
 }
 
 // visibleScreen is what the pane shows, read again only when something

@@ -105,6 +105,11 @@ line back, so that a suggestion drawn another way cannot do so for good. A menu
 is never typed into, since a key there is an answer.
 What a person sends to a session themselves goes at once.
 
+What Claude Code suggests in its empty input while it is idle comes with the
+session (`suggestedText`). The session's screen on every surface shows it on the
+message box; pressed, it stands in the box, to be changed or sent. Its own hints
+of how to use it are left out, and Codex suggests nothing there.
+
 ## Work
 
 `/rename` and `/goal` are taken only at an idle prompt, so an assignment waits
@@ -127,8 +132,8 @@ retired: another session is made the lead first. It is an assignment like any
 other in the database (`waiting_to_retire`, `retired`, `retire_failed`), so a
 restart of the server forgets none of it.
 
-The lead is told of both in one line, typed in when it can take it, unless it is
-the lead that did it.
+The lead is told of both in one line, typed in when it can take it, except of
+one it opened itself.
 
 ## Status updates and watches
 

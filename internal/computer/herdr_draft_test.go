@@ -62,6 +62,51 @@ func TestWordsThatStandStillAreNotWaitedForForever(t *testing.T) {
 	}
 }
 
+func TestWhatClaudeCodeSuggestsIsPassedOn(t *testing.T) {
+	t.Parallel()
+	for name, each := range map[string]struct{ codingAgentKind, input, suggested string }{
+		"a suggestion":         {CodingAgentKindClaude, "❯\u00a0\x1b[7mw\x1b[27m\x1b[2mater the beds\x1b[22m", "water the beds"},
+		"on two lines":         {CodingAgentKindClaude, "❯\u00a0\x1b[2mwater the beds\x1b[22m\r\n  \x1b[2mand the pots\x1b[22m", "water the beds and the pots"},
+		"typed words":          {CodingAgentKindClaude, "❯\u00a0water the beds", ""},
+		"a completion":         {CodingAgentKindClaude, "❯\u00a0/wa\x1b[2mter\x1b[22m", ""},
+		"empty":                {CodingAgentKindClaude, "❯\u00a0", ""},
+		"an example of use":    {CodingAgentKindClaude, "❯\u00a0\x1b[2mTry \"write a test for beds.go\"\x1b[22m", ""},
+		"a hint about a key":   {CodingAgentKindClaude, "❯\u00a0\x1b[2mPress up to edit queued messages\x1b[22m", ""},
+		"codex's fixed prompt": {CodingAgentKindCodex, "› \x1b[2mAsk for anything\x1b[22m", ""},
+	} {
+		if text := suggestedText(each.codingAgentKind, testRule+each.input+"\r\n"+testRule); text != each.suggested {
+			t.Errorf("%s: %q", name, text)
+		}
+	}
+}
+
+func TestASuggestionIsLookedForOnceForEachScreen(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	show := func(status, plain, colored string) {
+		fake.setAgent("w1:p1", CodingAgentKindClaude, status, "", testRule+plain+"\r\n"+testRule)
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		fake.coloredScreens["w1:p1"] = testRule + colored + "\r\n" + testRule
+	}
+	herdr := NewHerdr(home)
+	suggested := func() string { return listForTest(t, herdr)[0].SuggestedText }
+	show("idle", "❯\u00a0water the beds", "❯\u00a0\x1b[2mwater the beds\x1b[22m")
+	if first, second := suggested(), suggested(); first != "water the beds" || second != first {
+		t.Errorf("suggested %q, then %q", first, second)
+	}
+	fake.mutex.Lock()
+	readCount := fake.readCounts["w1:p1"]
+	fake.mutex.Unlock()
+	if readCount != 2 {
+		t.Errorf("the pane was read %d times, want its screen once plain and once with colors", readCount)
+	}
+	show("working", "❯\u00a0water the beds", "❯\u00a0\x1b[2mwater the beds\x1b[22m")
+	if text := suggested(); text != "" {
+		t.Errorf("a session at work suggested %q", text)
+	}
+}
+
 func TestALineOfTheTeamsWaitsForAnUnfinishedMessage(t *testing.T) {
 	t.Parallel()
 	home := t.TempDir()

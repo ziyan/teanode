@@ -5797,6 +5797,22 @@
         }
       }
     },
+    "Puts it in the message field": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メッセージ欄に入れます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放入消息框"
+          }
+        }
+      }
+    },
     "Type an instruction for this session": {
       "localizations": {
         "ja": {

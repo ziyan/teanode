@@ -464,6 +464,7 @@ type herdrListedSession struct {
 	HerdrSessionState string                        `json:"herdrSessionState"`
 	PaneTitle         string                        `json:"paneTitle,omitempty"`
 	WorkingDirectory  string                        `json:"workingDirectory,omitempty"`
+	SuggestedText     string                        `json:"suggestedText,omitempty"`
 	IsWatched         bool                          `json:"isWatched,omitempty"`
 	Question          *deviceComputer.HerdrQuestion `json:"question,omitempty"`
 }
@@ -517,7 +518,7 @@ func listHerdr(ctx context.Context, run tools.Run, name string, limit, offset in
 				WorkspaceLabel: session.WorkspaceLabel, TabLabel: session.TabLabel, IsTabFocused: session.IsTabFocused,
 				CodingAgentKind: session.CodingAgentKind, HerdrSessionState: session.HerdrSessionState,
 				PaneTitle: session.PaneTitle, WorkingDirectory: session.WorkingDirectory,
-				IsWatched: session.IsWatched, Question: session.Question,
+				IsWatched: session.IsWatched, Question: session.Question, SuggestedText: session.SuggestedText,
 			})
 		}
 	}

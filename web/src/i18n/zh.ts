@@ -1577,6 +1577,7 @@ export const zh: Catalog = {
   'herdr.checking': '正在确认编程会话是否仍在提问…',
   'herdr.attach': '附加文件，供会话打开',
   'herdr.send': '发送',
+  'herdr.suggested': '会话的建议',
   'herdr.sendPlaceholder': '给这个会话输入指令',
   'herdr.sendDisabled': '请先回答它的问题',
   'herdr.sent': '已输入到 {pane}',

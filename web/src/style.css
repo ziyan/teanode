@@ -7462,6 +7462,11 @@ label .select-value.placeholder {
   white-space: normal;
 }
 
+/* What a coding session suggests to say next, on its box. */
+.herdr-suggested {
+  padding: var(--space-2) var(--space-3) 0;
+}
+
 /* What the agent is waiting for, directly above the box: what it needs
    is read where the person is about to give it, rather than somewhere up
    the transcript they would have to scroll back for. It goes as soon as

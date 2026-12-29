@@ -11,35 +11,70 @@ import (
 // would otherwise hold back every line for good.
 const unsentTextKept = 10 * time.Minute
 
-// unsentText is a message somebody has begun to write in the input of a coding
-// agent and has not sent, or "". What the program itself suggests there is drawn
-// faint, and so is the shape of the cursor over it drawn inverse; neither was
-// typed. isPrompt says the words stand in Claude Code's input between its two
-// rules, and not in its shell mode or in a menu, where a key is an answer.
-func unsentText(codingAgentKind, coloredScreen string) (text string, isPrompt bool) {
+// promptInput finds the input of a coding agent on its screen: its lines, and
+// whether it is Claude Code's between its two rules, and not its shell mode or a
+// menu, where a key is an answer. It is nil where none is recognized.
+func promptInput(codingAgentKind, coloredScreen string) (input []screenLine, isPrompt bool) {
+	isCodex := codingAgentKind == CodingAgentKindCodex
 	lines := screenLinesOf(coloredScreen)
 	for index := len(lines) - 1; index >= 0; index-- {
 		shown := strings.TrimSpace(lines[index].shown)
-		isShell := strings.HasPrefix(shown, "!")
-		if codingAgentKind == CodingAgentKindCodex {
+		isShell := !isCodex && strings.HasPrefix(shown, "!")
+		if isCodex {
 			if !strings.HasPrefix(shown, "›") {
 				continue
 			}
 		} else if index == 0 || !isScreenRule(lines[index-1].shown) || (!isShell && !strings.HasPrefix(shown, "❯")) {
 			continue
 		}
-		var typed []string
-		for _, line := range lines[index:] {
-			if isScreenRule(line.shown) || (codingAgentKind == CodingAgentKindCodex && strings.TrimSpace(line.shown) == "") {
-				break
-			}
-			if words := strings.Trim(line.typed, " \u00a0›❯"); words != "" {
-				typed = append(typed, words)
-			}
+		end := index + 1
+		for end < len(lines) && !isScreenRule(lines[end].shown) && (!isCodex || strings.TrimSpace(lines[end].shown) != "") {
+			end++
 		}
-		return strings.Join(typed, "\n"), codingAgentKind != CodingAgentKindCodex && !isShell
+		return lines[index:end], !isCodex && !isShell
 	}
-	return "", false
+	return nil, false
+}
+
+// inputWords are the words of an input without its prompt mark.
+func inputWords(line string) string { return strings.Trim(line, " \u00a0›❯") }
+
+// unsentText is a message somebody has begun to write in the input of a coding
+// agent and has not sent, or "". What the program itself suggests there is drawn
+// faint, and so is the shape of the cursor over it drawn inverse; neither was
+// typed.
+func unsentText(codingAgentKind, coloredScreen string) (text string, isPrompt bool) {
+	input, isPrompt := promptInput(codingAgentKind, coloredScreen)
+	var typed []string
+	for _, line := range input {
+		if words := inputWords(line.typed); words != "" {
+			typed = append(typed, words)
+		}
+	}
+	return strings.Join(typed, "\n"), isPrompt
+}
+
+// suggestedText is what Claude Code suggests in its empty input to say next, or
+// "". Its hints of how to use it stand there the same way and are left out.
+func suggestedText(codingAgentKind, coloredScreen string) string {
+	input, isPrompt := promptInput(codingAgentKind, coloredScreen)
+	if !isPrompt {
+		return ""
+	}
+	var suggested []string
+	for _, line := range input {
+		if inputWords(line.typed) != "" {
+			return ""
+		}
+		if words := inputWords(line.shown); words != "" {
+			suggested = append(suggested, words)
+		}
+	}
+	text := strings.Join(suggested, " ")
+	if strings.HasPrefix(text, "Try \"") || strings.HasPrefix(text, "Press ") {
+		return ""
+	}
+	return text
 }
 
 // unsentWords are words found in a pane's input, and since when.

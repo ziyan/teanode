@@ -1628,6 +1628,7 @@ export const ja: Catalog = {
   'herdr.checking': 'コーディングセッションがまだ質問しているか確認しています…',
   'herdr.attach': 'セッションに開かせるファイルを添付',
   'herdr.send': '送信',
+  'herdr.suggested': 'セッションからの提案',
   'herdr.sendPlaceholder': 'このセッションへの指示を入力',
   'herdr.sendDisabled': '先に質問に答えてください',
   'herdr.sent': '{pane} に入力しました',
