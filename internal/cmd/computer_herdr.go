@@ -765,7 +765,11 @@ func runComputerHerdrOpen(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(session)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "opened %s; it is %s\n", herdrPaneWords(session), herdrStateWords(session))
+	placement := session.OpenPlacement
+	if placement != "" {
+		placement = " (" + placement + ")"
+	}
+	_, _ = fmt.Fprintf(command.Writer, "opened %s%s; it is %s\n", herdrPaneWords(session), placement, herdrStateWords(session))
 	printHerdrQuestion(command, session.Question, "")
 	return nil
 }

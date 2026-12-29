@@ -332,7 +332,11 @@ func CodingAssignmentText(assignment *CodingAssignment) string {
 
 // OpenedCodingSessionText is a session that was opened, and what to call it by.
 func OpenedCodingSessionText(opened *OpenedCodingSession) string {
-	return fmt.Sprintf("Opened %s on %s, pane %s, in %s.", opened.PaneName, opened.ComputerName, opened.PaneID, opened.WorkingDirectory)
+	placement := opened.OpenPlacement
+	if placement != "" {
+		placement = " (" + placement + ")"
+	}
+	return fmt.Sprintf("Opened %s on %s, pane %s, in %s%s.", opened.PaneName, opened.ComputerName, opened.PaneID, opened.WorkingDirectory, placement)
 }
 
 var teamWorkHeadings = []struct{ state, heading string }{
