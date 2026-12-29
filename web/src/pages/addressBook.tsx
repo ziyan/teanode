@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
+import { useAddressParameters } from '../hooks/useAddressParameters'
 import { graphql } from '../api'
 import { Avatar } from '../components/avatar'
 import { Select } from '../components/select'
@@ -133,7 +134,7 @@ export function AddressBookPage() {
   const books = useQuery(() => graphql<{ ListReachableAddressBooks: AddressBook[] }>(BOOKS), [], { refresh: false })
   // Which book is shown is in the address ("?book="), the person's own when it
   // names none, which is the first the server lists.
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const bookList = books.data?.ListReachableAddressBooks ?? []
   const book = bookList.find((each) => each.id === parameters.get('book')) ?? bookList[0] ?? null
   const bookId = book?.id ?? ''

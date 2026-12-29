@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
+import { useAddressParameters } from '../hooks/useAddressParameters'
 import { graphql, isNotFound, subscribe } from '../api'
 import { Avatar } from '../components/avatar'
 import { PageHeadingActions } from '../components/breadcrumb'
@@ -266,7 +267,7 @@ function LocationContent({ userId }: { userId: string }) {
   const { t, plural, language } = useTranslation()
   const isImperial = useIsImperial()
   const toast = useToast()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const requestedTab = parameters.get('tab')
   // Somebody else named in the address: their visits and places are shown,
   // and what is the person's own (sharing, checking in) is not offered.
@@ -1774,11 +1775,7 @@ function LocationContent({ userId }: { userId: string }) {
           title={viewedPerson ? t('location.personPlaces', { name: viewedName }) : t('location.places')}
         >
           <div className="location-day-picker">
-            <SearchField
-              value={placesSearchText}
-              onChange={setPlacesSearchText}
-              label={t('location.searchPlaces')}
-            />
+            <SearchField value={placesSearchText} onChange={setPlacesSearchText} label={t('location.searchPlaces')} />
             <LabelFilter
               value={placesLabel}
               onChange={(placeLabel) => changeParameters({ placesLabel: placeLabel || null, placesPage: null })}

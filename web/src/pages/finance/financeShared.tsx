@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { graphql } from '../../api'
 import { ErrorMessage, Loading, Tag, formatTime } from '../../components/common'
 import { Column, DataTable, Range } from '../../components/dataTable'
@@ -31,7 +31,7 @@ import { PageToolbar } from '../../components/pageToolbar'
 
 export function FinanceShared({ ownerName, accounts }: { ownerName: string; accounts: SharedFinanceAccount[] }) {
   const { t } = useTranslation()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   // The account whose months and transactions are shown: the one in the
   // address if it is shared at the spending level or more, else the first
   // that is. A balance alone has nothing more to show.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useAddressParameters } from '../hooks/useAddressParameters'
 import { ErrorMessage, Loading } from '../components/common'
 import { LineActionPill, type LineAction } from '../components/agentReactions'
 import {
@@ -63,7 +63,7 @@ export function RecordingConversation({
 }) {
   const { t } = useTranslation()
   const toast = useToast()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const citation = readRecordingCitation(parameters)
   const olderRunId = citation.requestedRunId
   const citedElement = useRef<HTMLSpanElement>(null)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
+import { useAddressParameters } from '../hooks/useAddressParameters'
 import { PageHeadingActions, useHeadingActionSlot } from '../components/breadcrumb'
 import {
   AccountsCard,
@@ -53,7 +54,7 @@ export function CodingTeamPage() {
   const { t, plural } = useTranslation()
   const toast = useToast()
   const navigate = useNavigate()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const headingActionSlot = useHeadingActionSlot()
   const {
     data: team,
