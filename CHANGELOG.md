@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.258.11] - 2026-12-29
+
+### Fixed
+
+- Answers from the larger model on a ChatGPT plan start sooner and use less of the plan: the system prompt is no longer read from scratch in every round. (#933)
+
 ## [0.258.10] - 2026-12-28
 
 ### Fixed
