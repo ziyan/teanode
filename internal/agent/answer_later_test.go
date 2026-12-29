@@ -82,6 +82,18 @@ func newLimitedWorld(t *testing.T) (*resumeWorld, *atomic.Bool) {
 	return newResumeWorldOn(t, database, model, requests), isLimited
 }
 
+// Wait until the actual hold expires, even when the request took part of it.
+func (self *resumeWorld) waitForAllowance(t *testing.T) {
+	t.Helper()
+	for _, limit := range self.registry.ProviderLimits(time.Now()) {
+		remaining := time.Until(limit.Until)
+		if remaining > time.Second {
+			t.Fatalf("model asked for a second but was held for %s", remaining)
+		}
+		<-time.After(remaining)
+	}
+}
+
 func TestAMessageRefusedForWantOfAllowanceIsAnsweredAfterTheLimit(t *testing.T) {
 	t.Parallel()
 	world, isLimited := newLimitedWorld(t)
@@ -122,7 +134,7 @@ func TestAMessageRefusedForWantOfAllowanceIsAnsweredAfterTheLimit(t *testing.T) 
 	before := len(world.messages(t, conversation.ID))
 
 	isLimited.Store(false)
-	time.Sleep(1200 * time.Millisecond)
+	world.waitForAllowance(t)
 	if err := world.worker.RunAnswerLater(context.Background(), job, world.found, world.owner); err != nil {
 		t.Fatalf("RunAnswerLater: %s", err)
 	}
@@ -153,7 +165,7 @@ func TestAMessageAlreadyAnsweredIsNotAnsweredAgainAfterTheLimit(t *testing.T) {
 
 	// The provider is back and the person writes again before the job's time.
 	isLimited.Store(false)
-	time.Sleep(1200 * time.Millisecond)
+	world.waitForAllowance(t)
 	world.ask(t, conversation, "Never mind, what is the date?")
 	before := len(world.messages(t, conversation.ID))
 
@@ -197,12 +209,13 @@ type stagedModel struct {
 	serveBeforeLimit int
 	isReleased       bool
 	isHoldingOpen    bool
+	holding          chan struct{}
 	requests         []map[string]any
 }
 
 func newStagedModel(t *testing.T, serveBeforeLimit int, script ...string) *stagedModel {
 	t.Helper()
-	model := &stagedModel{script: script, serveBeforeLimit: serveBeforeLimit}
+	model := &stagedModel{holding: make(chan struct{}, 1), script: script, serveBeforeLimit: serveBeforeLimit}
 	model.server = httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		raw, _ := io.ReadAll(request.Body)
 		if strings.Contains(string(raw), "Choose the one emoji") {
@@ -222,6 +235,11 @@ func newStagedModel(t *testing.T, serveBeforeLimit int, script ...string) *stage
 		}
 		model.mutex.Unlock()
 		if isHoldingOpen {
+			select {
+			case model.holding <- struct{}{}:
+			case <-request.Context().Done():
+				return
+			}
 			<-request.Context().Done()
 			return
 		}
@@ -242,11 +260,12 @@ func newStagedModel(t *testing.T, serveBeforeLimit int, script ...string) *stage
 }
 
 // release lets the model answer again, once the second it asked for has passed.
-func (self *stagedModel) release() {
+func (self *stagedModel) release(t *testing.T, world *resumeWorld) {
+	t.Helper()
 	self.mutex.Lock()
 	self.isReleased = true
 	self.mutex.Unlock()
-	time.Sleep(1200 * time.Millisecond)
+	world.waitForAllowance(t)
 }
 
 func (self *stagedModel) setHoldingOpen(isHoldingOpen bool) {
@@ -346,7 +365,7 @@ func TestAnAnswerAfterTheLimitHasNoMoreRightsThanTheRequestHad(t *testing.T) {
 				t.Fatalf("a job was queued: %+v", jobs)
 			}
 
-			model.release()
+			model.release(t, world)
 			if err := world.worker.RunAnswerLater(context.Background(), jobs[0], world.found, world.owner); err != nil {
 				t.Fatalf("RunAnswerLater: %s", err)
 			}
@@ -372,7 +391,7 @@ func TestAnAnswerAfterTheLimitOfAReadOnlyRequestCannotChangeAnything(t *testing.
 		world.askWith(t, conversation, "Mark the plumber's invoice read.", allMailGrants, isReadOnly)
 		jobs := world.answerLaterJobs(t)
 
-		model.release()
+		model.release(t, world)
 		if err := world.worker.RunAnswerLater(context.Background(), jobs[0], world.found, world.owner); err != nil {
 			t.Fatalf("RunAnswerLater: %s", err)
 		}
@@ -408,7 +427,7 @@ func TestAMessageWithNoKeptRestrictionsIsNotAnsweredAfterTheLimit(t *testing.T) 
 			t.Fatalf("EnqueueAgentJob: %s", err)
 		}
 	})
-	model.release()
+	model.release(t, world)
 	before := model.requestCount()
 	if err := world.worker.RunAnswerLater(context.Background(), job, world.found, world.owner); err != nil {
 		t.Fatalf("RunAnswerLater: %s", err)
@@ -445,7 +464,7 @@ func TestATurnRefusedAfterAToolCallIsCarriedOnWithoutCallingItAgain(t *testing.T
 		t.Fatalf("the turn ran the tool and was refused: %d results, %d jobs, last %+v", toolResults, len(jobs), messages[len(messages)-1])
 	}
 
-	model.release()
+	model.release(t, world)
 	if err := world.worker.RunAnswerLater(context.Background(), jobs[0], world.found, world.owner); err != nil {
 		t.Fatalf("RunAnswerLater: %s", err)
 	}
@@ -477,20 +496,17 @@ func TestAnAnswerAfterTheLimitInterruptedIsPutBackAndAnsweredNextTime(t *testing
 	conversation := world.conversation(t, models.AgentConversationMain)
 	world.askWith(t, conversation, "Find the invoice from the plumber.", allMailGrants, false)
 	jobs := world.answerLaterJobs(t)
-	model.release()
+	model.release(t, world)
 	model.setHoldingOpen(true)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	finished := make(chan error, 1)
-	before := model.requestCount()
 	go func() { finished <- world.worker.RunAnswerLater(ctx, jobs[0], world.found, world.owner) }()
-	deadline := time.Now().Add(10 * time.Second)
-	for model.requestCount() == before {
-		if time.Now().After(deadline) {
-			t.Fatal("the answer did not begin")
-		}
-		time.Sleep(20 * time.Millisecond)
+	select {
+	case <-model.holding:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the answer did not begin")
 	}
 	cancel()
 	select {
@@ -528,7 +544,7 @@ func TestAnAnswerAfterTheLimitWaitsForTheBudgetToReset(t *testing.T) {
 	conversation := world.conversation(t, models.AgentConversationMain)
 	world.askWith(t, conversation, "Find the invoice from the plumber.", allMailGrants, false)
 	jobs := world.answerLaterJobs(t)
-	model.release()
+	model.release(t, world)
 	agent.RecordUsage(world.database, world.found.ID, "", "fake:thinker", "ask", llm.Usage{PromptTokens: 100, CompletionTokens: 10})
 	spent := *world.found
 	spent.DailyTokens = 10
@@ -562,7 +578,7 @@ func TestAnAnswerAfterTheLimitIsGivenByTheModelThatRefusedIt(t *testing.T) {
 	// The choice is withdrawn while the message waits: the default would
 	// now answer, and must not.
 	world.found.AskModel = ""
-	model.release()
+	model.release(t, world)
 	if err := world.worker.RunAnswerLater(context.Background(), jobs[0], world.found, world.owner); err != nil {
 		t.Fatalf("RunAnswerLater: %s", err)
 	}
