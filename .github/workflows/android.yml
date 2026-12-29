@@ -31,7 +31,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Tests, screenshots and a debug build
         run: ./gradlew --no-daemon :kit:test :app:testDebugUnitTest :app:assembleDebug
       - name: Keep the screenshots
