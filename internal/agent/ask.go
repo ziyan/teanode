@@ -106,8 +106,7 @@ type AskSettings struct {
 	// IsAnswerToCard says the turn carries on an answer given to a card after
 	// the turn that raised it had ended (see ResumeInteraction), and
 	// IsCardRaisedByPerson that the turn that raised it was one the person
-	// started. The answer is the person's, but it is not typed into a chat
-	// app or a program: the turn counts as the person's only if the one it
+	// started. The turn counts as the person's only if the one it
 	// carries on did, and only if the answer itself was the person's own tap
 	// on a screen (IsAnswerFromPersonsTap, as IsPersonsTap is for a typed
 	// turn). A late answer made with a command line token, an app password or

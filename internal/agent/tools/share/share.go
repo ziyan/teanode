@@ -576,12 +576,7 @@ func fromConversation(ctx context.Context, run tools.Run, arguments shareArgumen
 	}); err != nil {
 		return nil, err
 	}
-	// This conversation's, not merely this agent's. A file belongs to the
-	// conversation it was handed to, and the ids of files in other ones
-	// are readable — the conversation tool quotes what was said there —
-	// so agent-wide would let a turn in one conversation fetch a file out
-	// of another, which matters most where a turn can be started by
-	// somebody else: a linked group chat.
+	// Conversation history can reveal file IDs from other conversations.
 	if attachment == nil || attachment.AgentID != run.Agent().ID ||
 		(attachment.ConversationID != "" && attachment.ConversationID != tools.ConversationIDOf(run)) {
 		return nil, fmt.Errorf("there is no attachment %q in this conversation", id)

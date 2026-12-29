@@ -237,8 +237,8 @@ What stands between an item and a page:
   grant of an app other than the TeaNode app, the extension's token, a program that speaks MCP and any operator acting as the
   person start no such run, whatever surface they name: a token that says
   `drawer` still cannot list or read anything, and the refusal says "Ask in the
-  TeaNode app or on the dashboard". A run that content started is refused too: an inbound mail (research), a chat
-  app, a webhook, a goal, a dream, a command left running, a restart resumed, a
+  TeaNode app or on the dashboard". A run that content started is refused too: an inbound mail (research),
+  a webhook, a goal, a dream, a command left running, a restart resumed, a
   program that speaks MCP (another program, not the person), a goal the agent
   wrote for itself, a goal that keeps its own pace or waits for mail, one of the
   built-in goals (the daily brief, the look around and the asset estimates, recorded as written by
@@ -259,8 +259,8 @@ What stands between an item and a page:
   Three more edges are closed. A turn that carries on an answer given to a card
   after the turn that raised it had ended is the person's only if the turn that
   raised it was: the card keeps that in `agent_interaction.is_started_by_person`
-  (a card from before it was recorded is not the person's), so a question a chat
-  app or an MCP program raised and the person answered later does not become
+  (a card from before it was recorded is not the person's), so a question
+  an MCP program raised and the person answered later does not become
   theirs. A message written while the person's turn runs is handed to that turn
   only when it is itself one the person wrote (`AskRun.IsStartedByPerson`); a
   message from MCP that names the same conversation waits for its

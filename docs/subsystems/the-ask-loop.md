@@ -317,8 +317,8 @@ on a card still waiting for the person, or in a turn the agent began on its
 own, is left alone, and so is an agent that is off or out of budget. The turn
 opens with `models.RestartResumeMarker`, on the surface `resume`, and tells the
 model to carry on from the transcript without repeating a call whose result is
-there; it is read like any turn the agent began, by the drawer, the phone
-push and the chat relay. The turn it makes is not counted as a person's, and it
+there; it is read like any turn the agent began, by the drawer and phone
+push. The turn it makes is not counted as a person's, and it
 is looked for only once per start, so one that is cut again by the next restart
 is not carried on a third time. No switch of the person's governs it: the
 speak-first switches are for the agent starting a conversation, and this
