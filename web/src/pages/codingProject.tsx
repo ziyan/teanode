@@ -22,6 +22,7 @@ import {
 } from '../components/codingTeam'
 import { AssignWorkDialog, CodingProjectDialog, CodingPromptsDialog, type AssignStart } from '../components/codingTeamDialogs'
 import { ProjectActivityGraph, ProjectPicture, ProjectProgress, ProjectSteps } from '../components/codingStatus'
+import { rememberedCodingProject, rememberedCodingTeam, rememberCodingProject } from '../components/codingProjectCache'
 import { Tag } from '../components/common'
 import { codingPagePath, HerdrOpenDialog } from '../components/herdrSessions'
 import { Markdown } from '../components/markdown'
@@ -287,6 +288,7 @@ export function CodingProjectPage() {
         // Not being able to note it is nothing to tell the person of.
         void runOnTeam('MarkCodingProjectLooked', { project: projectId }).catch(() => undefined)
       }
+      rememberCodingProject(projectId, projectRead, team)
       return { projectRead, team }
     },
     TEAM_EVERY_MS,
@@ -295,18 +297,25 @@ export function CodingProjectPage() {
   useEffect(() => {
     if (error) toast.failure(error, t('coding.readFailed'))
   }, [error, toast, t])
-  useBreadcrumbDetail(read?.projectRead.teamProject.project.projectName)
-  if (read === null) {
+  const shownRead = read ?? rememberedCodingProject(projectId)
+  const projectName = shownRead?.projectRead.teamProject.project.projectName
+    || rememberedCodingTeam()?.projects.find((project) => project.project.id === projectId)?.project.projectName
+    || projectId
+  useBreadcrumbDetail(projectName)
+  if (shownRead === null) {
     return error ? (
       <SettingsEmpty>{t('coding.projectGone')}</SettingsEmpty>
     ) : (
       <div className="coding-team">
-        <CodingLoading />
+        <div className="coding-project-placeholder" role="status" aria-label={t('common.loading')}>
+          <section className="card coding-card coding-outline" aria-hidden="true"><span /><span /><span /><span /></section>
+          <CodingLoading />
+        </div>
       </div>
     )
   }
 
-  const { projectRead, team } = read
+  const { projectRead, team } = shownRead
   const { teamProject } = projectRead
   const { project, sessions } = teamProject
   const { countsText, attentionText } = projectCountsText(sessions, { t, plural })

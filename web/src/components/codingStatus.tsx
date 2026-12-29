@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { useTranslation } from '../i18n/i18n'
-import { accountNameOf, codingProjectPath, FactRows, runOnTeam, type TeamAccount, type TeamComputer, type TeamProject } from './codingTeam'
+import { codingProjectPath, FactRows, runOnTeam, type TeamAccount, type TeamComputer, type TeamProject } from './codingTeam'
 import { fileAddressOf, webAddressOf } from './feedMediaLayout'
 import { codingAgentName, codingPagePath } from './herdrSessions'
 import { Markdown } from './markdown'
@@ -32,11 +32,18 @@ export interface ProjectQuestionData {
   isUrgent?: boolean
 }
 
+export function CountPhrase({ count, words, isDanger = false }: { count: number; words: string; isDanger?: boolean }) {
+  const numberText = String(count)
+  const position = words.indexOf(numberText)
+  if (position < 0) return <span className={isDanger ? 'danger' : undefined}>{words}</span>
+  return <span className={isDanger ? 'danger' : undefined}>{words.slice(0, position)}<strong>{numberText}</strong>{words.slice(position + numberText.length)}</span>
+}
+
 export function CodingOverviewStrip({ accounts, computers }: { accounts: TeamAccount[]; computers: TeamComputer[] }) {
   const { t, language } = useTranslation()
   return <Link className="coding-status-strip card" to="/coding/resources">
     <div className="coding-status-strip-group">
-      <h3>{t('coding.accounts')}</h3>
+      <h3>{t('coding.accounts')} <small>{t('coding.accountRingsHelp')}</small></h3>
       <div className="coding-status-strip-items">{accounts.map((account) => {
         const week = account.usageWindows?.find((window) => window.windowMinutes >= 10080)
         const short = account.usageWindows?.find((window) => window.windowMinutes < 10080)
@@ -46,25 +53,32 @@ export function CodingOverviewStrip({ accounts, computers }: { accounts: TeamAcc
         const leftPercents = [weekLeft, shortLeft].filter((percent): percent is number => percent !== null)
         const remainder = leftPercents.length ? Math.round(Math.min(...leftPercents)) : null
         const low = account.isUsageLow || account.isUsedUp
+        const lowWeek = low && weekLeft !== null && weekLeft <= (shortLeft ?? 100)
+        const lowShort = low && shortLeft !== null && shortLeft <= (weekLeft ?? 100)
         const until = (short?.resetsAt && (shortLeft ?? 100) <= (weekLeft ?? 100) ? short.resetsAt : week?.resetsAt) || account.usedUpUntil
+        const hasSharedPlan = accounts.some((other) => other !== account && other.codingAgentKind === account.codingAgentKind && other.planName === account.planName)
+        const accountLabel = (hasSharedPlan ? account.organizationName || account.accountEmail : account.planName)
+          || account.organizationName || account.accountEmail
         return <div key={account.accountKey} className="coding-status-account">
-          <div className={low ? 'coding-status-rings is-low' : 'coding-status-rings'} role="img"
+          <div className="coding-status-rings" role="img"
             aria-label={low ? t('coding.runsOut') : t('coding.percentLeft', { percent: remainder ?? 0 })}>
             <svg viewBox="0 0 64 64" aria-hidden="true">
               <circle cx="32" cy="32" r="27" className="track" />
-              <circle cx="32" cy="32" r="27" className="fill" strokeDasharray={`${(weekLeft ?? 0) * 1.697} 170`} />
+              <circle cx="32" cy="32" r="27" className={lowWeek ? 'fill is-low' : 'fill'} strokeDasharray={`${(weekLeft ?? 0) * 1.697} 170`} />
               <circle cx="32" cy="32" r="19" className="track" />
-              <circle cx="32" cy="32" r="19" className="fill" strokeDasharray={`${(shortLeft ?? 0) * 1.194} 120`} />
+              <circle cx="32" cy="32" r="19" className={lowShort ? 'fill is-low' : 'fill'} strokeDasharray={`${(shortLeft ?? 0) * 1.194} 120`} />
             </svg>
-            <strong>{low ? '!' : remainder}</strong>
+            <strong>{low ? <svg className="coding-status-warning" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 23 22H1Z" /><path d="M12 8v7m0 3v.5" /></svg> : remainder}</strong>
           </div>
-          <b>{low && until ? codingAgentName(account.codingAgentKind) : accountNameOf(account)}</b>
-          {low && until ? <span className="warn">{t('coding.backAt', { time: new Date(until).toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' }) })}</span> : null}
+          <b>{codingAgentName(account.codingAgentKind)}</b>
+          <span className={low && until ? 'warn' : 'muted'} title={accountLabel}>{low && until
+            ? t('coding.backAt', { time: new Date(until).toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' }) })
+            : accountLabel}</span>
         </div>
       })}</div>
     </div>
     <div className="coding-status-strip-group">
-      <h3>{t('coding.computers')}</h3>
+      <h3>{t('coding.computers')} <small>{t('coding.computerGraphHelp')}</small></h3>
       <div className="coding-status-strip-items">{computers.map((computer) => {
         const health = computer.computerHealth
         const samples = computer.computerSamples ?? []
@@ -72,9 +86,10 @@ export function CodingOverviewStrip({ accounts, computers }: { accounts: TeamAcc
         const memory = health?.memoryUsedBytes != null && health.memoryTotalBytes ? 100 * health.memoryUsedBytes / health.memoryTotalBytes : 0
         return <div key={computer.computerName} className={computer.isAnswering ? 'coding-status-computer' : 'coding-status-computer is-offline'}>
           <b>{computer.computerName}</b>
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            {points ? <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" /> : null}
-          </svg>
+          <div className="coding-status-computer-chart">{points ? <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <polygon points={`0,100 ${points} 100,100`} fill="currentColor" opacity="0.18" />
+            <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          </svg> : <span className="muted">{t('coding.noComputerReadings')}</span>}</div>
           <div className="coding-status-memory"><span style={{ width: `${memory}%` }} /></div>
           <span className="muted">{computer.isAnswering
             ? [health?.cpuUsedPercent != null ? `${Math.round(health.cpuUsedPercent)}%` : '', health?.temperatureCelsius != null ? `${Math.round(health.temperatureCelsius)}°` : ''].filter(Boolean).join(' · ')
@@ -125,17 +140,23 @@ export function ProjectProgress({
 export function ProjectSteps({ steps }: { steps?: ProjectStep[] | null }) {
   const { t } = useTranslation()
   if (!steps?.length) return null
+  const lastDoneIndex = steps.reduce((last, step, index) => step.stepState === 'done' ? index : last, -1)
   return (
     <ol className="project-status-steps">
       {steps.map((step, index) => {
         const isKnown = ['done', 'in_progress', 'waiting_for_person', 'not_started'].includes(step.stepState)
         const state = isKnown ? step.stepState : 'unknown'
         return (
-          <li key={index} className={`is-${state}`}>
+          <li key={index} className={`is-${state} ${index < lastDoneIndex ? 'has-finished-line' : ''}`}>
             <span className="project-status-step-mark" aria-hidden="true">
-              {state === 'done' ? '✓' : state === 'waiting_for_person' ? '?' : state === 'in_progress' ? '◐' : state === 'not_started' ? '○' : '◌'}
+              <svg viewBox="0 0 24 24" focusable="false">
+                <circle cx="12" cy="12" r="9" className="step-circle" />
+                {state === 'done' ? <path d="m7 12 3 3 7-7" className="step-check" /> : null}
+                {state === 'waiting_for_person' ? <><path d="M9.4 9a2.8 2.8 0 1 1 4.4 2.3c-1.2.8-1.8 1.3-1.8 2.7" className="step-question" /><circle cx="12" cy="17" r="1" className="step-dot" /></> : null}
+                {state === 'in_progress' ? <circle cx="12" cy="12" r="4" className="step-dot" /> : null}
+              </svg>
             </span>
-            <span>{step.stepLabel}</span>
+            <span className="project-status-step-label" title={step.stepLabel}>{step.stepLabel}</span>
             <span className="visually-hidden">{isKnown ? t(`coding.step.${state}` as 'coding.step.done') : step.stepState}</span>
           </li>
         )
@@ -172,12 +193,19 @@ export function ProjectActivityGraph({ activity }: { activity?: ProjectActivity 
   })
   return (
     <div className="project-status-activity">
-      <h4>{t('coding.sessionsAtWork')}</h4>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={t('coding.sessionsAtWork')}>
-        {segments.map((segment, index) => <polyline key={index} points={segment.map((point) => `${point.x},${point.y}`).join(' ')}
-          fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />)}
-        {merged.map((position, index) => <circle key={index} cx={position.x} cy={position.y} r="2" />)}
-      </svg>
+      <h4>{t(merged.length ? 'coding.sessionsAtWork' : 'coding.sessionsAtWorkOnly')}</h4>
+      <div className="project-status-activity-chart">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={t('coding.sessionsAtWorkOnly')}>
+          {segments.map((segment, index) => <g key={index}>
+            <polygon points={`${segment[0].x},100 ${segment.map((point) => `${point.x},${point.y}`).join(' ')} ${segment[segment.length - 1].x},100`}
+              className="project-status-activity-fill" />
+            <polyline points={segment.map((point) => `${point.x},${point.y}`).join(' ')}
+              fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          </g>)}
+        </svg>
+        {merged.map((position, index) => <span key={index} className="project-status-merge"
+          style={{ left: `${position.x}%`, top: `${position.y}%` }} aria-hidden="true" />)}
+      </div>
       <div className="project-status-activity-times muted">
         <span>{new Date(activity.activityStartsAt).toLocaleString(language, { month: 'short', day: 'numeric', hour: 'numeric' })}</span>
         <span>{t('coding.now')}</span>
@@ -207,7 +235,9 @@ export function ProjectQuestion({ question, onAnswered }: { question: ProjectQue
       setBusy(false)
     }
   }
-  const options = question.answerOptions?.length ? question.answerOptions : question.suggestedAnswer ? [question.suggestedAnswer] : []
+  const options = question.suggestedAnswer
+    ? [question.suggestedAnswer, ...question.answerOptions.filter((option) => option !== question.suggestedAnswer)]
+    : question.answerOptions
   return (
     <article className="project-status-question" aria-label={question.questionLabel}>
       <strong>{question.questionText}</strong>
@@ -244,7 +274,7 @@ export function ProjectFinished({ items, finishedCount, changeSinceAt }: {
   const since = changeSinceAt ? new Date(changeSinceAt).toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' }) : ''
   return <div className="project-status-finished">
     <h4>{since ? t('coding.finishedSince', { time: since }) : t('coding.finished')}</h4>
-    <ul>{items.map((item, index) => <li key={index}><span aria-hidden="true">✓</span> {item.itemTitle}{' '}
+    <ul>{items.map((item, index) => <li key={index}><span className="project-status-finished-check" aria-hidden="true">✓</span> {item.itemTitle}{' '}
       {webAddressOf(item.itemUrl) ? <a href={item.itemUrl} target="_blank" rel="noopener noreferrer">{item.itemLabel}</a> : item.itemLabel}
     </li>)}</ul>
     {finishedCount > items.length ? <span className="muted">{t('coding.moreFinished', { count: finishedCount - items.length })}</span> : null}
@@ -328,11 +358,14 @@ export function CodingProjectCard({ teamProject, onChanged, onOpen, onAssign, on
     </div> : null}
     <FactRows factRows={project.factRows} />
     <div className="coding-project-card-foot">
-      <span className="muted">{teamProject.changeCounts ? [
-        teamProject.changeCounts.mergedTodayCount ? plural(teamProject.changeCounts.mergedTodayCount, { one: 'coding.mergedTodayOne', other: 'coding.mergedTodayOther' }) : '',
-        teamProject.changeCounts.openCount ? plural(teamProject.changeCounts.openCount, { one: 'coding.openOne', other: 'coding.openOther' }) : '',
-        teamProject.changeCounts.failingCount ? plural(teamProject.changeCounts.failingCount, { one: 'coding.failingOne', other: 'coding.failingOther' }) : '',
-      ].filter(Boolean).join(' · ') : ''}</span>
+      <span className="coding-project-card-counts">{teamProject.changeCounts ? <>
+        {teamProject.changeCounts.mergedTodayCount ? <CountPhrase count={teamProject.changeCounts.mergedTodayCount}
+          words={plural(teamProject.changeCounts.mergedTodayCount, { one: 'coding.mergedTodayOne', other: 'coding.mergedTodayOther' })} /> : null}
+        {teamProject.changeCounts.openCount ? <CountPhrase count={teamProject.changeCounts.openCount}
+          words={plural(teamProject.changeCounts.openCount, { one: 'coding.openOne', other: 'coding.openOther' })} /> : null}
+        {teamProject.changeCounts.failingCount ? <CountPhrase count={teamProject.changeCounts.failingCount}
+          words={plural(teamProject.changeCounts.failingCount, { one: 'coding.failingOne', other: 'coding.failingOther' })} isDanger /> : null}
+      </> : null}</span>
       {lead && lead.herdrSessionState !== 'asking'
         ? <button type="button" onClick={() => setAsking(!isAsking)}>{t('coding.askTheLead')}</button> : null}
       <MenuButton label={t('coding.projectActions')} icon={<MoreIcon />} className="icon-button"

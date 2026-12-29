@@ -6,9 +6,10 @@ import { HERDR_DOCUMENTS, type HerdrSession } from './herdrSessions'
 import { useToast } from './toast'
 
 const quickKeys = [
-  ['esc', 'Esc'], ['tab', 'Tab'], ['shift+tab', 'Shift+Tab'],
+  ['esc', 'Esc'], ['enter', 'Enter'], ['ctrl+c', 'Ctrl+C'],
+  ['tab', 'Tab'], ['shift+tab', 'Shift+Tab'],
   ['up', '↑'], ['down', '↓'], ['left', '←'], ['right', '→'],
-  ['enter', 'Enter'], ['backspace', 'Backspace'], ['ctrl+c', 'Ctrl+C'],
+  ['backspace', 'Backspace'],
 ]
 
 const browserKeys = new Set(['a', 'r', 'w', 't', 'n', 'p', 's', 'f', 'l', 'd', 'k', 'x', 'v', 'tab'])

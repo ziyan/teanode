@@ -12,6 +12,7 @@ import {
   type TeamSession,
 } from '../components/codingTeam'
 import { OPEN_CODING_SESSION_DOCUMENT } from '../components/herdrSessions'
+import { rememberCodingProject } from '../components/codingProjectCache'
 import { ToastProvider } from '../components/toast'
 import { TranslationProvider } from '../i18n/i18n'
 import { CodingProjectPage } from './codingProject'
@@ -281,6 +282,20 @@ it('shows what is left and asks the lead', async () => {
     expect(sent('GetCodingProject')).toContainEqual({ project: 'project-1', since: '2026-05-04T08:00:00Z' }),
   )
   expect(sent('MarkCodingProjectLooked')).toHaveLength(1)
+})
+
+it('holds the project page until its first read, then opens immediately from a kept read', () => {
+  open('/coding/projects/first-visit')
+  expect(screen.getAllByRole('status', { name: 'loading…' }).length).toBeGreaterThan(0)
+  expect(screen.queryByText('Since you last looked')).toBeNull()
+  cleanup()
+
+  rememberCodingProject('kept-visit', {
+    teamProject, sinceAt: NOW, workItems: [], workFailures: [], isWorkTruncated: false,
+    metGoalSessionNames: [], answeredPromptCount: 0,
+  }, team)
+  open('/coding/projects/kept-visit')
+  expect(screen.getByText('Since you last looked')).toBeTruthy()
 })
 
 it('draws a bar for a session that says how far it is, and none for one that does not', async () => {

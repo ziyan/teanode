@@ -475,7 +475,10 @@ export function CodingPage() {
       <div className={isReading ? 'coding-split reading' : 'coding-split'}>
         <div className="coding-list">
           <div className="coding-toolbar">
-            <Link className="coding-sessions-back" to="/coding"><ChevronLeftIcon size={16} />{t('coding.viewTeam')}</Link>
+            <span className="coding-sessions-back">
+              <IconButton to="/coding" label={t('coding.viewTeam')} icon={<ChevronLeftIcon />} isTooltipShown={false} />
+              <Link to="/coding">{t('coding.viewTeam')}</Link>
+            </span>
             <strong>{t('coding.viewSessions')}</strong>
             {computerNames.length > 0 && !headingActionSlot ? openButton : null}
           </div>

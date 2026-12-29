@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import { parseFeedLayout } from './feedLayouts'
 import { screenKeyName } from './herdrScreenKeys'
+import { ProjectQuestion } from './codingStatus'
+import { render, screen } from '@testing-library/react'
+import { TranslationProvider } from '../i18n/i18n'
+import { ToastProvider } from './toast'
 
 describe('project feed layout', () => {
   it('reads a project when newer optional fields are absent', () => {
@@ -38,4 +42,13 @@ describe('physical keys on a focused screen', () => {
     expect(key('r', { ctrlKey: true })).toBeNull()
     expect(key('w', { ctrlKey: true })).toBeNull()
   })
+})
+
+it('shows a suggested answer even when it is absent from the options', () => {
+  render(<TranslationProvider><ToastProvider><ProjectQuestion question={{
+    questionId: 'question', questionLabel: 'Q-1', questionText: 'Which path?',
+    suggestedAnswer: 'The garden path', answerOptions: ['The forest path'],
+  }} /></ToastProvider></TranslationProvider>)
+  expect(screen.getByRole('button', { name: 'The garden path' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'The forest path' })).toBeTruthy()
 })

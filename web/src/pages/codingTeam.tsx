@@ -15,11 +15,13 @@ import {
   TEAM_EVERY_MS,
   TeamQuestionRow,
   type CodingProject,
+  type CodingProjectRead,
   type CodingTeam,
   type SuggestedProject,
   type TeamProject,
 } from '../components/codingTeam'
-import { CodingOverviewStrip, CodingProjectCard } from '../components/codingStatus'
+import { CodingOverviewStrip, CodingProjectCard, CountPhrase } from '../components/codingStatus'
+import { isCodingProjectFresh, rememberCodingProject, rememberCodingTeam } from '../components/codingProjectCache'
 import {
   AssignWorkDialog,
   CodingProjectDialog,
@@ -76,6 +78,39 @@ export function CodingTeamPage() {
     if (waitingCount !== null) announceHerdrAsking(waitingCount)
   }, [waitingCount])
 
+  useEffect(() => {
+    if (!team) return
+    rememberCodingTeam(team)
+    let isStopped = false
+    let isRunning = false
+    const readAhead = async () => {
+      if (isRunning || document.visibilityState !== 'visible') return
+      isRunning = true
+      try {
+        for (const project of team.projects) {
+          if (isStopped || document.visibilityState !== 'visible') break
+          const projectId = project.project.id
+          if (isCodingProjectFresh(projectId)) continue
+          try {
+            const projectRead = await runOnTeam<CodingProjectRead>('GetCodingProject', { project: projectId, since: null })
+            if (!isStopped && document.visibilityState === 'visible') rememberCodingProject(projectId, projectRead, team)
+          } catch {
+            // The page itself will show a read error if this project is opened.
+          }
+        }
+      } finally {
+        isRunning = false
+      }
+    }
+    void readAhead()
+    const onVisible = () => void readAhead()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      isStopped = true
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [team])
+
   if (team === null) {
     return (
       <div className="coding-team">
@@ -125,6 +160,8 @@ export function CodingTeamPage() {
   const otherCounts = projectCountsText(team.otherSessions, { t, plural })
   const otherQuestions = allSessionsOf(team).filter((session) => session.question)
   const remainingQuestions = team.projects.flatMap((project) => project.shownQuestions.slice(1))
+  const workingCount = allSessionsOf(team).filter((session) => session.herdrSessionState === 'working').length
+  const pausedCount = team.projects.filter((project) => project.isPaused).length
 
   return (
     <div className="coding-team">
@@ -137,13 +174,12 @@ export function CodingTeamPage() {
       {computerNames.length === 0 ? <SettingsEmpty>{t('herdr.noComputer')}</SettingsEmpty> : null}
 
       {computerNames.length > 0 ? <CodingOverviewStrip accounts={team.accounts} computers={team.computers} /> : null}
-      <p className="coding-status-summary">{[
-        allSessionsOf(team).filter((session) => session.herdrSessionState === 'working').length
-          ? t('coding.workingSummary', { count: allSessionsOf(team).filter((session) => session.herdrSessionState === 'working').length }) : '',
-        team.waitingQuestionCount ? t(team.waitingQuestionCount === 1 ? 'coding.questionSummary' : 'coding.questionsSummary', { count: team.waitingQuestionCount }) : '',
-        team.projects.filter((project) => project.isPaused).length
-          ? t('coding.pausedSummary', { count: team.projects.filter((project) => project.isPaused).length }) : '',
-      ].filter(Boolean).join(' · ')}</p>
+      <p className="coding-status-summary">
+        {workingCount ? <CountPhrase count={workingCount} words={t('coding.workingSummary', { count: workingCount })} /> : null}
+        {team.waitingQuestionCount ? <CountPhrase count={team.waitingQuestionCount}
+          words={t(team.waitingQuestionCount === 1 ? 'coding.questionSummary' : 'coding.questionsSummary', { count: team.waitingQuestionCount })} /> : null}
+        {pausedCount ? <CountPhrase count={pausedCount} words={t('coding.pausedSummary', { count: pausedCount })} /> : null}
+      </p>
 
       {team.projects.length === 0 && computerNames.length > 0 ? (
         <SettingsEmpty>{t('coding.noProjects')}</SettingsEmpty>
