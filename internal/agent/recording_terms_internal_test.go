@@ -195,10 +195,10 @@ func TestBuildRecordingGlossaryUsesOnlyThePersonsOwnData(test *testing.T) {
 			test.Fatal(err)
 		}
 		for index, contact := range []struct {
-			bookID, name string
+			bookId, name string
 		}{{granted.ID, "Tobias Quillfeather"}, {private.ID, "Hidden Contact"}} {
 			uid := "urn:uuid:contact-" + string(rune('a'+index))
-			if _, err := transaction.PutContact(&models.Contact{AddressBookID: contact.bookID, UID: uid, ETag: "e", Card: "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:" + uid + "\r\nFN:" + contact.name + "\r\nEND:VCARD\r\n", Name: contact.name}); err != nil {
+			if _, err := transaction.PutContact(&models.Contact{AddressBookID: contact.bookId, UID: uid, ETag: "e", Card: "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:" + uid + "\r\nFN:" + contact.name + "\r\nEND:VCARD\r\n", Name: contact.name}); err != nil {
 				test.Fatal(err)
 			}
 		}

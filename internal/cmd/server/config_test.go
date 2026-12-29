@@ -36,16 +36,16 @@ func TestTheGeneratedEnvironmentCarriesAPasswordNobodyElseHas(t *testing.T) {
 	if strings.Contains(content, "postgres://teanode:teanode@") {
 		t.Fatal("the connection string still carries the password this repository publishes")
 	}
-	inURL := regexp.MustCompile(`postgres://teanode:([^@]+)@`).FindStringSubmatch(content)
+	inUrl := regexp.MustCompile(`postgres://teanode:([^@]+)@`).FindStringSubmatch(content)
 	inVariable := regexp.MustCompile(`(?m)^POSTGRES_PASSWORD=(.+)$`).FindStringSubmatch(content)
-	if inURL == nil || inVariable == nil {
+	if inUrl == nil || inVariable == nil {
 		t.Fatalf("both places name it:\n%s", content)
 	}
-	if inURL[1] != inVariable[1] {
-		t.Fatalf("and they are the same password: %q and %q", inURL[1], inVariable[1])
+	if inUrl[1] != inVariable[1] {
+		t.Fatalf("and they are the same password: %q and %q", inUrl[1], inVariable[1])
 	}
-	if len(inURL[1]) < 24 {
-		t.Fatalf("which is long enough to be one: %q", inURL[1])
+	if len(inUrl[1]) < 24 {
+		t.Fatalf("which is long enough to be one: %q", inUrl[1])
 	}
 
 	// Two files written a moment apart do not carry the same password.
@@ -59,7 +59,7 @@ func TestTheGeneratedEnvironmentCarriesAPasswordNobodyElseHas(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading it back: %s", err)
 	}
-	if strings.Contains(string(other), inURL[1]) {
+	if strings.Contains(string(other), inUrl[1]) {
 		t.Fatal("every file carries its own")
 	}
 

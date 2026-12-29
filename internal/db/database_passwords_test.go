@@ -897,37 +897,37 @@ func TestABurstOfSavesKeepsTheContentFromBeforeTheBurst(test *testing.T) {
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
-	var itemID string
+	var itemId string
 	var ada *models.User
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
 		world := newPasswordsWorld(test, tx)
 		ada = world.ada
 		current := savePasswordItemFor(test, tx, ada, 1, models.PasswordItemKindLogin)
-		itemID = current.ID
+		itemId = current.ID
 		for index := 1; index <= models.PasswordItemVersionsMost+5; index++ {
 			current = saveChangedPasswordItem(test, tx, ada, current, fmt.Sprintf(`{"sealed":"garbage %d"}`, index))
 		}
 	})
-	if got := dbtest.QueryString(test, database, `SELECT count(*) FROM "password_item_version" WHERE "item_id" = '`+itemID+`'`); got != "1" {
+	if got := dbtest.QueryString(test, database, `SELECT count(*) FROM "password_item_version" WHERE "item_id" = '`+itemId+`'`); got != "1" {
 		test.Fatalf("%s versions are kept after a burst, want 1", got)
 	}
-	if got := dbtest.QueryString(test, database, `SELECT encrypted_fields FROM "password_item_version" WHERE "item_id" = '`+itemID+`'`); got != `{"sealed":"fields"}` {
+	if got := dbtest.QueryString(test, database, `SELECT encrypted_fields FROM "password_item_version" WHERE "item_id" = '`+itemId+`'`); got != `{"sealed":"fields"}` {
 		test.Fatalf("the version kept is %s, not the content from before the burst", got)
 	}
 	// An hour later the next save keeps what the burst left, and the original
 	// is still there.
 	dbtest.Exec(test, database, `UPDATE "password_item_version" SET "replaced_at" = "replaced_at" - interval '2 hours'`)
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
-		current, err := tx.GetPasswordItem(ada.ID, itemID)
+		current, err := tx.GetPasswordItem(ada.ID, itemId)
 		if err != nil {
 			test.Fatal(err)
 		}
 		saveChangedPasswordItem(test, tx, ada, current, `{"sealed":"after the hour"}`)
 	})
-	if got := dbtest.QueryString(test, database, `SELECT count(*) FROM "password_item_version" WHERE "item_id" = '`+itemID+`'`); got != "2" {
+	if got := dbtest.QueryString(test, database, `SELECT count(*) FROM "password_item_version" WHERE "item_id" = '`+itemId+`'`); got != "2" {
 		test.Fatalf("%s versions are kept an hour later, want 2", got)
 	}
-	if got := dbtest.QueryString(test, database, `SELECT count(*) FROM "password_item_version" WHERE "item_id" = '`+itemID+`' AND encrypted_fields = '{"sealed":"fields"}'`); got != "1" {
+	if got := dbtest.QueryString(test, database, `SELECT count(*) FROM "password_item_version" WHERE "item_id" = '`+itemId+`' AND encrypted_fields = '{"sealed":"fields"}'`); got != "1" {
 		test.Fatal("the original did not survive the next save")
 	}
 }
@@ -940,7 +940,7 @@ func TestSavesSpreadOverHoursKeepTheOldestVersion(test *testing.T) {
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
-	var itemID string
+	var itemId string
 	var ada *models.User
 	var current *models.PasswordItem
 	saveAnHourLater := func(index int) {
@@ -949,7 +949,7 @@ func TestSavesSpreadOverHoursKeepTheOldestVersion(test *testing.T) {
 			if current == nil {
 				ada = newPasswordsWorld(test, tx).ada
 				current = savePasswordItemFor(test, tx, ada, 1, models.PasswordItemKindLogin)
-				itemID = current.ID
+				itemId = current.ID
 			}
 			current = saveChangedPasswordItem(test, tx, ada, current, fmt.Sprintf(`{"sealed":"fields %d"}`, index))
 		})
@@ -957,14 +957,14 @@ func TestSavesSpreadOverHoursKeepTheOldestVersion(test *testing.T) {
 	for index := 0; index <= models.PasswordItemVersionsMost+10; index++ {
 		saveAnHourLater(index)
 	}
-	if got := dbtest.QueryString(test, database, `SELECT count(*) FROM "password_item_version" WHERE "item_id" = '`+itemID+`'`); got != fmt.Sprint(models.PasswordItemVersionsMost) {
+	if got := dbtest.QueryString(test, database, `SELECT count(*) FROM "password_item_version" WHERE "item_id" = '`+itemId+`'`); got != fmt.Sprint(models.PasswordItemVersionsMost) {
 		test.Fatalf("%s versions are kept, want %d", got, models.PasswordItemVersionsMost)
 	}
-	if got := dbtest.QueryString(test, database, `SELECT encrypted_fields FROM "password_item_version" WHERE "item_id" = '`+itemID+`' ORDER BY "revision" ASC LIMIT 1`); got != `{"sealed":"fields"}` {
+	if got := dbtest.QueryString(test, database, `SELECT encrypted_fields FROM "password_item_version" WHERE "item_id" = '`+itemId+`' ORDER BY "revision" ASC LIMIT 1`); got != `{"sealed":"fields"}` {
 		test.Fatalf("the oldest kept version is %s, not the original", got)
 	}
 	want := fmt.Sprintf(`{"sealed":"fields %d"}`, models.PasswordItemVersionsMost+9)
-	if got := dbtest.QueryString(test, database, `SELECT encrypted_fields FROM "password_item_version" WHERE "item_id" = '`+itemID+`' ORDER BY "revision" DESC LIMIT 1`); got != want {
+	if got := dbtest.QueryString(test, database, `SELECT encrypted_fields FROM "password_item_version" WHERE "item_id" = '`+itemId+`' ORDER BY "revision" DESC LIMIT 1`); got != want {
 		test.Fatalf("the newest kept version is %s, want %s", got, want)
 	}
 
@@ -972,7 +972,7 @@ func TestSavesSpreadOverHoursKeepTheOldestVersion(test *testing.T) {
 	// it replaces.
 	dbtest.Exec(test, database, `UPDATE "password_item_version" SET "replaced_at" = now() - interval '31 days' WHERE "revision" IN (SELECT "revision" FROM "password_item_version" ORDER BY "revision" ASC LIMIT 5)`)
 	saveAnHourLater(1000)
-	if got := dbtest.QueryString(test, database, `SELECT count(*) FROM "password_item_version" WHERE "item_id" = '`+itemID+`'`); got != fmt.Sprint(models.PasswordItemVersionsMost-5+1) {
+	if got := dbtest.QueryString(test, database, `SELECT count(*) FROM "password_item_version" WHERE "item_id" = '`+itemId+`'`); got != fmt.Sprint(models.PasswordItemVersionsMost-5+1) {
 		test.Fatalf("%s versions are left after a save past 30 days, want %d", got, models.PasswordItemVersionsMost-5+1)
 	}
 
@@ -985,7 +985,7 @@ func TestSavesSpreadOverHoursKeepTheOldestVersion(test *testing.T) {
 		test.Fatalf("%s versions are left after the sweep, want %d", got, models.PasswordItemVersionsMost-5+1-5)
 	}
 	// Versions go with their item.
-	dbtest.Exec(test, database, `DELETE FROM "password_item" WHERE "id" = '`+itemID+`'`)
+	dbtest.Exec(test, database, `DELETE FROM "password_item" WHERE "id" = '`+itemId+`'`)
 	if got := dbtest.QueryString(test, database, `SELECT count(*) FROM "password_item_version"`); got != "0" {
 		test.Fatalf("%s versions outlived their item", got)
 	}
@@ -1312,14 +1312,14 @@ func TestRekeyingAPasswordItem(test *testing.T) {
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
-	var itemID string
+	var itemId string
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
 		world := newPasswordsWorld(test, tx)
 		for _, person := range []*models.User{world.ada, world.ben, world.cora} {
 			setUpPasswordsFor(test, tx, person)
 		}
 		item := savePasswordItemFor(test, tx, world.ada, 1, models.PasswordItemKindLogin)
-		itemID = item.ID
+		itemId = item.ID
 		// Ada shares with the circle she and ben are in, and with ben alone: ben
 		// is reached twice, and has a key.
 		mustSetPasswordItemShares(test, tx, world.ada, item.ID,
@@ -1423,7 +1423,7 @@ func TestRekeyingAPasswordItem(test *testing.T) {
 		}
 	})
 	// Each re-key kept what it replaced, as a save does, once in the hour.
-	if got := dbtest.QueryString(test, database, `SELECT count(*) FROM "password_item_version" WHERE "item_id" = '`+itemID+`'`); got != "1" {
+	if got := dbtest.QueryString(test, database, `SELECT count(*) FROM "password_item_version" WHERE "item_id" = '`+itemId+`'`); got != "1" {
 		test.Fatalf("%s versions are kept after two re-keys in one hour, want 1", got)
 	}
 }

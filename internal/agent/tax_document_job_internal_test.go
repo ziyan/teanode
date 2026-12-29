@@ -108,7 +108,7 @@ func TestTaxDocumentRefusalsKeepTheirOldTitlesAndFeedText(t *testing.T) {
 func TestTaxDocumentJobReadsAPaystub(t *testing.T) {
 	requirePoppler(t)
 	fixture, model := receiptJobFixture(t, inventedPaystubAnswer)
-	upload := fixture.taxDocumentUpload(t, "stub.pdf", "application/pdf", inventedPDF("EXAMPLE EMPLOYER LLC PAY STATEMENT", "SSN 987654321", "NET PAY 2720.00"))
+	upload := fixture.taxDocumentUpload(t, "stub.pdf", "application/pdf", inventedPdf("EXAMPLE EMPLOYER LLC PAY STATEMENT", "SSN 987654321", "NET PAY 2720.00"))
 	for range 2 {
 		if err := fixture.worker.runReadTaxDocument(t.Context(), fixture.taxDocumentJobRun(upload.ID)); err != nil {
 			t.Fatalf("runReadTaxDocument: %s", err)
@@ -143,7 +143,7 @@ func TestTaxDocumentJobReadsAPaystub(t *testing.T) {
 }
 
 // A W-2 answer records a tax form, and an answer of none records nothing.
-func TestTaxDocumentJobReadsAW2AndLeavesTheRest(t *testing.T) {
+func TestTaxDocumentJobReadsW2AndLeavesTheRest(t *testing.T) {
 	fixture, _ := receiptJobFixture(t, inventedW2Answer, `{"documentKind": "none", "why": "a holiday card"}`)
 	form := fixture.taxDocumentUpload(t, "w2.png", "image/png", []byte("\x89PNG\r\n\x1a\nan invented picture"))
 	if err := fixture.worker.runReadTaxDocument(t.Context(), fixture.taxDocumentJobRun(form.ID)); err != nil {
@@ -202,7 +202,7 @@ func (self *financeFixture) taxDocumentRunTitles(t *testing.T) []string {
 }
 
 // A W-2c is recorded as a corrected W-2, whatever the model called it.
-func TestTaxFormAnswerFoldsAW2cIntoACorrection(t *testing.T) {
+func TestTaxFormAnswerFoldsCorrectedW2IntoACorrection(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"W-2c", "w2c"} {
 		taxForm := (&taxFormAnswer{TaxFormKind: kind, TaxYear: 2025}).taxForm()

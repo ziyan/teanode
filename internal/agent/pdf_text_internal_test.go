@@ -16,7 +16,7 @@ import (
 // inventedPDF is a one-page PDF written by hand, each line of text a line
 // on the page in Helvetica; with no lines it is a blank page, as a scan
 // with no text layer reads.
-func inventedPDF(lines ...string) []byte {
+func inventedPdf(lines ...string) []byte {
 	var stream strings.Builder
 	if len(lines) > 0 {
 		stream.WriteString("BT /F1 12 Tf 14 TL 72 720 Td")
@@ -62,7 +62,7 @@ func requirePoppler(t *testing.T) {
 // A PDF is known by its first bytes, not by its name or declared type.
 func TestIsPDFContentReadsTheFirstBytes(t *testing.T) {
 	t.Parallel()
-	if !isPDFContent(inventedPDF("hello")) {
+	if !isPDFContent(inventedPdf("hello")) {
 		t.Fatalf("a PDF is a PDF")
 	}
 	for _, content := range [][]byte{nil, []byte("%PD"), []byte("hello %PDF-1.4"), {0xff, 0xd8, 0xff}} {
@@ -77,7 +77,7 @@ func TestIsPDFContentReadsTheFirstBytes(t *testing.T) {
 // keep what was declared.
 func TestAttachmentContentTypeCorrectsAGenericPDF(t *testing.T) {
 	t.Parallel()
-	content := inventedPDF("hello")
+	content := inventedPdf("hello")
 	for _, declared := range []string{"", "application/octet-stream", " Application/Octet-Stream "} {
 		if got := AttachmentContentType(declared, content); got != "application/pdf" {
 			t.Fatalf("%q with PDF bytes: %q", declared, got)
@@ -96,14 +96,14 @@ func TestAttachmentContentTypeCorrectsAGenericPDF(t *testing.T) {
 func TestReadPDFTextAndRenderPDFPages(t *testing.T) {
 	t.Parallel()
 	requirePoppler(t)
-	text, err := readPDFText(t.Context(), inventedPDF("CORNER BAKERY", "TOTAL 7.25"))
+	text, err := readPDFText(t.Context(), inventedPdf("CORNER BAKERY", "TOTAL 7.25"))
 	if err != nil {
 		t.Fatalf("readPDFText: %s", err)
 	}
 	if !strings.HasPrefix(text, "CORNER BAKERY") || !strings.Contains(text, "TOTAL 7.25") || strings.ContainsAny(text, "\f") {
 		t.Fatalf("the text is read, form feeds trimmed: %q", text)
 	}
-	blank := inventedPDF()
+	blank := inventedPdf()
 	if text, err := readPDFText(t.Context(), blank); err != nil || text != "" {
 		t.Fatalf("a blank page reads empty: %q %v", text, err)
 	}
@@ -115,13 +115,13 @@ func TestReadPDFTextAndRenderPDFPages(t *testing.T) {
 
 // Uploaded, a PDF's text is kept like a text file's, whatever it was
 // declared as; a PDF with no text keeps none.
-func TestExtractAttachmentTextReadsAPDF(t *testing.T) {
+func TestExtractAttachmentTextReadsPDF(t *testing.T) {
 	t.Parallel()
 	requirePoppler(t)
-	if got := ExtractAttachmentText(t.Context(), ".pdf", "application/octet-stream", inventedPDF("TOTAL 7.25")); got != "TOTAL 7.25" {
+	if got := ExtractAttachmentText(t.Context(), ".pdf", "application/octet-stream", inventedPdf("TOTAL 7.25")); got != "TOTAL 7.25" {
 		t.Fatalf("the PDF's text is kept: %q", got)
 	}
-	if got := ExtractAttachmentText(t.Context(), "scan.pdf", "application/pdf", inventedPDF()); got != "" {
+	if got := ExtractAttachmentText(t.Context(), "scan.pdf", "application/pdf", inventedPdf()); got != "" {
 		t.Fatalf("a scan keeps no text: %q", got)
 	}
 }
@@ -132,10 +132,10 @@ func TestReadPDFTextWithoutPoppler(t *testing.T) {
 	if _, err := exec.LookPath("pdftotext"); err == nil {
 		t.Skip("pdftotext is still found")
 	}
-	if _, err := readPDFText(t.Context(), inventedPDF("hello")); err != ErrPDFReaderMissing {
+	if _, err := readPDFText(t.Context(), inventedPdf("hello")); err != ErrPDFReaderMissing {
 		t.Fatalf("readPDFText: %v", err)
 	}
-	if _, err := renderPDFPages(t.Context(), inventedPDF(), 1); err != ErrPDFReaderMissing {
+	if _, err := renderPDFPages(t.Context(), inventedPdf(), 1); err != ErrPDFReaderMissing {
 		t.Fatalf("renderPDFPages: %v", err)
 	}
 }
@@ -143,10 +143,10 @@ func TestReadPDFTextWithoutPoppler(t *testing.T) {
 // A PDF receipt stored with no text on its row (uploaded before the
 // server read PDFs) is read as text by the receipt job, and recorded; a
 // stored attachment's text is also read on demand from storage.
-func TestReceiptJobReadsAPDFAsText(t *testing.T) {
+func TestReceiptJobReadsPDFAsText(t *testing.T) {
 	requirePoppler(t)
 	fixture, model := receiptJobFixture(t, inventedReceiptAnswer)
-	content := inventedPDF("CHICKEN STOCK 3.29 t", "TOOTHPASTE 6.99 T", "TOTAL 16.97")
+	content := inventedPdf("CHICKEN STOCK 3.29 t", "TOOTHPASTE 6.99 T", "TOTAL 16.97")
 	var attachment *models.AgentAttachment
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
 		var err error
@@ -181,7 +181,7 @@ func TestReceiptJobReadsAPDFAsText(t *testing.T) {
 func TestReceiptJobShowsAScannedPDFAsPictures(t *testing.T) {
 	requirePoppler(t)
 	fixture, _ := receiptJobFixture(t, inventedReceiptAnswer)
-	content := inventedPDF()
+	content := inventedPdf()
 	var attachment *models.AgentAttachment
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
 		var err error

@@ -58,8 +58,8 @@ type billingFixture struct {
 	requestCount atomic.Int64
 	isRefusing   atomic.Bool
 
-	operatorAgentID    string
-	nonOperatorAgentID string
+	operatorAgentId    string
+	nonOperatorAgentId string
 }
 
 func billingAmount(rate, tokens float64) map[string]any {
@@ -159,7 +159,7 @@ func newBillingFixture(test *testing.T) *billingFixture {
 		if err != nil {
 			test.Fatalf("CreateAgent: %s", err)
 		}
-		fixture.operatorAgentID, fixture.nonOperatorAgentID = operatorAgent.ID, otherAgent.ID
+		fixture.operatorAgentId, fixture.nonOperatorAgentId = operatorAgent.ID, otherAgent.ID
 
 		for _, billed := range billedModels {
 			if !billed.hasUsedHere {
@@ -333,7 +333,7 @@ func TestCheckProviderPricesFollowsTheBill(test *testing.T) {
 	}
 
 	// The operator is told once in the main conversation; a member is not.
-	messages := fixture.told(test, fixture.operatorAgentID)
+	messages := fixture.told(test, fixture.operatorAgentId)
 	if len(messages) != 2 || messages[1].Role != "assistant" {
 		test.Fatalf("expected the check-in and the telling, got %+v", messages)
 	}
@@ -348,7 +348,7 @@ func TestCheckProviderPricesFollowsTheBill(test *testing.T) {
 			test.Errorf("the telling lacks %q:\n%s", want, messages[1].Content)
 		}
 	}
-	if told := fixture.told(test, fixture.nonOperatorAgentID); len(told) != 0 {
+	if told := fixture.told(test, fixture.nonOperatorAgentId); len(told) != 0 {
 		test.Errorf("a member was told of the price changes: %+v", told)
 	}
 
@@ -404,7 +404,7 @@ func TestCheckProviderPricesFollowsTheBill(test *testing.T) {
 	if fixture.requestCount.Load() == requestsBefore {
 		test.Errorf("a forced check did not read the bill")
 	}
-	if len(fixture.auditedPrices(test)) != 4 || len(fixture.told(test, fixture.operatorAgentID)) != 2 {
+	if len(fixture.auditedPrices(test)) != 4 || len(fixture.told(test, fixture.operatorAgentId)) != 2 {
 		test.Errorf("a check that changed nothing wrote an audit event or told an operator")
 	}
 }
@@ -432,7 +432,7 @@ func TestCheckProviderPricesRefusedKey(test *testing.T) {
 			test.Errorf("stored check %+v, %v", stored, err)
 		}
 	})
-	if len(fixture.auditedPrices(test)) != 0 || len(fixture.told(test, fixture.operatorAgentID)) != 0 {
+	if len(fixture.auditedPrices(test)) != 0 || len(fixture.told(test, fixture.operatorAgentId)) != 0 {
 		test.Errorf("a refused key wrote an audit event or told an operator")
 	}
 }

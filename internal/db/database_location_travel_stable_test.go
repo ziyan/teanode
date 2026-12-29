@@ -13,7 +13,7 @@ import (
 // that starts when a stored leg does, so that an id a person was shown still
 // works after the day is built again. A trip that is the stored one again is
 // not written.
-func TestReplacingTripsKeepsTheIdsOfTripsAndLegsThatStartTogether(t *testing.T) {
+func TestReplacingTripsKeepsTheIDsOfTripsAndLegsThatStartTogether(t *testing.T) {
 	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()

@@ -60,7 +60,7 @@ func newAlertFixture(t *testing.T) *alertFixture {
 
 // newAlertFixtureWith is newAlertFixture with a model at providerURL, when
 // one is given, and the person in the zone given.
-func newAlertFixtureWith(t *testing.T, providerURL, zone string) *alertFixture {
+func newAlertFixtureWith(t *testing.T, providerUrl, zone string) *alertFixture {
 	t.Helper()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	t.Cleanup(closeDatabase)
@@ -68,8 +68,8 @@ func newAlertFixtureWith(t *testing.T, providerURL, zone string) *alertFixture {
 	configuration.Agent.Enabled = true
 	configuration.Agent.Features.Dreaming = new(bool)
 	settings := &Settings{Database: database, Configuration: func() *config.Configuration { return configuration }, Instance: "test", Tick: time.Hour}
-	if providerURL != "" {
-		configuration.Agent.Providers = []config.AgentProvider{{Name: "p", Kind: "openai", BaseURL: providerURL, APIKey: "k"}}
+	if providerUrl != "" {
+		configuration.Agent.Providers = []config.AgentProvider{{Name: "p", Kind: "openai", BaseURL: providerUrl, APIKey: "k"}}
 		configuration.Agent.Models.Default = "p:thinker"
 		registry, err := llm.Open(&configuration.Agent)
 		if err != nil {

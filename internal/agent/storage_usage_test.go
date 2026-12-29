@@ -18,8 +18,8 @@ type storageFixture struct {
 	database        db.Database
 	configuration   *config.Configuration
 	worker          *agent.Agent
-	operatorAgentID string
-	memberAgentID   string
+	operatorAgentId string
+	memberAgentId   string
 }
 
 func newStorageFixture(test *testing.T) *storageFixture {
@@ -57,16 +57,16 @@ func newStorageFixture(test *testing.T) *storageFixture {
 		if err != nil {
 			test.Fatalf("CreateAgent: %s", err)
 		}
-		fixture.operatorAgentID, fixture.memberAgentID = operatorAgent.ID, memberAgent.ID
+		fixture.operatorAgentId, fixture.memberAgentId = operatorAgent.ID, memberAgent.ID
 	})
 	return fixture
 }
 
-func (self *storageFixture) told(test *testing.T, agentID string) []string {
+func (self *storageFixture) told(test *testing.T, agentId string) []string {
 	test.Helper()
 	var texts []string
 	dbtest.RunTransactionOn(test, self.database, func(tx db.Transaction) {
-		conversations, err := tx.ListAgentConversations(agentID, []models.AgentConversationKind{models.AgentConversationMain}, nil)
+		conversations, err := tx.ListAgentConversations(agentId, []models.AgentConversationKind{models.AgentConversationMain}, nil)
 		if err != nil {
 			test.Fatalf("ListAgentConversations: %s", err)
 		}
@@ -180,11 +180,11 @@ func TestAFillingDiskIsToldToTheOperatorsOnceAtThirtyDaysAndOnceAtSeven(test *te
 			test.Fatalf("SampleStorage: %s", err)
 		}
 	}
-	told := fixture.told(test, fixture.operatorAgentID)
+	told := fixture.told(test, fixture.operatorAgentId)
 	if len(told) != 1 || !strings.Contains(told[0], "projected to fill in about") {
 		test.Fatalf("the operator was told %q, want one warning", told)
 	}
-	if others := fixture.told(test, fixture.memberAgentID); len(others) != 0 {
+	if others := fixture.told(test, fixture.memberAgentId); len(others) != 0 {
 		test.Errorf("a person who is not an operator was told %q", others)
 	}
 
@@ -195,13 +195,13 @@ func TestAFillingDiskIsToldToTheOperatorsOnceAtThirtyDaysAndOnceAtSeven(test *te
 	if err := fixture.worker.SampleStorage(ctx, time.Now()); err != nil {
 		test.Fatalf("SampleStorage: %s", err)
 	}
-	if told := fixture.told(test, fixture.operatorAgentID); len(told) != 2 {
+	if told := fixture.told(test, fixture.operatorAgentId); len(told) != 2 {
 		test.Fatalf("after coming within seven days the operator was told %d times, want 2", len(told))
 	}
 	if err := fixture.worker.SampleStorage(ctx, time.Now()); err != nil {
 		test.Fatalf("SampleStorage: %s", err)
 	}
-	if told := fixture.told(test, fixture.operatorAgentID); len(told) != 2 {
+	if told := fixture.told(test, fixture.operatorAgentId); len(told) != 2 {
 		test.Errorf("the seven day warning was repeated: %d messages", len(told))
 	}
 

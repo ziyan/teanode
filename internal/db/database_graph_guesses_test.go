@@ -15,7 +15,7 @@ import (
 // The backfill has to be run against rows seeded after it, so the test
 // applies it itself rather than letting the runner do it on an empty
 // database.
-func migrationSQL(t *testing.T, id string) (string, string) {
+func migrationSql(t *testing.T, id string) (string, string) {
 	t.Helper()
 	for _, migration := range migrations.Migrations() {
 		if migration.ID == id {
@@ -149,7 +149,7 @@ func TestMigration0088MarksOnlyTheNightsGuesses(t *testing.T) {
 		}
 	}
 
-	forward, reverse := migrationSQL(t, "0088_agent_edge_dream_guesses")
+	forward, reverse := migrationSql(t, "0088_agent_edge_dream_guesses")
 	dbtest.Exec(t, database, forward)
 
 	if status := statusOf("after the backfill", "people/alice-chen", "things/latch"); status != models.EdgeProposed {

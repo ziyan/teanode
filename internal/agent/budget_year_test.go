@@ -209,7 +209,7 @@ func TestProjectIncomeCategoryYear(t *testing.T) {
 
 // Two spending categories of the same name keep one order, by id, however
 // the map they were gathered in handed them over.
-func TestSortYearBudgetRowsBreaksTiesById(t *testing.T) {
+func TestSortYearBudgetRowsBreaksTiesByID(t *testing.T) {
 	t.Parallel()
 	budgetStatus := &models.BudgetStatus{
 		SpendingCategories: []*models.SpendingCategoryBudgetStatus{

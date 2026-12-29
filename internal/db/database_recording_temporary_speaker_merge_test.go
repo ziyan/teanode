@@ -15,7 +15,7 @@ import (
 // piece gave voices that the first piece's sample was not sent for.
 type mergeFixture struct {
 	*transcriptFixture
-	recordingID string
+	recordingId string
 }
 
 func newMergeFixture(test *testing.T) *mergeFixture {
@@ -59,21 +59,21 @@ func newMergeFixture(test *testing.T) *mergeFixture {
 			test.Fatal(err)
 		}
 		for _, created := range []struct {
-			attemptID, localSpeakerID, sample string
+			attemptId, localSpeakerId, sample string
 		}{{firstAttempt.ID, "A", "first"}, {secondAttempt.ID, "X", "second"}, {secondAttempt.ID, "Y", "third"}} {
-			if _, err := transaction.CreateRecordingTemporarySpeaker(fixture.userId, &models.RecordingTemporarySpeaker{RecordingID: recordingId, SourceAttemptID: created.attemptID, SourceLocalSpeakerID: created.localSpeakerID, PassageStartMS: 2000, PassageEndMS: 4000}, temporarySpeakerSample(created.sample), 1<<20); err != nil {
+			if _, err := transaction.CreateRecordingTemporarySpeaker(fixture.userId, &models.RecordingTemporarySpeaker{RecordingID: recordingId, SourceAttemptID: created.attemptId, SourceLocalSpeakerID: created.localSpeakerId, PassageStartMS: 2000, PassageEndMS: 4000}, temporarySpeakerSample(created.sample), 1<<20); err != nil {
 				test.Fatal(err)
 			}
 		}
 	})
-	return &mergeFixture{transcriptFixture: fixture, recordingID: recordingId}
+	return &mergeFixture{transcriptFixture: fixture, recordingId: recordingId}
 }
 
 func (self *mergeFixture) timelineNames(test *testing.T) []string {
 	test.Helper()
 	var names []string
 	dbtest.RunTransactionOn(test, self.database, func(transaction db.Transaction) {
-		for _, segment := range timelineOf(test, transaction, self.userId, self.recordingID) {
+		for _, segment := range timelineOf(test, transaction, self.userId, self.recordingId) {
 			names = append(names, segment.EffectiveSpeakerName+"/"+segment.MergedTemporarySpeakerLabel)
 		}
 	})
@@ -83,7 +83,7 @@ func (self *mergeFixture) timelineNames(test *testing.T) []string {
 func (self *mergeFixture) mergedLabels(test *testing.T) map[string]string {
 	test.Helper()
 	labels := map[string]string{}
-	rows := dbtest.QueryString(test, self.database, `SELECT COALESCE(string_agg(speaker.speaker_label || '>' || COALESCE(target.speaker_label, ''), ',' ORDER BY speaker.speaker_label), '') FROM recording_temporary_speaker speaker LEFT JOIN recording_temporary_speaker target ON target.id = speaker.merged_into_temporary_speaker_id WHERE speaker.recording_id = '`+self.recordingID+`'`)
+	rows := dbtest.QueryString(test, self.database, `SELECT COALESCE(string_agg(speaker.speaker_label || '>' || COALESCE(target.speaker_label, ''), ',' ORDER BY speaker.speaker_label), '') FROM recording_temporary_speaker speaker LEFT JOIN recording_temporary_speaker target ON target.id = speaker.merged_into_temporary_speaker_id WHERE speaker.recording_id = '`+self.recordingId+`'`)
 	for _, pair := range strings.Split(rows, ",") {
 		label, mergedInto, _ := strings.Cut(pair, ">")
 		labels[label] = mergedInto
@@ -94,21 +94,21 @@ func (self *mergeFixture) mergedLabels(test *testing.T) map[string]string {
 func (self *mergeFixture) merge(test *testing.T, label, intoLabel string) error {
 	test.Helper()
 	return self.database.Transaction(func(transaction db.Transaction) error {
-		return transaction.MergeRecordingTemporarySpeaker(self.userId, self.recordingID, label, intoLabel)
+		return transaction.MergeRecordingTemporarySpeaker(self.userId, self.recordingId, label, intoLabel)
 	})
 }
 
 func (self *mergeFixture) separate(test *testing.T, label string) error {
 	test.Helper()
 	return self.database.Transaction(func(transaction db.Transaction) error {
-		return transaction.SeparateRecordingTemporarySpeaker(self.userId, self.recordingID, label)
+		return transaction.SeparateRecordingTemporarySpeaker(self.userId, self.recordingId, label)
 	})
 }
 
 func (self *mergeFixture) name(test *testing.T, label, confirmedName string) {
 	test.Helper()
 	dbtest.RunTransactionOn(test, self.database, func(transaction db.Transaction) {
-		if err := transaction.NameRecordingTemporarySpeaker(self.userId, self.recordingID, label, confirmedName, false); err != nil {
+		if err := transaction.NameRecordingTemporarySpeaker(self.userId, self.recordingId, label, confirmedName, false); err != nil {
 			test.Fatal(err)
 		}
 	})
@@ -116,7 +116,7 @@ func (self *mergeFixture) name(test *testing.T, label, confirmedName string) {
 
 func (self *mergeFixture) activeCorrectionCount(test *testing.T) string {
 	test.Helper()
-	return dbtest.QueryString(test, self.database, "SELECT COUNT(*)::text FROM recording_speaker_correction WHERE recording_id = '"+self.recordingID+"' AND NOT is_removed")
+	return dbtest.QueryString(test, self.database, "SELECT COUNT(*)::text FROM recording_speaker_correction WHERE recording_id = '"+self.recordingId+"' AND NOT is_removed")
 }
 
 // A label merged into an earlier one reads as it, keeps its own label for the
@@ -132,7 +132,7 @@ func TestAMergedTemporarySpeakerReadsAsTheOneItWasMergedInto(test *testing.T) {
 		test.Fatal("a merged label did not read as the earlier one", names)
 	}
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
-		for _, segment := range timelineOf(test, transaction, fixture.userId, fixture.recordingID) {
+		for _, segment := range timelineOf(test, transaction, fixture.userId, fixture.recordingId) {
 			if segment.MergedTemporarySpeakerLabel != "" && segment.TemporarySpeakerLabel != "Speaker 1" {
 				test.Fatal("a merged passage does not say which speaker it reads as", segment.TemporarySpeakerLabel)
 			}
@@ -210,7 +210,7 @@ func TestMergingAndSeparatingRefuseWhatCannotBeDone(test *testing.T) {
 	}
 	otherOwnerId := dbtest.CreateUser(test, fixture.database, "merge-other-owner")
 	err := fixture.database.Transaction(func(transaction db.Transaction) error {
-		return transaction.MergeRecordingTemporarySpeaker(otherOwnerId, fixture.recordingID, "Speaker 3", "Speaker 1")
+		return transaction.MergeRecordingTemporarySpeaker(otherOwnerId, fixture.recordingId, "Speaker 3", "Speaker 1")
 	})
 	if !errors.Is(err, db.ErrNotFound) {
 		test.Fatal("another account merged a speaker", err)
@@ -235,7 +235,7 @@ func TestNamingTheRootNamesTheMergedLabelToo(test *testing.T) {
 	}
 	var correctionId string
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
-		for _, segment := range timelineOf(test, transaction, fixture.userId, fixture.recordingID) {
+		for _, segment := range timelineOf(test, transaction, fixture.userId, fixture.recordingId) {
 			if segment.MergedTemporarySpeakerLabel == "Speaker 2" {
 				if !segment.HasUserConfirmedSpeaker {
 					test.Fatal("the merged passage is not confirmed", segment)
@@ -243,11 +243,11 @@ func TestNamingTheRootNamesTheMergedLabelToo(test *testing.T) {
 				correctionId = segment.AppliedSpeakerCorrectionID
 			}
 		}
-		source, err := transaction.GetRecording(fixture.userId, fixture.recordingID)
+		source, err := transaction.GetRecording(fixture.userId, fixture.recordingId)
 		if err != nil {
 			test.Fatal(err)
 		}
-		undone, err := transaction.UndoRecordingSpeakerNaming(fixture.userId, fixture.recordingID, correctionId, source.SourceGeneration)
+		undone, err := transaction.UndoRecordingSpeakerNaming(fixture.userId, fixture.recordingId, correctionId, source.SourceGeneration)
 		if err != nil || undone != 2 {
 			test.Fatal("undoing from the merged passage did not reach both labels", undone, err)
 		}
@@ -297,12 +297,12 @@ func TestMergingIntoANamedSpeakerReadsAsTheNameWithoutConfirmingIt(test *testing
 func TestAMergeCheckIsRecordedOnce(test *testing.T) {
 	test.Parallel()
 	fixture := newMergeFixture(test)
-	speakerId := dbtest.QueryString(test, fixture.database, "SELECT id FROM recording_temporary_speaker WHERE recording_id = '"+fixture.recordingID+"' AND speaker_label = 'Speaker 2'")
+	speakerId := dbtest.QueryString(test, fixture.database, "SELECT id FROM recording_temporary_speaker WHERE recording_id = '"+fixture.recordingId+"' AND speaker_label = 'Speaker 2'")
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
 		if err := transaction.MarkRecordingTemporarySpeakerMergeChecked(fixture.userId, speakerId); err != nil {
 			test.Fatal(err)
 		}
-		speakers, err := transaction.ListRecordingTemporarySpeakers(fixture.userId, fixture.recordingID)
+		speakers, err := transaction.ListRecordingTemporarySpeakers(fixture.userId, fixture.recordingId)
 		if err != nil {
 			test.Fatal(err)
 		}

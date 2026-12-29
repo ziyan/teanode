@@ -578,14 +578,14 @@ func TestARealChromeFillsASecretAndSignsWithAPasskey(test *testing.T) {
 
 	// A passkey: the page asks for an assertion and the virtual authenticator
 	// answers, then the next navigation takes it away.
-	credentialID, privateKey, err := passwords.NewPasskey()
+	credentialId, privateKey, err := passwords.NewPasskey()
 	if err != nil {
 		test.Fatal(err)
 	}
-	if err := page.AddPasskey(ctx, Passkey{CredentialID: credentialID, RelyingPartyID: "localhost", UserHandle: []byte("handle"), PrivateKey: privateKey}); err != nil {
+	if err := page.AddPasskey(ctx, Passkey{CredentialID: credentialId, RelyingPartyID: "localhost", UserHandle: []byte("handle"), PrivateKey: privateKey}); err != nil {
 		test.Fatal(err)
 	}
-	identifier, _ := json.Marshal(credentialID)
+	identifier, _ := json.Marshal(credentialId)
 	ask := fmt.Sprintf(`navigator.credentials.get({publicKey: {challenge: new Uint8Array(32), rpId: 'localhost', userVerification: 'required', timeout: 5000,
   allowCredentials: [{type: 'public-key', id: Uint8Array.from(atob(%s), (c) => c.charCodeAt(0))}]}}).then((credential) => credential.response.signature.byteLength > 0, (failure) => failure.name)`, identifier)
 	if answer, err := page.Evaluate(ctx, ask, 200); err != nil || answer != "true" {

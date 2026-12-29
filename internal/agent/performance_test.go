@@ -40,7 +40,7 @@ func benchmarkAgent(benchmark *testing.B) (db.Database, *Agent, *Run, *models.Ag
 	return database, &Agent{settings: settings}, run, source
 }
 
-func benchmarkSQLCount(benchmark *testing.B, database db.Database) int64 {
+func benchmarkSqlCount(benchmark *testing.B, database db.Database) int64 {
 	benchmark.Helper()
 	encodedCount := dbtest.QueryString(benchmark, database, `SELECT COALESCE(sum(calls), 0)::bigint::text FROM pg_stat_statements WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database()) AND query NOT LIKE '%pg_stat_statements%'`)
 	statementCount, err := strconv.ParseInt(encodedCount, 10, 64)
@@ -72,7 +72,7 @@ func BenchmarkSourcePage(benchmark *testing.B) {
 			if fixture.isUnchanged {
 				expectedDocumentCount = 0
 			}
-			initialCount := benchmarkSQLCount(benchmark, database)
+			initialCount := benchmarkSqlCount(benchmark, database)
 			benchmark.ReportAllocs()
 			benchmark.ResetTimer()
 			for iteration := 0; iteration < benchmark.N; iteration++ {
@@ -87,7 +87,7 @@ func BenchmarkSourcePage(benchmark *testing.B) {
 				}
 			}
 			benchmark.StopTimer()
-			benchmark.ReportMetric(float64(benchmarkSQLCount(benchmark, database)-initialCount)/float64(benchmark.N), "sql/op")
+			benchmark.ReportMetric(float64(benchmarkSqlCount(benchmark, database)-initialCount)/float64(benchmark.N), "sql/op")
 			benchmark.ReportMetric(float64(fixture.documentCount), "documents/op")
 		})
 	}
@@ -130,7 +130,7 @@ func BenchmarkGraphRetrieval(benchmark *testing.B) {
 			if _, _, err := worker.nearestInGraphTo(benchmark.Context(), run.Agent.ID, query, 20); err != nil {
 				benchmark.Fatal(err)
 			}
-			initialCount := benchmarkSQLCount(benchmark, database)
+			initialCount := benchmarkSqlCount(benchmark, database)
 			benchmark.ReportAllocs()
 			benchmark.ResetTimer()
 			for iteration := 0; iteration < benchmark.N; iteration++ {
@@ -140,7 +140,7 @@ func BenchmarkGraphRetrieval(benchmark *testing.B) {
 				}
 			}
 			benchmark.StopTimer()
-			benchmark.ReportMetric(float64(benchmarkSQLCount(benchmark, database)-initialCount)/float64(benchmark.N), "sql/op")
+			benchmark.ReportMetric(float64(benchmarkSqlCount(benchmark, database)-initialCount)/float64(benchmark.N), "sql/op")
 		})
 	}
 }

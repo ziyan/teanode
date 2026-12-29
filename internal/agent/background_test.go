@@ -199,16 +199,16 @@ func (self *bridge) WriteJSON(value any) error {
 		return err
 	}
 	var message struct {
-		Type     string          `json:"type"`
-		Name     string          `json:"name"`
-		System   string          `json:"system"`
-		Home     string          `json:"home"`
-		ID       int64           `json:"id"`
-		OK       bool            `json:"ok"`
-		Data     json.RawMessage `json:"data"`
-		Error    string          `json:"error"`
-		Event    string          `json:"event"`
-		Features []string        `json:"features"`
+		Type         string          `json:"type"`
+		Name         string          `json:"name"`
+		System       string          `json:"system"`
+		Home         string          `json:"home"`
+		ID           int64           `json:"id"`
+		IsSuccessful bool            `json:"ok"`
+		Data         json.RawMessage `json:"data"`
+		Error        string          `json:"error"`
+		Event        string          `json:"event"`
+		Features     []string        `json:"features"`
 	}
 	_ = json.Unmarshal(encoded, &message)
 	switch message.Type {
@@ -218,7 +218,7 @@ func (self *bridge) WriteJSON(value any) error {
 		self.incoming <- welcome
 		close(self.attached)
 	case "result":
-		self.worker.ComputerAnswered(self.agentId, self, message.ID, message.OK, message.Data, message.Error)
+		self.worker.ComputerAnswered(self.agentId, self, message.ID, message.IsSuccessful, message.Data, message.Error)
 	case "background":
 		if message.Event == "ended" {
 			self.worker.ComputerBackgroundEnded(self.agentId, self, message.Data)
