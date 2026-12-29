@@ -86,7 +86,7 @@ func TestAllFinanceShareLevelsOverTheAPI(t *testing.T) {
 	if accounts := world.run(t, world.ben, sharedAccountsQuery, nil)["ListSharedFinanceAccounts"].([]any); len(accounts) != 0 {
 		t.Errorf("a share of all finance lists no account: %v", accounts)
 	}
-	if message := world.refusal(t, world.ben, sharedSpendingQuery, map[string]any{"financeAccountId": world.checkingID}); !strings.Contains(strings.ToLower(message), "not found") {
+	if message := world.refusal(t, world.ben, sharedSpendingQuery, map[string]any{"financeAccountId": world.checkingId}); !strings.Contains(strings.ToLower(message), "not found") {
 		t.Errorf("one account of a person who shares all their finance: %q", message)
 	}
 
@@ -143,7 +143,7 @@ func TestAllFinanceReadsAskForOneSubject(t *testing.T) {
 	world := newFinanceShareWorld(t)
 	world.shareAllAsTap(t, world.ben.ID, nil, "transactions")
 	for name, variables := range map[string]map[string]any{
-		"both":    {"financeAccountId": world.checkingID, "ownerUserId": world.ada.ID},
+		"both":    {"financeAccountId": world.checkingId, "ownerUserId": world.ada.ID},
 		"neither": {},
 	} {
 		for kind, query := range map[string]string{"spending": allSpendingQuery, "transactions": allTransactionsQuery} {

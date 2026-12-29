@@ -177,7 +177,7 @@ func TestOnlyAConnectedAppRegistersAPhoneAndRemovingItSignsItOut(test *testing.T
 	if _, errors := world.ask(test, `mutation { RemoveAgentPhone(phoneId: "`+phone["id"].(string)+`") }`); len(errors) > 0 {
 		test.Fatalf("RemoveAgentPhone: %v", errors)
 	}
-	if world.worksOnTheAPI(appToken) {
+	if world.worksOnTheApi(appToken) {
 		test.Error("a removed phone's renewed token still works")
 	}
 }

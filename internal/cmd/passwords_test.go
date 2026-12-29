@@ -570,7 +570,7 @@ func TestPasswordsShare(test *testing.T) {
 	// the first key for him.
 	notices := recordKeyNotices(test)
 	fake.mustRun(testToken, "", "share", "--waiting")
-	if fake.items[firstItemID(fake)].keys["user-ben"] == nil {
+	if fake.items[firstItemId(fake)].keys["user-ben"] == nil {
 		test.Fatal("no key was sealed for Ben")
 	}
 	if lines := notices.lines(); len(lines) != 1 || lines[0] != "first key for ben recorded" {
@@ -611,7 +611,7 @@ func TestPasswordsShare(test *testing.T) {
 	if items := fake.list(testToken, ""); len(items) != 1 || !items[0].IsShared {
 		test.Fatalf("the owner's list does not mark the share: %+v", items)
 	}
-	keysBefore := fake.items[firstItemID(fake)].keys["user-ben"]
+	keysBefore := fake.items[firstItemId(fake)].keys["user-ben"]
 	fake.mustRun(testToken, "", "unshare", "example.com", "ben")
 	if fake.lastSetKeyCount != 0 {
 		test.Errorf("unshare sent %d keys", fake.lastSetKeyCount)
@@ -630,7 +630,7 @@ func TestPasswordsShare(test *testing.T) {
 	// with no terminal and no --force.
 	fake.mustRun(testToken, testPassphrase+"\n", "unlock", "--passphrase-stdin")
 	fake.mustRun(testToken, "", "share", "example.com", "ben")
-	if fake.items[firstItemID(fake)].keys["user-ben"] == nil {
+	if fake.items[firstItemId(fake)].keys["user-ben"] == nil {
 		test.Fatal("sharing with a person whose key is known sealed nothing")
 	}
 	// People who already have a key keep it: sharing again seals nothing.
@@ -651,7 +651,7 @@ func TestPasswordsShare(test *testing.T) {
 	if lines := notices.lines(); len(lines) != 1 || lines[0] != "ben's key changed (they set Passwords up again): compare codes with them; your code: teanode passwords code" {
 		test.Fatalf("notices: %q", lines)
 	}
-	if key := fake.items[firstItemID(fake)].keys["user-ben"]; key.RecipientPublicKey != fake.users[benToken].setup.PublicKey {
+	if key := fake.items[firstItemId(fake)].keys["user-ben"]; key.RecipientPublicKey != fake.users[benToken].setup.PublicKey {
 		test.Fatal("the new key was not sealed for")
 	}
 }
@@ -667,14 +667,14 @@ func TestPasswordsSharedItemsOpenOnlyFromTheirOwner(test *testing.T) {
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "shared-secret-example")
 	recordKeyNotices(test)
 	fake.mustRun(testToken, "", "share", "example.com", "ben")
-	itemID := firstItemID(fake)
+	itemId := firstItemId(fake)
 	adaSession := fake.sessionAs(testToken, testPassphrase)
 	items, err := adaSession.loadItems(false)
 	if err != nil || len(items) != 1 {
 		test.Fatalf("Ada's items: %v %d", err, len(items))
 	}
 	itemKey := items[0].ItemKey
-	genuine := fake.items[itemID].keys["user-ben"].ItemKeyByRecipientKey
+	genuine := fake.items[itemId].keys["user-ben"].ItemKeyByRecipientKey
 
 	fake.mustRun(benToken, "ben passphrase example\n", "unlock", "--passphrase-stdin")
 	if len(fake.list(benToken, "")) != 1 {
@@ -684,22 +684,22 @@ func TestPasswordsSharedItemsOpenOnlyFromTheirOwner(test *testing.T) {
 	// The server seals the item key for Ben itself, with its own key pair.
 	serverKeyPair, _ := passwords.GenerateKeyPair()
 	benPublicKey, _ := base64.StdEncoding.DecodeString(fake.users[benToken].setup.PublicKey)
-	planted, err := passwords.SealForKeyPair(serverKeyPair, benPublicKey, itemKey, passwords.ShareData(itemID, "user-ada", "user-ben"))
+	planted, err := passwords.SealForKeyPair(serverKeyPair, benPublicKey, itemKey, passwords.ShareData(itemId, "user-ada", "user-ben"))
 	if err != nil {
 		test.Fatal(err)
 	}
-	fake.items[itemID].keys["user-ben"].ItemKeyByRecipientKey = planted.String()
+	fake.items[itemId].keys["user-ben"].ItemKeyByRecipientKey = planted.String()
 	if shared := fake.list(benToken, ""); len(shared) != 0 {
 		test.Fatalf("an item sealed by the server opened for Ben: %+v", shared)
 	}
-	fake.items[itemID].keys["user-ben"].ItemKeyByRecipientKey = genuine
+	fake.items[itemId].keys["user-ben"].ItemKeyByRecipientKey = genuine
 	if len(fake.list(benToken, "")) != 1 {
 		test.Fatal("the genuine key stopped opening")
 	}
 
 	// The owner's key is the one Ben recorded; one that differs is accepted.
 	benSession := fake.sessionAs(benToken, "ben passphrase example")
-	view := &client.PasswordItemView{ID: itemID, OwnerUserID: "user-ada", OwnerName: "Ada", OwnerPublicKey: fake.users[testToken].setup.PublicKey, IsSharedWithMe: true}
+	view := &client.PasswordItemView{ID: itemId, OwnerUserID: "user-ada", OwnerName: "Ada", OwnerPublicKey: fake.users[testToken].setup.PublicKey, IsSharedWithMe: true}
 	if _, err := benSession.checkedOwnerKey(view); err != nil {
 		test.Fatalf("the owner's own key: %v", err)
 	}
@@ -743,7 +743,7 @@ func TestPasswordsPassphraseLineIsReadWhenUnlocked(test *testing.T) {
 	}
 }
 
-func firstItemID(fake *fakePasswordsServer) string {
+func firstItemId(fake *fakePasswordsServer) string {
 	for id := range fake.items {
 		return id
 	}
@@ -765,7 +765,7 @@ func TestPasswordsAgent(test *testing.T) {
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "agent-secret-example")
 
 	fake.mustRun(testToken, "", "agent", "on", "example.com", "--force")
-	item := fake.items[firstItemID(fake)]
+	item := fake.items[firstItemId(fake)]
 	if !item.isUsableByAgent {
 		test.Fatal("the agent may not use the item")
 	}

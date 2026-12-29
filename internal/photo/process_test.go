@@ -203,7 +203,7 @@ func (self *fixture) previewOf(photoId string, photoPreviewSize models.PhotoPrev
 	return found, content
 }
 
-func TestAJpegWithExifBecomesReadyWithItsDateAndPlaceAndUprightPreviews(test *testing.T) {
+func TestOneJPEGWithEXIFBecomesReadyWithItsDateAndPlaceAndUprightPreviews(test *testing.T) {
 	fixture := newFixture(test)
 	// Stored 800 wide and 400 high and marked as lying on its side (6: the
 	// top of the picture is on the right), so it is shown 400 wide and 800 high.
@@ -358,7 +358,7 @@ func TestAPictureDateWithNoOffsetIsAClockReadingInTheOwnersZone(test *testing.T)
 	}
 }
 
-func TestAPngWithoutMetadataGetsASizeAndPreviewsAndNoDate(test *testing.T) {
+func TestAPNGWithoutMetadataGetsASizeAndPreviewsAndNoDate(test *testing.T) {
 	fixture := newFixture(test)
 	var encoded bytes.Buffer
 	if err := png.Encode(&encoded, quadrants(30, 20)); err != nil {
@@ -626,7 +626,7 @@ func installFakeHeifDec(test *testing.T, decoded []byte) (ranMarker string) {
 	return ranMarker
 }
 
-func TestAHeicIsDecodedByHeifDecAndItsPreviewsComeFromThatPicture(test *testing.T) {
+func TestHEICDecodingUsesHEIFDecOutputForPreviews(test *testing.T) {
 	// What is checked is that processing asks for the program and uses what it
 	// wrote.
 	installFakeHeifDec(test, exifJpeg(test, 64, 32, 1))
@@ -656,7 +656,7 @@ func TestAHeicIsDecodedByHeifDecAndItsPreviewsComeFromThatPicture(test *testing.
 // heif-dec holds the whole picture it decodes, and a small file can claim a
 // huge one: the size the boxes give is bounded before the program is run, as a
 // JPEG's is before it is decoded, and the photo is failed at once.
-func TestAHeicClaimingAHugePictureIsFailedAtOnceAndHeifDecIsNeverRun(test *testing.T) {
+func TestOversizedHEICFailsBeforeHEIFDecRuns(test *testing.T) {
 	ranMarker := installFakeHeifDec(test, smallJpeg(test, 10))
 	fixture := newFixture(test)
 	for name, size := range map[string][2]uint32{"many-pixels": {16000, 4001}, "a-long-row": {70000, 10}} {
@@ -744,7 +744,7 @@ func TestAPictureKeptAsTheWrongTypeIsReadAsWhatItsBytesAre(test *testing.T) {
 // orientation of its EXIF block, which describes the pixels the camera stored:
 // the size read before decoding is swapped for a JPEG on its side and for no
 // other kind of file.
-func TestOnlyAJpegsSizeIsSwappedByItsExifOrientation(test *testing.T) {
+func TestOnlyTheJPEGSizeIsSwappedByItsEXIFOrientation(test *testing.T) {
 	fixture := newFixture(test)
 	content := exifJpeg(test, 64, 32, 6)
 	for contentType, want := range map[string][2]int{"image/jpeg": {32, 64}, "image/heic": {64, 32}, "image/heif": {64, 32}} {

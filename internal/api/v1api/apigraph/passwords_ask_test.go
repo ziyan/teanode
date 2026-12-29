@@ -32,7 +32,7 @@ func TestOnlyThePersonsOwnTapStartsARunThatMayUsePasswords(t *testing.T) {
 	operatorGrants := models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}, {Permission: models.PermissionAgentAct}})
 	for name, test := range map[string]struct {
 		principal      *api.Principal
-		conversationID string
+		conversationId string
 		surface        string
 		expected       bool
 	}{
@@ -44,15 +44,15 @@ func TestOnlyThePersonsOwnTapStartsARunThatMayUsePasswords(t *testing.T) {
 		"a token naming the extension":              {principal: &api.Principal{User: world.frank, Permissions: personGrants, CredentialKind: models.CredentialToken}, surface: "extension"},
 		"a request with no credential kind":         {principal: &api.Principal{User: world.frank, Permissions: personGrants}, surface: "drawer"},
 		"an operator signed in as the person":       {principal: &api.Principal{User: world.frank, Impersonator: world.heidi, Permissions: personGrants, CredentialKind: models.CredentialSession}, surface: "drawer"},
-		"an operator speaking into their dashboard": {principal: &api.Principal{User: world.frank, Permissions: operatorGrants, CredentialKind: models.CredentialSession}, conversationID: conversation.ID, surface: "drawer"},
-		"an operator's phone speaking into theirs":  {principal: &api.Principal{User: world.frank, Permissions: operatorGrants, CredentialKind: models.CredentialApp}, conversationID: conversation.ID, surface: "ios"},
+		"an operator speaking into their dashboard": {principal: &api.Principal{User: world.frank, Permissions: operatorGrants, CredentialKind: models.CredentialSession}, conversationId: conversation.ID, surface: "drawer"},
+		"an operator's phone speaking into theirs":  {principal: &api.Principal{User: world.frank, Permissions: operatorGrants, CredentialKind: models.CredentialApp}, conversationId: conversation.ID, surface: "ios"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var turn *AgentTurnView
 			dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 				ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), test.principal), tx)
 				var err error
-				if turn, err = world.graph.AskAgent(ctx, AskAgentArguments{Message: "What is on tomorrow?", ConversationID: test.conversationID, Surface: test.surface}); err != nil {
+				if turn, err = world.graph.AskAgent(ctx, AskAgentArguments{Message: "What is on tomorrow?", ConversationID: test.conversationId, Surface: test.surface}); err != nil {
 					t.Fatalf("AskAgent: %s", err)
 				}
 			})

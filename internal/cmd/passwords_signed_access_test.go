@@ -34,15 +34,15 @@ func (self sealedAccessSnapshot) showAgainOn(item *fakePasswordsItem) {
 // the fields, put another access record in them, and seal them again under the
 // same item key. The change function gets the record as raw JSON and returns
 // the one to write.
-func (self *fakePasswordsServer) replaceAccessOnServer(itemID string, change func(access map[string]any) map[string]any) {
+func (self *fakePasswordsServer) replaceAccessOnServer(itemId string, change func(access map[string]any) map[string]any) {
 	self.test.Helper()
-	itemKey := self.itemKeyOf(testToken, itemID)
-	item := self.items[itemID]
+	itemKey := self.itemKeyOf(testToken, itemId)
+	item := self.items[itemId]
 	sealed, err := passwords.ParseSealed(item.encryptedFields)
 	if err != nil {
 		self.test.Fatal(err)
 	}
-	plain, err := passwords.Open(itemKey, sealed, passwords.ItemFieldsData(itemID, passwords.ItemKind(item.itemKind)))
+	plain, err := passwords.Open(itemKey, sealed, passwords.ItemFieldsData(itemId, passwords.ItemKind(item.itemKind)))
 	if err != nil {
 		self.test.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func (self *fakePasswordsServer) replaceAccessOnServer(itemID string, change fun
 	if err != nil {
 		self.test.Fatal(err)
 	}
-	resealed, err := passwords.Seal(itemKey, forged, passwords.ItemFieldsData(itemID, passwords.ItemKind(item.itemKind)))
+	resealed, err := passwords.Seal(itemKey, forged, passwords.ItemFieldsData(itemId, passwords.ItemKind(item.itemKind)))
 	if err != nil {
 		self.test.Fatal(err)
 	}
@@ -77,22 +77,22 @@ func shareWithBenAndAgent(test *testing.T, fake *fakePasswordsServer) string {
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "shared-secret-example")
 	fake.mustRun(testToken, "", "share", "example.com", "ben")
 	fake.mustRun(testToken, "", "agent", "on", "example.com", "--force")
-	return firstItemID(fake)
+	return firstItemId(fake)
 }
 
 // openedItem opens one owned item the way a command does.
-func (self *fakePasswordsServer) openedItem(itemID string) *passwordsItem {
+func (self *fakePasswordsServer) openedItem(itemId string) *passwordsItem {
 	self.test.Helper()
 	items, err := self.sessionAs(testToken, testPassphrase).loadItems(true)
 	if err != nil {
 		self.test.Fatal(err)
 	}
 	for _, item := range items {
-		if item.View.ID == itemID {
+		if item.View.ID == itemId {
 			return item
 		}
 	}
-	self.test.Fatalf("no item %s", itemID)
+	self.test.Fatalf("no item %s", itemId)
 	return nil
 }
 
@@ -123,9 +123,9 @@ func TestPasswordsForgedAccessRecordReachesNobody(test *testing.T) {
 	for name, forge := range forgeries {
 		test.Run(name, func(test *testing.T) {
 			fake, _, _ := agentFake(test)
-			itemID := shareWithBenAndAgent(test, fake)
-			item := fake.items[itemID]
-			fake.replaceAccessOnServer(itemID, forge)
+			itemId := shareWithBenAndAgent(test, fake)
+			item := fake.items[itemId]
+			fake.replaceAccessOnServer(itemId, forge)
 
 			// The server's flag still says the agent may use it; the list does
 			// not repeat that, and says the sharing could not be checked.
@@ -136,7 +136,7 @@ func TestPasswordsForgedAccessRecordReachesNobody(test *testing.T) {
 			if listed[0].IsUsableByAgent || listed[0].SharingCheckVerdict != "notChecked" {
 				test.Errorf("list --json: %+v", listed[0])
 			}
-			wanted := "sharing could not be checked: run teanode passwords share " + itemID
+			wanted := "sharing could not be checked: run teanode passwords share " + itemId
 			for _, command := range [][]string{{"list"}, {"show", "example.com"}} {
 				if output := fake.mustRun(testToken, "", command...); !strings.Contains(output, wanted) {
 					test.Errorf("%v did not say %q:\n%s", command, wanted, output)
@@ -179,10 +179,10 @@ func TestPasswordsForgedAccessRecordReachesNobody(test *testing.T) {
 // sharing it: the record is signed one version above the highest seen.
 func TestPasswordsSharingIsSetAgainAfterItCouldNotBeChecked(test *testing.T) {
 	fake, _, _ := agentFake(test)
-	itemID := shareWithBenAndAgent(test, fake)
-	item := fake.items[itemID]
-	versionBefore := fake.openedItemAccess(testToken, testPassphrase, itemID).RecordVersion
-	fake.replaceAccessOnServer(itemID, func(access map[string]any) map[string]any {
+	itemId := shareWithBenAndAgent(test, fake)
+	item := fake.items[itemId]
+	versionBefore := fake.openedItemAccess(testToken, testPassphrase, itemId).RecordVersion
+	fake.replaceAccessOnServer(itemId, func(access map[string]any) map[string]any {
 		delete(access, "recordMac")
 		return access
 	})
@@ -190,16 +190,16 @@ func TestPasswordsSharingIsSetAgainAfterItCouldNotBeChecked(test *testing.T) {
 
 	// Sharing is not added to what the server lists: the people on it are taken
 	// off first, and the sentence says so.
-	if _, err := fake.run(testToken, "", "share", "example.com", "ben"); err == nil || !strings.Contains(err.Error(), "teanode passwords unshare "+itemID) {
+	if _, err := fake.run(testToken, "", "share", "example.com", "ben"); err == nil || !strings.Contains(err.Error(), "teanode passwords unshare "+itemId) {
 		test.Fatalf("share on an unchecked item that the server lists people on: %v", err)
 	}
-	if _, err := fake.run(testToken, "", "agent", "on", "example.com", "--force"); err == nil || !strings.Contains(err.Error(), "teanode passwords unshare "+itemID) {
+	if _, err := fake.run(testToken, "", "agent", "on", "example.com", "--force"); err == nil || !strings.Contains(err.Error(), "teanode passwords unshare "+itemId) {
 		test.Fatalf("agent on on an unchecked item that the server lists people on: %v", err)
 	}
 	// Taking Ben off takes everyone off and gives the item a new key with a
 	// freshly signed record that reaches nobody and gives the agent nothing.
 	fake.mustRun(testToken, "", "unshare", "example.com", "ben")
-	opened := fake.openedItem(itemID)
+	opened := fake.openedItem(itemId)
 	if opened.AccessCheck != accessCheckVerified || len(opened.VerifiedAccess.Grantees) != 0 || opened.VerifiedAccess.IsUsableByAgent || opened.VerifiedAccess.RecordVersion != versionBefore+1 {
 		test.Fatalf("after unshare: check %v record %+v (version was %d)", opened.AccessCheck, opened.VerifiedAccess, versionBefore)
 	}
@@ -207,7 +207,7 @@ func TestPasswordsSharingIsSetAgainAfterItCouldNotBeChecked(test *testing.T) {
 		test.Fatalf("after unshare the server still holds keys: %+v", item)
 	}
 	fake.mustRun(testToken, "", "share", "example.com", "ben")
-	if access := fake.openedItemAccess(testToken, testPassphrase, itemID); len(access.Grantees) != 1 || access.RecordVersion != versionBefore+2 {
+	if access := fake.openedItemAccess(testToken, testPassphrase, itemId); len(access.Grantees) != 1 || access.RecordVersion != versionBefore+2 {
 		test.Fatalf("after share: %+v", access)
 	}
 }
@@ -223,22 +223,22 @@ func TestPasswordsReplayedAccessRecordIsRefused(test *testing.T) {
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "shared-secret-example")
 	fake.mustRun(testToken, "", "share", "example.com", "ben")
 	fake.mustRun(testToken, "", "share", "example.com", "cora")
-	itemID := firstItemID(fake)
-	item := fake.items[itemID]
+	itemId := firstItemId(fake)
+	item := fake.items[itemId]
 	old := snapshotOf(item)
-	oldVersion := fake.openedItemAccess(testToken, testPassphrase, itemID).RecordVersion
+	oldVersion := fake.openedItemAccess(testToken, testPassphrase, itemId).RecordVersion
 
 	// Cora is taken off, which re-keys the item with a newer record.
 	fake.mustRun(testToken, "", "unshare", "example.com", "cora")
-	if now := fake.openedItemAccess(testToken, testPassphrase, itemID); now.RecordVersion <= oldVersion || len(now.Grantees) != 1 {
+	if now := fake.openedItemAccess(testToken, testPassphrase, itemId); now.RecordVersion <= oldVersion || len(now.Grantees) != 1 {
 		test.Fatalf("after unshare: %+v", now)
 	}
 
 	// The server shows the old fields and key again, lists Cora on it again
 	// with the key she had, and marks the item as needing a new key.
 	old.showAgainOn(item)
-	coraUserID := "user-cora"
-	item.grantees = append(item.grantees, &client.PasswordShareGranteeInput{GranteeUserID: &coraUserID})
+	coraUserId := "user-cora"
+	item.grantees = append(item.grantees, &client.PasswordShareGranteeInput{GranteeUserID: &coraUserId})
 	item.keys["user-cora"] = &client.PasswordShareKeyInput{RecipientUserID: "user-cora", RecipientPublicKey: fake.users[coraToken].setup.PublicKey, ItemKeyByRecipientKey: "{}"}
 	item.needsNewKey = true
 
@@ -270,7 +270,7 @@ func TestPasswordsReplayedAccessRecordIsRefused(test *testing.T) {
 
 	// The person sets it again by taking everyone off and sharing.
 	fake.mustRun(testToken, "", "unshare", "example.com")
-	opened := fake.openedItem(itemID)
+	opened := fake.openedItem(itemId)
 	if opened.AccessCheck != accessCheckVerified || len(opened.VerifiedAccess.Grantees) != 0 || opened.VerifiedAccess.RecordVersion <= oldVersion+1 {
 		test.Fatalf("after unshare: check %v record %+v", opened.AccessCheck, opened.VerifiedAccess)
 	}
@@ -285,8 +285,8 @@ func TestPasswordsAutomaticRekeyNeverWidens(test *testing.T) {
 	automaticRekeyWait = 0
 	test.Cleanup(func() { automaticRekeyWait = original })
 	fake, _, _ := agentFake(test)
-	itemID := shareWithBenAndAgent(test, fake)
-	item := fake.items[itemID]
+	itemId := shareWithBenAndAgent(test, fake)
+	item := fake.items[itemId]
 
 	// A computer that remembers Ben holding a key and the agent's copy seals
 	// for both.
@@ -305,14 +305,14 @@ func TestPasswordsAutomaticRekeyNeverWidens(test *testing.T) {
 	rekeysBefore := fake.rekeyCount
 	agentCopyBefore := item.itemKeyByAgentKey
 	_, err := fake.run(testToken, "", "edit", "example.com", "--user-name", "ada again")
-	if err == nil || !strings.Contains(err.Error(), "needs you: teanode passwords rekey "+itemID) {
+	if err == nil || !strings.Contains(err.Error(), "needs you: teanode passwords rekey "+itemId) {
 		test.Errorf("a computer that remembers nothing: %v", err)
 	}
 	if fake.rekeyCount != rekeysBefore || item.itemKeyByAgentKey != agentCopyBefore {
 		test.Error("a computer that remembers nothing gave the item a new key or the agent a copy")
 	}
 	// The record still says the agent may use it: only the person narrows it.
-	if access := fake.openedItemAccess(testToken, testPassphrase, itemID); !access.IsUsableByAgent || len(access.Grantees) != 1 {
+	if access := fake.openedItemAccess(testToken, testPassphrase, itemId); !access.IsUsableByAgent || len(access.Grantees) != 1 {
 		test.Errorf("the record was cut: %+v", access)
 	}
 
@@ -346,16 +346,16 @@ func TestPasswordsRolledBackRecordDoesNotGiveANewKeyToThePersonTakenOff(test *te
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "shared-secret-example")
 	fake.mustRun(testToken, "", "share", "example.com", "ben")
 	fake.mustRun(testToken, "", "share", "example.com", "cora")
-	itemID := firstItemID(fake)
-	item := fake.items[itemID]
+	itemId := firstItemId(fake)
+	item := fake.items[itemId]
 	old := snapshotOf(item)
 	fake.mustRun(testToken, "", "unshare", "example.com", "cora")
 
 	// Another computer (nothing remembered) is shown the old record, with the
 	// item marked as needing a new key and Cora listed on it again.
 	old.showAgainOn(item)
-	coraUserID := "user-cora"
-	item.grantees = append(item.grantees, &client.PasswordShareGranteeInput{GranteeUserID: &coraUserID})
+	coraUserId := "user-cora"
+	item.grantees = append(item.grantees, &client.PasswordShareGranteeInput{GranteeUserID: &coraUserId})
 	item.needsNewKey = true
 	forgetRememberedItems(test)
 
@@ -373,8 +373,8 @@ func TestPasswordsRolledBackRecordDoesNotGiveANewKeyToThePersonTakenOff(test *te
 func TestPasswordsAutomaticRekeysAreSpacedAndLimited(test *testing.T) {
 	fake, _, _ := agentFake(test)
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "shared-secret-example")
-	itemID := firstItemID(fake)
-	item := fake.items[itemID]
+	itemId := firstItemId(fake)
+	item := fake.items[itemId]
 
 	item.needsNewKey = true
 	fake.mustRun(testToken, "", "edit", "example.com", "--user-name", "ada")
@@ -382,7 +382,7 @@ func TestPasswordsAutomaticRekeysAreSpacedAndLimited(test *testing.T) {
 		test.Fatalf("the first automatic re-key: %d", fake.rekeyCount)
 	}
 	item.needsNewKey = true
-	if _, err := fake.run(testToken, "", "edit", "example.com", "--user-name", "ada again"); err == nil || !strings.Contains(err.Error(), "teanode passwords rekey "+itemID) {
+	if _, err := fake.run(testToken, "", "edit", "example.com", "--user-name", "ada again"); err == nil || !strings.Contains(err.Error(), "teanode passwords rekey "+itemId) {
 		test.Fatalf("the second automatic re-key within the wait: %v", err)
 	}
 	if fake.rekeyCount != 1 || !item.needsNewKey {
@@ -397,7 +397,7 @@ func TestPasswordsAutomaticRekeysAreSpacedAndLimited(test *testing.T) {
 	// The limit for one command.
 	session := fake.sessionAs(testToken, testPassphrase)
 	session.automaticRekeyCount = automaticRekeyLimit
-	opened := fake.openedItem(itemID)
+	opened := fake.openedItem(itemId)
 	if _, err := session.rekeyItem(opened, nil, rekeyAutomatic); err == nil || !strings.Contains(err.Error(), "rekey") {
 		test.Errorf("past the limit: %v", err)
 	}
@@ -429,15 +429,15 @@ func forgetRememberedItems(test *testing.T) {
 func TestPasswordsRemembersTheHighestRecordVersion(test *testing.T) {
 	fake, _, _ := agentFake(test)
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "shared-secret-example")
-	itemID := firstItemID(fake)
+	itemId := firstItemId(fake)
 	remembered := func() passwordsKnownItem {
 		file, err := readPasswordsKnownKeysFile(knownKeysFile(test))
 		if err != nil {
 			test.Fatal(err)
 		}
 		for _, items := range file.Items {
-			if items[itemID] != nil {
-				return *items[itemID]
+			if items[itemId] != nil {
+				return *items[itemId]
 			}
 		}
 		return passwordsKnownItem{}
@@ -475,7 +475,7 @@ func TestPasswordsShareKeysCarryTheItemKey(test *testing.T) {
 	fake, _, _ := agentFake(test)
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "shared-secret-example")
 	fake.mustRun(testToken, "", "share", "example.com", "ben")
-	item := fake.items[firstItemID(fake)]
+	item := fake.items[firstItemId(fake)]
 	key := item.keys["user-ben"]
 	if key == nil || key.ItemKey == "" || key.ItemKey != item.itemKey {
 		test.Fatalf("the stored share key does not name the item key: %+v", key)
@@ -541,7 +541,7 @@ func TestPasswordsAnOwnerKeyThatDiffersIsAcceptedEachTime(test *testing.T) {
 func TestPasswordsAgentFlagNeedsTheSignedRecordToo(test *testing.T) {
 	fake, _, _ := agentFake(test)
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "never-for-the-agent-example")
-	item := fake.items[firstItemID(fake)]
+	item := fake.items[firstItemId(fake)]
 	item.isUsableByAgent = true
 	if shown := fake.list(testToken, ""); len(shown) != 1 || shown[0].IsUsableByAgent {
 		test.Fatalf("the server's flag alone was shown: %+v", shown)
@@ -563,17 +563,17 @@ func TestPasswordsAgentFlagNeedsTheSignedRecordToo(test *testing.T) {
 func TestPasswordsDeleteForeverNeedsATap(test *testing.T) {
 	fake, _, _ := agentFake(test)
 	fake.mustRun(testToken, "", "add", "example.com", "--password", "secret-example")
-	itemID := firstItemID(fake)
+	itemId := firstItemId(fake)
 	fake.mustRun(testToken, "", "delete", "example.com")
 	fake.mustRun(testToken, "", "lock")
 
 	fake.isTapRefused = true
 	listedBefore := fake.operationCount("ListPasswordItems")
-	_, err := fake.run(testToken, "", "delete", itemID, "--forever", "--force")
+	_, err := fake.run(testToken, "", "delete", itemId, "--forever", "--force")
 	if err == nil || !strings.HasPrefix(err.Error(), "Removing an item for good") || !strings.Contains(err.Error(), "dashboard") || strings.Contains(err.Error(), "passphrase") {
 		test.Fatalf("delete --forever without a tap: %v", err)
 	}
-	if fake.operationCount("ListPasswordItems") != listedBefore || fake.items[itemID] == nil {
+	if fake.operationCount("ListPasswordItems") != listedBefore || fake.items[itemId] == nil {
 		test.Fatal("the command went on to open Passwords or removed the item")
 	}
 
@@ -584,8 +584,8 @@ func TestPasswordsDeleteForeverNeedsATap(test *testing.T) {
 	if _, err := fake.run(testToken, "", "delete", "alive.example.com", "--forever", "--force"); err == nil || !strings.Contains(err.Error(), "not deleted") {
 		test.Errorf("a live item: %v", err)
 	}
-	output := fake.mustRun(testToken, "", "delete", itemID, "--forever", "--force")
-	if fake.items[itemID] != nil || !strings.Contains(output, "removed example.com for good") {
+	output := fake.mustRun(testToken, "", "delete", itemId, "--forever", "--force")
+	if fake.items[itemId] != nil || !strings.Contains(output, "removed example.com for good") {
 		test.Fatalf("delete --forever: %q", output)
 	}
 	if len(fake.items) != 1 {

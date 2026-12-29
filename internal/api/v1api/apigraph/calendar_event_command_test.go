@@ -38,7 +38,7 @@ func (self *eventAcceptanceMailer) AcceptSubmission(_ context.Context, transacti
 
 func calendarEventFixture(test *testing.T) (db.Database, *graph, *api.Principal, SaveCalendarEventArguments, *eventAcceptanceMailer) {
 	test.Helper()
-	database, resolver, principal, _, _ := submissionAPIFixture(test)
+	database, resolver, principal, _, _ := submissionApiFixture(test)
 	principal.Permissions = models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionCalendarUse}, {Permission: models.PermissionMailSend}})
 	arguments := SaveCalendarEventArguments{Summary: new("Fixture meeting"), StartsAt: new("2030-01-02T10:00:00Z"), EndsAt: new("2030-01-02T11:00:00Z"), Attendees: new([]string{"guest@example.net"})}
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {

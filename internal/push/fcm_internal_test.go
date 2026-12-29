@@ -85,7 +85,7 @@ func newFakeGoogle(test *testing.T) (*fakeGoogle, *FCM, *rsa.PrivateKey) {
 }
 
 // testServiceAccount is a service account's JSON file around key.
-func testServiceAccount(test *testing.T, key *rsa.PrivateKey, tokenURI string) string {
+func testServiceAccount(test *testing.T, key *rsa.PrivateKey, tokenUri string) string {
 	test.Helper()
 	encoded, err := x509.MarshalPKCS8PrivateKey(key)
 	if err != nil {
@@ -94,7 +94,7 @@ func testServiceAccount(test *testing.T, key *rsa.PrivateKey, tokenURI string) s
 	file, err := json.Marshal(map[string]string{
 		"type": "service_account", "project_id": "example-project", "private_key_id": "0123456789abcdef",
 		"private_key":  string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: encoded})),
-		"client_email": "relay@example-project.iam.example.net", "token_uri": tokenURI,
+		"client_email": "relay@example-project.iam.example.net", "token_uri": tokenUri,
 	})
 	if err != nil {
 		test.Fatalf("Marshal: %s", err)

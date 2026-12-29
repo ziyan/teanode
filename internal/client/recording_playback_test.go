@@ -45,11 +45,11 @@ func TestPlaybackReceiptsCannotRedirectOwnedDownloads(test *testing.T) {
 					downloadRequestCount++
 					test.Fatal("invalid preview reached the byte route")
 				}
-				responseJSON, err := json.Marshal(map[string]any{"data": map[string]any{"PrepareRecordingPlayback": playback}})
+				responseJson, err := json.Marshal(map[string]any{"data": map[string]any{"PrepareRecordingPlayback": playback}})
 				if err != nil {
 					test.Fatal(err)
 				}
-				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(responseJSON))}, nil
+				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(responseJson))}, nil
 			})}})
 			if err != nil {
 				test.Fatal(err)

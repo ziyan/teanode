@@ -130,14 +130,14 @@ func TestASourceIsAddedOfAType(t *testing.T) {
 		if saved.Kind != models.SourceComputer || saved.Specification.Format != models.FormatTyped || saved.Specification.Type != "invented-notes" || saved.Name != "invented-notes" {
 			t.Errorf("the source is %+v", saved)
 		}
-		if !sameJSON(saved.Specification.Settings, `{"notebook":"work","tags":["a","b"]}`) {
+		if !sameJson(saved.Specification.Settings, `{"notebook":"work","tags":["a","b"]}`) {
 			t.Errorf("the settings kept are %s", saved.Specification.Settings)
 		}
 
 		// Changing one setting of it keeps its type; giving no settings
 		// keeps the ones it had.
 		renamed, err := resolver.SaveAgentKnowledgeSource(ctx, SaveAgentKnowledgeSourceArguments{SourceID: sourceId, Name: "work notes"})
-		if err != nil || !sameJSON(renamed.Specification.Settings, `{"notebook":"work","tags":["a","b"]}`) {
+		if err != nil || !sameJson(renamed.Specification.Settings, `{"notebook":"work","tags":["a","b"]}`) {
 			t.Errorf("a rename changed the settings: %v, %s", renamed, err)
 		}
 
@@ -175,7 +175,7 @@ func TestASourceIsAddedOfAType(t *testing.T) {
 	})
 }
 
-func sameJSON(got json.RawMessage, want string) bool {
+func sameJson(got json.RawMessage, want string) bool {
 	var left, right any
 	if json.Unmarshal(got, &left) != nil || json.Unmarshal([]byte(want), &right) != nil {
 		return false

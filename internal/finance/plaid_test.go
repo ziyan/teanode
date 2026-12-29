@@ -106,15 +106,15 @@ func TestPlaidSyncPagesSignsAndKeepsMetadata(t *testing.T) {
 	if len(result.Added) != 3 {
 		t.Fatalf("added %d transactions, want 3 (the modified one replaces its first copy)", len(result.Added))
 	}
-	amountByID := map[string]string{}
+	amountById := map[string]string{}
 	for _, transaction := range result.Added {
-		amountByID[transaction.ProviderTransactionID] = transaction.Amount
+		amountById[transaction.ProviderTransactionID] = transaction.Amount
 	}
 	// Plaid's positive is money out; ours is negative. The modified copy
 	// of transaction-1 wins over the added one.
 	for transactionId, want := range map[string]string{"transaction-1": "-13.0000", "transaction-2": "2000.1000", "transaction-3": "-0.1000"} {
-		if amountByID[transactionId] != want {
-			t.Errorf("%s amount %q, want %q", transactionId, amountByID[transactionId], want)
+		if amountById[transactionId] != want {
+			t.Errorf("%s amount %q, want %q", transactionId, amountById[transactionId], want)
 		}
 	}
 	pending := result.Added[2]

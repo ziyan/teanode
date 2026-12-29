@@ -131,7 +131,7 @@ func TestASetupProfileHasMailCalendarsAndContacts(t *testing.T) {
 	}
 }
 
-func TestWithoutADAVHostTheProfileIsMailOnly(t *testing.T) {
+func TestWithoutAdavHostTheProfileIsMailOnly(t *testing.T) {
 	profile := &mailbox.SetupProfile{
 		Address: "robin@example.com", Password: "secret", IMAPHost: "mail.example.com", IMAPPort: 143,
 		SubmissionHost: "mail.example.com", SubmissionPort: 587, Identifier: "com.teanode.profile.m1",

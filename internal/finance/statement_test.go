@@ -209,13 +209,13 @@ func TestStatementImportOfACreditLine(test *testing.T) {
 // the optional FI block split the account in two.
 func TestStatementAccountIsOneWhateverTheInstitutionBlockSays(test *testing.T) {
 	test.Parallel()
-	withInstitutionID := inventedCardDocument()
+	withInstitutionId := inventedCardDocument()
 	withOrganizationOnly := inventedCardDocument()
 	withOrganizationOnly.InstitutionID = ""
 	withoutInstitution := inventedCardDocument()
 	withoutInstitution.InstitutionID, withoutInstitution.InstitutionOrganization = "", ""
 	var providerAccountIds []string
-	for _, document := range []*ofx.Document{withInstitutionID, withOrganizationOnly, withoutInstitution} {
+	for _, document := range []*ofx.Document{withInstitutionId, withOrganizationOnly, withoutInstitution} {
 		statementImport, err := NewStatementImport(inventedAccountKey, document, document.Statements[0], nil)
 		if err != nil {
 			test.Fatal(err)

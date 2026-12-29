@@ -103,7 +103,7 @@ func (self *device) join() {
 		self.t.Fatal(err)
 	}
 	<-gathered
-	answerSDP, err := self.server.Join(self.callId, self.userId, self.connection.LocalDescription().SDP, self.shouldTellSpeaker, func(signal Signal) {
+	answerSdp, err := self.server.Join(self.callId, self.userId, self.connection.LocalDescription().SDP, self.shouldTellSpeaker, func(signal Signal) {
 		if signal.SpeakingUserID != "" {
 			func() {
 				self.mutex.Lock()
@@ -117,18 +117,18 @@ func (self *device) join() {
 	if err != nil {
 		self.t.Fatalf("Join: %s", err)
 	}
-	if err := self.connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answerSDP}); err != nil {
+	if err := self.connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answerSdp}); err != nil {
 		self.t.Fatalf("the server's answer: %s", err)
 	}
 }
 
-func (self *device) answerOffer(offerSDP string) {
+func (self *device) answerOffer(offerSdp string) {
 	self.signaling.Lock()
 	defer self.signaling.Unlock()
 	if self.connection.ConnectionState() == webrtc.PeerConnectionStateClosed {
 		return
 	}
-	if err := self.connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offerSDP}); err != nil {
+	if err := self.connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offerSdp}); err != nil {
 		self.problem("the server's offer: " + err.Error())
 		return
 	}
@@ -190,7 +190,7 @@ func (self *device) speakAt(stop <-chan struct{}, level uint8) {
 				Header:  rtp.Header{Version: 2, PayloadType: 111, SequenceNumber: sequence, Timestamp: uint32(sequence) * 960, SSRC: 1234},
 				Payload: []byte{0xf8, 0xff, 0xfe},
 			}
-			if levelId := self.audioLevelID(); levelId != 0 {
+			if levelId := self.audioLevelId(); levelId != 0 {
 				_ = packet.SetExtension(levelId, []byte{level})
 			}
 			_ = self.microphone.WriteRTP(packet)
@@ -199,7 +199,7 @@ func (self *device) speakAt(stop <-chan struct{}, level uint8) {
 }
 
 // audioLevelID is the number the connection gave the loudness extension.
-func (self *device) audioLevelID() uint8 {
+func (self *device) audioLevelId() uint8 {
 	for _, sender := range self.connection.GetSenders() {
 		if sender.Track() != self.microphone {
 			continue

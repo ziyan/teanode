@@ -76,7 +76,7 @@ func TestReadMetadataDateWithoutOffsetIsAWallClockInUTC(t *testing.T) {
 	}
 }
 
-func TestReadMetadataJPEGWithoutExif(t *testing.T) {
+func TestReadMetadataJPEGWithoutEXIF(t *testing.T) {
 	metadata, err := readMetadataFrom(t, jpegWith(t, image.NewRGBA(image.Rect(0, 0, 12, 7)), nil))
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +109,7 @@ func TestReadMetadataLeavesOutValuesItCannotUse(t *testing.T) {
 
 // A camera whose clock was never set writes the year its clock starts at, and
 // a date far ahead is a clock set wrong; neither is when the photo was taken.
-func TestParseExifDateRefusesDatesNobodyTookAPhotoOn(t *testing.T) {
+func TestParseEXIFDateRefusesDatesNobodyTookAPhotoOn(t *testing.T) {
 	now := time.Now().UTC()
 	for name, text := range map[string]string{
 		"the epoch":         "1970:01:01 00:00:00",
@@ -182,7 +182,7 @@ func TestReadMetadataFromHEIC(t *testing.T) {
 	}
 }
 
-func TestReadMetadataFromHEICWithoutExifUsesTheSizeProperty(t *testing.T) {
+func TestReadMetadataFromHEICWithoutEXIFUsesTheSizeProperty(t *testing.T) {
 	metadata, err := readMetadataFrom(t, buildHeif(heifOptions{locationVersion: 1, infeVersion: 2}, nil))
 	if err != nil {
 		t.Fatal(err)
@@ -192,7 +192,7 @@ func TestReadMetadataFromHEICWithoutExifUsesTheSizeProperty(t *testing.T) {
 	}
 }
 
-func TestReadMetadataFromHEICExifWithoutSizeUsesTheSizeProperty(t *testing.T) {
+func TestReadMetadataFromHEICEXIFWithoutSizeUsesTheSizeProperty(t *testing.T) {
 	tiff := buildTiff(binary.LittleEndian, []testEntry{asciiEntry(tagMake, "Example Camera Co")}, nil, nil)
 	metadata, err := readMetadataFrom(t, buildHeif(heifOptions{locationVersion: 1, hasExif: true, infeVersion: 2}, tiff))
 	if err != nil {

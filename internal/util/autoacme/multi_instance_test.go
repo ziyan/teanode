@@ -108,7 +108,7 @@ func TestHTTP01ChallengePresentedByOneIsAnsweredByTheOther(t *testing.T) {
 	answering := shared.instance(t, "http-01", nil)
 
 	challenges := challengesFor("mail.example.com")
-	if err := ordering.httpSolver.Present(t.Context(), &fakeACMEClient{}, challenges); err != nil {
+	if err := ordering.httpSolver.Present(t.Context(), &fakeAcmeClient{}, challenges); err != nil {
 		t.Fatalf("failed to present: %s", err)
 	}
 
@@ -134,7 +134,7 @@ func TestTLSALPN01ChallengePresentedByOneIsAnsweredByTheOther(t *testing.T) {
 	answering := shared.instance(t, "tls-alpn-01", nil)
 
 	challenges := challengesFor("mail.example.com")
-	if err := ordering.alpnSolver.Present(t.Context(), &fakeACMEClient{}, challenges); err != nil {
+	if err := ordering.alpnSolver.Present(t.Context(), &fakeAcmeClient{}, challenges); err != nil {
 		t.Fatalf("failed to present: %s", err)
 	}
 

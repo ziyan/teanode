@@ -146,7 +146,7 @@ func (self *signInWorld) askWith(t *testing.T, credentialKind models.CredentialK
 }
 
 // worksOnTheAPI says whether a token is taken at the GraphQL endpoint.
-func (self *signInWorld) worksOnTheAPI(token string) bool {
+func (self *signInWorld) worksOnTheApi(token string) bool {
 	request := httptest.NewRequest(http.MethodPost, api.PathGraphQL, nil)
 	request.Header.Set("Authorization", "Bearer "+token)
 	username, ok := self.authenticator.Authenticate(request)
@@ -214,7 +214,7 @@ func TestAnAppConnectsWithACodeAndGetsTheWholeAPI(test *testing.T) {
 	if token == "" || answer["scope"] != "api" || answer["refresh_token"] == "" {
 		test.Fatalf("the app was answered %v", answer)
 	}
-	if !world.worksOnTheAPI(token) {
+	if !world.worksOnTheApi(token) {
 		test.Error("the connected token is not taken by the API")
 	}
 	if again := exchange(appClient); again["error"] != "invalid_grant" {
@@ -257,7 +257,7 @@ func TestTheConsentPageNeverGrantsTheWholeAPI(test *testing.T) {
 	if token == "" || answer["scope"] != "mcp" {
 		test.Fatalf("the app's consent was answered %v", answer)
 	}
-	if world.worksOnTheAPI(token) {
+	if world.worksOnTheApi(token) {
 		test.Error("a token from the consent page was taken by the whole API")
 	}
 }
@@ -290,7 +290,7 @@ func TestAnInstalledAppNamingTheAPISignsInToTheWholeAccount(test *testing.T) {
 		"code": {redirect.Query().Get("code")}, "code_verifier": {"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"},
 	})
 	token, _ := answer["access_token"].(string)
-	if token == "" || answer["scope"] != "api" || !world.worksOnTheAPI(token) {
+	if token == "" || answer["scope"] != "api" || !world.worksOnTheApi(token) {
 		test.Fatalf("the app's sign-in was answered %v", answer)
 	}
 
@@ -380,7 +380,7 @@ func TestOnlyASignInMadeAtATapGivesTheAppItsMark(test *testing.T) {
 	} {
 		answer := test2.signIn(test2.made)
 		token, _ := answer["access_token"].(string)
-		if token == "" || !world.worksOnTheAPI(token) {
+		if token == "" || !world.worksOnTheApi(token) {
 			test.Errorf("%s: the sign-in was answered %v", name, answer)
 			continue
 		}
@@ -422,7 +422,7 @@ func TestAnotherAppsConsentIsNotAPersonsTap(test *testing.T) {
 			"code": {approved.Query().Get("code")}, "code_verifier": {"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"},
 		})
 		token, _ := answer["access_token"].(string)
-		if token == "" || !world.worksOnTheAPI(token) {
+		if token == "" || !world.worksOnTheApi(token) {
 			test.Errorf("%s: the sign-in was answered %v", name, answer)
 			continue
 		}
@@ -479,7 +479,7 @@ func TestOnlyTheTeaNodeAppCollectsTheAppMarkWithAConnectCode(test *testing.T) {
 			"connect_code": {world.connectCode(test)}, "device_name": {"a test phone"},
 		})
 		token, _ := answer["access_token"].(string)
-		if token == "" || !world.worksOnTheAPI(token) {
+		if token == "" || !world.worksOnTheApi(token) {
 			test.Errorf("%s: the sign-in was answered %v", name, answer)
 			continue
 		}

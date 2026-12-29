@@ -24,14 +24,14 @@ type socketWorld struct {
 	*impersonationWorld
 	resolver *graph
 	token    string
-	tokenID  string
+	tokenId  string
 }
 
 func newSocketWorld(t *testing.T) *socketWorld {
 	t.Helper()
 	world := &socketWorld{impersonationWorld: newImpersonationWorld(t)}
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
-		grantMCPPermissions(t, tx, world.person, models.PermissionAgentUse)
+		grantMcpPermissions(t, tx, world.person, models.PermissionAgentUse)
 		if _, err := tx.CreateAgent(&models.Agent{UserID: world.person.ID, Enabled: true, Name: "Bertie"}); err != nil {
 			t.Fatalf("CreateAgent: %s", err)
 		}
@@ -49,7 +49,7 @@ func newSocketWorld(t *testing.T) *socketWorld {
 	if err != nil {
 		t.Fatalf("IssueToken: %s", err)
 	}
-	world.token, world.tokenID = value, stored.ID
+	world.token, world.tokenId = value, stored.ID
 
 	// Not parallel, so nothing else is reading this while it is short.
 	previous := socketRecheckInterval
@@ -121,7 +121,7 @@ func untilRefused(t *testing.T, connection *websocket.Conn, ping map[string]any)
 
 func (self *socketWorld) revokeToken(t *testing.T) {
 	t.Helper()
-	if err := self.database.RevokeToken(self.tokenID, time.Now()); err != nil {
+	if err := self.database.RevokeToken(self.tokenId, time.Now()); err != nil {
 		t.Fatalf("RevokeToken: %s", err)
 	}
 }

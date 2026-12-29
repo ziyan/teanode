@@ -843,7 +843,7 @@ func TestCompleteFinanceLinkEndsALinkItCannotKeep(test *testing.T) {
 }
 
 // A used setup token says so, and nothing is made.
-func TestLinkSimpleFINRefusesAUsedToken(test *testing.T) {
+func TestLinkSimpleFinRefusesAUsedToken(test *testing.T) {
 	fixture := newFinanceFixture(test, true)
 	fixture.as(test, fixture.owner, func(ctx context.Context, tx db.Transaction) {
 		if _, err := fixture.resolver.LinkSimpleFIN(ctx, LinkSimpleFINArguments{SetupToken: "used-token"}); !errors.Is(err, api.ErrInvalidArguments) {

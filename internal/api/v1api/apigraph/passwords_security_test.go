@@ -251,15 +251,15 @@ func TestPasswordsRefuseMoreThanTheBytesAPersonMayKeep(test *testing.T) {
 	if len(failures) > 0 {
 		test.Fatalf("the first note: %v", failures)
 	}
-	firstID := data["SavePasswordItem"].(map[string]any)["id"].(string)
+	firstId := data["SavePasswordItem"].(map[string]any)["id"].(string)
 	savedCount := 1
-	noteBytes := numberOfText(test, dbtest.QueryString(test, world.database, `SELECT item_bytes::text FROM password_item WHERE id = '`+firstID+`'`))
-	var copyIDs []string
+	noteBytes := numberOfText(test, dbtest.QueryString(test, world.database, `SELECT item_bytes::text FROM password_item WHERE id = '`+firstId+`'`))
+	var copyIds []string
 	for index := 0; int64(index) < models.PasswordsBytesMost/noteBytes-5; index++ {
-		copyIDs = append(copyIDs, fmt.Sprintf("%08x-0000-4000-8000-%012d", 0xada, index))
+		copyIds = append(copyIds, fmt.Sprintf("%08x-0000-4000-8000-%012d", 0xada, index))
 	}
-	world.copyPasswordItems(test, firstID, copyIDs)
-	savedCount += len(copyIDs)
+	world.copyPasswordItems(test, firstId, copyIds)
+	savedCount += len(copyIds)
 	var message string
 	for savedCount < 200 {
 		_, failures := saveNote()
@@ -282,11 +282,11 @@ func TestPasswordsRefuseMoreThanTheBytesAPersonMayKeep(test *testing.T) {
 
 	// Deleting an item makes room for a new note at once, and restoring the
 	// deleted one takes that room back, so it is refused while the room is full.
-	world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": firstID})
+	world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": firstId})
 	input = ada.itemInput("note", nil)
 	input["encryptedFields"] = sealedOfSize(500000)
 	world.run(test, world.ada, savePasswordItemQuery, map[string]any{"input": input})
-	if message := world.refusal(test, world.ada, restorePasswordItemQuery, map[string]any{"id": firstID}); !strings.Contains(message, "Passwords is full") {
+	if message := world.refusal(test, world.ada, restorePasswordItemQuery, map[string]any{"id": firstId}); !strings.Contains(message, "Passwords is full") {
 		test.Fatalf("a restore with no room: %s", message)
 	}
 }
@@ -329,22 +329,22 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 	// refusal; copies of the first one, made by SQL, fill the room between them
 	// (see copyPasswordItems), and the person's delete goes through the API for
 	// the notes that were saved by it and by SQL for the copies.
-	itemID := func(round, index int) string { return fmt.Sprintf("%08x-0000-4000-8000-%012d", round+1, index) }
+	itemId := func(round, index int) string { return fmt.Sprintf("%08x-0000-4000-8000-%012d", round+1, index) }
 	var fullCounts []int
 	for round := 0; round < 3; round++ {
-		if _, failures := save(world.ada, ada, itemID(round, 0), nil, size, models.CredentialToken); len(failures) > 0 {
+		if _, failures := save(world.ada, ada, itemId(round, 0), nil, size, models.CredentialToken); len(failures) > 0 {
 			test.Fatalf("round %d: the first note: %v", round, failures)
 		}
-		noteBytes := numberOfText(test, dbtest.QueryString(test, world.database, `SELECT item_bytes::text FROM password_item WHERE id = '`+itemID(round, 0)+`'`))
+		noteBytes := numberOfText(test, dbtest.QueryString(test, world.database, `SELECT item_bytes::text FROM password_item WHERE id = '`+itemId(round, 0)+`'`))
 		copiedCount := int(models.PasswordsBytesMost/noteBytes) - 4
-		var copyIDs []string
+		var copyIds []string
 		for index := 1; index < copiedCount; index++ {
-			copyIDs = append(copyIDs, itemID(round, index))
+			copyIds = append(copyIds, itemId(round, index))
 		}
-		world.copyPasswordItems(test, itemID(round, 0), copyIDs)
+		world.copyPasswordItems(test, itemId(round, 0), copyIds)
 		fullAt := -1
 		for index := copiedCount; index < 200; index++ {
-			if _, failures := save(world.ada, ada, itemID(round, index), nil, size, models.CredentialToken); len(failures) > 0 {
+			if _, failures := save(world.ada, ada, itemId(round, index), nil, size, models.CredentialToken); len(failures) > 0 {
 				if !strings.Contains(strings.Join(failures, "; "), "Passwords is full") {
 					test.Fatalf("round %d: %v", round, failures)
 				}
@@ -358,10 +358,10 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 		if held := rowBytes(world.ada, false); held > models.PasswordsBytesMost {
 			test.Fatalf("round %d: the person's items hold %d bytes, past the %d limit", round, held, models.PasswordsBytesMost)
 		}
-		world.deletePasswordItemsInBulk(test, copyIDs)
-		world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": itemID(round, 0)})
+		world.deletePasswordItemsInBulk(test, copyIds)
+		world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": itemId(round, 0)})
 		for index := copiedCount; index < fullAt; index++ {
-			world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": itemID(round, index)})
+			world.run(test, world.ada, deletePasswordItemQuery, map[string]any{"id": itemId(round, index)})
 		}
 		if held := rowBytes(world.ada, false); held != 0 {
 			test.Fatalf("round %d: the person's items still hold %d bytes after deleting them all", round, held)
@@ -375,11 +375,11 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 	// The allowance is full. A token still saves a new note (it adds nothing to
 	// the allowance), but cannot delete it, nor save over it, in words that
 	// say what to do; the person's own taps are not refused.
-	if _, failures := save(world.ada, ada, itemID(9, 0), nil, size, models.CredentialToken); len(failures) > 0 {
+	if _, failures := save(world.ada, ada, itemId(9, 0), nil, size, models.CredentialToken); len(failures) > 0 {
 		test.Fatalf("a token saving a new note into the free room: %v", failures)
 	}
 	if message := strings.Join(func() []string {
-		_, failures := world.callWithCredential(test, world.ada, models.CredentialToken, deletePasswordItemQuery, map[string]any{"id": itemID(9, 0)})
+		_, failures := world.callWithCredential(test, world.ada, models.CredentialToken, deletePasswordItemQuery, map[string]any{"id": itemId(9, 0)})
 		return failures
 	}(), "; "); !strings.Contains(message, "keeping too many deleted items") {
 		test.Fatalf("a token's delete with the allowance full: %q", message)
@@ -387,15 +387,15 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 	current := world.list(test, world.ada, nil)
 	var revision any
 	for _, raw := range current["items"].([]any) {
-		if item := raw.(map[string]any); item["id"] == itemID(9, 0) {
+		if item := raw.(map[string]any); item["id"] == itemId(9, 0) {
 			revision = item["revision"]
 		}
 	}
-	if _, failures := save(world.ada, ada, itemID(9, 0), revision, size-10, models.CredentialToken); len(failures) == 0 || !strings.Contains(strings.Join(failures, "; "), "keeping too many deleted items") {
+	if _, failures := save(world.ada, ada, itemId(9, 0), revision, size-10, models.CredentialToken); len(failures) == 0 || !strings.Contains(strings.Join(failures, "; "), "keeping too many deleted items") {
 		test.Fatalf("a token's save over a note, allowance full: %v", failures)
 	}
 	versionsBefore := versionBytes(world.ada)
-	if _, failures := save(world.ada, ada, itemID(9, 0), revision, size-10, models.CredentialSession); len(failures) > 0 {
+	if _, failures := save(world.ada, ada, itemId(9, 0), revision, size-10, models.CredentialSession); len(failures) > 0 {
 		test.Fatalf("a tap's save, allowance full: %v", failures)
 	}
 	if got := versionBytes(world.ada); got != versionsBefore {
@@ -405,12 +405,12 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 	// Deleting forever is the person's tap. A token cannot, and an item that
 	// is not deleted is refused; each purged item frees its bytes.
 	if message := strings.Join(func() []string {
-		_, failures := world.callWithCredential(test, world.ada, models.CredentialToken, purgePasswordItemQuery, map[string]any{"id": itemID(0, 0)})
+		_, failures := world.callWithCredential(test, world.ada, models.CredentialToken, purgePasswordItemQuery, map[string]any{"id": itemId(0, 0)})
 		return failures
 	}(), "; "); !isTapRefusal(message) {
 		test.Fatalf("a token deleting forever: %q", message)
 	}
-	if message := world.refusal(test, world.ada, purgePasswordItemQuery, map[string]any{"id": itemID(9, 0)}); !strings.Contains(message, "only a deleted item") {
+	if message := world.refusal(test, world.ada, purgePasswordItemQuery, map[string]any{"id": itemId(9, 0)}); !strings.Contains(message, "only a deleted item") {
 		test.Fatalf("deleting forever an item that is not deleted: %q", message)
 	}
 	// The first and the last note of each round are deleted forever through the
@@ -419,24 +419,24 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 	for round := 0; round < 2; round++ {
 		for _, index := range []int{0, fullCounts[round] - 1} {
 			beforeOne := rowBytes(world.ada, true)
-			world.run(test, world.ada, purgePasswordItemQuery, map[string]any{"id": itemID(round, index)})
+			world.run(test, world.ada, purgePasswordItemQuery, map[string]any{"id": itemId(round, index)})
 			if freed := beforeOne - rowBytes(world.ada, true); freed < size {
 				test.Fatalf("deleting note %d of round %d forever freed %d bytes", index, round, freed)
 			}
 		}
-		var restIDs []string
+		var restIds []string
 		for index := 1; index < fullCounts[round]-1; index++ {
-			restIDs = append(restIDs, itemID(round, index))
+			restIds = append(restIds, itemId(round, index))
 		}
-		world.purgePasswordItemsInBulk(test, restIDs)
+		world.purgePasswordItemsInBulk(test, restIds)
 	}
 	if freed := before - rowBytes(world.ada, true); freed < int64(fullCounts[0]+fullCounts[1]-2)*size {
 		test.Fatalf("the purged items freed %d bytes", freed)
 	}
-	if _, failures := world.callWithCredential(test, world.ada, models.CredentialToken, deletePasswordItemQuery, map[string]any{"id": itemID(9, 0)}); len(failures) > 0 {
+	if _, failures := world.callWithCredential(test, world.ada, models.CredentialToken, deletePasswordItemQuery, map[string]any{"id": itemId(9, 0)}); len(failures) > 0 {
 		test.Fatalf("a token's delete after the allowance was emptied: %v", failures)
 	}
-	if message := world.refusal(test, world.cora, purgePasswordItemQuery, map[string]any{"id": itemID(1, 0)}); isTapRefusal(message) {
+	if message := world.refusal(test, world.cora, purgePasswordItemQuery, map[string]any{"id": itemId(1, 0)}); isTapRefusal(message) {
 		test.Fatalf("somebody else's item is refused for want of a tap, not as not found: %q", message)
 	}
 
@@ -449,21 +449,21 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 	ben := newPasswordsDevice(test, world.ben)
 	world.setUp(test, ben)
 	revisions := map[string]any{}
-	var noteIDs []string
+	var noteIds []string
 	for index := 0; index < 5; index++ {
-		id := itemID(8, index)
-		noteIDs = append(noteIDs, id)
+		id := itemId(8, index)
+		noteIds = append(noteIds, id)
 		input := ben.namedItemInput(id, "note", nil)
 		input["encryptedFields"] = sealedOfSize(size)
 		revisions[id] = world.run(test, world.ben, savePasswordItemQuery, map[string]any{"input": input})["SavePasswordItem"].(map[string]any)["revision"]
 	}
-	versionBytesEach := numberOfText(test, dbtest.QueryString(test, world.database, `SELECT item_bytes::text FROM password_item WHERE id = '`+noteIDs[0]+`'`))
-	world.addKeptVersionsInBulk(test, noteIDs, int(models.PasswordsKeptBytesMost/versionBytesEach-12)/len(noteIDs))
+	versionBytesEach := numberOfText(test, dbtest.QueryString(test, world.database, `SELECT item_bytes::text FROM password_item WHERE id = '`+noteIds[0]+`'`))
+	world.addKeptVersionsInBulk(test, noteIds, int(models.PasswordsKeptBytesMost/versionBytesEach-12)/len(noteIds))
 	refusedAt := -1
 	for step := 0; step < 70 && refusedAt < 0; step++ {
 		dbtest.Exec(test, world.database, `UPDATE password_item_version SET replaced_at = replaced_at - interval '2 hours' WHERE item_id IN (SELECT id FROM password_item WHERE owner_user_id = '`+world.ben.ID+`')`)
 		for index := 0; index < 5; index++ {
-			id := itemID(8, index)
+			id := itemId(8, index)
 			data, failures := save(world.ben, ben, id, revisions[id], size-4*(step+1), models.CredentialToken)
 			if len(failures) > 0 {
 				if !strings.Contains(strings.Join(failures, "; "), "keeping too many deleted items") {
@@ -524,14 +524,14 @@ func TestWritesToPasswordsAreLimitedForEachPerson(test *testing.T) {
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
 	world.setUp(test, ben)
-	var lastID string
+	var lastId string
 	for range 5 {
 		input := ada.itemInput("login", nil)
 		data, failures := world.callWithCredential(test, world.ada, models.CredentialToken, savePasswordItemQuery, map[string]any{"input": input})
 		if len(failures) > 0 {
 			test.Fatalf("a save within the limit: %v", failures)
 		}
-		lastID = data["SavePasswordItem"].(map[string]any)["id"].(string)
+		lastId = data["SavePasswordItem"].(map[string]any)["id"].(string)
 	}
 	before := lastRevisionOf(test, world)
 	for name, attempt := range map[string]struct {
@@ -539,12 +539,12 @@ func TestWritesToPasswordsAreLimitedForEachPerson(test *testing.T) {
 		variables map[string]any
 	}{
 		"save":       {savePasswordItemQuery, map[string]any{"input": ada.itemInput("login", nil)}},
-		"delete":     {deletePasswordItemQuery, map[string]any{"id": lastID}},
-		"restore":    {restorePasswordItemQuery, map[string]any{"id": lastID}},
-		"share":      {setPasswordItemSharesQuery, sharesInput(lastID, nil, nil)},
+		"delete":     {deletePasswordItemQuery, map[string]any{"id": lastId}},
+		"restore":    {restorePasswordItemQuery, map[string]any{"id": lastId}},
+		"share":      {setPasswordItemSharesQuery, sharesInput(lastId, nil, nil)},
 		"share keys": {addPasswordShareKeysQuery, map[string]any{"keys": []any{}}},
-		"agent use":  {passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": lastID, "isUsableByAgent": false}}},
-		"re-key":     {rekeyPasswordItemQuery, rekeyInput(lastID, 1, nil, nil)},
+		"agent use":  {passwordAgentUseQuery, map[string]any{"input": map[string]any{"itemId": lastId, "isUsableByAgent": false}}},
+		"re-key":     {rekeyPasswordItemQuery, rekeyInput(lastId, 1, nil, nil)},
 	} {
 		_, failures := world.callWithCredential(test, world.ada, models.CredentialToken, attempt.query, attempt.variables)
 		if message := strings.Join(failures, "; "); !strings.Contains(message, "too many attempts") || !strings.Contains(message, "Too many changes to Passwords") {

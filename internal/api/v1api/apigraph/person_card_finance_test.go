@@ -24,16 +24,16 @@ func (self *personCardWorld) financeCardOf(test *testing.T, viewer, person *mode
 func TestReadPersonCardShowsTheFinanceTheyShareButNotToTheAgent(test *testing.T) {
 	test.Parallel()
 	world := newPersonCardWorld(test)
-	checkingID, cardID := seedFinance(test, world.database, world.ada)
+	checkingId, cardId := seedFinance(test, world.database, world.ada)
 
 	if state := stateOf(world.financeCardOf(test, world.ben, world.ada), "finance"); state != "notShared" {
 		test.Fatalf("nothing is shared: %q", state)
 	}
 
 	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
-		for accountID, level := range map[string]models.FinanceShareLevel{checkingID: models.FinanceShareLevelTransactions, cardID: models.FinanceShareLevelBalance} {
+		for accountId, level := range map[string]models.FinanceShareLevel{checkingId: models.FinanceShareLevelTransactions, cardId: models.FinanceShareLevelBalance} {
 			if _, err := tx.ShareFinanceAccount(world.ada.ID, &models.FinanceShare{
-				FinanceAccountID: accountID, GranteeUserID: world.ben.ID, FinanceShareLevel: level,
+				FinanceAccountID: accountId, GranteeUserID: world.ben.ID, FinanceShareLevel: level,
 			}); err != nil {
 				test.Fatal(err)
 			}

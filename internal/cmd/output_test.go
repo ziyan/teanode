@@ -21,7 +21,7 @@ func TestTruncateCountsCharacters(t *testing.T) {
 	}
 }
 
-func TestTokenIdOf(t *testing.T) {
+func TestTokenIDOf(t *testing.T) {
 	t.Parallel()
 	id := "01m1mx8xtz83gqrecae4pp00yt"
 	token := "tnt_" + id + "abcdefghijklmnop" + "0123456789abcdef"

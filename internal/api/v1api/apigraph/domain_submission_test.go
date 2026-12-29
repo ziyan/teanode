@@ -14,12 +14,12 @@ import (
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
-type domainAPIMailer struct {
+type domainApiMailer struct {
 	mailer.Mailer
 	acceptCount int
 }
 
-func (self *domainAPIMailer) AcceptSubmission(_ context.Context, transaction db.Transaction, envelope *mailparse.Envelope, message *mailer.Message) (*models.Mail, error) {
+func (self *domainApiMailer) AcceptSubmission(_ context.Context, transaction db.Transaction, envelope *mailparse.Envelope, message *mailer.Message) (*models.Mail, error) {
 	self.acceptCount++
 	return transaction.CreateMail(&models.Mail{DomainID: envelope.DomainID, Subject: message.Subject}, nil)
 }
@@ -28,7 +28,7 @@ func TestDomainSendReplaysBeforeTemplateReadsAndPreservesAcceptanceAfterRetentio
 	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
-	sender := &domainAPIMailer{}
+	sender := &domainApiMailer{}
 	resolver := &graph{mailer: sender, config: config.NewMemoryStore(config.Default())}
 	var arguments SendMailArguments
 	var principal *api.Principal

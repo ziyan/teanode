@@ -12,7 +12,7 @@ func TestSyncProfilePreservesExplicitScopesAndMailboxBoundary(test *testing.T) {
 	cases := []struct {
 		arguments     []string
 		hasMailAccess bool
-		mailboxID     any
+		mailboxId     any
 		isAllowed     bool
 	}{
 		{[]string{"profile", "--name", "Fixture device", "--calendar"}, false, nil, true},
@@ -28,7 +28,7 @@ func TestSyncProfilePreservesExplicitScopesAndMailboxBoundary(test *testing.T) {
 			if (err == nil) != testCase.isAllowed {
 				test.Errorf("selection admission differs: %v", err)
 			}
-			if err == nil && (selectedServices["hasMailAccess"] != testCase.hasMailAccess || selectedServices["mailboxId"] != testCase.mailboxID) {
+			if err == nil && (selectedServices["hasMailAccess"] != testCase.hasMailAccess || selectedServices["mailboxId"] != testCase.mailboxId) {
 				test.Errorf("mail selection changed: %v", selectedServices)
 			}
 			return nil

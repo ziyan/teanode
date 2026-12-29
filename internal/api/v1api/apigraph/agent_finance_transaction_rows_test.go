@@ -260,7 +260,7 @@ func TestRenameAndDeleteStatementAccount(test *testing.T) {
 // inventedCardStatementWithFITIDs is an invented card's OFX export, which
 // knows the card by an opaque identifier rather than its number and gives
 // every transaction a FITID.
-const inventedCardStatementWithFITIDs = `<?xml version="1.0" encoding="UTF-8"?>
+const inventedCardStatementWithFitids = `<?xml version="1.0" encoding="UTF-8"?>
 <?OFX OFXHEADER="200" VERSION="220" SECURITY="NONE" OLDFILEUID="NONE" NEWFILEUID="NONE"?>
 <OFX><SIGNONMSGSRSV1><SONRS><STATUS><CODE>0</CODE><SEVERITY>INFO</SEVERITY></STATUS><DTSERVER>20260901</DTSERVER><LANGUAGE>JPN</LANGUAGE>
 <FI><ORG>Example Card Company</ORG></FI></SONRS></SIGNONMSGSRSV1>
@@ -275,7 +275,7 @@ const inventedCardStatementWithFITIDs = `<?xml version="1.0" encoding="UTF-8"?>
 
 // inventedBankStatementWithoutFITIDs is an invented bank account's OFX
 // export with its whole number and no FITIDs.
-const inventedBankStatementWithoutFITIDs = `<?xml version="1.0" encoding="UTF-8"?>
+const inventedBankStatementWithoutFitids = `<?xml version="1.0" encoding="UTF-8"?>
 <?OFX OFXHEADER="200" VERSION="220" SECURITY="NONE" OLDFILEUID="NONE" NEWFILEUID="NONE"?>
 <OFX><SIGNONMSGSRSV1><SONRS><STATUS><CODE>0</CODE><SEVERITY>INFO</SEVERITY></STATUS><DTSERVER>20260925</DTSERVER><LANGUAGE>JPN</LANGUAGE>
 <FI><ORG>Example Bank</ORG></FI></SONRS></SIGNONMSGSRSV1>
@@ -391,7 +391,7 @@ func TestImportTransactionsIntoACardFromAFileWithFITIDs(test *testing.T) {
 		}
 	})
 
-	fixture.importStatementFile(test, store, "card.ofx", inventedCardStatementWithFITIDs)
+	fixture.importStatementFile(test, store, "card.ofx", inventedCardStatementWithFitids)
 	accounts := fixture.statementAccounts(test)
 	if len(accounts) != 1 {
 		test.Fatalf("accounts %+v", accounts)
@@ -445,7 +445,7 @@ func TestImportTransactionsIntoACardFromAFileWithFITIDs(test *testing.T) {
 // file has one, exactly one is added.
 func TestImportTransactionsIntoABankAccountFromAFileWithoutFITIDs(test *testing.T) {
 	fixture, store, _ := newStatementFixture(test)
-	fixture.importStatementFile(test, store, "savings.ofx", inventedBankStatementWithoutFITIDs)
+	fixture.importStatementFile(test, store, "savings.ofx", inventedBankStatementWithoutFitids)
 	accounts := fixture.statementAccounts(test)
 	if len(accounts) != 1 {
 		test.Fatalf("accounts %+v", accounts)
@@ -717,7 +717,7 @@ func TestDeleteStatementAccountLetsGoOfItsOwnTransferOnly(test *testing.T) {
 // anything but four to eight digits is refused.
 func TestStatementAccountNumberFromThePerson(test *testing.T) {
 	fixture, store, _ := newStatementFixture(test)
-	fixture.importStatementFile(test, store, "card.ofx", inventedCardStatementWithFITIDs)
+	fixture.importStatementFile(test, store, "card.ofx", inventedCardStatementWithFitids)
 	accounts := fixture.statementAccounts(test)
 	if len(accounts) != 1 || accounts[0].AccountMask != "77cc" {
 		test.Fatalf("accounts %+v", accounts)
@@ -752,7 +752,7 @@ func TestStatementAccountNumberFromThePerson(test *testing.T) {
 		test.Errorf("a refused rename changed the account: %+v", accounts)
 	}
 
-	fixture.importStatementFile(test, store, "card-again.ofx", inventedCardStatementWithFITIDs)
+	fixture.importStatementFile(test, store, "card-again.ofx", inventedCardStatementWithFitids)
 	if accounts := fixture.statementAccounts(test); len(accounts) != 1 || accounts[0].AccountMask != "9876" {
 		test.Errorf("the next file lost the number: %+v", accounts)
 	}
@@ -778,7 +778,7 @@ func TestStatementAccountNumberFromThePerson(test *testing.T) {
 			test.Errorf("taken back %+v %v", renamed, err)
 		}
 	})
-	fixture.importStatementFile(test, store, "card-third.ofx", inventedCardStatementWithFITIDs)
+	fixture.importStatementFile(test, store, "card-third.ofx", inventedCardStatementWithFitids)
 	if accounts := fixture.statementAccounts(test); len(accounts) != 1 || accounts[0].AccountMask != "77cc" {
 		test.Errorf("the file's number did not come back: %+v", accounts)
 	}
@@ -787,7 +787,7 @@ func TestStatementAccountNumberFromThePerson(test *testing.T) {
 // inventedCardStatementWithBalanceOn is the invented card's export with a
 // ledger balance as of the end of a day, given as YYYYMMDD.
 func inventedCardStatementWithBalanceOn(balanceDay, balanceAmount string) string {
-	return strings.Replace(inventedCardStatementWithFITIDs, "</BANKTRANLIST>",
+	return strings.Replace(inventedCardStatementWithFitids, "</BANKTRANLIST>",
 		"</BANKTRANLIST><LEDGERBAL><BALAMT>"+balanceAmount+"<DTASOF>"+balanceDay+"235959[0:GMT]</LEDGERBAL>", 1)
 }
 

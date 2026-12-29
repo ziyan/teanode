@@ -8,23 +8,23 @@ import (
 
 func TestAServiceIsNamedForWhereItsDataGoes(t *testing.T) {
 	cases := []struct {
-		baseURL          string
+		baseUrl          string
 		wantName         string
 		wantIsSelfHosted bool
 	}{
-		{baseURL: "", wantName: "OpenAI"},
-		{baseURL: "https://api.openai.com/v1", wantName: "OpenAI"},
-		{baseURL: "http://127.0.0.1:8000/v1", wantName: "models", wantIsSelfHosted: true},
-		{baseURL: "http://192.168.1.20:8000/v1", wantName: "models", wantIsSelfHosted: true},
-		{baseURL: "http://gpu-box:8000/v1", wantName: "models", wantIsSelfHosted: true},
-		{baseURL: "http://inference.lan/v1", wantName: "models", wantIsSelfHosted: true},
-		{baseURL: "https://api.example-models.test/v1", wantName: "api.example-models.test"},
+		{baseUrl: "", wantName: "OpenAI"},
+		{baseUrl: "https://api.openai.com/v1", wantName: "OpenAI"},
+		{baseUrl: "http://127.0.0.1:8000/v1", wantName: "models", wantIsSelfHosted: true},
+		{baseUrl: "http://192.168.1.20:8000/v1", wantName: "models", wantIsSelfHosted: true},
+		{baseUrl: "http://gpu-box:8000/v1", wantName: "models", wantIsSelfHosted: true},
+		{baseUrl: "http://inference.lan/v1", wantName: "models", wantIsSelfHosted: true},
+		{baseUrl: "https://api.example-models.test/v1", wantName: "api.example-models.test"},
 	}
 	for _, testCase := range cases {
-		view := consentProviderOf(&AgentProvider{Name: "models", Kind: AgentProviderKindOpenAI, BaseURL: testCase.baseURL})
+		view := consentProviderOf(&AgentProvider{Name: "models", Kind: AgentProviderKindOpenAI, BaseURL: testCase.baseUrl})
 		// Nothing is linked unless the operator configured a policy.
 		if view.Name != testCase.wantName || view.IsSelfHosted != testCase.wantIsSelfHosted || view.PrivacyURL != "" {
-			t.Errorf("%q: got %+v", testCase.baseURL, view)
+			t.Errorf("%q: got %+v", testCase.baseUrl, view)
 		}
 	}
 }

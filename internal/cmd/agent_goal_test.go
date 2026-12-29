@@ -37,7 +37,7 @@ func TestTheGoalCommandsSetTimesAndChangeOneInPlace(test *testing.T) {
 // Nothing given is refused here rather than sent: the server leaves out what
 // it is not given, so an empty change would answer as a success and alter
 // nothing. Times given and taken away at once are refused too.
-func TestChangingAGoalNeedsAnIdAndSomethingToChange(test *testing.T) {
+func TestChangingAGoalNeedsAnIDAndSomethingToChange(test *testing.T) {
 	test.Parallel()
 
 	set := func() *cli.Command { return commandNamed(test, commandNamed(test, NewAgentCommand(), "goal"), "set") }

@@ -86,7 +86,7 @@ func (self *avatarWorld) useLinkPreviewSite(t *testing.T, site *linkPreviewSite,
 		if err != nil {
 			t.Fatalf("CreateAgentConversation: %s", err)
 		}
-		self.linkAsker, self.linkConversationID = asker, conversation.ID
+		self.linkAsker, self.linkConversationId = asker, conversation.ID
 	})
 	if len(links) > 0 {
 		self.sayInLinkConversation(t, "user", strings.Join(links, " "))
@@ -97,7 +97,7 @@ func (self *avatarWorld) useLinkPreviewSite(t *testing.T, site *linkPreviewSite,
 func (self *avatarWorld) sayInLinkConversation(t *testing.T, role, content string) {
 	t.Helper()
 	dbtest.RunTransactionOn(t, self.database, func(tx db.Transaction) {
-		if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: self.linkConversationID, Role: role, Name: map[string]string{"tool": "web_search"}[role], ToolCallID: map[string]string{"tool": "call_1"}[role], Content: content}); err != nil {
+		if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: self.linkConversationId, Role: role, Name: map[string]string{"tool": "web_search"}[role], ToolCallID: map[string]string{"tool": "call_1"}[role], Content: content}); err != nil {
 			t.Fatalf("AppendAgentMessage: %s", err)
 		}
 	})
@@ -109,7 +109,7 @@ func (self *avatarWorld) readLinkPreviews(t *testing.T, addresses ...string) []m
 	for index, address := range addresses {
 		quoted[index] = fmt.Sprintf("%q", address)
 	}
-	data, failures := self.ask(t, self.linkAsker, fmt.Sprintf(`query { ReadLinkPreviews(conversationId: %q, urls: [%s]) { %s } }`, self.linkConversationID, strings.Join(quoted, ","), linkPreviewFields))
+	data, failures := self.ask(t, self.linkAsker, fmt.Sprintf(`query { ReadLinkPreviews(conversationId: %q, urls: [%s]) { %s } }`, self.linkConversationId, strings.Join(quoted, ","), linkPreviewFields))
 	if len(failures) > 0 {
 		t.Fatalf("ReadLinkPreviews: %v", failures)
 	}
@@ -302,7 +302,7 @@ func TestLinkPreviewQuestionsAreBounded(t *testing.T) {
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site)
 
-	head := fmt.Sprintf(`query { ReadLinkPreviews(conversationId: %q, urls: `, world.linkConversationID)
+	head := fmt.Sprintf(`query { ReadLinkPreviews(conversationId: %q, urls: `, world.linkConversationId)
 	var many []string
 	for index := 0; index < 11; index++ {
 		many = append(many, fmt.Sprintf("%q", fmt.Sprintf("%s/page-%d", site.URL, index)))
@@ -368,7 +368,7 @@ func TestTheDocumentTheClientsSendIsAcceptedWithTheLinksAsAVariable(t *testing.T
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site, site.URL+"/page?gclid=1")
 
-	body, err := json.Marshal(graphRequest{Query: client.DocumentReadLinkPreviews, Variables: map[string]any{"conversationId": world.linkConversationID, "urls": []string{site.URL + "/page?gclid=1"}}})
+	body, err := json.Marshal(graphRequest{Query: client.DocumentReadLinkPreviews, Variables: map[string]any{"conversationId": world.linkConversationId, "urls": []string{site.URL + "/page?gclid=1"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -450,7 +450,7 @@ func TestACachedPreviewIsNotGivenForALinkOnlyTheAgentWrote(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	world.linkConversationID = otherId
+	world.linkConversationId = otherId
 	if preview := world.readLinkPreviews(t, site.URL+"/page")[0]; preview["isAvailable"] != false {
 		t.Errorf("a cached preview was given for a link only the agent wrote: %v", preview)
 	}
@@ -492,7 +492,7 @@ func TestAConversationOfSomebodyElseIsNotFound(t *testing.T) {
 			t.Fatalf("CreateAgent: %s", err)
 		}
 	})
-	for _, conversationId := range []string{"no-such-conversation", world.linkConversationID} {
+	for _, conversationId := range []string{"no-such-conversation", world.linkConversationId} {
 		asker := world.person
 		if conversationId == "no-such-conversation" {
 			asker = world.linkAsker

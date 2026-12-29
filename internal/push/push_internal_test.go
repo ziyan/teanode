@@ -74,8 +74,8 @@ func newFakeApple(test *testing.T) (*fakeApple, *APNs, *ecdsa.PrivateKey) {
 	server.EnableHTTP2 = true
 	server.StartTLS()
 	test.Cleanup(server.Close)
-	key, keyPEM := testKey(test)
-	client, err := NewAPNs("ABCDE12345", "TEAM123456", "com.example.app", keyPEM)
+	key, keyPem := testKey(test)
+	client, err := NewAPNs("ABCDE12345", "TEAM123456", "com.example.app", keyPem)
 	if err != nil {
 		test.Fatalf("NewAPNs: %s", err)
 	}
@@ -168,9 +168,9 @@ func TestWhatAppleAnswersIsWhatTheCallerActsOn(test *testing.T) {
 }
 
 func TestTheKeyIsReadAsTheFileOrItsBase64(test *testing.T) {
-	key, keyPEM := testKey(test)
-	lines := strings.Split(strings.TrimSpace(keyPEM), "\n")
-	for _, written := range []string{keyPEM, strings.Join(lines[1:len(lines)-1], "")} {
+	key, keyPem := testKey(test)
+	lines := strings.Split(strings.TrimSpace(keyPem), "\n")
+	for _, written := range []string{keyPem, strings.Join(lines[1:len(lines)-1], "")} {
 		parsed, err := ParseKey(written)
 		if err != nil || !parsed.Equal(key) {
 			test.Errorf("ParseKey(%d bytes): %v", len(written), err)

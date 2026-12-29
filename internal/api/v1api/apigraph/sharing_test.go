@@ -17,7 +17,7 @@ import (
 // Ada has a page of memory, an album and a skill to share.
 type sharingWorld struct {
 	*passwordsWorld
-	albumID string
+	albumId string
 }
 
 func newSharingWorld(test *testing.T) *sharingWorld {
@@ -63,7 +63,7 @@ func newSharingWorld(test *testing.T) *sharingWorld {
 		if err != nil {
 			test.Fatalf("CreatePhotoAlbum: %s", err)
 		}
-		world.albumID = album.ID
+		world.albumId = album.ID
 	})
 	return world
 }
@@ -141,7 +141,7 @@ func (self *sharingWorld) shareEverything(test *testing.T) {
 	self.call(test, self.ada, fmt.Sprintf(`mutation { SetHealthShare(granteeUserId: %q, healthCategories: ["activity", "sleep"]) { id } }`, self.ben.ID))
 	self.call(test, self.ada, fmt.Sprintf(`mutation { ShareAgentPage(path: "people/kim", granteeUserId: %q, isQuoteShared: true) { id } }`, self.ben.ID))
 	self.call(test, self.ada, fmt.Sprintf(`mutation { SharePhotoAlbum(photoAlbumId: %q, granteeUserId: %q, shareLevel: "view", isLocationIncluded: true) { id } }`,
-		self.albumID, self.ben.ID))
+		self.albumId, self.ben.ID))
 	dbtest.RunTransactionOn(test, self.database, func(tx db.Transaction) {
 		if _, err := tx.ShareSkill(self.ada.ID, &models.SkillShare{SkillName: "groceries", ToolNames: []string{"order"}, GranteeUserID: self.ben.ID}); err != nil {
 			test.Fatalf("ShareSkill: %s", err)
@@ -211,7 +211,7 @@ func TestListSharingShowsEveryKindOnBothSides(test *testing.T) {
 	if row := rowOfKind(test, received, "calendar"); row["shareLevel"] != "titles" || row["subjectId"] != world.adaCalendar {
 		test.Errorf("ben's calendar row is %v", row)
 	}
-	if row := rowOfKind(test, received, "photo_album"); row["subjectName"] != "Boat trip" || row["subjectId"] != world.albumID {
+	if row := rowOfKind(test, received, "photo_album"); row["subjectName"] != "Boat trip" || row["subjectId"] != world.albumId {
 		test.Errorf("ben's album row is %v", row)
 	}
 	if row := rowOfKind(test, received, "passwords"); row["passwordItemCount"] != float64(1) {
@@ -297,7 +297,7 @@ func TestASharedThingIsToldToWhoItReachesAndNotToTheSharer(test *testing.T) {
 	// Each of the other kinds tells too: Health, a page, an album and a skill.
 	world.call(test, world.ada, fmt.Sprintf(`mutation { SetHealthShare(granteeUserId: %q, healthCategories: ["activity"]) { id } }`, world.ben.ID))
 	world.call(test, world.ada, fmt.Sprintf(`mutation { ShareAgentPage(path: "people/kim", granteeUserId: %q) { id } }`, world.ben.ID))
-	world.call(test, world.ada, fmt.Sprintf(`mutation { SharePhotoAlbum(photoAlbumId: %q, granteeUserId: %q, shareLevel: "view") { id } }`, world.albumID, world.ben.ID))
+	world.call(test, world.ada, fmt.Sprintf(`mutation { SharePhotoAlbum(photoAlbumId: %q, granteeUserId: %q, shareLevel: "view") { id } }`, world.albumId, world.ben.ID))
 	got := benNotes()
 	if len(got) != 6 {
 		test.Fatalf("ben was told %q", got)
@@ -326,7 +326,7 @@ func TestWideningAnAlbumShareIsToldToo(test *testing.T) {
 	test.Parallel()
 	world := newSharingWorld(test)
 	shared := world.call(test, world.ada, fmt.Sprintf(`mutation { SharePhotoAlbum(photoAlbumId: %q, granteeUserId: %q, shareLevel: "view") { id } }`,
-		world.albumID, world.ben.ID))["SharePhotoAlbum"].(map[string]any)
+		world.albumId, world.ben.ID))["SharePhotoAlbum"].(map[string]any)
 	world.call(test, world.ada, fmt.Sprintf(`mutation { UpdatePhotoAlbumShare(photoAlbumShareId: %q, shareLevel: "contribute") { id } }`, shared["id"]))
 	got := world.notesOf(test, world.ben, models.NoteShareReceived)
 	if len(got) != 2 || got[1] != "Share-ada shared the photo album Boat trip with you (you can add photos)" {
@@ -435,12 +435,12 @@ func TestDecliningAnAlbumShareTakesOutThePhotosTheGranteeAdded(test *testing.T) 
 	test.Parallel()
 	world := newSharingWorld(test)
 	shared := world.call(test, world.ada, fmt.Sprintf(`mutation { SharePhotoAlbum(photoAlbumId: %q, granteeUserId: %q, shareLevel: "contribute") { id } }`,
-		world.albumID, world.ben.ID))["SharePhotoAlbum"].(map[string]any)
+		world.albumId, world.ben.ID))["SharePhotoAlbum"].(map[string]any)
 	world.call(test, world.ben, fmt.Sprintf(`mutation { DeclineShare(shareKind: "photo_album", shareId: %q) }`, shared["id"]))
 	if _, received := world.sharing(test, world.ben); len(received) != 0 {
 		test.Errorf("ben still receives %v", kindsOf(received))
 	}
-	if data, failures := world.ask(test, world.ben, fmt.Sprintf(`query { ListPhotos(albumId: %q) { id } }`, world.albumID)); len(failures) == 0 {
+	if data, failures := world.ask(test, world.ben, fmt.Sprintf(`query { ListPhotos(albumId: %q) { id } }`, world.albumId)); len(failures) == 0 {
 		test.Errorf("ben still reads the album: %v", data)
 	}
 }

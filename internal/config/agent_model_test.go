@@ -411,7 +411,7 @@ func TestOffersModelIncludesTheVoiceTranscriptionModel(test *testing.T) {
 
 // An id with an "@" of its own is a whole id: only "@" and digits at the end
 // is a width.
-func TestAnAtSignInAnIdIsNotAWidth(test *testing.T) {
+func TestAnAtSignInAnIDIsNotAWidth(test *testing.T) {
 	test.Parallel()
 
 	for model, bare := range map[string]string{
@@ -451,7 +451,7 @@ func TestAnAtSignInAnIdIsNotAWidth(test *testing.T) {
 
 // An old configuration whose roles name an id with an "@" converts, validates
 // and resolves.
-func TestOldConfigurationWithAtSignIdsLoads(test *testing.T) {
+func TestOldConfigurationWithAtSignIDsLoads(test *testing.T) {
 	test.Parallel()
 
 	settings := `

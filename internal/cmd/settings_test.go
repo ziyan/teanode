@@ -26,7 +26,7 @@ func TestTwoPipedSecretsAreReadInTurn(t *testing.T) {
 
 // A "-" inside a JSON value is read from the terminal like a top-level one,
 // so a section whose secret is nested never stores the dash itself.
-func TestSecretsInsideAJSONValueAreRead(t *testing.T) {
+func TestSecretsInsideAjsonValueAreRead(t *testing.T) {
 	t.Parallel()
 	value := map[string]any{
 		"offeredProviders": []any{"plaid", "-"},

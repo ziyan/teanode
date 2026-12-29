@@ -117,12 +117,12 @@ func TestPlaidSyncReadsInvestments(t *testing.T) {
 	if !strings.Contains(string(holding.ProviderMetadata), `"unknown_holding_field":"kept"`) {
 		t.Errorf("holding metadata lost an unknown field: %s", holding.ProviderMetadata)
 	}
-	securityKindByID := map[string]string{}
+	securityKindById := map[string]string{}
 	for _, security := range result.Securities {
-		securityKindByID[security.ProviderSecurityID] = security.SecurityKind
+		securityKindById[security.ProviderSecurityID] = security.SecurityKind
 	}
-	if securityKindByID["security-fund"] != SecurityKindMutualFund || securityKindByID["security-cash"] != SecurityKindCash {
-		t.Errorf("security kinds %v", securityKindByID)
+	if securityKindById["security-fund"] != SecurityKindMutualFund || securityKindById["security-cash"] != SecurityKindCash {
+		t.Errorf("security kinds %v", securityKindById)
 	}
 
 	if len(result.Trades) != 1 {
@@ -132,23 +132,23 @@ func TestPlaidSyncReadsInvestments(t *testing.T) {
 	if trade.TradeKind != TradeKindBuy || trade.TradeAmount != "-301.0000" || trade.TradedQuantity != "2.00000000" || trade.ProviderSecurityID != "security-fund" {
 		t.Errorf("trade %+v: a buy takes cash out of the account", trade)
 	}
-	categoryByID := map[string]string{}
-	amountByID := map[string]string{}
+	categoryById := map[string]string{}
+	amountById := map[string]string{}
 	for _, transaction := range result.Added {
-		categoryByID[transaction.ProviderTransactionID] = transaction.ProviderCategoryDetailed
-		amountByID[transaction.ProviderTransactionID] = transaction.Amount
+		categoryById[transaction.ProviderTransactionID] = transaction.ProviderCategoryDetailed
+		amountById[transaction.ProviderTransactionID] = transaction.Amount
 	}
 	for transactionId, want := range map[string]string{
 		"investment-dividend": "INCOME_DIVIDENDS",
 		"investment-deposit":  "TRANSFER_IN_INVESTMENT_AND_RETIREMENT_FUNDS",
 		"investment-fee":      "BANK_FEES_OTHER_BANK_FEES",
 	} {
-		if categoryByID[transactionId] != want {
-			t.Errorf("%s category %q, want %q", transactionId, categoryByID[transactionId], want)
+		if categoryById[transactionId] != want {
+			t.Errorf("%s category %q, want %q", transactionId, categoryById[transactionId], want)
 		}
 	}
-	if amountByID["investment-dividend"] != "4.2000" || amountByID["investment-fee"] != "-1.5000" {
-		t.Errorf("amounts %v: a dividend is money in, a fee money out", amountByID)
+	if amountById["investment-dividend"] != "4.2000" || amountById["investment-fee"] != "-1.5000" {
+		t.Errorf("amounts %v: a dividend is money in, a fee money out", amountById)
 	}
 
 	cursor := parsePlaidCursor(result.NextCursor)

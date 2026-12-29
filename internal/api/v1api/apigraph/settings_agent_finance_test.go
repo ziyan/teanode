@@ -16,21 +16,21 @@ func TestFinanceSettingsKeepTheSecretAndNeverReturnIt(t *testing.T) {
 	configuration := &config.Configuration{}
 	offered := []string{config.AgentFinanceProviderPlaid, config.AgentFinanceProviderSimpleFIN}
 	environment := config.AgentPlaidEnvironmentSandbox
-	clientID := "client-one"
+	clientId := "client-one"
 	secret := "plaid-secret-one"
 	countryCodes := []string{"us", " CA "}
 	products := []string{config.AgentPlaidProductTransactions, config.AgentPlaidProductInvestments}
 	if err := applyAgentSettings(configuration, &AgentParameters{Finance: &AgentFinanceParameters{
 		OfferedProviders: &offered,
 		Plaid: &AgentPlaidParameters{
-			Environment: &environment, ClientID: &clientID, Secret: &secret,
+			Environment: &environment, ClientID: &clientId, Secret: &secret,
 			CountryCodes: &countryCodes, Products: &products,
 		},
 	}}); err != nil {
 		t.Fatal(err)
 	}
 	plaid := configuration.Agent.Finance.Plaid
-	if plaid.Secret != secret || plaid.ClientID != clientID || plaid.Environment != environment {
+	if plaid.Secret != secret || plaid.ClientID != clientId || plaid.Environment != environment {
 		t.Fatalf("saved %+v", plaid)
 	}
 	if strings.Join(plaid.CountryCodes, ",") != "US,CA" {
@@ -38,7 +38,7 @@ func TestFinanceSettingsKeepTheSecretAndNeverReturnIt(t *testing.T) {
 	}
 
 	settings := describeAgentSettings(configuration)
-	if !settings.Finance.Plaid.HasSecret || settings.Finance.Plaid.ClientID != clientID {
+	if !settings.Finance.Plaid.HasSecret || settings.Finance.Plaid.ClientID != clientId {
 		t.Errorf("read back %+v", settings.Finance.Plaid)
 	}
 	if len(settings.Finance.OfferedProviders) != 2 || len(settings.Finance.Plaid.Products) != 2 {
@@ -53,8 +53,8 @@ func TestFinanceSettingsKeepTheSecretAndNeverReturnIt(t *testing.T) {
 	}
 
 	// Left out, and sent back redacted: kept.
-	otherClientID := "client-two"
-	if err := applyAgentSettings(configuration, &AgentParameters{Finance: &AgentFinanceParameters{Plaid: &AgentPlaidParameters{ClientID: &otherClientID}}}); err != nil {
+	otherClientId := "client-two"
+	if err := applyAgentSettings(configuration, &AgentParameters{Finance: &AgentFinanceParameters{Plaid: &AgentPlaidParameters{ClientID: &otherClientId}}}); err != nil {
 		t.Fatal(err)
 	}
 	redacted := config.Redacted
@@ -62,7 +62,7 @@ func TestFinanceSettingsKeepTheSecretAndNeverReturnIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	plaid = configuration.Agent.Finance.Plaid
-	if plaid.Secret != secret || plaid.ClientID != otherClientID {
+	if plaid.Secret != secret || plaid.ClientID != otherClientId {
 		t.Fatalf("a save without the secret lost it: %+v", plaid)
 	}
 	if len(configuration.Agent.Finance.OfferedProviders) != 2 {
