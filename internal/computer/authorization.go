@@ -79,7 +79,7 @@ var (
 func RunAuthorizationForward(arguments *AuthorizationForwardArguments) (*AuthorizationForwardResult, error) {
 	forward, err := url.Parse(strings.TrimSpace(arguments.ForwardURL))
 	if err != nil || forward.Host == "" || (forward.Scheme != "http" && forward.Scheme != "https") {
-		return nil, fmt.Errorf("%q is not an http or https address to send the authorization on to", arguments.ForwardURL)
+		return nil, fmt.Errorf("computer: %q is not an http or https address to send the authorization on to", arguments.ForwardURL)
 	}
 	lifetime := authorizationLifetimeDefault
 	if arguments.LifetimeSeconds > 0 {
@@ -102,7 +102,7 @@ func RunAuthorizationForward(arguments *AuthorizationForwardArguments) (*Authori
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		release()
-		return nil, fmt.Errorf("cannot listen on the loopback interface: %w", err)
+		return nil, fmt.Errorf("computer: cannot listen on the loopback interface: %w", err)
 	}
 	port := listener.Addr().(*net.TCPAddr).Port
 	// The address given out names localhost, which is what the services

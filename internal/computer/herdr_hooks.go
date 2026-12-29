@@ -197,7 +197,7 @@ func setUpHooks(home string, isRemoval bool) (*HerdrSetupResult, error) {
 	switch {
 	case err == nil:
 		if err := settings.UnmarshalJSON(original); err != nil {
-			return nil, fmt.Errorf("%s is not JSON this can change safely: %w", settingsPath, err)
+			return nil, fmt.Errorf("computer: %s is not JSON this can change safely: %w", settingsPath, err)
 		}
 	case errors.Is(err, os.ErrNotExist):
 		if isRemoval {
@@ -209,19 +209,19 @@ func setUpHooks(home string, isRemoval bool) (*HerdrSetupResult, error) {
 	hooks := &orderedObject{values: map[string]json.RawMessage{}}
 	if raw, ok := settings.values["hooks"]; ok {
 		if err := hooks.UnmarshalJSON(raw); err != nil {
-			return nil, fmt.Errorf("the hooks in %s are not JSON this can change safely: %w", settingsPath, err)
+			return nil, fmt.Errorf("computer: the hooks in %s are not JSON this can change safely: %w", settingsPath, err)
 		}
 	}
 	for _, eventName := range hookEventNames {
 		var groups []json.RawMessage
 		if raw, ok := hooks.values[eventName]; ok {
 			if err := json.Unmarshal(raw, &groups); err != nil {
-				return nil, fmt.Errorf("the %s hooks in %s are not JSON this can change safely: %w", eventName, settingsPath, err)
+				return nil, fmt.Errorf("computer: the %s hooks in %s are not JSON this can change safely: %w", eventName, settingsPath, err)
 			}
 		}
 		groups, err = withoutOurHooks(groups, scriptPath)
 		if err != nil {
-			return nil, fmt.Errorf("the %s hooks in %s are not JSON this can change safely: %w", eventName, settingsPath, err)
+			return nil, fmt.Errorf("computer: the %s hooks in %s are not JSON this can change safely: %w", eventName, settingsPath, err)
 		}
 		if !isRemoval {
 			ours, err := marshalPlain(map[string]any{"hooks": []any{map[string]any{
@@ -391,7 +391,7 @@ func (self *orderedObject) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if delimiter, ok := token.(json.Delim); !ok || delimiter != '{' {
-		return errors.New("not an object")
+		return errors.New("computer: not an object")
 	}
 	self.keys, self.values = nil, map[string]json.RawMessage{}
 	for decoder.More() {

@@ -38,6 +38,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/passwords"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The program's side of the relay. It says hello with the person's token,
@@ -191,7 +192,7 @@ type RefusedError struct {
 }
 
 func (self *RefusedError) Error() string {
-	return "the server refused: " + self.Reason
+	return "computer: the server refused: " + self.Reason
 }
 
 // Serve says hello, then answers requests until the connection ends or
@@ -286,7 +287,7 @@ func Serve(ctx context.Context, connection Connection, options *Options) error {
 	case err := <-readErrors:
 		return err
 	case <-time.After(welcomeWait):
-		return errors.New("the server did not answer the hello")
+		return errors.New("computer: the server did not answer the hello")
 	case <-ctx.Done():
 		return ctx.Err()
 	}
@@ -336,7 +337,7 @@ func Serve(ctx context.Context, connection Connection, options *Options) error {
 					data, err := handleSafely(requestContext, options, request.Action, request.Arguments, held, background, output, ended)
 					answer := message{Type: "result", ID: request.ID, OK: err == nil, Data: data}
 					if err != nil {
-						answer.Error = err.Error()
+						answer.Error = errorprefix.ForPerson(err)
 					}
 					_ = write(answer)
 					return
@@ -347,7 +348,7 @@ func Serve(ctx context.Context, connection Connection, options *Options) error {
 				data, err := handleSafely(requestContext, options, request.Action, request.Arguments, held, background, output, ended)
 				answer := message{Type: "result", ID: request.ID, OK: err == nil, Data: data}
 				if err != nil {
-					answer.Error = err.Error()
+					answer.Error = errorprefix.ForPerson(err)
 				}
 				took := time.Since(started).Round(time.Millisecond)
 				if err != nil {
@@ -359,7 +360,7 @@ func Serve(ctx context.Context, connection Connection, options *Options) error {
 			}()
 		case <-pings.C:
 			if silent := time.Since(time.Unix(0, receivedAt.Load())); silent > silentMost {
-				return fmt.Errorf("nothing came from the server for %s, not even an answer to a ping; reconnecting", silent.Round(time.Second))
+				return fmt.Errorf("computer: nothing came from the server for %s, not even an answer to a ping; reconnecting", silent.Round(time.Second))
 			}
 			if err := write(message{Type: "ping"}); err != nil {
 				return err
@@ -384,7 +385,7 @@ var isQuietHerdrAction = map[string]bool{
 
 // ErrTerminalEnded is how Serve ends when the shell the person attached
 // has: not a failure, the way they detach.
-var ErrTerminalEnded = errors.New("the shell ended")
+var ErrTerminalEnded = errors.New("computer: the shell ended")
 
 func withDefaults(options *Options) *Options {
 	filled := &Options{}
@@ -448,7 +449,11 @@ func handleSafely(ctx context.Context, options *Options, action string, argument
 	held *sessions, background *BackgroundCommands, output pushOutput, ended pushEnded) (data json.RawMessage, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("%s failed on this computer: %v", action, recovered)
+			if recoveredError, isError := recovered.(error); isError {
+				err = fmt.Errorf("computer: %s failed on this computer: %w", action, recoveredError)
+			} else {
+				err = fmt.Errorf("computer: %s failed on this computer: %v", action, recovered)
+			}
 		}
 	}()
 	return handle(ctx, options, action, arguments, held, background, output, ended)
@@ -462,7 +467,7 @@ func handle(ctx context.Context, options *Options, action string, rawArguments j
 	case "shell":
 		var arguments ShellArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = RunShell(ctx, options, background, &arguments)
 	case "background_list":
@@ -470,43 +475,43 @@ func handle(ctx context.Context, options *Options, action string, rawArguments j
 	case "background_read":
 		var arguments BackgroundReadArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = background.read(&arguments)
 	case "background_stop":
 		var arguments BackgroundStopArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = background.stopOne(&arguments)
 	case "background_acknowledge":
 		var arguments BackgroundAcknowledgeArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = background.acknowledge(&arguments)
 	case "http":
 		var arguments HTTPArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = RunHTTP(ctx, &arguments)
 	case "authorization_forward":
 		var arguments AuthorizationForwardArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = RunAuthorizationForward(&arguments)
 	case "filesystem":
 		var arguments FilesystemArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = RunFilesystem(options, &arguments)
 	case "scan":
 		var arguments ScanArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = RunScan(ctx, options, &arguments)
 	case "blob":
@@ -516,55 +521,55 @@ func handle(ctx context.Context, options *Options, action string, rawArguments j
 		// has decided it does not already hold them.
 		var arguments BlobArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = RunBlob(options, &arguments)
 	case "session_start":
 		var arguments SessionStartArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = held.start(ctx, options, &arguments, output, ended)
 	case "session_write":
 		var arguments SessionWriteArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = held.write(&arguments)
 	case "session_signal":
 		var arguments SessionSignalArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = held.signal(&arguments)
 	case "session_read":
 		var arguments SessionReadArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = held.readScreen(&arguments)
 	case "session_resize":
 		var arguments SessionResizeArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = held.resizeTerminal(&arguments)
 	case "session_close":
 		var arguments SessionCloseArguments
 		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-			return nil, fmt.Errorf("the request is not readable: %w", err)
+			return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 		}
 		result, err = held.close(&arguments)
 	default:
 		// Every herdr action goes to RunHerdr, which says which it does, so
 		// a new one is not refused here for want of a second list.
 		if !strings.HasPrefix(action, "herdr_") {
-			return nil, fmt.Errorf("%q is not something this program does", action)
+			return nil, fmt.Errorf("computer: %q is not something this program does", action)
 		}
 		var arguments HerdrArguments
 		if len(rawArguments) > 0 {
 			if err := json.Unmarshal(rawArguments, &arguments); err != nil {
-				return nil, fmt.Errorf("the request is not readable: %w", err)
+				return nil, fmt.Errorf("computer: the request is not readable: %w", err)
 			}
 		}
 		result, err = RunHerdr(ctx, options.Herdr, action, &arguments)
@@ -622,10 +627,10 @@ type ShellResult struct {
 func RunShell(ctx context.Context, options *Options, background *BackgroundCommands, arguments *ShellArguments) (*ShellResult, error) {
 	options = withDefaults(options)
 	if strings.TrimSpace(arguments.Command) == "" {
-		return nil, errors.New("there is no command")
+		return nil, errors.New("computer: there is no command")
 	}
 	if (arguments.IsBackground || arguments.ShouldKeepOnTimeout) && background == nil {
-		return nil, errors.New("this program holds no background commands")
+		return nil, errors.New("computer: this program holds no background commands")
 	}
 	timeout := defaultTimeout
 	if arguments.Timeout > 0 {
@@ -747,7 +752,7 @@ func resolve(home, path string) string {
 func RunFilesystem(options *Options, arguments *FilesystemArguments) (any, error) {
 	options = withDefaults(options)
 	if strings.TrimSpace(arguments.Path) == "" {
-		return nil, errors.New("a path is needed")
+		return nil, errors.New("computer: a path is needed")
 	}
 	path := resolve(options.Home, arguments.Path)
 	// The files `teanode passwords` keeps on this computer (the opened keys
@@ -759,11 +764,11 @@ func RunFilesystem(options *Options, arguments *FilesystemArguments) (any, error
 	switch arguments.Action {
 	case "read", "fetch", "put", "write", "append", "edit", "copy", "move":
 		if passwords.IsLocalFile(path) {
-			return nil, errors.New(passwordsFileRefusalWords)
+			return nil, fmt.Errorf("computer: %s", passwordsFileRefusalWords)
 		}
 		if arguments.Action == "copy" || arguments.Action == "move" {
 			if passwords.IsLocalFile(resolve(options.Home, arguments.Destination)) {
-				return nil, errors.New(passwordsFileRefusalWords)
+				return nil, fmt.Errorf("computer: %s", passwordsFileRefusalWords)
 			}
 		}
 	}
@@ -805,7 +810,7 @@ func RunFilesystem(options *Options, arguments *FilesystemArguments) (any, error
 		return edit(path, arguments.Find, arguments.Replace, arguments.All)
 	case "copy":
 		if strings.TrimSpace(arguments.Destination) == "" {
-			return nil, errors.New("copy needs a destination")
+			return nil, errors.New("computer: copy needs a destination")
 		}
 		destination := resolve(options.Home, arguments.Destination)
 		if err := copyFile(path, destination); err != nil {
@@ -842,7 +847,7 @@ func RunFilesystem(options *Options, arguments *FilesystemArguments) (any, error
 		return map[string]any{"path": path, "deleted": true}, nil
 	case "move":
 		if strings.TrimSpace(arguments.Destination) == "" {
-			return nil, errors.New("move needs a destination")
+			return nil, errors.New("computer: move needs a destination")
 		}
 		destination := resolve(options.Home, arguments.Destination)
 		if err := os.Rename(path, destination); err != nil {
@@ -854,7 +859,7 @@ func RunFilesystem(options *Options, arguments *FilesystemArguments) (any, error
 	case "grep":
 		return grep(path, arguments.Pattern, arguments.Offset, arguments.Limit)
 	}
-	return nil, fmt.Errorf("%q is not something the filesystem does", arguments.Action)
+	return nil, fmt.Errorf("computer: %q is not something the filesystem does", arguments.Action)
 }
 
 // passwordsFileRefusalWords is the answer to a file of Passwords on this
@@ -870,10 +875,10 @@ func fetchFile(path string) (any, error) {
 		return nil, err
 	}
 	if info.IsDir() {
-		return nil, fmt.Errorf("%s is a directory; list it", path)
+		return nil, fmt.Errorf("computer: %s is a directory; list it", path)
 	}
 	if info.Size() > fetchBytes {
-		return nil, fmt.Errorf("%s is %d bytes, more than %d; it is too large to hand over", path, info.Size(), fetchBytes)
+		return nil, fmt.Errorf("computer: %s is %d bytes, more than %d; it is too large to hand over", path, info.Size(), fetchBytes)
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
@@ -895,13 +900,13 @@ func fetchFile(path string) (any, error) {
 func putFile(path, encoded string) (any, error) {
 	content, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil {
-		return nil, fmt.Errorf("the content is not base64: %w", err)
+		return nil, fmt.Errorf("computer: the content is not base64: %w", err)
 	}
 	if len(content) > fetchBytes {
-		return nil, fmt.Errorf("%d bytes is more than %d; it is too large to put here", len(content), fetchBytes)
+		return nil, fmt.Errorf("computer: %d bytes is more than %d; it is too large to put here", len(content), fetchBytes)
 	}
 	if info, err := os.Stat(path); err == nil && info.IsDir() {
-		return nil, fmt.Errorf("%s is a directory", path)
+		return nil, fmt.Errorf("computer: %s is a directory", path)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
@@ -918,10 +923,10 @@ func readFile(path string, offset, limit int) (any, error) {
 		return nil, err
 	}
 	if info.IsDir() {
-		return nil, fmt.Errorf("%s is a directory; list it", path)
+		return nil, fmt.Errorf("computer: %s is a directory; list it", path)
 	}
 	if info.Size() > readBytes {
-		return nil, fmt.Errorf("%s is %d bytes, more than is read at once; use the shell to read part of it", path, info.Size())
+		return nil, fmt.Errorf("computer: %s is %d bytes, more than is read at once; use the shell to read part of it", path, info.Size())
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
@@ -990,10 +995,10 @@ func listDirectory(path string, offset, limit int) (any, error) {
 func search(root, pattern string, offset, limit int) (any, error) {
 	pattern = strings.TrimSpace(pattern)
 	if pattern == "" {
-		return nil, errors.New("a pattern is needed")
+		return nil, errors.New("computer: a pattern is needed")
 	}
 	if _, err := filepath.Match(pattern, ""); err != nil {
-		return nil, fmt.Errorf("the pattern is not one: %w", err)
+		return nil, fmt.Errorf("computer: the pattern is not one: %w", err)
 	}
 	if limit <= 0 {
 		limit = searchEntries
@@ -1065,11 +1070,11 @@ func skipped(name string) bool {
 func grep(root, pattern string, offset, limit int) (any, error) {
 	pattern = strings.TrimSpace(pattern)
 	if pattern == "" {
-		return nil, errors.New("a pattern is needed")
+		return nil, errors.New("computer: a pattern is needed")
 	}
 	expression, err := regexp.Compile(pattern)
 	if err != nil {
-		return nil, fmt.Errorf("the pattern is not a regular expression: %w", err)
+		return nil, fmt.Errorf("computer: the pattern is not a regular expression: %w", err)
 	}
 	if limit <= 0 {
 		limit = grepMatches
@@ -1148,7 +1153,7 @@ func grep(root, pattern string, offset, limit int) (any, error) {
 // wrong line is never the one changed.
 func edit(path, find, replace string, all bool) (any, error) {
 	if find == "" {
-		return nil, errors.New("edit needs find: the text to replace, exactly as it is in the file")
+		return nil, errors.New("computer: edit needs find: the text to replace, exactly as it is in the file")
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
@@ -1158,9 +1163,9 @@ func edit(path, find, replace string, all bool) (any, error) {
 	count := strings.Count(text, find)
 	switch {
 	case count == 0:
-		return nil, fmt.Errorf("%s does not contain the text to find; read it and copy the text exactly, spaces and all", path)
+		return nil, fmt.Errorf("computer: %s does not contain the text to find; read it and copy the text exactly, spaces and all", path)
 	case count > 1 && !all:
-		return nil, fmt.Errorf("%s contains the text to find %d times; include more of its surroundings so that it occurs once, or set all", path, count)
+		return nil, fmt.Errorf("computer: %s contains the text to find %d times; include more of its surroundings so that it occurs once, or set all", path, count)
 	}
 	replaced := count
 	if !all {
@@ -1185,7 +1190,7 @@ func copyFile(from, to string) error {
 		return err
 	}
 	if info.IsDir() {
-		return fmt.Errorf("%s is a directory; copy the files in it, or use the shell", from)
+		return fmt.Errorf("computer: %s is a directory; copy the files in it, or use the shell", from)
 	}
 	source, err := os.Open(from)
 	if err != nil {

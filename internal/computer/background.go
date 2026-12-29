@@ -285,7 +285,7 @@ func (self *BackgroundCommands) endedStatus(held *backgroundCommand) (func(*Back
 func (self *BackgroundCommands) find(id string) (*backgroundCommand, error) {
 	held := self.commands[strings.TrimSpace(id)]
 	if held == nil {
-		return nil, fmt.Errorf("there is no background command %q on this computer", id)
+		return nil, fmt.Errorf("computer: there is no background command %q on this computer", id)
 	}
 	return held, nil
 }
@@ -314,7 +314,7 @@ func (self *BackgroundCommands) read(arguments *BackgroundReadArguments) (*Backg
 		return held.statusLocked(max(arguments.TailBytes, 0)), nil
 	}
 	if stream != "stdout" && stream != "stderr" {
-		return nil, fmt.Errorf("%q is not stdout or stderr", arguments.Stream)
+		return nil, fmt.Errorf("computer: %q is not stdout or stderr", arguments.Stream)
 	}
 	status := held.statusLocked(-1)
 	buffer := held.stdout
@@ -500,7 +500,7 @@ func startCommand(options *Options, arguments *ShellArguments) (*backgroundComma
 	held.startedAt = time.Now()
 	if err := command.Start(); err != nil {
 		stop()
-		return nil, fmt.Errorf("the command could not be started: %w", err)
+		return nil, fmt.Errorf("computer: the command could not be started: %w", err)
 	}
 	go func() {
 		defer deferutil.Recover()

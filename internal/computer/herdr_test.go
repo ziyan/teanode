@@ -17,6 +17,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // fakeHerdr answers herdr's socket from what a test sets, and records what
@@ -1086,7 +1088,7 @@ func TestOpenBesideAPaneUsesItsWorkspaceDirectoryAndAgent(t *testing.T) {
 	}()
 	herdr := NewHerdr(home)
 	ctx := context.Background()
-	if _, err := RunHerdr(ctx, herdr, "herdr_open", &HerdrArguments{PaneID: "w7:p9"}); err == nil || !strings.Contains(err.Error(), "open beside which pane? no coding agent") {
+	if _, err := RunHerdr(ctx, herdr, "herdr_open", &HerdrArguments{PaneID: "w7:p9"}); err == nil || !strings.Contains(errorprefix.ForPerson(err), "open beside which pane? no coding agent") {
 		t.Errorf("an unknown pane: %v", err)
 	}
 	opened, err := RunHerdr(ctx, herdr, "herdr_open", &HerdrArguments{PaneID: "w2:p1"})

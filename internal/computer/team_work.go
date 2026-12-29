@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The open work of a repository: its pull or merge requests and its tickets,
@@ -96,7 +97,7 @@ type keptWork struct {
 func (self *Herdr) repositoryWork(ctx context.Context, repositoryUrl string, changeNumber int, mergedSince *time.Time) (*RepositoryWork, error) {
 	parsed, err := url.Parse(repositoryUrl)
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || strings.Trim(parsed.Path, "/") == "" {
-		return nil, fmt.Errorf("%q is not the page of a repository", repositoryUrl)
+		return nil, fmt.Errorf("computer: %q is not the page of a repository", repositoryUrl)
 	}
 	now := time.Now()
 	since := now.Add(-24 * time.Hour)
@@ -145,7 +146,7 @@ func (self *teamReader) lookupWork(key string) *keptWork {
 func (self *Herdr) runJSON(ctx context.Context, result any, name string, arguments ...string) error {
 	program := findProgram(self.home, name)
 	if program == "" {
-		return fmt.Errorf("%s is not installed on this computer", name)
+		return fmt.Errorf("computer: %s is not installed on this computer", name)
 	}
 	command := exec.CommandContext(ctx, program, arguments...)
 	command.Dir = self.home
@@ -156,12 +157,12 @@ func (self *Herdr) runJSON(ctx context.Context, result any, name string, argumen
 	if err := command.Run(); err != nil {
 		said := firstCharacters(strings.TrimSpace(failure.String()), 300)
 		if said == "" {
-			said = err.Error()
+			said = errorprefix.ForPerson(err)
 		}
-		return fmt.Errorf("%s: %s", name, said)
+		return fmt.Errorf("computer: %s: %s", name, said)
 	}
 	if err := json.Unmarshal(output.Bytes(), result); err != nil {
-		return fmt.Errorf("%s answered something unreadable: %w", name, err)
+		return fmt.Errorf("computer: %s answered something unreadable: %w", name, err)
 	}
 	return nil
 }

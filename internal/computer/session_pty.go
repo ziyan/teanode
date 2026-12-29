@@ -102,7 +102,7 @@ func (self *sessions) startTerminalWith(reserved *session, release func(), comma
 	}
 	if columns > mostColumns || rows > mostRows {
 		release()
-		return nil, fmt.Errorf("a terminal is at most %d by %d", mostColumns, mostRows)
+		return nil, fmt.Errorf("computer: a terminal is at most %d by %d", mostColumns, mostRows)
 	}
 
 	// A program in a terminal asks what kind it is; without an answer the
@@ -113,9 +113,9 @@ func (self *sessions) startTerminalWith(reserved *session, release func(), comma
 	if err != nil {
 		release()
 		if errors.Is(err, pty.ErrUnsupported) {
-			return nil, fmt.Errorf("a terminal cannot be opened on this computer")
+			return nil, fmt.Errorf("computer: a terminal cannot be opened on this computer")
 		}
-		return nil, fmt.Errorf("cannot start %s in a terminal: %w", arguments.Command, err)
+		return nil, fmt.Errorf("computer: cannot start %s in a terminal: %w", arguments.Command, err)
 	}
 
 	drawn := &screen{terminal: vt10x.New(vt10x.WithSize(columns, rows)), columns: columns, rows: rows}
@@ -227,10 +227,10 @@ func (self *screen) size() (int, int) {
 // resize changes the pty and the screen together.
 func (self *screen) resize(file *os.File, columns, rows int) error {
 	if columns <= 0 || rows <= 0 || columns > mostColumns || rows > mostRows {
-		return fmt.Errorf("a terminal is at most %d by %d", mostColumns, mostRows)
+		return fmt.Errorf("computer: a terminal is at most %d by %d", mostColumns, mostRows)
 	}
 	if err := pty.Setsize(file, &pty.Winsize{Rows: uint16(rows), Cols: uint16(columns)}); err != nil {
-		return fmt.Errorf("cannot resize the terminal: %w", err)
+		return fmt.Errorf("computer: cannot resize the terminal: %w", err)
 	}
 	self.terminal.Resize(columns, rows)
 	self.mutex.Lock()
@@ -246,7 +246,7 @@ func (self *sessions) readScreen(arguments *SessionReadArguments) (*SessionScree
 		return nil, err
 	}
 	if held.screen == nil {
-		return nil, fmt.Errorf("the session %q is not a terminal; its output arrives as it is written", arguments.Session)
+		return nil, fmt.Errorf("computer: the session %q is not a terminal; its output arrives as it is written", arguments.Session)
 	}
 	text, cursorX, cursorY, changed := held.screen.read()
 	columns, rows := held.screen.size()
@@ -272,7 +272,7 @@ func (self *sessions) resizeTerminal(arguments *SessionResizeArguments) (*Sessio
 		return nil, err
 	}
 	if held.screen == nil || held.pty == nil {
-		return nil, fmt.Errorf("the session %q is not a terminal", arguments.Session)
+		return nil, fmt.Errorf("computer: the session %q is not a terminal", arguments.Session)
 	}
 	if err := held.screen.resize(held.pty, arguments.Columns, arguments.Rows); err != nil {
 		return nil, err
