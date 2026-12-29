@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/search"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // A person's card: who somebody is to the caller, and everything of theirs
@@ -382,6 +383,7 @@ func (self *graph) ReadPersonCard(ctx context.Context, arguments ReadPersonCardA
 	} {
 		group.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer group.Done()
 			read()
 		}()

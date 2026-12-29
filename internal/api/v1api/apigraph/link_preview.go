@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/linkpreview"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/linkclean"
 	"github.com/ziyan/teanode/internal/util/ratelimit"
 	"github.com/ziyan/teanode/internal/util/safefetch"
@@ -277,6 +278,7 @@ func (self *graph) ReadLinkPreviews(ctx context.Context, arguments ReadLinkPrevi
 		}
 		group.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer group.Done()
 			turns <- struct{}{}
 			defer func() { <-turns }()

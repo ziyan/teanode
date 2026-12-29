@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Watching the person's browser, and taking it over. The dashboard's
@@ -145,6 +147,7 @@ type tabViewerState struct {
 // tellViewers sends every viewer how things stand. Called without the
 // room's lock; a viewer's Send only queues, so this never waits on one.
 func (self *Agent) tellViewers(agentId string) {
+	defer deferutil.Recover()
 	room := self.existingRoom(agentId)
 	if room == nil {
 		return

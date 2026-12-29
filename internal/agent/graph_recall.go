@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // recallForTurn puts what the agent already knows about this turn in
@@ -96,7 +97,10 @@ func (self *AskRun) startGraphRecall(ctx context.Context) {
 	found := make(chan *graphRecall, 1)
 	self.graphRecalled = found
 	go func() {
-		found <- self.searchGraphAndLessons(ctx, words)
+		defer deferutil.Recover()
+		recalled := &graphRecall{}
+		defer func() { found <- recalled }()
+		recalled = self.searchGraphAndLessons(ctx, words)
 	}()
 }
 
@@ -166,14 +170,16 @@ func (self *AskRun) startKnowledgeRecall(ctx context.Context) {
 	found := make(chan []string, 1)
 	self.knowledgeRecalled = found
 	go func() {
+		defer deferutil.Recover()
+		var lines []string
+		defer func() { found <- lines }()
 		searchContext, cancel := context.WithTimeout(ctx, longest)
 		defer cancel()
 		startedAt := time.Now()
-		lines := self.knowledgeLines(ctx, searchContext, words)
+		lines = self.knowledgeLines(ctx, searchContext, words)
 		if searchContext.Err() != nil && ctx.Err() == nil {
 			log.Infof("the knowledge search for %q's turn gave up after %s; the turn goes on without it", self.settings.Owner.Username, time.Since(startedAt).Round(time.Millisecond))
 		}
-		found <- lines
 	}()
 }
 
@@ -329,6 +335,7 @@ func (self *AskRun) knowledgeLines(ctx, searchContext context.Context, words str
 	var waitGroup sync.WaitGroup
 	waitGroup.Add(2)
 	go func() {
+		defer deferutil.Recover()
 		defer waitGroup.Done()
 		if err := self.agent.settings.Database.TransactionContext(searchContext, func(tx db.Transaction) (err error) {
 			byWords, err = tx.SearchAgentChunksEveryWord(self.settings.Agent.ID, words, recallChunks*4)
@@ -339,6 +346,7 @@ func (self *AskRun) knowledgeLines(ctx, searchContext context.Context, words str
 		}
 	}()
 	go func() {
+		defer deferutil.Recover()
 		defer waitGroup.Done()
 		byMeaning, indexed = self.SearchKnowledgeByMeaning(searchContext, nil, "", words, recallChunks*2)
 	}()

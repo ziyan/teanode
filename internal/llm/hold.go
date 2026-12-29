@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/decide"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // What a provider that refuses for want of allowance is held back for, when
@@ -407,6 +408,7 @@ func (self *limitedProvider) ChatStream(ctx context.Context, request *ChatReques
 	}
 	events := make(chan StreamEvent, 16)
 	go func() {
+		defer deferutil.Recover()
 		defer close(events)
 		for event := range source {
 			event = observed(event)

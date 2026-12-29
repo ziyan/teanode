@@ -784,6 +784,7 @@ func (self *Agent) FindRun(runId string) *AskRun {
 // forgetRun drops a finished run after a while, so a late drawer can still
 // replay it but the map does not grow forever.
 func (self *Agent) forgetRun(runId string) {
+	defer deferutil.Recover()
 	timer := time.NewTimer(10 * time.Minute)
 	select {
 	case <-timer.C:

@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -208,6 +209,7 @@ func (self *BackgroundCommands) adopt(held *backgroundCommand) {
 	self.forgetLocked()
 	self.commands[held.id] = held
 	go func() {
+		defer deferutil.Recover()
 		<-held.done
 		self.ended(held)
 	}()
@@ -475,6 +477,8 @@ func startCommand(options *Options, arguments *ShellArguments) (*backgroundComma
 		return nil, fmt.Errorf("the command could not be started: %w", err)
 	}
 	go func() {
+		defer deferutil.Recover()
+		defer close(held.done)
 		err := command.Wait()
 		code := 0
 		var exit *exec.ExitError
@@ -489,7 +493,6 @@ func startCommand(options *Options, arguments *ShellArguments) (*backgroundComma
 		// makes them safe to read without a lock.
 		held.endedAt, held.exitCode = time.Now(), code
 		stop()
-		close(held.done)
 	}()
 	return held, nil
 }

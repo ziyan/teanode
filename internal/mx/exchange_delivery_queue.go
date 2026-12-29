@@ -19,7 +19,11 @@ func (self *exchange) runDeliveryQueue() {
 	defer deferutil.Recover()
 	defer self.waitGroup.Done()
 	for self.ctx.Err() == nil {
-		deliveryCount, err := self.deliverBatch(self.ctx)
+		deliveryCount := 0
+		err := deferutil.Protect(func() (err error) {
+			deliveryCount, err = self.deliverBatch(self.ctx)
+			return err
+		})
 		if self.ctx.Err() != nil {
 			return
 		}

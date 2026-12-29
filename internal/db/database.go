@@ -18,6 +18,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/aggregate"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 type Settings struct {
@@ -334,7 +335,10 @@ func (self *database) listen(ctx context.Context, channel string) (<-chan string
 		}
 	})
 	listening := make(chan error, 1)
-	go func() { listening <- listener.Listen(channel) }()
+	go func() {
+		defer deferutil.Recover()
+		listening <- deferutil.Protect(func() error { return listener.Listen(channel) })
+	}()
 	select {
 	case err := <-listening:
 		if err != nil {
@@ -349,6 +353,7 @@ func (self *database) listen(ctx context.Context, channel string) (<-chan string
 	}
 	payloads := make(chan string, 256)
 	go func() {
+		defer deferutil.Recover()
 		defer close(payloads)
 		defer func() { _ = listener.Close() }()
 		for {

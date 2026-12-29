@@ -2,12 +2,14 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 
 	"github.com/ziyan/teanode/internal/decide"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // decidersAtOnce is how many decisions are in flight together.
@@ -97,8 +99,10 @@ func decideWorthOpening(ctx context.Context, decider llm.Decider, items []decide
 	gate := make(chan struct{}, decidersAtOnce)
 	var waiting sync.WaitGroup
 	for index, item := range items {
+		verdicts[index] = verdict{id: item.id, err: errors.New("agent: the decision was not made")}
 		waiting.Add(1)
 		go func(index int, item decideItem) {
+			defer deferutil.Recover()
 			defer waiting.Done()
 			gate <- struct{}{}
 			defer func() { <-gate }()

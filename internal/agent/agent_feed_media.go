@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/linkpreview"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // A card's pictures and videos. A photo or video of the person's is checked
@@ -280,6 +281,7 @@ func (self *Agent) startFeedPictures(item *models.AgentFeedItem, postingConversa
 	}
 	self.feedPictures.Add(1)
 	go func() {
+		defer deferutil.Recover()
 		defer self.feedPictures.Done()
 		if err := self.fetchFeedPictures(item.ID, postingConversationId); err != nil {
 			log.Warningf("cannot fetch the pictures of card %s: %s", item.ID, err)
@@ -338,12 +340,13 @@ func (self *Agent) fetchFeedPictures(feedItemId, postingConversationId string) e
 	var group sync.WaitGroup
 	turns := make(chan struct{}, feedPictureParallelFetches)
 	for index, entry := range waiting {
+		results[index] = &feedPictureFetched{mediaKey: entry.MediaKey, pageUrl: entry.PageURL}
 		if !isAllowed[entry.PageURL] {
-			results[index] = &feedPictureFetched{mediaKey: entry.MediaKey, pageUrl: entry.PageURL}
 			continue
 		}
 		group.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer group.Done()
 			turns <- struct{}{}
 			defer func() { <-turns }()

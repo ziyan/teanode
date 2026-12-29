@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/push"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Notifications on the person's phones, through the TeaNode app.
@@ -91,6 +92,7 @@ func (self *Agent) notifyPhones(agentId, notificationKind string, content *push.
 func (self *Agent) startPhonePushes() {
 	self.waitGroup.Add(1)
 	go func() {
+		defer deferutil.Recover()
 		defer self.waitGroup.Done()
 		ticker := time.NewTicker(phonePushEvery)
 		defer ticker.Stop()
@@ -99,7 +101,10 @@ func (self *Agent) startPhonePushes() {
 			case <-self.ctx.Done():
 				return
 			case <-ticker.C:
-				self.pushOwnTurns(self.ctx, time.Now())
+				func() {
+					defer deferutil.Recover()
+					self.pushOwnTurns(self.ctx, time.Now())
+				}()
 			}
 		}
 	}()

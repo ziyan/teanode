@@ -2,6 +2,8 @@ package call
 
 import (
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Who is speaking. Each packet of a microphone says how loud its sound is
@@ -107,6 +109,7 @@ func (self *room) forgetVoice(userId string) {
 // the devices that asked. It also asks again for the pictures watchers still
 // wait for.
 func (self *room) followSpeakers() {
+	defer deferutil.Recover()
 	ticker := time.NewTicker(speakerTick)
 	defer ticker.Stop()
 	for {
@@ -114,31 +117,42 @@ func (self *room) followSpeakers() {
 		case <-self.done:
 			return
 		case now := <-ticker.C:
-			self.mutex.Lock()
-			speaker := self.nextSpeaker(self.speakingUserId, self.speakerChangedAt, now, func(userId string) bool {
-				return self.participants[userId] != nil
-			})
-			var told []*participant
-			if speaker != self.speakingUserId {
-				if self.speakingUserId != "" {
-					self.previousSpeakingUserId = self.speakingUserId
-				}
-				self.speakingUserId, self.speakerChangedAt = speaker, now
-				self.chooseLayers()
-				for _, each := range self.participants {
-					if each.shouldTellSpeaker {
-						told = append(told, each)
-					}
-				}
-			}
-			videos := append([]*forwardedVideo(nil), self.videos...)
-			self.mutex.Unlock()
-			for _, each := range told {
-				each.signal(Signal{SpeakingUserID: speaker})
-			}
-			for _, video := range videos {
-				video.askPicturesStillWaited(now)
+			self.followSpeaker(now)
+		}
+	}
+}
+
+func (self *room) followSpeaker(now time.Time) {
+	defer deferutil.Recover()
+	speaker, told, videos := self.changeSpeaker(now)
+	for _, each := range told {
+		each.signal(Signal{SpeakingUserID: speaker})
+	}
+	for _, video := range videos {
+		video.askPicturesStillWaited(now)
+	}
+}
+
+// changeSpeaker picks who is speaking now, and says who is to be told of a
+// change and which videos the call has.
+func (self *room) changeSpeaker(now time.Time) (string, []*participant, []*forwardedVideo) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	speaker := self.nextSpeaker(self.speakingUserId, self.speakerChangedAt, now, func(userId string) bool {
+		return self.participants[userId] != nil
+	})
+	var told []*participant
+	if speaker != self.speakingUserId {
+		if self.speakingUserId != "" {
+			self.previousSpeakingUserId = self.speakingUserId
+		}
+		self.speakingUserId, self.speakerChangedAt = speaker, now
+		self.chooseLayers()
+		for _, each := range self.participants {
+			if each.shouldTellSpeaker {
+				told = append(told, each)
 			}
 		}
 	}
+	return speaker, told, append([]*forwardedVideo(nil), self.videos...)
 }

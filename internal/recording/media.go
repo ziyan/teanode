@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Store coordinates account-owned manifests with the existing blob store.
@@ -204,6 +205,7 @@ func (self *Store) Complete(ctx context.Context, userId, mediaId string) (*model
 		// catches an original whose read did not finish.
 		self.containerReads.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer self.containerReads.Done()
 			readContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), containerReadLongest)
 			defer cancel()

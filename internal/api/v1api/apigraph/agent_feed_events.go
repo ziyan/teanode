@@ -87,6 +87,7 @@ func (self *agentFeedEventHub) subscribe(database db.Database, userId string) (<
 
 // deliver hands a change to the followers of the person it is for.
 func (self *agentFeedEventHub) deliver(payload string) {
+	defer deferutil.Recover()
 	var event models.FeedEvent
 	if json.Unmarshal([]byte(payload), &event) != nil || event.FeedItemID == "" {
 		return

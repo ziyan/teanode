@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // feedOutcomeLines is how long a card's outcome line may be.
@@ -142,6 +143,7 @@ func (self *Agent) chooseAction(ctx context.Context, settings *FeedChoiceSetting
 	}
 	self.waitGroup.Add(1)
 	go func() {
+		defer deferutil.Recover()
 		defer self.waitGroup.Done()
 		self.followFeedOutcome(run, item.ID)
 	}()

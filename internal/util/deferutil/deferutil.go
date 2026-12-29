@@ -3,6 +3,7 @@
 package deferutil
 
 import (
+	"fmt"
 	"runtime/debug"
 
 	"github.com/op/go-logging"
@@ -26,6 +27,10 @@ var log = logging.MustGetLogger("deferutil")
 //		...
 //	}()
 //
+// A loop that has to outlive a bad item guards each step as well: this alone
+// ends the loop. Where somebody waits for what the goroutine has to say, use
+// Protect, or they wait forever.
+//
 // The stack is logged at ERROR, because a panic is always a bug and swallowing
 // one silently is worse than crashing.
 func Recover() {
@@ -40,4 +45,16 @@ func RecoverWith(what string) {
 	if recovered := recover(); recovered != nil {
 		log.Errorf("recovered from a panic while %s: %v\n%s", what, recovered, debug.Stack())
 	}
+}
+
+// Protect runs something and answers a panic in it as an error, for a
+// goroutine whose outcome somebody waits for.
+func Protect(run func() error) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			log.Errorf("recovered from a panic: %v\n%s", recovered, debug.Stack())
+			err = fmt.Errorf("deferutil: it panicked: %v", recovered)
+		}
+	}()
+	return run()
 }

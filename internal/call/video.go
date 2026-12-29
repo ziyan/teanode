@@ -9,6 +9,8 @@ import (
 	"github.com/pion/rtcp"
 	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v4"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Pictures go through the server in two sizes. A device sends its camera
@@ -485,6 +487,7 @@ func (self *room) watch(to *participant, video *forwardedVideo) bool {
 	video.mutex.Unlock()
 	// A picture the watcher's device lost is asked for again.
 	go func() {
+		defer deferutil.Recover()
 		for {
 			packets, _, err := sender.ReadRTCP()
 			if err != nil {

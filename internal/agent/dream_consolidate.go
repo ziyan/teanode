@@ -9,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // dreamConsolidate rewrites the pages that changed, from their facts.
@@ -38,6 +39,7 @@ func (self *Agent) dreamConsolidate(ctx context.Context, run *Run, record *model
 		slots <- struct{}{}
 		group.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer group.Done()
 			defer func() { <-slots }()
 			if self.consolidatePage(ctx, run, record, page, budget) {

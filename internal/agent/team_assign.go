@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Work on its way into a session. A session takes /rename and /goal only at an
@@ -110,6 +111,7 @@ func (self *Agent) AssignCodingWork(ctx context.Context, agentId string, assign 
 	// Under way at once, without the caller waiting on what is typed.
 	self.waitGroup.Add(1)
 	go func() {
+		defer deferutil.Recover()
 		defer self.waitGroup.Done()
 		self.advanceAssignments(self.ctx, time.Now())
 	}()

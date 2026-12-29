@@ -221,6 +221,7 @@ func (self *PhoneNotifier) NotifyPhones(agentId, notificationKind string, conten
 		}
 		self.settings.WaitGroup.Add(1)
 		go func(phone *models.AgentPhone) {
+			defer deferutil.Recover()
 			defer self.settings.WaitGroup.Done()
 			if err := self.NotifyPhone(self.settings.Context, phone, content); err != nil {
 				log.Noticef("a notification did not reach phone %s: %s", phone.ID, err)
@@ -262,6 +263,7 @@ func (self *PhoneNotifier) RingPhones(agentId string, content *push.Content) (ra
 		waitGroup.Add(1)
 		self.settings.WaitGroup.Add(1)
 		go func(phone *models.AgentPhone) {
+			defer deferutil.Recover()
 			defer self.settings.WaitGroup.Done()
 			defer waitGroup.Done()
 			if phone.CanRing() {

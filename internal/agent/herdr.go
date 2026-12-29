@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/push"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // The person's herdr sessions: the Claude Code and Codex sessions they keep
@@ -140,18 +141,20 @@ func (self *Agent) HerdrSessions(ctx context.Context, agentId, computerName stri
 	hasFailedByIndex := make([]bool, len(asked))
 	var waitGroup sync.WaitGroup
 	for index, one := range asked {
+		hasFailedByIndex[index] = true
 		waitGroup.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer waitGroup.Done()
 			sessions, err := askHerdr[[]*computer.HerdrSession](ctx, one, "herdr_list", &computer.HerdrArguments{}, herdrListWait)
 			if err != nil {
 				log.Debugf("cannot list the herdr sessions on %q: %s", one.name, err)
-				hasFailedByIndex[index] = true
 				return
 			}
 			for _, session := range *sessions {
 				answers[index] = append(answers[index], &HerdrSession{ComputerName: one.name, HerdrSession: session})
 			}
+			hasFailedByIndex[index] = false
 		}()
 	}
 	waitGroup.Wait()
@@ -509,6 +512,7 @@ func (self *Agent) ComputerHerdrChanged(agentId string, connection DeviceConnect
 	case computer.HerdrEventKindAsking:
 		self.waitGroup.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer self.waitGroup.Done()
 			self.tellHerdrQuestion(agentId, found, &event)
 		}()
@@ -517,6 +521,7 @@ func (self *Agent) ComputerHerdrChanged(agentId string, connection DeviceConnect
 		// the computer unless the card was answered from the feed already.
 		self.waitGroup.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer self.waitGroup.Done()
 			if err := self.SettleFeedItemsOfSession(self.ctx, agentId, found.name, event.HerdrSession.PaneID, event.AnswerText); err != nil {
 				log.Warningf("cannot settle the feed cards of %q on %q: %s", event.HerdrSession.PaneID, found.name, err)
@@ -526,6 +531,7 @@ func (self *Agent) ComputerHerdrChanged(agentId string, connection DeviceConnect
 	case computer.HerdrEventKindSettled:
 		self.waitGroup.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer self.waitGroup.Done()
 			self.wakeForHerdrSettled(agentId, found, &event)
 		}()
@@ -539,6 +545,7 @@ func (self *Agent) ComputerHerdrChanged(agentId string, connection DeviceConnect
 // acknowledgeHerdr tells the computer the server has heard an event, so it
 // is not said again.
 func (self *Agent) acknowledgeHerdr(attached *attachedComputer, id string) {
+	defer deferutil.Recover()
 	ctx, cancel := context.WithTimeout(self.ctx, deviceAnswerWait)
 	defer cancel()
 	if _, err := attached.Ask(ctx, "herdr_acknowledge", &computer.HerdrArguments{HerdrEventIDs: []string{id}}, deviceAnswerWait); err != nil {

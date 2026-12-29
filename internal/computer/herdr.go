@@ -18,6 +18,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -437,11 +438,15 @@ func (self *Herdr) Start(ctx context.Context) {
 	ctx, self.cancel = context.WithCancel(ctx)
 	self.done = make(chan struct{})
 	go func() {
+		defer deferutil.Recover()
 		defer close(self.done)
 		ticker := time.NewTicker(herdrPollEvery)
 		defer ticker.Stop()
 		for {
-			_, _ = self.refresh(ctx)
+			_ = deferutil.Protect(func() error {
+				_, err := self.refresh(ctx)
+				return err
+			})
 			select {
 			case <-ctx.Done():
 				return

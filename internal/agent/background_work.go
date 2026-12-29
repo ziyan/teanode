@@ -9,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Background work: a survey or a subagent the agent started and did not
@@ -185,6 +186,7 @@ func (self *Agent) runBackgroundWork(ctx context.Context, run *Run) error {
 	defer release()
 	watched := make(chan struct{})
 	go func() {
+		defer deferutil.Recover()
 		defer close(watched)
 		self.watchForStop(workContext, run.Database(), work, cancelWork)
 	}()

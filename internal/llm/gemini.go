@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // gemini speaks Google's generateContent API.
@@ -217,6 +219,7 @@ func (self *gemini) ChatStream(ctx context.Context, request *ChatRequest) (<-cha
 	}
 	events := make(chan StreamEvent, 16)
 	go func() {
+		defer deferutil.Recover()
 		defer close(events)
 		defer func() { _ = body.Close() }()
 		response := &ChatResponse{FinishReason: "stop"}

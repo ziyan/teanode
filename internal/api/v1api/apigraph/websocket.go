@@ -231,6 +231,8 @@ func (self *webSocketConnection) handle(ctx context.Context) error {
 			go func() {
 				defer deferutil.Recover()
 				defer waitGroup.Done()
+				// However this ends, nothing checks the credential after it.
+				defer func() { _ = self.conn.Close() }()
 				for {
 					select {
 					case <-done:
@@ -240,7 +242,6 @@ func (self *webSocketConnection) handle(ctx context.Context) error {
 							log.Noticef("closing the websocket at %q: what signed it in no longer holds", self.conn.RemoteAddr())
 							// Closing ends the read in handle, which cancels
 							// every subscription.
-							_ = self.conn.Close()
 							return
 						}
 						if err := self.sendMessage("", "ka", nil); err != nil {

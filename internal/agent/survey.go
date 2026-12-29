@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Answering a question about a whole area of what the agent knows.
@@ -223,13 +224,14 @@ func (self *Agent) surveyPages(ctx context.Context, run *Run, pages []*surveyPag
 	slots := make(chan struct{}, surveyConcurrency)
 	var pageRuns sync.WaitGroup
 	for index, surveyedPage := range pages {
+		parts[index] = &surveyPart{isFailed: true}
 		pageRuns.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer pageRuns.Done()
 			select {
 			case slots <- struct{}{}:
 			case <-pagesContext.Done():
-				parts[index] = &surveyPart{isFailed: true}
 				return
 			}
 			defer func() { <-slots }()

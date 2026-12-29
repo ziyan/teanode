@@ -13,6 +13,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // A session is a program that stays open.
@@ -225,11 +227,13 @@ func (self *sessions) start(ctx context.Context, options *Options, arguments *Se
 	pumping.Add(2)
 	for stream, reader := range map[string]*os.File{"stdout": stdout, "stderr": stderr} {
 		go func() {
+			defer deferutil.Recover()
 			defer pumping.Done()
 			self.pump(arguments.Session, stream, reader, output)
 		}()
 	}
 	go func() {
+		defer deferutil.Recover()
 		err := command.Wait()
 		code := 0
 		if err != nil {
@@ -243,6 +247,7 @@ func (self *sessions) start(ctx context.Context, options *Options, arguments *Se
 		// Everything the program wrote is told before its end is.
 		pumped := make(chan struct{})
 		go func() {
+			defer deferutil.Recover()
 			pumping.Wait()
 			close(pumped)
 		}()
@@ -352,6 +357,7 @@ func (self *sessions) close(arguments *SessionCloseArguments) (*SessionResult, e
 	}
 	if held.command.Process != nil && !held.hasEnded() {
 		go func() {
+			defer deferutil.Recover()
 			if held.waitForEnd(sessionEndWait) {
 				return
 			}

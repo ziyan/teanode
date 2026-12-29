@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/push"
 	"github.com/ziyan/teanode/internal/skills"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Sharing a skill's tools with another person.
@@ -1115,6 +1116,7 @@ func (self *Agent) TellSkillSharesNowAsk(skillName string, shares []*models.Skil
 	}
 	for agentId, held := range byAgent {
 		go func() {
+			defer deferutil.Recover()
 			for attempt := 0; attempt < skillShareNoteTries; attempt++ {
 				err := self.tellSkillSharesNowAsk(self.ctx, agentId, skillName, held)
 				if err == nil {

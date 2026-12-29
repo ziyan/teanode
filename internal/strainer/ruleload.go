@@ -77,6 +77,7 @@ func (self *Strainer) StartRuleRefresh(ctx context.Context) {
 
 // refreshRules rebuilds the corpus when any configured channel has moved.
 func (self *Strainer) refreshRules(ctx context.Context) {
+	defer deferutil.Recover()
 	if !self.settings.Rules.Enabled {
 		return
 	}

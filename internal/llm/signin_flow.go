@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Signing in for the first time, to get the refresh token everything else
@@ -165,7 +166,10 @@ func (self *SignInFlow) Wait(ctx context.Context) (*SignInResult, error) {
 			arrived <- arrival{code: code}
 		}),
 	}
-	go func() { _ = server.Serve(self.listener) }()
+	go func() {
+		defer deferutil.Recover()
+		_ = server.Serve(self.listener)
+	}()
 	defer func() { _ = server.Close() }()
 
 	timed, cancel := context.WithTimeout(ctx, signInWait)

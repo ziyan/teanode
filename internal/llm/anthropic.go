@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // anthropic speaks the Messages API.
@@ -228,6 +230,7 @@ func (self *anthropic) ChatStream(ctx context.Context, request *ChatRequest) (<-
 	}
 	events := make(chan StreamEvent, 16)
 	go func() {
+		defer deferutil.Recover()
 		defer close(events)
 		defer func() { _ = body.Close() }()
 		response := &ChatResponse{FinishReason: "stop"}

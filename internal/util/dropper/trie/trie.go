@@ -408,6 +408,7 @@ func (self *trie) WalkDepth() <-chan Entry {
 	entries := make(chan Entry)
 	go func() {
 		defer deferutil.Recover()
+		defer close(entries)
 		if self.hasEntry() {
 			entries <- self.entry
 		}
@@ -423,7 +424,6 @@ func (self *trie) WalkDepth() <-chan Entry {
 				entries <- entry
 			}
 		}
-		close(entries)
 	}()
 	return entries
 }

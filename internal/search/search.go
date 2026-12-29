@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // The areas, in the order a result lists them.
@@ -187,6 +189,7 @@ func Everything(ctx context.Context, searchers []*Searcher, words string, option
 	for _, searcher := range searchers {
 		group.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer group.Done()
 			found := searchOne(ctx, searcher, words, limit+1, timeout)
 			mutex.Lock()

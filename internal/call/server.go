@@ -34,6 +34,8 @@ import (
 	"github.com/pion/rtp"
 	"github.com/pion/sdp/v3"
 	"github.com/pion/webrtc/v4"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 var log = logging.MustGetLogger("call")
@@ -506,6 +508,7 @@ func (self *room) subscribe(to *participant, track *forwardedTrack) bool {
 	track.senders[to.userId] = sender
 	// Reports from the receiver are read so they do not pile up.
 	go func() {
+		defer deferutil.Recover()
 		for {
 			if _, _, err := sender.ReadRTCP(); err != nil {
 				return
@@ -600,6 +603,7 @@ func (self *room) unforward(track *forwardedTrack) {
 // negotiate sends a device an offer for what changed, or notes that one is
 // owed when an offer is already out.
 func (self *room) negotiate(to *participant) {
+	defer deferutil.Recover()
 	to.negotiationMutex.Lock()
 	if to.negotiating {
 		to.isNegotiationOwed = true
@@ -610,18 +614,23 @@ func (self *room) negotiate(to *participant) {
 	to.isNegotiationOwed = false
 	to.negotiationMutex.Unlock()
 
-	offer, err := to.connection.CreateOffer(nil)
-	if err == nil {
-		var offerSDP string
-		if offerSDP, err = setLocalAndGather(to.connection, offer); err == nil {
-			to.signal(Signal{OfferSDP: offerSDP})
-			return
+	if err := deferutil.Protect(func() error {
+		offer, err := to.connection.CreateOffer(nil)
+		if err != nil {
+			return err
 		}
+		offerSDP, err := setLocalAndGather(to.connection, offer)
+		if err != nil {
+			return err
+		}
+		to.signal(Signal{OfferSDP: offerSDP})
+		return nil
+	}); err != nil {
+		log.Warningf("cannot offer the changes of call %q to %q: %s", self.callId, to.userId, err)
+		to.negotiationMutex.Lock()
+		defer to.negotiationMutex.Unlock()
+		to.negotiating = false
 	}
-	log.Warningf("cannot offer the changes of call %q to %q: %s", self.callId, to.userId, err)
-	to.negotiationMutex.Lock()
-	to.negotiating = false
-	to.negotiationMutex.Unlock()
 }
 
 func (self *room) answer(userId, answerSDP string) error {

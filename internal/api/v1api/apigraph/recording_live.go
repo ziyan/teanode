@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/voice"
 )
 
@@ -200,29 +201,33 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 	var previousEndMS int64
 	read := make(chan error, 1)
 	go func() {
-		read <- session.Read(func(event *voice.Event) {
-			switch event.VoiceEvent {
-			case voice.EventTranscriptDelta:
-				event.TranscriptText = recordingLiveCleanText(event.TranscriptText, true)
-			case voice.EventSpeechStarted:
-				event.UtteranceStartMS += hello.StreamStartMS
-			case voice.EventSpeechStopped:
-				event.UtteranceEndMS += hello.StreamStartMS
-			case voice.EventTranscriptFinal:
-				event.TranscriptText = recordingLiveCleanText(event.TranscriptText, false)
-				startMS, endMS := recordingLiveTimes(event.UtteranceStartMS, event.UtteranceEndMS, previousEndMS, session.AppendedMS(), hello.StreamStartMS)
-				previousEndMS = endMS - hello.StreamStartMS
-				event.UtteranceStartMS, event.UtteranceEndMS = startMS, endMS
-				if event.TranscriptText != "" {
-					self.saveRecordingLiveUtterance(username, owner.ID, recordingId, event)
+		defer deferutil.Recover()
+		read <- deferutil.Protect(func() error {
+			return session.Read(func(event *voice.Event) {
+				switch event.VoiceEvent {
+				case voice.EventTranscriptDelta:
+					event.TranscriptText = recordingLiveCleanText(event.TranscriptText, true)
+				case voice.EventSpeechStarted:
+					event.UtteranceStartMS += hello.StreamStartMS
+				case voice.EventSpeechStopped:
+					event.UtteranceEndMS += hello.StreamStartMS
+				case voice.EventTranscriptFinal:
+					event.TranscriptText = recordingLiveCleanText(event.TranscriptText, false)
+					startMS, endMS := recordingLiveTimes(event.UtteranceStartMS, event.UtteranceEndMS, previousEndMS, session.AppendedMS(), hello.StreamStartMS)
+					previousEndMS = endMS - hello.StreamStartMS
+					event.UtteranceStartMS, event.UtteranceEndMS = startMS, endMS
+					if event.TranscriptText != "" {
+						self.saveRecordingLiveUtterance(username, owner.ID, recordingId, event)
+					}
 				}
-			}
-			_ = socket.say(event)
-		}, func(usage *voice.Usage) {
-			agent.RecordUsage(self.database, found.ID, "", usageModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, AudioInputTokens: usage.AudioInputTokens, CompletionTokens: usage.OutputTokens})
+				_ = socket.say(event)
+			}, func(usage *voice.Usage) {
+				agent.RecordUsage(self.database, found.ID, "", usageModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, AudioInputTokens: usage.AudioInputTokens, CompletionTokens: usage.OutputTokens})
+			})
 		})
 	}()
 	go func() {
+		defer deferutil.Recover()
 		select {
 		case err := <-read:
 			if err != nil {

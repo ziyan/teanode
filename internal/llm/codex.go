@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // OpenAI reached with a personal sign-in rather than a key.
@@ -264,9 +265,11 @@ func (self *codex) ChatStream(ctx context.Context, request *ChatRequest) (<-chan
 
 	events := make(chan StreamEvent, 16)
 	go func() {
+		defer deferutil.Recover()
 		defer close(events)
 		read := make(chan StreamEvent, 16)
 		go func() {
+			defer deferutil.Recover()
 			defer close(read)
 			defer func() { _ = response.Body.Close() }()
 			self.read(response, request.Model, read)

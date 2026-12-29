@@ -31,6 +31,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/mx"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/ratelimit"
 )
 
@@ -138,6 +139,7 @@ func Serve(ctx context.Context, listener net.Listener, settings *Settings) error
 		Logger:       logger{},
 	})
 	go func() {
+		defer deferutil.Recover()
 		<-ctx.Done()
 		_ = server.Close()
 	}()
@@ -298,6 +300,7 @@ func newHub() *hub {
 }
 
 func (self *hub) run(changes <-chan string) {
+	defer deferutil.Recover()
 	for folderId := range changes {
 		self.mutex.Lock()
 		for wake := range self.waiting[folderId] {

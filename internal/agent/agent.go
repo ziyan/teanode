@@ -731,6 +731,7 @@ func (self *Deferral) Error() string {
 // keepJobClaimed renews the claim of a job with no deadline every minute
 // until its context ends, so that the job is not taken for a lost one.
 func (self *Agent) keepJobClaimed(ctx context.Context, job *models.AgentJob) {
+	defer deferutil.Recover()
 	ticker := time.NewTicker(jobClaimRenewedEvery)
 	defer ticker.Stop()
 	for {
@@ -739,9 +740,11 @@ func (self *Agent) keepJobClaimed(ctx context.Context, job *models.AgentJob) {
 			return
 		case <-ticker.C:
 		}
-		if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-			_, err := tx.RenewAgentJobClaim(job.ID, job.ClaimID, time.Now())
-			return err
+		if err := deferutil.Protect(func() error {
+			return self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+				_, err := tx.RenewAgentJobClaim(job.ID, job.ClaimID, time.Now())
+				return err
+			})
 		}); err != nil && ctx.Err() == nil {
 			log.Warningf("cannot renew the claim on %s job %s: %s", job.Kind, job.ID, err)
 		}

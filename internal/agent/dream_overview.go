@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // The bounds of the overview phase.
@@ -75,6 +76,7 @@ func (self *Agent) dreamOverviews(ctx context.Context, run *Run, record *models.
 			slots <- struct{}{}
 			group.Add(1)
 			go func() {
+				defer deferutil.Recover()
 				defer group.Done()
 				defer func() { <-slots }()
 				if self.writeOverview(ctx, run, page, budget) {

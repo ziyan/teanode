@@ -145,13 +145,18 @@ func (self *Hub) Start() {
 		defer deferutil.Recover()
 		defer self.waitGroup.Done()
 		for payload := range payloads {
-			var received relayed
-			if err := json.Unmarshal([]byte(payload), &received); err != nil || received.Instance == self.settings.Instance {
-				continue
-			}
-			self.deliver(received.Event)
+			self.hearRelayed(payload)
 		}
 	}()
+}
+
+func (self *Hub) hearRelayed(payload string) {
+	defer deferutil.Recover()
+	var received relayed
+	if err := json.Unmarshal([]byte(payload), &received); err != nil || received.Instance == self.settings.Instance {
+		return
+	}
+	self.deliver(received.Event)
 }
 
 // relayedPresence is a presence report on its way between instances.
@@ -192,13 +197,18 @@ func (self *Hub) relayPresence() {
 		defer deferutil.Recover()
 		defer self.waitGroup.Done()
 		for payload := range payloads {
-			var received relayedPresence
-			if err := json.Unmarshal([]byte(payload), &received); err != nil || received.Instance == self.settings.Instance {
-				continue
-			}
-			self.settings.Presence.ApplyRelayed(received.Report, time.Now())
+			self.hearPresence(payload)
 		}
 	}()
+}
+
+func (self *Hub) hearPresence(payload string) {
+	defer deferutil.Recover()
+	var received relayedPresence
+	if err := json.Unmarshal([]byte(payload), &received); err != nil || received.Instance == self.settings.Instance {
+		return
+	}
+	self.settings.Presence.ApplyRelayed(received.Report, time.Now())
 }
 
 // Stop ends the relay and the listener, and waits for the notifications

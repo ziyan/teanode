@@ -21,6 +21,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -189,13 +190,19 @@ func newRecordingPieceUploads(client *Client, recordingId string, options Record
 	uploads := &recordingPieceUploads{client: client, recordingId: recordingId, options: options, done: make(chan error, 1)}
 	uploads.changed = sync.NewCond(&uploads.mutex)
 	go func() {
+		defer deferutil.Recover()
 		var firstError error
+		defer func() { uploads.done <- firstError }()
 		for {
 			piece, isTaken := uploads.take()
 			if !isTaken {
 				break
 			}
-			durationMS, err := uploads.uploadWithRetry(piece)
+			var durationMS int64
+			err := deferutil.Protect(func() (err error) {
+				durationMS, err = uploads.uploadWithRetry(piece)
+				return err
+			})
 			uploads.release(len(piece.pcm))
 			if err != nil {
 				problem(options, fmt.Sprintf("piece %d was not uploaded: %s", piece.pieceIndex+1, err))
@@ -208,7 +215,6 @@ func newRecordingPieceUploads(client *Client, recordingId string, options Record
 				options.OnPieceUploaded(piece.pieceIndex, piece.timelineStartMS, durationMS)
 			}
 		}
-		uploads.done <- firstError
 	}()
 	return uploads
 }
@@ -397,6 +403,7 @@ func (self *Client) openRecordingLiveStream(ctx context.Context, recordingId str
 }
 
 func (self *recordingLiveStream) read(options RecordingCaptureOptions) {
+	defer deferutil.Recover()
 	defer func() {
 		self.stateMutex.Lock()
 		self.isBroken = true
