@@ -20,15 +20,18 @@ import {
   type TeamSession,
   type TeamWorkItem,
 } from '../components/codingTeam'
-import { AssignWorkDialog, CodingProjectDialog, CodingPromptsDialog } from '../components/codingTeamDialogs'
+import { AssignWorkDialog, CodingProjectDialog, CodingPromptsDialog, type AssignStart } from '../components/codingTeamDialogs'
+import { ProjectActivityGraph, ProjectPicture, ProjectProgress, ProjectSteps } from '../components/codingStatus'
 import { Tag } from '../components/common'
 import { codingPagePath, HerdrOpenDialog } from '../components/herdrSessions'
 import { Markdown } from '../components/markdown'
+import { MenuButton } from '../components/menuButton'
 import { PageToolbar } from '../components/pageToolbar'
 import { SettingsEmpty } from '../components/settingsList'
 import { useToast } from '../components/toast'
 import { useVisiblePolling } from '../components/visiblePolling'
 import { useTranslation, type Key } from '../i18n/i18n'
+import { MoreIcon } from '../components/icons'
 
 // One project of the Coding page: what happened since the person last looked,
 // what is left, a word with its lead, its questions, and who does what.
@@ -139,7 +142,7 @@ function AskTheLead({
   }
   if (!lead) {
     return (
-      <section className="card coding-card" aria-label={t('coding.askTheLead')}>
+      <section id="ask-lead" className="card coding-card" aria-label={t('coding.askTheLead')}>
         <h3>{t('coding.askTheLead')}</h3>
         <p className={project.leadPaneId ? 'warn' : 'muted'}>
           {t(project.leadPaneId ? 'coding.leadMissing' : 'coding.noLeadYet')}
@@ -149,7 +152,7 @@ function AskTheLead({
   }
   const canAsk = lead.herdrSessionState !== 'asking'
   return (
-    <section className="card coding-card" aria-label={t('coding.askTheLead')}>
+    <section id="ask-lead" className="card coding-card" aria-label={t('coding.askTheLead')}>
       <div className="coding-card-head">
         <h3>{t('coding.askTheLead')}</h3>
         <span className="muted">
@@ -257,7 +260,7 @@ export function CodingProjectPage() {
   const navigate = useNavigate()
   const { projectId = '' } = useParams()
   const headingActionSlot = useHeadingActionSlot()
-  const [isAssigning, setAssigning] = useState(false)
+  const [assignStart, setAssignStart] = useState<AssignStart | null>(null)
   const [isOpening, setOpening] = useState(false)
   const [isEditing, setEditing] = useState(false)
   const [arePromptsShown, setPromptsShown] = useState(false)
@@ -319,12 +322,12 @@ export function CodingProjectPage() {
       <button type="button" onClick={() => setOpening(true)}>
         {t('herdr.open')}
       </button>
-      <button type="button" onClick={() => setAssigning(true)}>
-        {t('coding.assignWork')}
-      </button>
-      <button type="button" onClick={() => setEditing(true)}>
-        {t('coding.settings')}
-      </button>
+      <MenuButton label={t('coding.projectActions')} icon={<MoreIcon />} className="icon-button"
+        render={(close) => <>
+          <button type="button" role="menuitem" onClick={() => { close(); setAssignStart({}) }}>{t('coding.assignWork')}</button>
+          <button type="button" role="menuitem" onClick={() => { close(); setEditing(true) }}>{t('coding.settings')}</button>
+          {projectRead.answeredPromptCount > 0 ? <button type="button" role="menuitem" onClick={() => { close(); setPromptsShown(true) }}>{t('coding.permissionPrompts')}</button> : null}
+        </>} />
     </>
   )
   const screenQuestions = sessions.filter((session) => session.question)
@@ -336,6 +339,21 @@ export function CodingProjectPage() {
       ) : (
         <PageToolbar end={actions}>{null}</PageToolbar>
       )}
+      <section className="card coding-card coding-project-detail">
+        <ProjectProgress progressFraction={teamProject.progressFraction} progressChange={teamProject.progressChange}
+          changeSinceAt={teamProject.changeSinceAt} isLarge />
+        {project.headlineText ? <p className="coding-project-headline">{project.headlineText}</p>
+          : sessions.find((session) => session.isLead)?.lastAgentText
+            ? <div className="coding-project-headline coding-project-fallback"><Markdown text={
+                sessions.find((session) => session.isLead)?.lastAgentOpeningText
+                || sessions.find((session) => session.isLead)?.lastAgentText.split(/\n\s*\n/)[0] || ''
+              } /></div>
+            : null}
+        <ProjectSteps steps={project.projectSteps} />
+        <ProjectPicture pictureUrl={teamProject.pictureUrl} />
+        {project.nextText ? <p>{t('coding.nextText', { text: project.nextText })}</p> : null}
+        <ProjectActivityGraph activity={projectRead.activity} />
+      </section>
       <section className="card coding-card" aria-label={t('coding.sinceYouLooked')}>
         <div className="coding-card-head">
           <h3>{t('coding.sinceYouLooked')}</h3>
@@ -365,9 +383,6 @@ export function CodingProjectPage() {
                 other: 'coding.promptsAnsweredOther',
               })}
             </span>
-            <button type="button" onClick={() => setPromptsShown(true)}>
-              {t('coding.seePrompts')}
-            </button>
           </div>
         ) : null}
       </section>
@@ -402,7 +417,10 @@ export function CodingProjectPage() {
       />
       <section className="card coding-card" aria-label={t('coding.sessions')}>
         <h3>{t('coding.sessions')}</h3>
-        <SessionsTable sessions={sessions} observedAt={team.observedAt} onChanged={reload} />
+        <SessionsTable sessions={sessions} observedAt={team.observedAt} onChanged={reload}
+          onAssign={(session, isHandoff) => setAssignStart(isHandoff
+            ? { isHandoff: true, sourceKey: sessionKeyOf(session) }
+            : { targetKey: sessionKeyOf(session) })} />
       </section>
 
       {isOpening ? (
@@ -413,15 +431,15 @@ export function CodingProjectPage() {
           onClose={() => setOpening(false)}
         />
       ) : null}
-      {isAssigning ? (
+      {assignStart ? (
         <AssignWorkDialog
           team={team}
-          start={{}}
+          start={assignStart}
           onDone={() => {
-            setAssigning(false)
+            setAssignStart(null)
             reload()
           }}
-          onClose={() => setAssigning(false)}
+          onClose={() => setAssignStart(null)}
         />
       ) : null}
       {isEditing ? (

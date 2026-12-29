@@ -27,13 +27,16 @@ if (!container) {
 // a file of their own, and drawing before it arrives would show a reader of
 // Chinese a screen of English and correct it a moment later. It is one small
 // fetch in parallel with nothing, because nothing can be drawn without it.
-void loadCatalog(detectLanguage()).then(() => {
+void loadCatalog(detectLanguage()).then(async () => {
+  const demo = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    && new URLSearchParams(window.location.search).has('codingDemo')
+  const Demo = demo ? (await import(/* webpackChunkName: "coding-demo" */ './demo/projectStatus')).ProjectStatusDemo : null
   createRoot(container).render(
     <React.StrictMode>
       <BrowserRouter>
         <TranslationProvider>
           <ToastProvider>
-            <App />
+            {Demo ? <Demo /> : <App />}
           </ToastProvider>
         </TranslationProvider>
       </BrowserRouter>

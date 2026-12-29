@@ -209,24 +209,22 @@ it('answers a waiting question with one press and reads the team again', async (
 
 it('says which account runs out, with the plan as its tool names it', async () => {
   open('/coding')
-  expect(await screen.findByText('Claude Code max')).toBeTruthy()
-  expect(screen.getByText('6% left')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Claude Code max: Runs out soon. Hand off a session' }))
-  expect(await screen.findByRole('dialog')).toBeTruthy()
+  expect(await screen.findByText('Claude Code')).toBeTruthy()
+  expect(screen.getByText('!')).toBeTruthy()
+  expect(screen.getByRole('link', { name: /Accounts/ }).getAttribute('href')).toBe('/coding/resources')
 })
 
 it('leads to the project, to each session, and to all sessions one by one', async () => {
   open('/coding')
-  const href = async (name: string) => (await screen.findByRole('link', { name })).getAttribute('href')
-  expect(await href('Garden')).toBe('/coding/projects/project-1')
-  expect(await href('Garden lead')).toContain('/coding/sessions?')
-  expect(await href('All sessions')).toBe('/coding/sessions')
+  expect(await screen.findByRole('button', { name: 'Garden' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: /All sessions/ }).getAttribute('href')).toBe('/coding/sessions')
 })
 
 it('offers a first project where there is none', async () => {
   teamAnswered = { ...team, projects: [], otherSessions: teamProject.sessions }
   open('/coding')
-  expect(await screen.findByRole('button', { name: 'New project' })).toBeTruthy()
+  fireEvent.click(await screen.findByRole('button', { name: 'Page actions' }))
+  expect(screen.getByRole('menuitem', { name: 'New project' })).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Garden lead' })).toBeTruthy()
 })
 
@@ -332,7 +330,8 @@ it('retires a session once asked twice, and keeps it open on second thoughts', a
     </TranslationProvider>
   )
   const drawn = render(table(sessionOf({ sessionName: 'Hedges' })))
-  fireEvent.click(await drawn.findByRole('button', { name: 'Retire' }))
+  fireEvent.click(await drawn.findByRole('button', { name: 'Session actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Retire' }))
   const dialog = await screen.findByRole('alertdialog')
   expect(sent('RetireCodingSession')).toEqual([])
   fireEvent.click(within(dialog).getByRole('button', { name: 'Retire' }))

@@ -138,6 +138,7 @@ module.exports = {
     new CopyWebpackPlugin({
       patterns: [
         { from: 'public/.gitkeep', to: '.gitkeep', toType: 'file', noErrorOnMissing: true },
+        { from: 'public/demo-garden.svg', to: 'assets/demo-garden.svg' },
         { from: 'node_modules/echarts/dist/echarts.min.js', to: 'assets/echarts.min.js' },
         // The microphone's AudioWorklet runs as a file of its own on the
         // audio thread; the content policy takes it only from the server.

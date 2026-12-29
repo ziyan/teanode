@@ -215,6 +215,12 @@ function useTrail(): { label: string; to?: string }[] {
     if (sectionPage?.path === '/coding' && location.pathname.startsWith('/coding/projects/')) {
       return [{ label: t(sectionPage.label), to: '/coding' }, { label: detail ?? '' }]
     }
+    if (sectionPage?.path === '/coding' && location.pathname === '/coding/sessions') {
+      return [{ label: t(sectionPage.label), to: '/coding' }, { label: t('coding.viewSessions') }]
+    }
+    if (sectionPage?.path === '/coding' && location.pathname === '/coding/resources') {
+      return [{ label: t(sectionPage.label), to: '/coding' }, { label: t('coding.accountsAndComputers') }]
+    }
     // A row of the mailbox's rail is the whole trail, and so is a path
     // under it: one list open on Subscriptions is still that page.
     if (sectionPage?.isRailItem) {
