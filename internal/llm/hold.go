@@ -330,13 +330,7 @@ func (self *Registry) ProviderLimits(now time.Time) []ProviderLimit {
 		if limit, isHeld := entry.hold.limitAt(name, "", now); isHeld {
 			limits = append(limits, limit)
 		}
-		entry.modelHoldsMutex.Lock()
-		for model, hold := range entry.modelHolds {
-			if limit, isHeld := hold.limitAt(name, model, now); isHeld {
-				limits = append(limits, limit)
-			}
-		}
-		entry.modelHoldsMutex.Unlock()
+		limits = append(limits, entry.modelLimits(name, now)...)
 	}
 	sort.Slice(limits, func(left, right int) bool {
 		if limits[left].Provider != limits[right].Provider {
@@ -344,6 +338,19 @@ func (self *Registry) ProviderLimits(now time.Time) []ProviderLimit {
 		}
 		return limits[left].Model < limits[right].Model
 	})
+	return limits
+}
+
+// modelLimits is the holds of the provider's models that stand at now.
+func (self *providerEntry) modelLimits(provider string, now time.Time) []ProviderLimit {
+	self.modelHoldsMutex.Lock()
+	defer self.modelHoldsMutex.Unlock()
+	var limits []ProviderLimit
+	for model, hold := range self.modelHolds {
+		if limit, isHeld := hold.limitAt(provider, model, now); isHeld {
+			limits = append(limits, limit)
+		}
+	}
 	return limits
 }
 

@@ -41,7 +41,26 @@ type relayed struct {
 // returned function is called. The channel closes then.
 func (self *Agent) SubscribeConversation(conversationId string) (<-chan Event, func()) {
 	channel := make(chan Event, feedBacklog)
+	id := self.addFeed(conversationId, channel)
+	return channel, func() {
+		self.feedsMutex.Lock()
+		defer self.feedsMutex.Unlock()
+		subscribers := self.feeds[conversationId]
+		if _, ok := subscribers[id]; ok {
+			delete(subscribers, id)
+			close(channel)
+		}
+		if len(subscribers) == 0 {
+			delete(self.feeds, conversationId)
+		}
+	}
+}
+
+// addFeed adds a subscriber to a conversation's feed, hands it the turns in
+// flight, and says which subscriber it is.
+func (self *Agent) addFeed(conversationId string, channel chan Event) int {
 	self.feedsMutex.Lock()
+	defer self.feedsMutex.Unlock()
 	if self.feeds == nil {
 		self.feeds = map[string]map[int]chan Event{}
 	}
@@ -56,11 +75,8 @@ func (self *Agent) SubscribeConversation(conversationId string) (<-chan Event, f
 	// here and published a moment later reaches the subscriber twice;
 	// the sequence tells, and whoever forwards the feed drops the second.
 	for _, run := range self.runsOf(conversationId) {
-		run.mutex.Lock()
-		finished := run.finished
-		events := append([]Event(nil), run.events...)
-		run.mutex.Unlock()
-		if finished {
+		events, isFinished := run.eventsSoFar()
+		if isFinished {
 			continue
 		}
 		for _, event := range events {
@@ -76,31 +92,26 @@ func (self *Agent) SubscribeConversation(conversationId string) (<-chan Event, f
 			}
 		}
 	}
-	self.feedsMutex.Unlock()
-	return channel, func() {
-		self.feedsMutex.Lock()
-		defer self.feedsMutex.Unlock()
-		subscribers := self.feeds[conversationId]
-		if _, ok := subscribers[id]; ok {
-			delete(subscribers, id)
-			close(channel)
-		}
-		if len(subscribers) == 0 {
-			delete(self.feeds, conversationId)
-		}
-	}
+	return id
+}
+
+// eventsSoFar is a copy of what the run has emitted, and whether it is over.
+func (self *AskRun) eventsSoFar() ([]Event, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return append([]Event(nil), self.events...), self.finished
 }
 
 // runsOf is the runs of a conversation on this instance, oldest first.
 func (self *Agent) runsOf(conversationId string) []*AskRun {
 	self.runsMutex.Lock()
+	defer self.runsMutex.Unlock()
 	var runs []*AskRun
 	for _, run := range self.runs {
 		if run.settings.Conversation.ID == conversationId {
 			runs = append(runs, run)
 		}
 	}
-	self.runsMutex.Unlock()
 	// A run's id is a ULID: the order they were started in.
 	sort.Slice(runs, func(left, right int) bool { return runs[left].ID < runs[right].ID })
 	return runs
@@ -109,7 +120,16 @@ func (self *Agent) runsOf(conversationId string) []*AskRun {
 // publish hands an event to the feed's subscribers, and to the other
 // instances when it is this one's.
 func (self *Agent) publish(event Event, own bool) {
+	self.deliver(event)
+	if own {
+		self.relay(event)
+	}
+}
+
+// deliver hands an event to the subscribers here, without waiting on any.
+func (self *Agent) deliver(event Event) {
 	self.feedsMutex.Lock()
+	defer self.feedsMutex.Unlock()
 	for _, channel := range self.feeds[event.ConversationID] {
 		select {
 		case channel <- event:
@@ -117,10 +137,6 @@ func (self *Agent) publish(event Event, own bool) {
 			// A drawer that stopped reading is not a reason to stall the
 			// run; it will miss this one.
 		}
-	}
-	self.feedsMutex.Unlock()
-	if own {
-		self.relay(event)
 	}
 }
 
@@ -156,10 +172,7 @@ func (self *Agent) startFeed() {
 	}
 	self.startTurnRecords()
 	self.startComputerAttachments()
-	self.relayMutex.Lock()
-	self.relaying = true
-	self.relayWake = make(chan struct{}, 1)
-	self.relayMutex.Unlock()
+	self.openRelay()
 	self.waitGroup.Add(1)
 	go func() {
 		defer deferutil.Recover()
@@ -180,6 +193,14 @@ func (self *Agent) startFeed() {
 		}
 	}()
 	self.listenCommands()
+}
+
+// openRelay lets events be queued for the other instances.
+func (self *Agent) openRelay() {
+	self.relayMutex.Lock()
+	defer self.relayMutex.Unlock()
+	self.relaying = true
+	self.relayWake = make(chan struct{}, 1)
 }
 
 // hearRelayed shows here what happened on another instance.
@@ -206,11 +227,7 @@ func (self *Agent) runRelay() {
 			return
 		case <-self.relayWake:
 		}
-		self.relayMutex.Lock()
-		queued := self.relayQueue
-		self.relayQueue = nil
-		self.relayMutex.Unlock()
-		for _, event := range queued {
+		for _, event := range self.takeRelayQueue() {
 			payload, err := json.Marshal(relayed{Instance: self.settings.Instance, Event: fitForRelay(event)})
 			if err != nil {
 				continue
@@ -221,6 +238,15 @@ func (self *Agent) runRelay() {
 			}
 		}
 	}
+}
+
+// takeRelayQueue is what waits to be told to the other instances.
+func (self *Agent) takeRelayQueue() []Event {
+	self.relayMutex.Lock()
+	defer self.relayMutex.Unlock()
+	queued := self.relayQueue
+	self.relayQueue = nil
+	return queued
 }
 
 // fitForRelay cuts what is too long for a notification, longest-lived

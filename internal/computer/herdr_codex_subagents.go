@@ -238,6 +238,13 @@ var codexSubagentHistories = struct {
 	byPath map[string]cachedCodexSubagentHistory
 }{byPath: map[string]cachedCodexSubagentHistory{}}
 
+func lookupCodexSubagentHistory(transcriptPath string) (cachedCodexSubagentHistory, bool) {
+	codexSubagentHistories.Lock()
+	defer codexSubagentHistories.Unlock()
+	cached, isCached := codexSubagentHistories.byPath[transcriptPath]
+	return cached, isCached
+}
+
 func readCodexSubagentHistory(ctx context.Context, transcriptPath, ownerId string, createdAt *time.Time) (*codexSubagentHistory, error) {
 	file, err := os.Open(transcriptPath)
 	if err != nil {
@@ -248,9 +255,7 @@ func readCodexSubagentHistory(ctx context.Context, transcriptPath, ownerId strin
 	if err != nil {
 		return nil, err
 	}
-	codexSubagentHistories.Lock()
-	cached, isCached := codexSubagentHistories.byPath[transcriptPath]
-	codexSubagentHistories.Unlock()
+	cached, isCached := lookupCodexSubagentHistory(transcriptPath)
 	isSameFile := isCached && os.SameFile(cached.fileInfo, fileInfo)
 	if isSameFile &&
 		cached.fileInfo.Size() == fileInfo.Size() && cached.fileInfo.ModTime().Equal(fileInfo.ModTime()) {
@@ -280,11 +285,11 @@ func readCodexSubagentHistory(ctx context.Context, transcriptPath, ownerId strin
 		return nil, err
 	}
 	codexSubagentHistories.Lock()
+	defer codexSubagentHistories.Unlock()
 	if len(codexSubagentHistories.byPath) >= subagentsCachedMost {
 		codexSubagentHistories.byPath = map[string]cachedCodexSubagentHistory{}
 	}
 	codexSubagentHistories.byPath[transcriptPath] = cachedCodexSubagentHistory{fileInfo: fileInfo, parsedThrough: parsedThrough, history: history}
-	codexSubagentHistories.Unlock()
 	return history, nil
 }
 

@@ -302,13 +302,17 @@ func (self *AskRun) notifyAnswer(answer string) {
 		ThreadID:         self.settings.Conversation.ID,
 		Buttons:          []push.Button{{Label: "Reply", ButtonAction: "reply"}, {Label: "Open", ButtonAction: "open"}},
 	}
-	self.mutex.Lock()
-	if self.hasMadePrivateCall {
+	if self.hasCalledPrivateTool() {
 		content.Body = phrasePrivateAnswer.English
 		content.Wording = privateAnswerWording
 	}
-	self.mutex.Unlock()
 	self.agent.notifyPhones(self.settings.Agent.ID, models.NotificationAnswer, content)
+}
+
+func (self *AskRun) hasCalledPrivateTool() bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.hasMadePrivateCall
 }
 
 // isWatched says whether the person is looking at a dashboard or the app
@@ -316,11 +320,15 @@ func (self *AskRun) notifyAnswer(answer string) {
 func (self *AskRun) isWatched(now time.Time) bool {
 	lastWroteAt := time.Time{}
 	if !self.settings.isUnattended && !self.settings.Headless && self.settings.subagentDepth == 0 && !models.IsOwnTurn(self.settings.Message) {
-		self.mutex.Lock()
-		lastWroteAt = self.lastWroteAt
-		self.mutex.Unlock()
+		lastWroteAt = self.lastWroteTime()
 	}
 	return self.agent.isWatching(self.settings.Agent.UserID, lastWroteAt, now)
+}
+
+func (self *AskRun) lastWroteTime() time.Time {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.lastWroteAt
 }
 
 // isAnswerForPhone says whether the turn's answer is one a phone is told

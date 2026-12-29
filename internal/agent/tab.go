@@ -166,13 +166,7 @@ func (self *Agent) reconnectedTab(ctx context.Context, agentId string, dropped t
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
 	for {
-		self.tabsMutex.Lock()
-		current := self.tabs[agentId]
-		if self.tabsConnected == nil {
-			self.tabsConnected = make(chan struct{})
-		}
-		connected := self.tabsConnected
-		self.tabsMutex.Unlock()
+		current, connected := self.tabAndConnectSignal(agentId)
 		if current != nil && tools.Tab(current) != dropped {
 			return current
 		}
@@ -184,6 +178,17 @@ func (self *Agent) reconnectedTab(ctx context.Context, agentId string, dropped t
 			return nil
 		}
 	}
+}
+
+// tabAndConnectSignal reads both at once, so a tab connecting between them
+// is not missed.
+func (self *Agent) tabAndConnectSignal(agentId string) (*attachedTab, chan struct{}) {
+	self.tabsMutex.Lock()
+	defer self.tabsMutex.Unlock()
+	if self.tabsConnected == nil {
+		self.tabsConnected = make(chan struct{})
+	}
+	return self.tabs[agentId], self.tabsConnected
 }
 
 // SetTabHeld is the browser saying whether it has a tab the actions go to.

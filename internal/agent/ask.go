@@ -701,15 +701,37 @@ func (self *Agent) Ask(settings *AskSettings) (*AskRun, error) {
 	if settings.recordingEvidenceSafety != nil {
 		run.ctx = context.WithValue(run.ctx, recordingEvidenceSafetyKey{}, settings.recordingEvidenceSafety)
 	}
+	if err := self.admitRun(run, settings); err != nil {
+		run.cancel()
+		return nil, err
+	}
+	if run.steeredInto == nil {
+		self.recordTurn(run)
+	}
+	self.waitGroup.Add(1)
+	// A turn is the model's own instructions carried out against a stranger's
+	// mail, over tools that reach servers this program did not write. It is
+	// exactly the place this codebase puts a guard: a panic in one turn costs
+	// that turn, not every delivery in flight and every connection open.
+	go func() {
+		defer deferutil.Recover()
+		defer self.waitGroup.Done()
+		run.loop()
+	}()
+	return run, nil
+}
+
+// admitRun puts a new turn in its conversation's line, or says why it may
+// not join it.
+func (self *Agent) admitRun(run *AskRun, settings *AskSettings) error {
 	self.runsMutex.Lock()
+	defer self.runsMutex.Unlock()
 	if self.runs == nil {
 		self.runs = map[string]*AskRun{}
 		self.latest = map[string]*AskRun{}
 	}
 	if previous := self.latest[settings.Conversation.ID]; settings.shouldYieldToRunningTurn && previous != nil && !previous.isFinished() {
-		self.runsMutex.Unlock()
-		run.cancel()
-		return nil, errTurnRunning
+		return errTurnRunning
 	}
 	// Somebody else's questions to the owner's agent wait their turn, and not
 	// without end: each is paid for by the owner.
@@ -719,9 +741,7 @@ func (self *Agent) Ask(settings *AskSettings) (*AskRun, error) {
 			waitingCount++
 		}
 		if waitingCount >= memberTurnsWaitingMost {
-			self.runsMutex.Unlock()
-			run.cancel()
-			return nil, ErrAgentBusy
+			return ErrAgentBusy
 		}
 	}
 	self.runs[run.ID] = run
@@ -740,35 +760,13 @@ func (self *Agent) Ask(settings *AskSettings) (*AskRun, error) {
 	if run.steeredInto == nil {
 		self.latest[settings.Conversation.ID] = run
 	}
-	self.runsMutex.Unlock()
-	if run.steeredInto == nil {
-		self.recordTurn(run)
-	}
-	self.waitGroup.Add(1)
-	// A turn is the model's own instructions carried out against a stranger's
-	// mail, over tools that reach servers this program did not write. It is
-	// exactly the place this codebase puts a guard: a panic in one turn costs
-	// that turn, not every delivery in flight and every connection open.
-	go func() {
-		defer deferutil.Recover()
-		defer self.waitGroup.Done()
-		run.loop()
-	}()
-	return run, nil
+	return nil
 }
 
 // StopConversation ends every run of a conversation, for the conversation
 // being deleted under them, here and on the other instances.
 func (self *Agent) StopConversation(conversationId string) {
-	self.runsMutex.Lock()
-	var running []*AskRun
-	for _, run := range self.runs {
-		if run.settings.Conversation.ID == conversationId {
-			running = append(running, run)
-		}
-	}
-	self.runsMutex.Unlock()
-	for _, run := range running {
+	for _, run := range self.runsOf(conversationId) {
 		run.Stop()
 	}
 	self.stopTurnsElsewhere(conversationId)
@@ -792,6 +790,7 @@ func (self *Agent) forgetRun(runId string) {
 		timer.Stop()
 	}
 	self.runsMutex.Lock()
+	defer self.runsMutex.Unlock()
 	if run := self.runs[runId]; run != nil {
 		conversationId := run.settings.Conversation.ID
 		if latest := self.latest[conversationId]; latest != nil && latest.ID == runId {
@@ -799,7 +798,6 @@ func (self *Agent) forgetRun(runId string) {
 		}
 	}
 	delete(self.runs, runId)
-	self.runsMutex.Unlock()
 }
 
 // isFinished says whether the run is over.
@@ -819,19 +817,11 @@ func (self *AskRun) Queued() bool {
 // channel closes when the run is over.
 func (self *AskRun) Subscribe() (<-chan Event, func()) {
 	channel := make(chan Event, askEventBacklog+16)
-	self.mutex.Lock()
-	for _, event := range self.events {
-		channel <- event
-	}
-	if self.finished {
-		self.mutex.Unlock()
+	id, isFinished := self.addSubscriber(channel)
+	if isFinished {
 		close(channel)
 		return channel, func() {}
 	}
-	id := self.nextSubscriber
-	self.nextSubscriber++
-	self.subscribers[id] = channel
-	self.mutex.Unlock()
 	return channel, func() {
 		self.mutex.Lock()
 		defer self.mutex.Unlock()
@@ -840,6 +830,23 @@ func (self *AskRun) Subscribe() (<-chan Event, func()) {
 			close(channel)
 		}
 	}
+}
+
+// addSubscriber replays the events into the channel and, unless the run is
+// over, has it follow the run.
+func (self *AskRun) addSubscriber(channel chan Event) (id int, isFinished bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	for _, event := range self.events {
+		channel <- event
+	}
+	if self.finished {
+		return 0, true
+	}
+	id = self.nextSubscriber
+	self.nextSubscriber++
+	self.subscribers[id] = channel
+	return id, false
 }
 
 // Conversation is the conversation the run belongs to.
@@ -1052,17 +1059,23 @@ func (self *AskRun) MeaningSearch(ctx context.Context, mailboxId, query string, 
 
 // Resolve answers a confirmation card. It says whether there was one.
 func (self *AskRun) Resolve(callId string, approve bool) bool {
-	self.mutex.Lock()
-	channel, ok := self.confirmations[callId]
-	if ok {
-		delete(self.confirmations, callId)
-	}
-	self.mutex.Unlock()
+	channel, ok := self.takeConfirmation(callId)
 	if !ok {
 		return false
 	}
 	channel <- approve
 	return true
+}
+
+// takeConfirmation removes an approval card's channel, so it is answered once.
+func (self *AskRun) takeConfirmation(callId string) (chan bool, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	channel, ok := self.confirmations[callId]
+	if ok {
+		delete(self.confirmations, callId)
+	}
+	return channel, ok
 }
 
 // suggestedRepliesBlock asks for the replies the person would most likely
@@ -1089,10 +1102,22 @@ func (self *AskRun) emit(event Event) {
 	event.RunID = self.ID
 	event.ConversationID = self.settings.Conversation.ID
 	event.At = time.Now()
-	self.mutex.Lock()
-	if self.finished {
-		self.mutex.Unlock()
+	if !self.deliver(&event) {
 		return
+	}
+	// The conversation's feed, after the run's own lock is released: the
+	// feed replays runs under a lock of its own, and takes theirs too.
+	self.agent.publish(event, true)
+	self.followLiveActivities(event.Kind, event.At)
+}
+
+// deliver numbers and keeps an event and hands it to the subscribers, and
+// says whether the run was still going.
+func (self *AskRun) deliver(event *Event) bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.finished {
+		return false
 	}
 	event.Sequence = self.nextSequence
 	self.nextSequence++
@@ -1100,34 +1125,46 @@ func (self *AskRun) emit(event Event) {
 		self.lastAnswer = event.Text
 	}
 	if len(self.events) < askEventBacklog {
-		self.events = append(self.events, event)
+		self.events = append(self.events, *event)
 	}
 	for _, channel := range self.subscribers {
 		select {
-		case channel <- event:
+		case channel <- *event:
 		default:
 			// A drawer that stopped reading is not a reason to stall the
 			// run; it will miss this one.
 		}
 	}
-	self.mutex.Unlock()
-	// The conversation's feed, after the run's own lock is released: the
-	// feed replays runs under a lock of its own, and takes theirs too.
-	self.agent.publish(event, true)
-	self.followLiveActivities(event.Kind, event.At)
+	return true
 }
 
 func (self *AskRun) finish() {
 	self.handBackSteering()
 	// The browser goes first, so that whoever is watching the events sees
 	// the turn end with its context already discarded.
-	self.mutex.Lock()
-	runner := self.browser
-	self.mutex.Unlock()
+	runner := self.heldBrowser()
 	if runner != nil {
 		runner.close()
 	}
+	self.closeChannels()
+	// A turn that ended without saying so still ends what follows it.
+	self.followLiveActivities(EventDone, time.Now())
+	self.agent.forgetTurn(self)
+	close(self.done)
+	self.cancel()
+	go self.agent.forgetRun(self.ID)
+}
+
+func (self *AskRun) heldBrowser() *browserRunner {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.browser
+}
+
+// closeChannels marks the run over and closes what anybody waits on.
+func (self *AskRun) closeChannels() {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.finished = true
 	for id, channel := range self.subscribers {
 		delete(self.subscribers, id)
@@ -1145,13 +1182,6 @@ func (self *AskRun) finish() {
 		delete(self.locations, id)
 		close(channel)
 	}
-	self.mutex.Unlock()
-	// A turn that ended without saying so still ends what follows it.
-	self.followLiveActivities(EventDone, time.Now())
-	self.agent.forgetTurn(self)
-	close(self.done)
-	self.cancel()
-	go self.agent.forgetRun(self.ID)
 }
 
 // loop is the turn: history, then rounds until the model answers.
@@ -1250,9 +1280,7 @@ func (self *AskRun) loop() {
 	// back to work a minute from now, whether the turn ended well or not.
 	self.resumeGoalAfterPerson()
 	self.clearFinishedTodos()
-	self.mutex.Lock()
-	answer := self.lastAnswer
-	self.mutex.Unlock()
+	answer := self.answerText()
 	// An answer in a chat has been said to the people there, and their phones
 	// told, when it was posted.
 	if self.settings.Chat == nil {
@@ -1260,6 +1288,13 @@ func (self *AskRun) loop() {
 	}
 	self.emit(Event{Kind: EventDone})
 	self.agent.compactWhenIdle(self)
+}
+
+// answerText is the last message the turn said.
+func (self *AskRun) answerText() string {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.lastAnswer
 }
 
 // isCutShortByStop says the server stopping ended this turn, which a
@@ -1914,9 +1949,7 @@ func (self *AskRun) turn() error {
 		hasFailedTwice := false
 		for _, toolCall := range answer.ToolCalls {
 			if tools.IsPrivateToolCall(models.AgentToolCall{ID: toolCall.ID, Name: toolCall.Name, Arguments: toolCall.Arguments}) {
-				self.mutex.Lock()
-				self.hasMadePrivateCall = true
-				self.mutex.Unlock()
+				self.notePrivateCall()
 			}
 		}
 		for _, batch := range self.roundBatches(configuration, sent, answer.ToolCalls) {
@@ -2578,6 +2611,13 @@ func (self *AskRun) confirm(ctx context.Context, tool *Tool, call *Call) (bool, 
 	return self.confirmWaiting(ctx, tool, call, true)
 }
 
+// notePrivateCall records that the turn called a private tool.
+func (self *AskRun) notePrivateCall() {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.hasMadePrivateCall = true
+}
+
 // confirmWaiting raises the approval card and waits for it; a card that is
 // kept outlives the wait, and ErrLeftOpen says so.
 func (self *AskRun) confirmWaiting(ctx context.Context, tool *Tool, call *Call, isKept bool) (bool, error) {
@@ -2587,9 +2627,7 @@ func (self *AskRun) confirmWaiting(ctx context.Context, tool *Tool, call *Call, 
 	}
 	defer release()
 	channel := make(chan bool, 1)
-	self.mutex.Lock()
-	self.confirmations[call.ID] = channel
-	self.mutex.Unlock()
+	self.keepConfirmation(call.ID, channel)
 	preview := tool.PreviewLine(tools.WithRun(ctx, self), call.Arguments)
 	risk := string(tool.RiskFor(call.Arguments))
 	var interaction *models.AgentInteraction
@@ -2620,9 +2658,7 @@ func (self *AskRun) confirmWaiting(ctx context.Context, tool *Tool, call *Call, 
 		}
 		return approved, nil
 	case <-timer.C:
-		self.mutex.Lock()
-		delete(self.confirmations, call.ID)
-		self.mutex.Unlock()
+		self.takeConfirmation(call.ID)
 		// An answer sent as the wait ran out is in the channel already,
 		// and the person was told it was taken.
 		select {
@@ -2650,6 +2686,12 @@ func (self *AskRun) confirmWaiting(ctx context.Context, tool *Tool, call *Call, 
 	}
 }
 
+func (self *AskRun) keepConfirmation(callId string, channel chan bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.confirmations[callId] = channel
+}
+
 // takeCardSlot waits until no other card is up in this run's conversation
 // and holds the slot until release is called, or gives up when ctx ends.
 //
@@ -2661,18 +2703,23 @@ func (self *AskRun) confirmWaiting(ctx context.Context, tool *Tool, call *Call, 
 // into the drawer is taken by the newest card. So they are put one at a
 // time, and the work around them goes on.
 func (self *AskRun) takeCardSlot(ctx context.Context) (release func(), err error) {
-	self.mutex.Lock()
-	if self.cardSlot == nil {
-		self.cardSlot = make(chan struct{}, 1)
-	}
-	cardSlot := self.cardSlot
-	self.mutex.Unlock()
+	cardSlot := self.cardSlotChannel()
 	select {
 	case cardSlot <- struct{}{}:
 		return func() { <-cardSlot }, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+}
+
+// cardSlotChannel is the slot a card is put up in, made on first use.
+func (self *AskRun) cardSlotChannel() chan struct{} {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.cardSlot == nil {
+		self.cardSlot = make(chan struct{}, 1)
+	}
+	return self.cardSlot
 }
 
 // loadHistory is the conversation as the model gets it.
@@ -3322,12 +3369,7 @@ func (self *AskRun) waitForPerson(ctx context.Context, card *models.AgentInterac
 	}
 	defer release()
 	channel := make(chan string, 1)
-	self.mutex.Lock()
-	if self.questions == nil {
-		self.questions = map[string]chan string{}
-	}
-	self.questions[callId] = channel
-	self.mutex.Unlock()
+	self.keepQuestion(callId, channel)
 	interaction := self.raiseInteraction(ctx, card)
 	self.emit(Event{Kind: EventQuestion, CallID: callId, Tool: card.ToolName, Note: question, Text: strings.Join(card.InteractionChoices, "\n")})
 	wait := confirmationWait
@@ -3346,9 +3388,7 @@ func (self *AskRun) waitForPerson(ctx context.Context, card *models.AgentInterac
 		}
 		return answer, nil
 	case <-timer.C:
-		self.mutex.Lock()
-		delete(self.questions, callId)
-		self.mutex.Unlock()
+		self.takeQuestion(callId)
 		// An answer sent as the wait ran out is in the channel already,
 		// and the person was told it was taken.
 		select {
@@ -3372,14 +3412,29 @@ func (self *AskRun) waitForPerson(ctx context.Context, card *models.AgentInterac
 	}
 }
 
-// Answer answers a question card. It says whether there was one.
-func (self *AskRun) Answer(callId, answer string) bool {
+func (self *AskRun) keepQuestion(callId string, channel chan string) {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.questions == nil {
+		self.questions = map[string]chan string{}
+	}
+	self.questions[callId] = channel
+}
+
+// takeQuestion removes a question card's channel, so it is answered once.
+func (self *AskRun) takeQuestion(callId string) (chan string, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	channel, ok := self.questions[callId]
 	if ok {
 		delete(self.questions, callId)
 	}
-	self.mutex.Unlock()
+	return channel, ok
+}
+
+// Answer answers a question card. It says whether there was one.
+func (self *AskRun) Answer(callId, answer string) bool {
+	channel, ok := self.takeQuestion(callId)
 	if !ok {
 		return false
 	}

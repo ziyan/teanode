@@ -220,15 +220,20 @@ func (self *Server) SetDeviceLost(deviceLost func(callId, userId string)) {
 
 // Close ends every call and stops listening.
 func (self *Server) Close() error {
-	self.mutex.Lock()
-	rooms := self.rooms
-	self.rooms = map[string]*room{}
-	self.closed = true
-	self.mutex.Unlock()
-	for _, room := range rooms {
+	for _, room := range self.takeRooms() {
 		room.close()
 	}
 	return errors.Join(self.udpConn.Close(), self.tcpListener.Close())
+}
+
+// takeRooms closes the server to new calls and hands over those it has.
+func (self *Server) takeRooms() map[string]*room {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	rooms := self.rooms
+	self.rooms = map[string]*room{}
+	self.closed = true
+	return rooms
 }
 
 func (self *Server) roomOf(callId string, isMade bool) (*room, error) {
@@ -315,13 +320,30 @@ func (self *Server) Leave(callId, userId string) {
 
 // End takes everybody off a call.
 func (self *Server) End(callId string) {
-	self.mutex.Lock()
-	room := self.rooms[callId]
-	delete(self.rooms, callId)
-	self.mutex.Unlock()
-	if room != nil {
+	if room := self.takeRoom(callId); room != nil {
 		room.close()
 	}
+}
+
+// takeRoom removes a call from the server.
+func (self *Server) takeRoom(callId string) *room {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	room := self.rooms[callId]
+	delete(self.rooms, callId)
+	return room
+}
+
+func (self *Server) currentDeviceLost() func(callId, userId string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.deviceLost
+}
+
+func (self *Server) currentAudioRecorder() AudioRecorder {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.recordAudio
 }
 
 // IsOn says whether the person has a device on the call on this server.
@@ -404,15 +426,11 @@ func (self *room) join(userId, offerSDP string, shouldTellSpeaker bool, signal f
 	})
 	connection.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		if state == webrtc.PeerConnectionStateFailed || state == webrtc.PeerConnectionStateClosed {
-			self.mutex.Lock()
-			isCurrent := self.participants[userId] == joined
-			self.mutex.Unlock()
+			isCurrent := self.participantOf(userId) == joined
 			if isCurrent && state == webrtc.PeerConnectionStateFailed {
 				log.Infof("the device of %q on call %q lost its connection", userId, self.callId)
 				self.leave(userId)
-				self.server.mutex.Lock()
-				deviceLost := self.server.deviceLost
-				self.server.mutex.Unlock()
+				deviceLost := self.server.currentDeviceLost()
 				if deviceLost != nil {
 					go deviceLost(self.callId, userId)
 				}
@@ -433,26 +451,7 @@ func (self *room) join(userId, offerSDP string, shouldTellSpeaker bool, signal f
 		_ = connection.Close()
 		return "", err
 	}
-	self.mutex.Lock()
-	self.participants[userId] = joined
-	// What the others already send goes to the new device too.
-	var added bool
-	for _, track := range self.forwarded {
-		if track.fromUserId == userId {
-			continue
-		}
-		if self.subscribe(joined, track) {
-			added = true
-		}
-	}
-	for _, video := range self.videos {
-		if video.fromUserId != userId && self.watch(joined, video) {
-			added = true
-		}
-	}
-	self.chooseLayers()
-	speaker := self.speakingUserId
-	self.mutex.Unlock()
+	added, speaker := self.admit(joined)
 	if added {
 		go self.negotiate(joined)
 	}
@@ -460,6 +459,37 @@ func (self *room) join(userId, offerSDP string, shouldTellSpeaker bool, signal f
 		go signal(Signal{SpeakingUserID: speaker})
 	}
 	return answerSDP, nil
+}
+
+// admit puts a device in the room. It says whether an offer is owed to it, and
+// who is speaking.
+func (self *room) admit(joined *participant) (bool, string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.participants[joined.userId] = joined
+	// What the others already send goes to the new device too.
+	var added bool
+	for _, track := range self.forwarded {
+		if track.fromUserId == joined.userId {
+			continue
+		}
+		if self.subscribe(joined, track) {
+			added = true
+		}
+	}
+	for _, video := range self.videos {
+		if video.fromUserId != joined.userId && self.watch(joined, video) {
+			added = true
+		}
+	}
+	self.chooseLayers()
+	return added, self.speakingUserId
+}
+
+func (self *room) participantOf(userId string) *participant {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.participants[userId]
 }
 
 // audioLevelID is the number the device gave the loudness header extension
@@ -528,25 +558,11 @@ func (self *room) forward(from *participant, remote *webrtc.TrackRemote, levelId
 		return
 	}
 	track := &forwardedTrack{fromUserId: from.userId, remote: remote, local: local, senders: map[string]*webrtc.RTPSender{}, publisher: from.connection}
-	self.mutex.Lock()
-	self.forwarded = append(self.forwarded, track)
-	var owed []*participant
-	for userId, other := range self.participants {
-		if userId == from.userId {
-			continue
-		}
-		if self.subscribe(other, track) {
-			owed = append(owed, other)
-		}
-	}
-	self.mutex.Unlock()
-	for _, other := range owed {
+	for _, other := range self.addForwarded(track) {
 		go self.negotiate(other)
 	}
 
-	self.server.mutex.Lock()
-	recordAudio := self.server.recordAudio
-	self.server.mutex.Unlock()
+	recordAudio := self.server.currentAudioRecorder()
 	buffer := make([]byte, 1500)
 	packet := &rtp.Packet{}
 	for {
@@ -575,9 +591,35 @@ func (self *room) forward(from *participant, remote *webrtc.TrackRemote, levelId
 	self.unforward(track)
 }
 
+// addForwarded sends a new track to everybody else, and returns who is owed an
+// offer for it.
+func (self *room) addForwarded(track *forwardedTrack) []*participant {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.forwarded = append(self.forwarded, track)
+	var owed []*participant
+	for userId, other := range self.participants {
+		if userId == track.fromUserId {
+			continue
+		}
+		if self.subscribe(other, track) {
+			owed = append(owed, other)
+		}
+	}
+	return owed
+}
+
 // unforward takes an ended track away from everybody it went to.
 func (self *room) unforward(track *forwardedTrack) {
+	for _, other := range self.removeForwarded(track) {
+		go self.negotiate(other)
+	}
+}
+
+// removeForwarded removes a track, and returns who is owed an offer without it.
+func (self *room) removeForwarded(track *forwardedTrack) []*participant {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	for index, each := range self.forwarded {
 		if each == track {
 			self.forwarded = append(self.forwarded[:index], self.forwarded[index+1:]...)
@@ -594,25 +636,16 @@ func (self *room) unforward(track *forwardedTrack) {
 			owed = append(owed, other)
 		}
 	}
-	self.mutex.Unlock()
-	for _, other := range owed {
-		go self.negotiate(other)
-	}
+	return owed
 }
 
 // negotiate sends a device an offer for what changed, or notes that one is
 // owed when an offer is already out.
 func (self *room) negotiate(to *participant) {
 	defer deferutil.Recover()
-	to.negotiationMutex.Lock()
-	if to.negotiating {
-		to.isNegotiationOwed = true
-		to.negotiationMutex.Unlock()
+	if !to.startNegotiation() {
 		return
 	}
-	to.negotiating = true
-	to.isNegotiationOwed = false
-	to.negotiationMutex.Unlock()
 
 	if err := deferutil.Protect(func() error {
 		offer, err := to.connection.CreateOffer(nil)
@@ -627,54 +660,54 @@ func (self *room) negotiate(to *participant) {
 		return nil
 	}); err != nil {
 		log.Warningf("cannot offer the changes of call %q to %q: %s", self.callId, to.userId, err)
-		to.negotiationMutex.Lock()
-		defer to.negotiationMutex.Unlock()
-		to.negotiating = false
+		to.abandonNegotiation()
 	}
 }
 
+// startNegotiation says whether an offer may go out now; when one is already
+// out, it notes that another is owed.
+func (self *participant) startNegotiation() bool {
+	self.negotiationMutex.Lock()
+	defer self.negotiationMutex.Unlock()
+	if self.negotiating {
+		self.isNegotiationOwed = true
+		return false
+	}
+	self.negotiating = true
+	self.isNegotiationOwed = false
+	return true
+}
+
+func (self *participant) abandonNegotiation() {
+	self.negotiationMutex.Lock()
+	defer self.negotiationMutex.Unlock()
+	self.negotiating = false
+}
+
+// finishNegotiation says whether another offer is owed.
+func (self *participant) finishNegotiation() bool {
+	self.negotiationMutex.Lock()
+	defer self.negotiationMutex.Unlock()
+	self.negotiating = false
+	return self.isNegotiationOwed
+}
+
 func (self *room) answer(userId, answerSDP string) error {
-	self.mutex.Lock()
-	to := self.participants[userId]
-	self.mutex.Unlock()
+	to := self.participantOf(userId)
 	if to == nil {
 		return ErrNotOnCall
 	}
 	if err := to.connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answerSDP}); err != nil {
 		return fmt.Errorf("call: cannot read the answer: %w", err)
 	}
-	to.negotiationMutex.Lock()
-	to.negotiating = false
-	isOwed := to.isNegotiationOwed
-	to.negotiationMutex.Unlock()
-	if isOwed {
+	if to.finishNegotiation() {
 		go self.negotiate(to)
 	}
 	return nil
 }
 
 func (self *room) leave(userId string) {
-	self.mutex.Lock()
-	left := self.participants[userId]
-	delete(self.participants, userId)
-	// What was sent to the device goes with it, so a device that joins again
-	// is sent everything anew.
-	for _, track := range self.forwarded {
-		delete(track.senders, userId)
-	}
-	for _, video := range self.videos {
-		video.mutex.Lock()
-		delete(video.watchers, userId)
-		video.listWatchers()
-		video.mutex.Unlock()
-	}
-	if left != nil {
-		if self.speakingUserId == userId {
-			self.speakingUserId = ""
-		}
-		self.chooseLayers()
-	}
-	self.mutex.Unlock()
+	left := self.removeParticipant(userId)
 	if left != nil {
 		self.forgetVoice(userId)
 	}
@@ -685,13 +718,41 @@ func (self *room) leave(userId string) {
 	}
 }
 
+// removeParticipant takes a device out of the room, and returns it if it was
+// there.
+func (self *room) removeParticipant(userId string) *participant {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	left := self.participants[userId]
+	delete(self.participants, userId)
+	// What was sent to the device goes with it, so a device that joins again
+	// is sent everything anew.
+	for _, track := range self.forwarded {
+		delete(track.senders, userId)
+	}
+	for _, video := range self.videos {
+		video.removeWatcher(userId)
+	}
+	if left != nil {
+		if self.speakingUserId == userId {
+			self.speakingUserId = ""
+		}
+		self.chooseLayers()
+	}
+	return left
+}
+
 func (self *room) close() {
 	self.closeOnce.Do(func() { close(self.done) })
-	self.mutex.Lock()
-	participants := self.participants
-	self.participants = map[string]*participant{}
-	self.mutex.Unlock()
-	for _, each := range participants {
+	for _, each := range self.takeParticipants() {
 		_ = each.connection.Close()
 	}
+}
+
+func (self *room) takeParticipants() map[string]*participant {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	participants := self.participants
+	self.participants = map[string]*participant{}
+	return participants
 }

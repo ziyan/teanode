@@ -133,19 +133,29 @@ func searchSharedPagesOf(ctx context.Context, database db.Database, readerUserId
 // the history is new each round. Empty when nothing is shared with the person
 // or the run may not read shared pages.
 func (self *AskRun) sharedIndexOverlay(ctx context.Context) string {
-	self.mutex.Lock()
-	isRead, lines := self.isSharedIndexRead, self.sharedIndex
-	self.mutex.Unlock()
+	lines, isRead := self.keptSharedIndex()
 	if !isRead {
 		lines = self.sharedKnowledgeLines(ctx)
-		self.mutex.Lock()
-		self.sharedIndex, self.isSharedIndexRead = lines, true
-		self.mutex.Unlock()
+		self.keepSharedIndex(lines)
 	}
 	if len(lines) == 0 {
 		return ""
 	}
 	return "<shared_with_you>\n" + strings.Join(lines, "\n") + "\n</shared_with_you>"
+}
+
+// keptSharedIndex is the lines this turn already read, if it has.
+func (self *AskRun) keptSharedIndex() ([]string, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.sharedIndex, self.isSharedIndexRead
+}
+
+// keepSharedIndex keeps the lines for the rest of the turn.
+func (self *AskRun) keepSharedIndex(lines []string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.sharedIndex, self.isSharedIndexRead = lines, true
 }
 
 // sharedKnowledgeLines is the "Shared with you" section of this turn's index:

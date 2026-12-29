@@ -243,15 +243,19 @@ func (self *APNs) Send(ctx context.Context, deviceToken string, isSandbox bool, 
 		// one for every refusal, such as a key that does not cover the
 		// topic, would turn one misconfiguration into two.
 		if refusal.Reason == "ExpiredProviderToken" {
-			self.mutex.Lock()
-			self.token = ""
-			self.mutex.Unlock()
+			self.forgetToken()
 		}
 	}
 	if response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= 500 {
 		return fmt.Errorf("push: Apple answered %d %s; try again later", response.StatusCode, refusal.Reason)
 	}
 	return fmt.Errorf("%w: %d %s", ErrRefused, response.StatusCode, refusal.Reason)
+}
+
+func (self *APNs) forgetToken() {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.token = ""
 }
 
 // authenticationToken is the signed JSON Web Token APNs authenticates a

@@ -102,13 +102,17 @@ func (self *Agent) Forward(command RunCommand) error {
 // instance started or has been quiet, is found in the record of the turns
 // that are running.
 func (self *Agent) ForeignRun(runId string) (string, bool) {
-	self.foreignMutex.Lock()
-	known := self.foreignRuns[runId]
-	self.foreignMutex.Unlock()
+	known := self.heardForeignRun(runId)
 	if known != nil {
 		return known.conversationId, true
 	}
 	return self.recordedRunElsewhere(runId)
+}
+
+func (self *Agent) heardForeignRun(runId string) *foreignRun {
+	self.foreignMutex.Lock()
+	defer self.foreignMutex.Unlock()
+	return self.foreignRuns[runId]
 }
 
 // noteForeignEvent remembers a run heard of through the feed, with the

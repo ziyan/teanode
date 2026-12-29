@@ -144,13 +144,8 @@ func (self *Fetcher) EnsureRates(ctx context.Context, on string) error {
 		return nil
 	}
 
-	self.mutex.Lock()
-	if !self.fruitlessFetchAt.IsZero() && now.Sub(self.fruitlessFetchAt) < fruitlessFetchPause {
-		self.mutex.Unlock()
-		return nil
-	}
-	if inFlight := self.fetchInFlight; inFlight != nil {
-		self.mutex.Unlock()
+	done, inFlight := self.claimFetch(now)
+	if inFlight != nil {
 		waitTimer := time.NewTimer(self.fetchTimeout)
 		defer waitTimer.Stop()
 		select {
@@ -162,25 +157,45 @@ func (self *Fetcher) EnsureRates(ctx context.Context, on string) error {
 		}
 		return nil
 	}
-	done := make(chan struct{})
-	self.fetchInFlight = done
-	self.mutex.Unlock()
+	if done == nil {
+		return nil
+	}
 	defer func() {
 		self.mutex.Lock()
+		defer self.mutex.Unlock()
 		self.fetchInFlight = nil
 		close(done)
-		self.mutex.Unlock()
 	}()
 
 	err = self.fetch(ctx, latest, today)
 	if err != nil && ctx.Err() == nil {
 		// The ECB unreachable is paused on as well: every conversion
 		// asking again would only wait out the timeout each time.
-		self.mutex.Lock()
-		self.fruitlessFetchAt = self.now().UTC()
-		self.mutex.Unlock()
+		self.setFruitlessFetchAt(self.now().UTC())
 	}
 	return err
+}
+
+// claimFetch answers the channel to close when the caller is to fetch, or the
+// one of the fetch already running. Both are nil during the pause.
+func (self *Fetcher) claimFetch(now time.Time) (chan struct{}, chan struct{}) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if !self.fruitlessFetchAt.IsZero() && now.Sub(self.fruitlessFetchAt) < fruitlessFetchPause {
+		return nil, nil
+	}
+	if self.fetchInFlight != nil {
+		return nil, self.fetchInFlight
+	}
+	self.fetchInFlight = make(chan struct{})
+	return self.fetchInFlight, nil
+}
+
+// setFruitlessFetchAt records when a fetch brought nothing, zero when it did.
+func (self *Fetcher) setFruitlessFetchAt(fetchedAt time.Time) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.fruitlessFetchAt = fetchedAt
 }
 
 // fetch fetches the file that fills the store from latest up to today,
@@ -227,13 +242,11 @@ func (self *Fetcher) fetch(ctx context.Context, latest string, today time.Time) 
 		log.Debugf("another server was storing the exchange rates; this fetch of the ECB's %s rates is dropped", span)
 		return nil
 	}
-	self.mutex.Lock()
+	var fruitlessFetchAt time.Time
 	if newest <= latest {
-		self.fruitlessFetchAt = self.now().UTC()
-	} else {
-		self.fruitlessFetchAt = time.Time{}
+		fruitlessFetchAt = self.now().UTC()
 	}
-	self.mutex.Unlock()
+	self.setFruitlessFetchAt(fruitlessFetchAt)
 	log.Debugf("fetched the ECB's %s exchange rates: %d rates, the newest for %s", span, len(exchangeRates), newest)
 	return nil
 }

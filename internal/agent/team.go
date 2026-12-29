@@ -193,13 +193,7 @@ type teamView struct {
 // ago. The bool says it answered.
 func (self *Agent) teamReportOf(ctx context.Context, agentId string, attached *attachedComputer, now time.Time) (*keptTeamReport, bool) {
 	key := agentId + "\x00" + attached.name
-	self.teamMutex.Lock()
-	if self.teamReports == nil {
-		self.teamReports = map[string]*keptTeamReport{}
-	}
-	// Never changed once it is in the map, so it can be read without the lock.
-	kept := self.teamReports[key]
-	self.teamMutex.Unlock()
+	kept := self.lastTeamReport(key)
 	if kept != nil && now.Sub(kept.observedAt) < teamReportKept {
 		return kept, true
 	}
@@ -229,9 +223,20 @@ func (self *Agent) teamReportOf(ctx context.Context, agentId string, attached *a
 	}
 	fresh.observedAt = time.Now()
 	self.teamMutex.Lock()
+	defer self.teamMutex.Unlock()
 	self.teamReports[key] = fresh
-	self.teamMutex.Unlock()
 	return fresh, true
+}
+
+// lastTeamReport is the report kept under a key, or nil.
+func (self *Agent) lastTeamReport(key string) *keptTeamReport {
+	self.teamMutex.Lock()
+	defer self.teamMutex.Unlock()
+	if self.teamReports == nil {
+		self.teamReports = map[string]*keptTeamReport{}
+	}
+	// Never changed once it is in the map, so it can be read without the lock.
+	return self.teamReports[key]
 }
 
 // forgetTeamReports has the next look ask the computers again, after something

@@ -52,16 +52,11 @@ func (self *AskRun) Locate(ctx context.Context, callId string) (*tools.BrowserLo
 		return nil, fmt.Errorf("location_unavailable: the location comes from the browser the person chats with you in, and they are not chatting in the dashboard in a browser (%s). Ask them where they are if it matters", where)
 	}
 	channel := make(chan string, 1)
-	self.mutex.Lock()
-	if self.locations == nil {
-		self.locations = map[string]chan string{}
-	}
-	self.locations[callId] = channel
-	self.mutex.Unlock()
+	self.awaitLocation(callId, channel)
 	defer func() {
 		self.mutex.Lock()
+		defer self.mutex.Unlock()
 		delete(self.locations, callId)
-		self.mutex.Unlock()
 	}()
 	self.emit(Event{Kind: EventLocate, CallID: callId, Tool: "location", DrawerID: self.settings.DrawerID})
 	timer := time.NewTimer(locationWait)
@@ -79,17 +74,22 @@ func (self *AskRun) Locate(ctx context.Context, callId string) (*tools.BrowserLo
 	}
 }
 
+// awaitLocation keeps where the browser's answer to a call goes.
+func (self *AskRun) awaitLocation(callId string, channel chan string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.locations == nil {
+		self.locations = map[string]chan string{}
+	}
+	self.locations[callId] = channel
+}
+
 // AnswerLocation is the browser's answer to a location call, as
 // LocationAnswer's JSON. It says whether a call was waiting for it. A
 // message handed to a running turn follows that turn's events under its
 // own id, so its answer goes on to the turn that asked.
 func (self *AskRun) AnswerLocation(callId, said string) bool {
-	self.mutex.Lock()
-	channel, ok := self.locations[callId]
-	if ok {
-		delete(self.locations, callId)
-	}
-	self.mutex.Unlock()
+	channel, ok := self.takeLocation(callId)
 	if !ok {
 		if into := self.steeredInto; into != nil {
 			return into.AnswerLocation(callId, said)
@@ -98,6 +98,17 @@ func (self *AskRun) AnswerLocation(callId, said string) bool {
 	}
 	channel <- said
 	return true
+}
+
+// takeLocation is the call waiting for a location, no longer waiting.
+func (self *AskRun) takeLocation(callId string) (chan string, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	channel, ok := self.locations[callId]
+	if ok {
+		delete(self.locations, callId)
+	}
+	return channel, ok
 }
 
 // locationFrom reads the browser's answer, refusing one that is not a

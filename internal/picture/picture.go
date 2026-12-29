@@ -206,8 +206,8 @@ func Scale(source image.Image, maximumLongSidePixels int) image.Image {
 			defer func() {
 				if recovered := recover(); recovered != nil {
 					panicMutex.Lock()
+					defer panicMutex.Unlock()
 					panicked = recovered
-					panicMutex.Unlock()
 				}
 			}()
 			// Each output row is first the weighted sum of the source rows it

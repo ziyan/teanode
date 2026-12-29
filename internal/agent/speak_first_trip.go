@@ -103,9 +103,7 @@ func (self *Agent) lookForTrip(ctx context.Context, agent *models.Agent, now tim
 	if agent.OnboardedAt == nil {
 		return
 	}
-	self.tripLooksMutex.Lock()
-	look := self.tripLooks[agent.ID]
-	self.tripLooksMutex.Unlock()
+	look := self.lastTripLook(agent.ID)
 	if look != nil && now.Sub(look.lookedAt) < tripLookEvery {
 		return
 	}
@@ -127,6 +125,13 @@ func (self *Agent) lookForTrip(ctx context.Context, agent *models.Agent, now tim
 		self.tripLooks = map[string]*tripLook{}
 	}
 	self.tripLooks[agent.ID] = &tripLook{lookedAt: now, isDue: trip != nil}
+}
+
+// lastTripLook is what the last look found, or nil.
+func (self *Agent) lastTripLook(agentId string) *tripLook {
+	self.tripLooksMutex.Lock()
+	defer self.tripLooksMutex.Unlock()
+	return self.tripLooks[agentId]
 }
 
 // clearTripDue forgets that a trip is due once it has been told. The look is

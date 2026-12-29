@@ -180,9 +180,11 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 	// unanswered while the reading still had its time and its allowance.
 	hasAnswered, hasUnanswered := false, false
 	for start := 0; start < len(waiting); {
-		mutex.Lock()
-		halt := stopped
-		mutex.Unlock()
+		halt := func() bool {
+			mutex.Lock()
+			defer mutex.Unlock()
+			return stopped
+		}()
 		if halt || ctx.Err() != nil || !budget.left() {
 			break
 		}

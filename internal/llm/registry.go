@@ -456,9 +456,7 @@ func (self *Registry) TestProvider(ctx context.Context, name string) ([]Provider
 }
 
 func (self *Registry) listProvider(ctx context.Context, name string, entry *providerEntry, fresh bool) ([]ProviderModel, error) {
-	self.cacheMutex.Lock()
-	cached, ok := self.cache[name]
-	self.cacheMutex.Unlock()
+	cached, ok := self.cachedList(name)
 	var listed []ModelInformation
 	if ok && !fresh && time.Now().Before(cached.expiresAt) {
 		listed = cached.models
@@ -468,11 +466,22 @@ func (self *Registry) listProvider(ctx context.Context, name string, entry *prov
 		if err != nil {
 			return nil, err
 		}
-		self.cacheMutex.Lock()
-		self.cache[name] = cachedModels{models: listed, expiresAt: time.Now().Add(modelsCacheLifetime)}
-		self.cacheMutex.Unlock()
+		self.keepList(name, listed)
 	}
 	return NameModels(name, listed), nil
+}
+
+func (self *Registry) cachedList(name string) (cachedModels, bool) {
+	self.cacheMutex.Lock()
+	defer self.cacheMutex.Unlock()
+	cached, ok := self.cache[name]
+	return cached, ok
+}
+
+func (self *Registry) keepList(name string, listed []ModelInformation) {
+	self.cacheMutex.Lock()
+	defer self.cacheMutex.Unlock()
+	self.cache[name] = cachedModels{models: listed, expiresAt: time.Now().Add(modelsCacheLifetime)}
 }
 
 // NameModels names each model a provider lists the way the configuration

@@ -131,15 +131,7 @@ func (self *Agent) wakeForBackgroundWork(work *models.AgentBackgroundWork) {
 
 // ComputerBackgroundEnded is a computer saying a background command ended.
 func (self *Agent) ComputerBackgroundEnded(agentId string, connection DeviceConnection, data json.RawMessage) {
-	var found *attachedComputer
-	self.computersMutex.Lock()
-	for _, attached := range self.computers[agentId] {
-		if attached.connection == connection {
-			found = attached
-			break
-		}
-	}
-	self.computersMutex.Unlock()
+	found := self.computerOnConnection(agentId, connection)
 	if found == nil {
 		return
 	}
@@ -203,10 +195,7 @@ func (self *Agent) queueWakeLocked(conversationId string, wake *backgroundWake, 
 // being acknowledged, and the computer says them again when it next
 // connects; finished work is left unwoken, and the sweep finds it again.
 func (self *Agent) wakeForBackground(conversationId string) {
-	self.backgroundMutex.Lock()
-	wake := self.backgroundWakes[conversationId]
-	delete(self.backgroundWakes, conversationId)
-	self.backgroundMutex.Unlock()
+	wake := self.takeBackgroundWake(conversationId)
 	if wake == nil || (len(wake.endings) == 0 && len(wake.works) == 0 && len(wake.settlings) == 0 && len(wake.shareCalls) == 0) {
 		return
 	}
@@ -246,6 +235,15 @@ func (self *Agent) wakeForBackground(conversationId string) {
 	for _, answer := range wake.shareCalls {
 		delete(self.backgroundInFlight, skillShareCallInFlight(answer.call.ID))
 	}
+}
+
+// takeBackgroundWake is what waits for a conversation, no longer waiting.
+func (self *Agent) takeBackgroundWake(conversationId string) *backgroundWake {
+	self.backgroundMutex.Lock()
+	defer self.backgroundMutex.Unlock()
+	wake := self.backgroundWakes[conversationId]
+	delete(self.backgroundWakes, conversationId)
+	return wake
 }
 
 // tryWakeForBackground starts the turn that tells the agent, then

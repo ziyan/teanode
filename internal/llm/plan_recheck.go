@@ -21,13 +21,17 @@ func (self *Registry) OnProviderBack(onProviderBack func(provider string)) {
 
 func (self *Registry) providerBack(provider string) {
 	defer deferutil.Recover()
-	self.backMutex.Lock()
-	onProviderBack := self.onProviderBack
-	self.backMutex.Unlock()
+	onProviderBack := self.providerBackListener()
 	if onProviderBack != nil {
 		log.Noticef("provider %q takes requests again", provider)
 		onProviderBack(provider)
 	}
+}
+
+func (self *Registry) providerBackListener() func(provider string) {
+	self.backMutex.Lock()
+	defer self.backMutex.Unlock()
+	return self.onProviderBack
 }
 
 // recheckPlan asks a provider whose plan window is spent a one-word
@@ -36,35 +40,48 @@ func (self *Registry) providerBack(provider string) {
 // plan named, and a person may not write in the meantime.
 func (self *Registry) recheckPlan(entry *providerEntry, limited *limitedProvider) {
 	name := entry.configuration.Name
-	self.recheckingMutex.Lock()
-	if self.rechecking == nil {
-		self.rechecking = map[string]bool{}
-	}
-	if self.rechecking[name] {
-		self.recheckingMutex.Unlock()
+	if !self.claimRecheck(name) {
 		return
 	}
-	self.rechecking[name] = true
-	self.recheckingMutex.Unlock()
 	go func() {
 		defer deferutil.Recover()
 		for {
 			if self.recheckPlanOnce(entry, limited) {
 				continue
 			}
-			// The flag is cleared under the same lock recheckPlan takes, and
-			// only if no refusal has set the hold again meanwhile: one that
-			// did found the flag still set and started no asker of its own.
-			self.recheckingMutex.Lock()
-			if isSpent, _ := entry.hold.isSpentPlan(); isSpent {
-				self.recheckingMutex.Unlock()
-				continue
+			if self.releaseRecheck(entry, name) {
+				return
 			}
-			delete(self.rechecking, name)
-			self.recheckingMutex.Unlock()
-			return
 		}
 	}()
+}
+
+// claimRecheck says whether the caller is to ask the provider; false when
+// somebody already does.
+func (self *Registry) claimRecheck(name string) bool {
+	self.recheckingMutex.Lock()
+	defer self.recheckingMutex.Unlock()
+	if self.rechecking == nil {
+		self.rechecking = map[string]bool{}
+	}
+	if self.rechecking[name] {
+		return false
+	}
+	self.rechecking[name] = true
+	return true
+}
+
+// releaseRecheck clears the flag under the same lock claimRecheck takes, and
+// only if no refusal has set the hold again meanwhile: one that did found the
+// flag still set and started no asker of its own.
+func (self *Registry) releaseRecheck(entry *providerEntry, name string) bool {
+	self.recheckingMutex.Lock()
+	defer self.recheckingMutex.Unlock()
+	if isSpent, _ := entry.hold.isSpentPlan(); isSpent {
+		return false
+	}
+	delete(self.rechecking, name)
+	return true
 }
 
 // recheckPlanOnce waits for the hold to run out and asks once, and says

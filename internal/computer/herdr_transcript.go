@@ -780,9 +780,7 @@ func readCodexLifecycle(path string, byteLimit int64) (*codexLifecycle, error) {
 	if err != nil {
 		return nil, err
 	}
-	codexLifecycleMutex.Lock()
-	cached := codexLifecycleReads[path]
-	codexLifecycleMutex.Unlock()
+	cached := lookupCodexLifecycle(path)
 	if cached != nil && cached.byteLimit >= byteLimit && cached.byteCount == info.Size() && cached.modifiedAt.Equal(info.ModTime()) {
 		return cached.lifecycle, nil
 	}
@@ -791,12 +789,18 @@ func readCodexLifecycle(path string, byteLimit int64) (*codexLifecycle, error) {
 		return nil, err
 	}
 	codexLifecycleMutex.Lock()
+	defer codexLifecycleMutex.Unlock()
 	if len(codexLifecycleReads) > 256 {
 		codexLifecycleReads = map[string]*codexLifecycleRead{}
 	}
 	codexLifecycleReads[path] = &codexLifecycleRead{byteCount: info.Size(), byteLimit: byteLimit, modifiedAt: info.ModTime(), lifecycle: lifecycle}
-	codexLifecycleMutex.Unlock()
 	return lifecycle, nil
+}
+
+func lookupCodexLifecycle(path string) *codexLifecycleRead {
+	codexLifecycleMutex.Lock()
+	defer codexLifecycleMutex.Unlock()
+	return codexLifecycleReads[path]
 }
 
 func readCodexLifecycleNow(path string, byteLimit int64) (*codexLifecycle, error) {

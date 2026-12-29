@@ -218,9 +218,11 @@ func (self *exchange) resolveReportAddresses(ctx context.Context, ipRdns map[str
 					return
 				}
 				name := self.checkIp(ctxWithTimeout, net.ParseIP(address), 5*time.Second)
-				mutex.Lock()
-				ipRdns[address] = name
-				mutex.Unlock()
+				func() {
+					mutex.Lock()
+					defer mutex.Unlock()
+					ipRdns[address] = name
+				}()
 			}
 		}()
 	}

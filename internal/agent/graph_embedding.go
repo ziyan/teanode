@@ -100,9 +100,7 @@ func (self *AskRun) meaningOfQuestion(ctx context.Context, kind, words string) *
 	if text == "" {
 		return nil
 	}
-	self.meaningsMutex.Lock()
-	remembered, asked := self.meanings[text]
-	self.meaningsMutex.Unlock()
+	remembered, asked := self.rememberedMeaning(text)
 	if asked {
 		// Including a nil: a deployment with no embedder, or a call that
 		// failed, is not worth asking again this turn.
@@ -118,6 +116,14 @@ func (self *AskRun) meaningOfQuestion(ctx context.Context, kind, words string) *
 		self.meanings[text] = found
 	}
 	return found
+}
+
+// rememberedMeaning is what this turn already got for some words.
+func (self *AskRun) rememberedMeaning(text string) (*meaning, bool) {
+	self.meaningsMutex.Lock()
+	defer self.meaningsMutex.Unlock()
+	remembered, asked := self.meanings[text]
+	return remembered, asked
 }
 
 // factText is what is embedded of a fact: the sentence and the page it is

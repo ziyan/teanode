@@ -97,22 +97,13 @@ func (self *connection) read() {
 			continue
 		}
 		if decoded.ID != 0 {
-			self.mutex.Lock()
-			channel, ok := self.pending[decoded.ID]
-			if ok {
-				delete(self.pending, decoded.ID)
-			}
-			self.mutex.Unlock()
-			if ok {
+			if channel, ok := self.takePending(decoded.ID); ok {
 				channel <- &decoded
 			}
 			continue
 		}
 		if decoded.Method != "" {
-			self.mutex.Lock()
-			listeners := append([]chan *message{}, self.listeners[decoded.SessionID]...)
-			self.mutex.Unlock()
-			for _, listener := range listeners {
+			for _, listener := range self.listenersOf(decoded.SessionID) {
 				select {
 				case listener <- &decoded:
 				default:
@@ -120,6 +111,23 @@ func (self *connection) read() {
 			}
 		}
 	}
+}
+
+// takePending gives the channel a call waits on, and forgets the call.
+func (self *connection) takePending(id int64) (chan *message, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	channel, ok := self.pending[id]
+	if ok {
+		delete(self.pending, id)
+	}
+	return channel, ok
+}
+
+func (self *connection) listenersOf(sessionId string) []chan *message {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return append([]chan *message{}, self.listeners[sessionId]...)
 }
 
 // call sends a command, in a session or to the browser, and waits.
@@ -133,20 +141,11 @@ func (self *connection) call(ctx context.Context, sessionId, method string, para
 		encoded = json.RawMessage(`{}`)
 	}
 	channel := make(chan *message, 1)
-	self.mutex.Lock()
-	if self.failure != nil {
-		self.mutex.Unlock()
-		return self.failure
+	if err := self.keepPending(id, channel); err != nil {
+		return err
 	}
-	self.pending[id] = channel
-	self.mutex.Unlock()
-	self.writeMutex.Lock()
-	err = self.socket.WriteJSON(&message{ID: id, SessionID: sessionId, Method: method, Params: encoded})
-	self.writeMutex.Unlock()
-	if err != nil {
-		self.mutex.Lock()
-		delete(self.pending, id)
-		self.mutex.Unlock()
+	if err := self.write(&message{ID: id, SessionID: sessionId, Method: method, Params: encoded}); err != nil {
+		self.takePending(id)
 		return err
 	}
 	select {
@@ -162,19 +161,32 @@ func (self *connection) call(ctx context.Context, sessionId, method string, para
 		}
 		return nil
 	case <-ctx.Done():
-		self.mutex.Lock()
-		delete(self.pending, id)
-		self.mutex.Unlock()
+		self.takePending(id)
 		return ctx.Err()
 	}
+}
+
+// keepPending records a call to be answered, unless the connection has failed.
+func (self *connection) keepPending(id int64, channel chan *message) error {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.failure != nil {
+		return self.failure
+	}
+	self.pending[id] = channel
+	return nil
+}
+
+func (self *connection) write(command *message) error {
+	self.writeMutex.Lock()
+	defer self.writeMutex.Unlock()
+	return self.socket.WriteJSON(command)
 }
 
 // listen subscribes to a session's events.
 func (self *connection) listen(sessionId string) (<-chan *message, func()) {
 	channel := make(chan *message, 256)
-	self.mutex.Lock()
-	self.listeners[sessionId] = append(self.listeners[sessionId], channel)
-	self.mutex.Unlock()
+	self.addListener(sessionId, channel)
 	return channel, func() {
 		self.mutex.Lock()
 		defer self.mutex.Unlock()
@@ -188,11 +200,21 @@ func (self *connection) listen(sessionId string) (<-chan *message, func()) {
 	}
 }
 
+func (self *connection) addListener(sessionId string, channel chan *message) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.listeners[sessionId] = append(self.listeners[sessionId], channel)
+}
+
 func (self *connection) close() error {
-	self.writeMutex.Lock()
-	_ = self.socket.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second))
-	self.writeMutex.Unlock()
+	self.writeClose()
 	return self.socket.Close()
+}
+
+func (self *connection) writeClose() {
+	self.writeMutex.Lock()
+	defer self.writeMutex.Unlock()
+	_ = self.socket.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second))
 }
 
 // endpointAddress turns an endpoint — host:9222, http://host:9222, or a

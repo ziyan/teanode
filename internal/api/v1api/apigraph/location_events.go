@@ -106,12 +106,7 @@ func (self *locationEventHub) deliver(database db.Database, payload string) {
 	if json.Unmarshal([]byte(payload), &event) != nil || event.UserID == "" {
 		return
 	}
-	self.mutex.Lock()
-	subscribers := make([]*locationEventSubscriber, 0, len(self.subscribers))
-	for _, each := range self.subscribers {
-		subscribers = append(subscribers, each)
-	}
-	self.mutex.Unlock()
+	subscribers := self.listSubscribers()
 
 	endedFor := map[string]bool{}
 	for _, userId := range event.EndedForUserIDs {
@@ -155,4 +150,14 @@ func (self *locationEventHub) deliver(database db.Database, payload string) {
 		default:
 		}
 	}
+}
+
+func (self *locationEventHub) listSubscribers() []*locationEventSubscriber {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	subscribers := make([]*locationEventSubscriber, 0, len(self.subscribers))
+	for _, each := range self.subscribers {
+		subscribers = append(subscribers, each)
+	}
+	return subscribers
 }

@@ -49,9 +49,7 @@ func (self *AskRun) judgedReason(ctx context.Context, tool *Tool, arguments json
 	if tools.AnswersSkillShareCall(call) {
 		return models.UnattendedRiskPersonsAnswer
 	}
-	self.mutex.Lock()
-	unattendedRisk, isJudged := self.judgedCalls[call]
-	self.mutex.Unlock()
+	unattendedRisk, isJudged := self.judgedRisk(call)
 	if isJudged {
 		return unattendedRisk
 	}
@@ -72,12 +70,20 @@ func (self *AskRun) judgedReason(ctx context.Context, tool *Tool, arguments json
 	}
 	log.Infof("the agent of %q judged a call of %s %s: %s", self.settings.Owner.Username, tool.Name, callRisk, riskReason)
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	if self.judgedCalls == nil {
 		self.judgedCalls = map[string]models.UnattendedRisk{}
 	}
 	self.judgedCalls[call] = unattendedRisk
-	self.mutex.Unlock()
 	return unattendedRisk
+}
+
+// judgedRisk is what this turn already judged a call to be.
+func (self *AskRun) judgedRisk(call string) (models.UnattendedRisk, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	unattendedRisk, isJudged := self.judgedCalls[call]
+	return unattendedRisk, isJudged
 }
 
 // judgeCall asks the fast model what the call would do. Anything that goes

@@ -28,13 +28,7 @@ type browserRunner struct {
 
 // browserFor is the turn's browser, opened on first use.
 func (self *Agent) browserFor(ctx context.Context, run *AskRun) (*browser.Context, error) {
-	run.mutex.Lock()
-	runner := run.browser
-	if runner == nil {
-		runner = &browserRunner{agent: self}
-		run.browser = runner
-	}
-	run.mutex.Unlock()
+	runner := self.browserRunnerFor(run)
 	runner.mutex.Lock()
 	defer runner.mutex.Unlock()
 	if runner.page != nil {
@@ -49,10 +43,10 @@ func (self *Agent) browserFor(ctx context.Context, run *AskRun) (*browser.Contex
 	}
 	release := func() {
 		self.contextsMutex.Lock()
+		defer self.contextsMutex.Unlock()
 		if self.contextsOpen > 0 {
 			self.contextsOpen--
 		}
-		self.contextsMutex.Unlock()
 	}
 	opened, err := browser.Connect(ctx, &browser.Settings{
 		Endpoint:     configuration.Agent.Browser.CDPEndpoint,
@@ -72,6 +66,16 @@ func (self *Agent) browserFor(ctx context.Context, run *AskRun) (*browser.Contex
 	runner.browser = opened
 	runner.page = page
 	return page, nil
+}
+
+// browserRunnerFor is the run's browser runner, made on first use.
+func (self *Agent) browserRunnerFor(run *AskRun) *browserRunner {
+	run.mutex.Lock()
+	defer run.mutex.Unlock()
+	if run.browser == nil {
+		run.browser = &browserRunner{agent: self}
+	}
+	return run.browser
 }
 
 // renderingPage is a page of its own for one read, in its own connection
@@ -139,10 +143,10 @@ func (self *browserRunner) close() {
 	_ = self.browser.Close()
 	self.browser, self.page = nil, nil
 	self.agent.contextsMutex.Lock()
+	defer self.agent.contextsMutex.Unlock()
 	if self.agent.contextsOpen > 0 {
 		self.agent.contextsOpen--
 	}
-	self.agent.contextsMutex.Unlock()
 }
 
 // idle says whether the turn's browser has sat unused past the timeout.
@@ -155,18 +159,28 @@ func (self *browserRunner) idle(timeout time.Duration) bool {
 // sweepBrowsers closes the browsers of turns that sat idle.
 func (self *Agent) sweepBrowsers() {
 	timeout := config.BrowserIdleTimeout
-	self.runsMutex.Lock()
-	runs := make([]*AskRun, 0, len(self.runs))
-	for _, run := range self.runs {
-		runs = append(runs, run)
-	}
-	self.runsMutex.Unlock()
-	for _, run := range runs {
-		run.mutex.Lock()
-		runner := run.browser
-		run.mutex.Unlock()
+	for _, run := range self.runsNow() {
+		runner := run.openedBrowser()
 		if runner != nil && runner.idle(timeout) {
 			runner.close()
 		}
 	}
+}
+
+// runsNow is every run this instance holds.
+func (self *Agent) runsNow() []*AskRun {
+	self.runsMutex.Lock()
+	defer self.runsMutex.Unlock()
+	runs := make([]*AskRun, 0, len(self.runs))
+	for _, run := range self.runs {
+		runs = append(runs, run)
+	}
+	return runs
+}
+
+// openedBrowser is the run's browser runner, or nil.
+func (self *AskRun) openedBrowser() *browserRunner {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.browser
 }

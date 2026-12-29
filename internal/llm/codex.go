@@ -382,39 +382,43 @@ func (self *codex) notePlanUsage(header http.Header) {
 	if !isPrimaryKnown && !isSecondaryKnown {
 		return
 	}
-	usage := &self.planUsage
-	usage.Lock()
-	if !usage.hasSaidHeaders {
-		// Once, the names the service uses for this, so that a window
-		// it never reports is known to be unreported, not unused.
-		var names []string
-		for name := range header {
-			if strings.HasPrefix(strings.ToLower(name), "x-codex-") {
-				names = append(names, name)
-			}
-		}
-		sort.Strings(names)
-		usage.hasSaidHeaders = true
-		log.Infof("the %s plan reports its usage in %s", config.AgentProviderKindCodex, strings.Join(names, ", "))
-	}
-	if !isPrimaryKnown {
-		primary = usage.primaryPercent
-	}
-	if !isSecondaryKnown {
-		secondary = usage.secondaryPercent
-	}
-	isChanged := !usage.isKnown || primary != usage.primaryPercent || secondary != usage.secondaryPercent
-	usage.primaryPercent, usage.secondaryPercent, usage.isKnown = primary, secondary, true
-	now := time.Now()
-	usage.last = planUsageOf(header, usage.last, now)
-	keep := usage.keep
-	isWorthKeeping := keep != nil && (isChanged || now.Sub(usage.keptAt) >= planUsageKeepInterval)
+	var isChanged, isWorthKeeping bool
+	var keep func(usage *PlanUsage)
 	var kept *PlanUsage
-	if isWorthKeeping {
-		usage.keptAt = now
-		kept = copyPlanUsage(usage.last)
-	}
-	usage.Unlock()
+	func() {
+		usage := &self.planUsage
+		usage.Lock()
+		defer usage.Unlock()
+		if !usage.hasSaidHeaders {
+			// Once, the names the service uses for this, so that a window
+			// it never reports is known to be unreported, not unused.
+			var names []string
+			for name := range header {
+				if strings.HasPrefix(strings.ToLower(name), "x-codex-") {
+					names = append(names, name)
+				}
+			}
+			sort.Strings(names)
+			usage.hasSaidHeaders = true
+			log.Infof("the %s plan reports its usage in %s", config.AgentProviderKindCodex, strings.Join(names, ", "))
+		}
+		if !isPrimaryKnown {
+			primary = usage.primaryPercent
+		}
+		if !isSecondaryKnown {
+			secondary = usage.secondaryPercent
+		}
+		isChanged = !usage.isKnown || primary != usage.primaryPercent || secondary != usage.secondaryPercent
+		usage.primaryPercent, usage.secondaryPercent, usage.isKnown = primary, secondary, true
+		now := time.Now()
+		usage.last = planUsageOf(header, usage.last, now)
+		keep = usage.keep
+		isWorthKeeping = keep != nil && (isChanged || now.Sub(usage.keptAt) >= planUsageKeepInterval)
+		if isWorthKeeping {
+			usage.keptAt = now
+			kept = copyPlanUsage(usage.last)
+		}
+	}()
 	if isWorthKeeping {
 		keep(kept)
 	}

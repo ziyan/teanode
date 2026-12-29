@@ -120,9 +120,7 @@ func (self *Checker) Latest(ctx context.Context, updateChannel string) (*Update,
 	if updateChannel != ChannelTestFlight && updateChannel != ChannelAppStore && updateChannel != ChannelAndroid {
 		return nil, ErrUnknownChannel
 	}
-	self.mutex.Lock()
-	known, isKnown := self.kept[updateChannel]
-	self.mutex.Unlock()
+	known, isKnown := self.lastKept(updateChannel)
 	if isKnown && self.now().Sub(known.askedAt) < keptFor {
 		return known.update, nil
 	}
@@ -141,13 +139,24 @@ func (self *Checker) Latest(ctx context.Context, updateChannel string) (*Update,
 	if err != nil {
 		update = known.update
 	}
-	self.mutex.Lock()
-	self.kept[updateChannel] = kept{update: update, askedAt: self.now()}
-	self.mutex.Unlock()
+	self.keep(updateChannel, update)
 	if err != nil && !isKnown {
 		return nil, err
 	}
 	return update, nil
+}
+
+func (self *Checker) lastKept(updateChannel string) (kept, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	known, isKnown := self.kept[updateChannel]
+	return known, isKnown
+}
+
+func (self *Checker) keep(updateChannel string, update *Update) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.kept[updateChannel] = kept{update: update, askedAt: self.now()}
 }
 
 // read is one answer, nil when there is none to read yet.

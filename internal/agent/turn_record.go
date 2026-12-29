@@ -91,10 +91,7 @@ func (self *Agent) recordTurn(run *AskRun) {
 	// As the database keeps it, so that two turns compare their starts the
 	// same way here and there.
 	now := time.Now().Truncate(time.Microsecond)
-	// Under the lock the heartbeat reads it with.
-	self.runsMutex.Lock()
-	run.recordedAt = now
-	self.runsMutex.Unlock()
+	self.markRecorded(run, now)
 	if err := self.settings.Database.TransactionContext(self.ctx, func(tx db.Transaction) error {
 		return tx.PutAgentTurn(&models.AgentTurn{
 			RunID: run.ID, ConversationID: run.settings.Conversation.ID, Instance: self.settings.Instance,
@@ -103,6 +100,14 @@ func (self *Agent) recordTurn(run *AskRun) {
 	}); err != nil {
 		log.Warningf("cannot record the turn %q as running: %s", run.ID, err)
 	}
+}
+
+// markRecorded notes when a run was recorded, under the lock the heartbeat
+// reads it with.
+func (self *Agent) markRecorded(run *AskRun, recordedAt time.Time) {
+	self.runsMutex.Lock()
+	defer self.runsMutex.Unlock()
+	run.recordedAt = recordedAt
 }
 
 // forgetTurn forgets a run that ended. One the server stopping cut short is

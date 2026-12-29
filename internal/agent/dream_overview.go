@@ -80,9 +80,7 @@ func (self *Agent) dreamOverviews(ctx context.Context, run *Run, record *models.
 				defer group.Done()
 				defer func() { <-slots }()
 				if self.writeOverview(ctx, run, page, budget) {
-					budget.mutex.Lock()
-					record.OverviewsWritten++
-					budget.mutex.Unlock()
+					budget.countOne(&record.OverviewsWritten)
 				}
 			}()
 		}

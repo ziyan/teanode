@@ -92,12 +92,16 @@ func (self *Presence) Report(userId, reporterId string, isVisible bool, idleSeco
 		return
 	}
 	self.record(userId, reporterId, isVisible, idleSeconds, conversationId, now)
-	self.mutex.Lock()
-	relay := self.relayReport
-	self.mutex.Unlock()
+	relay := self.relayFunction()
 	if relay != nil {
 		relay(PresenceReport{UserID: userId, ReporterID: reporterId, IsVisible: isVisible, IdleSeconds: idleSeconds, ConversationID: conversationId})
 	}
+}
+
+func (self *Presence) relayFunction() func(PresenceReport) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.relayReport
 }
 
 func (self *Presence) record(userId, reporterId string, isVisible bool, idleSeconds int, conversationId string, now time.Time) {

@@ -49,15 +49,19 @@ func (self *afterResponse) limitWrite(timeout time.Duration) {
 // deadline limitWrite asked for. A response writer that cannot take a deadline
 // is left as it is.
 func (self *afterResponse) startWriteDeadline(response http.ResponseWriter) {
-	self.mutex.Lock()
-	writeTimeout := self.writeTimeout
-	self.mutex.Unlock()
+	writeTimeout := self.askedWriteTimeout()
 	if writeTimeout == 0 {
 		return
 	}
 	if err := http.NewResponseController(response).SetWriteDeadline(time.Now().Add(writeTimeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
 		log.Debugf("a write deadline could not be set on a Passwords list: %s", err)
 	}
+}
+
+func (self *afterResponse) askedWriteTimeout() time.Duration {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.writeTimeout
 }
 
 func (self *afterResponse) add(function func()) {
@@ -68,13 +72,18 @@ func (self *afterResponse) add(function func()) {
 
 // run calls the functions once, last added first.
 func (self *afterResponse) run() {
-	self.mutex.Lock()
-	functions := self.functions
-	self.functions = nil
-	self.mutex.Unlock()
+	functions := self.takeFunctions()
 	for index := len(functions) - 1; index >= 0; index-- {
 		functions[index]()
 	}
+}
+
+func (self *afterResponse) takeFunctions() []func() {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	functions := self.functions
+	self.functions = nil
+	return functions
 }
 
 // contextWithAfterResponse is the context of a request that will run what is

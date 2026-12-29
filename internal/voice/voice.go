@@ -311,10 +311,15 @@ func (self *Session) AppendedMS() int64 {
 
 // Close ends the session.
 func (self *Session) Close() error {
-	self.writeMutex.Lock()
-	_ = self.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second))
-	self.writeMutex.Unlock()
+	self.writeClose()
 	return self.conn.Close()
+}
+
+// writeClose tells the provider the session ends, between frames.
+func (self *Session) writeClose() {
+	self.writeMutex.Lock()
+	defer self.writeMutex.Unlock()
+	_ = self.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second))
 }
 
 func (self *Session) send(message any) error {

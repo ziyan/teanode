@@ -217,6 +217,15 @@ func (self *Agent) projectWork(ctx context.Context, agentId string, project *mod
 	return items, said, isTruncated
 }
 
+func (self *Agent) keptRepositoryWork(key string) *keptTeamWork {
+	self.teamMutex.Lock()
+	defer self.teamMutex.Unlock()
+	if self.teamWork == nil {
+		self.teamWork = map[string]*keptTeamWork{}
+	}
+	return self.teamWork[key]
+}
+
 // repositoryWork asks the computers with a session in a repository for its
 // work, one after another until one that is signed in answers.
 func (self *Agent) repositoryWork(ctx context.Context, agentId, repositoryUrl string, changeNumber int, sessions []*TeamSession, since time.Time) (*computer.RepositoryWork, error) {
@@ -224,12 +233,7 @@ func (self *Agent) repositoryWork(ctx context.Context, agentId, repositoryUrl st
 	if changeNumber > 0 {
 		key += fmt.Sprintf("\x00%d", changeNumber)
 	}
-	self.teamMutex.Lock()
-	if self.teamWork == nil {
-		self.teamWork = map[string]*keptTeamWork{}
-	}
-	kept := self.teamWork[key]
-	self.teamMutex.Unlock()
+	kept := self.keptRepositoryWork(key)
 	if kept != nil && time.Since(kept.readAt) < teamWorkKept && !kept.since.After(since) {
 		return kept.work, kept.err
 	}

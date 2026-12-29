@@ -104,9 +104,7 @@ func (self *Herdr) repositoryWork(ctx context.Context, repositoryUrl string, cha
 		since = *mergedSince
 	}
 	key := fmt.Sprintf("%s %d", repositoryUrl, changeNumber)
-	self.team.mutex.Lock()
-	kept := self.team.work[key]
-	self.team.mutex.Unlock()
+	kept := self.team.lookupWork(key)
 	if kept != nil && now.Sub(kept.readAt) < workKept && !kept.since.After(since) {
 		return kept.work, nil
 	}
@@ -135,6 +133,12 @@ func (self *Herdr) repositoryWork(ctx context.Context, repositoryUrl string, cha
 	}
 	self.team.work[key] = &keptWork{work: work, since: since, readAt: now}
 	return work, nil
+}
+
+func (self *teamReader) lookupWork(key string) *keptWork {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.work[key]
 }
 
 // runJSON runs a program that prints JSON and decodes it.

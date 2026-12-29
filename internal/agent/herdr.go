@@ -491,15 +491,7 @@ func (self *Agent) SetUpHerdrHooks(ctx context.Context, agentId, computerName st
 // ComputerHerdrChanged is a computer saying, unasked, that a question came
 // or went in one of its herdr panes, or that a watched session finished.
 func (self *Agent) ComputerHerdrChanged(agentId string, connection DeviceConnection, data json.RawMessage) {
-	var found *attachedComputer
-	self.computersMutex.Lock()
-	for _, attached := range self.computers[agentId] {
-		if attached.connection == connection {
-			found = attached
-			break
-		}
-	}
-	self.computersMutex.Unlock()
+	found := self.computerOnConnection(agentId, connection)
 	if found == nil {
 		return
 	}
@@ -568,21 +560,7 @@ func (self *Agent) tellHerdrQuestion(agentId string, attached *attachedComputer,
 	session := event.HerdrSession
 	if session.Question != nil && !self.answerCommandPrompt(agentId, attached, session) {
 		key := herdrToldKey(attached.name, event)
-		self.backgroundMutex.Lock()
-		if self.herdrTold == nil {
-			self.herdrTold = map[string]time.Time{}
-		}
-		for each, at := range self.herdrTold {
-			if time.Since(at) > 24*time.Hour {
-				delete(self.herdrTold, each)
-			}
-		}
-		_, isKnown := self.herdrTold[key]
-		if !isKnown {
-			self.herdrTold[key] = time.Now()
-		}
-		self.backgroundMutex.Unlock()
-		if !isKnown {
+		if !self.noteHerdrTold(key) {
 			self.notifyPhones(agentId, models.NotificationQuestion, herdrQuestionContent(attached.name, session))
 			// The same question as a card in the feed, which the options
 			// answer without a turn. The phone is told once, above.
@@ -592,6 +570,26 @@ func (self *Agent) tellHerdrQuestion(agentId string, attached *attachedComputer,
 		}
 	}
 	self.acknowledgeHerdr(self.currentComputer(agentId, attached), event.HerdrEventID)
+}
+
+// noteHerdrTold records that a question is being told, and says whether it
+// already was within a day.
+func (self *Agent) noteHerdrTold(key string) bool {
+	self.backgroundMutex.Lock()
+	defer self.backgroundMutex.Unlock()
+	if self.herdrTold == nil {
+		self.herdrTold = map[string]time.Time{}
+	}
+	for each, at := range self.herdrTold {
+		if time.Since(at) > 24*time.Hour {
+			delete(self.herdrTold, each)
+		}
+	}
+	_, isKnown := self.herdrTold[key]
+	if !isKnown {
+		self.herdrTold[key] = time.Now()
+	}
+	return isKnown
 }
 
 // herdrFeedItem is a session's question as a card: a decision with one choice

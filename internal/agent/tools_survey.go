@@ -45,6 +45,15 @@ func (self *Agent) surveyTool() *Tool {
 // it counts the same.
 var errSurveyedThisTurn = errors.New("a survey already ran or was started in this turn; answer from its report, or wait to be woken with it, and ask the person before surveying again in the next turn")
 
+// claimSurvey takes the turn's one survey, and says whether it was free.
+func (self *AskRun) claimSurvey() bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	hasSurveyed := self.hasSurveyed
+	self.hasSurveyed = true
+	return !hasSurveyed
+}
+
 func (self *Agent) runSurvey(ctx context.Context, call *Call) (*Result, error) {
 	arguments, err := tools.DecodeArguments[struct {
 		Question   string `json:"question"`
@@ -64,11 +73,7 @@ func (self *Agent) runSurvey(ctx context.Context, call *Call) (*Result, error) {
 	}
 	// One a turn, claimed before it starts, so two calls in one round do
 	// not both run.
-	parent.mutex.Lock()
-	hasSurveyed := parent.hasSurveyed
-	parent.hasSurveyed = true
-	parent.mutex.Unlock()
-	if hasSurveyed {
+	if !parent.claimSurvey() {
 		return nil, errSurveyedThisTurn
 	}
 	if arguments.Background == nil || *arguments.Background {

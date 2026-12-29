@@ -139,8 +139,8 @@ func runEvaluateScenario(ctx context.Context, command *cli.Command) error {
 				return runOneScenario(ctx, command, path, output, configuration, sources, keepRefreshTokens)
 			}); err != nil {
 				failed.Lock()
+				defer failed.Unlock()
 				failures = append(failures, path+": "+err.Error())
-				failed.Unlock()
 			}
 		}()
 	}
@@ -404,8 +404,8 @@ func runEvaluateAskAgain(ctx context.Context, command *cli.Command) error {
 				return askOneScenarioAgain(ctx, command, path, configuration, sources, keepRefreshTokens)
 			}); err != nil {
 				failed.Lock()
+				defer failed.Unlock()
 				failures = append(failures, path+": "+err.Error())
-				failed.Unlock()
 			}
 		}()
 	}
