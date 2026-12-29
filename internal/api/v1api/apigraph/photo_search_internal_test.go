@@ -36,9 +36,11 @@ func TestSearchingPhotosEmbedsTheWordsWithNoTransactionOpen(test *testing.T) {
 			Input []string `json:"input"`
 		}
 		_ = json.NewDecoder(request.Body).Decode(&body)
-		mutex.Lock()
-		openDuringEmbeddings = append(openDuringEmbeddings, watched.activeCount.Load())
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			openDuringEmbeddings = append(openDuringEmbeddings, watched.activeCount.Load())
+		}()
 		data := make([]map[string]any, 0, len(body.Input))
 		for index := range body.Input {
 			data = append(data, map[string]any{"index": index, "embedding": []float32{1, 0, 0}})

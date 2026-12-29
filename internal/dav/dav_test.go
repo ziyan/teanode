@@ -775,7 +775,7 @@ func TestAnHrefSurvivesBeingListedAndSentBack(t *testing.T) {
 	if !strings.Contains(body, "BEGIN:VCARD") {
 		t.Fatalf("a multiget of the href that was listed must find the card:\n%s", body)
 	}
-	if strings.Contains(body, "404") {
+	if strings.Contains(body, "HTTP/1.1 404") {
 		t.Fatalf("and must not answer not-found:\n%s", body)
 	}
 }

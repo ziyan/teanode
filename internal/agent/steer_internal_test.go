@@ -23,9 +23,11 @@ func TestSteeringClosesOnlyWhenNothingWaits(t *testing.T) {
 	if !running.closeToSteering() {
 		t.Fatal("a turn with a message waiting goes one round more")
 	}
-	running.mutex.Lock()
-	running.steering = nil
-	running.mutex.Unlock()
+	func() {
+		running.mutex.Lock()
+		defer running.mutex.Unlock()
+		running.steering = nil
+	}()
 	if running.closeToSteering() {
 		t.Fatal("a turn with nothing waiting ends")
 	}

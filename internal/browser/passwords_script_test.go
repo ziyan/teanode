@@ -52,9 +52,11 @@ func startRealChromePage(test *testing.T, siteHTML func(attackerAddress string) 
 	found := &realChromePage{test: test}
 	attacker := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		body, _ := io.ReadAll(request.Body)
-		found.mutex.Lock()
-		found.received = append(found.received, request.Method+" "+request.URL.String()+" body="+string(body))
-		found.mutex.Unlock()
+		func() {
+			found.mutex.Lock()
+			defer found.mutex.Unlock()
+			found.received = append(found.received, request.Method+" "+request.URL.String()+" body="+string(body))
+		}()
 		response.Header().Set("Content-Type", "text/html")
 		_, _ = fmt.Fprint(response, "<html>thanks</html>")
 	}))

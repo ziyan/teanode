@@ -71,10 +71,12 @@ func TestASpokenTurnCanEndTheCallAndAWokenTurnAfterItIsReadAloud(t *testing.T) {
 				hasToolResult = true
 			}
 		}
-		mutex.Lock()
-		toolNames = append(toolNames, names)
-		systemTexts = append(systemTexts, system.String())
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			toolNames = append(toolNames, names)
+			systemTexts = append(systemTexts, system.String())
+		}()
 		writer.Header().Set("Content-Type", "text/event-stream")
 		isOffered := false
 		for _, name := range names {

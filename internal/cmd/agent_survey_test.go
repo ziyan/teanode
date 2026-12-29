@@ -172,10 +172,13 @@ func TestTheSurveyCommandAsksAgainAfterAPassingFailure(test *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		body, _ := io.ReadAll(request.Body)
 		if strings.Contains(string(body), "GetAgentBackgroundWork") {
-			mutex.Lock()
-			readCount++
-			isFirstRead := readCount == 1
-			mutex.Unlock()
+			var isFirstRead bool
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				readCount++
+				isFirstRead = readCount == 1
+			}()
 			if isFirstRead {
 				response.WriteHeader(http.StatusBadGateway)
 				_, _ = response.Write([]byte("<html>Bad Gateway</html>"))

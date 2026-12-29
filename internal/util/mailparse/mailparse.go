@@ -49,26 +49,26 @@ func Split(reader io.Reader) ([]string, []byte, error) {
 		}
 	}
 	for {
-		l, err := text.ReadLine()
+		line, err := text.ReadLine()
 		if err != nil {
 			return nil, nil, fmt.Errorf("mailparse: failed to read header: %w", err)
 		}
-		if len(l) == 0 {
+		if len(line) == 0 {
 			flush()
 			break
-		} else if current.Len() > 0 && (l[0] == ' ' || l[0] == '\t') {
+		} else if current.Len() > 0 && (line[0] == ' ' || line[0] == '\t') {
 			// This is a continuation line
-			if current.Len()+len(l)+len(crlf) > MaximumHeaderSize {
+			if current.Len()+len(line)+len(crlf) > MaximumHeaderSize {
 				return nil, nil, ErrTooManyHeaders
 			}
-			current.WriteString(l)
+			current.WriteString(line)
 			current.WriteString(crlf)
 		} else {
 			flush()
-			if len(headers) >= MaximumHeaders || len(l)+len(crlf) > MaximumHeaderSize {
+			if len(headers) >= MaximumHeaders || len(line)+len(crlf) > MaximumHeaderSize {
 				return nil, nil, ErrTooManyHeaders
 			}
-			current.WriteString(l)
+			current.WriteString(line)
 			current.WriteString(crlf)
 		}
 	}
@@ -81,8 +81,8 @@ func Split(reader io.Reader) ([]string, []byte, error) {
 
 // Unsplit merges headers and body back together.
 func Unsplit(writer io.Writer, body []byte, headers ...[]string) error {
-	for _, h := range headers {
-		for _, header := range h {
+	for _, header := range headers {
+		for _, header := range header {
 			if _, err := writer.Write([]byte(header)); err != nil {
 				return err
 			}
@@ -98,10 +98,10 @@ func Unsplit(writer io.Writer, body []byte, headers ...[]string) error {
 }
 
 func StripWhitespace(value string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsSpace(r) {
+	return strings.Map(func(character rune) rune {
+		if unicode.IsSpace(character) {
 			return -1
 		}
-		return r
+		return character
 	}, value)
 }

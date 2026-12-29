@@ -22,9 +22,11 @@ type scriptedDecider struct {
 }
 
 func (self *scriptedDecider) Decide(_ context.Context, state string, _ map[string]decide.Question) (decide.Answers, error) {
-	self.mutex.Lock()
-	self.asked++
-	self.mutex.Unlock()
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.asked++
+	}()
 	if self.err != nil {
 		return nil, self.err
 	}

@@ -46,9 +46,11 @@ func linkPreviewServer(test *testing.T) (*httptest.Server, func() map[string]any
 			response.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		lock.Lock()
-		variables = document.Variables
-		lock.Unlock()
+		func() {
+			lock.Lock()
+			defer lock.Unlock()
+			variables = document.Variables
+		}()
 		response.Header().Set("Content-Type", "application/json")
 		_, _ = response.Write([]byte(`{"data":{"ReadLinkPreviews":[
 			{"url":"https://www.example.com/shop/chair?gclid=abc&color=blue","cleanedUrl":"https://www.example.com/shop/chair?color=blue",

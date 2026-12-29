@@ -58,10 +58,13 @@ func (self *photoProvider) serve(test *testing.T) *httptest.Server {
 			if self.onEmbed != nil {
 				self.onEmbed()
 			}
-			self.mutex.Lock()
-			self.embedded = append(self.embedded, body.Input...)
-			status := self.embeddingStatus
-			self.mutex.Unlock()
+			var status int
+			func() {
+				self.mutex.Lock()
+				defer self.mutex.Unlock()
+				self.embedded = append(self.embedded, body.Input...)
+				status = self.embeddingStatus
+			}()
 			if status != 0 {
 				writer.WriteHeader(status)
 				_, _ = writer.Write([]byte(`{"error":{"message":"rate limit reached"}}`))
@@ -81,12 +84,15 @@ func (self *photoProvider) serve(test *testing.T) *httptest.Server {
 		if self.onChat != nil {
 			self.onChat()
 		}
-		self.mutex.Lock()
-		answer := self.answers[min(len(self.chatBodies), len(self.answers)-1)]
-		if body.Stream {
-			self.chatBodies = append(self.chatBodies, raw.String())
-		}
-		self.mutex.Unlock()
+		var answer string
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			answer = self.answers[min(len(self.chatBodies), len(self.answers)-1)]
+			if body.Stream {
+				self.chatBodies = append(self.chatBodies, raw.String())
+			}
+		}()
 		content, _ := json.Marshal(answer)
 		if !body.Stream {
 			writer.Header().Set("Content-Type", "application/json")
@@ -184,9 +190,9 @@ func (self *photoJobFixture) addPhoto(test *testing.T, clientPhotoId, placeName 
 	})
 	if hasPreview {
 		picture := image.NewRGBA(image.Rect(0, 0, 64, 48))
-		for x := 0; x < 64; x++ {
-			for y := 0; y < 48; y++ {
-				picture.Set(x, y, color.RGBA{R: 200, G: uint8(x * 3), B: uint8(y * 4), A: 255})
+		for columnIndex := 0; columnIndex < 64; columnIndex++ {
+			for rowIndex := 0; rowIndex < 48; rowIndex++ {
+				picture.Set(columnIndex, rowIndex, color.RGBA{R: 200, G: uint8(columnIndex * 3), B: uint8(rowIndex * 4), A: 255})
 			}
 		}
 		var encoded bytes.Buffer

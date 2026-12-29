@@ -302,9 +302,11 @@ func (self *lostAnswerDatabase) TransactionContext(ctx context.Context, run func
 		return run(&renewalWatcher{Transaction: transaction, isRenewal: &isRenewal})
 	})
 	if err == nil && isRenewal {
-		self.mutex.Lock()
-		self.lostCount++
-		self.mutex.Unlock()
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			self.lostCount++
+		}()
 		return errors.New("the connection dropped after the commit")
 	}
 	return err
@@ -407,13 +409,18 @@ func (self *outageDatabase) arm() {
 }
 
 func (self *outageDatabase) TransactionContext(ctx context.Context, run func(db.Transaction) error) error {
-	self.mutex.Lock()
-	if self.remainingRefusedCount > 0 {
-		self.remainingRefusedCount--
-		self.mutex.Unlock()
+	isRefused := func() bool {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		if self.remainingRefusedCount > 0 {
+			self.remainingRefusedCount--
+			return true
+		}
+		return false
+	}()
+	if isRefused {
 		return errors.New("the database is unreachable")
 	}
-	self.mutex.Unlock()
 	isRenewal := false
 	err := self.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		return run(&renewalWatcher{Transaction: transaction, isRenewal: &isRenewal})

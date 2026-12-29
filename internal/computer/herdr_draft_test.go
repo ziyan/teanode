@@ -95,9 +95,11 @@ func TestASuggestionIsLookedForOnceForEachScreen(t *testing.T) {
 	if first, second := suggested(), suggested(); first != "water the beds" || second != first {
 		t.Errorf("suggested %q, then %q", first, second)
 	}
-	fake.mutex.Lock()
-	readCount := fake.readCounts["w1:p1"]
-	fake.mutex.Unlock()
+	readCount := func() int {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		return fake.readCounts["w1:p1"]
+	}()
 	if readCount != 2 {
 		t.Errorf("the pane was read %d times, want its screen once plain and once with colors", readCount)
 	}

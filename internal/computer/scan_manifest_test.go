@@ -284,9 +284,12 @@ func TestTheManifestsHeldAreBoundedAndReleased(t *testing.T) {
 	for index := range manifestsHeld + 2 {
 		keepManifest(fmt.Sprintf("~/tree%d", index), &passManifest{})
 	}
-	manifestCache.mutex.Lock()
-	held := len(manifestCache.held)
-	manifestCache.mutex.Unlock()
+	var held int
+	func() {
+		manifestCache.mutex.Lock()
+		defer manifestCache.mutex.Unlock()
+		held = len(manifestCache.held)
+	}()
 	if held != manifestsHeld {
 		t.Errorf("%d manifests are held, and the bound is %d", held, manifestsHeld)
 	}
@@ -300,9 +303,11 @@ func TestTheManifestsHeldAreBoundedAndReleased(t *testing.T) {
 	forgetManifests()
 	name := "~/tree-left-alone"
 	keepManifest(name, &passManifest{})
-	manifestCache.mutex.Lock()
-	manifestCache.held[name].touched = time.Now().Add(-manifestIdle - time.Minute)
-	manifestCache.mutex.Unlock()
+	func() {
+		manifestCache.mutex.Lock()
+		defer manifestCache.mutex.Unlock()
+		manifestCache.held[name].touched = time.Now().Add(-manifestIdle - time.Minute)
+	}()
 	if manifestHeldFor(name) != nil {
 		t.Errorf("a manifest left alone for longer than %s should not be served to the page that turns up", manifestIdle)
 	}

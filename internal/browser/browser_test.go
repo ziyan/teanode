@@ -110,18 +110,22 @@ func (self *fakeChrome) serve(t *testing.T) *httptest.Server {
 			return
 		}
 		defer func() { _ = socket.Close() }()
-		self.writeMutex.Lock()
-		self.socket = socket
-		self.writeMutex.Unlock()
+		func() {
+			self.writeMutex.Lock()
+			defer self.writeMutex.Unlock()
+			self.socket = socket
+		}()
 		for {
 			var incoming message
 			if err := socket.ReadJSON(&incoming); err != nil {
 				return
 			}
-			self.mutex.Lock()
-			self.commands = append(self.commands, incoming.Method)
-			self.parameters = append(self.parameters, string(incoming.Parameters))
-			self.mutex.Unlock()
+			func() {
+				self.mutex.Lock()
+				defer self.mutex.Unlock()
+				self.commands = append(self.commands, incoming.Method)
+				self.parameters = append(self.parameters, string(incoming.Parameters))
+			}()
 			var result any = map[string]any{}
 			switch incoming.Method {
 			case "Target.createBrowserContext":
@@ -147,9 +151,11 @@ func (self *fakeChrome) serve(t *testing.T) *httptest.Server {
 				}
 			case "Page.getNavigationHistory":
 				if self.takeHistoryFailure() {
-					self.writeMutex.Lock()
-					_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "error": map[string]any{"code": -32000, "message": "Not attached to an active page"}})
-					self.writeMutex.Unlock()
+					func() {
+						self.writeMutex.Lock()
+						defer self.writeMutex.Unlock()
+						_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "error": map[string]any{"code": -32000, "message": "Not attached to an active page"}})
+					}()
 					continue
 				}
 				history, entryIDs, currentIndex, _ := self.historySnapshot()
@@ -179,9 +185,11 @@ func (self *fakeChrome) serve(t *testing.T) *httptest.Server {
 				result = map[string]any{"data": "iVBORw0KGgo="}
 			}
 			encoded, _ := json.Marshal(result)
-			self.writeMutex.Lock()
-			_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "result": json.RawMessage(encoded)})
-			self.writeMutex.Unlock()
+			func() {
+				self.writeMutex.Lock()
+				defer self.writeMutex.Unlock()
+				_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "result": json.RawMessage(encoded)})
+			}()
 		}
 	}))
 	return server

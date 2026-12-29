@@ -721,8 +721,8 @@ func (self *spf) expandMacros(macro, domain string) (string, error) {
 			}
 
 			// Split str using the given separators.
-			split := strings.FieldsFunc(string, func(r rune) bool {
-				return strings.ContainsRune(delimiters, r)
+			split := strings.FieldsFunc(string, func(character rune) bool {
+				return strings.ContainsRune(delimiters, character)
 			})
 
 			// Reverse if requested.

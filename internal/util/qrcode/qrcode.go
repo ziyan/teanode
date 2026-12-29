@@ -25,10 +25,10 @@ func SVG(text string) (string, error) {
 	var drawn strings.Builder
 	fmt.Fprintf(&drawn, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" shape-rendering="crispEdges">`, side, side)
 	fmt.Fprintf(&drawn, `<rect width="%d" height="%d" fill="#fff"/><path fill="#000" d="`, side, side)
-	for y := 0; y < code.Size; y++ {
-		for x := 0; x < code.Size; x++ {
-			if code.Black(x, y) {
-				fmt.Fprintf(&drawn, "M%d %dh1v1h-1z", x+quietModules, y+quietModules)
+	for rowIndex := 0; rowIndex < code.Size; rowIndex++ {
+		for columnIndex := 0; columnIndex < code.Size; columnIndex++ {
+			if code.Black(columnIndex, rowIndex) {
+				fmt.Fprintf(&drawn, "M%d %dh1v1h-1z", columnIndex+quietModules, rowIndex+quietModules)
 			}
 		}
 	}
@@ -46,16 +46,16 @@ func TerminalLines(text string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("qrcode: %w", err)
 	}
-	isDark := func(x, y int) bool {
-		x, y = x-quietModules, y-quietModules
-		return x >= 0 && y >= 0 && x < code.Size && y < code.Size && code.Black(x, y)
+	isDark := func(columnIndex, rowIndex int) bool {
+		columnIndex, rowIndex = columnIndex-quietModules, rowIndex-quietModules
+		return columnIndex >= 0 && rowIndex >= 0 && columnIndex < code.Size && rowIndex < code.Size && code.Black(columnIndex, rowIndex)
 	}
 	side := code.Size + 2*quietModules
 	lines := make([]string, 0, (side+1)/2)
-	for y := 0; y < side; y += 2 {
+	for rowIndex := 0; rowIndex < side; rowIndex += 2 {
 		var line strings.Builder
-		for x := 0; x < side; x++ {
-			top, bottom := !isDark(x, y), !isDark(x, y+1)
+		for columnIndex := 0; columnIndex < side; columnIndex++ {
+			top, bottom := !isDark(columnIndex, rowIndex), !isDark(columnIndex, rowIndex+1)
 			switch {
 			case top && bottom:
 				line.WriteRune('█')

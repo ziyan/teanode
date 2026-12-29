@@ -50,12 +50,12 @@ func NewLocator(filename string) Locator {
 	return &locator{
 		pool: &sync.Pool{
 			New: func() interface{} {
-				d, err := maxminddb.Open(filename)
+				database, err := maxminddb.Open(filename)
 				if err != nil {
 					log.Errorf("failed to open geoip database %q: %s", filename, err)
 					return nil
 				}
-				return d
+				return database
 			},
 		},
 	}
@@ -75,26 +75,26 @@ type record struct {
 }
 
 func (self *locator) Locate(ip net.IP) *Location {
-	d := self.pool.Get()
-	if d == nil {
+	database := self.pool.Get()
+	if database == nil {
 		return nil
 	}
-	defer self.pool.Put(d)
+	defer self.pool.Put(database)
 
-	var r record
-	if err := d.(*maxminddb.Reader).Lookup(ip, &r); err != nil {
+	var geoIpRecord record
+	if err := database.(*maxminddb.Reader).Lookup(ip, &geoIpRecord); err != nil {
 		log.Errorf("failed to locate %q: %s", ip, err)
 		return nil
 	}
-	if r.Country.ISOCode == "" {
+	if geoIpRecord.Country.ISOCode == "" {
 		return nil
 	}
 
 	return &Location{
-		Country:   r.Country.ISOCode,
-		City:      r.City.Names["en"],
-		Latitude:  r.Location.Latitude,
-		Longitude: r.Location.Longitude,
+		Country:   geoIpRecord.Country.ISOCode,
+		City:      geoIpRecord.City.Names["en"],
+		Latitude:  geoIpRecord.Location.Latitude,
+		Longitude: geoIpRecord.Location.Longitude,
 	}
 }
 

@@ -66,9 +66,11 @@ func digestSplitProvider(most int) (*httptest.Server, func() []digestSplitCall) 
 		for _, message := range body.Messages {
 			shown += strings.Count(fmt.Sprint(message["content"]), digestSplitMarker)
 		}
-		mutex.Lock()
-		calls = append(calls, digestSplitCall{documents: shown, refused: shown > most})
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			calls = append(calls, digestSplitCall{documents: shown, refused: shown > most})
+		}()
 		if shown > most {
 			writer.WriteHeader(http.StatusBadRequest)
 			_, _ = writer.Write([]byte(`{"error":{"message":"the request (33012 tokens) exceeds the available context size (32768 tokens)"}}`))

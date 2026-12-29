@@ -78,7 +78,7 @@ func Verify(ctx context.Context, headers []string, body []byte, resolver Resolve
 		}(signature)
 	}
 	verifications := make([]*Verification, 0, len(signatures))
-	for i := 0; i < len(signatures); i++ {
+	for signatureIndex := 0; signatureIndex < len(signatures); signatureIndex++ {
 		returnValue := <-done
 		if returnValue.verification != nil {
 			verifications = append(verifications, returnValue.verification)
@@ -136,8 +136,8 @@ func (self dkimSignature) verifySignature(ctx context.Context, headers []string,
 	domain := mailparse.StripWhitespace(self.parameters["d"])
 	selector := mailparse.StripWhitespace(self.parameters["s"])
 	identifier := fmt.Sprintf("@%s", domain)
-	if i, ok := self.parameters["i"]; ok {
-		identifier = mailparse.StripWhitespace(i)
+	if instanceNumber, ok := self.parameters["i"]; ok {
+		identifier = mailparse.StripWhitespace(instanceNumber)
 	}
 	if !strings.HasSuffix(identifier, fmt.Sprintf("@%s", domain)) && !strings.HasSuffix(identifier, fmt.Sprintf(".%s", domain)) {
 		return nil, fmt.Errorf("dkim: identifier %q and domain %q mismatch", identifier, domain)

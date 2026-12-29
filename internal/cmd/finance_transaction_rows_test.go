@@ -38,10 +38,12 @@ func rowsServer(test *testing.T) (*httptest.Server, func() []map[string]any, fun
 		}
 		for operation, answer := range answers {
 			if strings.Contains(document.Query, operation) {
-				mutex.Lock()
-				asked = append(asked, document.Variables)
-				operationsAsked = append(operationsAsked, strings.TrimSuffix(strings.TrimSpace(operation), "("))
-				mutex.Unlock()
+				func() {
+					mutex.Lock()
+					defer mutex.Unlock()
+					asked = append(asked, document.Variables)
+					operationsAsked = append(operationsAsked, strings.TrimSuffix(strings.TrimSpace(operation), "("))
+				}()
 				response.Header().Set("Content-Type", "application/json")
 				_, _ = response.Write([]byte(`{"data":` + answer + `}`))
 				return

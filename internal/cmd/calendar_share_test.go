@@ -189,9 +189,11 @@ func sharingServer(test *testing.T) (*httptest.Server, func(string) map[string]a
 		for operation, answer := range answers {
 			if strings.Contains(document.Query, operation+"(") || strings.Contains(document.Query, operation+" ") || strings.Contains(document.Query, operation+"\n") {
 				data[operation] = json.RawMessage(answer)
-				lock.Lock()
-				calls[operation] = document.Variables
-				lock.Unlock()
+				func() {
+					lock.Lock()
+					defer lock.Unlock()
+					calls[operation] = document.Variables
+				}()
 			}
 		}
 		response.Header().Set("Content-Type", "application/json")
@@ -272,9 +274,11 @@ func TestShareRefusesACircleNameThatIsNotUnique(test *testing.T) {
 		response.Header().Set("Content-Type", "application/json")
 		switch {
 		case strings.Contains(string(body), "ShareCalendar"):
-			lock.Lock()
-			shared = true
-			lock.Unlock()
+			func() {
+				lock.Lock()
+				defer lock.Unlock()
+				shared = true
+			}()
 			_, _ = response.Write([]byte(`{"data":{"ShareCalendar":{"id":"s1","shareLevel":"busy"}}}`))
 		case strings.Contains(string(body), "ListCirclePeople"):
 			_, _ = response.Write([]byte(`{"data":{"ListCirclePeople":[{"userId":"u-ben","username":"ben","name":"Ben"}]}}`))
@@ -293,9 +297,12 @@ func TestShareRefusesACircleNameThatIsNotUnique(test *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "c1 (2 people)") || !strings.Contains(err.Error(), "c2 (1 person)") {
 		test.Errorf("two circles with one name are listed with their sizes: %v", err)
 	}
-	lock.Lock()
-	wasShared := shared
-	lock.Unlock()
+	var wasShared bool
+	func() {
+		lock.Lock()
+		defer lock.Unlock()
+		wasShared = shared
+	}()
 	if wasShared {
 		test.Fatal("nothing was shared while the name was ambiguous")
 	}
@@ -459,9 +466,11 @@ func TestCalendarPrivateFlagParity(test *testing.T) {
 		case strings.Contains(document.Query, "ListCalendars"):
 			answer = `{"ListCalendars":[{"id":"own","timezone":"UTC","calendarKind":"events","shareLevel":"owner"}]}`
 		case strings.Contains(document.Query, "SaveCalendarEvent"):
-			lock.Lock()
-			saved = document.Variables
-			lock.Unlock()
+			func() {
+				lock.Lock()
+				defer lock.Unlock()
+				saved = document.Variables
+			}()
 			answer = `{"SaveCalendarEvent":{"id":"e1","summary":"Checkup"}}`
 		case strings.Contains(document.Query, "ListCalendarEvents"):
 			answer = `{"ListCalendarEvents":[{"id":"e1","summary":"Checkup","startsAt":"2030-01-02T10:00:00Z","endsAt":"2030-01-02T11:00:00Z","isPrivate":true},{"id":"e2","summary":"Lunch","startsAt":"2030-01-02T12:00:00Z","endsAt":"2030-01-02T13:00:00Z"}]}`

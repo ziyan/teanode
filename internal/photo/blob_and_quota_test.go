@@ -98,12 +98,14 @@ func (self *observingFiles) DeleteFileEverywhere(ctx context.Context, id string)
 		digest := strings.TrimPrefix(id, "photo-blob-")
 		// What another connection sees: the row, and its mark if it has one.
 		state := dbtest.QueryString(self.fixture.test, self.fixture.database, "SELECT COALESCE((SELECT CASE WHEN deleting_at IS NOT NULL THEN 'marked' ELSE 'unmarked' END FROM photo_blob WHERE blob_sha256 = '"+digest+"'), 'no row')")
-		self.mutex.Lock()
-		if self.observed == nil {
-			self.observed = map[string]string{}
-		}
-		self.observed[digest] = state
-		self.mutex.Unlock()
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			if self.observed == nil {
+				self.observed = map[string]string{}
+			}
+			self.observed[digest] = state
+		}()
 		if digest == self.failFor {
 			return errors.New("the object store is down for this one")
 		}

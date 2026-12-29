@@ -71,12 +71,14 @@ func newMessageServer(test *testing.T, addresses ...string) *messageServer {
 		response.Header().Set("Content-Type", "application/json")
 		for operation, answer := range answers {
 			if strings.Contains(document.Query, operation+"(") || (operation == "ListMailboxes" && strings.Contains(document.Query, "ListMailboxes")) {
-				server.lock.Lock()
-				server.calls[operation] = document.Variables
-				if reply, isReplaced := server.replies[operation]; isReplaced {
-					answer = reply
-				}
-				server.lock.Unlock()
+				func() {
+					server.lock.Lock()
+					defer server.lock.Unlock()
+					server.calls[operation] = document.Variables
+					if reply, isReplaced := server.replies[operation]; isReplaced {
+						answer = reply
+					}
+				}()
 				_, _ = response.Write([]byte(`{"data":{"` + operation + `":` + answer + `}}`))
 				return
 			}

@@ -48,13 +48,15 @@ func TestDraftReply(t *testing.T) {
 			} `json:"messages"`
 		}
 		_ = json.NewDecoder(request.Body).Decode(&body)
-		mutex.Lock()
-		for _, message := range body.Messages {
-			if message.Role == "user" {
-				prompt = message.Content
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			for _, message := range body.Messages {
+				if message.Role == "user" {
+					prompt = message.Content
+				}
 			}
-		}
-		mutex.Unlock()
+		}()
 		if !body.Stream {
 			writer.WriteHeader(http.StatusBadRequest)
 			return

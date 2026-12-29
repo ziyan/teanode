@@ -23,9 +23,11 @@ func TestACodingQuestionIsToldToThePhoneAndNotWrittenIntoTheMainConversation(t *
 		if action == "herdr_acknowledge" {
 			var asked computer.HerdrArguments
 			_ = json.Unmarshal(arguments, &asked)
-			mutex.Lock()
-			acknowledged = append(acknowledged, asked.HerdrEventIDs...)
-			mutex.Unlock()
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				acknowledged = append(acknowledged, asked.HerdrEventIDs...)
+			}()
 		}
 		return true, `{}`
 	}}

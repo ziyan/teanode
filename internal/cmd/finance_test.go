@@ -263,9 +263,11 @@ func TestFinanceTradesSendsItsFlags(test *testing.T) {
 			response.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		mutex.Lock()
-		asked = append(asked, document.Variables)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			asked = append(asked, document.Variables)
+		}()
 		response.Header().Set("Content-Type", "application/json")
 		_, _ = response.Write([]byte(`{"data":{"FinanceTrades":{"financeTrades":[],"nextCursor":null}}}`))
 	}))
@@ -308,9 +310,11 @@ func TestFinanceTransactionsSendsTheOffset(test *testing.T) {
 			response.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		mutex.Lock()
-		asked = append(asked, document.Variables)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			asked = append(asked, document.Variables)
+		}()
 		response.Header().Set("Content-Type", "application/json")
 		_, _ = response.Write([]byte(`{"data":{"FinanceTransactions":{"financeTransactions":[],"nextCursor":null,"totalCount":0}}}`))
 	}))
@@ -319,9 +323,12 @@ func TestFinanceTransactionsSendsTheOffset(test *testing.T) {
 	if _, err := runFinanceAgainst(test, server, "transactions", "--offset", "100", "--limit", "50", "--json"); err != nil {
 		test.Fatal(err)
 	}
-	mutex.Lock()
-	sent := asked[0]
-	mutex.Unlock()
+	var sent map[string]any
+	func() {
+		mutex.Lock()
+		defer mutex.Unlock()
+		sent = asked[0]
+	}()
 	// The mirrored copies are left out unless asked for.
 	if sent["offset"] != float64(100) || sent["limit"] != float64(50) || sent["isDuplicateIncluded"] != nil {
 		test.Errorf("sent %v", sent)
@@ -329,9 +336,11 @@ func TestFinanceTransactionsSendsTheOffset(test *testing.T) {
 	if _, err := runFinanceAgainst(test, server, "transactions", "--is-duplicate-included", "--json"); err != nil {
 		test.Fatal(err)
 	}
-	mutex.Lock()
-	sent = asked[1]
-	mutex.Unlock()
+	func() {
+		mutex.Lock()
+		defer mutex.Unlock()
+		sent = asked[1]
+	}()
 	if sent["isDuplicateIncluded"] != true {
 		test.Errorf("sent %v", sent)
 	}
@@ -403,9 +412,11 @@ func TestFinanceTransferIsTheTransferCategory(test *testing.T) {
 				`{"id":"category-own-transfer","spendingCategoryName":"transfer"},` +
 				`{"id":"category-transfer","spendingCategoryName":"transfer between own accounts","isTransfer":true}]}}`))
 		case strings.Contains(document.Query, "FinanceTransactions("):
-			mutex.Lock()
-			asked = append(asked, document.Variables)
-			mutex.Unlock()
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				asked = append(asked, document.Variables)
+			}()
 			_, _ = response.Write([]byte(`{"data":{"FinanceTransactions":{"financeTransactions":[],"nextCursor":null}}}`))
 		default:
 			response.WriteHeader(http.StatusBadRequest)
@@ -447,9 +458,11 @@ func TestFinanceTransactionsMarkMirroredCopies(test *testing.T) {
 			response.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		mutex.Lock()
-		asked = append(asked, document.Variables)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			asked = append(asked, document.Variables)
+		}()
 		response.Header().Set("Content-Type", "application/json")
 		switch {
 		case strings.Contains(document.Query, "FinanceTransactions("):
@@ -508,9 +521,11 @@ func TestFinanceCategorizesSeveralTransactions(test *testing.T) {
 		}
 		response.Header().Set("Content-Type", "application/json")
 		record := func(operation string) {
-			mutex.Lock()
-			asked[operation] = append(asked[operation], document.Variables)
-			mutex.Unlock()
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				asked[operation] = append(asked[operation], document.Variables)
+			}()
 		}
 		switch {
 		case strings.Contains(document.Query, "SpendingCategories"):
@@ -594,9 +609,11 @@ func TestFinanceBudgetStatusSendsTheYear(test *testing.T) {
 			response.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		mutex.Lock()
-		asked = append(asked, document.Variables)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			asked = append(asked, document.Variables)
+		}()
 		response.Header().Set("Content-Type", "application/json")
 		year := `"year":"2026","asOf":"2026-09-15","dayOfMonth":15,"daysInMonth":30,"monthsElapsedCount":9,"dayOfYear":258,"daysInYear":365`
 		switch {
@@ -747,9 +764,11 @@ func TestFinanceOtherIsTheOtherCategoryAndNoneIsRefused(test *testing.T) {
 				`{"id":"category-own-other","spendingCategoryName":"other"},` +
 				`{"id":"category-other","spendingCategoryName":"anything else","isOther":true}]}}`))
 		case strings.Contains(document.Query, "CategorizeTransaction("):
-			mutex.Lock()
-			categorized = append(categorized, document.Variables)
-			mutex.Unlock()
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				categorized = append(categorized, document.Variables)
+			}()
 			_, _ = response.Write([]byte(`{"data":{"CategorizeTransaction":{"financeTransaction":{"id":"transaction-one"}}}}`))
 		default:
 			response.WriteHeader(http.StatusBadRequest)

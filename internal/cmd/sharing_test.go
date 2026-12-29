@@ -56,9 +56,11 @@ func everythingSharedServer(test *testing.T) (*httptest.Server, func() map[strin
 		response.Header().Set("Content-Type", "application/json")
 		switch {
 		case strings.Contains(document.Query, "DeclineShare"):
-			lock.Lock()
-			declined = document.Variables
-			lock.Unlock()
+			func() {
+				lock.Lock()
+				defer lock.Unlock()
+				declined = document.Variables
+			}()
 			_, _ = response.Write([]byte(`{"data":{"DeclineShare":true}}`))
 		case strings.Contains(document.Query, "ListSharing"):
 			_, _ = response.Write([]byte(`{"data":{"ListSharing":{

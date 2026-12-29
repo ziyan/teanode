@@ -31,9 +31,11 @@ func overviewProvider(t *testing.T) (*httptest.Server, func() []string) {
 	var prompts []string
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		body, _ := io.ReadAll(request.Body)
-		mutex.Lock()
-		prompts = append(prompts, string(body))
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			prompts = append(prompts, string(body))
+		}()
 		var promptCount struct {
 			Stream bool `json:"stream"`
 		}

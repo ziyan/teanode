@@ -43,9 +43,12 @@ func newCatchUpFixture(test *testing.T, triageBackfill string) *catchUpFixture {
 			Input []string `json:"input"`
 		}
 		_ = json.NewDecoder(request.Body).Decode(&body)
-		fixture.mutex.Lock()
-		status := fixture.embeddingStatus
-		fixture.mutex.Unlock()
+		var status int
+		func() {
+			fixture.mutex.Lock()
+			defer fixture.mutex.Unlock()
+			status = fixture.embeddingStatus
+		}()
 		if status != 0 {
 			writer.WriteHeader(status)
 			_, _ = writer.Write([]byte(`{"error":{"message":"rate limit reached"}}`))
@@ -97,9 +100,11 @@ func newCatchUpFixture(test *testing.T, triageBackfill string) *catchUpFixture {
 // registry holds back the embedding model or the whole provider.
 func (self *catchUpFixture) refuseEmbedding(test *testing.T, status int) {
 	test.Helper()
-	self.mutex.Lock()
-	self.embeddingStatus = status
-	self.mutex.Unlock()
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.embeddingStatus = status
+	}()
 	selection, err := self.worker.settings.Registry.Embedding()
 	if err != nil {
 		test.Fatal(err)
@@ -453,9 +458,11 @@ func TestTheCatchUpSweepGivesDescribedPhotosTheirVector(test *testing.T) {
 	}
 
 	// Refused: the photo is still without, and nothing is lost.
-	fixture.provider.mutex.Lock()
-	fixture.provider.embeddingStatus = http.StatusTooManyRequests
-	fixture.provider.mutex.Unlock()
+	func() {
+		fixture.provider.mutex.Lock()
+		defer fixture.provider.mutex.Unlock()
+		fixture.provider.embeddingStatus = http.StatusTooManyRequests
+	}()
 	fixture.worker.fillPhotoVectors(context.Background(), fixture.agent)
 	if photos := listWithout(); len(photos) != 1 {
 		test.Fatalf("a refused embedding should leave the photo without a vector: %d", len(photos))
@@ -473,9 +480,11 @@ func TestTheCatchUpSweepGivesDescribedPhotosTheirVector(test *testing.T) {
 
 	// Answering again: a fresh worker has no hold in memory, as after a
 	// restart.
-	fixture.provider.mutex.Lock()
-	fixture.provider.embeddingStatus = 0
-	fixture.provider.mutex.Unlock()
+	func() {
+		fixture.provider.mutex.Lock()
+		defer fixture.provider.mutex.Unlock()
+		fixture.provider.embeddingStatus = 0
+	}()
 	registry, err := llm.Open(&fixture.configuration.Agent)
 	if err != nil {
 		test.Fatal(err)

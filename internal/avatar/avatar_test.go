@@ -72,8 +72,8 @@ func jpegWithExif(t *testing.T, picture image.Image, orientation uint16) []byte 
 	return append(append(append([]byte{}, content[:2]...), exifSegment(orientation)...), content[2:]...)
 }
 
-func dominant(picture image.Image, x, y int) string {
-	red, _, blue, _ := picture.At(x, y).RGBA()
+func dominant(picture image.Image, xCoordinate, yCoordinate int) string {
+	red, _, blue, _ := picture.At(xCoordinate, yCoordinate).RGBA()
 	if red > blue {
 		return "red"
 	}

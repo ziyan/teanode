@@ -106,11 +106,11 @@ func dateOfJournal(relative, text string) *time.Time {
 			if year == "" {
 				year, month, day = match[6], match[4], match[5]
 			}
-			y, _ := strconv.Atoi(year)
-			m, _ := strconv.Atoi(month)
-			d, _ := strconv.Atoi(day)
-			if y > 1970 && m >= 1 && m <= 12 {
-				when := time.Date(y, time.Month(m), d, 12, 0, 0, 0, time.UTC)
+			yearNumber, _ := strconv.Atoi(year)
+			monthNumber, _ := strconv.Atoi(month)
+			dayNumber, _ := strconv.Atoi(day)
+			if yearNumber > 1970 && monthNumber >= 1 && monthNumber <= 12 {
+				when := time.Date(yearNumber, time.Month(monthNumber), dayNumber, 12, 0, 0, 0, time.UTC)
 				return &when
 			}
 		}

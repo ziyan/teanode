@@ -38,9 +38,11 @@ func newStoreWatchWorld(t *testing.T) (*locationWorld, func() []string) {
 	var lock sync.Mutex
 	var searches []string
 	provider := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		lock.Lock()
-		searches = append(searches, request.URL.Query().Get("q"))
-		lock.Unlock()
+		func() {
+			lock.Lock()
+			defer lock.Unlock()
+			searches = append(searches, request.URL.Query().Get("q"))
+		}()
 		response.Header().Set("Content-Type", "application/json")
 		_, _ = response.Write([]byte(`[
 			{"osm_type":"node","osm_id":11,"lat":"40.010","lon":"-75.0","category":"shop","type":"supermarket","name":"Example Market","display_name":"Example Market, 1 Elm Street"},
