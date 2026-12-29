@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { graphql } from '../../api'
 import { ErrorMessage, Loading } from '../../components/common'
 import { ArrowLeftIcon } from '../../components/icons'
@@ -60,7 +61,7 @@ type AnsweredTypes = { requestKey: string; healthTypes: HealthType[] }
 function HealthContent({ userId }: { userId: string }) {
   const { t } = useTranslation()
   const toast = useToast()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
 
   function changeParameters(changes: Record<string, string | null>, options: { replace?: boolean } = {}) {
     setParameters(

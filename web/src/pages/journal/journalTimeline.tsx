@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { graphql } from '../../api'
 import { ErrorMessage, Loading } from '../../components/common'
 import {
@@ -90,7 +91,7 @@ export function JournalTimelinePage() {
 
 function TimelineContent() {
   const { language } = useTranslation()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const tab = parameters.get('tab') === 'settings' ? 'settings' : 'timeline'
   const searched = (parameters.get('q') ?? '').trim()
   const settings = useQuery(
@@ -211,7 +212,7 @@ function groupIntoWeeks(days: JournalDaySummary[], weekStartsOn: string): Week[]
 function TimelineBody({ weekStartsOn }: { weekStartsOn: string }) {
   const { t, language } = useTranslation()
   const paging = usePageInAddress({ defaultPageSize: TIMELINE_PAGE_SIZE })
-  const [parameters] = useSearchParams()
+  const [parameters] = useAddressParameters()
   const today = browserToday()
   const month = /^\d{4}-\d{2}$/.test(parameters.get('month') ?? '')
     ? (parameters.get('month') as string)
@@ -499,7 +500,7 @@ function DayCard({ day }: { day: JournalDaySummary }) {
 // keep it.
 function MonthCalendar({ month, weekStartsOn, today }: { month: string; weekStartsOn: string; today: string }) {
   const { t, language } = useTranslation()
-  const [, setParameters] = useSearchParams()
+  const [, setParameters] = useAddressParameters()
   const lastDay = `${month}-${String(monthLength(month)).padStart(2, '0')}`
   const days = useQuery(
     async () =>

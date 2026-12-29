@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.261.1] - 2026-12-29
+
+### Fixed
+
+- The dashboard keeps typed search text and filters when a list moves back to an earlier page. (#974)
+
 ## [0.261.0] - 2026-12-29
 
 ### Added

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { graphql } from '../../api'
 import { ErrorMessage, Field, Loading, Tag, formatMoney } from '../../components/common'
 import { ArrowLeftIcon, TrashIcon } from '../../components/icons'
@@ -111,7 +112,7 @@ const RANGES: {
 // from. An asset opens to a page of its own in the same place, named in
 // the address so it can be linked to and gone back from.
 export function FinanceNetWorthSection() {
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const assetId = parameters.get('asset')
   const assets = useQuery(() => graphql<{ Assets: Asset[] }>(ASSETS), [], {
     refresh: false,
@@ -264,7 +265,7 @@ function AssetsPanel({
   const words = useFinanceWords()
   const isDesktop = useIsDesktop()
   const [adding, setAdding] = useState(false)
-  const [search, setSearch] = useSearchParams()
+  const [search, setSearch] = useAddressParameters()
   const filters = useMemo(() => assetFiltersFromSearch(search), [search])
   const setFilters = (change: (previous: AssetFilters) => AssetFilters) =>
     setSearch((previous) => writeAssetFilters(previous, change(assetFiltersFromSearch(previous))), { replace: true })

@@ -1,8 +1,8 @@
 package tools
 
 import (
-	"github.com/ziyan/teanode/internal/agent/privateturn"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/models/privateturn"
 )
 
 // HiddenPrivateWords stands for what the agent or one of its tools said in a
@@ -13,7 +13,7 @@ const HiddenPrivateWords = "[hidden: from a turn that used Health or Passwords]"
 // that a turn which called one is kept out of memory filing, out of
 // conversation titles and summaries, out of a search of the conversation and
 // out of what another run reads back from the conversation. The list and the
-// rules live in internal/agent/privateturn, which the database search shares.
+// rules live in internal/models/privateturn, which the database search shares.
 
 // IsPrivateToolCall says whether a tool call is one of the private tools, as
 // the model calls it (health, or passwords with an action) or by the name of
