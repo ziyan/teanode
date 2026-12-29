@@ -30,7 +30,7 @@ func scanFile(options *Options, path string) (string, error) {
 // where it is empty: a scan of "" would be a scan of their home.
 func resolveIn(options *Options, path string) (string, error) {
 	if strings.TrimSpace(path) == "" {
-		return "", fmt.Errorf("which directory?")
+		return "", fmt.Errorf("computer: which directory?")
 	}
 	return resolve(options.Home, path), nil
 }

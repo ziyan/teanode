@@ -1086,7 +1086,7 @@ func TestOpenBesideAPaneUsesItsWorkspaceDirectoryAndAgent(t *testing.T) {
 	}()
 	herdr := NewHerdr(home)
 	ctx := context.Background()
-	if _, err := RunHerdr(ctx, herdr, "herdr_open", &HerdrArguments{PaneID: "w7:p9"}); err == nil || !strings.Contains(err.Error(), "open beside which pane? no coding agent") {
+	if _, err := RunHerdr(ctx, herdr, "herdr_open", &HerdrArguments{PaneID: "w7:p9"}); err == nil || !strings.Contains(err.Error(), "no coding agent is running") {
 		t.Errorf("an unknown pane: %v", err)
 	}
 	opened, err := RunHerdr(ctx, herdr, "herdr_open", &HerdrArguments{PaneID: "w2:p1"})

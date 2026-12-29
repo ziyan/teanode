@@ -168,6 +168,9 @@ server is deployed and looked at, since a move breaks what no test covers.
     All 6,283 declared Go tests remain, and `make lint-ci` reports 0 issues.
     The full Go test runs report 7,198 and 260 named results with 0 failures;
     33 tests requiring optional services or tools were skipped.
+  - [x] The `errorprefix` trial prefixes errors made by `internal/computer`.
+    Its relay, scan and command output keeps the same leading text, including
+    the missing-hashes reply understood by older servers.
 - [ ] Milestone 3.
 - [ ] Milestone 4.
 - [ ] Milestone 5.
@@ -209,6 +212,9 @@ server is deployed and looked at, since a move breaks what no test covers.
 - The schema's comment reader omits descriptions when the baseline runs from
   a second clone. Comparing both versions at the same path retains the full
   schema and yields identical fingerprints after the abbreviation renames.
+- The server recognizes a computer's missing-hashes reply by its wire text.
+  The computer must keep that reply unchanged when its internal error gains a
+  package prefix.
 
 ## Decision Log
 
@@ -232,6 +238,8 @@ server is deployed and looked at, since a move breaks what no test covers.
 - Keep `NetConn` as the name of the external connection wrapper method. The
   interface must use that exact name to unwrap a TLS connection, so the
   abbreviation rule allows that one name.
+- Remove one leading `computer: ` only when an error is written to a person or
+  the computer relay. Keep prefixes in logs and inside wrapped error text.
 
 ## Outcomes & Retrospective
 

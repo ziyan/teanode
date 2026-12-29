@@ -64,21 +64,21 @@ type typedSource struct {
 
 func openTyped(root string, arguments *ScanArguments) (*typedSource, error) {
 	if !sourceKeyPattern.MatchString(arguments.SourceKey) {
-		return nil, fmt.Errorf("a typed source needs a key naming its directory")
+		return nil, fmt.Errorf("computer: a typed source needs a key naming its directory")
 	}
 	parsed, err := sources.Parse([]byte(arguments.SourceType))
 	if err != nil {
 		return nil, err
 	}
 	if parsed.Reader != "" {
-		return nil, fmt.Errorf("%s is read by the %s reader, not run", parsed.Name, parsed.Reader)
+		return nil, fmt.Errorf("computer: %s is read by the %s reader, not run", parsed.Name, parsed.Reader)
 	}
 	if !parsed.RunsOn(sources.RunsComputer) {
-		return nil, fmt.Errorf("%s runs on the server, not on a computer", parsed.Name)
+		return nil, fmt.Errorf("computer: %s runs on the server, not on a computer", parsed.Name)
 	}
 	for _, tool := range parsed.Requires {
 		if _, err := exec.LookPath(tool); err != nil {
-			return nil, fmt.Errorf("%s needs %s, which is not installed on this computer (or not on its PATH)", parsed.Name, tool)
+			return nil, fmt.Errorf("computer: %s needs %s, which is not installed on this computer (or not on its PATH)", parsed.Name, tool)
 		}
 	}
 	if err := os.MkdirAll(root, 0o700); err != nil {
@@ -137,7 +137,7 @@ func (self *typedSource) names(ctx context.Context, first bool) ([]string, error
 func (self *typedSource) read(ctx context.Context, folder *recordsFolder, relative string) ([]ScanEntry, error) {
 	container, ok := self.containers[relative]
 	if !ok {
-		return nil, fmt.Errorf("%s was not in this pass's listing", relative)
+		return nil, fmt.Errorf("computer: %s was not in this pass's listing", relative)
 	}
 	// A container this pass has read already is answered from what was
 	// kept, on the pages after the one that read it: the page's entries
@@ -221,7 +221,7 @@ func (self *localExecutor) Command(ctx context.Context, words []string) ([]byte,
 		return nil, &sources.CommandError{Words: words, ExitCode: exit.ExitCode(), Said: strings.TrimSpace(string(tail.held))}
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s could not be run: %w", words[0], err)
+		return nil, fmt.Errorf("computer: %s could not be run: %w", words[0], err)
 	}
 	return output.Bytes(), nil
 }
@@ -240,7 +240,7 @@ func DoRequest(ctx context.Context, request *sources.PreparedRequest) (int, []by
 	}
 	prepared, err := http.NewRequestWithContext(ctx, request.Method, request.URL, body)
 	if err != nil {
-		return 0, nil, fmt.Errorf("the request could not be made")
+		return 0, nil, fmt.Errorf("computer: the request could not be made")
 	}
 	for key, value := range request.Headers {
 		prepared.Header.Set(key, value)
@@ -251,9 +251,9 @@ func DoRequest(ctx context.Context, request *sources.PreparedRequest) (int, []by
 		// it, since this text is shown on the source and to the agent.
 		var failed *url.Error
 		if errors.As(err, &failed) {
-			return 0, nil, fmt.Errorf("the request to %s failed: %w", prepared.URL.Host, failed.Err)
+			return 0, nil, fmt.Errorf("computer: the request to %s failed: %w", prepared.URL.Host, failed.Err)
 		}
-		return 0, nil, fmt.Errorf("the request to %s failed", prepared.URL.Host)
+		return 0, nil, fmt.Errorf("computer: the request to %s failed", prepared.URL.Host)
 	}
 	defer func() { _ = response.Body.Close() }()
 	content, err := io.ReadAll(io.LimitReader(response.Body, typedOutputBytes))
@@ -266,11 +266,11 @@ func DoRequest(ctx context.Context, request *sources.PreparedRequest) (int, []by
 var typedRequestClient = &http.Client{
 	CheckRedirect: func(request *http.Request, via []*http.Request) error {
 		if len(via) >= 5 {
-			return fmt.Errorf("too many redirects")
+			return fmt.Errorf("computer: too many redirects")
 		}
 		first := via[0].URL
 		if request.URL.Scheme != first.Scheme || request.URL.Host != first.Host {
-			return fmt.Errorf("a redirect to %s is not followed", request.URL.Host)
+			return fmt.Errorf("computer: a redirect to %s is not followed", request.URL.Host)
 		}
 		return nil
 	},
@@ -285,7 +285,7 @@ type limitedWriter struct {
 
 func (self *limitedWriter) Write(data []byte) (int, error) {
 	if int64(len(data)) > self.remaining {
-		return 0, fmt.Errorf("the command printed more than %d bytes", typedOutputBytes)
+		return 0, fmt.Errorf("computer: the command printed more than %d bytes", typedOutputBytes)
 	}
 	self.remaining -= int64(len(data))
 	return self.writer.Write(data)

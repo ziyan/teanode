@@ -463,7 +463,7 @@ func RunScan(ctx context.Context, options *Options, arguments *ScanArguments) (*
 	options = withDefaults(options)
 	if strings.EqualFold(strings.TrimSpace(arguments.Format), FormatTyped) {
 		if !sourceKeyPattern.MatchString(arguments.SourceKey) {
-			return nil, fmt.Errorf("a typed source needs a key naming its directory")
+			return nil, fmt.Errorf("computer: a typed source needs a key naming its directory")
 		}
 		arguments.Root = typedRootFor(options, arguments.SourceKey)
 		if err := os.MkdirAll(arguments.Root, 0o700); err != nil {
@@ -490,7 +490,7 @@ func RunScan(ctx context.Context, options *Options, arguments *ScanArguments) (*
 			return nil, err
 		}
 		if !information.IsDir() {
-			return nil, fmt.Errorf("%s is not a directory", root)
+			return nil, fmt.Errorf("computer: %s is not a directory", root)
 		}
 		return &ScanResult{}, nil
 	case "", FormatFiles:
@@ -500,7 +500,7 @@ func RunScan(ctx context.Context, options *Options, arguments *ScanArguments) (*
 	case FormatRecords, FormatTyped:
 		return scanRecords(ctx, options, root, arguments, most)
 	}
-	return nil, fmt.Errorf("%q is not a shape this program can read", arguments.Format)
+	return nil, fmt.Errorf("computer: %q is not a shape this program can read", arguments.Format)
 }
 
 // The formats this program understands, which are the formats the server

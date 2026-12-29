@@ -59,13 +59,13 @@ type BlobResult struct {
 func RunBlob(options *Options, arguments *BlobArguments) (*BlobResult, error) {
 	options = withDefaults(options)
 	if strings.TrimSpace(arguments.Path) == "" {
-		return nil, fmt.Errorf("which file?")
+		return nil, fmt.Errorf("computer: which file?")
 	}
 	if _, err := hex.DecodeString(arguments.Hash); err != nil || len(arguments.Hash) != 64 {
 		// The hash is what the answer is checked against, so a request
 		// without a usable one is a request for whatever happens to be
 		// at a path, which is not what this action is for.
-		return nil, fmt.Errorf("the file's hash is needed to hand its bytes over")
+		return nil, fmt.Errorf("computer: the file's hash is needed to hand its bytes over")
 	}
 	path, err := scanFile(options, arguments.Path)
 	if err != nil {
@@ -77,10 +77,10 @@ func RunBlob(options *Options, arguments *BlobArguments) (*BlobResult, error) {
 		return nil, err
 	}
 	if !information.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s is not a regular file", path)
+		return nil, fmt.Errorf("computer: %s is not a regular file", path)
 	}
 	if information.Size() > most {
-		return nil, fmt.Errorf("%s is %s, larger than the %s a file that came with a record may be",
+		return nil, fmt.Errorf("computer: %s is %s, larger than the %s a file that came with a record may be",
 			path, describeSize(information.Size()), describeSize(most))
 	}
 	content, err := os.ReadFile(path)
@@ -90,13 +90,13 @@ func RunBlob(options *Options, arguments *BlobArguments) (*BlobResult, error) {
 	// After the read as well as before it: a file that grew between the
 	// two is over the bound, whatever it said when it was measured.
 	if int64(len(content)) > most {
-		return nil, fmt.Errorf("%s is %s, larger than the %s a file that came with a record may be",
+		return nil, fmt.Errorf("computer: %s is %s, larger than the %s a file that came with a record may be",
 			path, describeSize(int64(len(content))), describeSize(most))
 	}
 	sum := sha256.Sum256(content)
 	hash := hex.EncodeToString(sum[:])
 	if !strings.EqualFold(hash, arguments.Hash) {
-		return nil, fmt.Errorf("%s is no longer the file that was scanned", path)
+		return nil, fmt.Errorf("computer: %s is no longer the file that was scanned", path)
 	}
 	contentType := mime.TypeByExtension(strings.ToLower(filepath.Ext(path)))
 	if contentType == "" {

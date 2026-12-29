@@ -62,7 +62,7 @@ const (
 func RunHTTP(ctx context.Context, arguments *HTTPArguments) (*HTTPResult, error) {
 	target, err := url.Parse(strings.TrimSpace(arguments.URL))
 	if err != nil || target.Host == "" || (target.Scheme != "http" && target.Scheme != "https") {
-		return nil, fmt.Errorf("%q is not an http or https address", arguments.URL)
+		return nil, fmt.Errorf("computer: %q is not an http or https address", arguments.URL)
 	}
 	method := strings.ToUpper(strings.TrimSpace(arguments.Method))
 	if method == "" {

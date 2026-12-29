@@ -12,6 +12,8 @@ import (
 
 	"github.com/urfave/cli/v3"
 	"golang.org/x/term"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // PrintJSON writes a value to standard output as indented JSON, which is what
@@ -80,14 +82,15 @@ func NoteUsageError(failed *cli.Command, arguments []string) {
 // the same way it parses success, and as text otherwise. Always to standard
 // error, so that a failure is never mistaken for a result.
 func PrintError(err error) {
+	text := errorprefix.ForPerson(err)
 	if !jsonRequested.Load() {
 		// A server's error can carry what a stranger wrote.
-		fmt.Fprintf(os.Stderr, "%s\n", forTerminal(err.Error()))
+		fmt.Fprintf(os.Stderr, "%s\n", forTerminal(text))
 		return
 	}
-	encoded, encodeError := json.Marshal(map[string]any{"error": err.Error(), "exitCode": ExitCode(err)})
+	encoded, encodeError := json.Marshal(map[string]any{"error": text, "exitCode": ExitCode(err)})
 	if encodeError != nil {
-		fmt.Fprintf(os.Stderr, "%s\n", err)
+		fmt.Fprintf(os.Stderr, "%s\n", text)
 		return
 	}
 	fmt.Fprintf(os.Stderr, "%s\n", encoded)
