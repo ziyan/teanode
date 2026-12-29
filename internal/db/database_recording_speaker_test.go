@@ -509,7 +509,7 @@ func TestRecordingRenameReconcilesEverySharedIdentitySourceAtomically(test *test
 		if err := transaction.RenameRecordingSpeaker(fixture.userId, fixture.media.RecordingID, firstCorrection.SpeakerIdentityID, "Rolled Back Participant", previousFirstGeneration); err != nil {
 			return err
 		}
-		return errors.New("fixture rollback")
+		return errors.New("db_test: fixture rollback")
 	})
 	if err == nil {
 		test.Fatal("fixture transaction did not roll back")

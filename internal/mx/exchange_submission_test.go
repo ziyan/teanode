@@ -76,7 +76,7 @@ func TestSubmissionStorageAndSQLAcceptanceAreAtomic(test *testing.T) {
 			}
 			test.Cleanup(func() { _ = localStorage.Close() })
 			spool := &submissionStorage{Storage: localStorage}
-			injectedErr := errors.New("submission interrupted")
+			injectedErr := errors.New("mx: submission interrupted")
 			if failurePoint == "storage" {
 				spool.putError = injectedErr
 			}
@@ -166,7 +166,7 @@ func TestDomainSubmissionQueuesWithoutAMailbox(test *testing.T) {
 			test.Cleanup(func() { _ = spool.Close() })
 			exchange, _ := submissionExchange(test, database, spool)
 			exchange.deliveryWake = make(chan struct{}, 1)
-			injectedErr := errors.New("parent rollback")
+			injectedErr := errors.New("mx: parent rollback")
 			err = database.TransactionContext(context.Background(), func(transaction db.Transaction) error {
 				domain, err := transaction.GetDomainByName("example.com")
 				if err != nil {

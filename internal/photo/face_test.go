@@ -224,7 +224,7 @@ func TestTheFaceMostLikeAPersonTakesTheirGroupWhicheverIsFoundFirst(test *testin
 
 func TestAFaceReaderThatFailsLeavesThePhotoReadyAndIsTriedAgainLater(test *testing.T) {
 	fixture := newFixture(test)
-	reader := &fakeFaceReader{scripts: map[int][]*faces.FoundFace{0: {scriptedFace(0, 0.1, 0.95, 0.2)}}, err: errors.New("faces: the program was killed")}
+	reader := &fakeFaceReader{scripts: map[int][]*faces.FoundFace{0: {scriptedFace(0, 0.1, 0.95, 0.2)}}, err: errors.New("photo_test: faces: the program was killed")}
 	fixture.store.SetFaceReader(reader, nil)
 	fixture.sendPicture("broken", 0)
 	fixture.process()
@@ -262,7 +262,7 @@ func TestFacesWaitUntilTheyAreWantedAndTheProgramIsThere(test *testing.T) {
 	reader := &fakeFaceReader{scripts: map[int][]*faces.FoundFace{0: {scriptedFace(0, 0.1, 0.95, 0.2)}, 1: {scriptedFace(90, 0.1, 0.95, 0.2)}, 2: {scriptedFace(180, 0.1, 0.95, 0.2)}}}
 
 	// The program is not installed: the reason is the operator's to read.
-	fixture.store.SetFaceReader(nil, errors.New("faces are unavailable: teanode-faces was not found on the path"))
+	fixture.store.SetFaceReader(nil, errors.New("photo_test: faces are unavailable: teanode-faces was not found on the path"))
 	fixture.sendPicture("before the program", 0)
 	fixture.process()
 	if found := fixture.photoByClientId("before the program"); found.PhotoProcessingState != models.PhotoProcessingReady || fixture.facesFoundAt("before the program") != "never" {
@@ -420,7 +420,7 @@ func TestAFacePictureIsASquareAroundTheFaceWithMargin(test *testing.T) {
 // goes on to the next.
 func TestTwoInstancesDoNotReadTheFacesOfOnePhotoTwice(test *testing.T) {
 	fixture := newFixture(test)
-	fixture.store.SetFaceReader(nil, errors.New("faces are unavailable: the program was not found"))
+	fixture.store.SetFaceReader(nil, errors.New("photo_test: faces are unavailable: the program was not found"))
 	fixture.sendPicture("waiting photo", 0)
 	fixture.process()
 	if fixture.facesFoundAt("waiting photo") != "never" {

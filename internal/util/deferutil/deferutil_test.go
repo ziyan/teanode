@@ -19,7 +19,7 @@ func TestRecoverContainsThePanic(t *testing.T) {
 	go func() {
 		defer waitGroup.Done()
 		defer deferutil.Recover()
-		panic("a malformed message tripped something")
+		panic("deferutil_test: a malformed message tripped something")
 	}()
 
 	waitGroup.Wait()
@@ -57,11 +57,11 @@ func TestProtectSaysWhatPanicked(t *testing.T) {
 	if err := deferutil.Protect(func() error { return nil }); err != nil {
 		t.Errorf("a run that worked answers %v", err)
 	}
-	failure := errors.New("it did not work")
+	failure := errors.New("deferutil_test: it did not work")
 	if err := deferutil.Protect(func() error { return failure }); !errors.Is(err, failure) {
 		t.Errorf("a run that failed answers %v", err)
 	}
-	if err := deferutil.Protect(func() error { panic("a bug") }); err == nil || !strings.Contains(err.Error(), "a bug") {
+	if err := deferutil.Protect(func() error { panic("deferutil_test: a bug") }); err == nil || !strings.Contains(err.Error(), "a bug") {
 		t.Errorf("a run that panicked answers %v", err)
 	}
 }

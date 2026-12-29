@@ -47,7 +47,7 @@ func TestSubmissionToLocalMailboxKeepsInboxAndSentTogether(test *testing.T) {
 		for _, shouldFail := range []bool{true, false} {
 			spool.putError = nil
 			if shouldFail {
-				spool.putError = errors.New("storage unavailable")
+				spool.putError = errors.New("mx: storage unavailable")
 			}
 			err := database.Transaction(func(transaction db.Transaction) error {
 				_, err := exchange.AcceptSubmission(context.Background(), transaction, &mailparse.Envelope{

@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/web"
 )
 
@@ -76,7 +77,7 @@ func readableAsJSON(request *http.Request) error {
 
 func (self *graph) graphView(response http.ResponseWriter, request *http.Request) {
 	if err := readableAsJSON(request); err != nil {
-		http.Error(response, err.Error(), http.StatusUnsupportedMediaType)
+		http.Error(response, errorprefix.ForPerson(err), http.StatusUnsupportedMediaType)
 		return
 	}
 	var data graphRequest
@@ -193,6 +194,7 @@ func (self *graph) graphView(response http.ResponseWriter, request *http.Request
 // large answer can take seconds on a slow server, which must not be taken from
 // the time the reader has to receive it.
 func writeGraphResult(response http.ResponseWriter, result *graphql.Result, afterResponse *afterResponse) {
+	personGraphErrors(result)
 	encoded, err := json.Marshal(result)
 	if err != nil {
 		log.Errorf("failed to encode response: %s", err)
@@ -206,6 +208,22 @@ func writeGraphResult(response http.ResponseWriter, result *graphql.Result, afte
 	response.WriteHeader(http.StatusOK)
 	if _, err := response.Write(append(encoded, '\n')); err != nil {
 		log.Errorf("failed to write response: %s", err)
+	}
+}
+
+func personGraphErrors(result *graphql.Result) {
+	if result == nil {
+		return
+	}
+	for index := range result.Errors {
+		formatted := &result.Errors[index]
+		original := formatted.OriginalError()
+		if located, isLocated := original.(*gqlerrors.Error); isLocated {
+			original = located.OriginalError
+		}
+		if original != nil && formatted.Message == original.Error() {
+			formatted.Message = errorprefix.ForPerson(original)
+		}
 	}
 }
 

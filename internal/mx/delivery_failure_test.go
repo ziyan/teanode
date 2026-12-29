@@ -24,7 +24,7 @@ func TestAPermanentRefusalIsNotRetried(t *testing.T) {
 		{"550 from the receiver", &textproto.Error{Code: 550, Msg: "5.7.1 Gmail has detected that this message is likely unsolicited mail"}, models.DeliveryStatusDropped},
 		{"wrapped 554", fmt.Errorf("mx: %w", &textproto.Error{Code: 554, Msg: "5.7.1 rejected"}), models.DeliveryStatusDropped},
 		{"451 try later", &textproto.Error{Code: 451, Msg: "4.7.1 greylisted"}, models.DeliveryStatusAttempted},
-		{"no reply at all", errors.New("dial tcp: connection refused"), models.DeliveryStatusAttempted},
+		{"no reply at all", errors.New("mx: dial tcp: connection refused"), models.DeliveryStatusAttempted},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

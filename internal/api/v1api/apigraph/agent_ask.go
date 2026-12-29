@@ -421,6 +421,7 @@ func (self *agentOperations) Execute(ctx context.Context, document string, varia
 			Username: self.user.Username, User: self.user, Impersonator: self.impersonator, PermissionLimit: self.permissionLimit,
 		})
 		if outcome = graphql.Execute(prepared); len(outcome.Errors) > 0 {
+			personGraphErrors(outcome)
 			return errors.New(outcome.Errors[0].Message)
 		}
 	} else if err := self.graph.database.TransactionContext(ctx, func(tx db.Transaction) error {
@@ -442,6 +443,7 @@ func (self *agentOperations) Execute(ctx context.Context, document string, varia
 		prepared.Context = ctx
 		outcome = graphql.Execute(prepared)
 		if len(outcome.Errors) > 0 {
+			personGraphErrors(outcome)
 			// A failed operation must not leave half of itself behind.
 			return errors.New(outcome.Errors[0].Message)
 		}

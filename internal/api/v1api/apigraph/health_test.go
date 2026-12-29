@@ -372,6 +372,17 @@ func TestHealthTypesAndSummariesByWeekAndMonth(t *testing.T) {
 
 // Erasing one kind takes only that kind, erasing everything empties every
 // page and tells the phone to stop, and neither touches another person.
+func TestWrongHealthDayKeepsItsGraphQLText(t *testing.T) {
+	world := newHealthWorld(t)
+	got := world.refusal(t, world.ada, healthSummaryQuery, map[string]any{
+		"healthType": "stepCount", "fromDay": "bad", "toDay": "2026-03-01",
+	})
+	want := `api: invalid arguments: fromDay: "bad" is not a day written YYYY-MM-DD`
+	if got != want {
+		t.Fatalf("wrong day: got %q, want %q", got, want)
+	}
+}
+
 func TestErasingHealthDataThroughTheAPI(t *testing.T) {
 	t.Parallel()
 	world := newHealthWorld(t)

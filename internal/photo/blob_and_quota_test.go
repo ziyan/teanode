@@ -107,7 +107,7 @@ func (self *observingFiles) DeleteFileEverywhere(ctx context.Context, id string)
 			self.observed[digest] = state
 		}()
 		if digest == self.failFor {
-			return errors.New("the object store is down for this one")
+			return errors.New("photo_test: the object store is down for this one")
 		}
 	}
 	return self.memoryFiles.DeleteFileEverywhere(ctx, id)

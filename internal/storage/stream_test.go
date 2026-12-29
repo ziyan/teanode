@@ -123,7 +123,7 @@ func TestRecordingDeletionRetriesTheMirrorAfterLocalBytesAreGone(test *testing.T
 		test.Fatal(err)
 	}
 	filesystemStore := spool.(*filesystem)
-	mirror := &recordingMirror{deletionError: errors.New("fixture mirror unavailable")}
+	mirror := &recordingMirror{deletionError: errors.New("storage: fixture mirror unavailable")}
 	filesystemStore.mirror = mirror
 	if err := filesystemStore.DeleteFileEverywhere(test.Context(), "fixture-original"); !errors.Is(err, mirror.deletionError) {
 		test.Fatal("mirror failure was hidden", err)

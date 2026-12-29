@@ -164,7 +164,7 @@ func (self *failingFiles) PutFileStream(ctx context.Context, fileId string, cont
 		return err
 	}
 	if self.shouldFailWrite.Load() {
-		return errors.New("fixture write receipt failed")
+		return errors.New("recording_test: fixture write receipt failed")
 	}
 	return nil
 }
@@ -173,7 +173,7 @@ func (self *failingFiles) DeleteFileEverywhere(ctx context.Context, fileId strin
 		return err
 	}
 	if self.shouldFailDelete.Load() {
-		return errors.New("fixture mirror deletion failed")
+		return errors.New("recording_test: fixture mirror deletion failed")
 	}
 	return nil
 }

@@ -157,7 +157,7 @@ func TestSubmissionCoordinatorFailureCanRetryAndAuthorizationCannotBeBypassed(te
 	if acceptor.acceptCount.Load() != 0 {
 		test.Fatal("unauthorized request reached acceptance")
 	}
-	acceptor.acceptError = errors.New("storage refused acceptance")
+	acceptor.acceptError = errors.New("mailer: storage refused acceptance")
 	if _, err := coordinator.Submit(context.Background(), principal, request, prepareSubmissionFixture); !errors.Is(err, acceptor.acceptError) {
 		test.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestSubmissionTakeoverRollsBackWithFailedAcceptance(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	acceptor.acceptError = errors.New("acceptance failed")
+	acceptor.acceptError = errors.New("mailer: acceptance failed")
 	coordinator := NewSubmissionCoordinator(database, acceptor)
 	if _, err := coordinator.Submit(context.Background(), principal, request, prepareSubmissionFixture); err == nil {
 		test.Fatal("expected failed acceptance")
@@ -320,7 +320,7 @@ func TestSubmissionCancellationPreventsDelayedAcceptance(test *testing.T) {
 func TestSubmissionCancellationRollsBackWithParent(test *testing.T) {
 	database, principal, mailbox, acceptor := coordinatorFixture(test)
 	request := SubmissionRequest{SubmissionID: "rollback-request", MailboxID: mailbox.ID, RequestContent: []byte(`{"subject":"Fixture"}`)}
-	injectedErr := errors.New("outer failure")
+	injectedErr := errors.New("mailer: outer failure")
 	err := database.TransactionContext(context.Background(), func(transaction db.Transaction) error {
 		if _, err := NewSubmissionCoordinator(transaction, acceptor).Cancel(context.Background(), principal, mailbox.ID, request.SubmissionID); err != nil {
 			return err

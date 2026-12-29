@@ -54,7 +54,7 @@ func TestSubmissionCompositionUsesCallerTransactionForMedia(test *testing.T) {
 			}
 			exchange := &recordingSubmissionExchange{}
 			if failurePoint == "acceptance" {
-				exchange.acceptanceError = errors.New("acceptance refused")
+				exchange.acceptanceError = errors.New("mailer: acceptance refused")
 			}
 			mailer := &mailer{database: database, config: config.NewMemoryStore(config.Default()), exchange: exchange}
 			envelope := &mailparse.Envelope{MailboxID: "fixture-mailbox"}

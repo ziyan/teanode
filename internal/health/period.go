@@ -13,7 +13,7 @@ const DayLayout = "2006-01-02"
 func ParseDay(text string) (time.Time, error) {
 	day, err := time.Parse(DayLayout, text)
 	if err != nil || day.Format(DayLayout) != text {
-		return time.Time{}, fmt.Errorf("%q is not a day written YYYY-MM-DD", text)
+		return time.Time{}, fmt.Errorf("health: %q is not a day written YYYY-MM-DD", text)
 	}
 	return day, nil
 }

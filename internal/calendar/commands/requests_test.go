@@ -92,7 +92,7 @@ func TestCalendarRequestRollback(test *testing.T) {
 			if failureKind == "receipt" {
 				dbtest.Exec(test, database, `ALTER TABLE calendar_request ADD CONSTRAINT reject_fixture CHECK (request_id <> 'rollback-request')`)
 			}
-			expectedError := errors.New("injected failure")
+			expectedError := errors.New("commands: injected failure")
 			var callbackCount atomic.Int32
 			err := database.TransactionContext(test.Context(), func(parent db.Transaction) error {
 				_, err := New(parent).ExecuteRequest(test.Context(), principal, request, func(ctx context.Context, transaction db.Transaction) (RequestResult, error) {

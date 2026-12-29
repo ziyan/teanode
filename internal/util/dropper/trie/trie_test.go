@@ -22,7 +22,7 @@ func newTrie(version ipVersion) trie.Trie {
 	case ipv6:
 		return trie.New6()
 	}
-	panic("unknown ip version")
+	panic("trie_test: unknown ip version")
 }
 
 func mustParseCidr(value string) *net.IPNet {

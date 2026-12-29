@@ -102,10 +102,10 @@ func TestAnAreaThatFailsIsNamedAndTheRestAreKept(test *testing.T) {
 	test.Parallel()
 
 	broken := &Searcher{SearchArea: AreaPhotos, Search: func(context.Context, string, int) ([]*Result, error) {
-		return nil, errors.New("the index is gone")
+		return nil, errors.New("search: the index is gone")
 	}}
 	panicking := &Searcher{SearchArea: AreaPlaces, Search: func(context.Context, string, int) ([]*Result, error) {
-		panic("a nil map")
+		panic("search: a nil map")
 	}}
 	results, err := Everything(context.Background(), []*Searcher{found(AreaMail, 2), broken, panicking, found(AreaFinance, 1)}, "boat", Options{})
 	if err != nil {
@@ -162,7 +162,7 @@ func TestAnAreaThePersonMayNotUseIsLeftOutAndNotReportedFailed(test *testing.T) 
 	test.Parallel()
 
 	refused := &Searcher{SearchArea: AreaFinance, Search: func(context.Context, string, int) ([]*Result, error) {
-		return nil, fmt.Errorf("finance is not offered: %w", ErrNotAvailable)
+		return nil, fmt.Errorf("search: finance is not offered: %w", ErrNotAvailable)
 	}}
 	results, err := Everything(context.Background(), []*Searcher{refused, found(AreaMail, 1)}, "boat", Options{})
 	if err != nil {

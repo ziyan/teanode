@@ -29,7 +29,7 @@ func (self *testConnection) Close() error {
 
 func (self *testConnection) SetDeadline(deadline time.Time) error {
 	if !self.allowSetDeadline {
-		return fmt.Errorf("setting deadline is not allowed")
+		return fmt.Errorf("connctx_test: setting deadline is not allowed")
 	}
 	self.deadline = deadline
 	return nil

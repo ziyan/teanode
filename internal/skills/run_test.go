@@ -254,7 +254,7 @@ func TestTheRealSkillsAreUnderstood(t *testing.T) {
 		t.Fatalf("no fixtures: %v", err)
 	}
 	refusing := &http.Client{Transport: roundTripperFunc(func(request *http.Request) (*http.Response, error) {
-		return nil, fmt.Errorf("this test must not reach %s", request.URL.Host)
+		return nil, fmt.Errorf("skills: this test must not reach %s", request.URL.Host)
 	})}
 	for _, file := range files {
 		if _, no := refused[file]; no {

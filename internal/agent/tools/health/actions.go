@@ -96,7 +96,7 @@ func (self *scope) day(name, value string, fallback time.Time) (time.Time, error
 	}
 	parsed, err := time.ParseInLocation(time.DateOnly, value, self.timeZone)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("%s %q is not a day: write YYYY-MM-DD", name, value)
+		return time.Time{}, fmt.Errorf("health: %s %q is not a day: write YYYY-MM-DD", name, value)
 	}
 	return parsed, nil
 }
@@ -114,7 +114,7 @@ func (self *scope) days(from, to string) (time.Time, time.Time, error) {
 		return time.Time{}, time.Time{}, err
 	}
 	if lastDay.Before(firstDay) {
-		return time.Time{}, time.Time{}, errors.New("to is before from")
+		return time.Time{}, time.Time{}, errors.New("health: to is before from")
 	}
 	return firstDay, lastDay, nil
 }
@@ -232,21 +232,21 @@ var runSummary = withGate(func(ctx context.Context, call *tools.Call, here *scop
 	}
 	healthType := strings.TrimSpace(arguments.HealthType)
 	if healthType == "" {
-		return nil, errors.New("health_type is required: types lists the ones the person has")
+		return nil, errors.New("health: health_type is required: types lists the ones the person has")
 	}
 	period := strings.ToLower(strings.TrimSpace(arguments.Period))
 	if period == "" {
 		period = "day"
 	}
 	if period != "day" && period != "week" && period != "month" {
-		return nil, fmt.Errorf("period is day, week or month, not %q", arguments.Period)
+		return nil, fmt.Errorf("health: period is day, week or month, not %q", arguments.Period)
 	}
 	firstDay, lastDay, err := here.days(arguments.From, arguments.To)
 	if err != nil {
 		return nil, err
 	}
 	if periodCount(firstDay, lastDay, period) > periodLimit {
-		return nil, fmt.Errorf("that range makes more than %d periods: ask for a shorter range, or use period week or month", periodLimit)
+		return nil, fmt.Errorf("health: that range makes more than %d periods: ask for a shorter range, or use period week or month", periodLimit)
 	}
 	variables := map[string]any{
 		"healthType": healthType, "fromDay": firstDay.Format(time.DateOnly), "toDay": lastDay.Format(time.DateOnly), "period": period,
@@ -294,14 +294,14 @@ var runSamples = withGate(func(ctx context.Context, call *tools.Call, here *scop
 	}
 	healthType := strings.TrimSpace(arguments.HealthType)
 	if healthType == "" {
-		return nil, errors.New("health_type is required: types lists the ones the person has")
+		return nil, errors.New("health: health_type is required: types lists the ones the person has")
 	}
 	limitCount := defaultSampleLimit
 	if arguments.LimitCount != nil {
 		limitCount = *arguments.LimitCount
 	}
 	if limitCount < 1 || limitCount > largestSampleLimit {
-		return nil, fmt.Errorf("limit_count is between 1 and %d", largestSampleLimit)
+		return nil, fmt.Errorf("health: limit_count is between 1 and %d", largestSampleLimit)
 	}
 	firstDay, lastDay, err := here.days(arguments.From, arguments.To)
 	if err != nil {

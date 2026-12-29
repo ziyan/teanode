@@ -12,6 +12,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/health"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // HealthOperation is a person's Apple Health data: the readings their phone
@@ -384,7 +385,7 @@ func (self *transaction) UpsertHealthDaySummaries(userId string, summaries []*mo
 			return 0, fmt.Errorf("%w: a day needs a kind, a count that is not negative and finite values", ErrInvalidArguments)
 		}
 		if _, err := health.ParseDay(summary.SummaryDay); err != nil {
-			return 0, fmt.Errorf("%w: %s", ErrInvalidArguments, err)
+			return 0, fmt.Errorf("%w: %s", ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		categorySeconds, err := jsonObjectBytes(summary.CategorySecondsJSON)
 		if err != nil {
@@ -654,10 +655,10 @@ func (self *transaction) ListHealthPeriods(userId, healthType, fromDay, toDay st
 		return nil, "", ErrInvalidArguments
 	}
 	if _, err := health.ParseDay(fromDay); err != nil {
-		return nil, "", fmt.Errorf("%w: %s", ErrInvalidArguments, err)
+		return nil, "", fmt.Errorf("%w: %s", ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	if _, err := health.ParseDay(toDay); err != nil {
-		return nil, "", fmt.Errorf("%w: %s", ErrInvalidArguments, err)
+		return nil, "", fmt.Errorf("%w: %s", ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	var rows []healthDaySummaryModel
 	if err := self.tx.Raw(`SELECT `+healthDaySummarySelect+` FROM "health_day_summary"
