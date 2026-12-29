@@ -162,6 +162,18 @@ func renderMessages(history []llm.ChatMessage) string {
 	return builder.String()
 }
 
+// A steering message is also a user message. Keep the earlier files the
+// turn still needs and the rows they follow, even after steering.
+func (self *AskRun) turnCut(history []llm.ChatMessage, tailMessages int) int {
+	cut := compactCut(history, tailMessages, self.isQuietCompaction)
+	if !self.isQuietCompaction && len(self.filesAfter) > 0 && self.turnStartID != "" {
+		if start := positionOfSource(history, self.turnStartID); start >= 0 {
+			cut = min(cut, start)
+		}
+	}
+	return cut
+}
+
 // compactCut is the index the verbatim tail starts at: the last
 // tailMessages messages, fewer while they weigh more than
 // compactTailTokens, never a tool's answer without the call it answers,
@@ -287,7 +299,7 @@ func compactWork(configuration *config.Configuration, turn config.AgentWork) con
 // history comes back unchanged when there is nothing stored to stand in
 // for.
 func (self *AskRun) compact(ctx context.Context, provider llm.Provider, model, modelName string, history []llm.ChatMessage, tailMessages int) ([]llm.ChatMessage, error) {
-	cut := compactCut(history, tailMessages, self.isQuietCompaction)
+	cut := self.turnCut(history, tailMessages)
 	// The note is written from the older part, and its chunks are stored as
 	// runs the conversation tool can read, so a private turn (the person's
 	// Health, a Passwords note or a made-up password) is given to the model as

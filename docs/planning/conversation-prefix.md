@@ -12,8 +12,11 @@ reasoning items. Time and recall were already at the end.
 ## Change
 
 Build the person's message from the stored row even on the first request.
-Keep the files by name there. Send their contents, reference details,
-pictures and temporary notices after the latest tool results. Keep the
+Keep file names there. During the turn, insert the contents and pictures
+immediately after the saved message or the tool round that fetched them.
+Do the same for a message that steers a running turn. The next turn can
+reuse the prefix through the saved message. Reference details and
+temporary notices follow the latest tool results. Keep the
 long instructions first on both Responses endpoints. Rebuild the last
 developer message each round so that current context stays current.
 
@@ -42,6 +45,17 @@ After ten time lookups the next request read 26,143 cached tokens and
 364 fresh with the prompt first, against 4,208 fresh when the API kept
 the long instructions in its own field. Only the final developer message
 differed before the new answer and question.
+
+A document of about 20,000 tokens and five separate time lookups cost
+45,751 fresh tokens on main and 35,742 with the fix. Both used the same
+short catalog without the task list tool to keep exactly five rounds of
+calls. Each request after the first read 398 to 407 fresh tokens with the
+fix. Both first requests were cold.
+
+As before, files count toward the active turn's soft limit. Idle compaction
+reloads stored rows and rechecks the limit without file contents. A large
+file alone causes no summary. A forced compaction during the turn keeps
+the messages the files follow, even after steering.
 
 ## Model choice
 

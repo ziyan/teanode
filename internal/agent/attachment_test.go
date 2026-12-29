@@ -148,7 +148,7 @@ func (self *fakeFiles) DeleteFile(_ context.Context, id string) error {
 }
 func (self *fakeFiles) Close() error { return nil }
 
-func TestSavedTurnKeepsFileContentsAfterHistory(t *testing.T) {
+func TestSavedTurnKeepsFileContentsBesideTheMessage(t *testing.T) {
 	t.Parallel()
 	file := models.AgentAttachment{Name: "notes.txt", Text: "Bring two cups."}
 	saved := &models.AgentMessage{ID: "first", Role: "user", Content: "How many?", Attachments: []models.AgentAttachment{{Name: file.Name}}}
@@ -157,7 +157,7 @@ func TestSavedTurnKeepsFileContentsAfterHistory(t *testing.T) {
 	if first.Content != historyOf([]*models.AgentMessage{saved}, "")[0].Content || !strings.Contains(first.Content, file.Name) || strings.Contains(first.Content, file.Text) {
 		t.Fatalf("unstable first message %q", first.Content)
 	}
-	if len(turn.turnContext) != 1 || !strings.Contains(turn.turnContext[0].Content, file.Text) {
-		t.Fatal("the file contents did not follow the conversation")
+	if len(turn.turnContext) != 0 || !strings.Contains(turn.filesAfter[saved.ID].Content, file.Text) {
+		t.Fatal("the file contents did not stay with the message")
 	}
 }
