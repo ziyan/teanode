@@ -22,6 +22,7 @@
     <string name="coding_status_more_sessions">他に %1$d セッション、%2$d 件作業中</string>
     <string name="coding_status_offline">オフライン</string>
     <string name="coding_status_back_at">%1$s に再開</string>
+    <string name="coding_status_back">再開</string>
     <string name="coding_team_ask_lead">リードに尋ねる</string>
     <string name="coding_team_view_team">プロジェクト</string>
     <string name="coding_team_view_sessions">すべてのセッション</string>

@@ -34,6 +34,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.teanode.app.R
 import com.teanode.app.feed.feedEpochMS
@@ -101,14 +103,19 @@ private fun CodingAccountRing(account: TeamAccount, modifier: Modifier = Modifie
         }
         val toolName = when (account.codingAgentKind) { "claude" -> "Claude"; "codex" -> "Codex"; else -> account.codingAgentKind }
         Text(toolName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        Text(account.planName.ifEmpty { account.accountEmail.ifEmpty { account.accountKey } }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
         if (isWarned) {
             val reset = (if (shortLeft <= weekLeft) short else week)?.resetsAt ?: account.usedUpUntil
             val timeText = reset?.let { moment -> feedEpochMS(moment) }?.let { milliseconds ->
                 DateUtils.formatDateTime(context, milliseconds, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL)
             }
-            if (timeText != null) Text(stringResource(R.string.coding_status_back_at, timeText), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelSmall, color = warningColor)
-        } else Text(account.planName.ifEmpty { account.accountEmail.ifEmpty { account.accountKey } }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
+            if (timeText != null) {
+                val spokenTime = stringResource(R.string.coding_status_back_at, timeText)
+                Text(stringResource(R.string.coding_status_back), style = MaterialTheme.typography.labelSmall, color = warningColor)
+                Text(timeText, Modifier.semantics { contentDescription = spokenTime }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelSmall, color = warningColor)
+            }
+        }
     }
 }
 
