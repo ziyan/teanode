@@ -83,6 +83,7 @@ private struct CodingAccountMiniView: View {
                 .font(.caption2.weight(.semibold))
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: account.planName.isEmpty ? account.accountEmail : account.planName)
                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             if account.isUsageLow || account.isUsedUp == true {
@@ -93,7 +94,7 @@ private struct CodingAccountMiniView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(width: dynamicTypeSize.isAccessibilitySize ? 180 : 60)
+        .frame(width: dynamicTypeSize.isAccessibilitySize ? 240 : 60)
         .accessibilityElement(children: .combine)
     }
 }
@@ -101,7 +102,7 @@ private struct CodingAccountMiniView: View {
 private struct CodingComputerMiniView: View {
     let computer: CodingTeamComputer
     @ScaledMetric(relativeTo: .body) private var width: CGFloat = 62
-    @ScaledMetric(relativeTo: .caption2) private var graphHeight: CGFloat = 27
+    @ScaledMetric(relativeTo: .caption2) private var graphHeight: CGFloat = 40
 
     private var memoryFraction: Double {
         guard let health = computer.computerHealth, let used = health.memoryUsedBytes, let total = health.memoryTotalBytes, total > 0 else { return 0 }
@@ -137,7 +138,7 @@ private struct CodingComputerMiniView: View {
             } else {
                 Text("No readings yet")
                     .font(.caption2).foregroundStyle(.secondary)
-                    .lineLimit(2).minimumScaleFactor(0.8)
+                    .lineLimit(3).minimumScaleFactor(0.8)
                     .frame(height: graphHeight, alignment: .bottom)
             }
             GeometryReader { geometry in
