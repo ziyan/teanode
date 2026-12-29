@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.260.4] - 2026-12-29
+
+### Fixed
+
+- Coding sessions open as tabs when a matching workspace exists. (#954)
+
 ## [0.260.3] - 2026-12-29
 
 ### Fixed
