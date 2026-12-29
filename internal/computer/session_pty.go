@@ -294,8 +294,8 @@ func (self *sessions) attachTerminal(ctx context.Context, options *Options, ende
 	}
 	columns, rows := defaultColumns, defaultRows
 	if terminal.Size != nil {
-		if c, r := terminal.Size(); c > 0 && r > 0 {
-			columns, rows = c, r
+		if columnCount, rowCount := terminal.Size(); columnCount > 0 && rowCount > 0 {
+			columns, rows = columnCount, rowCount
 		}
 	}
 
@@ -335,10 +335,10 @@ func (self *sessions) attachTerminal(ctx context.Context, options *Options, ende
 				case <-reserved.done:
 					return
 				case <-ticker.C:
-					c, r := terminal.Size()
-					if c > 0 && r > 0 && (c != lastColumns || r != lastRows) {
-						lastColumns, lastRows = c, r
-						_ = reserved.screen.resize(reserved.pty, c, r)
+					columnCount, rowCount := terminal.Size()
+					if columnCount > 0 && rowCount > 0 && (columnCount != lastColumns || rowCount != lastRows) {
+						lastColumns, lastRows = columnCount, rowCount
+						_ = reserved.screen.resize(reserved.pty, columnCount, rowCount)
 					}
 				}
 			}

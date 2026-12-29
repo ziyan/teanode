@@ -544,8 +544,8 @@ func (self *session) handleRcpt(arguments string) error {
 	if len(self.recipients) >= self.settings.MaxRecipients {
 		return self.writeLines(451, "4.5.3", "Too many recipients")
 	}
-	for _, r := range self.recipients {
-		if r == recipient {
+	for _, existingRecipient := range self.recipients {
+		if existingRecipient == recipient {
 			return self.writeLines(451, "4.5.3", "Duplicate recipients")
 		}
 	}
@@ -847,10 +847,10 @@ func (self *session) readData(writer io.Writer, limit int) error {
 		log.Errorf("%s: failed to set read deadline: %s", self, err)
 		return err
 	}
-	n, err := io.Copy(writer, &io.LimitedReader{
+	byteCount, err := io.Copy(writer, &io.LimitedReader{
 		R: self.text.DotReader(),
 		N: int64(limit),
 	})
-	log.Debugf("%s: received: %d bytes of data, err is %v", self, n, err)
+	log.Debugf("%s: received: %d bytes of data, err is %v", self, byteCount, err)
 	return err
 }

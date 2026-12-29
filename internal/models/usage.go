@@ -64,8 +64,8 @@ func MergeUsages(existingUsages, newUsages []Usage) []Usage {
 	for _, newUsage := range newUsages {
 		newUsage := newUsage
 		usages := usagesMap[newUsage.Interval]
-		index := sort.Search(len(usages), func(i int) bool {
-			return usages[i].Timestamp >= newUsage.Timestamp
+		index := sort.Search(len(usages), func(index int) bool {
+			return usages[index].Timestamp >= newUsage.Timestamp
 		})
 		if index < len(usages) && usages[index].Timestamp == newUsage.Timestamp {
 			for valueIndex, value := range newUsage.Values {
@@ -88,8 +88,8 @@ func MergeUsages(existingUsages, newUsages []Usage) []Usage {
 }
 
 func SortUsages(usages []Usage) {
-	sort.Slice(usages, func(i, j int) bool {
-		return usages[i].Timestamp < usages[j].Timestamp
+	sort.Slice(usages, func(leftIndex, rightIndex int) bool {
+		return usages[leftIndex].Timestamp < usages[rightIndex].Timestamp
 	})
 }
 
@@ -157,9 +157,9 @@ func SmoothUsages(usages []Usage, fromTimestamp, toTimestamp, interval uint64) U
 	factor2 := 1.0 - factor1
 	for timestamp := discretizedFromTimestamp; timestamp <= discretizedToTimestamp; timestamp += interval {
 		var usage Usage
-		for _, u := range usages {
-			if u.Timestamp == timestamp {
-				usage = u
+		for _, usageEntry := range usages {
+			if usageEntry.Timestamp == timestamp {
+				usage = usageEntry
 				break
 			}
 		}

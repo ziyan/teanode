@@ -17,9 +17,9 @@ func (self *verifier) resolveMx(ctx context.Context, fqdn string) ([]uint16, []s
 		log.Errorf("failed to resolve mx records for %q: %s", fqdn, err)
 		return nil, nil, err
 	}
-	sort.Slice(result.Answer, func(i, j int) bool {
-		if mx1, ok := result.Answer[i].(*dns.MX); ok {
-			if mx2, ok := result.Answer[j].(*dns.MX); ok {
+	sort.Slice(result.Answer, func(leftIndex, rightIndex int) bool {
+		if mx1, ok := result.Answer[leftIndex].(*dns.MX); ok {
+			if mx2, ok := result.Answer[rightIndex].(*dns.MX); ok {
 				return mx1.Preference < mx2.Preference
 			}
 		}

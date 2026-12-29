@@ -7,7 +7,7 @@ import (
 )
 
 func BenchmarkNewULID(b *testing.B) {
-	for i := 0; i < b.N; i++ {
+	for iteration := 0; iteration < b.N; iteration++ {
 		security.NewULID()
 	}
 }

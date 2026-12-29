@@ -127,9 +127,9 @@ func (self *graph) RetryDelivery(ctx context.Context, arguments RetryDeliveryArg
 	}
 
 	// set retry_at to now so the periodic retry loop picks it up
-	delivery, err = api.ContextTransaction(ctx).ModifyDelivery(arguments.DeliveryID, func(d *models.Delivery) error {
+	delivery, err = api.ContextTransaction(ctx).ModifyDelivery(arguments.DeliveryID, func(delivery *models.Delivery) error {
 		now := time.Now().In(time.Local)
-		d.RetryAt = &now
+		delivery.RetryAt = &now
 		return nil
 	}, nil)
 	if err != nil {

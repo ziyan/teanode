@@ -731,20 +731,20 @@ func (self *Agent) IsTabTakenOver(agentId string) bool {
 // protocol takes them. Read field by field and written again, so nothing
 // but these reaches the extension.
 type TabInputMessage struct {
-	Type       string  `json:"type"`
-	Tab        int64   `json:"tab"`
-	Event      string  `json:"event,omitempty"`
-	X          float64 `json:"x"`
-	Y          float64 `json:"y"`
-	Button     string  `json:"button,omitempty"`
-	ClickCount int     `json:"clickCount,omitempty"`
-	Modifiers  int     `json:"modifiers,omitempty"`
-	DeltaX     float64 `json:"deltaX,omitempty"`
-	DeltaY     float64 `json:"deltaY,omitempty"`
-	Key        string  `json:"key,omitempty"`
-	Code       string  `json:"code,omitempty"`
-	KeyCode    int     `json:"keyCode,omitempty"`
-	Text       string  `json:"text,omitempty"`
+	Type        string  `json:"type"`
+	Tab         int64   `json:"tab"`
+	Event       string  `json:"event,omitempty"`
+	XCoordinate float64 `json:"x"`
+	YCoordinate float64 `json:"y"`
+	Button      string  `json:"button,omitempty"`
+	ClickCount  int     `json:"clickCount,omitempty"`
+	Modifiers   int     `json:"modifiers,omitempty"`
+	DeltaX      float64 `json:"deltaX,omitempty"`
+	DeltaY      float64 `json:"deltaY,omitempty"`
+	Key         string  `json:"key,omitempty"`
+	Code        string  `json:"code,omitempty"`
+	KeyCode     int     `json:"keyCode,omitempty"`
+	Text        string  `json:"text,omitempty"`
 }
 
 // tabInputTypes are the kinds of input a viewer may send.

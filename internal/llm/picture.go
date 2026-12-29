@@ -205,10 +205,10 @@ func scalePicture(source *image.RGBA, longestSidePixels int) *image.RGBA {
 	width := max(int(math.Round(float64(sourceWidth)*scale)), 1)
 	height := max(int(math.Round(float64(sourceHeight)*scale)), 1)
 	scaled := image.NewRGBA(image.Rect(0, 0, width, height))
-	for y := 0; y < height; y++ {
-		top, bottom := y*sourceHeight/height, max((y+1)*sourceHeight/height, y*sourceHeight/height+1)
-		for x := 0; x < width; x++ {
-			left, right := x*sourceWidth/width, max((x+1)*sourceWidth/width, x*sourceWidth/width+1)
+	for rowIndex := 0; rowIndex < height; rowIndex++ {
+		top, bottom := rowIndex*sourceHeight/height, max((rowIndex+1)*sourceHeight/height, rowIndex*sourceHeight/height+1)
+		for columnIndex := 0; columnIndex < width; columnIndex++ {
+			left, right := columnIndex*sourceWidth/width, max((columnIndex+1)*sourceWidth/width, columnIndex*sourceWidth/width+1)
 			var red, green, blue, alpha, pixelCount int
 			for sourceY := top; sourceY < bottom; sourceY++ {
 				offset := sourceY*source.Stride + left*4
@@ -221,7 +221,7 @@ func scalePicture(source *image.RGBA, longestSidePixels int) *image.RGBA {
 					pixelCount++
 				}
 			}
-			offset := y*scaled.Stride + x*4
+			offset := rowIndex*scaled.Stride + columnIndex*4
 			scaled.Pix[offset] = uint8(red / pixelCount)
 			scaled.Pix[offset+1] = uint8(green / pixelCount)
 			scaled.Pix[offset+2] = uint8(blue / pixelCount)
@@ -245,26 +245,26 @@ func orientPicture(picture *image.RGBA, orientation int) *image.RGBA {
 		turnedWidth, turnedHeight = height, width
 	}
 	turned := image.NewRGBA(image.Rect(0, 0, turnedWidth, turnedHeight))
-	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
+	for rowIndex := 0; rowIndex < height; rowIndex++ {
+		for columnIndex := 0; columnIndex < width; columnIndex++ {
 			var turnedX, turnedY int
 			switch orientation {
 			case 2:
-				turnedX, turnedY = width-1-x, y
+				turnedX, turnedY = width-1-columnIndex, rowIndex
 			case 3:
-				turnedX, turnedY = width-1-x, height-1-y
+				turnedX, turnedY = width-1-columnIndex, height-1-rowIndex
 			case 4:
-				turnedX, turnedY = x, height-1-y
+				turnedX, turnedY = columnIndex, height-1-rowIndex
 			case 5:
-				turnedX, turnedY = y, x
+				turnedX, turnedY = rowIndex, columnIndex
 			case 6:
-				turnedX, turnedY = height-1-y, x
+				turnedX, turnedY = height-1-rowIndex, columnIndex
 			case 7:
-				turnedX, turnedY = height-1-y, width-1-x
+				turnedX, turnedY = height-1-rowIndex, width-1-columnIndex
 			case 8:
-				turnedX, turnedY = y, width-1-x
+				turnedX, turnedY = rowIndex, width-1-columnIndex
 			}
-			copy(turned.Pix[turnedY*turned.Stride+turnedX*4:][:4], picture.Pix[y*picture.Stride+x*4:][:4])
+			copy(turned.Pix[turnedY*turned.Stride+turnedX*4:][:4], picture.Pix[rowIndex*picture.Stride+columnIndex*4:][:4])
 		}
 	}
 	return turned

@@ -109,13 +109,13 @@ func TestAPhoneTurnedPhotoIsShrunkUpright(test *testing.T) {
 	// to be seen turned a quarter clockwise, 200 wide and 300 high, dark on
 	// top.
 	picture := image.NewRGBA(image.Rect(0, 0, 300, 200))
-	for y := 0; y < 200; y++ {
-		for x := 0; x < 300; x++ {
+	for rowIndex := 0; rowIndex < 200; rowIndex++ {
+		for columnIndex := 0; columnIndex < 300; columnIndex++ {
 			shade := uint8(240)
-			if x < 150 {
+			if columnIndex < 150 {
 				shade = 15
 			}
-			picture.Set(x, y, color.RGBA{shade, shade, shade, 255})
+			picture.Set(columnIndex, rowIndex, color.RGBA{shade, shade, shade, 255})
 		}
 	}
 	var encoded bytes.Buffer
@@ -206,9 +206,9 @@ func TestWhatWasClearComesOutWhite(test *testing.T) {
 	// compresses and a JPEG does.
 	random := rand.New(rand.NewPCG(3, 5))
 	picture := image.NewNRGBA(image.Rect(0, 0, 600, 400))
-	for y := 0; y < 400; y++ {
-		for x := 300; x < 600; x++ {
-			picture.Set(x, y, color.NRGBA{uint8(random.IntN(256)), uint8(random.IntN(256)), uint8(random.IntN(256)), 255})
+	for rowIndex := 0; rowIndex < 400; rowIndex++ {
+		for columnIndex := 300; columnIndex < 600; columnIndex++ {
+			picture.Set(columnIndex, rowIndex, color.NRGBA{uint8(random.IntN(256)), uint8(random.IntN(256)), uint8(random.IntN(256)), 255})
 		}
 	}
 	var encoded bytes.Buffer

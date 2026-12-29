@@ -262,13 +262,13 @@ func TestRemove(t *testing.T) {
 					t.Fatalf("error: %s", err)
 				}
 			}
-			for i, remove := range tc.removes {
+			for removeIndex, remove := range tc.removes {
 				_, network, _ := net.ParseCIDR(remove)
 				removed, err := self.Remove(*network)
 				if err != nil {
 					t.Fatalf("error: %s", err)
 				}
-				if string := tc.expectedRemoves[i]; string != "" {
+				if string := tc.expectedRemoves[removeIndex]; string != "" {
 					_, ipnet, _ := net.ParseCIDR(string)
 					expected := trie.NewEntry(*ipnet)
 					if !reflect.DeepEqual(expected, removed) {

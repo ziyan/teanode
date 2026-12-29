@@ -216,11 +216,11 @@ func isSafeUrl(value string) bool {
 	trimmed := strings.ToLower(strings.TrimSpace(value))
 	// Control characters are stripped by parsers in inconsistent ways and are
 	// a classic way to smuggle a scheme past a check.
-	trimmed = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
+	trimmed = strings.Map(func(character rune) rune {
+		if character < 0x20 || character == 0x7f {
 			return -1
 		}
-		return r
+		return character
 	}, trimmed)
 
 	for _, scheme := range []string{"javascript:", "vbscript:", "data:", "file:", "about:"} {

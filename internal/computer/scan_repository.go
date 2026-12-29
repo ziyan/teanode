@@ -212,12 +212,12 @@ func repositoryProfile(ctx context.Context, directory string, tracked []string) 
 // firstRunes is the first n characters of a string, never a partial
 // character: a cut that lands inside one is a byte sequence PostgreSQL
 // refuses.
-func firstRunes(text string, n int) string {
+func firstRunes(text string, runeCount int) string {
 	runes := []rune(text)
-	if len(runes) <= n {
+	if len(runes) <= runeCount {
 		return text
 	}
-	return string(runes[:n])
+	return string(runes[:runeCount])
 }
 
 // readmeDescription is what a README says the thing is: the first

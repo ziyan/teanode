@@ -21,16 +21,16 @@ func Seal(headers []string, body []byte, options *SealOptions) ([]string, error)
 	if err != nil {
 		return nil, err
 	}
-	i := len(sets) + 1
-	aarHeader, err := sealAuthenticationResult(i, headers)
+	instanceNumber := len(sets) + 1
+	aarHeader, err := sealAuthenticationResult(instanceNumber, headers)
 	if err != nil {
 		return nil, err
 	}
-	amsHeader, err := sealMessageSignature(i, headers, body, options)
+	amsHeader, err := sealMessageSignature(instanceNumber, headers, body, options)
 	if err != nil {
 		return nil, err
 	}
-	asHeader, err := sealSeal(i, headers, sets, aarHeader, amsHeader, options)
+	asHeader, err := sealSeal(instanceNumber, headers, sets, aarHeader, amsHeader, options)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +41,7 @@ func Seal(headers []string, body []byte, options *SealOptions) ([]string, error)
 	}, nil
 }
 
-func sealAuthenticationResult(i int, headers []string) (string, error) {
+func sealAuthenticationResult(instanceNumber int, headers []string) (string, error) {
 	var authenticationResult string
 	for _, header := range headers {
 		key, value := mailparse.SplitHeader(header)
@@ -53,10 +53,10 @@ func sealAuthenticationResult(i int, headers []string) (string, error) {
 	if authenticationResult == "" {
 		return "", fmt.Errorf("arc: missing authentication result")
 	}
-	return mailparse.UnsplitHeader(aarHeaderKey, fmt.Sprintf("i=%d; %s", i, authenticationResult)), nil
+	return mailparse.UnsplitHeader(aarHeaderKey, fmt.Sprintf("i=%d; %s", instanceNumber, authenticationResult)), nil
 }
 
-func sealMessageSignature(i int, headers []string, body []byte, options *SealOptions) (string, error) {
+func sealMessageSignature(instanceNumber int, headers []string, body []byte, options *SealOptions) (string, error) {
 	bodyHash, err := computeBodyHash(body)
 	if err != nil {
 		return "", err
@@ -66,8 +66,8 @@ func sealMessageSignature(i int, headers []string, body []byte, options *SealOpt
 	var headerKeys []string
 
 	// find headers of interest to hash
-	for i := len(headers) - 1; i >= 0; i-- {
-		key, _ := mailparse.SplitHeader(headers[i])
+	for headerIndex := len(headers) - 1; headerIndex >= 0; headerIndex-- {
+		key, _ := mailparse.SplitHeader(headers[headerIndex])
 		if !mailparse.IsHeaderOfInterest(key, []string{
 			"To",
 			"From",
@@ -84,12 +84,12 @@ func sealMessageSignature(i int, headers []string, body []byte, options *SealOpt
 			continue
 		}
 		headerKeys = append(headerKeys, strings.ToLower(key))
-		if _, err := hasher.Write([]byte(canonicalizer.CanonicalizeHeader(headers[i]))); err != nil {
+		if _, err := hasher.Write([]byte(canonicalizer.CanonicalizeHeader(headers[headerIndex]))); err != nil {
 			return "", err
 		}
 	}
 	amsHeader := mailparse.UnsplitHeader(amsHeaderKey, mailparse.UnparseParameters(map[string]string{
-		"i":  fmt.Sprintf("%d", i),
+		"i":  fmt.Sprintf("%d", instanceNumber),
 		"a":  "rsa-sha256",
 		"c":  "relaxed/relaxed",
 		"d":  options.Domain,
@@ -122,7 +122,7 @@ func computeBodyHash(body []byte) (string, error) {
 	return mailparse.EncodeBase64String(hasher.Sum(nil)), nil
 }
 
-func sealSeal(i int, headers []string, sets []arcSet, aarHeader, amsHeader string, options *SealOptions) (string, error) {
+func sealSeal(instanceNumber int, headers []string, sets []arcSet, aarHeader, amsHeader string, options *SealOptions) (string, error) {
 	hasher := crypto.SHA256.New()
 	canonicalizer, _ := mailparse.GetCanonicalizer(mailparse.CanonicalizationRelaxed)
 
@@ -147,11 +147,11 @@ func sealSeal(i int, headers []string, sets []arcSet, aarHeader, amsHeader strin
 	}
 
 	cv := "none"
-	if i > 1 {
+	if instanceNumber > 1 {
 		cv = "pass"
 	}
 	asHeader := mailparse.UnsplitHeader(asHeaderKey, mailparse.UnparseParameters(map[string]string{
-		"i":  fmt.Sprintf("%d", i),
+		"i":  fmt.Sprintf("%d", instanceNumber),
 		"a":  "rsa-sha256",
 		"cv": cv,
 		"d":  options.Domain,

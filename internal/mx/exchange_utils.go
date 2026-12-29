@@ -276,11 +276,11 @@ func (self *authenticator) stop() {
 	self.cancel()
 }
 
-func (self *authenticator) do(f func(ctx context.Context) (models.AuthenticationResults, []authres.Result, error)) {
+func (self *authenticator) do(authenticate func(ctx context.Context) (models.AuthenticationResults, []authres.Result, error)) {
 	self.workers++
 	go func() {
 		defer deferutil.Recover()
-		authenticationResults, results, err := f(self.ctx)
+		authenticationResults, results, err := authenticate(self.ctx)
 		self.done <- authenticatorReturn{authenticationResults, results, err}
 	}()
 }

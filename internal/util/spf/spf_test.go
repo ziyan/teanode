@@ -161,19 +161,19 @@ func TestBasic(t *testing.T) {
 	dns.Ip["lalala"] = []net.IP{ip1111}
 	dns.Ip["xx.domain"] = []net.IP{ip1111}
 
-	for _, c := range cases {
-		dns.Txt["domain"] = []string{c.txt}
+	for _, testCase := range cases {
+		dns.Txt["domain"] = []string{testCase.txt}
 		observedSpfResult, err := spf.Check(context.TODO(), ip1111, "domain", "", &spf.CheckOptions{
 			Resolver: dns,
 		})
 		if (observedSpfResult == spf.ResultTempError || observedSpfResult == spf.ResultPermError) && (err == nil) {
-			t.Errorf("%q: expected error, got nil", c.txt)
+			t.Errorf("%q: expected error, got nil", testCase.txt)
 		}
-		if observedSpfResult != c.expectedSpfResult {
-			t.Errorf("%q: expected %q, got %q", c.txt, c.expectedSpfResult, observedSpfResult)
+		if observedSpfResult != testCase.expectedSpfResult {
+			t.Errorf("%q: expected %q, got %q", testCase.txt, testCase.expectedSpfResult, observedSpfResult)
 		}
-		if !errorsEqual(err, c.err) {
-			t.Errorf("%q: expected error [%v], got [%v]", c.txt, c.err, err)
+		if !errorsEqual(err, testCase.err) {
+			t.Errorf("%q: expected error [%v], got [%v]", testCase.txt, testCase.err, err)
 		}
 	}
 }
@@ -219,19 +219,19 @@ func TestIPv6(t *testing.T) {
 	dns.Ip["mail.domain"] = []net.IP{ip6666}
 	dns.Ip["sonlas6"] = []net.IP{ip6666}
 
-	for _, c := range cases {
-		dns.Txt["domain"] = []string{c.txt}
+	for _, testCase := range cases {
+		dns.Txt["domain"] = []string{testCase.txt}
 		observedSpfResult, err := spf.Check(context.TODO(), ip6666, "domain", "", &spf.CheckOptions{
 			Resolver: dns,
 		})
 		if (observedSpfResult == spf.ResultTempError || observedSpfResult == spf.ResultPermError) && (err == nil) {
-			t.Errorf("%q: expected error, got nil", c.txt)
+			t.Errorf("%q: expected error, got nil", testCase.txt)
 		}
-		if observedSpfResult != c.expectedSpfResult {
-			t.Errorf("%q: expected %q, got %q", c.txt, c.expectedSpfResult, observedSpfResult)
+		if observedSpfResult != testCase.expectedSpfResult {
+			t.Errorf("%q: expected %q, got %q", testCase.txt, testCase.expectedSpfResult, observedSpfResult)
 		}
-		if !errorsEqual(err, c.err) {
-			t.Errorf("%q: expected error [%v], got [%v]", c.txt, c.err, err)
+		if !errorsEqual(err, testCase.err) {
+			t.Errorf("%q: expected error [%v], got [%v]", testCase.txt, testCase.err, err)
 		}
 	}
 }
@@ -257,14 +257,14 @@ func TestInclude(t *testing.T) {
 		{"v=spf1 -all", spf.ResultPass, nil},
 	}
 
-	for _, c := range cases {
-		dns.Txt["domain2"] = []string{c.txt}
+	for _, testCase := range cases {
+		dns.Txt["domain2"] = []string{testCase.txt}
 		observedSpfResult, err := spf.Check(context.TODO(), ip1111, "domain", "", &spf.CheckOptions{
 			Resolver: dns,
 		})
-		if observedSpfResult != c.expectedSpfResult || !errorsEqual(err, c.err) {
+		if observedSpfResult != testCase.expectedSpfResult || !errorsEqual(err, testCase.err) {
 			t.Errorf("%q: expected [%v/%v], got [%v/%v]",
-				c.txt, c.expectedSpfResult, c.err, observedSpfResult, err)
+				testCase.txt, testCase.expectedSpfResult, testCase.err, observedSpfResult, err)
 		}
 	}
 }
@@ -389,14 +389,14 @@ func TestDNSTemporaryErrors(t *testing.T) {
 		{"v=spf1 mx:tmpmx", spf.ResultTempError},
 	}
 
-	for _, c := range cases {
-		dns.Txt["domain"] = []string{c.txt}
+	for _, testCase := range cases {
+		dns.Txt["domain"] = []string{testCase.txt}
 		observedSpfResult, err := spf.Check(context.TODO(), ip1111, "domain", "", &spf.CheckOptions{
 			Resolver: dns,
 		})
-		if observedSpfResult != c.expectedSpfResult {
+		if observedSpfResult != testCase.expectedSpfResult {
 			t.Errorf("%q: expected %v, got %v (%v)",
-				c.txt, c.expectedSpfResult, observedSpfResult, err)
+				testCase.txt, testCase.expectedSpfResult, observedSpfResult, err)
 		}
 	}
 }
@@ -426,14 +426,14 @@ func TestDNSPermanentErrors(t *testing.T) {
 		{"v=spf1 mx:tmpmx", spf.ResultNeutral},
 	}
 
-	for _, c := range cases {
-		dns.Txt["domain"] = []string{c.txt}
+	for _, testCase := range cases {
+		dns.Txt["domain"] = []string{testCase.txt}
 		observedSpfResult, err := spf.Check(context.TODO(), ip1111, "domain", "", &spf.CheckOptions{
 			Resolver: dns,
 		})
-		if observedSpfResult != c.expectedSpfResult {
+		if observedSpfResult != testCase.expectedSpfResult {
 			t.Errorf("%q: expected %v, got %v (%v)",
-				c.txt, c.expectedSpfResult, observedSpfResult, err)
+				testCase.txt, testCase.expectedSpfResult, observedSpfResult, err)
 		}
 	}
 }
@@ -470,19 +470,19 @@ func TestMacros(t *testing.T) {
 	dns.Ip["vvv-ip6-vvv"] = []net.IP{ip6666}
 	dns.Ip["8.6.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.vvv"] = []net.IP{ip1111}
 
-	for _, c := range cases {
-		dns.Txt["domain"] = []string{c.txt}
+	for _, testCase := range cases {
+		dns.Txt["domain"] = []string{testCase.txt}
 		observedSpfResult, err := spf.Check(context.TODO(), ip6666, "domain", "user@domain", &spf.CheckOptions{
 			Resolver: dns,
 		})
 		if (observedSpfResult == spf.ResultTempError || observedSpfResult == spf.ResultPermError) && (err == nil) {
-			t.Errorf("%q: expected error, got nil", c.txt)
+			t.Errorf("%q: expected error, got nil", testCase.txt)
 		}
-		if observedSpfResult != c.expectedSpfResult {
-			t.Errorf("%q: expected %q, got %q", c.txt, c.expectedSpfResult, observedSpfResult)
+		if observedSpfResult != testCase.expectedSpfResult {
+			t.Errorf("%q: expected %q, got %q", testCase.txt, testCase.expectedSpfResult, observedSpfResult)
 		}
-		if !errorsEqual(err, c.err) {
-			t.Errorf("%q: expected error [%v], got [%v]", c.txt, c.err, err)
+		if !errorsEqual(err, testCase.err) {
+			t.Errorf("%q: expected error [%v], got [%v]", testCase.txt, testCase.err, err)
 		}
 	}
 }
@@ -515,19 +515,19 @@ func TestMacrosV4(t *testing.T) {
 	dns.Ip["o1r-example-o1r"] = []net.IP{ip1111}
 	dns.Ip["vvv-in-addr-vvv"] = []net.IP{ip1111}
 
-	for _, c := range cases {
-		dns.Txt["example.com"] = []string{c.txt}
+	for _, testCase := range cases {
+		dns.Txt["example.com"] = []string{testCase.txt}
 		observedSpfResult, err := spf.Check(context.TODO(), ip1111, "example.com", "user@example.com", &spf.CheckOptions{
 			Resolver: dns,
 		})
 		if (observedSpfResult == spf.ResultTempError || observedSpfResult == spf.ResultPermError) && (err == nil) {
-			t.Errorf("%q: expected error, got nil", c.txt)
+			t.Errorf("%q: expected error, got nil", testCase.txt)
 		}
-		if observedSpfResult != c.expectedSpfResult {
-			t.Errorf("%q: expected %q, got %q", c.txt, c.expectedSpfResult, observedSpfResult)
+		if observedSpfResult != testCase.expectedSpfResult {
+			t.Errorf("%q: expected %q, got %q", testCase.txt, testCase.expectedSpfResult, observedSpfResult)
 		}
-		if !errorsEqual(err, c.err) {
-			t.Errorf("%q: expected error [%v], got [%v]", c.txt, c.err, err)
+		if !errorsEqual(err, testCase.err) {
+			t.Errorf("%q: expected error [%v], got [%v]", testCase.txt, testCase.err, err)
 		}
 	}
 }
@@ -655,7 +655,7 @@ func TestPointerNamesAreValidatedAndMatchedOnLabels(t *testing.T) {
 	// Resolves to the sender, under "domain".
 	dns.Ip["mail.domain"] = []net.IP{ip1111}
 
-	for _, c := range []struct {
+	for _, testCase := range []struct {
 		txt               string
 		expectedSpfResult spf.Result
 	}{
@@ -664,13 +664,13 @@ func TestPointerNamesAreValidatedAndMatchedOnLabels(t *testing.T) {
 		{"v=spf1 ptr:xdomain -all", spf.ResultPass},
 		{"v=spf1 ptr:mail.domain -all", spf.ResultPass},
 	} {
-		dns.Txt["domain"] = []string{c.txt}
+		dns.Txt["domain"] = []string{testCase.txt}
 		observedSpfResult, err := spf.Check(context.TODO(), ip1111, "domain", "", &spf.CheckOptions{Resolver: dns})
 		if err != nil {
-			t.Errorf("%q: %s", c.txt, err)
+			t.Errorf("%q: %s", testCase.txt, err)
 		}
-		if observedSpfResult != c.expectedSpfResult {
-			t.Errorf("%q: expected %q, got %q", c.txt, c.expectedSpfResult, observedSpfResult)
+		if observedSpfResult != testCase.expectedSpfResult {
+			t.Errorf("%q: expected %q, got %q", testCase.txt, testCase.expectedSpfResult, observedSpfResult)
 		}
 	}
 

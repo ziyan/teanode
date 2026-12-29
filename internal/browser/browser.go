@@ -582,10 +582,10 @@ type Target struct {
 
 func (self *Context) elementCenter(ctx context.Context, where Target) (float64, float64, string, error) {
 	var found struct {
-		X    float64 `json:"x"`
-		Y    float64 `json:"y"`
-		Name string  `json:"name"`
-		OK   bool    `json:"ok"`
+		XCoordinate float64 `json:"x"`
+		YCoordinate float64 `json:"y"`
+		Name        string  `json:"name"`
+		OK          bool    `json:"ok"`
 	}
 	script := fmt.Sprintf(`(function () {
   const node = %s(%d, %q);
@@ -617,19 +617,19 @@ func (self *Context) elementCenter(ctx context.Context, where Target) (float64, 
 	if !found.OK {
 		return 0, 0, "", fmt.Errorf("browser: nothing matches ref %d / selector %q; take a snapshot first", where.Reference, where.Selector)
 	}
-	return found.X, found.Y, found.Name, nil
+	return found.XCoordinate, found.YCoordinate, found.Name, nil
 }
 
 // Click clicks an element and reports what it was and where the page
 // went.
 func (self *Context) Click(ctx context.Context, where Target) (string, *Location, error) {
 	self.touch()
-	x, y, name, err := self.elementCenter(ctx, where)
+	xCoordinate, yCoordinate, name, err := self.elementCenter(ctx, where)
 	if err != nil {
 		return "", nil, err
 	}
 	for _, kind := range []string{"mouseMoved", "mousePressed", "mouseReleased"} {
-		parameters := map[string]any{"type": kind, "x": x, "y": y, "button": "left", "clickCount": 1}
+		parameters := map[string]any{"type": kind, "x": xCoordinate, "y": yCoordinate, "button": "left", "clickCount": 1}
 		if kind == "mouseMoved" {
 			parameters["button"] = "none"
 		}
@@ -645,11 +645,11 @@ func (self *Context) Click(ctx context.Context, where Target) (string, *Location
 // Hover moves the pointer over an element.
 func (self *Context) Hover(ctx context.Context, where Target) (string, error) {
 	self.touch()
-	x, y, name, err := self.elementCenter(ctx, where)
+	xCoordinate, yCoordinate, name, err := self.elementCenter(ctx, where)
 	if err != nil {
 		return "", err
 	}
-	return name, self.call(ctx, "Input.dispatchMouseEvent", map[string]any{"type": "mouseMoved", "x": x, "y": y, "button": "none"}, nil)
+	return name, self.call(ctx, "Input.dispatchMouseEvent", map[string]any{"type": "mouseMoved", "x": xCoordinate, "y": yCoordinate, "button": "none"}, nil)
 }
 
 // Type types into an element, whatever kind it is. It is the person's

@@ -37,25 +37,25 @@ func QueryVerifier(ctx context.Context, domain, selector string, resolver Resolv
 		return "", nil, fmt.Errorf("mailparse: incompatible domain key version %q", value)
 	}
 
-	p := strings.ReplaceAll(parameters["p"], " ", "")
-	if p == "" {
+	encodedParameter := strings.ReplaceAll(parameters["p"], " ", "")
+	if encodedParameter == "" {
 		return "", nil, fmt.Errorf("mailparse: missing \"p\" tag in domain key")
 	}
 
-	b, err := DecodeBase64String(p)
+	decodedBytes, err := DecodeBase64String(encodedParameter)
 	if err != nil {
 		return "", nil, err
 	}
 
 	switch parameters["k"] {
 	case "rsa", "":
-		publicKey, err := x509.ParsePKIXPublicKey(b)
+		publicKey, err := x509.ParsePKIXPublicKey(decodedBytes)
 		if err != nil {
 			// RFC 6376 is inconsistent about whether RSA public keys should
 			// be formatted as RSAPublicKey or SubjectPublicKeyInfo.
 			// Erratum 3017 (https://www.rfc-editor.org/errata/eid3017) proposes
 			// allowing both.
-			publicKey, err = x509.ParsePKCS1PublicKey(b)
+			publicKey, err = x509.ParsePKCS1PublicKey(decodedBytes)
 		}
 		if err != nil {
 			return "", nil, err
@@ -72,10 +72,10 @@ func QueryVerifier(ctx context.Context, domain, selector string, resolver Resolv
 		// log.Debugf("loaded rsa public key: %v", rsaPublicKey)
 		return "rsa", rsaVerifier{rsaPublicKey}, nil
 	case "ed25519":
-		if len(b) != ed25519.PublicKeySize {
+		if len(decodedBytes) != ed25519.PublicKeySize {
 			return "", nil, fmt.Errorf("mailparse: invlaid ed25519 public key")
 		}
-		ed25519PublicKey := ed25519.PublicKey(b)
+		ed25519PublicKey := ed25519.PublicKey(decodedBytes)
 		// log.Debugf("loaded ed25519 public key: %v", ed25519PublicKey)
 		return "ed25519", ed25519Verifier{ed25519PublicKey}, nil
 	}
