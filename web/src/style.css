@@ -26980,7 +26980,7 @@ a.feed-file-row:hover {
   .coding-status-account, .coding-status-computer { min-width: 0; max-width: none; }
   .coding-status-rings { width: min(48px, 100%); height: auto; aspect-ratio: 1; }
   .coding-status-computer-chart { width: 100%; }
-  .coding-status-computer b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .coding-status-computer b { min-height: 2.4em; max-width: 100%; line-height: 1.2; overflow-wrap: anywhere; }
   .coding-status-account b { display: grid; place-items: end center; min-height: 2.4em; max-width: 100%; line-height: 1.2; }
 }
 
