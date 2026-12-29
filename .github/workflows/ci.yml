@@ -56,15 +56,15 @@ jobs:
         run: make lint-ci
 
   # The server's tests, the packages that take the longest each on a machine
-  # of its own. scripts/test-packages.bash says which packages a group is, and
-  # its last group is every package the others do not name.
+  # of its own. scripts/test-group.bash says what a group is, and its last one
+  # is every package the others do not name.
   server:
     name: Server (${{ matrix.group }}${{ matrix.vector == 'on' && ', vector' || '' }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        group: [agent, database, api, commands, rest]
+        group: [agent, database, api-1, api-2, commands, rest]
         image: ["postgres:17"]
         vector: ["off"]
         include:
@@ -135,6 +135,10 @@ jobs:
             go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'vendor/modules.txt') }}-
             go-race-${{ runner.os }}-
 
+      # The descriptions of the settings, which are read from the comments.
+      - name: Generate
+        run: make generate
+
       # -race stays: this server is goroutines around a mail stream, and the
       # race detector has earned its place. Coverage does not: it was
       # measured and printed and nothing was ever decided on it.
@@ -149,8 +153,8 @@ jobs:
           TEANODE_TEST_DATABASE_HOST: 127.0.0.1
           TEANODE_TEST_VECTOR: ${{ matrix.vector }}
         run: |
-          packages="$(scripts/test-packages.bash ${{ matrix.group }})"
-          go test -mod=vendor -race -count=1 -timeout 30m $packages
+          tests="$(scripts/test-group.bash ${{ matrix.group }})"
+          go test -mod=vendor -race -count=1 -timeout 30m $tests
 
       - name: Keep what was compiled
         if: matrix.group == 'rest'

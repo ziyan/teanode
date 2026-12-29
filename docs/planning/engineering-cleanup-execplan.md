@@ -148,6 +148,8 @@ server is deployed and looked at, since a move breaks what no test covers.
 - `agent` and `db` still run with and without the vector extension: a search
   takes another path with it, and no list says which tests that touches. Side
   by side the second run costs no waiting.
+- The API tests are one package and the slowest, so they are two groups, every
+  other test each.
 - The groups need no test of their own: the last one is every package the
   others do not name.
 - No limit on lines per file or function. Size shows where to look; the reason
