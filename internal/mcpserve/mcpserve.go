@@ -29,6 +29,7 @@ import (
 	"fmt"
 
 	"github.com/ziyan/teanode/internal/mcp"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The JSON-RPC error codes this server answers with. They are the
@@ -167,7 +168,7 @@ func (self *Server) initialize(request *mcp.Request) *mcp.Response {
 func (self *Server) list(ctx context.Context, request *mcp.Request) *mcp.Response {
 	catalog, err := self.tools.List(ctx)
 	if err != nil {
-		return self.failure(request, codeInternal, err.Error())
+		return self.failure(request, codeInternal, errorprefix.ForPerson(err))
 	}
 	if catalog == nil {
 		catalog = []mcp.Tool{}
@@ -205,7 +206,7 @@ func (self *Server) call(ctx context.Context, request *mcp.Request) *mcp.Respons
 		// second id for the same text.
 		text, isError = self.resultMore(ctx, parameters.Arguments)
 	} else if answer, err := self.tools.Call(ctx, parameters.Name, parameters.Arguments); err != nil {
-		text, isError = self.paged(ctx, Answer{Text: err.Error()}, true), true
+		text, isError = self.paged(ctx, Answer{Text: errorprefix.ForPerson(err)}, true), true
 	} else {
 		text, images = self.paged(ctx, answer, false), answer.Images
 	}
@@ -225,7 +226,7 @@ func (self *Server) success(request *mcp.Request, result any) *mcp.Response {
 	}
 	encoded, err := json.Marshal(result)
 	if err != nil {
-		return self.failure(request, codeInternal, err.Error())
+		return self.failure(request, codeInternal, errorprefix.ForPerson(err))
 	}
 	return &mcp.Response{JSONRPC: "2.0", ID: request.ID, Result: encoded}
 }

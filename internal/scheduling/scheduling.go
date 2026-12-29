@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 	"github.com/ziyan/teanode/internal/util/periodic"
 	"github.com/ziyan/teanode/internal/util/security"
@@ -269,7 +270,7 @@ func (self *Scheduler) read(ctx context.Context, invitation *models.CalendarInvi
 	outcome, err := self.consider(ctx, invitation)
 	if err != nil {
 		invitation.Status = models.CalendarInvitationWaiting
-		invitation.Error = err.Error()
+		invitation.Error = errorprefix.ForPerson(err)
 		// Waited on before it is tried again, and for longer each time.
 		// Claiming set this in the database, but the row in hand still
 		// carried what it had before -- nil -- and finishing wrote that
@@ -682,14 +683,14 @@ func (self *Scheduler) request(ctx context.Context, invitation *models.CalendarI
 			merged, err := calendar.MergeOccurrence(held, parsed)
 			if err != nil {
 				result.status = models.CalendarInvitationIgnored
-				result.because = err.Error()
+				result.because = errorprefix.ForPerson(err)
 				result.objectId = existing.ID
 				return nil
 			}
 			keeping, err = calendar.Parse(merged)
 			if err != nil {
 				result.status = models.CalendarInvitationIgnored
-				result.because = err.Error()
+				result.because = errorprefix.ForPerson(err)
 				result.objectId = existing.ID
 				return nil
 			}
@@ -797,13 +798,13 @@ func (self *Scheduler) callOff(ctx context.Context, invitation *models.CalendarI
 			written, err := calendar.ExcludeOccurrence(held, parsed.Occurrence())
 			if err != nil {
 				result.status = models.CalendarInvitationIgnored
-				result.because = err.Error()
+				result.because = errorprefix.ForPerson(err)
 				result.objectId = existing.ID
 				return nil
 			}
 			if cancelled, err = calendar.Parse(written); err != nil {
 				result.status = models.CalendarInvitationIgnored
-				result.because = err.Error()
+				result.because = errorprefix.ForPerson(err)
 				result.objectId = existing.ID
 				return nil
 			}
@@ -953,7 +954,7 @@ func (self *Scheduler) reply(ctx context.Context, invitation *models.CalendarInv
 		}
 		if err != nil {
 			result.status = models.CalendarInvitationIgnored
-			result.because = err.Error()
+			result.because = errorprefix.ForPerson(err)
 			return nil
 		}
 		occurrences, indexedUntil, err := indexed(updated)

@@ -230,6 +230,23 @@ func (self *stage) events(t *testing.T) []*models.CalendarObject {
 }
 
 // An invitation that arrives as mail becomes an event, waiting on an answer.
+func TestStoredInvitationErrorKeepsItsText(t *testing.T) {
+	here, done := newStage(t)
+	defer done()
+
+	headers, body := invitationMessage("REQUEST", "missing-message", "Planning",
+		"ORGANIZER:mailto:sender@example.com",
+		"ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:alice@example.com")
+	here.deliverFrom(t, "mail1", "sender@example.com", true, headers, body)
+	delete(here.store.headers, here.invitation(t, "mail1").MailID)
+	here.work(t)
+
+	want := "the message could not be read from storage: storage: message not found"
+	if got := here.invitation(t, "mail1").Error; got != want {
+		t.Fatalf("stored invitation error = %q, want %q", got, want)
+	}
+}
+
 func TestAnInvitationBecomesAnEvent(t *testing.T) {
 	here, done := newStage(t)
 	defer done()
