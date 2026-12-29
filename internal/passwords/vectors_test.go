@@ -109,7 +109,7 @@ type accessRecordVector struct {
 	ItemKind           string          `json:"itemKind"`
 	Access             *PasswordAccess `json:"access"`
 	HighestVersionSeen int             `json:"highestVersionSeen"`
-	MacKey             hexBytes        `json:"macKey"`
+	MACKey             hexBytes        `json:"macKey"`
 	SignedBytes        hexBytes        `json:"signedBytes"`
 	SignedAccess       *PasswordAccess `json:"signedAccess"`
 	Forged             []forgedAccess  `json:"forged"`
@@ -221,10 +221,10 @@ const (
 	// The passphrase has a decomposed e (e and U+0301), so normalization
 	// matters, and Chinese characters, so UTF-8 does.
 	vectorPassphrase  = "cafe\u0301 horse \u5bc6\u7801 battery"
-	vectorItemID      = "00000000-0000-4000-8000-000000000001"
-	vectorRecipientID = "00000000-0000-4000-8000-000000000002"
-	vectorOwnerID     = "00000000-0000-4000-8000-000000000003"
-	vectorCircleID    = "00000000-0000-4000-8000-000000000005"
+	vectorItemId      = "00000000-0000-4000-8000-000000000001"
+	vectorRecipientId = "00000000-0000-4000-8000-000000000002"
+	vectorOwnerId     = "00000000-0000-4000-8000-000000000003"
+	vectorCircleId    = "00000000-0000-4000-8000-000000000005"
 )
 
 // buildVectors computes the file from fixed inputs. Everything in it is the
@@ -273,16 +273,16 @@ func buildVectors(test *testing.T) *vectors {
 	accountKey := sequentialBytes(0xa0, KeyLength)
 	unsignedAccess := &PasswordAccess{
 		IsUsableByAgent: true,
-		Grantees:        []PasswordGrantee{{UserID: vectorRecipientID}, {CircleID: vectorCircleID}},
+		Grantees:        []PasswordGrantee{{UserID: vectorRecipientId}, {CircleID: vectorCircleId}},
 	}
 	const highestVersionSeen = 6
-	signedAccess, err := SignAccess(accountKey, vectorItemID, ItemKindLogin, unsignedAccess, highestVersionSeen)
+	signedAccess, err := SignAccess(accountKey, vectorItemId, ItemKindLogin, unsignedAccess, highestVersionSeen)
 	if err != nil {
 		test.Fatal(err)
 	}
 	built.AccessRecord = buildAccessRecordVector(test, accountKey, unsignedAccess, highestVersionSeen, signedAccess)
 
-	fieldsJSON, err := json.Marshal(LoginFields{
+	fieldsJson, err := json.Marshal(LoginFields{
 		Name:           "Example",
 		UserName:       "ada@example.com",
 		Password:       "correct horse battery staple",
@@ -306,8 +306,8 @@ func buildVectors(test *testing.T) *vectors {
 	}{
 		{"account key", built.Passphrase.WrapKey, sequentialBytes(0x10, NonceLength), AccountKeyData(), accountKey},
 		{"private key", accountKey, sequentialBytes(0x20, NonceLength), PrivateKeyData(), sequentialBytes(0x01, 32)},
-		{"item key", accountKey, sequentialBytes(0x30, NonceLength), ItemKeyData(vectorItemID), sequentialBytes(0xc0, KeyLength)},
-		{"item fields", sequentialBytes(0xc0, KeyLength), sequentialBytes(0x40, NonceLength), ItemFieldsData(vectorItemID, ItemKindLogin), fieldsJSON},
+		{"item key", accountKey, sequentialBytes(0x30, NonceLength), ItemKeyData(vectorItemId), sequentialBytes(0xc0, KeyLength)},
+		{"item fields", sequentialBytes(0xc0, KeyLength), sequentialBytes(0x40, NonceLength), ItemFieldsData(vectorItemId, ItemKindLogin), fieldsJson},
 	}
 	for _, input := range sealedInputs {
 		sealed, err := sealWithNonce(input.key, input.nonce, input.plaintext, input.associatedData)
@@ -361,7 +361,7 @@ func buildVectors(test *testing.T) *vectors {
 	}
 	itemKey := sequentialBytes(0xc0, KeyLength)
 	shareNonce := sequentialBytes(0x50, NonceLength)
-	shareSealed, err := sealForKeyPairWithRandomness(sender, recipient.PublicKey(), ephemeral, shareNonce, itemKey, ShareData(vectorItemID, vectorOwnerID, vectorRecipientID))
+	shareSealed, err := sealForKeyPairWithRandomness(sender, recipient.PublicKey(), ephemeral, shareNonce, itemKey, ShareData(vectorItemId, vectorOwnerId, vectorRecipientId))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -370,9 +370,9 @@ func buildVectors(test *testing.T) *vectors {
 		test.Fatal(err)
 	}
 	built.Share = shareVector{
-		OwnerID:             vectorOwnerID,
-		RecipientID:         vectorRecipientID,
-		ItemID:              vectorItemID,
+		OwnerID:             vectorOwnerId,
+		RecipientID:         vectorRecipientId,
+		ItemID:              vectorItemId,
 		SenderPrivateKey:    sender.PrivateKey(),
 		SenderPublicKey:     sender.PublicKey(),
 		RecipientPrivateKey: recipient.PrivateKey(),
@@ -393,9 +393,9 @@ func buildVectors(test *testing.T) *vectors {
 		secret    string
 		codes     []oneTimeCodeVector
 	}{
-		{"SHA1", rfcSecretSHA1, nil},
-		{"SHA256", rfcSecretSHA256, nil},
-		{"SHA512", rfcSecretSHA512, nil},
+		{"SHA1", rfcSecretSha1, nil},
+		{"SHA256", rfcSecretSha256, nil},
+		{"SHA512", rfcSecretSha512, nil},
 	}
 	for _, rfcCase := range rfcCases {
 		address := rfcAddress(rfcCase.secret, rfcCase.algorithm, 8)
@@ -404,7 +404,7 @@ func buildVectors(test *testing.T) *vectors {
 		}
 	}
 	// The defaults: SHA1, 6 digits, 30 seconds.
-	defaultAddress := "otpauth://totp/Example:ada@example.com?secret=" + base32.StdEncoding.EncodeToString([]byte(rfcSecretSHA1)) + "&issuer=Example"
+	defaultAddress := "otpauth://totp/Example:ada@example.com?secret=" + base32.StdEncoding.EncodeToString([]byte(rfcSecretSha1)) + "&issuer=Example"
 	built.OneTimeCodes = append(built.OneTimeCodes, oneTimeCodeVector{URI: defaultAddress, UnixSeconds: 59, Code: codeAt(test, defaultAddress, 59)})
 	// A lower-case secret with no padding, and a period of 60 seconds.
 	lowerAddress := "otpauth://totp/Example:ada@example.com?secret=jbswy3dpehpk3pxp&issuer=Example&period=60"
@@ -422,8 +422,8 @@ func buildVectors(test *testing.T) *vectors {
 		test.Fatal(err)
 	}
 	cosePublicKey := must(COSEPublicKey(passkeyPrivateKey))
-	credentialID := sequentialBytes(0xc0, CredentialIDLength)
-	registrationData, err := RegistrationAuthenticatorData("example.com", credentialID, cosePublicKey, true)
+	credentialId := sequentialBytes(0xc0, CredentialIDLength)
+	registrationData, err := RegistrationAuthenticatorData("example.com", credentialId, cosePublicKey, true)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -438,7 +438,7 @@ func buildVectors(test *testing.T) *vectors {
 		PublicKeyX:                    xCoordinate,
 		PublicKeyY:                    yCoordinate,
 		RelyingPartyID:                "example.com",
-		CredentialID:                  credentialID,
+		CredentialID:                  credentialId,
 		IsVerified:                    true,
 		COSEPublicKey:                 cosePublicKey,
 		RegistrationAuthenticatorData: registrationData,
@@ -565,9 +565,9 @@ func TestVectors(test *testing.T) {
 	fresh.Passkey.Signature = stored.Passkey.Signature
 	// Compare the JSON, not the structs: a sealed value read back from the file
 	// has the same bytes but the comparison should not depend on slice capacity.
-	freshJSON, _ := json.Marshal(fresh)
-	storedJSON, _ := json.Marshal(&stored)
-	if !bytes.Equal(freshJSON, storedJSON) {
+	freshJson, _ := json.Marshal(fresh)
+	storedJson, _ := json.Marshal(&stored)
+	if !bytes.Equal(freshJson, storedJson) {
 		test.Fatal("testdata/vectors.json differs from what the code produces; if the format changed on purpose, rewrite it with -update")
 	}
 
@@ -672,7 +672,7 @@ func buildAccessRecordVector(test *testing.T, accountKey []byte, unsigned *Passw
 	if err != nil {
 		test.Fatal(err)
 	}
-	signedBytes, err := accessMacBytes(vectorItemID, ItemKindLogin, signed)
+	signedBytes, err := accessMacBytes(vectorItemId, ItemKindLogin, signed)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -686,37 +686,37 @@ func buildAccessRecordVector(test *testing.T, accountKey []byte, unsigned *Passw
 	}
 	return accessRecordVector{
 		AccountKey:         accountKey,
-		ItemID:             vectorItemID,
+		ItemID:             vectorItemId,
 		ItemKind:           string(ItemKindLogin),
 		Access:             unsigned,
 		HighestVersionSeen: highestVersionSeen,
-		MacKey:             macKey,
+		MACKey:             macKey,
 		SignedBytes:        signedBytes,
 		SignedAccess:       signed,
 		Forged: []forgedAccess{
-			{"agent use turned off", vectorItemID, string(ItemKindLogin), changed(func(access *PasswordAccess) { access.IsUsableByAgent = false })},
-			{"a person added", vectorItemID, string(ItemKindLogin), changed(func(access *PasswordAccess) {
-				access.Grantees = append(access.Grantees, PasswordGrantee{UserID: vectorOwnerID})
+			{"agent use turned off", vectorItemId, string(ItemKindLogin), changed(func(access *PasswordAccess) { access.IsUsableByAgent = false })},
+			{"a person added", vectorItemId, string(ItemKindLogin), changed(func(access *PasswordAccess) {
+				access.Grantees = append(access.Grantees, PasswordGrantee{UserID: vectorOwnerId})
 			})},
-			{"a circle removed", vectorItemID, string(ItemKindLogin), changed(func(access *PasswordAccess) { access.Grantees = access.Grantees[:1] })},
-			{"a person listed as a circle", vectorItemID, string(ItemKindLogin), changed(func(access *PasswordAccess) {
-				access.Grantees = []PasswordGrantee{{CircleID: vectorRecipientID}, {CircleID: vectorCircleID}}
+			{"a circle removed", vectorItemId, string(ItemKindLogin), changed(func(access *PasswordAccess) { access.Grantees = access.Grantees[:1] })},
+			{"a person listed as a circle", vectorItemId, string(ItemKindLogin), changed(func(access *PasswordAccess) {
+				access.Grantees = []PasswordGrantee{{CircleID: vectorRecipientId}, {CircleID: vectorCircleId}}
 			})},
-			{"an older version", vectorItemID, string(ItemKindLogin), changed(func(access *PasswordAccess) { access.RecordVersion-- })},
-			{"no signature", vectorItemID, string(ItemKindLogin), changed(func(access *PasswordAccess) { access.RecordMac = nil })},
-			{"no version", vectorItemID, string(ItemKindLogin), changed(func(access *PasswordAccess) { access.RecordVersion = 0 })},
-			{"another item", vectorOwnerID, string(ItemKindLogin), signed},
-			{"another kind", vectorItemID, string(ItemKindNote), signed},
+			{"an older version", vectorItemId, string(ItemKindLogin), changed(func(access *PasswordAccess) { access.RecordVersion-- })},
+			{"no signature", vectorItemId, string(ItemKindLogin), changed(func(access *PasswordAccess) { access.RecordMac = nil })},
+			{"no version", vectorItemId, string(ItemKindLogin), changed(func(access *PasswordAccess) { access.RecordVersion = 0 })},
+			{"another item", vectorOwnerId, string(ItemKindLogin), signed},
+			{"another kind", vectorItemId, string(ItemKindNote), signed},
 			// These two are signed by a program that does not refuse a control
 			// character in an id, so only the refusal keeps them out.
-			{"a user id with a NUL", vectorItemID, string(ItemKindLogin), signedWithUnsafeGrantee(test, macKey, signed, vectorRecipientID+"\x00"+vectorOwnerID)},
-			{"a user id with a C1 control character", vectorItemID, string(ItemKindLogin), signedWithUnsafeGrantee(test, macKey, signed, vectorRecipientID+"\u0085")},
+			{"a user id with a NUL", vectorItemId, string(ItemKindLogin), signedWithUnsafeGrantee(test, macKey, signed, vectorRecipientId+"\x00"+vectorOwnerId)},
+			{"a user id with a C1 control character", vectorItemId, string(ItemKindLogin), signedWithUnsafeGrantee(test, macKey, signed, vectorRecipientId+"\u0085")},
 		},
 		Unsignable: []forgedAccess{
-			{"a user id with a NUL", vectorItemID, string(ItemKindLogin), AccessWithGrantees(unsigned, []PasswordGrantee{{UserID: vectorRecipientID + "\x00" + vectorOwnerID}})},
-			{"a circle id with a NUL", vectorItemID, string(ItemKindLogin), AccessWithGrantees(unsigned, []PasswordGrantee{{CircleID: "\x00" + vectorCircleID}})},
-			{"a user id with a line feed", vectorItemID, string(ItemKindLogin), AccessWithGrantees(unsigned, []PasswordGrantee{{UserID: vectorRecipientID + "\n"}})},
-			{"a user id with a C1 control character", vectorItemID, string(ItemKindLogin), AccessWithGrantees(unsigned, []PasswordGrantee{{UserID: vectorRecipientID + "\u0085"}})},
+			{"a user id with a NUL", vectorItemId, string(ItemKindLogin), AccessWithGrantees(unsigned, []PasswordGrantee{{UserID: vectorRecipientId + "\x00" + vectorOwnerId}})},
+			{"a circle id with a NUL", vectorItemId, string(ItemKindLogin), AccessWithGrantees(unsigned, []PasswordGrantee{{CircleID: "\x00" + vectorCircleId}})},
+			{"a user id with a line feed", vectorItemId, string(ItemKindLogin), AccessWithGrantees(unsigned, []PasswordGrantee{{UserID: vectorRecipientId + "\n"}})},
+			{"a user id with a C1 control character", vectorItemId, string(ItemKindLogin), AccessWithGrantees(unsigned, []PasswordGrantee{{UserID: vectorRecipientId + "\u0085"}})},
 		},
 		ReadCases: buildAccessReadCases(test, accountKey, unsigned),
 	}
@@ -726,11 +726,11 @@ func buildAccessRecordVector(test *testing.T, accountKey []byte, unsigned *Passw
 // grantee and a signature made over it by a signer that does not refuse
 // control characters in ids, so it is the record an attacker with a naive
 // signer would present. The bytes are those of accessMacBytes.
-func signedWithUnsafeGrantee(test *testing.T, macKey []byte, signed *PasswordAccess, userID string) *PasswordAccess {
+func signedWithUnsafeGrantee(test *testing.T, macKey []byte, signed *PasswordAccess, userId string) *PasswordAccess {
 	test.Helper()
 	forged := AccessWithAgentUse(signed, signed.IsUsableByAgent)
 	forged.RecordVersion = signed.RecordVersion
-	forged.Grantees = append(forged.Grantees, PasswordGrantee{UserID: userID})
+	forged.Grantees = append(forged.Grantees, PasswordGrantee{UserID: userId})
 	grantees := []string{}
 	for _, grantee := range forged.Grantees {
 		if grantee.UserID != "" {
@@ -745,7 +745,7 @@ func signedWithUnsafeGrantee(test *testing.T, macKey []byte, signed *PasswordAcc
 		agentUse = "1"
 	}
 	signedBytes := []byte(accessRecordLabel)
-	for _, part := range []string{vectorItemID, string(ItemKindLogin), strconv.Itoa(forged.RecordVersion), agentUse} {
+	for _, part := range []string{vectorItemId, string(ItemKindLogin), strconv.Itoa(forged.RecordVersion), agentUse} {
 		signedBytes = append(append(signedBytes, 0), part...)
 	}
 	signedBytes = append(signedBytes, 0)
@@ -763,7 +763,7 @@ func signedWithUnsafeGrantee(test *testing.T, macKey []byte, signed *PasswordAcc
 // version and its grantees in the other ways JSON allows.
 func buildAccessReadCases(test *testing.T, accountKey []byte, unsigned *PasswordAccess) []accessReadCase {
 	test.Helper()
-	first, err := SignAccess(accountKey, vectorItemID, ItemKindLogin, unsigned, 0)
+	first, err := SignAccess(accountKey, vectorItemId, ItemKindLogin, unsigned, 0)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -778,7 +778,7 @@ func buildAccessReadCases(test *testing.T, accountKey []byte, unsigned *Password
 		}
 		return strings.Replace(canonicalText, from, to, 1)
 	}
-	userKey := `{"userId":"` + vectorRecipientID + `"}`
+	userKey := `{"userId":"` + vectorRecipientId + `"}`
 	macText := base64.StdEncoding.EncodeToString(first.RecordMac)
 	// The last base64 character of 32 bytes carries two unused bits, which
 	// must be zero. Another character with the same top four bits reads as the
@@ -787,25 +787,25 @@ func buildAccessReadCases(test *testing.T, accountKey []byte, unsigned *Password
 	lastValue := strings.IndexByte(base64Alphabet, macText[len(macText)-2])
 	nonCanonicalMac := macText[:len(macText)-2] + string(base64Alphabet[(lastValue&^3)|((lastValue+1)&3)]) + "="
 	return []accessReadCase{
-		{"the version as written by the signer", vectorItemID, string(ItemKindLogin), canonicalText, true, true, 1},
-		{"a version written as 1.0", vectorItemID, string(ItemKindLogin), respelled(`"recordVersion":1,`, `"recordVersion":1.0,`), true, true, 1},
-		{"a version written as 1e0", vectorItemID, string(ItemKindLogin), respelled(`"recordVersion":1,`, `"recordVersion":1e0,`), true, true, 1},
-		{"a version written as text", vectorItemID, string(ItemKindLogin), respelled(`"recordVersion":1,`, `"recordVersion":"1",`), false, false, 0},
-		{"a version with a fraction", vectorItemID, string(ItemKindLogin), respelled(`"recordVersion":1,`, `"recordVersion":1.5,`), false, false, 0},
-		{"a version of null", vectorItemID, string(ItemKindLogin), respelled(`"recordVersion":1,`, `"recordVersion":null,`), false, false, 0},
-		{"a version above the largest safe integer", vectorItemID, string(ItemKindLogin), respelled(`"recordVersion":1,`, `"recordVersion":9007199254740992,`), false, false, 0},
-		{"a circle id of null beside a user id", vectorItemID, string(ItemKindLogin), respelled(userKey, `{"userId":"`+vectorRecipientID+`","circleId":null}`), false, false, 0},
-		{"a signature without padding", vectorItemID, string(ItemKindLogin), respelled(macText, strings.TrimSuffix(macText, "=")), false, false, 0},
-		{"a signature with white space around it", vectorItemID, string(ItemKindLogin), respelled(`"recordMac":"`+macText+`"`, `"recordMac":" `+macText+`\n"`), false, false, 0},
-		{"a signature with unused bits that are not zero", vectorItemID, string(ItemKindLogin), respelled(macText, nonCanonicalMac), false, false, 0},
-		{"a signature of null", vectorItemID, string(ItemKindLogin), respelled(`"`+macText+`"`, `null`), false, false, 0},
-		{"no version", vectorItemID, string(ItemKindLogin), respelled(`"recordVersion":1,`, ``), true, false, 0},
-		{"agent use written as a number", vectorItemID, string(ItemKindLogin), respelled(`"isUsableByAgent":true`, `"isUsableByAgent":1`), false, false, 0},
-		{"a key the record does not have", vectorItemID, string(ItemKindLogin), respelled(`"recordVersion":1,`, `"recordVersion":1,"note":"x",`), false, false, 0},
-		{"a key the grantee does not have", vectorItemID, string(ItemKindLogin), respelled(userKey, `{"userId":"`+vectorRecipientID+`","extra":1}`), false, false, 0},
-		{"a grantee with both ids", vectorItemID, string(ItemKindLogin), respelled(userKey, `{"userId":"`+vectorRecipientID+`","circleId":"`+vectorCircleID+`"}`), false, false, 0},
-		{"a grantee with an empty id", vectorItemID, string(ItemKindLogin), respelled(userKey, `{"userId":""}`), false, false, 0},
-		{"a user id of null beside a circle id", vectorItemID, string(ItemKindLogin), respelled(`{"circleId":"`+vectorCircleID+`"}`, `{"userId":null,"circleId":"`+vectorCircleID+`"}`), false, false, 0},
+		{"the version as written by the signer", vectorItemId, string(ItemKindLogin), canonicalText, true, true, 1},
+		{"a version written as 1.0", vectorItemId, string(ItemKindLogin), respelled(`"recordVersion":1,`, `"recordVersion":1.0,`), true, true, 1},
+		{"a version written as 1e0", vectorItemId, string(ItemKindLogin), respelled(`"recordVersion":1,`, `"recordVersion":1e0,`), true, true, 1},
+		{"a version written as text", vectorItemId, string(ItemKindLogin), respelled(`"recordVersion":1,`, `"recordVersion":"1",`), false, false, 0},
+		{"a version with a fraction", vectorItemId, string(ItemKindLogin), respelled(`"recordVersion":1,`, `"recordVersion":1.5,`), false, false, 0},
+		{"a version of null", vectorItemId, string(ItemKindLogin), respelled(`"recordVersion":1,`, `"recordVersion":null,`), false, false, 0},
+		{"a version above the largest safe integer", vectorItemId, string(ItemKindLogin), respelled(`"recordVersion":1,`, `"recordVersion":9007199254740992,`), false, false, 0},
+		{"a circle id of null beside a user id", vectorItemId, string(ItemKindLogin), respelled(userKey, `{"userId":"`+vectorRecipientId+`","circleId":null}`), false, false, 0},
+		{"a signature without padding", vectorItemId, string(ItemKindLogin), respelled(macText, strings.TrimSuffix(macText, "=")), false, false, 0},
+		{"a signature with white space around it", vectorItemId, string(ItemKindLogin), respelled(`"recordMac":"`+macText+`"`, `"recordMac":" `+macText+`\n"`), false, false, 0},
+		{"a signature with unused bits that are not zero", vectorItemId, string(ItemKindLogin), respelled(macText, nonCanonicalMac), false, false, 0},
+		{"a signature of null", vectorItemId, string(ItemKindLogin), respelled(`"`+macText+`"`, `null`), false, false, 0},
+		{"no version", vectorItemId, string(ItemKindLogin), respelled(`"recordVersion":1,`, ``), true, false, 0},
+		{"agent use written as a number", vectorItemId, string(ItemKindLogin), respelled(`"isUsableByAgent":true`, `"isUsableByAgent":1`), false, false, 0},
+		{"a key the record does not have", vectorItemId, string(ItemKindLogin), respelled(`"recordVersion":1,`, `"recordVersion":1,"note":"x",`), false, false, 0},
+		{"a key the grantee does not have", vectorItemId, string(ItemKindLogin), respelled(userKey, `{"userId":"`+vectorRecipientId+`","extra":1}`), false, false, 0},
+		{"a grantee with both ids", vectorItemId, string(ItemKindLogin), respelled(userKey, `{"userId":"`+vectorRecipientId+`","circleId":"`+vectorCircleId+`"}`), false, false, 0},
+		{"a grantee with an empty id", vectorItemId, string(ItemKindLogin), respelled(userKey, `{"userId":""}`), false, false, 0},
+		{"a user id of null beside a circle id", vectorItemId, string(ItemKindLogin), respelled(`{"circleId":"`+vectorCircleId+`"}`, `{"userId":null,"circleId":"`+vectorCircleId+`"}`), false, false, 0},
 	}
 }
 

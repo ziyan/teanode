@@ -22,7 +22,7 @@ type financeShareWorld struct {
 	checking *models.FinanceAccount
 	card     *models.FinanceAccount
 
-	groceryTransactionID string
+	groceryTransactionId string
 }
 
 func newFinanceShareWorld(t *testing.T, tx db.Transaction) *financeShareWorld {
@@ -66,12 +66,12 @@ func newFinanceShareWorld(t *testing.T, tx db.Transaction) *financeShareWorld {
 		t.Fatalf("CreateSpendingCategory: %s", err)
 	}
 	transactions := financeTransactionsByProviderId(t, tx, agent.ID)
-	world.groceryTransactionID = transactions["transaction-grocer"].ID
-	if _, err := tx.SetTransactionCategorization(agent.ID, world.groceryTransactionID, groceries.ID, models.CategorizedByPerson, nil); err != nil {
+	world.groceryTransactionId = transactions["transaction-grocer"].ID
+	if _, err := tx.SetTransactionCategorization(agent.ID, world.groceryTransactionId, groceries.ID, models.CategorizedByPerson, nil); err != nil {
 		t.Fatalf("SetTransactionCategorization: %s", err)
 	}
 	// What the owner wrote on a charge is not part of any share.
-	if _, err := tx.GetFinanceTransaction(agent.ID, world.groceryTransactionID); err != nil {
+	if _, err := tx.GetFinanceTransaction(agent.ID, world.groceryTransactionId); err != nil {
 		t.Fatalf("GetFinanceTransaction: %s", err)
 	}
 	return world
@@ -265,7 +265,7 @@ func TestAFinanceShareShowsOnlyWhatItsLevelAdds(t *testing.T) {
 			t.Fatalf("transactions at the transactions level: %+v %v", page, err)
 		}
 		newest := page.FinanceTransactions[0]
-		if newest.ID != world.groceryTransactionID || newest.PostedOn != "2026-09-10" || newest.Amount != "-42.1700" ||
+		if newest.ID != world.groceryTransactionId || newest.PostedOn != "2026-09-10" || newest.Amount != "-42.1700" ||
 			newest.CurrencyCode != "USD" || newest.MerchantName != "Corner Grocer" || newest.SpendingCategoryName != "Groceries" {
 			t.Errorf("day, amount, merchant and category: %+v", newest)
 		}

@@ -65,7 +65,7 @@ type financeFixture struct {
 
 const financeFixtureCredential = "https://person:invented-password@bridge.example.com/simplefin"
 
-func newFinanceFixture(t *testing.T, providerURL string) *financeFixture {
+func newFinanceFixture(t *testing.T, providerUrl string) *financeFixture {
 	t.Helper()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	t.Cleanup(closeDatabase)
@@ -75,8 +75,8 @@ func newFinanceFixture(t *testing.T, providerURL string) *financeFixture {
 	configuration.Server.Secret = "a secret long enough to seal things with"
 	configuration.Agent.Finance.OfferedProviders = []string{config.AgentFinanceProviderSimpleFIN}
 	settings := &Settings{Database: database, Configuration: func() *config.Configuration { return configuration }, Instance: "test", Tick: time.Hour}
-	if providerURL != "" {
-		configuration.Agent.Providers = []config.AgentProvider{{Name: "p", Kind: "openai", BaseURL: providerURL, APIKey: "k"}}
+	if providerUrl != "" {
+		configuration.Agent.Providers = []config.AgentProvider{{Name: "p", Kind: "openai", BaseURL: providerUrl, APIKey: "k"}}
 		configuration.Agent.Models.Default = "p:thinker"
 		registry, err := llm.Open(&configuration.Agent)
 		if err != nil {
@@ -109,10 +109,10 @@ func newFinanceFixture(t *testing.T, providerURL string) *financeFixture {
 		if fixture.agent, err = tx.CreateAgent(&models.Agent{UserID: fixture.owner.ID, Enabled: true, IsAlertsEnabled: true}); err != nil {
 			t.Fatalf("CreateAgent: %s", err)
 		}
-		settingsJSON, _ := json.Marshal(models.FinanceSourceSettings{InstitutionName: "Example Credit Union"})
+		settingsJson, _ := json.Marshal(models.FinanceSourceSettings{InstitutionName: "Example Credit Union"})
 		if fixture.source, err = tx.PutAgentSource(&models.AgentKnowledgeSource{
 			AgentID: fixture.agent.ID, Kind: models.SourceFinance, Name: "example-credit-union", Enabled: true, Cron: models.FinanceSourceCron,
-			Specification: models.AgentKnowledgeSpecification{Type: config.AgentFinanceProviderSimpleFIN, Settings: settingsJSON},
+			Specification: models.AgentKnowledgeSpecification{Type: config.AgentFinanceProviderSimpleFIN, Settings: settingsJson},
 		}); err != nil {
 			t.Fatalf("PutAgentSource: %s", err)
 		}

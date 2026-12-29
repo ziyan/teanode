@@ -150,7 +150,7 @@ func (self *alertFixture) mainMessages(t *testing.T) []*models.AgentMessage {
 	return messages
 }
 
-func (self *alertFixture) candidateByID(t *testing.T, candidateId string) *models.AgentAlertCandidate {
+func (self *alertFixture) candidateById(t *testing.T, candidateId string) *models.AgentAlertCandidate {
 	t.Helper()
 	var found *models.AgentAlertCandidate
 	dbtest.RunTransactionOn(t, self.database, func(tx db.Transaction) {
@@ -214,10 +214,10 @@ func TestAlertJobTellsTheBurstAndDropsTheNewsletter(t *testing.T) {
 	if len(messages) != 2 || messages[0].Role != "user" || !strings.HasPrefix(messages[0].Content, models.AlertMarker) || !strings.Contains(messages[0].Content, "alert_id "+alerts[0].ID) || messages[1].Role != "assistant" || messages[1].ID != alerts[0].MessageID || messages[1].Content != alerts[0].AlertText {
 		t.Fatalf("the main conversation carries the alert under its marker: %+v", messages)
 	}
-	if told := fixture.candidateByID(t, burst.ID); told.AlertID != alerts[0].ID {
+	if told := fixture.candidateById(t, burst.ID); told.AlertID != alerts[0].ID {
 		t.Fatalf("the burst is marked told: %+v", told)
 	}
-	if dropped := fixture.candidateByID(t, newsletter.ID); dropped.DroppedAt == nil || dropped.DropReason != "a newsletter" {
+	if dropped := fixture.candidateById(t, newsletter.ID); dropped.DroppedAt == nil || dropped.DropReason != "a newsletter" {
 		t.Fatalf("the newsletter is dropped with its reason: %+v", dropped)
 	}
 	if jobs := fixture.alertJobs(t); len(jobs) != 1 || jobs[0].Status != models.AgentJobDone {
@@ -248,7 +248,7 @@ func TestAlertJobTellsTheBurstInTheFeedInsteadOfTheMainConversation(t *testing.T
 		t.Fatalf("nothing is said in the main conversation: %+v", messages)
 	}
 	alerts := fixture.alerts(t)
-	if len(alerts) != 1 || alerts[0].ConversationID != "" || fixture.candidateByID(t, burst.ID).AlertID != alerts[0].ID {
+	if len(alerts) != 1 || alerts[0].ConversationID != "" || fixture.candidateById(t, burst.ID).AlertID != alerts[0].ID {
 		t.Fatalf("the alert is recorded: %+v", alerts)
 	}
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
@@ -282,7 +282,7 @@ func TestAlertJobSaysEveryAlertAtAnyHour(t *testing.T) {
 	if len(alerts) != 1 || alerts[0].SubjectKey != "school trip form" || alerts[0].IsUrgent {
 		t.Fatalf("an alert that can wait is said at three in the morning: %+v", alerts)
 	}
-	if told := fixture.candidateByID(t, form.ID); told.AlertID != alerts[0].ID {
+	if told := fixture.candidateById(t, form.ID); told.AlertID != alerts[0].ID {
 		t.Fatalf("its candidate is told: %+v", told)
 	}
 	if jobs := fixture.alertJobs(t); len(jobs) != 1 || jobs[0].Status != models.AgentJobDone {
@@ -425,7 +425,7 @@ func TestAlertJobWaitsForTheTurnInFlight(t *testing.T) {
 	if provider.callCount() != 0 || len(fixture.alerts(t)) != 0 || len(fixture.mainMessages(t)) != 0 {
 		t.Fatalf("nothing is decided or said while a turn runs: %d calls, %+v", provider.callCount(), fixture.mainMessages(t))
 	}
-	if waiting := fixture.candidateByID(t, notice.ID); !waiting.IsWaiting() {
+	if waiting := fixture.candidateById(t, notice.ID); !waiting.IsWaiting() {
 		t.Fatalf("the candidate still waits: %+v", waiting)
 	}
 	jobs := fixture.alertJobs(t)
@@ -438,7 +438,7 @@ func TestAlertJobWaitsForTheTurnInFlight(t *testing.T) {
 	if err := fixture.worker.deliverAlert(t.Context(), fixture.run(), main.ID, planned, time.Now()); !errors.Is(err, errTurnRunning) {
 		t.Fatalf("the writing looks again under the lock: %v", err)
 	}
-	if len(fixture.mainMessages(t)) != 0 || !fixture.candidateByID(t, notice.ID).IsWaiting() {
+	if len(fixture.mainMessages(t)) != 0 || !fixture.candidateById(t, notice.ID).IsWaiting() {
 		t.Fatal("nothing is written beside the turn")
 	}
 
@@ -525,7 +525,7 @@ func TestAlertJobDropsWhatIsNoLongerNews(t *testing.T) {
 		t.Fatalf("nothing old is decided: %d calls", provider.callCount())
 	}
 	for _, candidate := range []*models.AgentAlertCandidate{lateCandidate, oldMessage} {
-		if dropped := fixture.candidateByID(t, candidate.ID); dropped.DroppedAt == nil || dropped.DropReason != alertStaleReason {
+		if dropped := fixture.candidateById(t, candidate.ID); dropped.DroppedAt == nil || dropped.DropReason != alertStaleReason {
 			t.Fatalf("dropped as no longer news: %+v", dropped)
 		}
 	}

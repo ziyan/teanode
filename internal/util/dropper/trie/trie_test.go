@@ -374,7 +374,7 @@ func TestToReplicateIssue(t *testing.T) {
 	}
 }
 
-type expectedIPRange struct {
+type expectedIpRange struct {
 	start net.IP
 	end   net.IP
 }
@@ -384,13 +384,13 @@ func TestContains(t *testing.T) {
 	cases := []struct {
 		version     ipVersion
 		inserts     []string
-		expectedIPs []expectedIPRange
+		expectedIps []expectedIpRange
 		name        string
 	}{
 		{
 			ipv4,
 			[]string{"192.168.0.0/24"},
-			[]expectedIPRange{
+			[]expectedIpRange{
 				{net.ParseIP("192.168.0.0"), net.ParseIP("192.168.1.0")},
 			},
 			"basic contains",
@@ -398,7 +398,7 @@ func TestContains(t *testing.T) {
 		{
 			ipv4,
 			[]string{"192.168.0.0/24", "128.168.0.0/24"},
-			[]expectedIPRange{
+			[]expectedIpRange{
 				{net.ParseIP("192.168.0.0"), net.ParseIP("192.168.1.0")},
 				{net.ParseIP("128.168.0.0"), net.ParseIP("128.168.1.0")},
 			},
@@ -418,11 +418,11 @@ func TestContains(t *testing.T) {
 					t.Fatalf("error: %s", err)
 				}
 			}
-			for _, expectedIPRange := range tc.expectedIPs {
+			for _, expectedIpRange := range tc.expectedIps {
 				var contains bool
 				var err error
-				start := expectedIPRange.start
-				for ; !expectedIPRange.end.Equal(start); start = trie.NextIP(start) {
+				start := expectedIpRange.start
+				for ; !expectedIpRange.end.Equal(start); start = trie.NextIP(start) {
 					contains, err = self.Contains(start)
 					if err != nil {
 						t.Fatalf("error: %s", err)
@@ -433,14 +433,14 @@ func TestContains(t *testing.T) {
 				}
 
 				// Check out of bounds ips on both ends
-				contains, err = self.Contains(trie.PreviousIP(expectedIPRange.start))
+				contains, err = self.Contains(trie.PreviousIP(expectedIpRange.start))
 				if err != nil {
 					t.Fatalf("error: %s", err)
 				}
 				if contains {
 					t.Fatalf("not false")
 				}
-				contains, err = self.Contains(trie.NextIP(expectedIPRange.end))
+				contains, err = self.Contains(trie.NextIP(expectedIpRange.end))
 				if err != nil {
 					t.Fatalf("error: %s", err)
 				}

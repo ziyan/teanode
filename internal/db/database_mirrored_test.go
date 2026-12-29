@@ -839,7 +839,7 @@ func TestMirroredMigrationMarksStoredCopies(t *testing.T) {
 	applyFinanceSync(t, database, fixture, full, "2026-09-16")
 	// A SimpleFIN source of the same person with the brokerage fee, which
 	// is not looked at either.
-	var simpleFIN financeFixture
+	var simpleFin financeFixture
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		source, err := tx.PutAgentSource(&models.AgentKnowledgeSource{
 			AgentID: fixture.agentId, Kind: models.SourceWeb, Name: "another credential",
@@ -848,14 +848,14 @@ func TestMirroredMigrationMarksStoredCopies(t *testing.T) {
 		if err != nil {
 			t.Fatalf("PutAgentSource: %s", err)
 		}
-		simpleFIN = financeFixture{agentId: fixture.agentId, sourceId: source.ID}
+		simpleFin = financeFixture{agentId: fixture.agentId, sourceId: source.ID}
 	})
-	setFinanceSourceType(t, database, simpleFIN.sourceId, string(finance.ProviderKindSimpleFIN))
-	simpleFINSync := mirroredBrokerageSync()
-	for index := range simpleFINSync.Added {
-		simpleFINSync.Added[index].ProviderTransactionID = "simplefin-" + simpleFINSync.Added[index].ProviderTransactionID
+	setFinanceSourceType(t, database, simpleFin.sourceId, string(finance.ProviderKindSimpleFIN))
+	simpleFinSync := mirroredBrokerageSync()
+	for index := range simpleFinSync.Added {
+		simpleFinSync.Added[index].ProviderTransactionID = "simplefin-" + simpleFinSync.Added[index].ProviderTransactionID
 	}
-	applyFinanceSync(t, database, simpleFIN, simpleFINSync, "2026-09-16")
+	applyFinanceSync(t, database, simpleFin, simpleFinSync, "2026-09-16")
 	var detected map[string]string
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		detected = duplicateOfByProviderId(t, tx, fixture.agentId)

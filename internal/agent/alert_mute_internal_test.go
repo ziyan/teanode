@@ -146,7 +146,7 @@ func TestTheAlertJobKeepsTheMutes(t *testing.T) {
 	if provider.callCount() != 0 {
 		t.Fatalf("nothing left to decide, so no model is asked: %d calls", provider.callCount())
 	}
-	if dropped := fixture.candidateByID(t, early.ID); dropped.DroppedAt == nil || dropped.DropReason != alertMutedReason {
+	if dropped := fixture.candidateById(t, early.ID); dropped.DroppedAt == nil || dropped.DropReason != alertMutedReason {
 		t.Fatalf("the candidate from before the mute is dropped as muted: %+v", dropped)
 	}
 
@@ -156,7 +156,7 @@ func TestTheAlertJobKeepsTheMutes(t *testing.T) {
 	if alerts := fixture.alerts(t); len(alerts) != 0 {
 		t.Fatalf("a muted subject is not said: %+v", alerts)
 	}
-	if dropped := fixture.candidateByID(t, form.ID); dropped.DroppedAt == nil || dropped.DropReason != alertMutedReason {
+	if dropped := fixture.candidateById(t, form.ID); dropped.DroppedAt == nil || dropped.DropReason != alertMutedReason {
 		t.Fatalf("its candidate is dropped as muted: %+v", dropped)
 	}
 }
@@ -296,7 +296,7 @@ func TestMuteFromAnAlertHoldsWhateverTheModelCallsTheNext(t *testing.T) {
 	if provider.callCount() != calls {
 		t.Fatalf("no model is asked about what is muted: %d calls", provider.callCount()-calls)
 	}
-	if dropped := fixture.candidateByID(t, late.ID); dropped.DropReason != alertMutedReason {
+	if dropped := fixture.candidateById(t, late.ID); dropped.DropReason != alertMutedReason {
 		t.Fatalf("dropped as muted: %+v", dropped)
 	}
 }

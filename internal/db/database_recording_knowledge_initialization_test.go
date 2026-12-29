@@ -65,8 +65,8 @@ func TestRecordingKnowledgeInitializationRecoversOnceWithModelsDisabled(test *te
 		if err != nil || len(publishedDocuments) != 1 {
 			test.Fatal(err)
 		}
-		citationURL, err := url.Parse(publishedDocuments[0].URL)
-		if err != nil || citationURL.Query().Get("version") != fixture.transcriptRun.ID || citationURL.Query().Get("startMS") != "2000" || citationURL.Query().Get("endMS") != "3000" {
+		citationUrl, err := url.Parse(publishedDocuments[0].URL)
+		if err != nil || citationUrl.Query().Get("version") != fixture.transcriptRun.ID || citationUrl.Query().Get("startMS") != "2000" || citationUrl.Query().Get("endMS") != "3000" {
 			test.Fatal("citation does not select the original version and interval", err)
 		}
 

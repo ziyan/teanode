@@ -30,18 +30,18 @@ func verifyingKey(test *testing.T, xCoordinate, yCoordinate []byte) *ecdsa.Publi
 }
 
 func TestNewPasskey(test *testing.T) {
-	credentialID, privateKey, err := NewPasskey()
+	credentialId, privateKey, err := NewPasskey()
 	if err != nil {
 		test.Fatal(err)
 	}
-	if len(credentialID) != CredentialIDLength {
-		test.Fatalf("credential id is %d bytes", len(credentialID))
+	if len(credentialId) != CredentialIDLength {
+		test.Fatalf("credential id is %d bytes", len(credentialId))
 	}
 	if _, err := parsePasskeyPrivateKey(privateKey); err != nil {
 		test.Fatalf("the private key does not read back as PKCS#8: %v", err)
 	}
-	otherID, otherKey, _ := NewPasskey()
-	if bytes.Equal(credentialID, otherID) || bytes.Equal(privateKey, otherKey) {
+	otherId, otherKey, _ := NewPasskey()
+	if bytes.Equal(credentialId, otherId) || bytes.Equal(privateKey, otherKey) {
 		test.Fatal("two passkeys are equal")
 	}
 }
@@ -78,17 +78,17 @@ func TestCOSEPublicKey(test *testing.T) {
 func TestRegistrationAuthenticatorData(test *testing.T) {
 	privateKey, _ := passkeyFromScalar(sequentialBytes(0x11, 32))
 	cose, _ := COSEPublicKey(privateKey)
-	credentialID := sequentialBytes(0xc0, CredentialIDLength)
+	credentialId := sequentialBytes(0xc0, CredentialIDLength)
 	relyingPartyHash := sha256.Sum256([]byte("example.com"))
 
-	verified, err := RegistrationAuthenticatorData("example.com", credentialID, cose, true)
+	verified, err := RegistrationAuthenticatorData("example.com", credentialId, cose, true)
 	if err != nil {
 		test.Fatal(err)
 	}
 	if verified[32] != 0x5d {
 		test.Fatalf("verified flags = %#x", verified[32])
 	}
-	unverified, _ := RegistrationAuthenticatorData("example.com", credentialID, cose, false)
+	unverified, _ := RegistrationAuthenticatorData("example.com", credentialId, cose, false)
 	if unverified[32] != 0x59 {
 		test.Fatalf("unverified flags = %#x", unverified[32])
 	}
@@ -105,7 +105,7 @@ func TestRegistrationAuthenticatorData(test *testing.T) {
 	if string(verified[37:53]) != "TEANODEPASSWORDS" {
 		test.Errorf("AAGUID = %q", verified[37:53])
 	}
-	if !bytes.Equal(verified[53:55], []byte{0, 16}) || !bytes.Equal(verified[55:71], credentialID) || !bytes.Equal(verified[71:], cose) {
+	if !bytes.Equal(verified[53:55], []byte{0, 16}) || !bytes.Equal(verified[55:71], credentialId) || !bytes.Equal(verified[71:], cose) {
 		test.Error("credential id or public key")
 	}
 

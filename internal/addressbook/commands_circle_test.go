@@ -148,31 +148,31 @@ func TestDeletingACircleContactByIDNeverDeletesTheOwnContactOfTheSameID(test *te
 	fixture := newCircleBookFixture(test)
 	circleCard := "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:urn:uuid:shared-name\r\nFN:Circle Kim\r\nEND:VCARD\r\n"
 	ownCard := "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:urn:uuid:shared-name\r\nFN:Own Kim\r\nEND:VCARD\r\n"
-	var circleID, ownID string
+	var circleId, ownId string
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
 		for _, each := range []struct {
-			bookID, card string
+			bookId, card string
 			identifier   *string
-		}{{fixture.circleBook.ID, circleCard, &circleID}, {fixture.adminOwnBook.ID, ownCard, &ownID}} {
+		}{{fixture.circleBook.ID, circleCard, &circleId}, {fixture.adminOwnBook.ID, ownCard, &ownId}} {
 			parsed, err := contacts.Parse([]byte(each.card))
 			if err != nil {
 				test.Fatal(err)
 			}
 			// Both are filed under the same name, as a client that names a
 			// card after its UID does.
-			kept, err := transaction.PutContact(&models.Contact{ID: "kim.vcf", AddressBookID: each.bookID, UID: parsed.UID, ETag: contacts.ETag(parsed.Card), Card: string(parsed.Card), Name: parsed.Name})
+			kept, err := transaction.PutContact(&models.Contact{ID: "kim.vcf", AddressBookID: each.bookId, UID: parsed.UID, ETag: contacts.ETag(parsed.Card), Card: string(parsed.Card), Name: parsed.Name})
 			if err != nil {
 				test.Fatal(err)
 			}
 			*each.identifier = kept.ID
 		}
 	})
-	if circleID != ownID {
-		test.Fatalf("the two contacts share an id: %q %q", circleID, ownID)
+	if circleId != ownId {
+		test.Fatalf("the two contacts share an id: %q %q", circleId, ownId)
 	}
 
 	// Named by the circle's book, only the circle's is deleted.
-	if err := New(fixture.database).Delete(test.Context(), fixture.admin, fixture.circleBook.ID, circleID); err != nil {
+	if err := New(fixture.database).Delete(test.Context(), fixture.admin, fixture.circleBook.ID, circleId); err != nil {
 		test.Fatalf("delete the circle's contact: %s", err)
 	}
 	if count := dbtest.QueryString(test, fixture.database, `SELECT count(*)::text FROM contact WHERE name = 'Own Kim'`); count != "1" {
@@ -184,10 +184,10 @@ func TestDeletingACircleContactByIDNeverDeletesTheOwnContactOfTheSameID(test *te
 
 	// Named by the circle's book, a contact that is not in it is not found,
 	// even though the person has one of that id in their own.
-	if err := New(fixture.database).Delete(test.Context(), fixture.admin, fixture.circleBook.ID, ownID); !errors.Is(err, db.ErrNotFound) {
+	if err := New(fixture.database).Delete(test.Context(), fixture.admin, fixture.circleBook.ID, ownId); !errors.Is(err, db.ErrNotFound) {
 		test.Fatalf("the circle's book does not hold it: %v", err)
 	}
-	if _, err := New(fixture.database).RemovePicture(test.Context(), fixture.admin, fixture.circleBook.ID, ownID); !errors.Is(err, db.ErrNotFound) {
+	if _, err := New(fixture.database).RemovePicture(test.Context(), fixture.admin, fixture.circleBook.ID, ownId); !errors.Is(err, db.ErrNotFound) {
 		test.Fatalf("nor does its picture come off: %v", err)
 	}
 	if count := dbtest.QueryString(test, fixture.database, `SELECT count(*)::text FROM contact WHERE name = 'Own Kim'`); count != "1" {

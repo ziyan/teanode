@@ -71,8 +71,8 @@ func TestCompactionDoesNotCarryAPrivateNote(t *testing.T) {
 		owner, _ = tx.CreateUser(&models.User{Username: "alice", Name: "Alice Example"})
 		found, _ = tx.CreateAgent(&models.Agent{UserID: owner.ID, Enabled: true, Name: "Bertie"})
 		conversation, _ = tx.CreateAgentConversation(&models.AgentConversation{AgentID: found.ID, Kind: models.AgentConversationMain, LastAt: time.Now()})
-		add := func(role, content, name, callID string, calls ...models.AgentToolCall) {
-			if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: conversation.ID, Role: role, Content: content, Name: name, ToolCallID: callID, ToolCalls: calls}); err != nil {
+		add := func(role, content, name, callId string, calls ...models.AgentToolCall) {
+			if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: conversation.ID, Role: role, Content: content, Name: name, ToolCallID: callId, ToolCalls: calls}); err != nil {
 				t.Fatal(err)
 			}
 		}

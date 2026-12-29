@@ -247,7 +247,7 @@ func TestTheFeedCursorOfNothingIsNoCursor(t *testing.T) {
 // decision still waiting; one already closed is left out, another person's
 // card is never touched, and a restore brings back what was dismissed except
 // what a choice settled.
-func TestDismissingCardsByIdsStackAndReadAndRestoringThem(t *testing.T) {
+func TestDismissingCardsByIDsStackAndReadAndRestoringThem(t *testing.T) {
 	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()

@@ -11,7 +11,7 @@ import (
 
 // Two runs whose providers both numbered their first call "call_1" raise
 // two cards, and each is found, answered and closed on its own.
-func TestCardsWithTheSameCallIdInTwoRunsAreTwoCards(t *testing.T) {
+func TestCardsWithTheSameCallIDInTwoRunsAreTwoCards(t *testing.T) {
 	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()

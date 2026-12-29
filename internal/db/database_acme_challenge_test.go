@@ -11,7 +11,7 @@ import (
 
 // An answer put by one transaction is found by another, until it expires or is
 // deleted, and a kind that does not match is not found.
-func TestAcmeChallengePutFindDelete(t *testing.T) {
+func TestACMEChallengePutFindDelete(t *testing.T) {
 	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
@@ -51,7 +51,7 @@ func TestAcmeChallengePutFindDelete(t *testing.T) {
 
 // Putting an answer removes the ones that expired, which an instance that
 // stopped in the middle of an order never cleaned up.
-func TestAcmeChallengePutRemovesExpired(t *testing.T) {
+func TestACMEChallengePutRemovesExpired(t *testing.T) {
 	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()

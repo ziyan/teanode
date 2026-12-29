@@ -183,7 +183,7 @@ func TestACompactionStartsFromTheStoredMark(t *testing.T) {
 	run, conversation := newCheckpointTestRun(t, database, true)
 
 	var history []llm.ChatMessage
-	var markID string
+	var markId string
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		for index := 0; index < 8; index++ {
 			role := "user"
@@ -196,20 +196,20 @@ func TestACompactionStartsFromTheStoredMark(t *testing.T) {
 			}
 			history = append(history, llm.ChatMessage{Role: llm.Role(role), Content: message.Content, SourceID: message.ID})
 			if index == 5 {
-				markID = message.ID
+				markId = message.ID
 			}
 		}
 		if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: conversation.ID, Role: roleCompaction, Content: "Note through the sixth message."}); err != nil {
 			t.Fatalf("AppendAgentMessage: %s", err)
 		}
 		if _, err := tx.UpdateAgentConversation(conversation.ID, func(row *models.AgentConversation) error {
-			row.CompactedThrough = markID
+			row.CompactedThrough = markId
 			return nil
 		}); err != nil {
 			t.Fatalf("UpdateAgentConversation: %s", err)
 		}
 	})
-	run.settings.Conversation.CompactedThrough = markID
+	run.settings.Conversation.CompactedThrough = markId
 
 	// The tail the retry keeps starts before the mark: everything it would
 	// read is in the stored note, so no model is asked and the mark stays.
@@ -221,8 +221,8 @@ func TestACompactionStartsFromTheStoredMark(t *testing.T) {
 		t.Fatalf("the stored note and what follows the mark are what is left, got %+v", compacted)
 	}
 	through := dbtest.QueryString(t, database, `SELECT coalesce("compacted_through", '') FROM "agent_conversation" WHERE "id" = '`+conversation.ID+`'`)
-	if through != markID {
-		t.Fatalf("the mark moved backward or at all: %q, want %q", through, markID)
+	if through != markId {
+		t.Fatalf("the mark moved backward or at all: %q, want %q", through, markId)
 	}
 }
 
