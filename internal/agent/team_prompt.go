@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Permission prompts of a project that always says yes. Only a prompt to run a
@@ -137,6 +138,7 @@ func (self *Agent) answerCommandPrompt(agentId string, attached *attachedCompute
 func (self *Agent) answerWaitingPrompts(agentId, projectId string) {
 	self.waitGroup.Add(1)
 	go func() {
+		defer deferutil.Recover()
 		defer self.waitGroup.Done()
 		view, err := self.viewTeam(self.ctx, agentId)
 		if err != nil {

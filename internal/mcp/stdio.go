@@ -195,7 +195,10 @@ func (self *StdioTransport) Close() error {
 		return nil
 	}
 	done := make(chan error, 1)
-	go func() { done <- self.command.Wait() }()
+	go func() {
+		defer deferutil.Recover()
+		done <- deferutil.Protect(self.command.Wait)
+	}()
 	select {
 	case <-done:
 	case <-time.After(3 * time.Second):

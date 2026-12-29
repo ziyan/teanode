@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // A provider paid for by a subscription rather than by the token spends an
@@ -79,6 +81,7 @@ func (self *Registry) KeepPlanUsage(keep func(provider string, usage *PlanUsage)
 		name := name
 		reporter.onPlanUsage(func(usage *PlanUsage) {
 			go func() {
+				defer deferutil.Recover()
 				serialized.Lock()
 				defer serialized.Unlock()
 				keep(name, usage)

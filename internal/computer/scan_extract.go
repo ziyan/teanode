@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf8"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // readFile reads one file, sniffs it, refuses it or extracts it.
@@ -231,7 +233,10 @@ func extractOffice(ctx context.Context, path, key string) (string, error) {
 		return "", err
 	}
 	finished := make(chan error, 1)
-	go func() { finished <- command.Wait() }()
+	go func() {
+		defer deferutil.Recover()
+		finished <- deferutil.Protect(command.Wait)
+	}()
 	select {
 	case err := <-finished:
 		if err != nil {

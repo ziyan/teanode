@@ -13,6 +13,7 @@ package browser
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -22,6 +23,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // connection is one DevTools websocket: commands out, responses and events
@@ -71,17 +74,22 @@ func dial(ctx context.Context, address string) (*connection, error) {
 }
 
 func (self *connection) read() {
+	defer deferutil.Recover()
 	defer close(self.closed)
+	failure := errors.New("browser: what the browser said could not be read")
+	defer func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.failure = failure
+		for id, channel := range self.pending {
+			delete(self.pending, id)
+			close(channel)
+		}
+	}()
 	for {
 		_, data, err := self.socket.ReadMessage()
 		if err != nil {
-			self.mutex.Lock()
-			self.failure = fmt.Errorf("browser: the connection closed: %w", err)
-			for id, channel := range self.pending {
-				delete(self.pending, id)
-				close(channel)
-			}
-			self.mutex.Unlock()
+			failure = fmt.Errorf("browser: the connection closed: %w", err)
 			return
 		}
 		var decoded message

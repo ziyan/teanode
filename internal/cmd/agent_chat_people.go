@@ -11,6 +11,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Chats from a terminal: conversations with other people in them. A chat is
@@ -815,6 +816,7 @@ func runChatFollow(ctx context.Context, command *cli.Command, connection *client
 	}()
 	waitGroup.Add(1)
 	go func() {
+		defer deferutil.Recover()
 		defer waitGroup.Done()
 		ticker := time.NewTicker(chatPollEvery)
 		defer ticker.Stop()

@@ -101,6 +101,7 @@ func (self *locationEventHub) subscribe(database db.Database, viewerUserId strin
 // drop the person), and those of the people the location reaches now, decided
 // for all of them by one query.
 func (self *locationEventHub) deliver(database db.Database, payload string) {
+	defer deferutil.Recover()
 	var event db.LocationEvent
 	if json.Unmarshal([]byte(payload), &event) != nil || event.UserID == "" {
 		return

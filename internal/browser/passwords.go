@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // The pieces the browser tool needs to sign in with an item of Passwords:
@@ -315,6 +317,7 @@ func (self *Context) PrepareToFill(ctx context.Context) {
 	}
 	events, stopListening := self.browser.connection.listen(sessionId)
 	go func() {
+		defer deferutil.Recover()
 		defer stopListening()
 		for {
 			select {
@@ -647,6 +650,7 @@ func (self *Context) AddPasskey(ctx context.Context, passkey Passkey) error {
 	self.heldPasskey = held
 	self.mutex.Unlock()
 	go func() {
+		defer deferutil.Recover()
 		defer stopListening()
 		timer := time.NewTimer(lifetime)
 		defer timer.Stop()

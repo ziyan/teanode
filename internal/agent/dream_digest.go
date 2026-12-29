@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // dreamDigest works through what arrived and files what it taught.
@@ -205,14 +206,18 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 		slots <- struct{}{}
 		group.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer group.Done()
 			defer func() { <-slots }()
 			var answered bool
-			if isInParts {
-				_, answered = self.digestInParts(ctx, run, batch[0], budget, complete)
-			} else {
-				_, answered = self.digestBatch(ctx, run, batch, budget, record.Coarse, complete)
-			}
+			_ = deferutil.Protect(func() error {
+				if isInParts {
+					_, answered = self.digestInParts(ctx, run, batch[0], budget, complete)
+				} else {
+					_, answered = self.digestBatch(ctx, run, batch, budget, record.Coarse, complete)
+				}
+				return nil
+			})
 			mutex.Lock()
 			defer mutex.Unlock()
 			if !answered {

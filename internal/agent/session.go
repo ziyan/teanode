@@ -12,6 +12,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -310,6 +311,7 @@ func (self *Agent) sweepSessions() {
 	for _, one := range stale {
 		log.Noticef("closing session %s: nothing has touched it in %s", one.id, sessionIdle)
 		go func(computer *attachedComputer, id string) {
+			defer deferutil.Recover()
 			ctx, cancel := context.WithTimeout(context.Background(), deviceAnswerWait)
 			defer cancel()
 			_ = computer.CloseSession(ctx, id)

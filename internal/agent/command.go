@@ -143,13 +143,18 @@ func (self *Agent) listenCommands() {
 		defer deferutil.Recover()
 		defer self.waitGroup.Done()
 		for payload := range payloads {
-			var command RunCommand
-			if err := json.Unmarshal([]byte(payload), &command); err != nil || command.Instance == self.settings.Instance {
-				continue
-			}
-			if run := self.FindRun(command.RunID); run != nil {
-				self.Apply(run, command)
-			}
+			self.hearCommand(payload)
 		}
 	}()
+}
+
+func (self *Agent) hearCommand(payload string) {
+	defer deferutil.Recover()
+	var command RunCommand
+	if err := json.Unmarshal([]byte(payload), &command); err != nil || command.Instance == self.settings.Instance {
+		return
+	}
+	if run := self.FindRun(command.RunID); run != nil {
+		self.Apply(run, command)
+	}
 }

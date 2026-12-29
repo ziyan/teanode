@@ -392,23 +392,32 @@ func (self *dbStore) watch() {
 		case <-self.stop:
 			return
 		case <-ticker.C:
-			version, err := self.database.ConfigurationVersion()
-			if err != nil {
-				log.Warningf("could not check the configuration version: %s", err)
-				continue
-			}
-			self.mutex.RLock()
-			current := self.version
-			self.mutex.RUnlock()
-			if version == current {
-				continue
-			}
-			log.Noticef("the configuration changed elsewhere, from version %d to %d; reloading", current, version)
-			if err := self.Reload(); err != nil {
-				log.Errorf("could not reload the configuration: %s", err)
-			}
+			self.reloadWhenChanged()
 		}
 	}
+}
+
+func (self *dbStore) reloadWhenChanged() {
+	defer deferutil.Recover()
+	version, err := self.database.ConfigurationVersion()
+	if err != nil {
+		log.Warningf("could not check the configuration version: %s", err)
+		return
+	}
+	current := self.currentVersion()
+	if version == current {
+		return
+	}
+	log.Noticef("the configuration changed elsewhere, from version %d to %d; reloading", current, version)
+	if err := self.Reload(); err != nil {
+		log.Errorf("could not reload the configuration: %s", err)
+	}
+}
+
+func (self *dbStore) currentVersion() int64 {
+	self.mutex.RLock()
+	defer self.mutex.RUnlock()
+	return self.version
 }
 
 func (self *dbStore) notify(configuration *Configuration) {

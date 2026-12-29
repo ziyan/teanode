@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/voice"
 	"github.com/ziyan/teanode/internal/voicemessage"
 )
@@ -441,11 +442,15 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 	usageModel := provider.Name + ":" + model
 	read := make(chan error, 1)
 	go func() {
-		read <- session.Read(func(event *voice.Event) { _ = socket.say(event) }, func(usage *voice.Usage) {
-			agent.RecordUsage(self.database, found.ID, "", usageModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, AudioInputTokens: usage.AudioInputTokens, CompletionTokens: usage.OutputTokens})
+		defer deferutil.Recover()
+		read <- deferutil.Protect(func() error {
+			return session.Read(func(event *voice.Event) { _ = socket.say(event) }, func(usage *voice.Usage) {
+				agent.RecordUsage(self.database, found.ID, "", usageModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, AudioInputTokens: usage.AudioInputTokens, CompletionTokens: usage.OutputTokens})
+			})
 		})
 	}()
 	go func() {
+		defer deferutil.Recover()
 		select {
 		case err := <-read:
 			if err != nil {
@@ -501,6 +506,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 		speaking[answerSegmentID] = piece
 		speakingMutex.Unlock()
 		go func() {
+			defer deferutil.Recover()
 			defer func() {
 				speakingMutex.Lock()
 				// Unless a cancellation already let it go, and the id was

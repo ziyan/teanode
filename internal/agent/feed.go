@@ -173,21 +173,28 @@ func (self *Agent) startFeed() {
 	}
 	self.waitGroup.Add(1)
 	go func() {
+		defer deferutil.Recover()
 		defer self.waitGroup.Done()
 		for payload := range payloads {
-			var received relayed
-			if err := json.Unmarshal([]byte(payload), &received); err != nil || received.Instance == self.settings.Instance {
-				continue
-			}
-			// A title or a reaction is of no run, and there is no run of
-			// it to stop or answer.
-			if received.Event.RunID != "" {
-				self.noteForeignEvent(received.Event)
-			}
-			self.publish(received.Event, false)
+			self.hearRelayed(payload)
 		}
 	}()
 	self.listenCommands()
+}
+
+// hearRelayed shows here what happened on another instance.
+func (self *Agent) hearRelayed(payload string) {
+	defer deferutil.Recover()
+	var received relayed
+	if err := json.Unmarshal([]byte(payload), &received); err != nil || received.Instance == self.settings.Instance {
+		return
+	}
+	// A title or a reaction is of no run, and there is no run of it to stop
+	// or answer.
+	if received.Event.RunID != "" {
+		self.noteForeignEvent(received.Event)
+	}
+	self.publish(received.Event, false)
 }
 
 // runRelay drains the queue into notifications until the agent stops.

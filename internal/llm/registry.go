@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // modelsCacheLifetime is how long a provider's model list is kept. Five
@@ -206,6 +207,7 @@ func (self *Registry) KeepRefreshTokens(keep func(provider, refreshToken string)
 		name := name
 		signer.onRotated(func(string) {
 			go func() {
+				defer deferutil.Recover()
 				serialized.Lock()
 				defer serialized.Unlock()
 				keep(name, signer.refreshToken())

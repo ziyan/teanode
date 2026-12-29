@@ -3,7 +3,6 @@ package periodic
 
 import (
 	"context"
-	"runtime/debug"
 	"sync"
 	"time"
 
@@ -70,11 +69,7 @@ func (self *periodic) Stop() {
 }
 
 func (self *periodic) run() {
-	defer func() {
-		if message := recover(); message != nil {
-			log.Fatalf("panic: %s: %s\n%s", self.settings.Name, message, string(debug.Stack()))
-		}
-	}()
+	defer deferutil.RecoverWith(self.settings.Name)
 	// The context Stop cancels, not a fresh background one. Handing every
 	// handler a context nothing could cancel meant a job that blocked --
 	// an external fetch with no deadline, say -- was still running when

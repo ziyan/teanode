@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/travel/rebuild"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Ask: the person talking to their agent. A turn is started here, runs in
@@ -1883,6 +1884,7 @@ func (self *graph) AgentRunEvents(ctx context.Context, arguments ReadAgentRunArg
 	}
 	channel := make(chan *agent.Event)
 	go func() {
+		defer deferutil.Recover()
 		defer close(channel)
 		defer unsubscribe()
 		for {
@@ -1951,6 +1953,7 @@ func (self *graph) AgentConversationEvents(ctx context.Context, arguments ReadAg
 	}
 	channel := make(chan *agent.Event)
 	go func() {
+		defer deferutil.Recover()
 		defer close(channel)
 		defer unsubscribe()
 		// An event of the worker's feed replayed and then published again is

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 )
 
@@ -301,6 +302,7 @@ func (self *Context) Reset(ctx context.Context) error {
 // guardRequests answers every paused request of one session: continued when
 // its host is allowed, failed otherwise. It ends when done is closed.
 func (self *Context) guardRequests(sessionId string, done <-chan struct{}) {
+	defer deferutil.Recover()
 	events, stop := self.browser.connection.listen(sessionId)
 	defer stop()
 	for {

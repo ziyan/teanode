@@ -13,6 +13,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/spamfilter"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Reputation lookups in public block lists.
@@ -144,6 +145,7 @@ func (self *Strainer) dnsChecks(ctx context.Context, message *spamfilter.Message
 	for index, asked := range queries {
 		waitGroup.Add(1)
 		go func(index int, asked query) {
+			defer deferutil.Recover()
 			defer waitGroup.Done()
 
 			listed, err := self.listed(ctx, asked.list.Zone, asked.subject)

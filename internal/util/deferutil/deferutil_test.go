@@ -1,6 +1,8 @@
 package deferutil_test
 
 import (
+	"errors"
+	"strings"
 	"sync"
 	"testing"
 
@@ -46,4 +48,20 @@ func TestRecoverWith(t *testing.T) {
 	}()
 
 	waitGroup.Wait()
+}
+
+// TestProtectSaysWhatPanicked checks that somebody waiting for an outcome gets
+// one, whatever happens in what they wait for.
+func TestProtectSaysWhatPanicked(t *testing.T) {
+	t.Parallel()
+	if err := deferutil.Protect(func() error { return nil }); err != nil {
+		t.Errorf("a run that worked answers %v", err)
+	}
+	failure := errors.New("it did not work")
+	if err := deferutil.Protect(func() error { return failure }); !errors.Is(err, failure) {
+		t.Errorf("a run that failed answers %v", err)
+	}
+	if err := deferutil.Protect(func() error { panic("a bug") }); err == nil || !strings.Contains(err.Error(), "a bug") {
+		t.Errorf("a run that panicked answers %v", err)
+	}
 }

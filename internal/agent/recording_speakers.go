@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recording"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // CurateRecordingSpeakers derives clean references only from explicit confirmed intervals.
@@ -320,6 +321,7 @@ func (self *Agent) WakeRecordingSpeakerCuration(userId, recordingId string) {
 		return
 	}
 	go func() {
+		defer deferutil.Recover()
 		defer recordingCurationInFlight.Delete(curationKey)
 		ctx, cancel := context.WithTimeout(self.ctx, 2*time.Minute)
 		defer cancel()

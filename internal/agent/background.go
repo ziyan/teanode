@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // Background commands: the ones the agent left running on the person's
@@ -184,6 +185,7 @@ func (self *Agent) queueWakeLocked(conversationId string, wake *backgroundWake, 
 	wake.isQueued = true
 	self.waitGroup.Add(1)
 	go func() {
+		defer deferutil.Recover()
 		defer self.waitGroup.Done()
 		select {
 		case <-time.After(wait):
@@ -357,6 +359,7 @@ func (self *Agent) tryWakeForBackground(conversationId string, wake *backgroundW
 // acknowledgeBackground tells the computer the server has heard that one
 // ended, so it is not said again.
 func (self *Agent) acknowledgeBackground(attached *attachedComputer, id string) {
+	defer deferutil.Recover()
 	ctx, cancel := context.WithTimeout(self.ctx, deviceAnswerWait)
 	defer cancel()
 	if _, err := attached.Ask(ctx, "background_acknowledge", &computer.BackgroundAcknowledgeArguments{IDs: []string{id}}, deviceAnswerWait); err != nil {
@@ -564,6 +567,7 @@ func (self *Agent) BackgroundCommands(ctx context.Context, agentId string) ([]*B
 		}
 		waitGroup.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer waitGroup.Done()
 			// A computer that does not answer is left out rather than
 			// taking the others' list down with it; the dashboard asks

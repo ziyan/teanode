@@ -23,6 +23,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -131,9 +132,12 @@ func runEvaluateScenario(ctx context.Context, command *cli.Command) error {
 		slots <- struct{}{}
 		group.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer group.Done()
 			defer func() { <-slots }()
-			if err := runOneScenario(ctx, command, path, output, configuration, sources, keepRefreshTokens); err != nil {
+			if err := deferutil.Protect(func() error {
+				return runOneScenario(ctx, command, path, output, configuration, sources, keepRefreshTokens)
+			}); err != nil {
 				failed.Lock()
 				failures = append(failures, path+": "+err.Error())
 				failed.Unlock()
@@ -393,9 +397,12 @@ func runEvaluateAskAgain(ctx context.Context, command *cli.Command) error {
 		slots <- struct{}{}
 		group.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer group.Done()
 			defer func() { <-slots }()
-			if err := askOneScenarioAgain(ctx, command, path, configuration, sources, keepRefreshTokens); err != nil {
+			if err := deferutil.Protect(func() error {
+				return askOneScenarioAgain(ctx, command, path, configuration, sources, keepRefreshTokens)
+			}); err != nil {
 				failed.Lock()
 				failures = append(failures, path+": "+err.Error())
 				failed.Unlock()

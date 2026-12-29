@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // openAI speaks the chat completion API. It is what OpenAI serves and what
@@ -437,6 +439,7 @@ func (self *openAI) ChatStream(ctx context.Context, request *ChatRequest) (<-cha
 	}
 	events := make(chan StreamEvent, 16)
 	go func() {
+		defer deferutil.Recover()
 		defer close(events)
 		defer func() { _ = body.Close() }()
 		response := &ChatResponse{FinishReason: "stop"}
@@ -647,6 +650,7 @@ func (self *openAI) responses(ctx context.Context, request *ChatRequest) (<-chan
 	}
 	events := make(chan StreamEvent, 16)
 	go func() {
+		defer deferutil.Recover()
 		defer close(events)
 		defer func() { _ = answer.Body.Close() }()
 		wire.read(answer, request.Model, events)

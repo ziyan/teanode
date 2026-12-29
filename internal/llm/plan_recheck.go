@@ -3,6 +3,8 @@ package llm
 import (
 	"context"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // planRecheckTimeout bounds one question to a spent plan.
@@ -18,6 +20,7 @@ func (self *Registry) OnProviderBack(onProviderBack func(provider string)) {
 }
 
 func (self *Registry) providerBack(provider string) {
+	defer deferutil.Recover()
 	self.backMutex.Lock()
 	onProviderBack := self.onProviderBack
 	self.backMutex.Unlock()
@@ -44,6 +47,7 @@ func (self *Registry) recheckPlan(entry *providerEntry, limited *limitedProvider
 	self.rechecking[name] = true
 	self.recheckingMutex.Unlock()
 	go func() {
+		defer deferutil.Recover()
 		for {
 			if self.recheckPlanOnce(entry, limited) {
 				continue
@@ -66,6 +70,7 @@ func (self *Registry) recheckPlan(entry *providerEntry, limited *limitedProvider
 // recheckPlanOnce waits for the hold to run out and asks once, and says
 // whether the plan is still spent.
 func (self *Registry) recheckPlanOnce(entry *providerEntry, limited *limitedProvider) bool {
+	defer deferutil.Recover()
 	isSpent, until := entry.hold.isSpentPlan()
 	if !isSpent {
 		return false

@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // MessageLimit is the most characters one message may carry.
@@ -436,6 +438,7 @@ func (self *Client) session(ctx context.Context, address, sessionId string, sequ
 			}
 			heartbeat = time.NewTicker(interval)
 			go func() {
+				defer deferutil.Recover()
 				for {
 					select {
 					case <-heartbeat.C:

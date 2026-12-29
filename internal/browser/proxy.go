@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 	"github.com/ziyan/teanode/internal/util/security"
 )
@@ -84,7 +85,10 @@ func newGuardedProxy(listen, announceHost string, allowedHosts map[string]bool, 
 		allowed:      allowed,
 	}
 	self.server = &http.Server{Handler: self, ReadHeaderTimeout: proxyDialTimeout}
-	go func() { _ = self.server.Serve(listener) }()
+	go func() {
+		defer deferutil.Recover()
+		_ = self.server.Serve(listener)
+	}()
 	return self, nil
 }
 
@@ -166,8 +170,13 @@ func (self *guardedProxy) connect(response http.ResponseWriter, request *http.Re
 		return
 	}
 	done := make(chan struct{}, 2)
-	go func() { _, _ = io.Copy(far, buffered); done <- struct{}{} }()
-	go func() { _, _ = io.Copy(near, far); done <- struct{}{} }()
+	pass := func(to io.Writer, from io.Reader) {
+		defer deferutil.Recover()
+		defer func() { done <- struct{}{} }()
+		_, _ = io.Copy(to, from)
+	}
+	go pass(far, buffered)
+	go pass(near, far)
 	<-done
 }
 

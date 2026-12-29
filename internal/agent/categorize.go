@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // The categorize job: spending categories for the finance transactions
@@ -335,6 +336,7 @@ func decideSpendingCategories(ctx context.Context, decider llm.Decider, items []
 	for index, item := range items {
 		waiting.Add(1)
 		go func(index int, item categorizeItem) {
+			defer deferutil.Recover()
 			defer waiting.Done()
 			gate <- struct{}{}
 			defer func() { <-gate }()

@@ -37,6 +37,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // The program's side of the relay. It says hello with the person's token,
@@ -260,20 +261,22 @@ func Serve(ctx context.Context, connection Connection, options *Options) error {
 	var receivedAt atomic.Int64
 	receivedAt.Store(time.Now().UnixNano())
 	go func() {
-		for {
-			var received message
-			if err := connection.ReadJSON(&received); err != nil {
-				readErrors <- err
-				return
+		defer deferutil.Recover()
+		readErrors <- deferutil.Protect(func() error {
+			for {
+				var received message
+				if err := connection.ReadJSON(&received); err != nil {
+					return err
+				}
+				receivedAt.Store(time.Now().UnixNano())
+				switch received.Type {
+				case "welcome", "refused":
+					welcome <- received
+				case "act":
+					requests <- received
+				}
 			}
-			receivedAt.Store(time.Now().UnixNano())
-			switch received.Type {
-			case "welcome", "refused":
-				welcome <- received
-			case "act":
-				requests <- received
-			}
-		}
+		})
 	}()
 	select {
 	case received := <-welcome:
@@ -324,6 +327,7 @@ func Serve(ctx context.Context, connection Connection, options *Options) error {
 			// decides how much it can take, not a count here, and the loop
 			// goes on pinging and reading whatever the requests do.
 			go func() {
+				defer deferutil.Recover()
 				// Asked every few seconds while the person looks, and said
 				// nothing about, like the background commands' list. What
 				// types into a pane or changes settings is said, as any

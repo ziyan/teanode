@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // The person's coding sessions as a team: which project each belongs to, what
@@ -207,6 +208,7 @@ func (self *Agent) teamReportOf(ctx context.Context, agentId string, attached *a
 	var waitGroup sync.WaitGroup
 	waitGroup.Add(1)
 	go func() {
+		defer deferutil.Recover()
 		defer waitGroup.Done()
 		var sessions *[]*computer.HerdrSession
 		if sessions, sessionsErr = askHerdr[[]*computer.HerdrSession](ctx, attached, "herdr_list", &computer.HerdrArguments{}, herdrListWait); sessionsErr == nil {
@@ -266,6 +268,7 @@ func (self *Agent) viewTeam(ctx context.Context, agentId string) (*teamView, err
 	for index, one := range attached {
 		waitGroup.Add(1)
 		go func() {
+			defer deferutil.Recover()
 			defer waitGroup.Done()
 			reports[index], isAnswering[index] = self.teamReportOf(ctx, agentId, one, view.observedAt)
 		}()

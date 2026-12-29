@@ -14,6 +14,8 @@ import (
 
 	"github.com/creack/pty"
 	"github.com/hinshun/vt10x"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // A terminal session: the program runs in a pty and draws on a screen kept
@@ -126,6 +128,7 @@ func (self *sessions) startTerminalWith(reserved *session, release func(), comma
 	// somebody is sitting in it, what the program writes goes to them too.
 	parsed := make(chan struct{})
 	go func() {
+		defer deferutil.Recover()
 		defer close(parsed)
 		var source io.Reader = file
 		if tee != nil {
@@ -139,6 +142,7 @@ func (self *sessions) startTerminalWith(reserved *session, release func(), comma
 		}
 	}()
 	go func() {
+		defer deferutil.Recover()
 		err := command.Wait()
 		code := 0
 		if err != nil {
@@ -293,12 +297,14 @@ func (self *sessions) attachTerminal(ctx context.Context, options *Options, ende
 	// What the person types goes straight to the pty.
 	if terminal.Input != nil {
 		go func() {
+			defer deferutil.Recover()
 			_, _ = io.Copy(reserved.pty, terminal.Input)
 		}()
 	}
 	// And the pty follows their window.
 	if terminal.Size != nil {
 		go func() {
+			defer deferutil.Recover()
 			ticker := time.NewTicker(500 * time.Millisecond)
 			defer ticker.Stop()
 			lastColumns, lastRows := columns, rows

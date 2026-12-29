@@ -93,6 +93,7 @@ func (self *chatCallEventHub) subscribe(database db.Database, userId string) (<-
 
 // deliver hands the call's id to the followers of the people the event names.
 func (self *chatCallEventHub) deliver(payload string) {
+	defer deferutil.Recover()
 	var event db.ChatCallEvent
 	if json.Unmarshal([]byte(payload), &event) != nil || event.CallID == "" {
 		return

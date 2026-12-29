@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // The open work of a repository: its pull or merge requests and its tickets,
@@ -382,7 +384,10 @@ func newRepositoryWork(isTruncated bool) *RepositoryWork {
 func together(runs ...func() error) error {
 	failures := make(chan error, len(runs))
 	for _, run := range runs {
-		go func() { failures <- run() }()
+		go func() {
+			defer deferutil.Recover()
+			failures <- deferutil.Protect(run)
+		}()
 	}
 	var failed []error
 	for range runs {

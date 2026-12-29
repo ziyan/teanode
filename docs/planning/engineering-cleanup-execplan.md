@@ -141,7 +141,9 @@ server is deployed and looked at, since a move breaks what no test covers.
   - [x] Both linter configurations hold only what has an effect, `make
     check-naming` first proves that each rule can fail, and the exceptions for
     linters that never ran are gone.
-  - [ ] The findings, a rule at a time. There are 4,470: `errorprefix` 1,926,
+  - [x] Every goroutine has a panic guard (`recover`, 111), and the loops that
+    run as long as the server guard each step.
+  - [ ] The other findings, a rule at a time. There were 4,470: `errorprefix` 1,926,
     `naming` 1,482, `deferunlock` 599, `abbreviation` 241, `recover` 111,
     `singleletter` 110, `receiver` 1.
 - [ ] Milestone 3.
@@ -166,6 +168,14 @@ server is deployed and looked at, since a move breaks what no test covers.
   verify` says so.
 - Eight of the 22 acronyms, all the compound words, and the settings of four
   rules in `.gogolint.yaml` repeated the defaults or did nothing.
+
+- A guard around a goroutine is not enough by itself. Where somebody waits for
+  its outcome, a recovered panic leaves them waiting, or leaves an empty answer
+  that reads as a real one; `deferutil.Protect` answers it as an error. Around a
+  loop it ends the loop: outgoing mail and the messages between instances would
+  have stopped until the next restart. And a lock released without `defer` stays
+  held, which makes `deferunlock` the next rule to clear.
+- `internal/util/periodic` ended the process when a run panicked.
 
 ## Decision Log
 

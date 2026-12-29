@@ -91,6 +91,23 @@ func TestOneFailureSendsTheWholeBatchToAModel(test *testing.T) {
 	}
 }
 
+// panickingDecider has a bug in it.
+type panickingDecider struct{}
+
+func (panickingDecider) Decide(context.Context, string, map[string]decide.Question) (decide.Answers, error) {
+	panic("a bug")
+}
+
+// A judgement that crashed is not a judgement that the file is furniture.
+func TestAPanicWhileDecidingSendsTheBatchToAModel(test *testing.T) {
+	test.Parallel()
+
+	chosen, answered := decideWorthOpening(context.Background(), panickingDecider{}, []decideItem{{id: "a", state: "a"}})
+	if answered || chosen != nil {
+		test.Errorf("a panic was reported as a decision: %v", chosen)
+	}
+}
+
 // Everything answered is a decision, and only what reads as worth opening
 // is in it.
 func TestOnlyWhatReadsAsWorthOpeningIsChosen(test *testing.T) {

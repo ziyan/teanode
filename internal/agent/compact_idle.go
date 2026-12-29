@@ -115,6 +115,7 @@ func (self *Agent) compactWhenIdle(run *AskRun) {
 	}
 	conversationId := run.settings.Conversation.ID
 	go func() {
+		defer deferutil.Recover()
 		for attempt := 0; attempt < idleCompactionAttempts; attempt++ {
 			timer := time.NewTimer(idleCompactionDelay)
 			select {
@@ -129,9 +130,8 @@ func (self *Agent) compactWhenIdle(run *AskRun) {
 				continue
 			}
 			self.waitGroup.Add(1)
-			_, err := run.compactQuietly()
-			self.waitGroup.Done()
-			if err != nil {
+			defer self.waitGroup.Done()
+			if _, err := run.compactQuietly(); err != nil {
 				log.Warningf("cannot compact the quiet conversation %q: %s", conversationId, err)
 			}
 			return

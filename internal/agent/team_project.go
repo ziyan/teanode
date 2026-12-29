@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // ErrTeamRefused is wrapped by every refusal about the coding team that the
@@ -188,9 +189,13 @@ func (self *Agent) projectWork(ctx context.Context, agentId string, project *mod
 	done := make(chan struct{})
 	for index, repositoryUrl := range repositories {
 		go func() {
+			defer deferutil.Recover()
 			slots <- struct{}{}
 			defer func() { <-slots; done <- struct{}{} }()
-			works[index], failures[index] = self.repositoryWork(ctx, agentId, repositoryUrl, 0, sessions, since)
+			failures[index] = deferutil.Protect(func() (err error) {
+				works[index], err = self.repositoryWork(ctx, agentId, repositoryUrl, 0, sessions, since)
+				return err
+			})
 		}()
 	}
 	for range repositories {

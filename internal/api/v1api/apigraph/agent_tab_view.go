@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 // The dashboard's browser page: a live view of the person's own browser
@@ -108,6 +109,7 @@ func (self *tabViewerSocket) wake() {
 // newest picture. A write that fails closes the socket, which ends the
 // reader and with it the view.
 func (self *tabViewerSocket) write() {
+	defer deferutil.Recover()
 	for {
 		var batch [][]byte
 		select {

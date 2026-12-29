@@ -102,6 +102,7 @@ func (self *shoppingEventHub) subscribe(database db.Database, viewerUserId strin
 // the list reaches now, decided for all of them by one query, and those the
 // event says have just lost it, so they read again and drop it.
 func (self *shoppingEventHub) deliver(database db.Database, payload string) {
+	defer deferutil.Recover()
 	var event db.ShoppingEvent
 	if json.Unmarshal([]byte(payload), &event) != nil || event.ShoppingListID == "" {
 		return

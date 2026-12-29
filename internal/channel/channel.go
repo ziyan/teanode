@@ -30,6 +30,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/deferutil"
 )
 
 var log = logging.MustGetLogger("channel")
@@ -161,6 +162,7 @@ func New(settings *Settings) *Manager {
 func (self *Manager) Start() {
 	self.wait.Add(1)
 	go func() {
+		defer deferutil.Recover()
 		defer self.wait.Done()
 		self.tick()
 		ticker := time.NewTicker(tickEvery)
@@ -202,6 +204,7 @@ func (self *Manager) Poke() {
 // tick claims what should run here, starts what is claimed and not
 // running, restarts what changed, and stops what is no longer ours.
 func (self *Manager) tick() {
+	defer deferutil.Recover()
 	if self.ctx.Err() != nil {
 		return
 	}
@@ -268,9 +271,10 @@ func (self *Manager) start(channel *models.AgentChannel) {
 	self.running[channel.ID] = bot
 	self.wait.Add(1)
 	go func() {
+		defer deferutil.Recover()
 		defer self.wait.Done()
 		defer close(bot.done)
-		err := self.run(ctx, channel)
+		err := deferutil.Protect(func() error { return self.run(ctx, channel) })
 		if err != nil && ctx.Err() == nil {
 			log.Warningf("the %s bot of agent %s stopped: %s", channel.Kind, channel.AgentID, err)
 			self.note(channel.ID, "", err.Error(), nil)
@@ -315,6 +319,7 @@ func (self *Manager) run(ctx context.Context, channel *models.AgentChannel) erro
 	relayDone := make(chan struct{})
 	self.wait.Add(1)
 	go func() {
+		defer deferutil.Recover()
 		defer self.wait.Done()
 		defer close(relayDone)
 		conversation.relay(relayContext)
