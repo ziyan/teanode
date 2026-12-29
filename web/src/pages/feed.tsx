@@ -922,7 +922,7 @@ function FeedCard({
   const open = () => {
     const codingPath = codingSourcePath(item)
     if (codingPath) {
-      navigate(codingPath)
+      navigate(codingPath, { state: { hasSessionOrigin: item.feedSourceKind === 'coding_session' } })
       return
     }
     if (item.runConversationId && !openAgentConversation(item.runConversationId)) {

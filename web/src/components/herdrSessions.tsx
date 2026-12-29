@@ -1208,7 +1208,7 @@ export function HerdrSessionsCard() {
                 {data.sessions.map((session) => (
                   <tr key={`${session.computer}/${session.paneId}`}>
                     <td>
-                      <Link to={codingPagePath(session)} title={session.paneId}>
+                      <Link to={codingPagePath(session)} state={{ hasSessionOrigin: true }} title={session.paneId}>
                         {paneNameOf(session)}
                       </Link>
                     </td>
@@ -1233,7 +1233,7 @@ export function HerdrSessionsCard() {
           onOpened={(session) => {
             setOpening(false)
             void reload(true)
-            navigate(codingPagePath(session))
+            navigate(codingPagePath(session), { state: { hasSessionOrigin: true } })
           }}
           onClose={() => setOpening(false)}
         />

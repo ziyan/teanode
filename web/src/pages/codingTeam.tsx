@@ -262,7 +262,7 @@ export function CodingTeamPage() {
           project={openingProject === 'any' ? undefined : {
             projectId: openingProject.project.id, folders: openingProject.projectFolders,
           }}
-          onOpened={(session) => navigate(codingPagePath(session))}
+          onOpened={(session) => navigate(codingPagePath(session), { state: { hasSessionOrigin: true } })}
           onClose={() => setOpeningProject(null)}
         />
       ) : null}

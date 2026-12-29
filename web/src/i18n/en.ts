@@ -1711,7 +1711,7 @@ export const en = {
   'herdr.hooksRemoveBody':
     "This takes TeaNode's hooks out of Claude Code's settings on {computer}, and leaves every other hook there as it is.",
   'herdr.notAnswering': '{computers} did not answer, so their sessions are not listed.',
-  'herdr.back': 'Back to sessions',
+  'herdr.back': 'Back',
   'herdr.showOnComputer': 'Show on computer',
   'herdr.shownOnComputer': 'Showing {pane} on {computer}',
   'herdr.focusFailed': 'The tab could not be shown on the computer.',

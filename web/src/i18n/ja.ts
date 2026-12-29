@@ -1705,7 +1705,7 @@ export const ja: Catalog = {
   'herdr.hooksRemoveBody':
     '{computer} の Claude Code の設定から TeaNode のフックを削除します。ほかのフックはそのまま残ります。',
   'herdr.notAnswering': '{computers} から応答がないため、そのセッションは表示されていません。',
-  'herdr.back': 'セッション一覧に戻る',
+  'herdr.back': '戻る',
   'herdr.showOnComputer': 'コンピューターで表示',
   'herdr.shownOnComputer': '{computer} で {pane} を表示しました',
   'herdr.focusFailed': 'コンピューターでこのタブを表示できませんでした。',

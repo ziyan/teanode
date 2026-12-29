@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { graphql } from '../api'
 import { IconButton } from '../components/iconButton'
@@ -235,10 +235,20 @@ function isSameSession(left: { computer: string; paneId: string }, right: { comp
   return left.computer === right.computer && left.paneId === right.paneId
 }
 
+// Keep the page that opened a session one step back when switching its view or tab.
+function useSessionParameters() {
+  const { state } = useLocation()
+  const [parameters, setParameters] = useSearchParams()
+  const update = (next: Record<string, string> | URLSearchParams) =>
+    setParameters(next, state?.hasSessionOrigin ? { replace: true, state } : undefined)
+  return [parameters, update, state?.hasSessionOrigin === true] as const
+}
+
 export function CodingPage() {
+  const navigate = useNavigate()
   const { t, plural } = useTranslation()
   const toast = useToast()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters, hasSessionOrigin] = useSessionParameters()
   const selectedComputer = parameters.get('computer') ?? ''
   const selectedPaneId = parameters.get('pane') ?? ''
   const [isOpening, setOpening] = useState(false)
@@ -305,6 +315,10 @@ export function CodingPage() {
     }
     if (closedComputers.length > 0) changed.closed = closedComputers.join(',')
     setParameters(changed)
+  }
+  const back = () => {
+    if (hasSessionOrigin) navigate(-1)
+    else select(null)
   }
   // Asks for the computer's new sessions to be read now, once for each coding
   // tool it has sessions of, so the latest answers are searchable in a minute.
@@ -502,7 +516,7 @@ export function CodingPage() {
                 setDrafts((previous) => ({ ...previous, [draftKey]: draft }))
               }}
               onSelect={select}
-              onBack={() => select(null)}
+              onBack={back}
               onChanged={list.reload}
               onOpened={(session) => {
                 setJustOpened(session)
@@ -516,7 +530,7 @@ export function CodingPage() {
                 className="coding-back"
                 label={t('herdr.back')}
                 icon={<ChevronLeftIcon />}
-                onClick={() => select(null)}
+                onClick={back}
               />
               <p className="muted">{t('herdr.sessionGone')}</p>
             </div>
@@ -571,7 +585,7 @@ function CodingSession({
   const toast = useToast()
   const [latest, setLatest] = useState(session)
   const [pressedScreen, setPressedScreen] = useState<string | null>(null)
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useSessionParameters()
   const view = codingViewOf(parameters.get('view'))
   const setView = (next: CodingView) => {
     const changed = new URLSearchParams(parameters)

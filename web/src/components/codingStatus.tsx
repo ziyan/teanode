@@ -60,7 +60,7 @@ export function CodingOverviewStrip({ accounts, computers }: { accounts: TeamAcc
         const low = account.isUsageLow || account.isUsedUp
         const lowWeek = low && weekLeft !== null && weekLeft <= (shortLeft ?? 100)
         const lowShort = low && shortLeft !== null && shortLeft <= (weekLeft ?? 100)
-        const until = (short?.resetsAt && (shortLeft ?? 100) <= (weekLeft ?? 100) ? short.resetsAt : week?.resetsAt) || account.usedUpUntil
+        const until = account.usedUpUntil ?? (lowShort ? short?.resetsAt : week?.resetsAt)
         const others = accounts.filter((other) => other !== account && other.codingAgentKind === account.codingAgentKind)
         const accountLabel = (['planName', 'organizationName'] as const)
           .find((field) => account[field] && others.every((other) => other[field] !== account[field]))
@@ -190,7 +190,7 @@ export function ProjectActivityGraph({ activity }: { activity?: ProjectActivity 
   }
   const merged = activity.mergedAts.flatMap((at) => {
     const x = Math.max(0, Math.min(100, ((new Date(at).getTime() - new Date(activity.activityStartsAt).getTime()) /
-      (activity.activityStepMinutes * 60_000 * Math.max(1, counts.length - 1))) * 100))
+      (activity.activityStepMinutes * 60_000 * counts.length)) * 100))
     const exact = points.find((point) => point && Math.abs(point.x - x) < 0.001)
     if (exact) return [{ x, y: exact.y }]
     const leftIndex = Math.floor(x / 100 * Math.max(1, counts.length - 1))
@@ -357,7 +357,8 @@ export function CodingProjectCard({ teamProject, onChanged, onOpen, onAssign, on
       </div>
       {sessions.length ? <div className="coding-project-sessions">
         {shownSessions.map((session) => <button key={`${session.computerName}/${session.paneId}`}
-          type="button" onClick={() => navigate(codingPagePath({ computer: session.computerName, paneId: session.paneId }))}>
+          type="button" onClick={() => navigate(codingPagePath({ computer: session.computerName, paneId: session.paneId }),
+            { state: { hasSessionOrigin: true } })}>
           <span className={session.herdrSessionState === 'working' ? 'coding-session-dot is-working' : 'coding-session-dot'} />
           <strong>{session.sessionName}</strong>
           <span className="muted">{session.progressText || t(`herdr.state.${session.herdrSessionState}` as 'herdr.state.idle')}</span>

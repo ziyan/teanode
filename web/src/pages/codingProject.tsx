@@ -441,7 +441,7 @@ export function CodingProjectPage() {
         <HerdrOpenDialog
           computerNames={team.computers.map((computer) => computer.computerName)}
           project={{ projectId: project.id, folders: teamProject.projectFolders }}
-          onOpened={(session) => navigate(codingPagePath(session))}
+          onOpened={(session) => navigate(codingPagePath(session), { state: { hasSessionOrigin: true } })}
           onClose={() => setOpening(false)}
         />
       ) : null}

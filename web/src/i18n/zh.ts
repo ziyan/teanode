@@ -1653,7 +1653,7 @@ export const zh: Catalog = {
   'herdr.hooksRemoveTitle': '移除报告钩子？',
   'herdr.hooksRemoveBody': '这会从 {computer} 上 Claude Code 的设置中移除 TeaNode 的钩子，其他钩子保持不变。',
   'herdr.notAnswering': '{computers} 没有响应，因此没有列出它们的会话。',
-  'herdr.back': '返回会话列表',
+  'herdr.back': '返回',
   'herdr.showOnComputer': '在电脑上显示',
   'herdr.shownOnComputer': '已在 {computer} 上显示 {pane}',
   'herdr.focusFailed': '无法在电脑上显示这个标签页。',

@@ -683,7 +683,7 @@ export function ScreenQuestion({ session, onDone }: { session: TeamSession; onDo
   return (
     <article className="coding-question on-screen" aria-label={session.sessionName}>
       <p className="muted coding-question-from">
-        <Link to={codingPagePath({ computer: session.computerName, paneId: session.paneId })}>
+        <Link to={codingPagePath({ computer: session.computerName, paneId: session.paneId })} state={{ hasSessionOrigin: true }}>
           {session.sessionName}
         </Link>
         {` · ${codingAgentName(session.codingAgentKind)} · ${session.computerName}`}
@@ -787,7 +787,7 @@ function SessionRow({
     <>
       <tr className={session.isLead ? 'coding-lead' : undefined}>
         <td>
-          <Link to={codingPagePath({ computer: session.computerName, paneId: session.paneId })}>
+          <Link to={codingPagePath({ computer: session.computerName, paneId: session.paneId })} state={{ hasSessionOrigin: true }}>
             <strong>{session.sessionName}</strong>
           </Link>
           {session.isLead ? <Tag value={t('coding.lead')} /> : null}
