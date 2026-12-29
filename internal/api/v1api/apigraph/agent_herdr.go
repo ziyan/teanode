@@ -226,8 +226,9 @@ type FocusAgentHerdrSessionArguments struct {
 
 // InterruptAgentHerdrSessionArguments name a session.
 type InterruptAgentHerdrSessionArguments struct {
-	Computer string `json:"computer" graphapi:"nullable"`
-	PaneID   string `json:"paneId"`
+	ExpectedTurnID string `json:"expectedTurnId" graphapi:"nullable"`
+	Computer       string `json:"computer" graphapi:"nullable"`
+	PaneID         string `json:"paneId"`
 }
 
 // PressAgentHerdrKeysArguments are the keys and the session they go to.
@@ -284,6 +285,7 @@ type AgentHerdrSessionView struct {
 	TabNumber       int    `json:"tabNumber"`
 	IsTabFocused    bool   `json:"isTabFocused"`
 	CodingAgentKind string `json:"codingAgentKind"`
+	CurrentTurnID   string `json:"currentTurnId"`
 	CodingSessionID string `json:"codingSessionId"`
 	// HerdrSessionState is idle, working, asking or unknown, as the
 	// program decided it; HerdrAgentStatus is what herdr itself said.
@@ -698,7 +700,7 @@ func (self *graph) InterruptAgentHerdrSession(ctx context.Context, arguments Int
 	if worker == nil {
 		return nil, agent.ErrUnavailable
 	}
-	interrupted, err := worker.InterruptHerdrSession(ctx, found.ID, arguments.Computer, arguments.PaneID)
+	interrupted, err := worker.InterruptHerdrSession(ctx, found.ID, arguments.Computer, arguments.PaneID, arguments.ExpectedTurnID)
 	if err != nil {
 		return nil, err
 	}
@@ -768,7 +770,7 @@ func herdrSessionView(computerName string, session *computer.HerdrSession) *Agen
 		Computer: computerName, PaneID: session.PaneID, PaneName: session.PaneName,
 		OpenPlacement: session.OpenPlacement, WorkspaceID: session.WorkspaceID, WorkspaceLabel: session.WorkspaceLabel, WorkspaceNumber: session.WorkspaceNumber,
 		TabID: session.TabID, TabLabel: session.TabLabel, TabNumber: session.TabNumber, IsTabFocused: session.IsTabFocused,
-		CodingAgentKind: session.CodingAgentKind, CodingSessionID: session.CodingSessionID,
+		CodingAgentKind: session.CodingAgentKind, CodingSessionID: session.CodingSessionID, CurrentTurnID: session.CurrentTurnID,
 		HerdrSessionState: session.HerdrSessionState, HerdrAgentStatus: session.HerdrAgentStatus, PaneTitle: session.PaneTitle,
 		WorkingDirectory: session.WorkingDirectory, TranscriptPath: session.TranscriptPath, IsWatched: session.IsWatched,
 		SuggestedText: session.SuggestedText,

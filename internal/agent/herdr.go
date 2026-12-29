@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
+	computertools "github.com/ziyan/teanode/internal/agent/tools/computer"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -453,12 +454,16 @@ func (self *Agent) FocusHerdrSession(ctx context.Context, agentId, computerName,
 
 // InterruptHerdrSession stops the turn a session works on, as Escape at its
 // keyboard does; refused when it does not work.
-func (self *Agent) InterruptHerdrSession(ctx context.Context, agentId, computerName, paneId string) (*HerdrSession, error) {
+func (self *Agent) InterruptHerdrSession(ctx context.Context, agentId, computerName, paneId, expectedTurnId string) (*HerdrSession, error) {
 	attached, err := self.herdrComputer(agentId, computerName)
 	if err != nil {
 		return nil, err
 	}
-	session, err := askHerdr[computer.HerdrSession](ctx, attached, "herdr_interrupt", &computer.HerdrArguments{PaneID: paneId}, herdrActionWait)
+	asked := &computer.HerdrArguments{PaneID: paneId}
+	if err := computertools.PrepareHerdrInterrupt(ctx, attached, asked, expectedTurnId); err != nil {
+		return nil, err
+	}
+	session, err := askHerdr[computer.HerdrSession](ctx, attached, "herdr_interrupt", asked, herdrActionWait)
 	if err != nil {
 		return nil, err
 	}

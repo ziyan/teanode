@@ -146,7 +146,7 @@ func newComputerHerdrCommand() *cli.Command {
 				Name:      "interrupt",
 				Usage:     "stop the turn a session works on, as Escape at its keyboard does; refused when it does not work",
 				ArgsUsage: "<pane>",
-				Flags:     []cli.Flag{computerFlag, JSONFlag()},
+				Flags:     []cli.Flag{computerFlag, &cli.StringFlag{Name: "expected-turn-id", Usage: "currentTurnId from list or read"}, JSONFlag()},
 				Action:    runComputerHerdrInterrupt,
 			},
 			{
@@ -187,6 +187,9 @@ func herdrPaneWords(session *client.AgentHerdrSession) string {
 // it is watched.
 func herdrStateWords(session *client.AgentHerdrSession) string {
 	words := session.HerdrSessionState
+	if session.CurrentTurnID != "" {
+		words += ", turn " + forTerminal(session.CurrentTurnID)
+	}
 	if session.IsWatched {
 		words += ", watched"
 	}
@@ -820,7 +823,7 @@ func runComputerHerdrInterrupt(ctx context.Context, command *cli.Command) error 
 	if err != nil {
 		return err
 	}
-	session, err := client.InterruptAgentHerdrSession(ctx, connection, command.String("computer"), paneId)
+	session, err := client.InterruptAgentHerdrSession(ctx, connection, command.String("computer"), paneId, command.String("expected-turn-id"))
 	if err != nil {
 		return describeError(command, err)
 	}

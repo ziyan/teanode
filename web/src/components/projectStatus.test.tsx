@@ -28,14 +28,31 @@ describe('project feed layout', () => {
 })
 
 describe('physical keys on a focused screen', () => {
-  const key = (value: string, options: { ctrlKey?: boolean; shiftKey?: boolean } = {}) =>
+  type Modifiers = Partial<Pick<React.KeyboardEvent, 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'>>
+  const key = (value: string, options: Modifiers = {}) =>
     screenKeyName({ key: value, ctrlKey: options.ctrlKey ?? false, shiftKey: options.shiftKey ?? false,
-      altKey: false, metaKey: false } as React.KeyboardEvent)
+      altKey: options.altKey ?? false, metaKey: options.metaKey ?? false } as React.KeyboardEvent)
 
   it('uses herdr names for ordinary keys', () => {
+    expect(key('A', { shiftKey: true })).toBe('A')
+    expect(key('c', { ctrlKey: true })).toBe('ctrl+c')
     expect(key('Escape')).toBe('esc')
     expect(key('ArrowLeft')).toBe('left')
     expect(key('Tab', { shiftKey: true })).toBe('shift+tab')
+  })
+
+  it.each<[string, Modifiers]>([
+    ['C', { ctrlKey: true, shiftKey: true }],
+    ['F5', {}],
+    ['F12', {}],
+    ['v', { ctrlKey: true }],
+    ['v', { metaKey: true }],
+    ['Enter', { shiftKey: true }],
+    ['Enter', { ctrlKey: true }],
+    ['Enter', { altKey: true }],
+    ['ArrowLeft', { altKey: true }],
+  ])('leaves %s with %j to the browser', (keyName, modifiers) => {
+    expect(key(keyName, modifiers)).toBeNull()
   })
 
   it('leaves browser shortcuts alone', () => {
