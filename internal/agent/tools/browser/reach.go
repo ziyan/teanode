@@ -131,16 +131,16 @@ var cdpContextParameters = []string{"contextId", "uniqueContextId", "executionCo
 // process, so the protocol can see into it: pierce reads the documents of
 // frames and their shadow roots, and an execution context runs script in a
 // frame's own world. Neither is the page the person attached.
-func cdpParametersRefusal(method string, params map[string]any) string {
-	if pierce, _ := params["pierce"].(bool); pierce {
+func cdpParametersRefusal(method string, parameters map[string]any) string {
+	if pierce, _ := parameters["pierce"].(bool); pierce {
 		return fmt.Sprintf("%s is not sent with pierce: reading through frames and shadow roots reaches past the page this tab shows", method)
 	}
 	for _, name := range cdpContextParameters {
-		if _, isGiven := params[name]; isGiven {
+		if _, isGiven := parameters[name]; isGiven {
 			return fmt.Sprintf("%s is not sent with %s: the agent runs script in the page's own world, not in another context or frame", method, name)
 		}
 	}
-	if _, isGiven := params["frameId"]; isGiven && (method == "Page.navigate" || strings.HasPrefix(method, "Accessibility.")) {
+	if _, isGiven := parameters["frameId"]; isGiven && (method == "Page.navigate" || strings.HasPrefix(method, "Accessibility.")) {
 		return fmt.Sprintf("%s is not sent with frameId: the agent works on the page's own document, not on a frame inside it", method)
 	}
 	return ""
@@ -284,16 +284,16 @@ func tabReachRefusal(configuration *config.Configuration, tab tools.Tab, argumen
 		if refusal := cdpRefusal(arguments.Method); refusal != "" {
 			return refusal
 		}
-		if refusal := cdpParametersRefusal(arguments.Method, arguments.Params); refusal != "" {
+		if refusal := cdpParametersRefusal(arguments.Method, arguments.Parameters); refusal != "" {
 			return refusal
 		}
 		if arguments.Method == "Page.navigate" {
-			address, _ := arguments.Params["url"].(string)
+			address, _ := arguments.Parameters["url"].(string)
 			if refusal := addressRefusal(address, ownHosts); refusal != "" {
 				return refusal
 			}
 		}
-		if refusal := requestBodyRefusal(tab, arguments.Method, arguments.Params, ownHosts); refusal != "" {
+		if refusal := requestBodyRefusal(tab, arguments.Method, arguments.Parameters, ownHosts); refusal != "" {
 			return refusal
 		}
 	case "fetch":
@@ -458,7 +458,7 @@ func isHiddenPlace(place string, ownHosts map[string]bool) bool {
 // requestPlaces are the places the addresses in a network event name: the
 // request's, the response's, the one a WebSocket was created for, and the
 // one a redirect came from.
-func requestPlaces(params map[string]any) []string {
+func requestPlaces(parameters map[string]any) []string {
 	var places []string
 	add := func(container map[string]any, key string) {
 		value, isGiven := container[key]
@@ -472,11 +472,11 @@ func requestPlaces(params map[string]any) []string {
 		}
 	}
 	for _, name := range []string{"request", "response", "redirectResponse"} {
-		if container, isObject := params[name].(map[string]any); isObject {
+		if container, isObject := parameters[name].(map[string]any); isObject {
 			add(container, "url")
 		}
 	}
-	add(params, "url")
+	add(parameters, "url")
 	return places
 }
 
@@ -484,13 +484,13 @@ func requestPlaces(params map[string]any) []string {
 // known from its creation, which is the first request event of an id (not a
 // redirect, which has the same id and a new address) or a WebSocket created,
 // and every later event of it adds the places it names.
-func noteRequestEvent(session *tools.RequestSession, method string, params map[string]any) {
-	requestID, _ := params["requestId"].(string)
+func noteRequestEvent(session *tools.RequestSession, method string, parameters map[string]any) {
+	requestID, _ := parameters["requestId"].(string)
 	if requestID == "" {
 		return
 	}
-	places := requestPlaces(params)
-	_, isRedirect := params["redirectResponse"]
+	places := requestPlaces(parameters)
+	_, isRedirect := parameters["redirectResponse"]
 	isCreation := (method == "Network.requestWillBeSent" && !isRedirect) || method == "Network.webSocketCreated"
 	for _, place := range places {
 		if isCreation {
@@ -518,11 +518,11 @@ func isRequestShown(places []string, isKnown bool, ownHosts map[string]bool) boo
 
 // requestBodyRefusal says why the body of a request is not read for the
 // agent, or "" when it is: only a request that cdp_events has shown.
-func requestBodyRefusal(tab tools.Tab, method string, params map[string]any, ownHosts map[string]bool) string {
+func requestBodyRefusal(tab tools.Tab, method string, parameters map[string]any, ownHosts map[string]bool) string {
 	if method != "Network.getResponseBody" && method != "Network.getRequestPostData" {
 		return ""
 	}
-	requestID, _ := params["requestId"].(string)
+	requestID, _ := parameters["requestId"].(string)
 	places, isKnown := tab.WatchedRequests().PlacesOf(requestID)
 	if requestID == "" || !isRequestShown(places, isKnown, ownHosts) {
 		return fmt.Sprintf("%s is only answered for a request that cdp_events has shown; a request to TeaNode itself, or one cdp_events has not shown, is not read", method)
@@ -569,9 +569,9 @@ func showForeignRequests(ledger *tools.RequestLedger, answer json.RawMessage, ow
 	ledger.With(sessionKey, func(session *tools.RequestSession) {
 		for _, event := range events {
 			method, _ := event["method"].(string)
-			params, _ := event["params"].(map[string]any)
+			parameters, _ := event["params"].(map[string]any)
 			if strings.HasPrefix(method, "Network.") {
-				noteRequestEvent(session, method, params)
+				noteRequestEvent(session, method, parameters)
 			}
 		}
 		for _, event := range events {
@@ -580,8 +580,8 @@ func showForeignRequests(ledger *tools.RequestLedger, answer json.RawMessage, ow
 				continue
 			}
 			if strings.HasPrefix(method, "Network.") {
-				params, _ := event["params"].(map[string]any)
-				requestID, _ := params["requestId"].(string)
+				parameters, _ := event["params"].(map[string]any)
+				requestID, _ := parameters["requestId"].(string)
 				places, isKnown := session.Places(requestID)
 				if requestID == "" || !isRequestShown(places, isKnown, ownHosts) {
 					continue

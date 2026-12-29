@@ -482,7 +482,7 @@ func answerInto(event *ical.Component, answers []Attendee) bool {
 			// And when it was written, so that a copy of an older answer
 			// arriving afterwards can be seen for what it is.
 			if !answer.AnsweredAt.IsZero() {
-				property.Params.Set(AnsweredParam, answer.AnsweredAt.UTC().Format("20060102T150405Z"))
+				property.Params.Set(AnsweredParameter, answer.AnsweredAt.UTC().Format("20060102T150405Z"))
 			}
 			changed = true
 		}

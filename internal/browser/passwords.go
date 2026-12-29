@@ -125,7 +125,7 @@ func (self *Context) noteScriptedNavigations(events <-chan *message) {
 					URL      string `json:"url"`
 				} `json:"frame"`
 			}
-			if json.Unmarshal(event.Params, &navigated) != nil || navigated.Frame.ParentID != "" {
+			if json.Unmarshal(event.Parameters, &navigated) != nil || navigated.Frame.ParentID != "" {
 				continue
 			}
 			self.filled.NoteScripted("", Document{ID: navigated.Frame.LoaderID, Address: navigated.Frame.URL})
@@ -324,7 +324,7 @@ func (self *Context) PrepareToFill(ctx context.Context) {
 						URL      string `json:"url"`
 					} `json:"frame"`
 				}
-				if json.Unmarshal(event.Params, &navigated) != nil || navigated.Frame.ParentID != "" {
+				if json.Unmarshal(event.Parameters, &navigated) != nil || navigated.Frame.ParentID != "" {
 					continue
 				}
 				self.committed(navigated.Frame.LoaderID, navigated.Frame.URL, watch)
@@ -452,8 +452,8 @@ const (
 
 // FillRequest is one value to put into one field.
 type FillRequest struct {
-	// Ref is the field, by the ref of the last snapshot.
-	Ref int
+	// Reference is the field, by the ref of the last snapshot.
+	Reference int
 	// Host is the host the page must be on (lower case, without a leading
 	// "www."), and Port the port, which is checked when it is not zero.
 	Host string
@@ -558,7 +558,7 @@ const fillScript = `(function (host, port, ref, kind, text, isSecret) {
 // text. The error says what was wrong and never repeats the text.
 func (self *Context) FillSecret(ctx context.Context, request FillRequest) error {
 	self.touch()
-	if request.Ref <= 0 {
+	if request.Reference <= 0 {
 		return errors.New("browser: say which field, by the ref a snapshot gives")
 	}
 	if request.Text == "" {
@@ -577,7 +577,7 @@ func (self *Context) FillSecret(ctx context.Context, request FillRequest) error 
 		return err
 	}
 	arguments := make([]string, 0, 6)
-	for _, argument := range []any{request.Host, request.Port, request.Ref, string(request.Kind), request.Text, request.Kind != FieldKindUserName} {
+	for _, argument := range []any{request.Host, request.Port, request.Reference, string(request.Kind), request.Text, request.Kind != FieldKindUserName} {
 		encoded, err := json.Marshal(argument)
 		if err != nil {
 			return errors.New("browser: the field could not be prepared")
@@ -681,7 +681,7 @@ func (self *Context) AddPasskey(ctx context.Context, passkey Passkey) error {
 						ParentID string `json:"parentId"`
 					} `json:"frame"`
 				}
-				if json.Unmarshal(event.Params, &navigated) == nil && navigated.Frame.ParentID == "" {
+				if json.Unmarshal(event.Parameters, &navigated) == nil && navigated.Frame.ParentID == "" {
 					self.removePasskeyOf(held)
 					return
 				}

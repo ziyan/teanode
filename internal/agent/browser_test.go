@@ -54,10 +54,10 @@ func fakeChrome(t *testing.T) (*httptest.Server, *commandLog) {
 		defer func() { _ = socket.Close() }()
 		for {
 			var incoming struct {
-				ID        int64           `json:"id"`
-				SessionID string          `json:"sessionId"`
-				Method    string          `json:"method"`
-				Params    json.RawMessage `json:"params"`
+				ID         int64           `json:"id"`
+				SessionID  string          `json:"sessionId"`
+				Method     string          `json:"method"`
+				Parameters json.RawMessage `json:"params"`
 			}
 			if err := socket.ReadJSON(&incoming); err != nil {
 				return
@@ -72,15 +72,15 @@ func fakeChrome(t *testing.T) (*httptest.Server, *commandLog) {
 			case "Target.attachToTarget":
 				result = map[string]any{"sessionId": "s"}
 			case "Runtime.evaluate":
-				var params struct {
+				var parameters struct {
 					Expression string `json:"expression"`
 				}
-				_ = json.Unmarshal(incoming.Params, &params)
+				_ = json.Unmarshal(incoming.Parameters, &parameters)
 				value := any(true)
 				switch {
-				case strings.Contains(params.Expression, "location.href, title"):
+				case strings.Contains(parameters.Expression, "location.href, title"):
 					value = map[string]any{"url": "https://carrier.example/track/42", "title": "Parcel 42"}
-				case strings.Contains(params.Expression, "__teanodeNextRef"):
+				case strings.Contains(parameters.Expression, "__teanodeNextRef"):
 					value = map[string]any{"title": "Parcel 42", "url": "https://carrier.example/track/42", "text": "h1: Parcel 42\nDelivery window: Friday 9-12\n[ref=1] button \"Change delivery\"", "truncated": false}
 				}
 				result = map[string]any{"result": map[string]any{"type": "object", "value": value}}

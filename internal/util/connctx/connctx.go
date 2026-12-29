@@ -13,16 +13,16 @@ import (
 
 var log = logging.MustGetLogger("connctx")
 
-type Conn interface {
+type Connection interface {
 	SetDeadline(time.Time) error
 	Close() error
 }
 
-func SetDeadlineAndWatchForCancel(ctx context.Context, conn Conn) func() {
+func SetDeadlineAndWatchForCancel(ctx context.Context, connection Connection) func() {
 	// set deadlines
 	var deadlineSet bool
 	if deadline, ok := ctx.Deadline(); ok {
-		if err := conn.SetDeadline(deadline); err != nil {
+		if err := connection.SetDeadline(deadline); err != nil {
 			log.Warningf("failed to set deadline: %s", err)
 		} else {
 			deadlineSet = true
@@ -40,12 +40,12 @@ func SetDeadlineAndWatchForCancel(ctx context.Context, conn Conn) func() {
 		case <-ctx.Done():
 			switch ctx.Err() {
 			case context.Canceled:
-				log.Warningf("closing connection %v because context is canceled", conn)
-				_ = conn.Close()
+				log.Warningf("closing connection %v because context is canceled", connection)
+				_ = connection.Close()
 			case context.DeadlineExceeded:
 				if !deadlineSet {
-					log.Warningf("closing connection %v because deadline has been exceeded", conn)
-					_ = conn.Close()
+					log.Warningf("closing connection %v because deadline has been exceeded", connection)
+					_ = connection.Close()
 				}
 			default:
 				log.Warningf("got unknown error %v", ctx.Err())
@@ -64,7 +64,7 @@ func SetDeadlineAndWatchForCancel(ctx context.Context, conn Conn) func() {
 
 		// unset the deadline if we set one
 		if deadlineSet {
-			_ = conn.SetDeadline(time.Time{})
+			_ = connection.SetDeadline(time.Time{})
 		}
 	}
 }

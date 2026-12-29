@@ -160,7 +160,7 @@ type message struct {
 	Username    string          `json:"username,omitempty"`
 	ID          int64           `json:"id,omitempty"`
 	Action      string          `json:"action,omitempty"`
-	Args        json.RawMessage `json:"args,omitempty"`
+	Arguments   json.RawMessage `json:"args,omitempty"`
 	OK          bool            `json:"ok,omitempty"`
 	Data        json.RawMessage `json:"data,omitempty"`
 	Error       string          `json:"error,omitempty"`
@@ -333,7 +333,7 @@ func Serve(ctx context.Context, connection Connection, options *Options) error {
 				// types into a pane or changes settings is said, as any
 				// other request is.
 				if strings.HasPrefix(request.Action, "background_") || isQuietHerdrAction[request.Action] {
-					data, err := handleSafely(requestContext, options, request.Action, request.Args, held, background, output, ended)
+					data, err := handleSafely(requestContext, options, request.Action, request.Arguments, held, background, output, ended)
 					answer := message{Type: "result", ID: request.ID, OK: err == nil, Data: data}
 					if err != nil {
 						answer.Error = err.Error()
@@ -342,9 +342,9 @@ func Serve(ctx context.Context, connection Connection, options *Options) error {
 					return
 				}
 				started := time.Now()
-				what := request.Action + whatWasAsked(request.Args)
+				what := request.Action + whatWasAsked(request.Arguments)
 				options.Notice("asked to " + what)
-				data, err := handleSafely(requestContext, options, request.Action, request.Args, held, background, output, ended)
+				data, err := handleSafely(requestContext, options, request.Action, request.Arguments, held, background, output, ended)
 				answer := message{Type: "result", ID: request.ID, OK: err == nil, Data: data}
 				if err != nil {
 					answer.Error = err.Error()
@@ -417,13 +417,13 @@ func withDefaults(options *Options) *Options {
 // person's terminal, and a request carries whatever the server sent --
 // the text of a command, the contents of a file. A path and a cursor are
 // enough to find the pass again, and nothing else is printed.
-func whatWasAsked(args json.RawMessage) string {
+func whatWasAsked(arguments json.RawMessage) string {
 	var asked struct {
 		Root  string `json:"root"`
 		Path  string `json:"path"`
 		After string `json:"after"`
 	}
-	if err := json.Unmarshal(args, &asked); err != nil {
+	if err := json.Unmarshal(arguments, &asked); err != nil {
 		return ""
 	}
 	where := asked.Root
@@ -444,24 +444,24 @@ func whatWasAsked(args json.RawMessage) string {
 // handleSafely is handle with a panic turned into an answer. A panic in
 // one scan took the whole program down, and with it every other request
 // open on the computer; the server saw only that the computer had gone.
-func handleSafely(ctx context.Context, options *Options, action string, args json.RawMessage,
+func handleSafely(ctx context.Context, options *Options, action string, arguments json.RawMessage,
 	held *sessions, background *BackgroundCommands, output pushOutput, ended pushEnded) (data json.RawMessage, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			err = fmt.Errorf("%s failed on this computer: %v", action, recovered)
 		}
 	}()
-	return handle(ctx, options, action, args, held, background, output, ended)
+	return handle(ctx, options, action, arguments, held, background, output, ended)
 }
 
-func handle(ctx context.Context, options *Options, action string, args json.RawMessage,
+func handle(ctx context.Context, options *Options, action string, rawArguments json.RawMessage,
 	held *sessions, background *BackgroundCommands, output pushOutput, ended pushEnded) (json.RawMessage, error) {
 	var result any
 	var err error
 	switch action {
 	case "shell":
 		var arguments ShellArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = RunShell(ctx, options, background, &arguments)
@@ -469,43 +469,43 @@ func handle(ctx context.Context, options *Options, action string, args json.RawM
 		result = background.list()
 	case "background_read":
 		var arguments BackgroundReadArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = background.read(&arguments)
 	case "background_stop":
 		var arguments BackgroundStopArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = background.stopOne(&arguments)
 	case "background_acknowledge":
 		var arguments BackgroundAcknowledgeArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = background.acknowledge(&arguments)
 	case "http":
 		var arguments HTTPArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = RunHTTP(ctx, &arguments)
 	case "authorization_forward":
 		var arguments AuthorizationForwardArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = RunAuthorizationForward(&arguments)
 	case "filesystem":
 		var arguments FilesystemArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = RunFilesystem(options, &arguments)
 	case "scan":
 		var arguments ScanArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = RunScan(ctx, options, &arguments)
@@ -515,43 +515,43 @@ func handle(ctx context.Context, options *Options, action string, args json.RawM
 		// the bytes are asked for one file at a time, after the server
 		// has decided it does not already hold them.
 		var arguments BlobArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = RunBlob(options, &arguments)
 	case "session_start":
 		var arguments SessionStartArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = held.start(ctx, options, &arguments, output, ended)
 	case "session_write":
 		var arguments SessionWriteArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = held.write(&arguments)
 	case "session_signal":
 		var arguments SessionSignalArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = held.signal(&arguments)
 	case "session_read":
 		var arguments SessionReadArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = held.readScreen(&arguments)
 	case "session_resize":
 		var arguments SessionResizeArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = held.resizeTerminal(&arguments)
 	case "session_close":
 		var arguments SessionCloseArguments
-		if err := json.Unmarshal(args, &arguments); err != nil {
+		if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 			return nil, fmt.Errorf("the request is not readable: %w", err)
 		}
 		result, err = held.close(&arguments)
@@ -562,8 +562,8 @@ func handle(ctx context.Context, options *Options, action string, args json.RawM
 			return nil, fmt.Errorf("%q is not something this program does", action)
 		}
 		var arguments HerdrArguments
-		if len(args) > 0 {
-			if err := json.Unmarshal(args, &arguments); err != nil {
+		if len(rawArguments) > 0 {
+			if err := json.Unmarshal(rawArguments, &arguments); err != nil {
 				return nil, fmt.Errorf("the request is not readable: %w", err)
 			}
 		}

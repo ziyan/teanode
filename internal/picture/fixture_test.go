@@ -130,9 +130,9 @@ func exampleTiff(order testByteOrder, orientation uint16) []byte {
 			longEntry(order, tagPixelYDimension, 3000),
 		},
 		[]testEntry{
-			asciiEntry(tagGpsLatitudeRef, "N"),
+			asciiEntry(tagGpsLatitudeReference, "N"),
 			rationalEntry(order, tagGpsLatitude, [2]uint32{10, 1}, [2]uint32{30, 1}, [2]uint32{0, 1}),
-			asciiEntry(tagGpsLongitudeRef, "E"),
+			asciiEntry(tagGpsLongitudeReference, "E"),
 			rationalEntry(order, tagGpsLongitude, [2]uint32{20, 1}, [2]uint32{1500, 100}, [2]uint32{0, 1}),
 		})
 }

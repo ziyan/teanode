@@ -133,7 +133,7 @@ func Introspect(ctx context.Context, connection *Client) (*Schema, error) {
 				Fields      []struct {
 					Name        string         `json:"name"`
 					Description string         `json:"description"`
-					Args        []*Argument    `json:"args"`
+					Arguments   []*Argument    `json:"args"`
 					Type        *TypeReference `json:"type"`
 				} `json:"fields"`
 				InputFields []*Argument `json:"inputFields"`
@@ -165,7 +165,7 @@ func Introspect(ctx context.Context, connection *Client) (*Schema, error) {
 			typed.Fields = append(typed.Fields, &Field{
 				Name:        field.Name,
 				Description: field.Description,
-				Arguments:   field.Args,
+				Arguments:   field.Arguments,
 				Type:        field.Type,
 			})
 		}

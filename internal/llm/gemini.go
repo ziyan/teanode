@@ -137,8 +137,8 @@ type geminiResponse struct {
 			Parts []struct {
 				Text         string `json:"text"`
 				FunctionCall *struct {
-					Name string          `json:"name"`
-					Args json.RawMessage `json:"args"`
+					Name      string          `json:"name"`
+					Arguments json.RawMessage `json:"args"`
 				} `json:"functionCall"`
 			} `json:"parts"`
 		} `json:"content"`
@@ -167,7 +167,7 @@ func (self *geminiResponse) apply(result *ChatResponse, text *strings.Builder, n
 		for _, part := range candidate.Content.Parts {
 			if part.FunctionCall != nil {
 				*nextCall++
-				arguments := string(part.FunctionCall.Args)
+				arguments := string(part.FunctionCall.Arguments)
 				if arguments == "" {
 					arguments = "{}"
 				}

@@ -45,17 +45,17 @@ func (self *client) Close() error {
 
 func (self *client) Scan(ctx context.Context, data io.Reader) (string, error) {
 	var dialer net.Dialer
-	conn, err := dialer.DialContext(ctx, "tcp", fmt.Sprintf("%s:%d", self.settings.Host, self.settings.Port))
+	connection, err := dialer.DialContext(ctx, "tcp", fmt.Sprintf("%s:%d", self.settings.Host, self.settings.Port))
 	if err != nil {
 		return "", err
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { _ = connection.Close() }()
 
-	cleanUp := connctx.SetDeadlineAndWatchForCancel(ctx, conn)
+	cleanUp := connctx.SetDeadlineAndWatchForCancel(ctx, connection)
 	defer cleanUp()
 
 	// send command
-	if _, err := fmt.Fprintf(conn, "nINSTREAM\n"); err != nil {
+	if _, err := fmt.Fprintf(connection, "nINSTREAM\n"); err != nil {
 		return "", err
 	}
 
@@ -68,22 +68,22 @@ func (self *client) Scan(ctx context.Context, data io.Reader) (string, error) {
 			return "", err
 		}
 		binary.BigEndian.PutUint32(chunkSize, uint32(bytesRead))
-		if _, err := conn.Write(chunkSize); err != nil {
+		if _, err := connection.Write(chunkSize); err != nil {
 			return "", err
 		}
 		if bytesRead == 0 {
 			break
 		}
-		if _, err := conn.Write(chunk[:bytesRead]); err != nil {
+		if _, err := connection.Write(chunk[:bytesRead]); err != nil {
 			return "", err
 		}
 	}
-	if err := conn.(*net.TCPConn).CloseWrite(); err != nil {
+	if err := connection.(*net.TCPConn).CloseWrite(); err != nil {
 		return "", err
 	}
 
 	// receive response
-	reader := bufio.NewReader(conn)
+	reader := bufio.NewReader(connection)
 	text := textproto.NewReader(reader)
 
 	// stream: OK

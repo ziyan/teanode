@@ -73,9 +73,9 @@ type Signal struct {
 
 // Server is the media server.
 type Server struct {
-	api         *webrtc.API
-	udpConn     net.PacketConn
-	tcpListener net.Listener
+	api           *webrtc.API
+	udpConnection net.PacketConn
+	tcpListener   net.Listener
 
 	mutex  sync.Mutex
 	rooms  map[string]*room
@@ -101,20 +101,20 @@ func New(settings Settings) (*Server, error) {
 	if settings.PublicAddress == "" {
 		return nil, errors.New("call: no public address to give devices")
 	}
-	udpConn, err := net.ListenPacket("udp4", net.JoinHostPort("", strconv.Itoa(settings.UDPPort)))
+	udpConnection, err := net.ListenPacket("udp4", net.JoinHostPort("", strconv.Itoa(settings.UDPPort)))
 	if err != nil {
 		return nil, fmt.Errorf("call: cannot listen on UDP port %d: %w", settings.UDPPort, err)
 	}
 	tcpListener, err := net.Listen("tcp4", net.JoinHostPort("", strconv.Itoa(settings.TCPPort)))
 	if err != nil {
-		_ = udpConn.Close()
+		_ = udpConnection.Close()
 		return nil, fmt.Errorf("call: cannot listen on TCP port %d: %w", settings.TCPPort, err)
 	}
 	loggerFactory := pionlogging.NewDefaultLoggerFactory()
 	engine := webrtc.SettingEngine{LoggerFactory: loggerFactory}
 	engine.SetLite(true)
 	engine.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4, webrtc.NetworkTypeTCP4})
-	engine.SetICEUDPMux(webrtc.NewICEUDPMux(loggerFactory.NewLogger("ice"), udpConn))
+	engine.SetICEUDPMux(webrtc.NewICEUDPMux(loggerFactory.NewLogger("ice"), udpConnection))
 	engine.SetICETCPMux(webrtc.NewICETCPMux(loggerFactory.NewLogger("ice"), tcpListener, 64))
 	// The public address beside the server's own: a device on the same
 	// network may reach it either way.
@@ -123,13 +123,13 @@ func New(settings Settings) (*Server, error) {
 		AsCandidateType: webrtc.ICECandidateTypeHost,
 		Mode:            webrtc.ICEAddressRewriteAppend,
 	}); err != nil {
-		_ = udpConn.Close()
+		_ = udpConnection.Close()
 		_ = tcpListener.Close()
 		return nil, fmt.Errorf("call: cannot give the public address: %w", err)
 	}
 	media, err := newMediaEngine()
 	if err != nil {
-		_ = udpConn.Close()
+		_ = udpConnection.Close()
 		_ = tcpListener.Close()
 		return nil, err
 	}
@@ -139,15 +139,15 @@ func New(settings Settings) (*Server, error) {
 	// from which it judges how much it can send.
 	interceptors := &interceptor.Registry{}
 	if err := webrtc.RegisterDefaultInterceptors(media, interceptors); err != nil {
-		_ = udpConn.Close()
+		_ = udpConnection.Close()
 		_ = tcpListener.Close()
 		return nil, err
 	}
 	return &Server{
-		api:         webrtc.NewAPI(webrtc.WithSettingEngine(engine), webrtc.WithMediaEngine(media), webrtc.WithInterceptorRegistry(interceptors)),
-		udpConn:     udpConn,
-		tcpListener: tcpListener,
-		rooms:       map[string]*room{},
+		api:           webrtc.NewAPI(webrtc.WithSettingEngine(engine), webrtc.WithMediaEngine(media), webrtc.WithInterceptorRegistry(interceptors)),
+		udpConnection: udpConnection,
+		tcpListener:   tcpListener,
+		rooms:         map[string]*room{},
 	}, nil
 }
 
@@ -223,7 +223,7 @@ func (self *Server) Close() error {
 	for _, room := range self.takeRooms() {
 		room.close()
 	}
-	return errors.Join(self.udpConn.Close(), self.tcpListener.Close())
+	return errors.Join(self.udpConnection.Close(), self.tcpListener.Close())
 }
 
 // takeRooms closes the server to new calls and hands over those it has.

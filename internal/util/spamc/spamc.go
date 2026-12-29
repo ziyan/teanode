@@ -46,28 +46,28 @@ type Result struct {
 
 func (self *client) Check(ctx context.Context, data io.Reader) (*Result, error) {
 	var dialer net.Dialer
-	conn, err := dialer.DialContext(ctx, "tcp", fmt.Sprintf("%s:%d", self.settings.Host, self.settings.Port))
+	connection, err := dialer.DialContext(ctx, "tcp", fmt.Sprintf("%s:%d", self.settings.Host, self.settings.Port))
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { _ = connection.Close() }()
 
-	cleanUp := connctx.SetDeadlineAndWatchForCancel(ctx, conn)
+	cleanUp := connctx.SetDeadlineAndWatchForCancel(ctx, connection)
 	defer cleanUp()
 
 	// send request
-	if _, err := fmt.Fprintf(conn, "SYMBOLS SPAMC/1.5\r\n\r\n"); err != nil {
+	if _, err := fmt.Fprintf(connection, "SYMBOLS SPAMC/1.5\r\n\r\n"); err != nil {
 		return nil, err
 	}
-	if _, err := io.Copy(conn, data); err != nil {
+	if _, err := io.Copy(connection, data); err != nil {
 		return nil, err
 	}
-	if err := conn.(*net.TCPConn).CloseWrite(); err != nil {
+	if err := connection.(*net.TCPConn).CloseWrite(); err != nil {
 		return nil, err
 	}
 
 	// receive response
-	reader := bufio.NewReader(conn)
+	reader := bufio.NewReader(connection)
 	text := textproto.NewReader(reader)
 
 	// SPAMD/1.1 0 EX_OK

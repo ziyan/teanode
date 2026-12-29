@@ -40,8 +40,8 @@ const tabProtocolOldest = 2
 
 // tabSocket is the websocket as the relay sends to it.
 type tabSocket struct {
-	conn  *websocket.Conn
-	mutex sync.Mutex
+	connection *websocket.Conn
+	mutex      sync.Mutex
 }
 
 // Send writes a message. A write that fails closes the connection: a
@@ -51,9 +51,9 @@ type tabSocket struct {
 func (self *tabSocket) Send(message []byte) error {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
-	_ = self.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	if err := self.conn.WriteMessage(websocket.TextMessage, message); err != nil {
-		_ = self.conn.Close()
+	_ = self.connection.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	if err := self.connection.WriteMessage(websocket.TextMessage, message); err != nil {
+		_ = self.connection.Close()
 		return err
 	}
 	return nil
@@ -170,16 +170,16 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 	// Who this is comes with the hello, so the socket is opened first and
 	// refused in words the extension can show.
 	upgrader := websocket.Upgrader{CheckOrigin: func(request *http.Request) bool { return true }}
-	conn, err := upgrader.Upgrade(response, request, nil)
+	connection, err := upgrader.Upgrade(response, request, nil)
 	if err != nil {
 		return
 	}
 	// A size limit as well as the deadline below: the library's default is
 	// no limit at all, and this socket is reached before the sender has
 	// said who they are.
-	conn.SetReadLimit(maximumRequestSize)
-	defer func() { _ = conn.Close() }()
-	socket := &tabSocket{conn: conn}
+	connection.SetReadLimit(maximumRequestSize)
+	defer func() { _ = connection.Close() }()
+	socket := &tabSocket{connection: connection}
 	refuse := func(reason string) {
 		refused, _ := json.Marshal(map[string]any{"type": "refused", "reason": reason})
 		_ = socket.Send(refused)
@@ -198,11 +198,11 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 		// Whoever has not said who they are gets a few seconds, not the
 		// five minutes an attached tab may stay silent for.
 		if attached {
-			_ = conn.SetReadDeadline(time.Now().Add(5 * time.Minute))
+			_ = connection.SetReadDeadline(time.Now().Add(5 * time.Minute))
 		} else {
-			_ = conn.SetReadDeadline(time.Now().Add(helloWait))
+			_ = connection.SetReadDeadline(time.Now().Add(helloWait))
 		}
-		_, data, err := conn.ReadMessage()
+		_, data, err := connection.ReadMessage()
 		if err != nil {
 			return
 		}
@@ -276,7 +276,7 @@ func (self *graph) tabView(response http.ResponseWriter, request *http.Request) 
 			worker.SetBrowserServerHost(found.ID, socket, request.Host)
 			// Signed in, it may send pictures of a tab, which are larger
 			// than anything said before the hello.
-			conn.SetReadLimit(tabFrameReadLimit)
+			connection.SetReadLimit(tabFrameReadLimit)
 			if message.Tabs != nil {
 				worker.UpdateTabList(found.ID, tabListingsOf(*message.Tabs))
 			}

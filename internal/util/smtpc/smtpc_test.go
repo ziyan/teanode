@@ -41,12 +41,12 @@ func (self *testResolver) LookupIPAddr(ctx context.Context, host string) ([]net.
 	return nil, fmt.Errorf("host %q not found", host)
 }
 
-func (self *testResolver) LookupAddr(ctx context.Context, addr string) ([]string, error) {
-	switch addr {
+func (self *testResolver) LookupAddr(ctx context.Context, address string) ([]string, error) {
+	switch address {
 	case "127.0.0.1":
 		return []string{"localhost"}, nil
 	}
-	return nil, fmt.Errorf("ip %q unknown", addr)
+	return nil, fmt.Errorf("ip %q unknown", address)
 }
 
 type testDropper struct{}
@@ -142,13 +142,13 @@ func TestServe(t *testing.T) {
 
 	// send mail
 	func() {
-		conn, err := net.Dial("tcp", testEndpoint)
+		connection, err := net.Dial("tcp", testEndpoint)
 		if err != nil {
 			t.Fatalf("failed to dial: %s", err)
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = connection.Close() }()
 
-		if err := smtpc.Send(context.TODO(), conn, "", "", "sender@localhost", []string{"recipient@localhost"}, testMail, &smtpc.Settings{
+		if err := smtpc.Send(context.TODO(), connection, "", "", "sender@localhost", []string{"recipient@localhost"}, testMail, &smtpc.Settings{
 			Hello:   "localhost",
 			Timeout: 3 * time.Second,
 		}); err != nil {
@@ -178,13 +178,13 @@ func TestServe(t *testing.T) {
 
 	// try auth
 	func() {
-		conn, err := net.Dial("tcp", testEndpoint)
+		connection, err := net.Dial("tcp", testEndpoint)
 		if err != nil {
 			t.Fatalf("failed to dial: %s", err)
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = connection.Close() }()
 
-		if err := smtpc.Send(context.TODO(), conn, "username", "password", "sender@localhost", []string{"recipient@localhost"}, testMail, &smtpc.Settings{
+		if err := smtpc.Send(context.TODO(), connection, "username", "password", "sender@localhost", []string{"recipient@localhost"}, testMail, &smtpc.Settings{
 			Hello:   "localhost",
 			Timeout: 3 * time.Second,
 		}); err == nil {

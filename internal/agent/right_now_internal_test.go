@@ -51,7 +51,7 @@ func TestRightNowSaysWhereThePersonIs(t *testing.T) {
 		"a fresh position alone":       {&rightNowLocation{LatestPoint: rightNowPointAt(now.Add(-30*time.Minute), 41)}, "Out, not at a place on record, as of 14:30."},
 
 		"an old position alone":         {&rightNowLocation{LatestPoint: rightNowPointAt(now.Add(-3*time.Hour), 41)}, ""},
-		"a visit nothing has confirmed": {&rightNowLocation{OpenVisit: &models.PlaceVisit{ArrivedAt: ptr(now.Add(-100 * time.Hour)), Place: rightNowCabin()}}, ""},
+		"a visit nothing has confirmed": {&rightNowLocation{OpenVisit: &models.PlaceVisit{ArrivedAt: pointer(now.Add(-100 * time.Hour)), Place: rightNowCabin()}}, ""},
 		"paused":                        {paused, ""},
 		"nothing kept":                  {&rightNowLocation{}, ""},
 		"no answer":                     {nil, ""},
@@ -62,7 +62,7 @@ func TestRightNowSaysWhereThePersonIs(t *testing.T) {
 	}
 }
 
-func ptr[T any](value T) *T { return &value }
+func pointer[T any](value T) *T { return &value }
 
 // A place's name is written by whoever edits the map, and a follow-up's by
 // whoever sends the mail: neither can open a tag of its own.

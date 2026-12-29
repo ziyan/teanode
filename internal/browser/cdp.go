@@ -44,12 +44,12 @@ type connection struct {
 
 // message is what goes over the wire, either way.
 type message struct {
-	ID        int64           `json:"id,omitempty"`
-	SessionID string          `json:"sessionId,omitempty"`
-	Method    string          `json:"method,omitempty"`
-	Params    json.RawMessage `json:"params,omitempty"`
-	Result    json.RawMessage `json:"result,omitempty"`
-	Error     *commandError   `json:"error,omitempty"`
+	ID         int64           `json:"id,omitempty"`
+	SessionID  string          `json:"sessionId,omitempty"`
+	Method     string          `json:"method,omitempty"`
+	Parameters json.RawMessage `json:"params,omitempty"`
+	Result     json.RawMessage `json:"result,omitempty"`
+	Error      *commandError   `json:"error,omitempty"`
 }
 
 type commandError struct {
@@ -131,20 +131,20 @@ func (self *connection) listenersOf(sessionId string) []chan *message {
 }
 
 // call sends a command, in a session or to the browser, and waits.
-func (self *connection) call(ctx context.Context, sessionId, method string, params any, result any) error {
+func (self *connection) call(ctx context.Context, sessionId, method string, parameters any, result any) error {
 	id := self.next.Add(1)
-	encoded, err := json.Marshal(params)
+	encoded, err := json.Marshal(parameters)
 	if err != nil {
 		return err
 	}
-	if params == nil {
+	if parameters == nil {
 		encoded = json.RawMessage(`{}`)
 	}
 	channel := make(chan *message, 1)
 	if err := self.keepPending(id, channel); err != nil {
 		return err
 	}
-	if err := self.write(&message{ID: id, SessionID: sessionId, Method: method, Params: encoded}); err != nil {
+	if err := self.write(&message{ID: id, SessionID: sessionId, Method: method, Parameters: encoded}); err != nil {
 		self.takePending(id)
 		return err
 	}

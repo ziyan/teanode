@@ -358,7 +358,7 @@ func (self *Context) guardRequests(sessionId string, done <-chan struct{}) {
 				URL string `json:"url"`
 			} `json:"request"`
 		}
-		if err := json.Unmarshal(event.Params, &paused); err != nil {
+		if err := json.Unmarshal(event.Parameters, &paused); err != nil {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -381,7 +381,7 @@ func (self *Context) answerProxy(sessionId string, event *message) {
 			Source string `json:"source"`
 		} `json:"authChallenge"`
 	}
-	if err := json.Unmarshal(event.Params, &asked); err != nil {
+	if err := json.Unmarshal(event.Parameters, &asked); err != nil {
 		return
 	}
 	answer := map[string]any{"response": "Default"}
@@ -542,11 +542,11 @@ func (self *Context) isLockedNow(ctx context.Context) bool {
 // Screenshot is the viewport, or the whole page, as PNG.
 func (self *Context) Screenshot(ctx context.Context, fullPage bool) ([]byte, error) {
 	self.touch()
-	params := map[string]any{"format": "png", "captureBeyondViewport": fullPage}
+	parameters := map[string]any{"format": "png", "captureBeyondViewport": fullPage}
 	var result struct {
 		Data []byte `json:"data"`
 	}
-	if err := self.call(ctx, "Page.captureScreenshot", params, &result); err != nil {
+	if err := self.call(ctx, "Page.captureScreenshot", parameters, &result); err != nil {
 		return nil, err
 	}
 	return result.Data, nil
@@ -576,8 +576,8 @@ const field = `(function (ref, selector) {
 // Target describes how an action names its element: a ref from the last
 // snapshot, or a selector.
 type Target struct {
-	Ref      int    `json:"ref"`
-	Selector string `json:"selector"`
+	Reference int    `json:"ref"`
+	Selector  string `json:"selector"`
 }
 
 func (self *Context) elementCenter(ctx context.Context, where Target) (float64, float64, string, error) {
@@ -610,12 +610,12 @@ func (self *Context) elementCenter(ctx context.Context, where Target) (float64, 
   const label = node.getAttribute ? node.getAttribute('aria-label') : '';
   const name = ((isLocked && holdsTypedText ? label : (label || node.innerText || (isSecret ? '' : node.value) || node.textContent)) || '').trim().slice(0, 80);
   return {ok: true, x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, name: node.tagName.toLowerCase() + (name ? ' "' + name + '"' : '')};
-})()`, element, where.Ref, where.Selector, self.isLockedNow(ctx))
+})()`, element, where.Reference, where.Selector, self.isLockedNow(ctx))
 	if err := self.evaluate(ctx, script, &found); err != nil {
 		return 0, 0, "", err
 	}
 	if !found.OK {
-		return 0, 0, "", fmt.Errorf("browser: nothing matches ref %d / selector %q; take a snapshot first", where.Ref, where.Selector)
+		return 0, 0, "", fmt.Errorf("browser: nothing matches ref %d / selector %q; take a snapshot first", where.Reference, where.Selector)
 	}
 	return found.X, found.Y, found.Name, nil
 }
@@ -629,11 +629,11 @@ func (self *Context) Click(ctx context.Context, where Target) (string, *Location
 		return "", nil, err
 	}
 	for _, kind := range []string{"mouseMoved", "mousePressed", "mouseReleased"} {
-		params := map[string]any{"type": kind, "x": x, "y": y, "button": "left", "clickCount": 1}
+		parameters := map[string]any{"type": kind, "x": x, "y": y, "button": "left", "clickCount": 1}
 		if kind == "mouseMoved" {
-			params["button"] = "none"
+			parameters["button"] = "none"
 		}
-		if err := self.call(ctx, "Input.dispatchMouseEvent", params, nil); err != nil {
+		if err := self.call(ctx, "Input.dispatchMouseEvent", parameters, nil); err != nil {
 			return "", nil, err
 		}
 	}
@@ -678,7 +678,7 @@ func (self *Context) Type(ctx context.Context, where Target, text string, clearF
   if (!isField && !(focused && focused !== document.body && (focused === node || node.contains(focused)))) return {ok: false, isNotAField: true};
   if (%t && 'value' in node) { node.value = ''; node.dispatchEvent(new Event('input', {bubbles: true})); }
   return {ok: true};
-})()`, field, where.Ref, where.Selector, clearFirst)
+})()`, field, where.Reference, where.Selector, clearFirst)
 	if err := self.evaluate(ctx, script, &prepared); err != nil {
 		return err
 	}
@@ -686,7 +686,7 @@ func (self *Context) Type(ctx context.Context, where Target, text string, clearF
 		return fmt.Errorf("browser: that is not a field to type into; take a snapshot and use the ref of the field itself")
 	}
 	if !prepared.OK {
-		return fmt.Errorf("browser: nothing matches ref %d / selector %q; take a snapshot first", where.Ref, where.Selector)
+		return fmt.Errorf("browser: nothing matches ref %d / selector %q; take a snapshot first", where.Reference, where.Selector)
 	}
 	if err := self.call(ctx, "Input.insertText", map[string]any{"text": text}, nil); err != nil {
 		return err
@@ -716,7 +716,7 @@ func (self *Context) Select(ctx context.Context, where Target, value string, ind
   node.dispatchEvent(new Event('input', {bubbles: true}));
   node.dispatchEvent(new Event('change', {bubbles: true}));
   return {ok: true, value: picked.text};
-})()`, field, where.Ref, where.Selector, value, index)
+})()`, field, where.Reference, where.Selector, value, index)
 	if err := self.evaluate(ctx, script, &chosen); err != nil {
 		return "", err
 	}
@@ -731,17 +731,17 @@ func (self *Context) Press(ctx context.Context, key string) error {
 	self.touch()
 	codes := map[string]int{"Enter": 13, "Tab": 9, "Escape": 27, "Backspace": 8, "ArrowDown": 40, "ArrowUp": 38, "ArrowLeft": 37, "ArrowRight": 39, "PageDown": 34, "PageUp": 33, "Home": 36, "End": 35, "Delete": 46, "Space": 32}
 	code, known := codes[key]
-	params := map[string]any{"type": "keyDown", "key": key}
+	parameters := map[string]any{"type": "keyDown", "key": key}
 	if known {
-		params["windowsVirtualKeyCode"] = code
-		params["nativeVirtualKeyCode"] = code
+		parameters["windowsVirtualKeyCode"] = code
+		parameters["nativeVirtualKeyCode"] = code
 		if key == "Enter" {
-			params["text"] = "\r"
+			parameters["text"] = "\r"
 		}
 	} else if len(key) == 1 {
-		params["text"] = key
+		parameters["text"] = key
 	}
-	if err := self.call(ctx, "Input.dispatchKeyEvent", params, nil); err != nil {
+	if err := self.call(ctx, "Input.dispatchKeyEvent", parameters, nil); err != nil {
 		return err
 	}
 	return self.call(ctx, "Input.dispatchKeyEvent", map[string]any{"type": "keyUp", "key": key}, nil)
@@ -762,7 +762,7 @@ func (self *Context) Scroll(ctx context.Context, direction string, amount int, w
   const height = (node === window ? window.innerHeight : node.clientHeight) * %d * %d;
   if (node === window) window.scrollBy({top: height, behavior: 'instant'}); else node.scrollBy({top: height, behavior: 'instant'});
   return true;
-})()`, element, where.Ref, where.Selector, sign, amount)
+})()`, element, where.Reference, where.Selector, sign, amount)
 	return self.evaluate(ctx, script, nil)
 }
 
@@ -904,12 +904,12 @@ func (self *Context) evaluate(ctx context.Context, expression string, result any
 	return json.Unmarshal(evaluated.Result.Value, result)
 }
 
-func (self *Context) call(ctx context.Context, method string, params any, result any) error {
+func (self *Context) call(ctx context.Context, method string, parameters any, result any) error {
 	closed, sessionId := self.closedAndSession()
 	if closed {
 		return fmt.Errorf("browser: the page is closed")
 	}
-	return self.browser.connection.call(ctx, sessionId, method, params, result)
+	return self.browser.connection.call(ctx, sessionId, method, parameters, result)
 }
 
 func (self *Context) closedAndSession() (bool, string) {

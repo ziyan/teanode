@@ -190,21 +190,21 @@ func jpegOrientation(content []byte) int {
 
 // The EXIF tags this reader uses.
 const (
-	tagMake               = 0x010F
-	tagModel              = 0x0110
-	tagOrientation        = 0x0112
-	tagDateTime           = 0x0132
-	tagExifDirectory      = 0x8769
-	tagGpsDirectory       = 0x8825
-	tagOffsetTime         = 0x9010
-	tagDateTimeOriginal   = 0x9003
-	tagOffsetTimeOriginal = 0x9011
-	tagPixelXDimension    = 0xA002
-	tagPixelYDimension    = 0xA003
-	tagGpsLatitudeRef     = 0x0001
-	tagGpsLatitude        = 0x0002
-	tagGpsLongitudeRef    = 0x0003
-	tagGpsLongitude       = 0x0004
+	tagMake                  = 0x010F
+	tagModel                 = 0x0110
+	tagOrientation           = 0x0112
+	tagDateTime              = 0x0132
+	tagExifDirectory         = 0x8769
+	tagGpsDirectory          = 0x8825
+	tagOffsetTime            = 0x9010
+	tagDateTimeOriginal      = 0x9003
+	tagOffsetTimeOriginal    = 0x9011
+	tagPixelXDimension       = 0xA002
+	tagPixelYDimension       = 0xA003
+	tagGpsLatitudeReference  = 0x0001
+	tagGpsLatitude           = 0x0002
+	tagGpsLongitudeReference = 0x0003
+	tagGpsLongitude          = 0x0004
 )
 
 // TIFF value types, and the sizes of the structures around them.
@@ -443,11 +443,11 @@ func (self *tiffBlock) coordinates(entries []tiffEntry) (*float64, *float64) {
 	var hasLatitude, hasLongitude bool
 	for _, entry := range entries {
 		switch entry.tag {
-		case tagGpsLatitudeRef:
+		case tagGpsLatitudeReference:
 			latitudeReference = self.text(entry)
 		case tagGpsLatitude:
 			latitudeEntry, hasLatitude = entry, true
-		case tagGpsLongitudeRef:
+		case tagGpsLongitudeReference:
 			longitudeReference = self.text(entry)
 		case tagGpsLongitude:
 			longitudeEntry, hasLongitude = entry, true

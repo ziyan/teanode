@@ -24,9 +24,9 @@ func fakeMCP(t *testing.T) (*httptest.Server, *[]string) {
 	var calls []string
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		var message struct {
-			ID     *int64          `json:"id"`
-			Method string          `json:"method"`
-			Params json.RawMessage `json:"params"`
+			ID         *int64          `json:"id"`
+			Method     string          `json:"method"`
+			Parameters json.RawMessage `json:"params"`
 		}
 		_ = json.NewDecoder(request.Body).Decode(&message)
 		if message.ID == nil {
@@ -45,7 +45,7 @@ func fakeMCP(t *testing.T) (*httptest.Server, *[]string) {
 				{"name": "note", "description": "Keep a note on a parcel.", "inputSchema": map[string]any{"type": "object"}},
 			}}
 		case "tools/call":
-			calls = append(calls, string(message.Params))
+			calls = append(calls, string(message.Parameters))
 			result = map[string]any{"content": []map[string]any{{"type": "text", "text": "the parcel is in Hamburg"}}}
 		}
 		encoded, _ := json.Marshal(result)

@@ -27,14 +27,14 @@ const (
 	// VectorLength is how many numbers the recognizer gives a face.
 	VectorLength = 128
 
-	readTimeout     = 60 * time.Second
-	waitDelay       = 5 * time.Second
-	maximumOutput   = 16 << 20
-	maximumFaces    = 5000
-	programName     = "teanode-faces"
-	detectorFile    = "face_detection_yunet_2023mar.onnx"
-	recognizerFile  = "face_recognition_sface_2021dec.onnx"
-	defaultModelDir = "/usr/share/teanode/faces"
+	readTimeout           = 60 * time.Second
+	waitDelay             = 5 * time.Second
+	maximumOutput         = 16 << 20
+	maximumFaces          = 5000
+	programName           = "teanode-faces"
+	detectorFile          = "face_detection_yunet_2023mar.onnx"
+	recognizerFile        = "face_recognition_sface_2021dec.onnx"
+	defaultModelDirectory = "/usr/share/teanode/faces"
 )
 
 // FoundFace is one face in a picture. The box is in fractions of the picture,
@@ -57,7 +57,7 @@ type Reader interface {
 
 // modelDirectory is where the two model files are; a test points it at its
 // own.
-var modelDirectory = defaultModelDir
+var modelDirectory = defaultModelDirectory
 
 type programReader struct {
 	programPath    string

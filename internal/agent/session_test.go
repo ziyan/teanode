@@ -31,9 +31,9 @@ func (self *fakeDevice) startedIds() []string {
 
 func (self *fakeDevice) Send(message []byte) error {
 	var sent struct {
-		ID     int64           `json:"id"`
-		Action string          `json:"action"`
-		Args   json.RawMessage `json:"args"`
+		ID        int64           `json:"id"`
+		Action    string          `json:"action"`
+		Arguments json.RawMessage `json:"args"`
 	}
 	if err := json.Unmarshal(message, &sent); err != nil {
 		return err
@@ -43,7 +43,7 @@ func (self *fakeDevice) Send(message []byte) error {
 		Command string `json:"command"`
 		Data    string `json:"data"`
 	}
-	_ = json.Unmarshal(sent.Args, &arguments)
+	_ = json.Unmarshal(sent.Arguments, &arguments)
 
 	self.mutex.Lock()
 	switch sent.Action {

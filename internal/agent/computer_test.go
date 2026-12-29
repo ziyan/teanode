@@ -11,14 +11,14 @@ import (
 type fakeComputer struct {
 	agent   *Agent
 	agentId string
-	answers func(action string, args json.RawMessage) (bool, string)
+	answers func(action string, arguments json.RawMessage) (bool, string)
 }
 
 func (self *fakeComputer) Send(message []byte) error {
 	var decoded deviceMessage
 	_ = json.Unmarshal(message, &decoded)
 	go func() {
-		ok, data := self.answers(decoded.Action, decoded.Args)
+		ok, data := self.answers(decoded.Action, decoded.Arguments)
 		if ok {
 			self.agent.ComputerAnswered(self.agentId, self, decoded.ID, true, json.RawMessage(data), "")
 		} else {
@@ -31,12 +31,12 @@ func (self *fakeComputer) Send(message []byte) error {
 func TestComputerRelayCarriesRequestsAndAnswers(t *testing.T) {
 	t.Parallel()
 	worker := &Agent{}
-	computer := &fakeComputer{agent: worker, agentId: "a1", answers: func(action string, args json.RawMessage) (bool, string) {
+	computer := &fakeComputer{agent: worker, agentId: "a1", answers: func(action string, arguments json.RawMessage) (bool, string) {
 		if action == "shell" {
 			var call struct {
 				Command string `json:"command"`
 			}
-			_ = json.Unmarshal(args, &call)
+			_ = json.Unmarshal(arguments, &call)
 			if call.Command == "rm -rf /" {
 				return false, "the program refused: removing the root of the filesystem"
 			}

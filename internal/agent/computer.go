@@ -168,8 +168,8 @@ func (self *Agent) ComputersAttached(agentId string) []AttachedComputer {
 }
 
 // Ask is AskFor, as the tools see it.
-func (self *attachedComputer) Ask(ctx context.Context, action string, args any, wait time.Duration) (json.RawMessage, error) {
-	return self.AskFor(ctx, action, args, wait)
+func (self *attachedComputer) Ask(ctx context.Context, action string, arguments any, wait time.Duration) (json.RawMessage, error) {
+	return self.AskFor(ctx, action, arguments, wait)
 }
 
 // Name, System and Home are what the computer said it is and where a

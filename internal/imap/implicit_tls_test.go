@@ -47,21 +47,21 @@ func TestTheImplicitTLSPortDoesNotAskForSTARTTLS(t *testing.T) {
 	listener = tls.NewListener(listener, &tls.Config{Certificates: []tls.Certificate{certificate}})
 
 	go func() {
-		conn, err := listener.Accept()
+		connection, err := listener.Accept()
 		if err != nil {
 			return
 		}
-		defer func() { _ = conn.Close() }()
-		if handshake, ok := conn.(interface{ Handshake() error }); ok {
+		defer func() { _ = connection.Close() }()
+		if handshake, ok := connection.(interface{ Handshake() error }); ok {
 			_ = handshake.Handshake()
 		}
 		// What go-imap asks of the connection it was handed, and the only
 		// question this test is about.
-		_, isTLS := conn.(*tls.Conn)
+		_, isTLS := connection.(*tls.Conn)
 		if isTLS {
-			_, _ = conn.Write([]byte("TLS\r\n"))
+			_, _ = connection.Write([]byte("TLS\r\n"))
 		} else {
-			_, _ = conn.Write([]byte("PLAINTEXT\r\n"))
+			_, _ = connection.Write([]byte("PLAINTEXT\r\n"))
 		}
 	}()
 
@@ -95,9 +95,9 @@ func TestTheCeilingReleasesUnderTLS(t *testing.T) {
 	bounded := &boundedListener{Listener: raw, held: held}
 
 	go func() {
-		conn, err := net.Dial("tcp", raw.Addr().String())
+		connection, err := net.Dial("tcp", raw.Addr().String())
 		if err == nil {
-			_ = conn.Close()
+			_ = connection.Close()
 		}
 	}()
 	accepted, err := bounded.Accept()
@@ -129,11 +129,11 @@ func TestOneAddressCannotTakeEveryPlace(t *testing.T) {
 	accepted := make(chan net.Conn, 2)
 	go func() {
 		for {
-			conn, err := bounded.Accept()
+			connection, err := bounded.Accept()
 			if err != nil {
 				return
 			}
-			accepted <- conn
+			accepted <- connection
 		}
 	}()
 
