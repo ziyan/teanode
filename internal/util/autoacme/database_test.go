@@ -64,7 +64,7 @@ func TestChallengesAndOrderLockOverTheDatabase(t *testing.T) {
 	ordering, answering := build(), build()
 
 	challenges := challengesFor("mail.example.com")
-	if err := ordering.httpSolver.Present(t.Context(), &fakeACMEClient{}, challenges); err != nil {
+	if err := ordering.httpSolver.Present(t.Context(), &fakeAcmeClient{}, challenges); err != nil {
 		t.Fatalf("failed to present: %s", err)
 	}
 	recorder := httptest.NewRecorder()

@@ -389,7 +389,7 @@ func TestSanitizeHTMLDropsPicturesAtAPathOnThisServer(t *testing.T) {
 // TestSanitizeCSSDropsUrlsAtAPathOnThisServer is the same read receipt through
 // a background. The frame's policy allows this server's own pictures, so
 // reporting it as remote would not hold it back: the declaration has to go.
-func TestSanitizeCSSDropsUrlsAtAPathOnThisServer(t *testing.T) {
+func TestSanitizeCSSDropsURLsAtAPathOnThisServer(t *testing.T) {
 	t.Parallel()
 
 	for _, declaration := range []string{

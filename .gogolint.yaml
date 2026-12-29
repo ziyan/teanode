@@ -27,6 +27,7 @@ naming:
     - ES       # Elliptic Curve Digital Signature, JOSE algorithm prefix
     - ETF      # Exchange-Traded Fund
     - FCM      # Firebase Cloud Messaging
+    - FIN      # the tail of SimpleFIN
     - FITID    # Financial Institution Transaction ID, OFX's id for a transaction
     - FSA      # Flexible Spending Account
     - HEIC     # High Efficiency Image Container

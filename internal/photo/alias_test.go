@@ -22,7 +22,7 @@ func (self *fixture) filesByRole(photoId string) map[models.PhotoFileRole]string
 // new asset, say) and different edits. The second is an alias of the first
 // photo only because its original matched; its edit is its own, and does not
 // replace the first's.
-func TestTwoClientIdsWithTheSameOriginalAndDifferentEditsAreTwoPhotos(test *testing.T) {
+func TestTwoClientIDsWithTheSameOriginalAndDifferentEditsAreTwoPhotos(test *testing.T) {
 	fixture := newFixture(test)
 	original := smallJpeg(test, 90)
 	firstEdit, secondEdit := smallJpeg(test, 91), smallJpeg(test, 92)

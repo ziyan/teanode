@@ -54,11 +54,11 @@ func TestRecordingUploadsRefuseReadOnlyAndMismatchedReceipts(test *testing.T) {
 				default:
 					test.Fatal("unexpected request method")
 				}
-				responseJSON, err := json.Marshal(receipt)
+				responseJson, err := json.Marshal(receipt)
 				if err != nil {
 					test.Fatal(err)
 				}
-				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(responseJSON)), Header: http.Header{}}, nil
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(responseJson)), Header: http.Header{}}, nil
 			})
 			connection, err := New(Options{URL: "https://example.com", ReadOnly: isReadOnly, HTTPClient: &http.Client{Transport: transport}})
 			if err != nil {

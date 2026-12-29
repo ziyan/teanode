@@ -42,7 +42,7 @@ func temporaryDirectoryIsEmpty(t *testing.T) func() {
 	}
 }
 
-func TestDecodeHEICReturnsWhatHeifDecWrites(t *testing.T) {
+func TestDecodeHEICReturnsWhatHEIFDecWrites(t *testing.T) {
 	checkClean := temporaryDirectoryIsEmpty(t)
 	fakeHeifDec(t, `cp "$input" "$output"`)
 	decoded, err := DecodeHEIC(context.Background(), strings.NewReader("pretend heic bytes"), "")
@@ -83,7 +83,7 @@ func checkMinimalEnvironment(t *testing.T, output []byte) {
 	}
 }
 
-func TestDecodeHEICRunsHeifDecWithAMinimalEnvironment(t *testing.T) {
+func TestDecodeHEICRunsHEIFDecWithAMinimalEnvironment(t *testing.T) {
 	t.Setenv("TEANODE_DATABASE_PASSWORD", "a-secret-nobody-else-should-see")
 	fakeHeifDec(t, `env > "$output"`)
 	decoded, err := DecodeHEIC(context.Background(), strings.NewReader("x"), t.TempDir())
@@ -290,7 +290,7 @@ func TestDecodeHEICAssemblesTilesAndTurnsThePicture(t *testing.T) {
 	}
 }
 
-func TestHEICMadeFromAJPEGWithExif(t *testing.T) {
+func TestHEICMadeFromOneJPEGWithEXIF(t *testing.T) {
 	requireHeifTools(t)
 	order := binary.LittleEndian
 	jpegBytes := jpegWith(t, quadrantPicture(256, 128), exampleTiff(order, 6))

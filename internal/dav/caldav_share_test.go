@@ -81,12 +81,12 @@ func newSharedWorld(t *testing.T) (*sharedWorld, func()) {
 			t.Fatalf("CreateCalendar: %s", err)
 		}
 		shared.bertieCalendarId = bertieCalendar.ID
-		circle, err := tx.CreateCircle(&models.Circle{Name: "Home", CircleKind: models.CircleKindFamily}, here.userID)
+		circle, err := tx.CreateCircle(&models.Circle{Name: "Home", CircleKind: models.CircleKindFamily}, here.userId)
 		if err != nil {
 			t.Fatalf("CreateCircle: %s", err)
 		}
 		shared.circleId = circle.ID
-		if _, err := tx.AddCircleMember(circle.ID, here.other, models.MemberRoleMember, here.userID); err != nil {
+		if _, err := tx.AddCircleMember(circle.ID, here.other, models.MemberRoleMember, here.userId); err != nil {
 			t.Fatalf("AddCircleMember: %s", err)
 		}
 		// A circle alice is not in: bertie alone.
@@ -112,7 +112,7 @@ func (self *sharedWorld) share(t *testing.T, shareLevel models.ShareLevel) {
 	t.Helper()
 	dbtest.RunTransactionOn(t, self.database, func(tx db.Transaction) {
 		if _, err := tx.ShareCalendar(self.other, &models.CalendarShare{
-			CalendarID: self.bertieCalendarId, GranteeUserID: self.userID, ShareLevel: shareLevel,
+			CalendarID: self.bertieCalendarId, GranteeUserID: self.userId, ShareLevel: shareLevel,
 		}); err != nil {
 			t.Fatalf("ShareCalendar: %s", err)
 		}
@@ -120,7 +120,7 @@ func (self *sharedWorld) share(t *testing.T, shareLevel models.ShareLevel) {
 }
 
 func (self *sharedWorld) path(calendarId string, name ...string) string {
-	path := dav.Prefix + "/" + self.userID + "/calendars/" + calendarId + "/"
+	path := dav.Prefix + "/" + self.userId + "/calendars/" + calendarId + "/"
 	if len(name) > 0 {
 		path += name[0] + ".ics"
 	}
@@ -133,7 +133,7 @@ const propfindNames = `<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><
 // the privilege set says the calendar can be written, by calendar address.
 func (self *sharedWorld) homeSet(t *testing.T) map[string]string {
 	t.Helper()
-	answer := self.ask(t, "PROPFIND", dav.Prefix+"/"+self.userID+"/calendars/", propfindNames, "Depth", "1")
+	answer := self.ask(t, "PROPFIND", dav.Prefix+"/"+self.userId+"/calendars/", propfindNames, "Depth", "1")
 	body := text(t, answer)
 	if answer.StatusCode != http.StatusMultiStatus {
 		t.Fatalf("the home set: %d %s", answer.StatusCode, body)
@@ -162,7 +162,7 @@ func TestASharedCalendarAppearsInTheHomeSetWithItsOwnersName(t *testing.T) {
 	if len(listing) != 2 {
 		t.Fatalf("before anything is shared: only the calendar and the reminders list: %v", listing)
 	}
-	if got := listing[here.path(here.calendarID)]; got != "Calendar (read write)" {
+	if got := listing[here.path(here.calendarId)]; got != "Calendar (read write)" {
 		t.Fatalf("their own calendar: %q", got)
 	}
 
@@ -177,7 +177,7 @@ func TestASharedCalendarAppearsInTheHomeSetWithItsOwnersName(t *testing.T) {
 	if got := listing[here.path(here.bertieCalendarId)]; got != "bertie's calendar (read only)" {
 		t.Fatalf("the shared calendar is read only and named for its owner: %v", listing)
 	}
-	if got := listing[here.path(here.calendarID)]; got != "Calendar (read write)" {
+	if got := listing[here.path(here.calendarId)]; got != "Calendar (read write)" {
 		t.Fatalf("their own calendar is still writable: %q", got)
 	}
 	// Neither the other circle's calendar nor anything unshared.
@@ -469,7 +469,7 @@ func TestACircleCalendarIsWrittenByEveryMemberOverCalDAV(t *testing.T) {
 		if _, err := tx.SetCircleMemberRole(here.circleId, here.other, models.MemberRoleAdmin); err != nil {
 			t.Fatalf("SetCircleMemberRole: %s", err)
 		}
-		if _, err := tx.RemoveCircleMember(here.circleId, here.userID); err != nil {
+		if _, err := tx.RemoveCircleMember(here.circleId, here.userId); err != nil {
 			t.Fatalf("RemoveCircleMember: %s", err)
 		}
 	})

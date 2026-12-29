@@ -47,7 +47,7 @@ func TestTheConversationCommandsReachTheArchive(test *testing.T) {
 // Both take an id, and say so rather than archiving whatever comes first.
 // The question is asked before any connection is opened, so this needs no
 // server.
-func TestArchivingWithoutAnIdSaysSo(test *testing.T) {
+func TestArchivingWithoutAnIDSaysSo(test *testing.T) {
 	test.Parallel()
 
 	conversation := commandNamed(test, NewAgentCommand(), "conversation")

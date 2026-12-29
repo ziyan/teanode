@@ -25,18 +25,18 @@ func TestTranscriptionSettingsAreReadWithoutBreakingOlderServers(test *testing.T
 				if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
 					test.Fatal(err)
 				}
-				responseJSON := `{"data":{"GetSettings":{"agent":{"models":{"default":"fixture:chat"},"limits":{"dailyTokensPerAgent":1200}}}}}`
+				responseJson := `{"data":{"GetSettings":{"agent":{"models":{"default":"fixture:chat"},"limits":{"dailyTokensPerAgent":1200}}}}}`
 				if strings.Contains(body.Query, "mutation") {
-					responseJSON = strings.ReplaceAll(responseJSON, "GetSettings", "UpdateSettings")
+					responseJson = strings.ReplaceAll(responseJson, "GetSettings", "UpdateSettings")
 				}
 				if strings.Contains(body.Query, "models { transcription }") {
 					if hasTranscription {
-						responseJSON = `{"data":{"GetSettings":{"agent":{"models":{"transcription":"fixture:audio"}}}}}`
+						responseJson = `{"data":{"GetSettings":{"agent":{"models":{"transcription":"fixture:audio"}}}}}`
 					} else {
-						responseJSON = `{"errors":[{"message":"Cannot query field \"transcription\" on type \"AgentModelsSettings\"."}]}`
+						responseJson = `{"errors":[{"message":"Cannot query field \"transcription\" on type \"AgentModelsSettings\"."}]}`
 					}
 				}
-				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(responseJSON))}, nil
+				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(responseJson))}, nil
 			})
 			connection, err := New(Options{URL: "https://example.com", HTTPClient: &http.Client{Transport: transport}})
 			if err != nil {

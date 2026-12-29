@@ -113,20 +113,20 @@ func TestResolveTarget(t *testing.T) {
 		url, token  string
 		profile     string
 		insecure    bool
-		wantURL     string
+		wantUrl     string
 		wantToken   string
 		wantLocal   bool
 		wantProfile string
 		wantError   bool
 	}{
-		{name: "url and token", url: "https://other.example.com", token: "tnt_x", wantURL: "https://other.example.com", wantToken: "tnt_x"},
-		{name: "url without scheme", url: "other.example.com", token: "tnt_x", wantURL: "https://other.example.com", wantToken: "tnt_x"},
-		{name: "url borrows the profile's token", url: "https://mail.example.com", wantURL: "https://mail.example.com", wantToken: "tnt_production", wantProfile: "production"},
+		{name: "url and token", url: "https://other.example.com", token: "tnt_x", wantUrl: "https://other.example.com", wantToken: "tnt_x"},
+		{name: "url without scheme", url: "other.example.com", token: "tnt_x", wantUrl: "https://other.example.com", wantToken: "tnt_x"},
+		{name: "url borrows the profile's token", url: "https://mail.example.com", wantUrl: "https://mail.example.com", wantToken: "tnt_production", wantProfile: "production"},
 		{name: "url with no token anywhere", url: "https://nowhere.example.com", wantError: true},
 		{name: "token without url", token: "tnt_x", wantError: true},
-		{name: "named profile", profile: "production", wantURL: "https://mail.example.com", wantToken: "tnt_production", wantProfile: "production"},
+		{name: "named profile", profile: "production", wantUrl: "https://mail.example.com", wantToken: "tnt_production", wantProfile: "production"},
 		{name: "unknown profile", profile: "nope", wantError: true},
-		{name: "active profile", wantURL: "https://staging.example.com", wantToken: "tnt_staging", wantProfile: "staging"},
+		{name: "active profile", wantUrl: "https://staging.example.com", wantToken: "tnt_staging", wantProfile: "staging"},
 		{name: "the console by name", profile: "local", wantLocal: true},
 	}
 	for _, test := range tests {
@@ -141,7 +141,7 @@ func TestResolveTarget(t *testing.T) {
 			if err != nil {
 				t.Fatalf("resolveTarget: %s", err)
 			}
-			if resolved.URL != test.wantURL || resolved.Token != test.wantToken || resolved.Local != test.wantLocal || resolved.Profile != test.wantProfile {
+			if resolved.URL != test.wantUrl || resolved.Token != test.wantToken || resolved.Local != test.wantLocal || resolved.Profile != test.wantProfile {
 				t.Errorf("got %+v", resolved)
 			}
 		})

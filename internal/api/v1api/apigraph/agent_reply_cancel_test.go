@@ -10,9 +10,9 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
-func heldReplyAPIFixture(test *testing.T) (db.Database, *graph, *api.Principal, *models.AgentReply) {
+func heldReplyApiFixture(test *testing.T) (db.Database, *graph, *api.Principal, *models.AgentReply) {
 	test.Helper()
-	database, resolver, principal, arguments, _ := submissionAPIFixture(test)
+	database, resolver, principal, arguments, _ := submissionApiFixture(test)
 	principal.Permissions = models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})
 	var reply *models.AgentReply
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -40,7 +40,7 @@ func TestCancelHeldReplyRecordsOneCorrectionAndRollsBackFailures(test *testing.T
 			name = "feedback-failure"
 		}
 		test.Run(name, func(test *testing.T) {
-			database, resolver, principal, reply := heldReplyAPIFixture(test)
+			database, resolver, principal, reply := heldReplyApiFixture(test)
 			if hasFeedbackFailure {
 				dbtest.Exec(test, database, `ALTER TABLE agent_feedback ADD CONSTRAINT fixture_feedback CHECK (false)`)
 			}
@@ -98,7 +98,7 @@ func (self *staleReplyTransaction) GetAgentReply(replyId string) (*models.AgentR
 
 func TestCancelHeldReplyDoesNotOverwriteAcceptedReply(test *testing.T) {
 	test.Parallel()
-	database, resolver, principal, reply := heldReplyAPIFixture(test)
+	database, resolver, principal, reply := heldReplyApiFixture(test)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		if _, err := transaction.UpdateAgentReply(reply.ID, func(current *models.AgentReply) error {
 			current.Status = models.AgentReplySent

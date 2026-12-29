@@ -17,7 +17,7 @@ import (
 // throwawayGPG makes a GPG home with a key that has no passphrase, so that a
 // test can encrypt a password store and decrypt it without asking anybody. It
 // returns the recipient to encrypt for.
-func throwawayGPG(test *testing.T) string {
+func throwawayGpg(test *testing.T) string {
 	test.Helper()
 	if _, err := exec.LookPath("gpg"); err != nil {
 		test.Skip("gpg is not installed")
@@ -75,7 +75,7 @@ func (self *fakePasswordsServer) importCounts(standardInput string, arguments ..
 // decrypted entry by entry, saved sealed, and importing it again adds nothing.
 func TestPasswordsImportPassStore(test *testing.T) {
 	useConfigurationDirectory(test)
-	recipient := throwawayGPG(test)
+	recipient := throwawayGpg(test)
 	store := filepath.Join(test.TempDir(), "password-store")
 	writeStoreEntry(test, store, recipient, "web/example.com/ada@example.com", "pw-one-example\nurl: https://example.com/login\nrecovery phrase: first pet\n")
 	writeStoreEntry(test, store, recipient, "work/intranet", "pw-two-example\nlogin: ada\notpauth://totp/Example:ada?secret=JBSWY3DPEHPK3PXP&issuer=Example\n")
@@ -209,11 +209,11 @@ func TestPasswordsImportCSV(test *testing.T) {
 	if _, err := fake.run(testToken, "", "import", "csv", filepath.Join(directory, "missing.csv")); err == nil {
 		test.Error("a file that does not exist")
 	}
-	notCSV := filepath.Join(directory, "other.csv")
-	if err := os.WriteFile(notCSV, []byte("a,b,c\n1,2,3\n"), 0o600); err != nil {
+	notCsv := filepath.Join(directory, "other.csv")
+	if err := os.WriteFile(notCsv, []byte("a,b,c\n1,2,3\n"), 0o600); err != nil {
 		test.Fatal(err)
 	}
-	if _, err := fake.run(testToken, "", "import", "csv", notCSV); err == nil {
+	if _, err := fake.run(testToken, "", "import", "csv", notCsv); err == nil {
 		test.Error("a CSV file from no password manager")
 	}
 }

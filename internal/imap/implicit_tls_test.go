@@ -30,7 +30,7 @@ import (
 //
 // This asks the listener what it says about itself, which is the whole of
 // the bug: nothing here needs a database, a mailbox or a password.
-func TestTheImplicitTLSPortDoesNotAskForSTARTTLS(t *testing.T) {
+func TestImplicitTLSPortDoesNotAskForStartTLS(t *testing.T) {
 	t.Parallel()
 
 	certificate := selfSigned(t)
@@ -57,8 +57,8 @@ func TestTheImplicitTLSPortDoesNotAskForSTARTTLS(t *testing.T) {
 		}
 		// What go-imap asks of the connection it was handed, and the only
 		// question this test is about.
-		_, isTLS := connection.(*tls.Conn)
-		if isTLS {
+		_, isTls := connection.(*tls.Conn)
+		if isTls {
 			_, _ = connection.Write([]byte("TLS\r\n"))
 		} else {
 			_, _ = connection.Write([]byte("PLAINTEXT\r\n"))

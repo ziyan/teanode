@@ -20,7 +20,7 @@ import (
 // report covering a day, with several source addresses and mixed verdicts.
 // It is written out rather than captured so that no real domain, address or
 // correspondence is committed.
-const reportXML = `<?xml version="1.0" encoding="UTF-8" ?>
+const reportXml = `<?xml version="1.0" encoding="UTF-8" ?>
 <feedback>
   <report_metadata>
     <org_name>reporter.example</org_name>
@@ -150,7 +150,7 @@ func assertReport(t *testing.T, feedback *dmarc.Feedback) {
 func TestDecode(t *testing.T) {
 	t.Parallel()
 
-	feedback, err := dmarc.Decode(strings.NewReader(reportXML))
+	feedback, err := dmarc.Decode(strings.NewReader(reportXml))
 	if err != nil {
 		t.Fatalf("failed to decode: %s", err)
 	}
@@ -253,7 +253,7 @@ func gzipReport(t *testing.T) []byte {
 
 	var buffer bytes.Buffer
 	writer := gzip.NewWriter(&buffer)
-	if _, err := writer.Write([]byte(reportXML)); err != nil {
+	if _, err := writer.Write([]byte(reportXml)); err != nil {
 		t.Fatalf("failed to compress: %s", err)
 	}
 	if err := writer.Close(); err != nil {
@@ -271,7 +271,7 @@ func zipReport(t *testing.T) []byte {
 	if err != nil {
 		t.Fatalf("failed to compress: %s", err)
 	}
-	if _, err := file.Write([]byte(reportXML)); err != nil {
+	if _, err := file.Write([]byte(reportXml)); err != nil {
 		t.Fatalf("failed to compress: %s", err)
 	}
 	if err := writer.Close(); err != nil {

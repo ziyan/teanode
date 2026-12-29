@@ -159,7 +159,7 @@ func TestGetCertificateServesALPNChallenge(t *testing.T) {
 	}()
 
 	solver := instance.alpnSolver
-	if err := solver.Present(t.Context(), &fakeACMEClient{}, challengesFor("mail.example.com")); err != nil {
+	if err := solver.Present(t.Context(), &fakeAcmeClient{}, challengesFor("mail.example.com")); err != nil {
 		t.Fatalf("failed to present: %s", err)
 	}
 

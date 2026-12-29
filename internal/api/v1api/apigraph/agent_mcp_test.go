@@ -39,7 +39,7 @@ func mcpEndpoint(test *testing.T) (*graph, *models.User, *models.User) {
 		if reader, err = tx.CreateUser(&models.User{Username: "reader", Name: "Sam Example"}); err != nil {
 			test.Fatalf("CreateUser: %s", err)
 		}
-		grantMCPPermissions(test, tx, reader, models.PermissionAgentUse, models.PermissionMailRead)
+		grantMcpPermissions(test, tx, reader, models.PermissionAgentUse, models.PermissionMailRead)
 		if _, err = tx.CreateAgent(&models.Agent{UserID: reader.ID, Enabled: true, Name: "Robin"}); err != nil {
 			test.Fatalf("CreateAgent: %s", err)
 		}
@@ -56,7 +56,7 @@ func mcpEndpoint(test *testing.T) (*graph, *models.User, *models.User) {
 
 // grantMCPPermissions gives a person permissions the way a deployment
 // does: a role in a group they are in.
-func grantMCPPermissions(test *testing.T, tx db.Transaction, person *models.User, permissions ...models.Permission) {
+func grantMcpPermissions(test *testing.T, tx db.Transaction, person *models.User, permissions ...models.Permission) {
 	test.Helper()
 	role, err := tx.CreateRole(&models.Role{Name: "Role " + person.Username, Permissions: permissions})
 	if err != nil {
@@ -70,7 +70,7 @@ func grantMCPPermissions(test *testing.T, tx db.Transaction, person *models.User
 }
 
 // post sends one JSON-RPC message, as username when it is not empty.
-func (self *graph) postMCP(test *testing.T, username, body string) (int, *mcp.Response) {
+func (self *graph) postMcp(test *testing.T, username, body string) (int, *mcp.Response) {
 	test.Helper()
 	request := httptest.NewRequest(http.MethodPost, api.PathAgentMCP, strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
@@ -100,13 +100,13 @@ func TestTheProtocolNeedsAnAccountAndNotOnlyACredential(test *testing.T) {
 	test.Parallel()
 	endpoint, _, _ := mcpEndpoint(test)
 
-	if status, _ := endpoint.postMCP(test, "", mcpHandshake); status != http.StatusUnauthorized {
+	if status, _ := endpoint.postMcp(test, "", mcpHandshake); status != http.StatusUnauthorized {
 		test.Fatalf("a request with nobody signed in was answered %d", status)
 	}
-	if status, _ := endpoint.postMCP(test, config.LocalUsername, mcpHandshake); status != http.StatusUnauthorized {
+	if status, _ := endpoint.postMcp(test, config.LocalUsername, mcpHandshake); status != http.StatusUnauthorized {
 		test.Fatalf("the console was answered %d", status)
 	}
-	if status, _ := endpoint.postMCP(test, "nobody-by-that-name", mcpHandshake); status != http.StatusUnauthorized {
+	if status, _ := endpoint.postMcp(test, "nobody-by-that-name", mcpHandshake); status != http.StatusUnauthorized {
 		test.Fatalf("an unknown account was answered %d", status)
 	}
 }
@@ -115,7 +115,7 @@ func TestAHarnessCanShakeHandsAndListThePersonsTools(test *testing.T) {
 	test.Parallel()
 	endpoint, person, reader := mcpEndpoint(test)
 
-	status, answer := endpoint.postMCP(test, person.Username, mcpHandshake)
+	status, answer := endpoint.postMcp(test, person.Username, mcpHandshake)
 	if status != http.StatusOK || answer.Error != nil {
 		test.Fatalf("the handshake was answered %d: %+v", status, answer.Error)
 	}
@@ -129,7 +129,7 @@ func TestAHarnessCanShakeHandsAndListThePersonsTools(test *testing.T) {
 		test.Fatalf("the server answered protocol %q", shook.ProtocolVersion)
 	}
 
-	status, answer = endpoint.postMCP(test, person.Username, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
+	status, answer = endpoint.postMcp(test, person.Username, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
 	if status != http.StatusOK || answer.Error != nil {
 		test.Fatalf("tools/list was answered %d: %+v", status, answer.Error)
 	}
@@ -181,7 +181,7 @@ func TestAHarnessCanShakeHandsAndListThePersonsTools(test *testing.T) {
 // mcpToolNames is the catalog one person is offered, by name.
 func mcpToolNames(test *testing.T, endpoint *graph, username string) map[string]bool {
 	test.Helper()
-	status, answer := endpoint.postMCP(test, username, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
+	status, answer := endpoint.postMcp(test, username, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
 	if status != http.StatusOK || answer.Error != nil {
 		test.Fatalf("tools/list for %s was answered %d: %+v", username, status, answer.Error)
 	}
@@ -205,7 +205,7 @@ func TestAToolCallRunsAndAnswers(test *testing.T) {
 	test.Parallel()
 	endpoint, person, _ := mcpEndpoint(test)
 
-	status, answer := endpoint.postMCP(test, person.Username,
+	status, answer := endpoint.postMcp(test, person.Username,
 		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"datetime","arguments":{}}}`)
 	if status != http.StatusOK || answer.Error != nil {
 		test.Fatalf("the call was answered %d: %+v", status, answer.Error)
@@ -229,7 +229,7 @@ func TestAMissingToolIsAnAnswerAndNotABrokenCall(test *testing.T) {
 	test.Parallel()
 	endpoint, person, _ := mcpEndpoint(test)
 
-	status, answer := endpoint.postMCP(test, person.Username,
+	status, answer := endpoint.postMcp(test, person.Username,
 		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"nonesuch","arguments":{}}}`)
 	if status != http.StatusOK || answer.Error != nil {
 		test.Fatalf("answered %d: %+v", status, answer.Error)
@@ -251,7 +251,7 @@ func TestThisServerRefusesToBeConnectedToItself(test *testing.T) {
 	test.Parallel()
 	endpoint, person, _ := mcpEndpoint(test)
 
-	status, answer := endpoint.postMCP(test, person.Username,
+	status, answer := endpoint.postMcp(test, person.Username,
 		`{"jsonrpc":"2.0","id":5,"method":"initialize","params":{"protocolVersion":"2025-03-26",`+
 			`"capabilities":{},"clientInfo":{"name":"TeaNode","version":"0.41.3"}}}`)
 	if status != http.StatusOK {
@@ -267,7 +267,7 @@ func TestThisServerRefusesToBeConnectedToItself(test *testing.T) {
 	// And a harness that merely has the word in its name is not caught by
 	// it: the guard is the client saying it is this program, not a
 	// substring.
-	status, answer = endpoint.postMCP(test, person.Username,
+	status, answer = endpoint.postMcp(test, person.Username,
 		`{"jsonrpc":"2.0","id":6,"method":"initialize","params":{"protocolVersion":"2025-03-26",`+
 			`"capabilities":{},"clientInfo":{"name":"teanode-cli-helper","version":"1"}}}`)
 	if status != http.StatusOK || answer.Error != nil {

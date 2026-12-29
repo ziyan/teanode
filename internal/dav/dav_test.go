@@ -30,10 +30,10 @@ const aCard = "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:urn:uuid:ada\r\nFN:Ada Lovelace
 type world struct {
 	server     *httptest.Server
 	database   db.Database
-	userID     string
+	userId     string
 	other      string
-	bookID     string
-	calendarID string
+	bookId     string
+	calendarId string
 	address    string
 }
 
@@ -57,7 +57,7 @@ func newWorld(t *testing.T) (*world, func()) {
 		if err != nil {
 			t.Fatalf("CreateUser: %s", err)
 		}
-		here.userID = owner.ID
+		here.userId = owner.ID
 		if _, err := tx.CreateGroup(&models.Group{
 			Name: "people", RoleIDs: []string{role.ID}, UserIDs: []string{owner.ID},
 		}); err != nil {
@@ -102,12 +102,12 @@ func newWorld(t *testing.T) (*world, func()) {
 		if err != nil {
 			t.Fatalf("CreateAddressBook: %s", err)
 		}
-		here.bookID = book.ID
+		here.bookId = book.ID
 		calendar, err := tx.CreateCalendar(&models.Calendar{UserID: owner.ID, Name: "Calendar"})
 		if err != nil {
 			t.Fatalf("CreateCalendar: %s", err)
 		}
-		here.calendarID = calendar.ID
+		here.calendarId = calendar.ID
 	})
 
 	component, err := dav.New(database, config.NewMemoryStore(config.Default()), nil)
@@ -227,22 +227,22 @@ func TestAClientFindsItsWayFromTheMount(t *testing.T) {
 	if answer.StatusCode != http.StatusMultiStatus {
 		t.Fatalf("the mount answers who you are: %d\n%s", answer.StatusCode, body)
 	}
-	if !strings.Contains(body, dav.Prefix+"/"+here.userID+"/") {
+	if !strings.Contains(body, dav.Prefix+"/"+here.userId+"/") {
 		t.Fatalf("and names the principal:\n%s", body)
 	}
 
 	// From the principal to the home set.
 	homeSet := `<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav"><d:prop><c:addressbook-home-set/></d:prop></d:propfind>`
-	answer = here.ask(t, "PROPFIND", dav.Prefix+"/"+here.userID+"/", homeSet, "Depth", "0")
+	answer = here.ask(t, "PROPFIND", dav.Prefix+"/"+here.userId+"/", homeSet, "Depth", "0")
 	body = text(t, answer)
 	if answer.StatusCode != http.StatusMultiStatus || !strings.Contains(body, "/contacts/") {
 		t.Fatalf("the principal names the home set: %d\n%s", answer.StatusCode, body)
 	}
 
 	// And from the home set to the book itself.
-	answer = here.ask(t, "PROPFIND", dav.Prefix+"/"+here.userID+"/contacts/", propfindETags, "Depth", "1")
+	answer = here.ask(t, "PROPFIND", dav.Prefix+"/"+here.userId+"/contacts/", propfindETags, "Depth", "1")
 	body = text(t, answer)
-	if answer.StatusCode != http.StatusMultiStatus || !strings.Contains(body, here.bookID) {
+	if answer.StatusCode != http.StatusMultiStatus || !strings.Contains(body, here.bookId) {
 		t.Fatalf("the home set lists the book: %d\n%s", answer.StatusCode, body)
 	}
 }
@@ -270,9 +270,9 @@ func TestACollectionIsNeverRedirected(t *testing.T) {
 
 	for _, path := range []string{
 		dav.Prefix,
-		dav.Prefix + "/" + here.userID,
-		dav.Prefix + "/" + here.userID + "/contacts",
-		dav.Prefix + "/" + here.userID + "/contacts/" + here.bookID,
+		dav.Prefix + "/" + here.userId,
+		dav.Prefix + "/" + here.userId + "/contacts",
+		dav.Prefix + "/" + here.userId + "/contacts/" + here.bookId,
 	} {
 		answer := here.ask(t, "PROPFIND", path, propfindETags, "Depth", "0")
 		if answer.StatusCode == http.StatusMovedPermanently || answer.StatusCode == http.StatusPermanentRedirect {
@@ -291,7 +291,7 @@ func TestADeviceKeepsContactsInStep(t *testing.T) {
 	here, done := newWorld(t)
 	defer done()
 
-	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userID, here.bookID)
+	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userId, here.bookId)
 
 	put := here.ask(t, http.MethodPut, where, aCard, "Content-Type", "text/vcard")
 	if put.StatusCode != http.StatusCreated && put.StatusCode != http.StatusNoContent && put.StatusCode != http.StatusOK {
@@ -304,7 +304,7 @@ func TestADeviceKeepsContactsInStep(t *testing.T) {
 	}
 
 	// Listed, with that etag: this is how a device finds what changed.
-	listed := here.ask(t, "PROPFIND", fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userID, here.bookID),
+	listed := here.ask(t, "PROPFIND", fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userId, here.bookId),
 		propfindETags, "Depth", "1")
 	body := text(t, listed)
 	if listed.StatusCode != http.StatusMultiStatus || !strings.Contains(body, "ada.vcf") {
@@ -342,7 +342,7 @@ func TestADeviceKeepsContactsInStep(t *testing.T) {
 	if removed.StatusCode >= 400 {
 		t.Fatalf("deleting: %d", removed.StatusCode)
 	}
-	listed = here.ask(t, "PROPFIND", fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userID, here.bookID),
+	listed = here.ask(t, "PROPFIND", fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userId, here.bookId),
 		propfindETags, "Depth", "1")
 	body = text(t, listed)
 	if strings.Contains(body, "ada.vcf") {
@@ -356,7 +356,7 @@ func TestAWriteOverSomebodyElsesIsRefused(t *testing.T) {
 	here, done := newWorld(t)
 	defer done()
 
-	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userID, here.bookID)
+	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userId, here.bookId)
 	first := here.ask(t, http.MethodPut, where, aCard, "Content-Type", "text/vcard")
 	_ = text(t, first)
 
@@ -402,7 +402,7 @@ func TestAClientNamesTheFileAndThisServerTakesIt(t *testing.T) {
 		// A distinct identifier per card, short whatever the file name is:
 		// clients choose the two independently.
 		card := strings.Replace(aCard, "urn:uuid:ada", "urn:uuid:"+name[:min(len(name), 30)], 1)
-		where := fmt.Sprintf("%s/%s/contacts/%s/%s.vcf", dav.Prefix, here.userID, here.bookID, name)
+		where := fmt.Sprintf("%s/%s/contacts/%s/%s.vcf", dav.Prefix, here.userId, here.bookId, name)
 		put := here.ask(t, http.MethodPut, where, card, "Content-Type", "text/vcard")
 		body := text(t, put)
 		if put.StatusCode >= 400 {
@@ -422,7 +422,7 @@ func TestAClientNamesTheFileAndThisServerTakesIt(t *testing.T) {
 	// Go will not build a URL containing one, which is itself most of the
 	// protection.)
 	tooLong := strings.Repeat("n", 256)
-	where := fmt.Sprintf("%s/%s/contacts/%s/%s.vcf", dav.Prefix, here.userID, here.bookID, tooLong)
+	where := fmt.Sprintf("%s/%s/contacts/%s/%s.vcf", dav.Prefix, here.userId, here.bookId, tooLong)
 	answer := here.ask(t, http.MethodPut, where, aCard, "Content-Type", "text/vcard")
 	_ = text(t, answer)
 	if answer.StatusCode != http.StatusBadRequest {
@@ -441,8 +441,8 @@ func TestACardCannotTakeOverAnotherContact(t *testing.T) {
 	here, done := newWorld(t)
 	defer done()
 
-	first := fmt.Sprintf("%s/%s/contacts/%s/first.vcf", dav.Prefix, here.userID, here.bookID)
-	second := fmt.Sprintf("%s/%s/contacts/%s/second.vcf", dav.Prefix, here.userID, here.bookID)
+	first := fmt.Sprintf("%s/%s/contacts/%s/first.vcf", dav.Prefix, here.userId, here.bookId)
+	second := fmt.Sprintf("%s/%s/contacts/%s/second.vcf", dav.Prefix, here.userId, here.bookId)
 
 	rich := strings.Replace(aCard, "END:VCARD", "NOTE:everything the phone knew\r\nEND:VCARD", 1)
 	put := here.ask(t, http.MethodPut, first, rich, "Content-Type", "text/vcard")
@@ -472,7 +472,7 @@ func TestADeleteCanBeConditional(t *testing.T) {
 	here, done := newWorld(t)
 	defer done()
 
-	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userID, here.bookID)
+	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userId, here.bookId)
 	put := here.ask(t, http.MethodPut, where, aCard, "Content-Type", "text/vcard")
 	_ = text(t, put)
 
@@ -509,7 +509,7 @@ func TestWhatIsFetchedIsWhatWasPromised(t *testing.T) {
 	// arrived with its last line cut off.
 	awkward := "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:urn:uuid:ada\r\nFN:Ada Lovelace\r\n" +
 		"EMAIL;TYPE=\"work;main\":ada@example.com\r\nEND:VCARD\r\n"
-	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userID, here.bookID)
+	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userId, here.bookId)
 	put := here.ask(t, http.MethodPut, where, awkward, "Content-Type", "text/vcard")
 	_ = text(t, put)
 
@@ -532,7 +532,7 @@ func TestAHugeBodyIsRefusedBeforeItIsRead(t *testing.T) {
 	here, done := newWorld(t)
 	defer done()
 
-	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userID, here.bookID)
+	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userId, here.bookId)
 	huge := "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:u\r\nFN:A\r\nNOTE:" + strings.Repeat("x", 32<<20) + "\r\nEND:VCARD\r\n"
 	answer := here.ask(t, http.MethodPut, where, huge, "Content-Type", "text/vcard")
 	_ = text(t, answer)
@@ -565,7 +565,7 @@ func TestTwoPeopleMayUseTheSameName(t *testing.T) {
 	})
 
 	// The same file name, in this person's own book, must simply work.
-	where := fmt.Sprintf("%s/%s/contacts/%s/contact1.vcf", dav.Prefix, here.userID, here.bookID)
+	where := fmt.Sprintf("%s/%s/contacts/%s/contact1.vcf", dav.Prefix, here.userId, here.bookId)
 	put := here.ask(t, http.MethodPut, where, aCard, "Content-Type", "text/vcard")
 	body := text(t, put)
 	if put.StatusCode >= 400 {
@@ -608,7 +608,7 @@ func TestAMultigetCannotReachAnotherAccount(t *testing.T) {
 </c:addressbook-multiget>`, dav.Prefix, here.other, strangerBook)
 
 	answer := here.ask(t, "REPORT",
-		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userID, here.bookID),
+		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userId, here.bookId),
 		report, "Depth", "1")
 	body := text(t, answer)
 	if strings.Contains(body, "Ada Lovelace") || strings.Contains(body, "BEGIN:VCARD") {
@@ -625,7 +625,7 @@ func TestAReportReturnsWhatIsStored(t *testing.T) {
 
 	awkward := "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:urn:uuid:ada\r\nFN:Ada Lovelace\r\n" +
 		"EMAIL;TYPE=\"work;main\":ada@example.com\r\nNOTE:Call him\\; he knows\r\nEND:VCARD\r\n"
-	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userID, here.bookID)
+	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userId, here.bookId)
 	put := here.ask(t, http.MethodPut, where, awkward, "Content-Type", "text/vcard")
 	_ = text(t, put)
 	stored := text(t, here.ask(t, http.MethodGet, where, ""))
@@ -642,7 +642,7 @@ func TestAReportReturnsWhatIsStored(t *testing.T) {
 </c:addressbook-query>`,
 	} {
 		answer := here.ask(t, "REPORT",
-			fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userID, here.bookID), report, "Depth", "1")
+			fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userId, here.bookId), report, "Depth", "1")
 		body := text(t, answer)
 		if answer.StatusCode != http.StatusMultiStatus {
 			t.Fatalf("report: %d\n%s", answer.StatusCode, body)
@@ -672,7 +672,7 @@ func TestASemicolonSurvivesASyncCycle(t *testing.T) {
 	here, done := newWorld(t)
 	defer done()
 
-	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userID, here.bookID)
+	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userId, here.bookId)
 	card := "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:urn:uuid:ada\r\nFN:Ada\r\n" +
 		"NOTE:call him\\; he knows\r\nEND:VCARD\r\n"
 	for round := 0; round < 3; round++ {
@@ -697,7 +697,7 @@ func TestAParameterCannotInjectAProperty(t *testing.T) {
 	here, done := newWorld(t)
 	defer done()
 
-	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userID, here.bookID)
+	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userId, here.bookId)
 	card := "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:urn:uuid:ada\r\nFN:Ada\r\n" +
 		"EMAIL;TYPE=home\\nX-EVIL:injected:ada@example.com\r\nEND:VCARD\r\n"
 	put := here.ask(t, http.MethodPut, where, card, "Content-Type", "text/vcard")
@@ -721,8 +721,8 @@ func TestChangingAnIdentifierToOneAlreadyHeldIsAConflict(t *testing.T) {
 	here, done := newWorld(t)
 	defer done()
 
-	one := fmt.Sprintf("%s/%s/contacts/%s/one.vcf", dav.Prefix, here.userID, here.bookID)
-	two := fmt.Sprintf("%s/%s/contacts/%s/two.vcf", dav.Prefix, here.userID, here.bookID)
+	one := fmt.Sprintf("%s/%s/contacts/%s/one.vcf", dav.Prefix, here.userId, here.bookId)
+	two := fmt.Sprintf("%s/%s/contacts/%s/two.vcf", dav.Prefix, here.userId, here.bookId)
 	_ = text(t, here.ask(t, http.MethodPut, one,
 		strings.Replace(aCard, "urn:uuid:ada", "urn:uuid:one", 1), "Content-Type", "text/vcard"))
 	_ = text(t, here.ask(t, http.MethodPut, two,
@@ -745,7 +745,7 @@ func TestAnHrefSurvivesBeingListedAndSentBack(t *testing.T) {
 	defer done()
 
 	name := "ada k"
-	where := fmt.Sprintf("%s/%s/contacts/%s/%s.vcf", dav.Prefix, here.userID, here.bookID, name)
+	where := fmt.Sprintf("%s/%s/contacts/%s/%s.vcf", dav.Prefix, here.userId, here.bookId, name)
 	put := here.ask(t, http.MethodPut, where, aCard, "Content-Type", "text/vcard")
 	_ = text(t, put)
 	if put.StatusCode >= 400 {
@@ -753,7 +753,7 @@ func TestAnHrefSurvivesBeingListedAndSentBack(t *testing.T) {
 	}
 
 	listed := text(t, here.ask(t, "PROPFIND",
-		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userID, here.bookID), propfindETags, "Depth", "1"))
+		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userId, here.bookId), propfindETags, "Depth", "1"))
 	found := regexp.MustCompile(`<href[^>]*>([^<]*\.vcf)</href>`).FindStringSubmatch(listed)
 	if found == nil {
 		t.Fatalf("the contact is listed:\n%s", listed)
@@ -770,7 +770,7 @@ func TestAnHrefSurvivesBeingListedAndSentBack(t *testing.T) {
   <d:href>%s</d:href>
 </c:addressbook-multiget>`, href)
 	answer := here.ask(t, "REPORT",
-		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userID, here.bookID), report, "Depth", "1")
+		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userId, here.bookId), report, "Depth", "1")
 	body := text(t, answer)
 	if !strings.Contains(body, "BEGIN:VCARD") {
 		t.Fatalf("a multiget of the href that was listed must find the card:\n%s", body)
@@ -788,7 +788,7 @@ func TestAQueryAnswersWithWhatMatches(t *testing.T) {
 	for name, who := range map[string]string{"ada": "Ada Lovelace", "grace": "Grace Hopper"} {
 		card := strings.Replace(strings.Replace(aCard, "Ada Lovelace", who, 1), "urn:uuid:ada", "urn:uuid:"+name, 1)
 		_ = text(t, here.ask(t, http.MethodPut,
-			fmt.Sprintf("%s/%s/contacts/%s/%s.vcf", dav.Prefix, here.userID, here.bookID, name),
+			fmt.Sprintf("%s/%s/contacts/%s/%s.vcf", dav.Prefix, here.userId, here.bookId, name),
 			card, "Content-Type", "text/vcard"))
 	}
 
@@ -800,7 +800,7 @@ func TestAQueryAnswersWithWhatMatches(t *testing.T) {
   </c:filter>
 </c:addressbook-query>`
 	body := text(t, here.ask(t, "REPORT",
-		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userID, here.bookID), query, "Depth", "1"))
+		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userId, here.bookId), query, "Depth", "1"))
 	if !strings.Contains(body, "Grace Hopper") {
 		t.Fatalf("the match is there:\n%s", body)
 	}
@@ -811,7 +811,7 @@ func TestAQueryAnswersWithWhatMatches(t *testing.T) {
 	// No filter still means everybody, which is how a client asks for the
 	// whole book.
 	all := text(t, here.ask(t, "REPORT",
-		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userID, here.bookID),
+		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userId, here.bookId),
 		`<?xml version="1.0"?><c:addressbook-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav">
   <d:prop><d:getetag/></d:prop></c:addressbook-query>`, "Depth", "1"))
 	if !strings.Contains(all, "ada.vcf") || !strings.Contains(all, "grace.vcf") {
@@ -826,12 +826,12 @@ func TestTheAdvertisedLengthIsTheCardsLength(t *testing.T) {
 
 	card := "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:urn:uuid:ada\r\nFN:Ada\r\n" +
 		"NOTE:call him\\; he knows\\; twice\r\nEND:VCARD\r\n"
-	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userID, here.bookID)
+	where := fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userId, here.bookId)
 	_ = text(t, here.ask(t, http.MethodPut, where, card, "Content-Type", "text/vcard"))
 	stored := text(t, here.ask(t, http.MethodGet, where, ""))
 
 	body := text(t, here.ask(t, "PROPFIND",
-		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userID, here.bookID),
+		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userId, here.bookId),
 		`<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getcontentlength/></d:prop></d:propfind>`,
 		"Depth", "1"))
 	found := regexp.MustCompile(`<getcontentlength[^>]*>(\d+)</getcontentlength>`).FindStringSubmatch(body)
@@ -851,7 +851,7 @@ func TestSearchingDoesNotCareAboutCase(t *testing.T) {
 	defer done()
 
 	_ = text(t, here.ask(t, http.MethodPut,
-		fmt.Sprintf("%s/%s/contacts/%s/grace.vcf", dav.Prefix, here.userID, here.bookID),
+		fmt.Sprintf("%s/%s/contacts/%s/grace.vcf", dav.Prefix, here.userId, here.bookId),
 		strings.Replace(aCard, "Ada Lovelace", "Grace Hopper", 1), "Content-Type", "text/vcard"))
 
 	for _, wanted := range []string{"Hopper", "hopper", "HOPPER", "grace"} {
@@ -861,7 +861,7 @@ func TestSearchingDoesNotCareAboutCase(t *testing.T) {
   <c:filter><c:prop-filter name="FN"><c:text-match>%s</c:text-match></c:prop-filter></c:filter>
 </c:addressbook-query>`, wanted)
 		body := text(t, here.ask(t, "REPORT",
-			fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userID, here.bookID), query, "Depth", "1"))
+			fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userId, here.bookId), query, "Depth", "1"))
 		if !strings.Contains(body, "grace.vcf") {
 			t.Errorf("searching for %q found nothing:\n%s", wanted, body)
 		}
@@ -873,7 +873,7 @@ func TestSearchingDoesNotCareAboutCase(t *testing.T) {
   <c:filter><c:prop-filter name="FN"><c:text-match>%s</c:text-match></c:prop-filter></c:filter>
 </c:addressbook-query>`, "nobody at all")
 	body := text(t, here.ask(t, "REPORT",
-		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userID, here.bookID), missing, "Depth", "1"))
+		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userId, here.bookId), missing, "Depth", "1"))
 	if strings.Contains(body, "grace.vcf") {
 		t.Errorf("a search for nobody found somebody:\n%s", body)
 	}
@@ -887,7 +887,7 @@ func TestAFilterThisServerCannotCarryOutIsRefused(t *testing.T) {
 	defer done()
 
 	_ = text(t, here.ask(t, http.MethodPut,
-		fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userID, here.bookID),
+		fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userId, here.bookId),
 		aCard, "Content-Type", "text/vcard"))
 
 	for _, bad := range []string{
@@ -900,7 +900,7 @@ func TestAFilterThisServerCannotCarryOutIsRefused(t *testing.T) {
   <d:prop><d:getetag/></d:prop><c:filter>%s</c:filter>
 </c:addressbook-query>`, bad)
 		answer := here.ask(t, "REPORT",
-			fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userID, here.bookID), query, "Depth", "1")
+			fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userId, here.bookId), query, "Depth", "1")
 		_ = text(t, answer)
 		if answer.StatusCode != http.StatusBadRequest {
 			t.Errorf("a filter this server cannot carry out: %d, wanted 400\n%s", answer.StatusCode, bad)
@@ -916,7 +916,7 @@ func TestAQueryHonoursTheLimitAClientAsksFor(t *testing.T) {
 	for _, name := range []string{"one", "two", "three"} {
 		card := strings.Replace(aCard, "urn:uuid:ada", "urn:uuid:"+name, 1)
 		_ = text(t, here.ask(t, http.MethodPut,
-			fmt.Sprintf("%s/%s/contacts/%s/%s.vcf", dav.Prefix, here.userID, here.bookID, name),
+			fmt.Sprintf("%s/%s/contacts/%s/%s.vcf", dav.Prefix, here.userId, here.bookId, name),
 			card, "Content-Type", "text/vcard"))
 	}
 	query := `<?xml version="1.0"?>
@@ -926,7 +926,7 @@ func TestAQueryHonoursTheLimitAClientAsksFor(t *testing.T) {
   <c:limit><c:nresults>2</c:nresults></c:limit>
 </c:addressbook-query>`
 	body := text(t, here.ask(t, "REPORT",
-		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userID, here.bookID), query, "Depth", "1"))
+		fmt.Sprintf("%s/%s/contacts/%s/", dav.Prefix, here.userId, here.bookId), query, "Depth", "1"))
 	if got := strings.Count(body, ".vcf"); got != 2 {
 		t.Fatalf("asked for two, got %d:\n%s", got, body)
 	}
@@ -941,11 +941,11 @@ func TestAFetchWithoutTheSuffixIsServedFromStorageToo(t *testing.T) {
 	awkward := "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:urn:uuid:ada\r\nFN:Ada\r\n" +
 		"EMAIL;TYPE=\"work;main\":ada@example.com\r\nEND:VCARD\r\n"
 	_ = text(t, here.ask(t, http.MethodPut,
-		fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userID, here.bookID),
+		fmt.Sprintf("%s/%s/contacts/%s/ada.vcf", dav.Prefix, here.userId, here.bookId),
 		awkward, "Content-Type", "text/vcard"))
 
 	got := here.ask(t, http.MethodGet,
-		fmt.Sprintf("%s/%s/contacts/%s/ada", dav.Prefix, here.userID, here.bookID), "")
+		fmt.Sprintf("%s/%s/contacts/%s/ada", dav.Prefix, here.userId, here.bookId), "")
 	card := text(t, got)
 	if got.StatusCode != http.StatusOK {
 		t.Fatalf("a fetch without the suffix: %d", got.StatusCode)

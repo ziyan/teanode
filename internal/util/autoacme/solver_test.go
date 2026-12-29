@@ -17,18 +17,18 @@ import (
 // fakeACMEClient stands in for *acme.Client so that a solver can be exercised
 // without a certificate authority. The values it returns are not real key
 // authorizations; the solvers only move them around.
-type fakeACMEClient struct {
+type fakeAcmeClient struct {
 	err error
 }
 
-func (self *fakeACMEClient) HTTP01ChallengeResponse(token string) (string, error) {
+func (self *fakeAcmeClient) HTTP01ChallengeResponse(token string) (string, error) {
 	if self.err != nil {
 		return "", self.err
 	}
 	return "response-for-" + token, nil
 }
 
-func (self *fakeACMEClient) DNS01ChallengeRecord(token string) (string, error) {
+func (self *fakeAcmeClient) DNS01ChallengeRecord(token string) (string, error) {
 	if self.err != nil {
 		return "", self.err
 	}
@@ -48,7 +48,7 @@ func challengesFor(domains ...string) []Challenge {
 
 func TestHTTP01SolverServesAndForgets(t *testing.T) {
 	solver := newHttp01Solver(newMemoryChallengeStore())
-	client := &fakeACMEClient{}
+	client := &fakeAcmeClient{}
 	challenges := challengesFor("mail.example.com")
 
 	if solver.Type() != "http-01" {
@@ -99,7 +99,7 @@ func TestHTTP01SolverServesAndForgets(t *testing.T) {
 
 func TestTLSALPN01SolverHoldsChallengeCertificates(t *testing.T) {
 	solver := newTlsalpn01Solver(newMemoryChallengeStore())
-	client := &fakeACMEClient{}
+	client := &fakeAcmeClient{}
 	challenges := challengesFor("mail.example.com")
 
 	if solver.Type() != "tls-alpn-01" {

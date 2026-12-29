@@ -11,7 +11,7 @@ import (
 // parameterised. The only defense is that the name has to be one the table
 // offered, so this checks the gate rather than the escaping — there is no
 // escaping to check.
-func TestFieldNamesCannotCarrySql(t *testing.T) {
+func TestFieldNamesCannotCarrySQL(t *testing.T) {
 	t.Parallel()
 	columns := aggregate.Columns{"status": "\"status\"", "receivedAt": "\"received_at\""}
 

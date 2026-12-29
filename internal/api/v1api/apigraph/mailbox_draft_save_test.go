@@ -31,7 +31,7 @@ func TestDraftSaveRollsBackCompositionAndReplacementTogether(test *testing.T) {
 	test.Parallel()
 	for _, failurePoint := range []string{"storage", "replacement", "none", "upload"} {
 		test.Run(failurePoint, func(test *testing.T) {
-			database, resolver, principal, sendArguments, _ := submissionAPIFixture(test)
+			database, resolver, principal, sendArguments, _ := submissionApiFixture(test)
 			principal.Permissions = models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionMailWrite}})
 			spool, err := storage.Open(&storage.Settings{Directory: test.TempDir()})
 			if err != nil {

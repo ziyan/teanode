@@ -22,7 +22,7 @@ func personCardServer(test *testing.T) (*httptest.Server, func() map[string]any)
 
 // personCardServerLocatedBy is personCardServer with the location of the card
 // given as the JSON of a location.
-func personCardServerLocatedBy(test *testing.T, locationJSON string) (*httptest.Server, func() map[string]any) {
+func personCardServerLocatedBy(test *testing.T, locationJson string) (*httptest.Server, func() map[string]any) {
 	test.Helper()
 	var lock sync.Mutex
 	var variables map[string]any
@@ -50,7 +50,7 @@ func personCardServerLocatedBy(test *testing.T, locationJSON string) (*httptest.
 			"contact":{"id":"contact-1","name":"Sam Example","organization":"","emails":["sam@example.org"],"phones":[],"addresses":[],"note":""},
 			"sharedCircles":[{"circleId":"circle-1","circleName":"Home","circleKind":"family"}],
 			"canMessage":true,
-			"location":{"sectionState":"shown","hasMoreTodayVisits":false,"location":` + locationJSON + `,"todayVisits":[]},
+			"location":{"sectionState":"shown","hasMoreTodayVisits":false,"location":` + locationJson + `,"todayVisits":[]},
 			"health":{"sectionState":"notShared","hasMore":false,"healthTypes":[]},
 			"finance":{"sectionState":"shown","hasMore":true,"financeAccounts":[
 				{"financeAccountId":"account-1","ownerUserId":"user-sam","ownerUsername":"sam","ownerName":"Sam Example","financeShareLevel":"balance","accountName":"Store Card","accountMask":"5566","accountKind":"credit","currencyCode":"USD","currentBalance":"-100.0000","creditUsage":{"owedAmount":"100.0000","creditLimitAmount":"400.0000","creditLimitSource":"provider","usageShare":0.25}}]},
