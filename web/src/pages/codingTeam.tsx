@@ -6,6 +6,7 @@ import {
   AccountsCard,
   allSessionsOf,
   codingProjectPath,
+  CodingLoading,
   CodingViews,
   ComputersCard,
   FactRows,
@@ -27,7 +28,6 @@ import {
   OneByOneDialog,
   type AssignStart,
 } from '../components/codingTeamDialogs'
-import { Loading } from '../components/common'
 import { announceHerdrAsking } from '../components/herdrPresence'
 import { codingPagePath, HerdrOpenDialog } from '../components/herdrSessions'
 import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from '../components/icons'
@@ -80,7 +80,16 @@ export function CodingTeamPage() {
     if (waitingCount !== null) announceHerdrAsking(waitingCount)
   }, [waitingCount])
 
-  if (team === null) return error ? <SettingsEmpty>{t('coding.readFailed')}</SettingsEmpty> : <Loading />
+  if (team === null) {
+    return (
+      <div className="coding-team">
+        <PageToolbar>
+          <CodingViews selectedView="team" />
+        </PageToolbar>
+        {error ? <SettingsEmpty>{t('coding.readFailed')}</SettingsEmpty> : <CodingLoading hasOverview />}
+      </div>
+    )
+  }
 
   const setParameter = (name: string, value: string) =>
     setParameters((previous) => {

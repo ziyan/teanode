@@ -119,6 +119,8 @@ data class HerdrSession(
     /** herdr shows this session's tab on the computer's screen now. */
     val isTabFocused: Boolean,
     val question: HerdrQuestion? = null,
+    /** What the coding agent suggests to say next, while it is idle. */
+    val suggestedText: String = "",
 ) {
     /** Two computers can each have a pane of the same id. */
     val id: String get() = "$computer/$paneId"
@@ -364,7 +366,7 @@ data class HerdrScreen(val herdrSession: HerdrSession, val screenText: String)
 /** The GraphQL documents of the herdr sessions: the same text as the iPhone app's (ios/TeaNodeKit/Sources/TeaNodeKit/Herdr.swift). */
 object HerdrDocuments {
     private const val SESSION_FIELDS =
-        "computer paneId paneName codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched\n" +
+        "computer paneId paneName codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText\n" +
             "workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused\n" +
             "question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }"
 

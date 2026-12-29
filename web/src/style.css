@@ -7409,6 +7409,15 @@ label .select-value.placeholder {
   white-space: normal;
 }
 
+/* What a coding session suggests to say next, on its box. */
+.herdr-suggested {
+  padding: var(--space-2) var(--space-3);
+}
+
+.herdr-suggested button {
+  border-radius: 16px;
+}
+
 /* What the agent is waiting for, directly above the box: what it needs
    is read where the person is about to give it, rather than somewhere up
    the transcript they would have to scroll back for. It goes as soon as
@@ -11336,6 +11345,8 @@ main.content:has(> .knowledge-frame) {
    of whatever held it: in a list whose rows run to the edges, and which
    therefore has no padding of its own, it sat in the top corner. */
 .loading {
+  /* In the middle of its space, not of the column that text is kept to. */
+  max-width: none;
   padding: var(--space-4);
   text-align: center;
 }
@@ -26856,8 +26867,9 @@ a.feed-file-row:hover {
    and the projects, each with a table of who does what. */
 .coding-overview {
   display: grid;
-  /* The computers have seven columns to the accounts' four. */
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  /* The computers have seven columns to the accounts' four, whose names are
+     the longer ones: the accounts are never narrower than what they hold. */
+  grid-template-columns: minmax(min-content, 2fr) minmax(0, 3fr);
   gap: var(--space-4);
   align-items: start;
 }
@@ -26871,6 +26883,44 @@ a.feed-file-row:hover {
 
 .coding-team .coding-card h3 {
   margin: 0;
+}
+
+/* A card not read yet: a heading and lines, as faint bars. */
+.coding-outline {
+  display: grid;
+  gap: var(--space-4);
+  animation: coding-outline 1.6s ease-in-out infinite alternate;
+}
+
+.coding-outline > span {
+  width: 92%;
+  height: 12px;
+  border-radius: var(--radius-1);
+  background: var(--border);
+}
+
+.coding-outline > span:first-child {
+  width: 120px;
+  height: 16px;
+}
+
+.coding-outline > span:nth-child(3n) {
+  width: 74%;
+}
+
+@keyframes coding-outline {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coding-outline {
+    animation: none;
+  }
 }
 
 .coding-team .coding-card > h3 {
@@ -26998,6 +27048,23 @@ a.feed-file-row:hover {
   grid-column: 1 / -1;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+/* What is beside a name starts on its line. */
+.coding-overview tbody tr > td {
+  vertical-align: top;
+}
+
+/* An account that runs out soon has the button for it beside its name, which
+   does not make the row taller. */
+.coding-account-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.coding-account-name .icon-button {
+  margin-block: -6px;
 }
 
 .coding-usage {

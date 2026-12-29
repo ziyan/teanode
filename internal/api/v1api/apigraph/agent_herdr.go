@@ -262,13 +262,16 @@ type AgentHerdrSessionView struct {
 	CodingSessionID string `json:"codingSessionId"`
 	// HerdrSessionState is idle, working, asking or unknown, as the
 	// program decided it; HerdrAgentStatus is what herdr itself said.
-	HerdrSessionState string                  `json:"herdrSessionState"`
-	HerdrAgentStatus  string                  `json:"herdrAgentStatus"`
-	PaneTitle         string                  `json:"paneTitle"`
-	WorkingDirectory  string                  `json:"workingDirectory"`
-	TranscriptPath    string                  `json:"transcriptPath"`
-	IsWatched         bool                    `json:"isWatched"`
-	Question          *AgentHerdrQuestionView `json:"question" graphapi:"nullable"`
+	HerdrSessionState string `json:"herdrSessionState"`
+	HerdrAgentStatus  string `json:"herdrAgentStatus"`
+	PaneTitle         string `json:"paneTitle"`
+	WorkingDirectory  string `json:"workingDirectory"`
+	TranscriptPath    string `json:"transcriptPath"`
+	IsWatched         bool   `json:"isWatched"`
+	// SuggestedText is what the coding agent suggests to say next, while it is
+	// idle.
+	SuggestedText string                  `json:"suggestedText"`
+	Question      *AgentHerdrQuestionView `json:"question" graphapi:"nullable"`
 }
 
 // AgentHerdrQuestionView is a question a session waits on.
@@ -711,6 +714,7 @@ func herdrSessionView(computerName string, session *computer.HerdrSession) *Agen
 		CodingAgentKind: session.CodingAgentKind, CodingSessionID: session.CodingSessionID,
 		HerdrSessionState: session.HerdrSessionState, HerdrAgentStatus: session.HerdrAgentStatus, PaneTitle: session.PaneTitle,
 		WorkingDirectory: session.WorkingDirectory, TranscriptPath: session.TranscriptPath, IsWatched: session.IsWatched,
+		SuggestedText: session.SuggestedText,
 	}
 	if question := session.Question; question != nil {
 		view.Question = &AgentHerdrQuestionView{

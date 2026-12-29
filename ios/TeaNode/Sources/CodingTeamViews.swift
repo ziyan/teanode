@@ -548,7 +548,7 @@ struct CodingLaterText: View {
     let laterCount: Int
 
     var body: some View {
-        Text("\(laterCount) more later. The next appears when you answer one.")
+        Text("\(laterCount) more later")
     }
 }
 
@@ -713,6 +713,8 @@ struct CodingQuestionsScreen: View {
 
     private func postpone(_ shown: CodingProjectQuestion) async {
         await run(shown) { try await model.connection.postponeCodingQuestion(id: shown.id) }
+        // Not answered: the server shows it again after a while.
+        model.doneQuestionIds.remove(shown.id)
     }
 
     /// Runs what deals with the question, then shows the next one.
