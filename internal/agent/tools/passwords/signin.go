@@ -21,12 +21,12 @@ import (
 
 // CheckSignInHere is nil when the run may sign in with Passwords: the answer
 // goes to the person alone, and the person started the run (a conversation
-// with them, or a schedule they wrote). A chat with other people and Telegram
-// or Discord are refused, as for every other action here, and so is a run
+// with them, or a schedule they wrote). A chat with other people
+// is refused, as for every other action here, and so is a run
 // that content started, such as an inbound mail, a webhook, a goal or a
 // schedule the agent wrote for itself.
 func CheckSignInHere(run tools.Run) error {
-	if isOutsideOwnConversation(run) {
+	if tools.IsAnsweringInChat(run) {
 		return answerError(elsewhereWords)
 	}
 	if !tools.IsStartedByPerson(run) {

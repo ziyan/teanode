@@ -249,8 +249,6 @@ func TestStartingModel(t *testing.T) {
 		{"page", AskSettings{Surface: "page", Agent: agent, Message: "hi"}, "p:small"},
 		{"phone", AskSettings{Surface: "phone", Agent: agent, Message: "hi"}, "p:small"},
 		{"ios", AskSettings{Surface: "ios", Agent: agent, Message: "hi"}, "p:small"},
-		{"telegram", AskSettings{Surface: "telegram", Agent: agent, Message: "hi"}, "p:small"},
-		{"discord", AskSettings{Surface: "discord", Agent: agent, Message: "hi"}, "p:small"},
 		{"voice", AskSettings{Surface: "voice", Agent: agent, Message: "hi"}, "p:spoken"},
 		{"a call in the app", AskSettings{Surface: "ios_voice", Agent: agent, Message: "hi"}, "p:spoken"},
 		{"a call in the android app", AskSettings{Surface: "android_voice", Agent: agent, Message: "hi"}, "p:spoken"},

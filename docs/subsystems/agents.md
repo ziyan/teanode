@@ -120,7 +120,7 @@ A feature has to pass all three:
 
 1. **The deployment.** `agent.features.*` — `triage`, `summaries`,
    `draftReplies`, `search`, `research`, `autoReply`, `ask`, `schedules`,
-   `browser`, `connectedServers`, `computer`, `chatApps`. Unset means on.
+   `browser`, `connectedServers`, `computer`. Unset means on.
    `agent.enabled=false` is the kill switch: queued work waits and held
    replies are cancelled.
 2. **The permission.** `agent:use` lets a person have an agent, grant it a
@@ -238,7 +238,7 @@ hour of their last word, never while snoozed, and each subject (the
 introduction, a waiting goal, a fact, an idea) once: there is no gap of a day
 between turns and no quiet hours, since a card lands in the feed at any hour and
 the phone's own Focus or Do Not Disturb decides whether it makes a sound.
-Somebody with no phone taking notifications and no chat app could
+Somebody with no phone taking notifications could
 not read it, so for them it waits until they come.
 
 A trip (`speak_first_trip.go`) is spoken about up to three days ahead with a plan
@@ -306,8 +306,7 @@ longer news.
 An alert is written into the main conversation under an `[alert]` line
 that names it,
 recorded in `agent_alert` in the same transaction, heard by the drawer as a
-turn, and sent to the chat app the person linked, which carries every turn
-of the agent's own (`internal/channel/relay.go`).
+turn.
 
 **The person's say.** Alerts are on for every agent (`isAlertsEnabled`) and
 for every mailbox the agent sorts (`AgentMailbox.alerts`, absent meaning
@@ -424,8 +423,7 @@ mail, and a job that waits is a job, not a failure.
 ## What the person sees
 
 The drawer on every dashboard page, `teanode agent ask` and `teanode agent
-chat` from a terminal, and — where the operator allows it — their own Telegram
-or Discord bot carrying the same primary conversation. All of them watch the
+chat` from a terminal, and the phone apps share the primary conversation. They watch the
 same events (`docs/subsystems/streaming-and-instances.md`), so a turn started
 in one is visible in the others as it runs.
 

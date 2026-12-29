@@ -556,8 +556,7 @@ func herdrToldKey(computerName string, event *computer.HerdrEvent) string {
 // tellHerdrQuestion tells the person's phones that a session asks, and
 // nothing more: the question is shown where the session is, on the Coding
 // page and the iPhone's Coding screen, and the notification opens it there.
-// Nothing is written into a conversation, so neither the main conversation
-// nor the chat apps that follow it hear of it. A question said again after a
+// Nothing is written into a conversation. A question repeated after a
 // reconnect is told once.
 func (self *Agent) tellHerdrQuestion(agentId string, attached *attachedComputer, event *computer.HerdrEvent) {
 	session := event.HerdrSession

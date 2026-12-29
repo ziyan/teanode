@@ -180,10 +180,6 @@ var ideaUsedChecks = map[string]usedCheck{
 		}
 		return false, nil
 	},
-	"chat_channel": func(tx db.Transaction, agent *models.Agent, owner *models.User) (bool, error) {
-		channels, err := tx.ListAgentChannels(agent.ID)
-		return len(channels) > 0, err
-	},
 	"command_line": func(tx db.Transaction, agent *models.Agent, owner *models.User) (bool, error) {
 		conversations, err := tx.ListAgentConversations(agent.ID, []models.AgentConversationKind{models.AgentConversationMain, models.AgentConversationNamed}, &db.Options{Limit: 200})
 		if err != nil {

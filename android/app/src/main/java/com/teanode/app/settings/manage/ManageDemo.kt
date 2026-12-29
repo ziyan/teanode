@@ -36,7 +36,7 @@ private const val AGENT_SETTINGS = """{
   "models":{"default":"main:model-large","fast":"main:model-small","quick":"main:model-small","embedding":"main:embedding-small","triage":"","research":"main:model-large","summarize":"",
     "reply":"","ask":"","schedule":"","compact":"","scan":"","synthesize":"","decide":"","categorize":"","transcription":"main:speaker-model","embeddingDimensions":1536,"choices":["main:model-large","main:model-small"]},
   "features":{"triage":true,"summaries":true,"draftReplies":true,"search":true,"research":true,"autoReply":false,"ask":true,"schedules":true,"browser":false,"connectedServers":true,"computer":true,
-    "chatApps":true,"skills":true,"subagents":true,"remember":true,"knowledge":true,"dreaming":true},
+    "skills":true,"subagents":true,"remember":true,"knowledge":true,"dreaming":true},
   "limits":{"dailyTokensPerAgent":1000000,"monthlyTokensPerServer":0,"dailyCostPerAgent":2.5,"monthlyCostPerServer":0},
  "currency":"USD","search":{"kind":"brave","hasApiKey":true},
   "tools":{"disabled":["shell"],"confirm":["mail"],"catalog":[

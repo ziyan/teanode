@@ -78,10 +78,7 @@ One system message after the history, rebuilt each round:
   `<surface>` block, and whether it draws suggested replies. The dashboard
   renders Markdown and tables; a phone wants it short with no tables; a
   terminal wants plain text and nothing to click; mail wants the first line to
-  be a subject. Telegram and Discord want short paragraphs and no tables, and
-  are told a cited message shows as its subject alone: the bots unlink
-  `mail:` citations, and the Telegram bot turns common Markdown into the
-  older Markdown Telegram parses.
+  be a subject.
 - One block per tool in this round's request whose `Overlay` has something to
   say: `<todo>`, `<tab>`, `<computer>`, `<terminal>`, `<recalled>`,
   `<pending>`, `<introduction>`, `<memory_check>`. Only tools that are sent,

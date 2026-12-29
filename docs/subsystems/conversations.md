@@ -45,7 +45,7 @@ for everything before it (`context.md`). Neither is sent to a model.
 A note has a kind (`models.AgentNoteKind`) in its `name`, and only its
 detail in `content`: the goal, the reason, the count. The drawer words each
 kind in the person's language, and `models.NoteText` words it in English
-for the command line and the chat channels. A run's `note` event carries the
+for the command line. A run's `note` event carries the
 same `noteKind` and `noteDetail` beside the English `note`, and a
 compaction says `compacting` while it writes and `compacted`, with the note
 as its detail, when it is done. A note without a kind is prose, shown as
@@ -66,8 +66,7 @@ handed over: a user line opening with `models.FileSentMarker` (`[file sent]`)
 that names who sent it, an assistant line calling `share_file`, the tool line
 with the file in the shape every client draws, and an assistant line with the
 caption, or the file's name and who sent it. The marker is one of
-`models.OwnTurnMarkers`, so the phone is notified of the last line and a
-linked chat app is sent it with the file (`ListAgentOwnTurnFiles`). The
+`models.OwnTurnMarkers`, so the phone is notified of the last line. The
 `file_sent` surface opens the drawer, as an alert's does.
 
 Nothing is written into a turn in progress: a file sent while one runs in the
@@ -267,7 +266,7 @@ worker's sweep (`surfaceGoals`) then writes one exchange there, as an alert is
 written: a line opening with `models.GoalNeedsYouMarker` (`[goal needs you]`)
 or `models.GoalDoneMarker` (`[goal done]`), the goal's id and title, and the
 agent's sentence saying what it needs or what came of it; it publishes the
-events so an open drawer shows it, and the chat-app relay forwards it. It
+events so an open drawer shows it. It
 writes once, recorded in `goal_surfaced_at`, and waits while a turn runs in the
 main conversation. A goal the person marks done, or that is met in front of
 them, is not said, and one met more than a day ago is no longer news. Progress

@@ -13139,38 +13139,6 @@
         }
       }
     },
-    "Chat apps": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "チャットアプリ"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "聊天应用"
-          }
-        }
-      }
-    },
-    "Chat apps: a person's own Telegram or Discord bot": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "チャットアプリ：本人の Telegram または Discord ボット"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "聊天应用：用户自己的 Telegram 或 Discord 机器人"
-          }
-        }
-      }
-    },
     "Chats": {
       "localizations": {
         "ja": {
@@ -16297,22 +16265,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已断开"
-          }
-        }
-      }
-    },
-    "Discord": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Discord ボット"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Discord 机器人"
           }
         }
       }
@@ -22401,22 +22353,6 @@
         }
       }
     },
-    "In Telegram, open @BotFather, send /newbot, and paste the token it gives you.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Telegram で @BotFather を開き、/newbot を送って、渡されたトークンを貼り付けます。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 Telegram 中打开 @BotFather，发送 /newbot，然后粘贴它给出的令牌。"
-          }
-        }
-      }
-    },
     "In a directory (optional)": {
       "localizations": {
         "ja": {
@@ -24461,22 +24397,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已链接"
-          }
-        }
-      }
-    },
-    "Linked to %@": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ と結び付け済み"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已关联 %@"
           }
         }
       }
@@ -28855,22 +28775,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "未设置"
-          }
-        }
-      }
-    },
-    "Not set up.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未設定。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未设置。"
           }
         }
       }
@@ -35337,22 +35241,6 @@
         }
       }
     },
-    "Replace token": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "トークンを差し替え"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更换令牌"
-          }
-        }
-      }
-    },
     "Replies": {
       "localizations": {
         "ja": {
@@ -36201,22 +36089,6 @@
         }
       }
     },
-    "Running.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "稼働中。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "运行中。"
-          }
-        }
-      }
-    },
     "Runs": {
       "localizations": {
         "ja": {
@@ -36805,22 +36677,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已保存"
-          }
-        }
-      }
-    },
-    "Saved the %@ bot.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ を保存しました。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已保存 %@。"
           }
         }
       }
@@ -37609,22 +37465,6 @@
         }
       }
     },
-    "Send the bot: /link %@": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ボットに送信: /link %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "给机器人发送：/link %@"
-          }
-        }
-      }
-    },
     "Send through a relay": {
       "localizations": {
         "ja": {
@@ -38101,22 +37941,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "设置密码"
-          }
-        }
-      }
-    },
-    "Set token": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "トークンを設定"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设置令牌"
           }
         }
       }
@@ -40137,22 +39961,6 @@
         }
       }
     },
-    "Starting.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "起動中。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在启动。"
-          }
-        }
-      }
-    },
     "Starts": {
       "localizations": {
         "ja": {
@@ -41561,22 +41369,6 @@
         }
       }
     },
-    "Talk to your agent's main chat from Telegram or Discord, through a bot of your own. Make the bot in the app, paste its token here, then send the bot the code shown to link that chat. Only the linked chat reaches your agent; it types while it works, sends what it makes, takes files and photos, and asks on the same cards the drawer shows.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自分のボットを通じて、Telegram や Discord からエージェントのメインチャットと話せます。アプリでボットを作り、そのトークンをここに貼り付け、表示されたコードをボットに送ってそのチャットを結び付けます。結び付けたチャットだけがエージェントに届き、作業中は入力中と表示し、作ったものを送り、ファイルや写真を受け取り、ドロワーと同じカードで確認を求めます。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "通过你自己的机器人，在 Telegram 或 Discord 中与助手的主聊天交谈。在应用里创建机器人，把它的令牌粘贴到这里，然后把显示的代码发给机器人以关联该聊天。只有关联的聊天能联系到你的助手；它工作时会显示正在输入，发送它制作的内容，接收文件和照片，并用抽屉里同样的卡片向你确认。"
-          }
-        }
-      }
-    },
     "Talking to the agent": {
       "localizations": {
         "ja": {
@@ -41704,22 +41496,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "团队午餐"
-          }
-        }
-      }
-    },
-    "Telegram": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Telegram ボット"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Telegram 机器人"
           }
         }
       }
@@ -42316,22 +42092,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "助手的步骤"
-          }
-        }
-      }
-    },
-    "The bot's token": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ボットのトークン"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "机器人的令牌"
           }
         }
       }
@@ -49502,22 +49262,6 @@
         }
       }
     },
-    "Your %@ bot": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "あなたの %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的 %@"
-          }
-        }
-      }
-    },
     "Your agent is not following anything right now.": {
       "localizations": {
         "ja": {
@@ -49774,18 +49518,18 @@
         }
       }
     },
-    "Your agent reads what arrives and tells you, unasked, when your mail shows something you should know now: a notice about your family, someone trying your account, a deadline today. It writes in the main conversation and in the chat app you linked.": {
+    "Your agent reads what arrives and tells you, unasked, when your mail shows something you should know now: a notice about your family, someone trying your account, a deadline today. It writes in the main conversation.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "エージェントは届いたメールを読み、今知っておくべきことがあれば頼まれなくても伝えます。家族に関する連絡、アカウントへの不審なアクセス、今日が期限のものなどです。メインの会話と、連携したチャットアプリに書きます。"
+            "value": "エージェントは届いたメールを読み、今知っておくべきことがあれば頼まれなくても伝えます。家族に関する連絡、アカウントへの不審なアクセス、今日が期限のものなどです。メインの会話に書きます。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "代理会阅读收到的邮件，当邮件里有你现在就该知道的事时，不等你问就告诉你：关于家人的通知、有人在尝试登录你的账户、今天到期的事。它会写在主对话和你关联的聊天应用里。"
+            "value": "代理会阅读收到的邮件，当邮件里有你现在就该知道的事时，不等你问就告诉你：关于家人的通知、有人在尝试登录你的账户、今天到期的事。它会写在主对话里。"
           }
         }
       }

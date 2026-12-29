@@ -10,11 +10,7 @@ import (
 // addresses, because it does not know the address the person reads it at:
 // a message it cites is [subject](mail:ITEM_ID), a page of its memory is
 // [name](memory:PATH), and one fact of that page [name](memory:PATH#N). The
-// dashboard draws them as links to its own pages; anywhere else they are
-// made whole from the dashboard's address, or left as their words.
-
-// dashboardLinkPattern is a link in one of those schemes.
-var dashboardLinkPattern = regexp.MustCompile(`\[([^\]\n]+)\]\((mail|memory):([^)\s]+)\)`)
+// dashboard draws them as links to its own pages.
 
 // mailItemPattern is an item id as a mail: link may carry one.
 var mailItemPattern = regexp.MustCompile(`^[A-Za-z0-9]+$`)
@@ -70,27 +66,4 @@ func DashboardPath(scheme, target string) string {
 		return address
 	}
 	return ""
-}
-
-// LinkDashboardLinks makes each link in the dashboard's own schemes whole
-// from base, the dashboard's address (config.DashboardBase), for somewhere
-// that opens only addresses: a chat app. With no base, or a link that is not
-// one, what is left is its words, which is what a chat app would otherwise
-// show as a raw address that opens nothing.
-func LinkDashboardLinks(text, base string) string {
-	return dashboardLinkPattern.ReplaceAllStringFunc(text, func(link string) string {
-		parts := dashboardLinkPattern.FindStringSubmatch(link)
-		words, scheme, target := parts[1], parts[2], parts[3]
-		path := DashboardPath(scheme, target)
-		if base == "" || path == "" {
-			return words
-		}
-		return "[" + words + "](" + base + path + ")"
-	})
-}
-
-// UnlinkDashboardLinks leaves each link in the dashboard's own schemes as
-// its words.
-func UnlinkDashboardLinks(text string) string {
-	return LinkDashboardLinks(text, "")
 }

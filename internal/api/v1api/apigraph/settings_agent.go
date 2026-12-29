@@ -276,7 +276,6 @@ type AgentFeaturesSettings struct {
 	Browser          bool `json:"browser"`
 	ConnectedServers bool `json:"connectedServers"`
 	Computer         bool `json:"computer"`
-	ChatApps         bool `json:"chatApps"`
 	Skills           bool `json:"skills"`
 	Subagents        bool `json:"subagents"`
 	Remember         bool `json:"remember"`
@@ -497,7 +496,6 @@ func describeAgentSettings(configuration *config.Configuration) *AgentSettings {
 			Browser:          agent.FeatureOn("browser"),
 			ConnectedServers: agent.FeatureOn("connectedServers"),
 			Computer:         agent.FeatureOn("computer"),
-			ChatApps:         agent.FeatureOn("chatApps"),
 			Skills:           agent.FeatureOn("skills"),
 			Subagents:        agent.FeatureOn("subagents"),
 			Remember:         agent.FeatureOn("remember"),
@@ -758,7 +756,6 @@ type AgentFeaturesParameters struct {
 	Browser          *bool `json:"browser"`
 	ConnectedServers *bool `json:"connectedServers"`
 	Computer         *bool `json:"computer"`
-	ChatApps         *bool `json:"chatApps"`
 	Skills           *bool `json:"skills"`
 	Subagents        *bool `json:"subagents"`
 	Remember         *bool `json:"remember"`
@@ -1058,7 +1055,6 @@ func applyAgentSettings(configuration *config.Configuration, parameters *AgentPa
 		applyFeature(&features.Browser, parameters.Features.Browser)
 		applyFeature(&features.ConnectedServers, parameters.Features.ConnectedServers)
 		applyFeature(&features.Computer, parameters.Features.Computer)
-		applyFeature(&features.ChatApps, parameters.Features.ChatApps)
 		applyFeature(&features.Skills, parameters.Features.Skills)
 		applyFeature(&features.Subagents, parameters.Features.Subagents)
 		applyFeature(&features.Remember, parameters.Features.Remember)

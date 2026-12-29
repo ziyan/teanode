@@ -1154,26 +1154,6 @@ public struct AgentReach: Codable, Hashable, Sendable, Identifiable {
     public var id: String { "\(kind).\(name)" }
 }
 
-/// AgentChatChannel is the person's own bot in a chat app: whether its
-/// token is kept, the chat it is linked to or the code that links one, and
-/// whether it runs.
-public struct AgentChatChannel: Codable, Hashable, Sendable, Identifiable {
-    public let kind: String
-    public let hasToken: Bool
-    public let botName: String?
-    public let linked: Bool
-    public let linkedName: String?
-    public let linkCode: String?
-    public let enabled: Bool
-    public let running: Bool
-    public let lastError: String?
-
-    public var id: String { kind }
-
-    /// The chat apps a bot can be set up in, in the order offered.
-    public static let kinds = ["telegram", "discord"]
-}
-
 // MARK: - Activity
 
 /// AgentBackgroundWork is a survey or subagent the agent started and did
@@ -1675,23 +1655,6 @@ extension Documents {
           SetAgentReach(kind: $kind, name: $name, computerName: $computerName) { kind name computerName }
         }
         """
-    static let chatChannelFields = """
-        kind hasToken botName linked linkedName linkCode enabled running lastError
-        """
-    public static let chatChannels = """
-        query { ListAgentChannels { \(chatChannelFields) } }
-        """
-    public static let setChatChannel = """
-        mutation ($kind: String!, $token: String, $enabled: Boolean) {
-          SetAgentChannel(kind: $kind, token: $token, enabled: $enabled) { \(chatChannelFields) }
-        }
-        """
-    public static let unlinkChatChannel = """
-        mutation ($kind: String!) { UnlinkAgentChannel(kind: $kind) { kind } }
-        """
-    public static let removeChatChannel = """
-        mutation ($kind: String!) { RemoveAgentChannel(kind: $kind) }
-        """
 
     public static let backgroundWork = """
         query {
@@ -2019,30 +1982,6 @@ extension Connection {
         struct Answer: Decodable, Sendable { let SetAgentReach: JSONValue? }
         _ = try await execute(
             Documents.setAgentReach, variables: ["kind": .string(kind), "name": .string(name), "computerName": .string(computerName)], as: Answer.self)
-    }
-
-    public func chatChannels() async throws -> [AgentChatChannel] {
-        struct Answer: Decodable, Sendable { let ListAgentChannels: [AgentChatChannel?] }
-        return try await execute(Documents.chatChannels, as: Answer.self).ListAgentChannels.compactMap { $0 }
-    }
-
-    /// Keeps a bot's token, turns a bot on or off, or both.
-    public func setChatChannel(kind: String, token: String? = nil, isEnabled: Bool? = nil) async throws {
-        struct Answer: Decodable, Sendable { let SetAgentChannel: AgentChatChannel? }
-        var variables: [String: JSONValue] = ["kind": .string(kind)]
-        if let token, !token.isEmpty { variables["token"] = .string(token) }
-        if let isEnabled { variables["enabled"] = .bool(isEnabled) }
-        _ = try await execute(Documents.setChatChannel, variables: variables, as: Answer.self)
-    }
-
-    public func unlinkChatChannel(kind: String) async throws {
-        struct Answer: Decodable, Sendable { let UnlinkAgentChannel: JSONValue? }
-        _ = try await execute(Documents.unlinkChatChannel, variables: ["kind": .string(kind)], as: Answer.self)
-    }
-
-    public func removeChatChannel(kind: String) async throws {
-        struct Answer: Decodable, Sendable { let RemoveAgentChannel: JSONValue? }
-        _ = try await execute(Documents.removeChatChannel, variables: ["kind": .string(kind)], as: Answer.self)
     }
 
     public func backgroundWork() async throws -> [AgentBackgroundWork] {

@@ -12,7 +12,7 @@ import (
 
 // A coding session's question is told to the person's phones, naming the
 // session, and is written into no conversation: the main conversation stays
-// as it was, and so do the chat apps that follow it. The computer is told it
+// as it was. The computer is told it
 // was heard each time it says it, and a question said again is told once.
 func TestACodingQuestionIsToldToThePhoneAndNotWrittenIntoTheMainConversation(t *testing.T) {
 	t.Parallel()

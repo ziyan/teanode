@@ -106,8 +106,7 @@ type AskSettings struct {
 	// IsAnswerToCard says the turn carries on an answer given to a card after
 	// the turn that raised it had ended (see ResumeInteraction), and
 	// IsCardRaisedByPerson that the turn that raised it was one the person
-	// started. The answer is the person's, but it is not typed into a chat
-	// app or a program: the turn counts as the person's only if the one it
+	// started. The turn counts as the person's only if the one it
 	// carries on did, and only if the answer itself was the person's own tap
 	// on a screen (IsAnswerFromPersonsTap, as IsPersonsTap is for a typed
 	// turn). A late answer made with a command line token, an app password or
@@ -880,8 +879,8 @@ func (self *AskRun) Headless() bool                       { return self.settings
 // turn with their own tap on a screen (the dashboard or the phone app, whatever
 // surface name the request carried), a schedule they wrote themselves woke it,
 // or it carries on a card from such a run (tools.PersonStarting). A subagent is
-// its parent's. Anything else is not: a turn woken by an inbound mail, a chat
-// app, a goal, a dream, a command left running, a program that speaks MCP, a
+// its parent's. Anything else is not: a turn woken by an inbound mail,
+// a goal, a dream, a command left running, a program that speaks MCP, a
 // built-in schedule or a schedule the agent wrote for itself is steered by
 // content the person did not write; a request made with the command line's
 // token, an app password, OAuth, the extension's token or by an operator acting
@@ -1196,7 +1195,7 @@ func (self *AskRun) closeChannels() {
 func (self *AskRun) loop() {
 	defer self.finish()
 	// The turn begins with what was said, so that a drawer following the
-	// conversation shows the words a phone or a chat app sent.
+	// conversation shows the words a phone sent.
 	self.emit(Event{Kind: EventAsked, Text: self.settings.Message, Note: self.settings.Surface})
 	if into := self.steeredInto; into != nil {
 		if self.followSteered(into) {
@@ -1566,7 +1565,7 @@ func (self *AskRun) turn() error {
 		}
 	}
 	// A tool that moves the dashboard goes wherever the turn is not read
-	// in it: a chat app, a terminal, a mail, a run with nobody present.
+	// in it: a terminal, a mail, a run with nobody present.
 	// There the agent gives a link instead.
 	if !surfaceOf(settings.Surface).canShowPages {
 		withoutDashboard := self.offered[:0:0]
@@ -2112,19 +2111,15 @@ func isSpokenSurface(surfaceName string) bool {
 
 // isQuickSurface says a turn on the surface is a person's own typed
 // message, in a place they read the answer: the dashboard, the extension,
-// the app, Siri and the chat apps. Not a terminal, the API, mail, nor a
+// the app and Siri. Not a terminal, the API, mail, nor a
 // run the agent started for itself.
 func isQuickSurface(surfaceName string) bool {
 	switch surfaceName {
 	case "drawer", "extension", "page", "phone", "ios", "android", "siri":
 		return true
+	default:
+		return false
 	}
-	for _, kind := range models.AgentChannelKinds {
-		if surfaceName == string(kind) {
-			return true
-		}
-	}
-	return false
 }
 
 // startingModel is the small model a turn starts on, which may hand the
@@ -2722,11 +2717,8 @@ func (self *AskRun) keepConfirmation(callId string, channel chan bool) {
 //
 // The reads of a round run together, and two subagents among them can
 // each reach a call that asks: both cards are shown in this conversation,
-// since that is the one the person is reading. The drawer would show two,
-// but a chat app keeps one card waiting per chat, so "yes" answered the
-// second and the first waited out its ten minutes; and a question typed
-// into the drawer is taken by the newest card. So they are put one at a
-// time, and the work around them goes on.
+// since that is the one the person is reading. The drawer takes a typed
+// answer for the newest card, so only one card may wait at a time.
 func (self *AskRun) takeCardSlot(ctx context.Context) (release func(), err error) {
 	cardSlot := self.cardSlotChannel()
 	select {
