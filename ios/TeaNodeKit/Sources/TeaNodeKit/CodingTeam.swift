@@ -27,6 +27,8 @@ public struct CodingAccount: Decodable, Hashable, Sendable, Identifiable {
     public let sessionCount: Int
     public let usageWindows: [CodingUsageWindow]
     public let isUsageLow: Bool
+    public let isUsedUp: Bool?
+    public let usedUpUntil: String?
 
     public var id: String { accountKey }
     public var name: String { [CodingTeam.agentName(codingAgentKind), planName].filter { !$0.isEmpty }.joined(separator: " ") }
@@ -56,8 +58,14 @@ public struct CodingTeamComputer: Decodable, Hashable, Sendable, Identifiable {
     public let isProgramTooOld: Bool
     public let isAnswering: Bool
     public let computerHealth: CodingComputerHealth?
+    public let computerSamples: [CodingComputerSample]?
 
     public var id: String { computerName }
+}
+
+public struct CodingComputerSample: Decodable, Hashable, Sendable {
+    public let sampledAt: String
+    public let cpuUsedPercent: Double
 }
 
 /// CodingChange is a pull request or merge request a session named.
@@ -83,6 +91,7 @@ public struct CodingTeamSession: Decodable, Hashable, Sendable, Identifiable {
     public let codingGoalState: String
     public let goalReason: String
     public let lastAgentText: String
+    public let lastAgentOpeningText: String?
     public let lastAgentTextAt: String?
     public let changes: [CodingChange]
     public let runningCommandCount: Int
@@ -106,6 +115,10 @@ public struct CodingTeamSession: Decodable, Hashable, Sendable, Identifiable {
     }
     /// Whether new work with a goal of its own would take the place of one.
     public var hasActiveGoal: Bool { codingGoalState == "active" && !goalText.isEmpty }
+    public var openingText: String {
+        if let lastAgentOpeningText, !lastAgentOpeningText.isEmpty { return lastAgentOpeningText }
+        return lastAgentText.components(separatedBy: "\n\n").first ?? ""
+    }
     /// Whether its goal is over, which the person can clear.
     public var isGoalToClear: Bool { ["goal_failed", "changes_merged"].contains(teamAttention) }
 }
@@ -135,6 +148,30 @@ public struct CodingProject: Decodable, Hashable, Sendable, Identifiable {
     public let isAskingBeforeDelete: Bool
     public let isAskingBeforeSudoOrForcePush: Bool
     public let factRows: [CodingFact]
+    public let progressFraction: Double?
+    public let headlineText: String?
+    public let projectSteps: [CodingProjectStep]?
+    public let nextText: String?
+    public let pictureAttachmentId: String?
+    public let reportedAt: String?
+}
+
+public struct CodingProjectStep: Decodable, Hashable, Sendable {
+    public let stepLabel: String
+    public let stepState: String
+}
+
+public struct CodingChangeCounts: Decodable, Hashable, Sendable {
+    public let mergedTodayCount: Int
+    public let openCount: Int
+    public let failingCount: Int
+}
+
+public struct CodingProjectActivity: Decodable, Hashable, Sendable {
+    public let activityStartsAt: String
+    public let activityStepMinutes: Int
+    public let workingSessionCounts: [Double?]
+    public let mergedAts: [String]
 }
 
 public struct CodingProjectQuestion: Decodable, Hashable, Sendable, Identifiable {
@@ -180,6 +217,13 @@ public struct CodingTeamProject: Decodable, Hashable, Sendable, Identifiable {
     public let attentionCount: Int
     public let shownQuestions: [CodingProjectQuestion]
     public let laterQuestionCount: Int
+    public let progressFraction: Double?
+    public let progressChange: Double?
+    public let changeSinceAt: String?
+    public let isPaused: Bool?
+    public let pausedUntil: String?
+    public let changeCounts: CodingChangeCounts?
+    public let pictureUrl: String?
 
     public var id: String { project.id }
     public var lead: CodingTeamSession? { sessions.first(where: \.isLead) }
@@ -267,6 +311,7 @@ public struct CodingProjectRead: Decodable, Hashable, Sendable {
     public let isWorkTruncated: Bool
     public let metGoalSessionNames: [String]
     public let answeredPromptCount: Int
+    public let activity: CodingProjectActivity?
 }
 
 public struct CodingPrompt: Decodable, Hashable, Sendable {
@@ -352,9 +397,10 @@ extension Documents {
     private static let codingProjectFields = """
         id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker questionsShownMost commonQuestions
         statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush factRows { factLabel factValue }
+        progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt
         """
     private static let codingTeamSessionFields = """
-        computerName paneId paneName codingAgentKind herdrSessionState repositoryUrl accountKey sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt
+        computerName paneId paneName codingAgentKind herdrSessionState repositoryUrl accountKey sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentOpeningText lastAgentTextAt
         changes { changeLabel changeUrl } runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText retiringAssignmentId
         question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }
         """
@@ -364,6 +410,7 @@ extension Documents {
     private static let codingTeamProjectFields = """
         project { \(codingProjectFields) } sessions { \(codingTeamSessionFields) } projectFolders { computerName workingDirectory sessionCount } isLeadMissing workingSessionCount attentionCount
         shownQuestions { \(codingQuestionFields) } laterQuestionCount
+        progressFraction progressChange changeSinceAt isPaused pausedUntil changeCounts { mergedTodayCount openCount failingCount } pictureUrl
         """
     private static let codingAssignmentFields = """
         id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus failureText
@@ -372,8 +419,8 @@ extension Documents {
         query {
           GetCodingTeam {
             observedAt
-            accounts { accountKey codingAgentKind accountEmail planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow }
-            computers { computerName sessionCount isProgramTooOld isAnswering computerHealth { loadAverage coreCount cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } }
+            accounts { accountKey codingAgentKind accountEmail planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow isUsedUp usedUpUntil }
+            computers { computerName sessionCount isProgramTooOld isAnswering computerHealth { loadAverage coreCount cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } computerSamples { sampledAt cpuUsedPercent } }
             projects { \(codingTeamProjectFields) } otherSessions { \(codingTeamSessionFields) }
             suggestedProjects { projectName repositoryMatch sessionCount } assignments { \(codingAssignmentFields) }
           }
@@ -385,9 +432,21 @@ extension Documents {
             teamProject { \(codingTeamProjectFields) } sinceAt
             workItems { teamWorkState itemLabel itemTitle itemUrl isDraft hasConflict changeChecksState sessionName }
             workFailures isWorkTruncated metGoalSessionNames answeredPromptCount
+            activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts }
           }
         }
         """
+    private static func withoutProjectStatusFields(_ document: String) -> String {
+        document
+            .replacingOccurrences(of: " lastAgentOpeningText", with: "")
+            .replacingOccurrences(of: "progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt", with: "")
+            .replacingOccurrences(of: "progressFraction progressChange changeSinceAt isPaused pausedUntil changeCounts { mergedTodayCount openCount failingCount } pictureUrl", with: "")
+            .replacingOccurrences(of: " isUsedUp usedUpUntil", with: "")
+            .replacingOccurrences(of: " computerSamples { sampledAt cpuUsedPercent }", with: "")
+            .replacingOccurrences(of: "activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts }", with: "")
+    }
+    public static let getCodingTeamBeforeStatus = withoutProjectStatusFields(getCodingTeam)
+    public static let getCodingProjectBeforeStatus = withoutProjectStatusFields(getCodingProject)
     public static let listCodingPrompts = """
         query ($project: String!, $limit: Int, $offset: Int) {
           ListCodingPrompts(project: $project, limit: $limit, offset: $offset) { totalCount prompts { computerName paneName promptText createdAt } }
@@ -426,7 +485,11 @@ extension Documents {
 extension Connection {
     public func codingTeam() async throws -> CodingTeam {
         struct Answer: Decodable, Sendable { let GetCodingTeam: CodingTeam }
-        return try await execute(Documents.getCodingTeam, variables: [:], as: Answer.self).GetCodingTeam
+        do {
+            return try await execute(Documents.getCodingTeam, variables: [:], as: Answer.self).GetCodingTeam
+        } catch TeaNodeError.refused(let errorMessage) where errorMessage.contains("Cannot query field") {
+            return try await execute(Documents.getCodingTeamBeforeStatus, variables: [:], as: Answer.self).GetCodingTeam
+        }
     }
 
     /// A project with what happened since the moment given, or without one
@@ -435,7 +498,11 @@ extension Connection {
         struct Answer: Decodable, Sendable { let GetCodingProject: CodingProjectRead }
         var variables: [String: JSONValue] = ["project": .string(id)]
         if let since { variables["since"] = .string(since) }
-        return try await execute(Documents.getCodingProject, variables: variables, as: Answer.self).GetCodingProject
+        do {
+            return try await execute(Documents.getCodingProject, variables: variables, as: Answer.self).GetCodingProject
+        } catch TeaNodeError.refused(let errorMessage) where errorMessage.contains("Cannot query field") {
+            return try await execute(Documents.getCodingProjectBeforeStatus, variables: variables, as: Answer.self).GetCodingProject
+        }
     }
 
     public func markCodingProjectLooked(id: String) async throws {

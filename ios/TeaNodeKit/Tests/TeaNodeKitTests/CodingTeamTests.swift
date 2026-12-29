@@ -53,6 +53,25 @@ final class CodingTeamTests: XCTestCase {
         XCTAssertEqual(team.shownQuestions.first?.answers, ["Yes"])
     }
 
+    func testProjectStatusAndOpeningTextDecodeWhenPresentOrAbsent() throws {
+        let project = #"{"id":"garden","projectName":"Garden","projectKey":"GAR","sessionMatches":[],"leadComputerName":"laptop","leadPaneId":"p1","isLeadKeptRunning":true,"questionAsker":"lead","questionsShownMost":1,"commonQuestions":[],"statusUpdateMinutes":0,"commandPromptPolicy":"ask","isAskingBeforeDelete":true,"isAskingBeforeSudoOrForcePush":true,"factRows":[],"headlineText":"The gate waits.","projectSteps":[{"stepLabel":"Gate","stepState":"waiting_for_person"}]}"#
+        let payload = #"{"project":\#(project),"sessions":[\#(sessionJSON(paneId: "p1", isLead: true))],"projectFolders":[],"isLeadMissing":false,"workingSessionCount":1,"attentionCount":0,"shownQuestions":[],"laterQuestionCount":0,"progressFraction":0.6,"progressChange":0.18,"isPaused":false,"pictureUrl":"/picture"}"#
+        let status = try JSONDecoder().decode(CodingTeamProject.self, from: Data(payload.utf8))
+        XCTAssertEqual(status.progressFraction, 0.6)
+        XCTAssertEqual(status.progressChange, 0.18)
+        XCTAssertEqual(status.project.projectSteps?.first?.stepState, "waiting_for_person")
+        XCTAssertEqual(status.pictureUrl, "/picture")
+        XCTAssertNil(status.changeCounts)
+        XCTAssertEqual(status.lead?.openingText, "")
+        let olderPayload = payload
+            .replacingOccurrences(of: "progressFraction", with: "oldProgressFraction")
+            .replacingOccurrences(of: "progressChange", with: "oldProgressChange")
+            .replacingOccurrences(of: "isPaused", with: "oldIsPaused")
+            .replacingOccurrences(of: "pictureUrl", with: "oldPictureUrl")
+        let older = try JSONDecoder().decode(CodingTeamProject.self, from: Data(olderPayload.utf8))
+        XCTAssertNil(older.progressFraction)
+    }
+
     func testOnlyWhatWasChangedOfAProjectIsSent() throws {
         var change = CodingProjectChange()
         change.questionsShownMost = 0

@@ -388,6 +388,8 @@
                 return herdrTurnsAnswer(session: named, variables: variables)
             } else if query.contains("ReadAgentHerdrScreen") {
                 return #"{"data":{"ReadAgentHerdrScreen":{"herdrSession":"# + named + #","screenText":"$ npm test\n \u001b[1;42;30m PASS \u001b[0m src/Footer.test.tsx\n \u001b[1mTests:\u001b[22m \u001b[32m4 passed\u001b[39m, 4 total"}}}"#
+            } else if query.contains("PressAgentHerdrKeys") {
+                return #"{"data":{"PressAgentHerdrKeys":{"herdrSession":"# + named + #","screenText":"$ npm test\n PASS src/Garden.test.tsx\n Tests: 4 passed, 4 total"}}}"#
             }
             if query.contains("SetUpAgentHerdrHooks") {
                 let isInstalled = (variables["isRemoval"] as? Bool) != true
@@ -398,7 +400,7 @@
                 return #"{"data":{"AnswerAgentHerdrQuestion":{"herdrSession":"# + named + #","isAnswerAccepted":true,"answeredWith":"Plain text link"}}}"#
             }
             // Send, focus, watch, open and close answer with the session.
-            for name in ["SendAgentHerdrSession", "FocusAgentHerdrSession", "WatchAgentHerdrSession", "OpenAgentHerdrSession", "CloseAgentHerdrSession"]
+            for name in ["SendAgentHerdrSession", "InterruptAgentHerdrSession", "FocusAgentHerdrSession", "WatchAgentHerdrSession", "OpenAgentHerdrSession", "CloseAgentHerdrSession"]
             where query.contains(name) {
                 return #"{"data":{"\#(name)":"# + named + "}}"
             }

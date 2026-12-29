@@ -162,8 +162,37 @@
         }
 
         /// The invented feed, newest first.
+        static let demoProjectStatusId = "feed-project-status"
+        private static var projectStatusCard: [String: Any] {
+            let picturePath = "/api/v1/feed/items/\(demoProjectStatusId)/media/m1"
+            let picture = feedMedia(demoProjectStatusId, "m1", kind: "file", caption: "How it looks now, from Greenhouse",
+                fileName: "garden.png", fileContentType: "image/png", fileUrl: picturePath)
+                .merging(["imageUrl": picturePath] as [String: Any]) { _, new in new }
+            return feedCard(
+                demoProjectStatusId, kind: "report", sourceKind: "coding_project", sourceId: "garden", sourceTitle: "Coding · Garden",
+                title: "Garden", body: "Paths are laid. The greenhouse is moving, and the gate waits for you.",
+                pictureSymbol: "leaf", hour: 11, minute: 0, layout: "project",
+                layoutContent: [
+                    "projectId": "garden", "projectName": "Garden", "progressFraction": 0.6, "progressChange": 0.18,
+                    "changeSinceAt": demoTime(daysAgo: 0, hour: 10, minute: 0),
+                    "headlineText": "Paths are laid. The greenhouse is moving, and the gate waits for you.",
+                    "projectSteps": [["stepLabel": "Paths", "stepState": "done"], ["stepLabel": "Pond", "stepState": "done"],
+                        ["stepLabel": "Gate", "stepState": "waiting_for_person"], ["stepLabel": "Greenhouse", "stepState": "in_progress"],
+                        ["stepLabel": "Lights", "stepState": "not_started"]],
+                    "nextText": "the lights, about 2 h", "workingSessionCount": 5, "sessionCount": 10,
+                    "finishedItems": [["itemLabel": "#41", "itemTitle": "The paths are laid and open", "itemUrl": "https://github.com/example/garden/pull/41"],
+                        ["itemLabel": "#43", "itemTitle": "The pond holds water overnight", "itemUrl": "https://github.com/example/garden/pull/43"]],
+                    "finishedCount": 2,
+                    "activity": ["activityStartsAt": demoTime(daysAgo: 1, hour: 11, minute: 0), "activityStepMinutes": 30,
+                        "workingSessionCounts": (0..<48).map { Double(($0 / 5) % 5 + 1) },
+                        "mergedAts": [demoTime(daysAgo: 0, hour: 8, minute: 0), demoTime(daysAgo: 0, hour: 10, minute: 0)]],
+                    "question": ["questionId": "question-1", "questionLabel": "GAR-12", "questionText": "Keep the old gate, or order a new one?",
+                        "answerOptions": ["Order a new one", "Keep it"], "isUrgent": true],
+                ] as [String: Any], media: [picture])
+        }
+
         private static var feedCards: [[String: Any]] {
-            [
+            [projectStatusCard] + [
                 feedCard(
                     "feed-signin", kind: "decision", sourceKind: "alert", sourceId: "alert-signin", title: "New sign-in on a laptop",
                     body: "A laptop signed in to your account at 06:12 from a city you have not used before.", pictureSymbol: "lock.shield",

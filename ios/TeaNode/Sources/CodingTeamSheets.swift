@@ -18,6 +18,7 @@ enum CodingTeamSheet: Identifiable, Hashable {
     /// A new project of the sessions that share a repository.
     case suggested(CodingSuggestedProject)
     case order
+    case askLead(CodingTeamProject)
 
     var id: String {
         switch self {
@@ -26,6 +27,7 @@ enum CodingTeamSheet: Identifiable, Hashable {
         case .project(let project): "project-\(project?.id ?? "")"
         case .suggested(let suggested): "suggested-\(suggested.id)"
         case .order: "order"
+        case .askLead(let teamProject): "ask-lead-\(teamProject.id)"
         }
     }
 }
@@ -45,7 +47,45 @@ struct CodingTeamSheetView: View {
         case .project(let project): CodingProjectSheet(project: project, model: model, doneText: $doneText)
         case .suggested(let suggested): CodingProjectSheet(project: nil, suggested: suggested, model: model, doneText: $doneText)
         case .order: CodingOrderSheet(model: model, doneText: $doneText)
+        case .askLead(let teamProject): CodingAskLeadSheet(teamProject: teamProject, model: model, doneText: $doneText)
         }
+    }
+}
+
+private struct CodingAskLeadSheet: View {
+    let teamProject: CodingTeamProject
+    let model: CodingTeamModel
+    @Binding var doneText: String?
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var questionText = ""
+    @State private var isSending = false
+    @State private var problemText: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Ask the lead", text: $questionText, axis: .vertical)
+                        .lineLimit(2...8)
+                    Button("Send question") { Task { await send() } }
+                        .disabled(questionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSending)
+                }
+            }
+            .navigationTitle(Text(verbatim: teamProject.project.projectName))
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+        }
+        .toast(done: .constant(nil), problem: $problemText)
+    }
+
+    private func send() async {
+        isSending = true
+        defer { isSending = false }
+        do {
+            _ = try await model.connection.askCodingLead(projectId: teamProject.id, text: questionText)
+            doneText = String(localized: "Sent to the lead")
+            dismiss()
+        } catch { problemText = app.describe(error) }
     }
 }
 

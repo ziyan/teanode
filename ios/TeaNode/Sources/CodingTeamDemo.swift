@@ -10,12 +10,12 @@
         /// The screen a screenshot asks for, nil when it is not one of these.
         static func demo(_ screen: String?) -> CodingTeamRoute? {
             switch screen {
-            case "coding-project", "coding-project-lead": .project("website")
-            case "coding-agents": .agents("website")
+            case "coding-project", "coding-project-lead": .project("garden")
+            case "coding-agents": .agents("garden")
             case "coding-waiting": .waiting
             case "coding-question": .questions(projectId: nil, firstId: nil)
             case "coding-accounts": .accounts
-            case "coding-prompts": .prompts("website")
+            case "coding-prompts": .prompts("garden")
             default: nil
             }
         }
@@ -49,7 +49,7 @@
                 "computerName": computerName, "paneId": paneId, "paneName": paneName, "codingAgentKind": kind, "herdrSessionState": state,
                 "repositoryUrl": "https://github.com/example/\(isLead ? "website" : "notes")", "accountKey": "\(kind)-\(computerName)",
                 "sessionName": sessionName, "isLead": isLead, "goalText": goal, "codingGoalState": goal.isEmpty ? "" : "active",
-                "goalReason": reason, "lastAgentText": said, "lastAgentTextAt": ago(4),
+                "goalReason": reason, "lastAgentText": said, "lastAgentOpeningText": said.components(separatedBy: "\n\n").first ?? "", "lastAgentTextAt": ago(4),
                 "changes": changes.map { ["changeLabel": "#\($0)", "changeUrl": "https://github.com/example/website/pull/\($0)"] },
                 "runningCommandCount": commands, "oldestCommandAt": commands > 0 ? ago(12) as Any : NSNull(), "runningSubagentCount": agents,
                 "teamAttention": attention, "progressFraction": progress?.0 ?? NSNull(), "progressText": progress?.1 ?? "", "retiringAssignmentId": sessionName == "Tag the notes" ? "assignment-2" : "",
@@ -60,13 +60,33 @@
         private static func teamProjectRecord(
             _ projectId: String, _ projectName: String, key: String, lead: (String, String)?, asker: String, shownMost: Int, facts: [(String, String)] = []
         ) -> [String: Any] {
-            [
+            var record: [String: Any] = [
                 "id": projectId, "projectName": projectName, "projectKey": key, "sessionMatches": ["github.com/example/\(projectId)"],
                 "leadComputerName": lead?.0 ?? "", "leadPaneId": lead?.1 ?? "", "isLeadKeptRunning": lead != nil, "questionAsker": asker,
                 "questionsShownMost": shownMost, "commonQuestions": ["What's left?", "What is in the next release?", "Does anything need me?"],
                 "statusUpdateMinutes": 60, "commandPromptPolicy": "ask", "isAskingBeforeDelete": true, "isAskingBeforeSudoOrForcePush": true,
                 "factRows": facts.map { ["factLabel": $0.0, "factValue": $0.1] },
             ]
+            if projectId == "garden" {
+                record["progressFraction"] = 0.6
+                record["headlineText"] = "Paths are laid. The greenhouse is moving, and the gate waits for you."
+                record["projectSteps"] = [
+                    ["stepLabel": "Paths", "stepState": "done"], ["stepLabel": "Pond", "stepState": "done"],
+                    ["stepLabel": "Gate", "stepState": "waiting_for_person"], ["stepLabel": "Greenhouse", "stepState": "in_progress"],
+                    ["stepLabel": "Lights", "stepState": "not_started"],
+                ]
+                record["nextText"] = "the lights, about 2 h"
+                record["pictureAttachmentId"] = "demo-garden-picture"
+            } else if projectId == "workshop" {
+                record["progressFraction"] = 0.72
+                record["headlineText"] = "The second bench waits for a test."
+                record["projectSteps"] = [
+                    ["stepLabel": "First bench", "stepState": "done"], ["stepLabel": "Second bench", "stepState": "in_progress"],
+                    ["stepLabel": "Saw", "stepState": "not_started"],
+                ]
+                record["nextText"] = "the second bench test"
+            }
+            return record
         }
 
         private static func teamQuestion(
@@ -93,7 +113,7 @@
             return [
                 [
                     "project": teamProjectRecord(
-                        "website", "Website", key: "WEB", lead: ("laptop", "p1"), asker: "lead", shownMost: 3,
+                        "garden", "Garden", key: "GAR", lead: ("laptop", "p1"), asker: "lead", shownMost: 3,
                         facts: isLeadShot ? [] : [("Last release", "Tuesday, 14:10"), ("Test run", "3 min 20 s")]),
                     "sessions": [
                         teamSession(
@@ -112,20 +132,31 @@
                         ["computerName": "desk", "workingDirectory": "~/src/website", "sessionCount": 1],
                     ],
                     "isLeadMissing": false, "workingSessionCount": 1, "attentionCount": 2,
+                    "progressFraction": 0.6, "progressChange": 0.18, "changeSinceAt": ago(70), "isPaused": false, "pausedUntil": NSNull(),
+                    "changeCounts": ["mergedTodayCount": 4, "openCount": 2, "failingCount": 1],
+                    "pictureUrl": "/api/v1/feed/items/feed-project-status/media/m1",
                     "shownQuestions": isLeadShot ? [] : [
                         teamQuestion(
-                            "question-1", label: "WEB-12", project: "Website", "Show prices with or without tax?",
-                            detail: "The table has room for one of them. Most visitors buy for themselves.", suggested: "With tax",
-                            options: ["With tax", "Without tax"], isUrgent: true, asker: "Releases and reviews", minutesAgo: 25),
+                            "question-1", label: "GAR-12", project: "Garden", "Keep the old gate, or order a new one?",
+                            suggested: "Order a new one", options: ["Order a new one", "Keep it"], isUrgent: true,
+                            asker: "Releases and reviews", minutesAgo: 25),
                         teamQuestion(
-                            "question-2", label: "WEB-13", project: "Website", "Keep the old address of the blog working for a year?",
-                            suggested: "Yes, for a year", asker: "Releases and reviews", minutesAgo: 140),
+                            "question-2", label: "GAR-13", project: "Garden", "Paint the fence green?",
+                            suggested: "Yes", asker: "Releases and reviews", minutesAgo: 140),
                     ],
                     "laterQuestionCount": isLeadShot ? 0 : 4,
                 ],
                 [
-                    "project": teamProjectRecord("recipes", "Recipes", key: "REC", lead: nil, asker: "session", shownMost: 0),
+                    "project": teamProjectRecord("kitchen", "Kitchen", key: "KIT", lead: nil, asker: "session", shownMost: 0),
                     "sessions": [], "projectFolders": [], "isLeadMissing": false, "workingSessionCount": 0, "attentionCount": 0, "shownQuestions": [], "laterQuestionCount": 6,
+                    "progressFraction": NSNull(), "progressChange": NSNull(), "changeSinceAt": NSNull(), "isPaused": false, "pausedUntil": NSNull(),
+                    "changeCounts": NSNull(), "pictureUrl": "",
+                ],
+                [
+                    "project": teamProjectRecord("workshop", "Workshop", key: "WOR", lead: nil, asker: "session", shownMost: 0),
+                    "sessions": [], "projectFolders": [], "isLeadMissing": false, "workingSessionCount": 0, "attentionCount": 0, "shownQuestions": [], "laterQuestionCount": 0,
+                    "progressFraction": 0.72, "progressChange": NSNull(), "changeSinceAt": NSNull(), "isPaused": true, "pausedUntil": ago(-55),
+                    "changeCounts": ["mergedTodayCount": 0, "openCount": 2, "failingCount": 0], "pictureUrl": "",
                 ],
             ]
         }
@@ -140,13 +171,13 @@
                         "usageWindows": [
                             ["windowMinutes": 10080, "usedPercent": 92, "resetsAt": ago(-2600), "hasReset": false] as [String: Any],
                             ["windowMinutes": 300, "usedPercent": 41, "resetsAt": ago(-110), "hasReset": false],
-                        ], "isUsageLow": true,
+                        ], "isUsageLow": true, "isUsedUp": true, "usedUpUntil": ago(-110),
                     ] as [String: Any],
                     [
                         "accountKey": "codex-laptop", "codingAgentKind": "codex", "accountEmail": "robin@example.com", "planName": "Pro",
                         "computerNames": ["laptop", "desk"], "sessionCount": 1,
                         "usageWindows": [["windowMinutes": 10080, "usedPercent": 35, "resetsAt": ago(-5200), "hasReset": false] as [String: Any]],
-                        "isUsageLow": false,
+                        "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
                     ],
                 ],
                 "computers": [
@@ -160,8 +191,15 @@
                                 ["mountPath": "/home", "freeBytes": 32_212_254_720, "totalBytes": 1_099_511_627_776],
                             ],
                         ] as [String: Any],
+                        "computerSamples": (0..<30).map { index in
+                            ["sampledAt": ago((29 - index) * 2), "cpuUsedPercent": 25 + (index % 6) * 7] as [String: Any]
+                        },
                     ] as [String: Any],
-                    ["computerName": "desk", "sessionCount": 1, "isProgramTooOld": false, "isAnswering": false, "computerHealth": NSNull()],
+                    ["computerName": "desk", "sessionCount": 1, "isProgramTooOld": false, "isAnswering": false,
+                        "computerHealth": NSNull(), "computerSamples": []],
+                    ["computerName": "attic", "sessionCount": 0, "isProgramTooOld": false, "isAnswering": true,
+                        "computerHealth": ["loadAverage": 0.2, "coreCount": 4, "cpuUsedPercent": 9, "memoryUsedBytes": 4_000_000_000,
+                            "memoryTotalBytes": 16_000_000_000, "temperatureCelsius": 41, "disks": []], "computerSamples": []],
                 ],
                 "projects": teamProjects,
                 "otherSessions": [
@@ -202,6 +240,8 @@
                     workItem("not_started", 205, "Let visitors filter the shop by color"),
                 ],
                 "workFailures": [], "isWorkTruncated": false, "metGoalSessionNames": ["Opening hours"], "answeredPromptCount": isLeadShot ? 0 : 7,
+                "activity": ["activityStartsAt": ago(1440), "activityStepMinutes": 30,
+                    "workingSessionCounts": (0..<48).map { Double(($0 / 4) % 5 + 1) }, "mergedAts": [ago(360), ago(120)]],
             ]
         }
 

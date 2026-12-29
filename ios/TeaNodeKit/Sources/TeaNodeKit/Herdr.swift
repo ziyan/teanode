@@ -390,6 +390,18 @@ extension Documents {
           SendAgentHerdrSession(computer: $computer, paneId: $paneId, text: $text, attachmentIds: $attachmentIds) { \(herdrSessionFields) }
         }
         """
+    public static let interruptHerdrSession = """
+        mutation ($computer: String, $paneId: String!) {
+          InterruptAgentHerdrSession(computer: $computer, paneId: $paneId) { \(herdrSessionFields) }
+        }
+        """
+    public static let pressHerdrKeys = """
+        mutation ($computer: String, $paneId: String!, $keyNames: [String!]!, $shouldKeepColor: Boolean) {
+          PressAgentHerdrKeys(computer: $computer, paneId: $paneId, keyNames: $keyNames, shouldKeepColor: $shouldKeepColor) {
+            herdrSession { \(herdrSessionFields) } screenText
+          }
+        }
+        """
     public static let focusHerdrSession = """
         mutation ($computer: String, $paneId: String!) {
           FocusAgentHerdrSession(computer: $computer, paneId: $paneId) { \(herdrSessionFields) }
@@ -471,6 +483,23 @@ extension Connection {
         var variables: [String: JSONValue] = ["computer": .string(computer), "paneId": .string(paneId), "text": .string(text)]
         if !attachmentIds.isEmpty { variables["attachmentIds"] = .array(attachmentIds.map { .string($0) }) }
         return try await execute(Documents.sendHerdrSession, variables: variables, as: Answer.self).SendAgentHerdrSession
+    }
+
+    @discardableResult
+    public func interruptHerdrSession(computer: String, paneId: String) async throws -> HerdrSession {
+        struct Answer: Decodable, Sendable { let InterruptAgentHerdrSession: HerdrSession }
+        return try await execute(
+            Documents.interruptHerdrSession, variables: ["computer": .string(computer), "paneId": .string(paneId)], as: Answer.self
+        ).InterruptAgentHerdrSession
+    }
+
+    public func pressHerdrKeys(computer: String, paneId: String, keyNames: [String]) async throws -> HerdrScreen {
+        struct Answer: Decodable, Sendable { let PressAgentHerdrKeys: HerdrScreen }
+        return try await execute(
+            Documents.pressHerdrKeys,
+            variables: ["computer": .string(computer), "paneId": .string(paneId), "keyNames": .array(keyNames.map { .string($0) }), "shouldKeepColor": .bool(true)],
+            as: Answer.self
+        ).PressAgentHerdrKeys
     }
 
     /// Brings a session's tab forward in herdr on its computer, so whoever

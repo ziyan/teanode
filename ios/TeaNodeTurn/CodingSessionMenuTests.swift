@@ -2,6 +2,23 @@ import XCTest
 
 final class CodingSessionMenuTests: XCTestCase {
     @MainActor
+    func testProjectCardMenu() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-team"]
+        app.launch()
+
+        let projectActions = app.buttons["Project actions"].firstMatch
+        XCTAssertTrue(projectActions.waitForExistence(timeout: 20))
+        projectActions.tap()
+        XCTAssertTrue(app.buttons["Open a session"].waitForExistence(timeout: 5))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "coding-project-menu"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    @MainActor
     func testHidesAndRestoresToolCallsWhileTheSessionWorks() {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",

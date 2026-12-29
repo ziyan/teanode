@@ -26,6 +26,12 @@ struct CodingProjectScreen: View {
     var body: some View {
         List {
             if let teamProject {
+                Section { CodingProjectOverview(teamProject: teamProject, isDetailed: true) }
+                if let activity = read?.activity {
+                    Section("Sessions at work, and what was merged") {
+                        CodingProjectActivityView(activity: activity)
+                    }
+                }
                 sinceSection(teamProject)
                 waitingSection(teamProject)
                 workSections
@@ -48,6 +54,11 @@ struct CodingProjectScreen: View {
                     Menu {
                         Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
                         Button("Project settings", systemImage: "gearshape") { sheet = .project(teamProject.project) }
+                        if (read?.answeredPromptCount ?? 0) > 0 {
+                            NavigationLink(value: CodingTeamRoute.prompts(projectId)) {
+                                Label("Permission prompts", systemImage: "checkmark.shield")
+                            }
+                        }
                     } label: {
                         Label("Project actions", systemImage: "ellipsis.circle")
                     }
@@ -114,11 +125,6 @@ struct CodingProjectScreen: View {
                     Text(verbatim: fact.factValue)
                 } label: {
                     Text(verbatim: fact.factLabel)
-                }
-            }
-            if let answeredPromptCount = read?.answeredPromptCount, answeredPromptCount > 0 {
-                NavigationLink(value: CodingTeamRoute.prompts(projectId)) {
-                    Text("\(answeredPromptCount) commands allowed by themselves")
                 }
             }
         } header: {
@@ -318,7 +324,8 @@ struct CodingProjectScreen: View {
             if teamProject.sessions.isEmpty {
                 Text("No session belongs to it now.").foregroundStyle(.secondary)
             } else {
-                CodingSessionLinks(sessions: teamProject.sessions, model: model, retired: $retired, doneText: $doneText, problemText: $problemText)
+                CodingSessionLinks(sessions: teamProject.sessions, model: model, sheet: $sheet, retired: $retired,
+                    doneText: $doneText, problemText: $problemText)
                 NavigationLink(value: CodingTeamRoute.agents(projectId)) {
                     Text("Sessions and their agents")
                 }
@@ -425,11 +432,11 @@ struct CodingWorkScreen: View {
     }
 }
 
-/// CodingSessionLinks are the sessions of a project, each opening itself. A
-/// goal that is over is cleared with a swipe or from the row's menu.
+/// CodingSessionLinks are the sessions of a project, each opening itself.
 struct CodingSessionLinks: View {
     let sessions: [CodingTeamSession]
     let model: CodingTeamModel
+    @Binding var sheet: CodingTeamSheet?
     /// The one to retire, asked about by the list these are in.
     @Binding var retired: CodingTeamSession?
     @Binding var doneText: String?
@@ -438,40 +445,12 @@ struct CodingSessionLinks: View {
 
     var body: some View {
         ForEach(sessions) { session in
-            CodingTeamSessionLink(session: session)
-                .swipeActions(edge: .trailing) {
-                    if session.isGoalToClear {
-                        Button("Clear goal", systemImage: "flag.slash") { Task { await clearGoal(session) } }
-                            .tint(.orange)
-                    }
-                    retireButton(session)
-                }
-                .contextMenu {
-                    retireButton(session)
-                    if !session.goalText.isEmpty {
-                        Button("Clear goal", systemImage: "flag.slash") { Task { await clearGoal(session) } }
-                    }
-                    ForEach(session.changes, id: \.changeUrl) { change in
-                        if let url = URL(string: change.changeUrl) {
-                            Link(destination: url) {
-                                Label {
-                                    Text(verbatim: change.changeLabel)
-                                } icon: {
-                                    Image(systemName: "arrow.triangle.pull")
-                                }
-                            }
-                        }
-                    }
-                }
-        }
-    }
-
-    @ViewBuilder
-    private func retireButton(_ session: CodingTeamSession) -> some View {
-        if !session.retiringAssignmentId.isEmpty {
-            Button("Keep open", systemImage: "arrow.uturn.backward") { Task { await keepOpen(session) } }
-        } else if !session.isLead {
-            Button("Retire", systemImage: "archivebox") { retired = session }
+            CodingTeamSessionLink(session: session,
+                onGiveWork: { sheet = .assign(CodingAssignStart()) },
+                onHandoff: { sheet = .assign(CodingAssignStart(isHandoff: true)) },
+                onClearGoal: { Task { await clearGoal(session) } },
+                onRetire: { retired = session },
+                onKeepOpen: { Task { await keepOpen(session) } })
         }
     }
 
@@ -540,6 +519,7 @@ extension View {
 /// CodingOtherSessionsScreen is the sessions no project has.
 struct CodingOtherSessionsScreen: View {
     let model: CodingTeamModel
+    @Binding var sheet: CodingTeamSheet?
     @Binding var doneText: String?
     @Binding var problemText: String?
     @State private var retired: CodingTeamSession?
@@ -547,7 +527,8 @@ struct CodingOtherSessionsScreen: View {
     var body: some View {
         List {
             if let team = model.team {
-                CodingSessionLinks(sessions: team.otherSessions, model: model, retired: $retired, doneText: $doneText, problemText: $problemText)
+                CodingSessionLinks(sessions: team.otherSessions, model: model, sheet: $sheet, retired: $retired,
+                    doneText: $doneText, problemText: $problemText)
             }
         }
         .navigationTitle(model.team?.projects.isEmpty == true ? Text("Sessions") : Text("Everything else"))

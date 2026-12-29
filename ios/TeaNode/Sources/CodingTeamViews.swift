@@ -35,6 +35,7 @@ final class CodingTeamModel {
     var projectRead: CodingProjectRead?
     /// The questions answered here, which the next read may still have.
     var doneQuestionIds: Set<String> = []
+    var isWritingAnswer = false
 
     init(connection: Connection) { self.connection = connection }
 
@@ -103,47 +104,40 @@ enum CodingWords {
     }
 }
 
-/// CodingViewPicker chooses between the projects and every session, on top of
-/// either list.
-struct CodingViewPicker: View {
-    @Binding var shownView: CodingSectionView
-    /// A grouped list has margins of its own; a plain one has none.
-    var rowInsets = EdgeInsets()
-
-    var body: some View {
-        Picker("Show", selection: $shownView) {
-            ForEach(CodingSectionView.allCases) { view in
-                Text(view.title).tag(view)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .listRowBackground(Color.clear)
-        .listRowInsets(rowInsets)
-    }
-}
-
 /// CodingTeamList is the Projects view of the Coding section: what waits on
 /// the person, the accounts running low, and each project with the sessions
 /// worth knowing of.
 struct CodingTeamList: View {
     let model: CodingTeamModel
-    @Binding var shownView: CodingSectionView
     @Binding var sheet: CodingTeamSheet?
+    @Binding var doneText: String?
+    @Binding var problemText: String?
+    @State private var retired: CodingTeamSession?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// This many sessions of a project show here: its lead, and those that
     /// need a look. The rest are on the project's own screen.
-    private static let sessionsShown = 4
+    private static let sessionsShown = 3
 
     var body: some View {
         List {
-            Section {
-                CodingViewPicker(shownView: $shownView)
-            }
             if let team = model.team, !team.computers.isEmpty {
+                Section {
+                    NavigationLink(value: CodingTeamRoute.accounts) { CodingTeamStrip(team: team) }
+                }
+                Section { CodingTeamSummary(team: team, waitingCount: model.shownQuestions(projectId: nil).count + team.askingSessions.count) }
                 waitingSection(team)
-                accountsSection(team)
-                ForEach(team.projects) { teamProject in
-                    projectSection(teamProject)
+                if !team.projects.isEmpty {
+                    Section {
+                        LazyVGrid(columns: horizontalSizeClass == .regular
+                            ? [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+                            : [GridItem(.flexible())], spacing: 12) {
+                            ForEach(team.projects) { teamProject in
+                                projectCard(teamProject)
+                            }
+                        }
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .listRowBackground(Color.clear)
+                    }
                 }
                 if team.projects.isEmpty {
                     Section {
@@ -179,9 +173,19 @@ struct CodingTeamList: View {
                         }
                     }
                 }
+                Section {
+                    NavigationLink(value: CodingSessionsRoute.all) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("All sessions")
+                            Text(verbatim: CodingWords.counts(team.sessions))
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
         }
         .listStyle(.insetGrouped)
+        .retiresCodingSession($retired, model: model, doneText: $doneText, problemText: $problemText)
         .refreshable { await model.load() }
         .overlay {
             if let team = model.team {
@@ -219,38 +223,11 @@ struct CodingTeamList: View {
         }
     }
 
-    private func accountsSection(_ team: CodingTeam) -> some View {
-        Section {
-            ForEach(team.accounts.filter { $0.isUsageLow && $0.sessionCount > 0 }) { account in
-                Label {
-                    Text("\(account.name) on \(account.computerNames.joined(separator: ", ")) runs out soon.")
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle")
-                }
-                .foregroundStyle(.orange)
-                Button("Hand off a session", systemImage: "arrow.left.arrow.right") {
-                    sheet = .assign(CodingAssignStart(isHandoff: true, account: account))
-                }
-                .actionColor()
-            }
-            NavigationLink(value: CodingTeamRoute.accounts) {
-                Text("Accounts and computers")
-            }
-        }
-    }
-
-    private func projectSection(_ teamProject: CodingTeamProject) -> some View {
-        let noted = teamProject.sessions.filter { $0.isLead || !$0.teamAttention.isEmpty }.sorted { $0.isLead && !$1.isLead }
-        return Section {
-            NavigationLink(value: CodingTeamRoute.project(teamProject.id)) {
-                CodingCountsRow(
-                    title: teamProject.project.projectName, sessions: teamProject.sessions,
-                    problemText: teamProject.isLeadMissing ? String(localized: "The lead is not running.") : "")
-            }
-            ForEach(noted.prefix(Self.sessionsShown)) { session in
-                CodingTeamSessionLink(session: session, isShort: true)
-            }
-        }
+    private func projectCard(_ teamProject: CodingTeamProject) -> some View {
+        CodingProjectCard(teamProject: teamProject, model: model, sheet: $sheet, retired: $retired,
+            problemText: $problemText, sessionsShown: Self.sessionsShown)
+            .padding(14)
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
     }
 }
 
@@ -311,6 +288,11 @@ struct CodingTeamSessionLink: View {
     let session: CodingTeamSession
     /// On the list of projects: one line of words, and no place.
     var isShort = false
+    var onGiveWork: (() -> Void)?
+    var onHandoff: (() -> Void)?
+    var onClearGoal: (() -> Void)?
+    var onRetire: (() -> Void)?
+    var onKeepOpen: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -345,17 +327,18 @@ struct CodingTeamSessionLink: View {
 
     /// The changes its last words, when they are shown, do not link already.
     private var unsaidChanges: [CodingChange] {
-        session.changes.filter { !isSaidShown || !session.lastAgentText.contains($0.changeUrl) }
+        session.changes.filter { !isSaidShown || !session.openingText.contains($0.changeUrl) }
     }
 
-    private var isSaidShown: Bool { !session.lastAgentText.isEmpty && (!isShort || attentionText.isEmpty) }
+    private var isSaidShown: Bool { !session.openingText.isEmpty && (!isShort || attentionText.isEmpty) }
 
     private var placeText: String {
         [session.codingAgentName, session.computerName, session.paneName].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     var body: some View {
-        NavigationLink(value: CodingTarget(computer: session.computerName, paneId: session.paneId)) {
+        HStack(spacing: 4) {
+            NavigationLink(value: CodingTarget(computer: session.computerName, paneId: session.paneId)) {
             VStack(alignment: .leading, spacing: 4) {
                 // At the largest text the marks leave the name no room beside them.
                 if dynamicTypeSize.isAccessibilitySize {
@@ -374,19 +357,16 @@ struct CodingTeamSessionLink: View {
                         .lineLimit(isShort ? 2 : nil)
                 }
                 if isSaidShown {
-                    Text(MarkdownView.inline(session.lastAgentText))
+                    Text(MarkdownView.inline(session.openingText))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .lineLimit(isShort ? 2 : 3)
+                        .lineLimit(3)
                 }
                 if let fraction = session.progressFraction {
                     CodingProgressBar(fraction: fraction, words: session.progressText ?? "")
                 }
                 if !session.retiringAssignmentId.isEmpty {
-                    Label("Closes once it is done", systemImage: "archivebox")
-                        .labelStyle(.pageRow)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    Text("Retiring once done").font(.footnote).foregroundStyle(.secondary)
                 }
                 if !unsaidChanges.isEmpty {
                     CodingChangeLinks(changes: unsaidChanges)
@@ -402,6 +382,32 @@ struct CodingTeamSessionLink: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            }
+            if !session.retiringAssignmentId.isEmpty, let onKeepOpen {
+                Button("Keep it open", action: onKeepOpen).font(.footnote)
+            }
+            if hasActions {
+                Menu { actions } label: {
+                    Label("Session actions", systemImage: "ellipsis.circle")
+                        .labelStyle(.iconOnly)
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+            }
+        }
+        .contextMenu { actions }
+    }
+
+    private var hasActions: Bool {
+        (session.retiringAssignmentId.isEmpty && (onGiveWork != nil || onHandoff != nil || (!session.isLead && onRetire != nil)))
+            || (!session.goalText.isEmpty && onClearGoal != nil)
+    }
+
+    @ViewBuilder private var actions: some View {
+        if let onGiveWork, session.retiringAssignmentId.isEmpty { Button("Give it work", systemImage: "person.crop.circle.badge.plus", action: onGiveWork) }
+        if let onHandoff, session.retiringAssignmentId.isEmpty { Button("Hand off", systemImage: "arrow.left.arrow.right", action: onHandoff) }
+        if let onClearGoal, !session.goalText.isEmpty { Button("Clear goal", systemImage: "flag.slash", action: onClearGoal) }
+        if let onRetire, !session.isLead, session.retiringAssignmentId.isEmpty {
+            Button("Retire", systemImage: "archivebox", action: onRetire)
         }
     }
 }
@@ -466,7 +472,7 @@ struct CodingTeamDestination: View {
         case .agents(let projectId):
             CodingProjectAgentsScreen(projectId: projectId, model: model)
         case .otherSessions:
-            CodingOtherSessionsScreen(model: model, doneText: $doneText, problemText: $problemText)
+            CodingOtherSessionsScreen(model: model, sheet: $sheet, doneText: $doneText, problemText: $problemText)
         case .waiting:
             CodingWaitingScreen(model: model)
         case .questions(let projectId, let firstId):
