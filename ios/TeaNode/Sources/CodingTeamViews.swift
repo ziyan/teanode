@@ -185,6 +185,7 @@ enum CodingWords {
 struct CodingTeamList: View {
     let model: CodingTeamModel
     let onOpenProject: (String) -> Void
+    let onOpenSession: (CodingTeamSession) -> Void
     @Binding var sheet: CodingTeamSheet?
     @Binding var doneText: String?
     @Binding var problemText: String?
@@ -299,8 +300,7 @@ struct CodingTeamList: View {
 
     private func projectCard(_ teamProject: CodingTeamProject) -> some View {
         CodingProjectCard(teamProject: teamProject, model: model, sheet: $sheet, retired: $retired,
-            problemText: $problemText, sessionsShown: Self.sessionsShown, onOpenProject: onOpenProject)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            problemText: $problemText, sessionsShown: Self.sessionsShown, onOpenProject: onOpenProject, onOpenSession: onOpenSession)
     }
 }
 
@@ -375,6 +375,8 @@ struct CodingTeamSessionLink: View {
     let session: CodingTeamSession
     /// On the list of projects: one line of words, and no place.
     var isShort = false
+    /// Opens the session without the chevron of a link, which takes width.
+    var onOpen: (() -> Void)?
     var onGiveWork: (() -> Void)?
     var onHandoff: (() -> Void)?
     var onClearGoal: (() -> Void)?
@@ -425,53 +427,18 @@ struct CodingTeamSessionLink: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            NavigationLink(value: CodingTarget(computer: session.computerName, paneId: session.paneId)) {
-            VStack(alignment: .leading, spacing: 4) {
-                // At the largest text the marks leave the name no room beside them.
-                if dynamicTypeSize.isAccessibilitySize {
-                    nameLine
-                    HStack(alignment: .firstTextBaseline) { marks }
-                } else {
-                    HStack(alignment: .firstTextBaseline) {
-                        nameLine
-                        marks
-                    }
+            if let onOpen {
+                Button(action: onOpen) {
+                    words
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
                 }
-                if !attentionText.isEmpty {
-                    Text(verbatim: attentionText)
-                        .font(.subheadline)
-                        .foregroundStyle(.orange)
-                        .lineLimit(isShort ? 2 : nil)
-                }
-                if isSaidShown {
-                    Text(MarkdownView.inline(session.openingText))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(3)
-                }
-                if let fraction = session.progressFraction {
-                    CodingProgressBar(fraction: fraction, words: session.progressText ?? "")
-                }
-                if !session.retiringAssignmentId.isEmpty {
-                    Text("Retiring once done").font(.footnote).foregroundStyle(.secondary)
-                }
-                if !unsaidChanges.isEmpty {
-                    CodingChangeLinks(changes: unsaidChanges)
-                }
-                if !runningText.isEmpty {
-                    Text(verbatim: runningText)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                if !isShort {
-                    Text(verbatim: placeText)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
+                .buttonStyle(.plain)
+            } else {
+                NavigationLink(value: CodingTarget(computer: session.computerName, paneId: session.paneId)) { words }
             }
             if !session.retiringAssignmentId.isEmpty, let onKeepOpen {
-                Button("Keep it open", action: onKeepOpen).font(.footnote)
+                Button("Keep it open", action: onKeepOpen).font(.footnote).buttonStyle(.borderless)
             }
             if hasActions {
                 Menu { actions } label: {
@@ -482,6 +449,52 @@ struct CodingTeamSessionLink: View {
             }
         }
         .contextMenu { actions }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            // At the largest text the marks leave the name no room beside them.
+            if dynamicTypeSize.isAccessibilitySize {
+                nameLine
+                HStack(alignment: .firstTextBaseline) { marks }
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    nameLine
+                    marks
+                }
+            }
+            if !attentionText.isEmpty {
+                Text(verbatim: attentionText)
+                    .font(.subheadline)
+                    .foregroundStyle(.orange)
+                    .lineLimit(isShort ? 2 : nil)
+            }
+            if isSaidShown {
+                Text(MarkdownView.inline(session.openingText))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+            }
+            if let fraction = session.progressFraction {
+                CodingProgressBar(fraction: fraction, words: session.progressText ?? "")
+            }
+            if !session.retiringAssignmentId.isEmpty {
+                Text("Retiring once done").font(.footnote).foregroundStyle(.secondary)
+            }
+            if !unsaidChanges.isEmpty {
+                CodingChangeLinks(changes: unsaidChanges)
+            }
+            if !runningText.isEmpty {
+                Text(verbatim: runningText)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if !isShort {
+                Text(verbatim: placeText)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     private var hasActions: Bool {

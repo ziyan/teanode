@@ -130,7 +130,7 @@
                 ],
             ]
             // Values of their own: one literal takes the compiler too long.
-            let sessions: [[String: Any]] = [
+            var sessions: [[String: Any]] = [
                 teamSession(
                     "laptop", "p1", "Releases and reviews", paneName: "website, tab 1", state: "working", isLead: true,
                     said: "The next release carries [#214](https://github.com/example/website/pull/214) and [#216](https://github.com/example/website/pull/216). It goes out once the checks pass.",
@@ -142,6 +142,13 @@
                     "laptop", "p3", "Price table", paneName: "website, tab 3", kind: "codex", state: "idle",
                     goal: "The price table sorts by month", reason: "the sort needs a column that is not there", attention: "goal_failed"),
             ]
+            // Several at work at once, each with a row in the project's card.
+            if screen == "coding-team-busy" {
+                sessions += [
+                    teamSession("laptop", "p6", "Seed list", paneName: "website, tab 4", state: "working", said: "Half of the seeds are listed."),
+                    teamSession("laptop", "p7", "Watering plan", paneName: "website, tab 5", state: "working", said: "The plan covers May."),
+                ]
+            }
             let questions: [[String: Any]] = [
                 teamQuestion(
                     "question-1", label: "GAR-12", project: "Garden", "Keep the old gate, or order a new one?",

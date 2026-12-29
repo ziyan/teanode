@@ -425,6 +425,9 @@ struct CodingProjectOverview: View {
     }
 }
 
+/// CodingProjectCard is a project as the rows of a section: the project, its
+/// question, the sessions at work, and what can be done. Each is a row of its
+/// own, because a press on a row fires every link in it.
 struct CodingProjectCard: View {
     let teamProject: CodingTeamProject
     let model: CodingTeamModel
@@ -433,17 +436,19 @@ struct CodingProjectCard: View {
     @Binding var problemText: String?
     let sessionsShown: Int
     let onOpenProject: (String) -> Void
+    let onOpenSession: (CodingTeamSession) -> Void
     @Environment(AppModel.self) private var app
 
     private var otherSessions: [CodingTeamSession] { teamProject.sessions.filter { !$0.isLead } }
     private var activeSessions: [CodingTeamSession] { otherSessions.filter { $0.herdrSessionState == "working" } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        Group {
             Button {
                 onOpenProject(teamProject.id)
             } label: {
                 CodingProjectOverview(teamProject: teamProject)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityHint("Open project")
@@ -452,6 +457,7 @@ struct CodingProjectCard: View {
             }
             ForEach(activeSessions.prefix(sessionsShown)) { session in
                 CodingTeamSessionLink(session: session, isShort: true,
+                    onOpen: { onOpenSession(session) },
                     onGiveWork: { sheet = .assign(CodingAssignStart(targetSessionId: session.id)) },
                     onHandoff: { sheet = .assign(CodingAssignStart(isHandoff: true, sourceSessionId: session.id)) },
                     onClearGoal: { Task { await clearGoal(session) } },
@@ -474,7 +480,8 @@ struct CodingProjectCard: View {
                 }
             }
         }
-        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .listRowSeparator(.hidden)
     }
 
     @ViewBuilder private var changeCounts: some View {
@@ -560,6 +567,7 @@ struct CodingProjectQuestionInline: View {
                     Task { await answer(answerText, questionId: questionId) }
                 }
                 .disabled(replyDraft.answerText(for: question.id).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy)
+                .buttonStyle(.borderless)
             }
         }
         .padding(12)

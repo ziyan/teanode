@@ -230,6 +230,19 @@ its pull request is opened.
   name or time under them, and the main conversation is named "Main chat" in the
   person's language, as the list of chats names it.
 
+### One press, one thing
+
+- A press anywhere on a row of a `List` or a `Form` fires every
+  `NavigationLink` in the row, and every `Button` without a style that keeps
+  the press to itself. A card with a link for each of its parts opens them all,
+  one screen on top of the other.
+- A card with several things to open is a `Section` with a row for each, the
+  lines between them hidden where it should look like one
+  (`CodingProjectCard`).
+- A button that shares its row is `.borderless`, `.bordered` or the like.
+- `make check-row-taps` (part of `make lint-ci`) follows every row from its
+  list into the views it is made of and fails on a row that fires two.
+
 ### Sheets and covers belong to the screen
 
 - A `.sheet`, `.fullScreenCover` or `.popover` is attached to the `List`, the

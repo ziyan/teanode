@@ -951,6 +951,7 @@ jobs:
             "recording-transcript|-TeaNodeTab recordings -TeaNodeScreen recording-transcript"
             "coding|-TeaNodeTab coding -TeaNodeScreen coding"
             "coding-team|-TeaNodeTab coding -TeaNodeScreen coding-team"
+            "coding-team-busy|-TeaNodeTab coding -TeaNodeScreen coding-team-busy"
             "coding-project|-TeaNodeTab coding -TeaNodeScreen coding-project"
             "coding-session|-TeaNodeTab coding -TeaNodeScreen coding-session"
             "knowledge-records|-TeaNodeTab knowledge -TeaNodeScreen knowledge-records"

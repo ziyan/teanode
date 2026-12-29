@@ -48,6 +48,28 @@ final class CodingSessionMenuTests: XCTestCase {
         XCTAssertTrue(merged.exists)
     }
 
+    /// A press on a list row fires every link in it, so a card that is one row
+    /// opened the project and each session on top of one another.
+    @MainActor
+    func testProjectCardOpensOneScreen() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-team-busy"]
+        app.launch()
+        XCTAssertTrue(app.buttons["All accounts"].waitForExistence(timeout: Self.firstScreenTimeout))
+
+        for name in ["Garden", "Seed list", "Watering plan"] {
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            scroll(to: row, in: app)
+            row.tap()
+            let back = app.navigationBars.buttons["BackButton"].firstMatch
+            XCTAssertTrue(back.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1)
+            back.tap()
+            XCTAssertTrue(app.buttons["Project actions"].firstMatch.waitForExistence(timeout: 5), "\(name) opened more than one screen")
+        }
+    }
+
     @MainActor
     func testProjectCardMenu() {
         let app = XCUIApplication()
