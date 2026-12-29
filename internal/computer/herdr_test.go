@@ -1907,3 +1907,28 @@ func TestInterruptRefusesTheNextTurn(t *testing.T) {
 		t.Fatalf("pressed %q", fake.pressed)
 	}
 }
+
+func TestInterruptChecksTheCodexTurnInTheSamePane(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.setAgent("w1:p1", CodingAgentKindCodex, "working", "0000-aaaa", "Working (esc to interrupt)")
+	first := `{"type":"event_msg","payload":{"type":"task_started","turn_id":"first"}}` + "\n"
+	writeCodexHistory(t, home, "0000-aaaa", first)
+	herdr := NewHerdr(home)
+	seen := listForTest(t, herdr)[0]
+	if seen.CurrentTurnID == "" {
+		t.Fatal("no turn to interrupt")
+	}
+	writeCodexHistory(t, home, "0000-aaaa", first+`{"type":"event_msg","payload":{"type":"task_complete","turn_id":"first"}}
+{"type":"event_msg","payload":{"type":"task_started","turn_id":"second"}}
+`)
+	if err := herdr.checkInterrupt(t.Context(), seen, seen.CurrentTurnID); err == nil {
+		t.Fatal("accepted another turn during the final check")
+	}
+	if _, err := RunHerdr(t.Context(), herdr, "herdr_interrupt", &HerdrArguments{PaneID: seen.PaneID, ExpectedTurnID: seen.CurrentTurnID}); err == nil {
+		t.Fatal("interrupted the next turn")
+	}
+	if pressed, _, _ := fake.recorded(); len(pressed) > 0 {
+		t.Fatalf("pressed %q", pressed)
+	}
+}
