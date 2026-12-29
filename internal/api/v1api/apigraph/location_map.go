@@ -48,11 +48,16 @@ const (
 // around for a while a few hundred.
 const mapRequestsPerMinute = 600
 
+// newMapLimits sets how fast the allowance returns after a burst.
+func newMapLimits(requestsPerSecond float64) *ratelimit.Registry {
+	return ratelimit.NewRegistry(requestsPerSecond, mapRequestsPerMinute, 10000, 5*time.Minute)
+}
+
 // mapLimits are the limits on the map files one account fetches, made the
 // first time they are wanted.
 func (self *graph) mapLimits() *ratelimit.Registry {
 	self.mapLimitsOnce.Do(func() {
-		self.mapLimitsValue = ratelimit.NewRegistry(float64(mapRequestsPerMinute)/60, mapRequestsPerMinute, 10000, 5*time.Minute)
+		self.mapLimitsValue = newMapLimits(float64(mapRequestsPerMinute) / 60)
 	})
 	return self.mapLimitsValue
 }
