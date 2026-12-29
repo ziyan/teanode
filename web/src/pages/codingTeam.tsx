@@ -21,7 +21,7 @@ import {
   type TeamProject,
 } from '../components/codingTeam'
 import { CodingOverviewStrip, CodingProjectCard, CountPhrase } from '../components/codingStatus'
-import { isCodingProjectFresh, rememberCodingProject, rememberCodingTeam } from '../components/codingProjectCache'
+import { codingProjectVisitSinceAt, isCodingProjectFresh, rememberCodingProject, rememberCodingTeam } from '../components/codingProjectCache'
 import {
   AssignWorkDialog,
   CodingProjectDialog,
@@ -93,7 +93,7 @@ export function CodingTeamPage() {
           if (isCodingProjectFresh(projectId)) continue
           try {
             const projectRead = await runOnTeam<CodingProjectRead>('GetCodingProject', {
-              project: projectId, since: null, isKeptWorkEnough: true,
+              project: projectId, since: codingProjectVisitSinceAt(projectId), isKeptWorkEnough: true,
             })
             if (!isStopped && document.visibilityState === 'visible') rememberCodingProject(projectId, projectRead, team)
           } catch {

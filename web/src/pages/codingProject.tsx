@@ -22,7 +22,7 @@ import {
 } from '../components/codingTeam'
 import { AssignWorkDialog, CodingProjectDialog, CodingPromptsDialog, type AssignStart } from '../components/codingTeamDialogs'
 import { ProjectActivityGraph, ProjectPicture, ProjectProgress, ProjectSteps } from '../components/codingStatus'
-import { rememberedCodingProject, rememberedCodingTeam, rememberCodingProject } from '../components/codingProjectCache'
+import { isCodingProjectVisitActive, rememberedCodingProject, rememberedCodingTeam, rememberCodingProject } from '../components/codingProjectCache'
 import { Tag } from '../components/common'
 import { codingPagePath, HerdrOpenDialog } from '../components/herdrSessions'
 import { Markdown } from '../components/markdown'
@@ -276,20 +276,24 @@ export function CodingProjectPage() {
   } = useVisiblePolling(
     async () => {
       const isKnown = since.current?.projectId === projectId
+      const keptSinceAt = isKnown ? since.current?.sinceAt : rememberedCodingProject(projectId)?.sinceAt ?? null
       const [projectRead, team] = await Promise.all([
         runOnTeam<CodingProjectRead>('GetCodingProject', {
           project: projectId,
-          since: isKnown ? since.current?.sinceAt : null,
+          since: keptSinceAt,
           isKeptWorkEnough: true,
         }),
         runOnTeam<CodingTeam>('GetCodingTeam'),
       ])
       if (!isKnown) {
-        since.current = { projectId, sinceAt: projectRead.sinceAt }
-        // Not being able to note it is nothing to tell the person of.
-        void runOnTeam('MarkCodingProjectLooked', { project: projectId }).catch(() => undefined)
+        const shouldMarkLooked = !isCodingProjectVisitActive(projectId)
+        since.current = { projectId, sinceAt: keptSinceAt || projectRead.sinceAt }
+        if (shouldMarkLooked) {
+          // Not being able to note it is nothing to tell the person of.
+          void runOnTeam('MarkCodingProjectLooked', { project: projectId }).catch(() => undefined)
+        }
       }
-      rememberCodingProject(projectId, projectRead, team)
+      rememberCodingProject(projectId, projectRead, team, true, since.current?.sinceAt)
       return { projectRead, team }
     },
     TEAM_EVERY_MS,
@@ -301,7 +305,7 @@ export function CodingProjectPage() {
   const shownRead = read ?? rememberedCodingProject(projectId)
   const projectName = shownRead?.projectRead.teamProject.project.projectName
     || rememberedCodingTeam()?.projects.find((project) => project.project.id === projectId)?.project.projectName
-    || projectId
+    || ''
   useBreadcrumbDetail(projectName)
   if (shownRead === null) {
     return error ? (

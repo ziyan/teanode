@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
@@ -7,12 +7,14 @@ import {
   CODING_TEAM_DOCUMENTS,
   SessionsTable,
   type CodingProject,
+  type CodingProjectRead,
   type CodingTeam,
   type TeamProject,
   type TeamSession,
+  type TeamWorkItem,
 } from '../components/codingTeam'
 import { OPEN_CODING_SESSION_DOCUMENT } from '../components/herdrSessions'
-import { rememberCodingProject } from '../components/codingProjectCache'
+import { forgetCodingProjectCache, rememberCodingProject } from '../components/codingProjectCache'
 import { ToastProvider } from '../components/toast'
 import { TranslationProvider } from '../i18n/i18n'
 import { CodingProjectPage } from './codingProject'
@@ -136,6 +138,7 @@ const answered: { document: string; variables: Record<string, unknown> }[] = []
 let teamAnswered: CodingTeam
 
 beforeEach(() => {
+  forgetCodingProjectCache()
   answered.length = 0
   teamAnswered = team
   execute.mockReset()
@@ -296,6 +299,33 @@ it('holds the project page until its first read, then opens immediately from a k
   }, team)
   open('/coding/projects/kept-visit')
   expect(screen.getByText('Since you last looked')).toBeTruthy()
+})
+
+it('keeps the merged list and its since moment on a return to the project', async () => {
+  const mergedItem: TeamWorkItem = {
+    teamWorkState: 'merged', itemLabel: '#33', itemTitle: 'Finish the gate',
+    itemUrl: 'https://git.example.com/garden/33', isChange: true, isDraft: false,
+    hasConflict: false, changeChecksState: '', sessionName: '', computerName: '',
+  }
+  const projectRead: CodingProjectRead = {
+    teamProject, sinceAt: NOW, workItems: [mergedItem], workFailures: [],
+    isWorkTruncated: false, metGoalSessionNames: [], answeredPromptCount: 0,
+  }
+  rememberCodingProject('return-visit', projectRead, team, true, NOW)
+  execute.mockImplementation(async (document, variables = {}) => {
+    answered.push({ document, variables })
+    if (document === CODING_TEAM_DOCUMENTS.GetCodingProject) return { GetCodingProject: {
+      ...projectRead, workItems: variables.since === NOW ? [mergedItem] : [],
+    } } as never
+    if (document === CODING_TEAM_DOCUMENTS.GetCodingTeam) return { GetCodingTeam: team } as never
+    return { MarkCodingProjectLooked: true } as never
+  })
+  open('/coding/projects/return-visit')
+  expect(screen.getByRole('link', { name: '#33' })).toBeTruthy()
+  await act(async () => { await Promise.resolve() })
+  expect(sent('GetCodingProject')[0]).toEqual({ project: 'return-visit', since: NOW, isKeptWorkEnough: true })
+  expect(screen.getByRole('link', { name: '#33' })).toBeTruthy()
+  expect(sent('MarkCodingProjectLooked')).toHaveLength(0)
 })
 
 it('draws a bar for a session that says how far it is, and none for one that does not', async () => {
