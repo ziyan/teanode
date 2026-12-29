@@ -101025,22 +101025,6 @@
         }
       }
     },
-    "Held back": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保留中"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂缓"
-          }
-        }
-      }
-    },
     "Waiting on you": {
       "localizations": {
         "ja": {
@@ -103199,6 +103183,38 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Since you last looked, %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回見てから、%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自你上次查看以来，%@"
+          }
+        }
+      }
+    },
+    "%lld held back": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件を保留中"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂缓 %lld 个"
           }
         }
       }

@@ -161,7 +161,7 @@ struct CodingAssignSheet: View {
                     }
                 }
             }
-            .navigationTitle("Assign work")
+            .navigationTitle(isHandoff ? Text("Hand off") : Text("Assign work"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -321,6 +321,7 @@ struct CodingProjectSheet: View {
                     }
                 }
             }
+            .startsAtEndInDemo()
             .navigationTitle(project == nil ? Text("New project") : Text("Project settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

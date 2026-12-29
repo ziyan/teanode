@@ -276,6 +276,13 @@ struct CodingTeamSessionLink: View {
         return parts.joined(separator: " · ")
     }
 
+    /// The changes its last words, when they are shown, do not link already.
+    private var unsaidChanges: [CodingChange] {
+        session.changes.filter { !isSaidShown || !session.lastAgentText.contains($0.changeUrl) }
+    }
+
+    private var isSaidShown: Bool { !session.lastAgentText.isEmpty && (!isShort || attentionText.isEmpty) }
+
     private var placeText: String {
         [session.codingAgentName, session.computerName, session.paneName].filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -305,14 +312,14 @@ struct CodingTeamSessionLink: View {
                         .foregroundStyle(.orange)
                         .lineLimit(isShort ? 2 : nil)
                 }
-                if !session.lastAgentText.isEmpty, !isShort || attentionText.isEmpty {
+                if isSaidShown {
                     Text(MarkdownView.inline(session.lastAgentText))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(isShort ? 2 : 3)
                 }
-                if !session.changes.isEmpty {
-                    CodingChangeLinks(changes: session.changes)
+                if !unsaidChanges.isEmpty {
+                    CodingChangeLinks(changes: unsaidChanges)
                 }
                 if !isShort {
                     if !runningText.isEmpty {
@@ -435,13 +442,13 @@ struct CodingWaitingScreen: View {
                         Section {
                             CodingQuestionLinks(questions: shown, projectId: nil)
                             if shown.isEmpty {
-                                Text("Held back")
+                                Text("\(teamProject.laterQuestionCount) held back")
                                     .foregroundStyle(.secondary)
                             }
                         } header: {
                             Text(verbatim: teamProject.project.projectName)
                         } footer: {
-                            if teamProject.laterQuestionCount > 0 {
+                            if teamProject.laterQuestionCount > 0, !shown.isEmpty {
                                 CodingLaterText(laterCount: teamProject.laterQuestionCount)
                             }
                         }
@@ -598,7 +605,7 @@ struct CodingQuestionsScreen: View {
                             if answerText == question.suggestedAnswer {
                                 Text("Suggested")
                                     .font(.footnote)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color(.secondaryLabel))
                             }
                         }
                     }

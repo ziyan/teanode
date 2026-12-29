@@ -1,5 +1,18 @@
+import SwiftUI
+
+extension View {
+    /// Opens a long list at its end when `-TeaNodeDemoEnd` asks for it, for
+    /// a screenshot of the part below: nothing scrolls the simulator.
+    func startsAtEndInDemo() -> some View {
+        #if DEBUG
+            defaultScrollAnchor(ProcessInfo.processInfo.arguments.contains("-TeaNodeDemoEnd") ? .bottom : nil)
+        #else
+            self
+        #endif
+    }
+}
+
 #if DEBUG
-    import Foundation
     import TeaNodeKit
 
     // The invented team that the screenshots of the Coding tab photograph

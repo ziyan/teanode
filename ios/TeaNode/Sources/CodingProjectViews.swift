@@ -33,6 +33,7 @@ struct CodingProjectScreen: View {
                 sessionsSection(teamProject)
             }
         }
+        .startsAtEndInDemo()
         .navigationTitle(Text(verbatim: teamProject?.project.projectName ?? ""))
         .refreshable {
             await model.load()
@@ -117,9 +118,11 @@ struct CodingProjectScreen: View {
                 }
             }
         } header: {
-            Text("Since you last looked")
-        } footer: {
-            if let sinceAt { Text(verbatim: CodingWords.moment(sinceAt)) }
+            if let sinceAt {
+                Text("Since you last looked, \(CodingWords.moment(sinceAt))")
+            } else {
+                Text("Since you last looked")
+            }
         }
     }
 
