@@ -141,17 +141,17 @@ func newSessions() *sessions {
 func (self *sessions) start(ctx context.Context, options *Options, arguments *SessionStartArguments,
 	output pushOutput, ended pushEnded) (*SessionStartResult, error) {
 	if strings.TrimSpace(arguments.Session) == "" {
-		return nil, fmt.Errorf("a session needs an identifier")
+		return nil, fmt.Errorf("computer: a session needs an identifier")
 	}
 	if strings.TrimSpace(arguments.Command) == "" {
-		return nil, fmt.Errorf("a session needs a command to run")
+		return nil, fmt.Errorf("computer: a session needs a command to run")
 	}
 	kind := strings.TrimSpace(arguments.Kind)
 	if kind == "" {
 		kind = "stdio"
 	}
 	if kind != "stdio" && kind != "pty" {
-		return nil, fmt.Errorf("%q is not a kind of session this program starts", kind)
+		return nil, fmt.Errorf("computer: %q is not a kind of session this program starts", kind)
 	}
 
 	// The name is taken and the slot counted before the process starts,
@@ -160,7 +160,7 @@ func (self *sessions) start(ctx context.Context, options *Options, arguments *Se
 	// that fails after this gives the reservation back.
 	reserved, isReserved := self.reserve(arguments.Session, kind)
 	if !isReserved {
-		return nil, fmt.Errorf("a session called %q is already open", arguments.Session)
+		return nil, fmt.Errorf("computer: a session called %q is already open", arguments.Session)
 	}
 	release := func() {
 		self.mutex.Lock()
@@ -187,7 +187,7 @@ func (self *sessions) start(ctx context.Context, options *Options, arguments *Se
 	stdin, err := command.StdinPipe()
 	if err != nil {
 		release()
-		return nil, fmt.Errorf("cannot write to %s: %w", arguments.Command, err)
+		return nil, fmt.Errorf("computer: cannot write to %s: %w", arguments.Command, err)
 	}
 	// The output pipes are made here rather than by StdoutPipe, whose
 	// reading end Wait closes as soon as the program exits: what the
@@ -195,13 +195,13 @@ func (self *sessions) start(ctx context.Context, options *Options, arguments *Se
 	stdout, stdoutWriter, err := os.Pipe()
 	if err != nil {
 		release()
-		return nil, fmt.Errorf("cannot read %s: %w", arguments.Command, err)
+		return nil, fmt.Errorf("computer: cannot read %s: %w", arguments.Command, err)
 	}
 	stderr, stderrWriter, err := os.Pipe()
 	if err != nil {
 		_, _ = stdout.Close(), stdoutWriter.Close()
 		release()
-		return nil, fmt.Errorf("cannot read %s: %w", arguments.Command, err)
+		return nil, fmt.Errorf("computer: cannot read %s: %w", arguments.Command, err)
 	}
 	command.Stdout, command.Stderr = stdoutWriter, stderrWriter
 	err = command.Start()
@@ -211,7 +211,7 @@ func (self *sessions) start(ctx context.Context, options *Options, arguments *Se
 	if err != nil {
 		_, _ = stdout.Close(), stderr.Close()
 		release()
-		return nil, fmt.Errorf("cannot start %s: %w", arguments.Command, err)
+		return nil, fmt.Errorf("computer: cannot start %s: %w", arguments.Command, err)
 	}
 
 	// The reservation becomes the running session.
@@ -292,7 +292,7 @@ func (self *sessions) find(id string) (*session, error) {
 	defer self.mutex.Unlock()
 	held, found := self.open[id]
 	if !found || held.command == nil {
-		return nil, fmt.Errorf("there is no session called %q here", id)
+		return nil, fmt.Errorf("computer: there is no session called %q here", id)
 	}
 	return held, nil
 }
@@ -304,17 +304,17 @@ func (self *sessions) write(arguments *SessionWriteArguments) (*SessionResult, e
 	}
 	decoded, err := base64.StdEncoding.DecodeString(arguments.Data)
 	if err != nil {
-		return nil, fmt.Errorf("what was to be written is not base64: %w", err)
+		return nil, fmt.Errorf("computer: what was to be written is not base64: %w", err)
 	}
 	if held.hasEnded() {
-		return nil, fmt.Errorf("the session has ended; nothing reads what is written to it")
+		return nil, fmt.Errorf("computer: the session has ended; nothing reads what is written to it")
 	}
 	var writer io.Writer = held.stdin
 	if held.pty != nil {
 		writer = held.pty
 	}
 	if _, err := writer.Write(decoded); err != nil {
-		return nil, fmt.Errorf("cannot write to the session: %w", err)
+		return nil, fmt.Errorf("computer: cannot write to the session: %w", err)
 	}
 	return &SessionResult{Session: arguments.Session, OK: true}, nil
 }
@@ -335,13 +335,13 @@ func (self *sessions) signal(arguments *SessionSignalArguments) (*SessionResult,
 	case "hup":
 		sent = syscall.SIGHUP
 	default:
-		return nil, fmt.Errorf("%q is not a signal this sends", arguments.Signal)
+		return nil, fmt.Errorf("computer: %q is not a signal this sends", arguments.Signal)
 	}
 	if held.command.Process == nil {
-		return nil, fmt.Errorf("the session has no process")
+		return nil, fmt.Errorf("computer: the session has no process")
 	}
 	if err := held.command.Process.Signal(sent); err != nil {
-		return nil, fmt.Errorf("cannot signal the session: %w", err)
+		return nil, fmt.Errorf("computer: cannot signal the session: %w", err)
 	}
 	return &SessionResult{Session: arguments.Session, OK: true}, nil
 }

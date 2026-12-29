@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The open work of a repository: its pull or merge requests and its tickets,
@@ -96,7 +97,7 @@ type keptWork struct {
 func (self *Herdr) repositoryWork(ctx context.Context, repositoryUrl string, changeNumber int, mergedSince *time.Time) (*RepositoryWork, error) {
 	parsed, err := url.Parse(repositoryUrl)
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || strings.Trim(parsed.Path, "/") == "" {
-		return nil, fmt.Errorf("%q is not the page of a repository", repositoryUrl)
+		return nil, fmt.Errorf("computer: %q is not the page of a repository", repositoryUrl)
 	}
 	now := time.Now()
 	since := now.Add(-24 * time.Hour)
@@ -145,7 +146,7 @@ func (self *teamReader) lookupWork(key string) *keptWork {
 func (self *Herdr) runJSON(ctx context.Context, result any, name string, arguments ...string) error {
 	program := findProgram(self.home, name)
 	if program == "" {
-		return fmt.Errorf("%s is not installed on this computer", name)
+		return fmt.Errorf("computer: %s is not installed on this computer", name)
 	}
 	command := exec.CommandContext(ctx, program, arguments...)
 	command.Dir = self.home
@@ -156,12 +157,12 @@ func (self *Herdr) runJSON(ctx context.Context, result any, name string, argumen
 	if err := command.Run(); err != nil {
 		said := firstCharacters(strings.TrimSpace(failure.String()), 300)
 		if said == "" {
-			said = err.Error()
+			said = errorprefix.ForPerson(err)
 		}
-		return fmt.Errorf("%s: %s", name, said)
+		return fmt.Errorf("computer: %s: %s", name, said)
 	}
 	if err := json.Unmarshal(output.Bytes(), result); err != nil {
-		return fmt.Errorf("%s answered something unreadable: %w", name, err)
+		return fmt.Errorf("computer: %s answered something unreadable: %w", name, err)
 	}
 	return nil
 }
@@ -271,15 +272,35 @@ func (self *Herdr) gitHubWork(ctx context.Context, repository string, since time
 // gitHubCheck is a check run, which has a status and a conclusion, or an
 // older commit status, which has a state.
 type gitHubCheck struct {
-	Status     string `json:"status"`
-	Conclusion string `json:"conclusion"`
-	State      string `json:"state"`
+	Name         string `json:"name"`
+	WorkflowName string `json:"workflowName"`
+	Status       string `json:"status"`
+	Conclusion   string `json:"conclusion"`
+	State        string `json:"state"`
 }
 
+func (self gitHubCheck) isCancelled() bool {
+	return self.Conclusion == "CANCELLED" || self.Conclusion == "STALE"
+}
+
+// gitHubChecksState says how the checks stand together. A cancelled check
+// proved nothing, so it counts as failed, unless the same check also ran in
+// another run.
 func gitHubChecksState(checks []gitHubCheck) string {
+	type checkName struct{ workflowName, name string }
+	ran := map[checkName]bool{}
+	for _, check := range checks {
+		if !check.isCancelled() {
+			ran[checkName{check.WorkflowName, check.Name}] = true
+		}
+	}
 	state := ""
 	for _, check := range checks {
 		switch {
+		case check.isCancelled():
+			if !ran[checkName{check.WorkflowName, check.Name}] {
+				return ChangeChecksFailed
+			}
 		case check.State == "FAILURE" || check.State == "ERROR",
 			check.Conclusion == "FAILURE", check.Conclusion == "TIMED_OUT", check.Conclusion == "STARTUP_FAILURE", check.Conclusion == "ACTION_REQUIRED":
 			return ChangeChecksFailed

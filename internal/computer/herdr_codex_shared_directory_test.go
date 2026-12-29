@@ -25,7 +25,7 @@ func startCodexesAt(t *testing.T, startedAts map[int]time.Time) {
 	processStartedAt = func(processId int) (time.Time, error) {
 		startedAt, isKnown := startedAts[processId]
 		if !isKnown {
-			return time.Time{}, fmt.Errorf("no process %d", processId)
+			return time.Time{}, fmt.Errorf("computer: no process %d", processId)
 		}
 		return startedAt, nil
 	}

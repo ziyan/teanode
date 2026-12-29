@@ -233,7 +233,7 @@ func parseHerdrTurnBoundary(beforeTurnId string, size int64) (*herdrTurnBoundary
 	lineOffset, positionErr := strconv.ParseInt(position, 10, 64)
 	turnIndex, indexErr := strconv.Atoi(index)
 	if !isSeparated || positionErr != nil || indexErr != nil || lineOffset < 0 || lineOffset >= size || turnIndex < 0 {
-		return nil, fmt.Errorf("the turn cannot be found in this history")
+		return nil, fmt.Errorf("computer: the turn cannot be found in this history")
 	}
 	return &herdrTurnBoundary{lineOffset: lineOffset, turnIndex: turnIndex}, nil
 }

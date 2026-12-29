@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Reading a folder somebody else filled.
@@ -327,7 +329,7 @@ func scanRecords(ctx context.Context, options *Options, root string, arguments *
 			// the person thinks they indexed.
 			result.Entries = append(result.Entries, ScanEntry{
 				ExternalID: relative, Kind: "page",
-				Refused: "could not be read: " + err.Error(),
+				Refused: "could not be read: " + errorprefix.ForPerson(err),
 			})
 			result.Refused++
 			// A container a type could not read this time is not one that
@@ -498,7 +500,7 @@ func readRecords(ctx context.Context, folder *recordsFolder, relative string, so
 	// something other than records -- an error page, a half-finished
 	// run -- and saying so is the only way the person sees it.
 	if read == 0 && skipped > 0 {
-		return nil, fmt.Errorf("none of its %d lines is a record", skipped)
+		return nil, fmt.Errorf("computer: none of its %d lines is a record", skipped)
 	}
 
 	for _, channel := range channels {
@@ -746,14 +748,14 @@ func refreshRecords(root string) error {
 
 	err = command.Run()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return fmt.Errorf("%s did not finish within %s%s", path, refreshTimeout, tail.ending())
+		return fmt.Errorf("computer: %s did not finish within %s%s", path, refreshTimeout, tail.ending())
 	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
-		return fmt.Errorf("%s failed (exit %d)%s", path, exit.ExitCode(), tail.ending())
+		return fmt.Errorf("computer: %s failed (exit %d)%s", path, exit.ExitCode(), tail.ending())
 	}
 	if err != nil {
-		return fmt.Errorf("%s could not be run: %w", path, err)
+		return fmt.Errorf("computer: %s could not be run: %w", path, err)
 	}
 	return nil
 }
@@ -777,13 +779,13 @@ func runnableScript(root, name string) (string, error) {
 		return "", err
 	}
 	if !information.Mode().IsRegular() {
-		return "", fmt.Errorf("%s is not a regular file, so it was not run", path)
+		return "", fmt.Errorf("computer: %s is not a regular file, so it was not run", path)
 	}
 	if information.Mode().Perm()&0o100 == 0 {
-		return "", fmt.Errorf("%s is not executable by its owner, so it was not run", path)
+		return "", fmt.Errorf("computer: %s is not executable by its owner, so it was not run", path)
 	}
 	if owner, known := ownerOfFile(information); known && owner != os.Getuid() {
-		return "", fmt.Errorf("%s is owned by another user, so it was not run", path)
+		return "", fmt.Errorf("computer: %s is owned by another user, so it was not run", path)
 	}
 	return path, nil
 }
@@ -823,7 +825,7 @@ func readRecordsScript(ctx context.Context, folder *recordsFolder, relative stri
 		// It listed this name a moment ago. Saying so beats answering
 		// with no entries, which a full pass reads as "the archive no
 		// longer holds any of this" and sweeps away.
-		return nil, fmt.Errorf("%s is no longer there", filepath.Join(folder.root, recordsScript))
+		return nil, fmt.Errorf("computer: %s is no longer there", filepath.Join(folder.root, recordsScript))
 	}
 	var entries []ScanEntry
 	err = runRecordsScript(folder.root, []string{relative}, func(output io.Reader) error {
@@ -889,7 +891,7 @@ func runRecordsScript(root string, arguments []string, read func(output io.Reade
 		return err
 	}
 	if err := command.Start(); err != nil {
-		return fmt.Errorf("%s could not be run: %w", path, err)
+		return fmt.Errorf("computer: %s could not be run: %w", path, err)
 	}
 	readError := read(output)
 	// Whatever the reader did not take is taken here, so that a script
@@ -899,17 +901,17 @@ func runRecordsScript(root string, arguments []string, read func(output io.Reade
 
 	err = command.Wait()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return fmt.Errorf("%s did not finish within %s%s", path, refreshTimeout, tail.ending())
+		return fmt.Errorf("computer: %s did not finish within %s%s", path, refreshTimeout, tail.ending())
 	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		// Before the reader's own complaint: a script that failed
 		// half-way through printing says why on its standard error, and
 		// that is more use than "none of its 12 lines is a record".
-		return fmt.Errorf("%s failed (exit %d)%s", path, exit.ExitCode(), tail.ending())
+		return fmt.Errorf("computer: %s failed (exit %d)%s", path, exit.ExitCode(), tail.ending())
 	}
 	if err != nil {
-		return fmt.Errorf("%s could not be run: %w", path, err)
+		return fmt.Errorf("computer: %s could not be run: %w", path, err)
 	}
 	return readError
 }
@@ -1039,7 +1041,7 @@ func (self *recordsFolder) readPostponed(ctx context.Context, entry *ScanEntry) 
 		// text, it would be known by its hash on the next pass and
 		// never read again; held back with the reason, the next pass
 		// reads the rest of its pages and sends it then.
-		entry.Refused = err.Error()
+		entry.Refused = errorprefix.ForPerson(err)
 		return
 	}
 	// The whole text, however long, the way a file in a tree is sent:
@@ -1135,7 +1137,7 @@ func contentOfFile(path string, most int64) ([]byte, error) {
 		return nil, err
 	}
 	if int64(len(content)) > most {
-		return nil, fmt.Errorf("%s is larger than the %s a file that came with a record may be",
+		return nil, fmt.Errorf("computer: %s is larger than the %s a file that came with a record may be",
 			path, describeSize(most))
 	}
 	return content, nil
@@ -1184,7 +1186,7 @@ func (self *recordsFolder) attachmentMetadata(path, name, contentType string, on
 func (self *recordsFolder) attachmentFile(said string) (string, int64, error) {
 	said = strings.TrimSpace(said)
 	if said == "" {
-		return "", 0, errors.New("it says no path")
+		return "", 0, errors.New("computer: it says no path")
 	}
 	path := filepath.FromSlash(said)
 	if filepath.IsAbs(path) || strings.HasPrefix(said, "~") {
@@ -1201,7 +1203,7 @@ func (self *recordsFolder) attachmentFile(said string) (string, int64, error) {
 		return "", 0, err
 	}
 	if !information.Mode().IsRegular() {
-		return "", 0, fmt.Errorf("%s is not a regular file", path)
+		return "", 0, fmt.Errorf("computer: %s is not a regular file", path)
 	}
 	return path, information.Size(), nil
 }
@@ -1214,7 +1216,7 @@ func refusalOf(err error) string {
 	if errors.As(err, &refused) {
 		return refused.Reason
 	}
-	return "could not be read: " + err.Error()
+	return "could not be read: " + errorprefix.ForPerson(err)
 }
 
 // describeSize says a size the way a person would, for a refusal they

@@ -240,7 +240,7 @@ func changeNewsOf(changeUrl, state string) string {
 	case "checks " + computer.ChangeChecksPassed:
 		return "the checks of " + changeUrl + " passed"
 	case "checks " + computer.ChangeChecksFailed:
-		return "a check of " + changeUrl + " failed"
+		return "a check of " + changeUrl + " failed or was cancelled"
 	}
 	return ""
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/sources"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // NewComputerCommand builds "teanode computer": the program that attaches
@@ -178,7 +179,7 @@ func runComputerDaemon(ctx context.Context, command *cli.Command) error {
 			// Not worth trying again: the answer will be the same.
 			return refused
 		case err != nil:
-			_, _ = fmt.Fprintf(command.ErrWriter, "%s %s; trying again in %s\n", time.Now().Format(time.RFC3339), forTerminal(err.Error()), wait)
+			_, _ = fmt.Fprintf(command.ErrWriter, "%s %s; trying again in %s\n", time.Now().Format(time.RFC3339), forTerminal(errorprefix.ForPerson(err)), wait)
 		}
 		select {
 		case <-time.After(wait):

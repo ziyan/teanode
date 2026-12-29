@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // readFile reads one file, sniffs it, refuses it or extracts it.
@@ -53,7 +54,7 @@ func readOneFile(ctx context.Context, root, relative string, known map[string]st
 		// A scan whose pages are not all read yet is held back with the
 		// reason, so that the next pass reads the rest of it, rather than
 		// filed with some of its pages as if that were all it said.
-		entry.Refused = unread.Error()
+		entry.Refused = errorprefix.ForPerson(unread)
 		return entry
 	}
 	if err != nil || text == "" {
@@ -105,7 +106,7 @@ func textOf(ctx context.Context, path string, content []byte) (string, string, e
 		text, err := extractOffice(ctx, path, key)
 		return text, "file", err
 	}
-	return "", "", fmt.Errorf("not text")
+	return "", "", fmt.Errorf("computer: not text")
 }
 
 func hasNul(content []byte) bool {
@@ -144,7 +145,7 @@ func availableExtractors() []string {
 // extract runs a reader and returns what it wrote.
 func extract(ctx context.Context, program string, arguments ...string) (string, error) {
 	if _, err := exec.LookPath(program); err != nil {
-		return "", fmt.Errorf("%s is not installed here", program)
+		return "", fmt.Errorf("computer: %s is not installed here", program)
 	}
 	callContext, cancel := context.WithTimeout(ctx, scanExtractTimeout)
 	defer cancel()
@@ -203,7 +204,7 @@ func extractOffice(ctx context.Context, path, key string) (string, error) {
 	if _, err := exec.LookPath(program); err != nil {
 		program = "libreoffice"
 		if _, err := exec.LookPath(program); err != nil {
-			return "", fmt.Errorf("neither soffice nor libreoffice is installed here")
+			return "", fmt.Errorf("computer: neither soffice nor libreoffice is installed here")
 		}
 	}
 	directory, err := os.MkdirTemp("", "teanode-extract-")
@@ -247,7 +248,7 @@ func extractOffice(ctx context.Context, path, key string) (string, error) {
 			_ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
 		}
 		<-finished
-		return "", fmt.Errorf("%s did not finish within %s", program, timeout)
+		return "", fmt.Errorf("computer: %s did not finish within %s", program, timeout)
 	}
 	// Named for what was asked for, because soffice reports a filter it
 	// could not apply by exiting successfully and writing nothing. The
@@ -256,7 +257,7 @@ func extractOffice(ctx context.Context, path, key string) (string, error) {
 	// document that is simply empty.
 	written := filepath.Join(directory, strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))+extension)
 	if _, err := os.Stat(written); err != nil {
-		return "", fmt.Errorf("%s wrote nothing converting %s with %s", program, filepath.Ext(path), filter)
+		return "", fmt.Errorf("computer: %s wrote nothing converting %s with %s", program, filepath.Ext(path), filter)
 	}
 	if extension == ".pdf" {
 		text, err := extract(ctx, "pdftotext", "-q", "-enc", "UTF-8", written, "-")

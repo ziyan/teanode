@@ -943,7 +943,7 @@ func isWorkingOnScreen(screen string) bool {
 func (self *Herdr) session(ctx context.Context, paneId string) (*HerdrSession, error) {
 	paneId = strings.TrimSpace(paneId)
 	if paneId == "" {
-		return nil, errors.New("which pane? name it as list gives it")
+		return nil, errors.New("computer: which pane? name it as list gives it")
 	}
 	sessions, err := self.refresh(ctx)
 	if err != nil {
@@ -962,13 +962,13 @@ func (self *Herdr) session(ctx context.Context, paneId string) (*HerdrSession, e
 	case 1:
 		return named[0], nil
 	case 0:
-		return nil, fmt.Errorf("no coding agent is running in %q; list says which panes have one", paneId)
+		return nil, fmt.Errorf("computer: no coding agent is running in %q; list says which panes have one", paneId)
 	}
 	ids := make([]string, 0, len(named))
 	for _, session := range named {
 		ids = append(ids, session.PaneID)
 	}
-	return nil, fmt.Errorf("%d panes are called %q; name one by its id: %s", len(named), paneId, strings.Join(ids, ", "))
+	return nil, fmt.Errorf("computer: %d panes are called %q; name one by its id: %s", len(named), paneId, strings.Join(ids, ", "))
 }
 
 // herdrAgentNames are what the coding agents are called to a person.
@@ -1100,7 +1100,7 @@ func (self *HerdrSession) named() string {
 // RunHerdr does one herdr action.
 func RunHerdr(ctx context.Context, herdr *Herdr, action string, arguments *HerdrArguments) (any, error) {
 	if herdr == nil {
-		return nil, errors.New("this program does not watch herdr")
+		return nil, errors.New("computer: this program does not watch herdr")
 	}
 	switch action {
 	case "herdr_list":
@@ -1146,7 +1146,7 @@ func RunHerdr(ctx context.Context, herdr *Herdr, action string, arguments *Herdr
 	case "herdr_work":
 		return herdr.repositoryWork(ctx, arguments.RepositoryURL, arguments.ChangeNumber, arguments.MergedSince)
 	}
-	return nil, fmt.Errorf("%q is not something this program does", action)
+	return nil, fmt.Errorf("computer: %q is not something this program does", action)
 }
 
 func (self *Herdr) read(ctx context.Context, arguments *HerdrArguments) (*HerdrReadResult, error) {
@@ -1167,7 +1167,7 @@ func (self *Herdr) readTurns(ctx context.Context, arguments *HerdrArguments) (*H
 		return nil, err
 	}
 	if session.TranscriptPath == "" {
-		return nil, fmt.Errorf("%s has no history file to read yet; screen shows what it shows", session.named())
+		return nil, fmt.Errorf("computer: %s has no history file to read yet; screen shows what it shows", session.named())
 	}
 	turnCount := arguments.TurnCount
 	if turnCount <= 0 {
@@ -1187,24 +1187,24 @@ func (self *Herdr) readTurns(ctx context.Context, arguments *HerdrArguments) (*H
 			return slices.DeleteFunc(turns, func(turn *HerdrTurn) bool { return len(turn.TurnFiles) == 0 })
 		}
 	default:
-		return nil, fmt.Errorf("unknown turn filter %q", arguments.HerdrTurnFilter)
+		return nil, fmt.Errorf("computer: unknown turn filter %q", arguments.HerdrTurnFilter)
 	}
 	file, err := os.Open(session.TranscriptPath)
 	if err != nil {
-		return nil, fmt.Errorf("cannot read the history of %s: %w", session.named(), err)
+		return nil, fmt.Errorf("computer: cannot read the history of %s: %w", session.named(), err)
 	}
 	defer func() { _ = file.Close() }()
 	transcriptInfo, err := file.Stat()
 	if err != nil {
-		return nil, fmt.Errorf("cannot read the history of %s: %w", session.named(), err)
+		return nil, fmt.Errorf("computer: cannot read the history of %s: %w", session.named(), err)
 	}
 	boundary, err := parseHerdrTurnBoundary(arguments.BeforeTurnID, transcriptInfo.Size())
 	if err != nil {
-		return nil, fmt.Errorf("cannot read the history of %s: %w", session.named(), err)
+		return nil, fmt.Errorf("computer: cannot read the history of %s: %w", session.named(), err)
 	}
 	turns, isTruncated, err := readTurnPage(file, transcriptInfo.Size(), session.CodingAgentKind, turnCount, offset, boundary, filter)
 	if err != nil {
-		return nil, fmt.Errorf("cannot read the history of %s: %w", session.named(), err)
+		return nil, fmt.Errorf("computer: cannot read the history of %s: %w", session.named(), err)
 	}
 	if arguments.HerdrTurnFilter != HerdrTurnFilterFiles {
 		self.placeTurnFiles(session, turns)
@@ -1262,7 +1262,7 @@ func (self *Herdr) subagentsOf(ctx context.Context, session *HerdrSession, offse
 		return &HerdrSubagentsResult{HerdrSession: session, Subagents: []*HerdrSubagent{}}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("cannot read the agents of %s: %w", session.named(), err)
+		return nil, fmt.Errorf("computer: cannot read the agents of %s: %w", session.named(), err)
 	}
 	subagents.HerdrSession = session
 	return subagents, nil
@@ -1334,10 +1334,10 @@ func keepOnlyColorCodes(text string) string {
 
 func (self *Herdr) send(ctx context.Context, arguments *HerdrArguments) (*HerdrSendResult, error) {
 	if strings.TrimSpace(arguments.Text) == "" && len(arguments.HerdrFiles) == 0 {
-		return nil, errors.New("send needs text, or a file")
+		return nil, errors.New("computer: send needs text, or a file")
 	}
 	if hasControlCharacters(arguments.Text, true) {
-		return nil, errors.New("the text holds control characters, which would press keys rather than type; send words")
+		return nil, errors.New("computer: the text holds control characters, which would press keys rather than type; send words")
 	}
 	session, err := self.session(ctx, arguments.PaneID)
 	if err != nil {
@@ -1348,27 +1348,27 @@ func (self *Herdr) send(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	// would take it as the answer.
 	switch {
 	case session.HerdrSessionState == HerdrSessionStateAsking:
-		return nil, fmt.Errorf("%s is asking a question; answer it first", session.named())
+		return nil, fmt.Errorf("computer: %s is asking a question; answer it first", session.named())
 	case session.HerdrAgentStatus == "blocked":
-		return nil, fmt.Errorf("%s shows something waiting for an answer that was not recognized; look at its screen", session.named())
+		return nil, fmt.Errorf("computer: %s shows something waiting for an answer that was not recognized; look at its screen", session.named())
 	}
 	if session.CodingAgentKind == CodingAgentKindCodex {
 		screen, err := self.client.readAgent(ctx, session.PaneID, "visible", 0)
 		if err != nil {
-			return nil, fmt.Errorf("cannot check what %s is waiting for: %w", session.named(), err)
+			return nil, fmt.Errorf("computer: cannot check what %s is waiting for: %w", session.named(), err)
 		}
 		editor := codexQuestionEditorOnScreen(screen)
 		if editor.isExpanded || editor.questionCount > 0 || recognizeQuestion(session.CodingAgentKind, screen) != nil {
-			return nil, fmt.Errorf("%s is asking a question; answer it first", session.named())
+			return nil, fmt.Errorf("computer: %s is asking a question; answer it first", session.named())
 		}
 	}
 	if arguments.ShouldKeepDraft {
 		screen, err := self.client.readAgentColored(ctx, session.PaneID, "visible")
 		if err != nil {
-			return nil, fmt.Errorf("cannot check whether somebody is writing in %s: %w", session.named(), err)
+			return nil, fmt.Errorf("computer: cannot check whether somebody is writing in %s: %w", session.named(), err)
 		}
 		if self.isBeingWrittenIn(session.PaneID, session.CodingAgentKind, screen, time.Now()) {
-			return nil, fmt.Errorf("%s has an unfinished message or a menu open; it has to be sent, cleared or answered first", session.named())
+			return nil, fmt.Errorf("computer: %s has an unfinished message or a menu open; it has to be sent, cleared or answered first", session.named())
 		}
 	}
 	text := strings.TrimSpace(arguments.Text)
@@ -1389,13 +1389,13 @@ func (self *Herdr) send(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	// A prompt is typed into the pane too: its kept screen is old now.
 	self.client.noteTyped(session.PaneID)
 	if err != nil {
-		return nil, fmt.Errorf("the text may not have been typed into %s; look at its screen before sending again: %w", session.named(), err)
+		return nil, fmt.Errorf("computer: the text may not have been typed into %s; look at its screen before sending again: %w", session.named(), err)
 	}
 	self.rememberSent(session.PaneID, session.CodingSessionID, arguments.Text, filePaths, sentAt, transcriptBeforeSend)
 	if isEnterPressedAgain {
 		time.Sleep(herdrKeyGap)
 		if err := self.client.sendKeys(ctx, session.PaneID, []string{"enter"}); err != nil {
-			return nil, fmt.Errorf("the files were typed into %s but may not have been sent; look at its screen: %w", session.named(), err)
+			return nil, fmt.Errorf("computer: the files were typed into %s but may not have been sent; look at its screen: %w", session.named(), err)
 		}
 	}
 	return &HerdrSendResult{HerdrSession: session, IsSent: true, FilePaths: filePaths}, nil
@@ -1422,7 +1422,7 @@ func (self *Herdr) writeSentFiles(files []*HerdrFile) ([]string, error) {
 	}
 	directory := filepath.Join(root, time.Now().UTC().Format("20060102-150405")+"-"+strings.ToLower(security.NewULID()[20:]))
 	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return nil, fmt.Errorf("the files could not be written: %w", err)
+		return nil, fmt.Errorf("computer: the files could not be written: %w", err)
 	}
 	paths := make([]string, 0, len(files))
 	taken := map[string]bool{}
@@ -1434,7 +1434,7 @@ func (self *Herdr) writeSentFiles(files []*HerdrFile) ([]string, error) {
 		taken[name] = true
 		path := filepath.Join(directory, name)
 		if err := os.WriteFile(path, file.FileContent, 0o600); err != nil {
-			return nil, fmt.Errorf("%s could not be written: %w", name, err)
+			return nil, fmt.Errorf("computer: %s could not be written: %w", name, err)
 		}
 		paths = append(paths, path)
 	}
@@ -1539,7 +1539,7 @@ func (self *Herdr) wait(ctx context.Context, arguments *HerdrArguments) (*HerdrW
 
 func (self *Herdr) watch(ctx context.Context, arguments *HerdrArguments) (*HerdrSession, error) {
 	if len(arguments.Origin) == 0 {
-		return nil, errors.New("watch needs to know whom to tell")
+		return nil, errors.New("computer: watch needs to know whom to tell")
 	}
 	session, err := self.session(ctx, arguments.PaneID)
 	if err != nil {
@@ -1643,11 +1643,11 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	if strings.TrimSpace(arguments.PaneID) != "" {
 		beside, err := self.session(ctx, arguments.PaneID)
 		if err != nil {
-			return nil, fmt.Errorf("open beside which pane? %w", err)
+			return nil, fmt.Errorf("computer: open beside which pane? %w", err)
 		}
 		besideWorkspaceId = beside.WorkspaceID
 		if besideWorkspaceId == "" {
-			return nil, fmt.Errorf("cannot tell which workspace %s is in; herdr's lists could not be read", beside.named())
+			return nil, fmt.Errorf("computer: cannot tell which workspace %s is in; herdr's lists could not be read", beside.named())
 		}
 		if directory == "" {
 			directory = beside.WorkingDirectory
@@ -1657,14 +1657,14 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 		}
 	}
 	if kind != CodingAgentKindClaude && kind != CodingAgentKindCodex {
-		return nil, fmt.Errorf("open which coding agent? %q is not claude or codex", kind)
+		return nil, fmt.Errorf("computer: open which coding agent? %q is not claude or codex", kind)
 	}
 	if directory == "" {
-		return nil, errors.New("open it in which directory?")
+		return nil, errors.New("computer: open it in which directory?")
 	}
 	directory = resolve(self.home, directory)
 	if info, err := os.Stat(directory); err != nil || !info.IsDir() {
-		return nil, fmt.Errorf("%s is not a directory on this computer", directory)
+		return nil, fmt.Errorf("computer: %s is not a directory on this computer", directory)
 	}
 	agents, err := self.client.listAgents(ctx)
 	if err != nil {
@@ -1712,11 +1712,11 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 		err = self.client.call(ctx, "workspace.create", map[string]any{"cwd": directory, "label": filepath.Base(directory)}, &created)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("cannot open a pane in %s: %w", directory, err)
+		return nil, fmt.Errorf("computer: cannot open a pane in %s: %w", directory, err)
 	}
 	paneId := created.RootPane.PaneID
 	if paneId == "" {
-		return nil, errors.New("herdr opened a pane without saying which")
+		return nil, errors.New("computer: herdr opened a pane without saying which")
 	}
 	// A pane whose agent never started is closed, not left as a stray
 	// shell in the person's herdr.
@@ -1730,7 +1730,7 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	var startArguments []string
 	if resumed := strings.TrimSpace(arguments.ResumeCodingSessionID); resumed != "" {
 		if !resumedSessionIDPattern.MatchString(resumed) {
-			return nil, fmt.Errorf("%q is not the id of a session", resumed)
+			return nil, fmt.Errorf("computer: %q is not the id of a session", resumed)
 		}
 		startArguments = append(startArguments, herdrResumeArguments[kind], resumed)
 	}
@@ -1758,7 +1758,7 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	var refused *herdrError
 	isAsking := errors.As(err, &refused) && refused.Code == "agent_not_ready"
 	if err != nil && !isAsking {
-		return nil, fmt.Errorf("cannot start %s in %s: %w", herdrAgentNames[kind], directory, err)
+		return nil, fmt.Errorf("computer: cannot start %s in %s: %w", herdrAgentNames[kind], directory, err)
 	}
 	isStarted = true
 	// Herdr names the coding agent in a pane a moment after it starts;
@@ -1793,7 +1793,7 @@ func (self *Herdr) focus(ctx context.Context, arguments *HerdrArguments) (*Herdr
 		return nil, err
 	}
 	if err := self.client.focusAgent(ctx, session.PaneID); err != nil {
-		return nil, fmt.Errorf("cannot show %s: %w", session.named(), err)
+		return nil, fmt.Errorf("computer: cannot show %s: %w", session.named(), err)
 	}
 	return self.session(ctx, session.PaneID)
 }
@@ -1811,7 +1811,7 @@ func (self *Herdr) interrupt(ctx context.Context, arguments *HerdrArguments) (*H
 		return nil, err
 	}
 	if session.HerdrSessionState != HerdrSessionStateWorking {
-		return nil, fmt.Errorf("%s is not working, so there is nothing to interrupt", session.named())
+		return nil, fmt.Errorf("computer: %s is not working, so there is nothing to interrupt", session.named())
 	}
 	if arguments.ExpectedTurnID != "" {
 		if err := self.checkInterrupt(ctx, session, arguments.ExpectedTurnID); err != nil {
@@ -1819,7 +1819,7 @@ func (self *Herdr) interrupt(ctx context.Context, arguments *HerdrArguments) (*H
 		}
 	}
 	if err := self.client.sendKeys(ctx, session.PaneID, []string{"esc"}); err != nil {
-		return nil, fmt.Errorf("cannot interrupt %s: %w", session.named(), err)
+		return nil, fmt.Errorf("computer: cannot interrupt %s: %w", session.named(), err)
 	}
 	for deadline := time.Now().Add(herdrInterruptWait); ; {
 		select {
@@ -1831,7 +1831,7 @@ func (self *Herdr) interrupt(ctx context.Context, arguments *HerdrArguments) (*H
 			break
 		}
 		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("%s got the Escape key and is still working", session.named())
+			return nil, fmt.Errorf("computer: %s got the Escape key and is still working", session.named())
 		}
 	}
 	self.noteInterrupted(session.PaneID)
@@ -1841,7 +1841,7 @@ func (self *Herdr) interrupt(ctx context.Context, arguments *HerdrArguments) (*H
 // A full refresh may have spent time reading other panes after this one.
 func (self *Herdr) checkInterrupt(ctx context.Context, session *HerdrSession, expectedTurnId string) error {
 	if session.CurrentTurnID != expectedTurnId {
-		return errors.New("the turn changed, so nothing was interrupted")
+		return errors.New("computer: the turn changed, so nothing was interrupted")
 	}
 	self.refreshes.Lock()
 	defer self.refreshes.Unlock()
@@ -1860,7 +1860,7 @@ func (self *Herdr) checkInterrupt(ctx context.Context, session *HerdrSession, ex
 			break
 		}
 	}
-	return errors.New("cannot confirm the same turn is working, so nothing was interrupted")
+	return errors.New("computer: cannot confirm the same turn is working, so nothing was interrupted")
 }
 
 // noteInterrupted remembers that a pane's turn was interrupted. No hook says
@@ -1882,10 +1882,10 @@ const (
 // character stays as it is.
 func keyNamesOf(said []string) ([]string, error) {
 	if len(said) == 0 {
-		return nil, errors.New("which keys? such as esc, enter, tab, shift+tab, up, down, left, right, space, backspace, ctrl+c, alt+enter, f1 or a single character")
+		return nil, errors.New("computer: which keys? such as esc, enter, tab, shift+tab, up, down, left, right, space, backspace, ctrl+c, alt+enter, f1 or a single character")
 	}
 	if len(said) > herdrMostKeys {
-		return nil, fmt.Errorf("%d keys at once are more than %d; press some, look at the screen, then press the rest", len(said), herdrMostKeys)
+		return nil, fmt.Errorf("computer: %d keys at once are more than %d; press some, look at the screen, then press the rest", len(said), herdrMostKeys)
 	}
 	var keyNames []string
 	for _, name := range said {
@@ -1914,7 +1914,7 @@ func (self *Herdr) press(ctx context.Context, arguments *HerdrArguments) (*Herdr
 		return nil, err
 	}
 	if err := self.client.sendKeys(ctx, session.PaneID, keyNames); err != nil {
-		return nil, fmt.Errorf("cannot press %s in %s: %w", strings.Join(keyNames, " "), session.named(), err)
+		return nil, fmt.Errorf("computer: cannot press %s in %s: %w", strings.Join(keyNames, " "), session.named(), err)
 	}
 	select {
 	case <-ctx.Done():
@@ -1942,10 +1942,10 @@ func (self *Herdr) close(ctx context.Context, arguments *HerdrArguments) (*Herdr
 		return nil, err
 	}
 	if session.HerdrSessionState == HerdrSessionStateWorking {
-		return nil, fmt.Errorf("%s is working; wait for it to finish, or interrupt it, before closing it", session.named())
+		return nil, fmt.Errorf("computer: %s is working; wait for it to finish, or interrupt it, before closing it", session.named())
 	}
 	if err := self.client.call(ctx, "pane.close", map[string]any{"pane_id": session.PaneID}, nil); err != nil {
-		return nil, fmt.Errorf("cannot close %s: %w", session.named(), err)
+		return nil, fmt.Errorf("computer: cannot close %s: %w", session.named(), err)
 	}
 	_, _ = self.refresh(ctx)
 	return &HerdrCloseResult{HerdrSession: session, IsClosed: true}, nil
@@ -1974,23 +1974,23 @@ func (self *Herdr) answer(ctx context.Context, arguments *HerdrArguments) (*Herd
 	}
 	question := session.Question
 	if question == nil {
-		return nil, fmt.Errorf("%s is not asking anything now; this question was already answered or has changed", session.named())
+		return nil, fmt.Errorf("computer: %s is not asking anything now; this question was already answered or has changed", session.named())
 	}
 	if hasControlCharacters(arguments.FreeText, false) {
-		return nil, errors.New("the answer holds control characters, which would press keys in the form rather than type; send words")
+		return nil, errors.New("computer: the answer holds control characters, which would press keys in the form rather than type; send words")
 	}
 	if strings.TrimSpace(arguments.QuestionFingerprint) != question.QuestionFingerprint {
-		return nil, fmt.Errorf("this question was already answered or has changed; %s now asks %q", session.named(), firstCharacters(question.QuestionText, 120))
+		return nil, fmt.Errorf("computer: this question was already answered or has changed; %s now asks %q", session.named(), firstCharacters(question.QuestionText, 120))
 	}
 	if len(arguments.OptionLabels) > 0 {
 		if len(arguments.OptionLabels) != len(arguments.OptionNumbers) {
-			return nil, errors.New("give one label for each option chosen")
+			return nil, errors.New("computer: give one label for each option chosen")
 		}
 		for index, number := range arguments.OptionNumbers {
 			if !slices.ContainsFunc(question.Options, func(option HerdrQuestionOption) bool {
 				return option.OptionNumber == number && option.OptionLabel == arguments.OptionLabels[index]
 			}) {
-				return nil, fmt.Errorf("option %d of the question in %s is not %q; list it again", number, session.named(), arguments.OptionLabels[index])
+				return nil, fmt.Errorf("computer: option %d of the question in %s is not %q; list it again", number, session.named(), arguments.OptionLabels[index])
 			}
 		}
 	}
@@ -1998,7 +1998,7 @@ func (self *Herdr) answer(ctx context.Context, arguments *HerdrArguments) (*Herd
 	if question.codexQueuedQuestionID != "" {
 		answeredWith, err = self.answerCodexQueuedQuestion(ctx, session.PaneID, question, arguments.OptionNumbers, arguments.FreeText)
 		if err != nil {
-			return nil, fmt.Errorf("answering %s stopped partway; look at its screen: %w", session.named(), err)
+			return nil, fmt.Errorf("computer: answering %s stopped partway; look at its screen: %w", session.named(), err)
 		}
 	} else {
 		var steps []herdrStep
@@ -2016,7 +2016,7 @@ func (self *Herdr) answer(ctx context.Context, arguments *HerdrArguments) (*Herd
 				err = self.client.sendKeys(ctx, session.PaneID, step.keys)
 			}
 			if err != nil {
-				return nil, fmt.Errorf("answering %s stopped partway; look at its screen: %w", session.named(), err)
+				return nil, fmt.Errorf("computer: answering %s stopped partway; look at its screen: %w", session.named(), err)
 			}
 		}
 	}
@@ -2109,21 +2109,21 @@ func answerSteps(question *HerdrQuestion, optionNumbers []int, freeText string) 
 	// Text alone means the option that takes text.
 	if len(optionNumbers) == 0 && freeText != "" {
 		if freeTextOptionNumber == 0 {
-			return nil, "", errors.New("this question takes no typed answer; choose one of its options")
+			return nil, "", errors.New("computer: this question takes no typed answer; choose one of its options")
 		}
 		optionNumbers = []int{freeTextOptionNumber}
 	}
 	if len(optionNumbers) == 0 {
-		return nil, "", errors.New("choose an option, by its number")
+		return nil, "", errors.New("computer: choose an option, by its number")
 	}
 	var chosen []HerdrQuestionOption
 	for _, number := range optionNumbers {
 		option, ok := byNumber[number]
 		if !ok {
-			return nil, "", fmt.Errorf("the question has no option %d", number)
+			return nil, "", fmt.Errorf("computer: the question has no option %d", number)
 		}
 		if option.HerdrOptionKind == HerdrOptionKindFreeText && freeText == "" {
-			return nil, "", fmt.Errorf("option %d takes text; say what to type", number)
+			return nil, "", fmt.Errorf("computer: option %d takes text; say what to type", number)
 		}
 		chosen = append(chosen, option)
 	}
@@ -2152,13 +2152,13 @@ func answerSteps(question *HerdrQuestion, optionNumbers []int, freeText string) 
 		}
 		// The labels come from the history file, and are typed as they are.
 		if hasControlCharacters(typed, false) {
-			return nil, "", errors.New("the option holds control characters, which would press keys rather than type; answer it at the keyboard")
+			return nil, "", errors.New("computer: the option holds control characters, which would press keys rather than type; answer it at the keyboard")
 		}
 		return []herdrStep{{text: typed}, {keys: []string{"enter"}}}, answeredWith, nil
 	}
 	if question.IsNumberless {
 		if len(chosen) != 1 || chosen[0].HerdrOptionKind != HerdrOptionKindChoice {
-			return nil, "", errors.New("this question takes one of its options")
+			return nil, "", errors.New("computer: this question takes one of its options")
 		}
 		key, distance := "down", chosen[0].OptionNumber-question.CursorOptionNumber
 		if distance < 0 {
@@ -2172,21 +2172,21 @@ func answerSteps(question *HerdrQuestion, optionNumbers []int, freeText string) 
 	}
 	for _, option := range chosen {
 		if option.OptionNumber > 9 {
-			return nil, "", fmt.Errorf("option %d cannot be chosen by its number; answer it at the keyboard", option.OptionNumber)
+			return nil, "", fmt.Errorf("computer: option %d cannot be chosen by its number; answer it at the keyboard", option.OptionNumber)
 		}
 	}
 	if question.IsMultipleChoice {
 		var steps []herdrStep
 		for _, option := range chosen {
 			if option.HerdrOptionKind != HerdrOptionKindChoice {
-				return nil, "", errors.New("a question that takes several answers is answered with its options only")
+				return nil, "", errors.New("computer: a question that takes several answers is answered with its options only")
 			}
 			steps = append(steps, herdrStep{keys: []string{strconv.Itoa(option.OptionNumber)}})
 		}
 		return append(steps, herdrStep{keys: []string{"right"}}), answeredWith, nil
 	}
 	if len(chosen) != 1 {
-		return nil, "", errors.New("this question takes one answer")
+		return nil, "", errors.New("computer: this question takes one answer")
 	}
 	option := chosen[0]
 	if option.HerdrOptionKind == HerdrOptionKindFreeText {

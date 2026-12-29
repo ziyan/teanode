@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Reading the words on pages that are pictures: a scanned letter, a form
@@ -62,7 +64,7 @@ type pagesUnreadError struct {
 }
 
 func (self *pagesUnreadError) Error() string {
-	return fmt.Sprintf("a scan of %d pages, %d of them read so far (%s); the rest are read on the next pass",
+	return fmt.Sprintf("computer: a scan of %d pages, %d of them read so far (%s); the rest are read on the next pass",
 		self.pageCount, self.readCount, self.reason)
 }
 
@@ -137,11 +139,11 @@ func ocrLanguages() string {
 // out.
 func readPages(ctx context.Context, pdfPath, key string) (string, error) {
 	if !canReadPages() {
-		return "", fmt.Errorf("pdfinfo, pdftoppm and tesseract are not all installed here")
+		return "", fmt.Errorf("computer: pdfinfo, pdftoppm and tesseract are not all installed here")
 	}
 	languages := ocrLanguages()
 	if languages == "" {
-		return "", fmt.Errorf("tesseract has no languages here")
+		return "", fmt.Errorf("computer: tesseract has no languages here")
 	}
 	// Each page is kept as it is read, beside where the whole will be, so
 	// a scan read over several passes picks up where the last one ended.
@@ -194,7 +196,7 @@ func readPages(ctx context.Context, pdfPath, key string) (string, error) {
 			// A page that would not read is not left out of the text:
 			// the file waits, and the next pass tries that page again.
 			return "", &pagesUnreadError{readCount: page - 1, pageCount: pageCount,
-				reason: fmt.Sprintf("page %d would not read: %s", page, err)}
+				reason: fmt.Sprintf("page %d would not read: %s", page, errorprefix.ForPerson(err))}
 		}
 		if pageCache != "" {
 			if err := os.MkdirAll(pagesCached, 0o700); err == nil {
@@ -222,18 +224,18 @@ func pageCountOf(ctx context.Context, pdfPath string) (int, error) {
 	defer cancel()
 	output, err := exec.CommandContext(infoContext, "pdfinfo", pdfPath).Output()
 	if err != nil {
-		return 0, fmt.Errorf("pdfinfo could not read the file: %w", err)
+		return 0, fmt.Errorf("computer: pdfinfo could not read the file: %w", err)
 	}
 	for _, line := range strings.Split(string(output), "\n") {
 		if counted, isPages := strings.CutPrefix(line, "Pages:"); isPages {
 			pageCount, err := strconv.Atoi(strings.TrimSpace(counted))
 			if err != nil {
-				return 0, fmt.Errorf("pdfinfo said %q pages", strings.TrimSpace(counted))
+				return 0, fmt.Errorf("computer: pdfinfo said %q pages", strings.TrimSpace(counted))
 			}
 			return pageCount, nil
 		}
 	}
-	return 0, fmt.Errorf("pdfinfo did not say how many pages there are")
+	return 0, fmt.Errorf("computer: pdfinfo did not say how many pages there are")
 }
 
 // readOnePage is the words on one page: rendered on its own, so that each
@@ -246,14 +248,14 @@ func readOnePage(ctx context.Context, pdfPath, directory string, page int, langu
 	number := fmt.Sprint(page)
 	if err := exec.CommandContext(renderContext, "pdftoppm", "-q", "-r", ocrResolution, "-gray",
 		"-f", number, "-l", number, "-singlefile", "-png", pdfPath, picture).Run(); err != nil {
-		return "", fmt.Errorf("pdftoppm could not render it: %w", err)
+		return "", fmt.Errorf("computer: pdftoppm could not render it: %w", err)
 	}
 	defer func() { _ = os.Remove(picture + ".png") }()
 	pageContext, cancelPage := context.WithTimeout(ctx, ocrPageTimeout)
 	defer cancelPage()
 	output, err := exec.CommandContext(pageContext, "tesseract", picture+".png", "stdout", "-l", languages).Output()
 	if err != nil {
-		return "", fmt.Errorf("tesseract could not read it: %w", err)
+		return "", fmt.Errorf("computer: tesseract could not read it: %w", err)
 	}
 	return strings.TrimSpace(string(output)), nil
 }

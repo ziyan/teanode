@@ -5,10 +5,13 @@ import (
 	"sync"
 )
 
+// KnownMissingWireText is the stable relay reply for a missing known-hash map.
+const KnownMissingWireText = "the known hashes of this pass are not held here; send them again"
+
 // ErrKnownMissing is the answer to a page that names a pass whose known
 // hashes this program does not hold: the server sends them with the next
 // request.
-var ErrKnownMissing = errors.New("the known hashes of this pass are not held here; send them again")
+var ErrKnownMissing = errors.New("computer: the known hashes of this pass are not held here; send them again")
 
 // knownCache is the known hashes of the passes in progress, by root and
 // pass name. One entry a root: a new pass over the same root replaces the

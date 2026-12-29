@@ -31,7 +31,7 @@ import (
 const herdrSocketWait = 10 * time.Second
 
 // errHerdrNotRunning is a computer with no herdr running for this person.
-var errHerdrNotRunning = errors.New("herdr is not running for this person on this computer")
+var errHerdrNotRunning = errors.New("computer: herdr is not running for this person on this computer")
 
 // herdrClient talks to one herdr server.
 type herdrClient struct {
@@ -143,7 +143,7 @@ func (self *herdrClient) call(ctx context.Context, method string, parameters any
 		if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ENOENT) {
 			return errHerdrNotRunning
 		}
-		return fmt.Errorf("cannot reach herdr: %w", err)
+		return fmt.Errorf("computer: cannot reach herdr: %w", err)
 	}
 	defer func() { _ = connection.Close() }()
 	if deadline, ok := ctx.Deadline(); ok {
@@ -155,13 +155,13 @@ func (self *herdrClient) call(ctx context.Context, method string, parameters any
 		return err
 	}
 	if _, err := connection.Write(append(request, '\n')); err != nil {
-		return fmt.Errorf("cannot write to herdr: %w", err)
+		return fmt.Errorf("computer: cannot write to herdr: %w", err)
 	}
 	reader := bufio.NewReader(connection)
 	for {
 		line, err := reader.ReadBytes('\n')
 		if err != nil {
-			return fmt.Errorf("herdr did not answer %s: %w", method, err)
+			return fmt.Errorf("computer: herdr did not answer %s: %w", method, err)
 		}
 		var answer struct {
 			ID     string          `json:"id"`
@@ -181,7 +181,7 @@ func (self *herdrClient) call(ctx context.Context, method string, parameters any
 			return nil
 		}
 		if err := json.Unmarshal(answer.Result, result); err != nil {
-			return fmt.Errorf("herdr answered %s unreadably: %w", method, err)
+			return fmt.Errorf("computer: herdr answered %s unreadably: %w", method, err)
 		}
 		return nil
 	}

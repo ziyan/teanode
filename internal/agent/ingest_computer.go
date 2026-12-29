@@ -169,7 +169,7 @@ func (self *Agent) readFromComputer(ctx context.Context, run *Run, source *model
 		}, wait)
 	}
 	answer, err := ask(known)
-	if err != nil && !carry && strings.Contains(err.Error(), computer.ErrKnownMissing.Error()) {
+	if err != nil && !carry && strings.Contains(err.Error(), computer.KnownMissingWireText) {
 		// The daemon was restarted mid-pass, or is an older build that
 		// does not keep the map: send it, this once.
 		if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
