@@ -38,8 +38,7 @@ final class CodingSessionMenuTests: XCTestCase {
 
         app.navigationBars.buttons.firstMatch.tap()
         let garden = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Garden")).firstMatch
-        for _ in 0..<5 where !garden.isHittable { app.swipeUp() }
-        XCTAssertTrue(garden.isHittable)
+        scroll(to: garden, in: app)
         garden.tap()
         XCTAssertTrue(content.waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1)
@@ -56,8 +55,7 @@ final class CodingSessionMenuTests: XCTestCase {
 
         let projectActions = app.buttons["Project actions"].firstMatch
         XCTAssertTrue(app.buttons["All accounts"].waitForExistence(timeout: Self.firstScreenTimeout))
-        for _ in 0..<5 where !projectActions.isHittable { app.swipeUp() }
-        XCTAssertTrue(projectActions.isHittable)
+        scroll(to: projectActions, in: app)
         projectActions.tap()
         XCTAssertTrue(app.buttons["Open a session"].waitForExistence(timeout: 5))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -92,6 +90,16 @@ final class CodingSessionMenuTests: XCTestCase {
         XCTAssertTrue(show.isEnabled)
         show.tap()
         reveal(toolCall, in: app)
+    }
+
+    /// Scrolls a third of the screen at a time: a swipe can jump past a row.
+    @MainActor
+    private func scroll(to element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<12 where !element.isHittable {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+        }
+        XCTAssertTrue(element.isHittable)
     }
 
     @MainActor
