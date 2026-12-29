@@ -168,11 +168,22 @@ final class HerdrTests: XCTestCase {
         let list = try await connection.herdrSessions()
         XCTAssertTrue(list.sessions.isEmpty)
         try await connection.interruptHerdrSession(computer: "laptop", paneId: "w1-2", expectedTurnId: "turn-a")
-        XCTAssertEqual(fake.sent.count, 4)
-        let lastBody = try JSONDecoder().decode([String: JSONValue].self, from: fake.sent[3].httpBody ?? Data())
+        XCTAssertEqual(fake.sent.count, 5)
+        let lastBody = try JSONDecoder().decode([String: JSONValue].self, from: fake.sent[4].httpBody ?? Data())
         XCTAssertFalse(lastBody["query"]?.stringValue?.contains("currentTurnId") == true)
         XCTAssertFalse(lastBody["query"]?.stringValue?.contains("expectedTurnId") == true)
         XCTAssertNil(try sentVariables(fake)["expectedTurnId"])
+    }
+
+    func testStopDoesNotRetryWhenTheTurnHasChanged() async throws {
+        let (connection, fake) = try connection(answering: #"{"errors":[{"message":"The session has moved to another turn."}]}"#)
+        do {
+            try await connection.interruptHerdrSession(computer: "laptop", paneId: "w1-2", expectedTurnId: "turn-a")
+            XCTFail("The changed turn should refuse Stop.")
+        } catch TeaNodeError.refused(let errorMessage) {
+            XCTAssertEqual(errorMessage, "The session has moved to another turn.")
+        }
+        XCTAssertEqual(fake.sent.count, 1)
     }
 
     func testFocusWatchAndCloseNameTheSession() async throws {
