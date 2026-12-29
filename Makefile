@@ -115,7 +115,7 @@ test: generate ## Run tests under the race detector (starts a PostgreSQL contain
 			-e POSTGRES_USER=teanode \
 			-e POSTGRES_PASSWORD=teanode \
 			-e POSTGRES_HOST_AUTH_METHOD=trust \
-			$(TEST_POSTGRES_IMAGE))"; \
+			$(TEST_POSTGRES_IMAGE) -c fsync=off -c synchronous_commit=off -c full_page_writes=off)"; \
 		trap "docker kill $${POSTGRES_CONTAINER} >/dev/null 2>&1" EXIT; \
 		until docker exec $${POSTGRES_CONTAINER} pg_isready >/dev/null 2>&1; do sleep 1; done; \
 		export TEANODE_TEST_DATABASE_HOST="$$(docker inspect --format '{{ range .NetworkSettings.Networks }}{{ .IPAddress }}{{ end }}' $${POSTGRES_CONTAINER})"; \
