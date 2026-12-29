@@ -1067,10 +1067,13 @@ func TestOpenBesideAPaneUsesItsWorkspaceDirectoryAndAgent(t *testing.T) {
 	if session := opened.(*HerdrSession); session.PaneID != "w9:p1" || session.CodingAgentKind != CodingAgentKindCodex {
 		t.Errorf("%+v", session)
 	}
+	if _, err := herdr.open(ctx, &HerdrArguments{PaneID: "w2:p1", Directory: home, CodingAgentKind: "claude"}); err != nil {
+		t.Fatal(err)
+	}
 	fake.mutex.Lock()
 	created := slices.Clone(fake.created)
 	fake.mutex.Unlock()
-	want := []string{"tab.create " + directory + " codex in w2", "start codex codex"}
+	want := []string{"tab.create " + directory + " codex in w2", "start codex codex", "tab.create " + home + " claude-code in w2", "start claude claude-code"}
 	if !slices.Equal(created, want) {
 		t.Errorf("did %q, want %q", created, want)
 	}
@@ -1846,4 +1849,35 @@ func TestAFilteredReadStopsLookingFarBack(t *testing.T) {
 	if reader.byteCount > 4*transcriptFilteredMostBytes/2+transcriptFirstChunkBytes {
 		t.Errorf("read %d bytes of %d", reader.byteCount, len(data))
 	}
+}
+
+func TestOpenPrefersFolderThenWorkspaceNameThenAnotherClone(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	herdr := NewHerdr(home)
+	directory, clone := filepath.Join(home, "source"), filepath.Join(home, "copy")
+	for folder, remote := range map[string]string{directory: "https://git.example.com/example/garden.git", clone: "git@git.example.com:example/garden.git"} {
+		if err := exec.Command("git", "init", "-q", folder).Run(); err != nil {
+			t.Fatal(err)
+		}
+		if err := exec.Command("git", "-C", folder, "remote", "add", "origin", remote).Run(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fake.workspaces = []map[string]any{{"workspace_id": "named", "label": "source"}}
+	agents := []*herdrAgent{{WorkspaceID: "clone", Cwd: clone}, {WorkspaceID: "folder", ForegroundCwd: directory}}
+	check := func(agents []*herdrAgent, expected string) {
+		t.Helper()
+		workspaceId, _, err := herdr.workspaceForOpen(t.Context(), directory, agents)
+		if err != nil || workspaceId != expected {
+			t.Fatalf("workspace %q, want %q: %v", workspaceId, expected, err)
+		}
+	}
+	check(agents, "folder")
+	check(agents[:1], "named")
+	fake.mutex.Lock()
+	fake.workspaces = nil
+	fake.mutex.Unlock()
+	check(agents[:1], "clone")
+	check(nil, "")
 }
