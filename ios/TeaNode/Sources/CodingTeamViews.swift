@@ -295,7 +295,29 @@ struct CodingTeamSessionLink: View {
     /// On the list of projects: one line of words, and no place.
     var isShort = false
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private var attentionText: String { CodingWords.attention(session) }
+
+    private var nameLine: some View {
+        Text(verbatim: session.sessionName)
+            .font(.headline)
+            .lineLimit(isShort && !dynamicTypeSize.isAccessibilitySize ? 1 : 2)
+    }
+
+    @ViewBuilder private var marks: some View {
+        if session.isLead {
+            Text("coding-lead", comment: "The session that leads a project")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color(.tertiarySystemFill), in: .capsule)
+                .fixedSize()
+        }
+        Spacer(minLength: 8)
+        CodingStateLabel(session: session)
+    }
 
     private var runningText: String {
         var parts: [String] = []
@@ -318,21 +340,15 @@ struct CodingTeamSessionLink: View {
     var body: some View {
         NavigationLink(value: CodingTarget(computer: session.computerName, paneId: session.paneId)) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(verbatim: session.sessionName)
-                        .font(.headline)
-                        .lineLimit(isShort ? 1 : 2)
-                    if session.isLead {
-                        Text("coding-lead", comment: "The session that leads a project")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Color(.tertiarySystemFill), in: .capsule)
-                            .fixedSize()
+                // At the largest text the marks leave the name no room beside them.
+                if dynamicTypeSize.isAccessibilitySize {
+                    nameLine
+                    HStack(alignment: .firstTextBaseline) { marks }
+                } else {
+                    HStack(alignment: .firstTextBaseline) {
+                        nameLine
+                        marks
                     }
-                    Spacer(minLength: 8)
-                    CodingStateLabel(session: session)
                 }
                 if !attentionText.isEmpty {
                     Text(verbatim: attentionText)
