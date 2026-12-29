@@ -4,14 +4,11 @@ import TeaNodeKit
 
 struct CodingTeamStrip: View {
     let team: CodingTeam
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("Accounts").font(.subheadline.weight(.semibold))
-                Text("left: week outside, 5 hours inside")
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
+            heading("Accounts", explanation: "left: week outside, 5 hours inside")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 4) {
                     ForEach(team.accounts) { account in
@@ -19,11 +16,7 @@ struct CodingTeamStrip: View {
                     }
                 }
             }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("Computers").font(.subheadline.weight(.semibold))
-                Text("processor, last hour; memory below")
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
+            heading("Computers", explanation: "processor, last hour; memory below")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 4) {
                     ForEach(team.computers) { computer in
@@ -34,6 +27,16 @@ struct CodingTeamStrip: View {
         }
         .padding(.vertical, 4)
         .accessibilityLabel("Accounts and computers")
+    }
+
+    private func heading(_ title: LocalizedStringKey, explanation: LocalizedStringKey) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+        return layout {
+            Text(title).font(.subheadline.weight(.semibold))
+            Text(explanation).font(.caption2).foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -98,6 +101,7 @@ private struct CodingAccountMiniView: View {
 private struct CodingComputerMiniView: View {
     let computer: CodingTeamComputer
     @ScaledMetric(relativeTo: .body) private var width: CGFloat = 62
+    @ScaledMetric(relativeTo: .caption2) private var graphHeight: CGFloat = 27
 
     private var memoryFraction: Double {
         guard let health = computer.computerHealth, let used = health.memoryUsedBytes, let total = health.memoryTotalBytes, total > 0 else { return 0 }
@@ -129,11 +133,12 @@ private struct CodingComputerMiniView: View {
                     }
                     .stroke(Color.accentColor, lineWidth: 2)
                 }
-                .frame(height: 22)
+                .frame(height: graphHeight)
             } else {
                 Text("No readings yet")
                     .font(.caption2).foregroundStyle(.secondary)
-                    .frame(height: 22, alignment: .bottom)
+                    .lineLimit(2).minimumScaleFactor(0.8)
+                    .frame(height: graphHeight, alignment: .bottom)
             }
             GeometryReader { geometry in
                 Capsule().fill(Color.secondary.opacity(0.2))
