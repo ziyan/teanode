@@ -77,9 +77,7 @@ struct CodingProjectScreen: View {
                         Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
                         Button("Project settings", systemImage: "gearshape") { sheet = .project(teamProject.project) }
                         if (read?.answeredPromptCount ?? 0) > 0 {
-                            NavigationLink(value: CodingTeamRoute.prompts(projectId)) {
-                                Label("Permission prompts", systemImage: "checkmark.shield")
-                            }
+                            NavigationLink("Permission prompts", value: CodingTeamRoute.prompts(projectId))
                         }
                     } label: {
                         Label("Project actions", systemImage: "ellipsis.circle")
