@@ -7,6 +7,16 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 )
 
+// A part is as large as the model's window allows, within bounds: each part
+// writes the whole note again.
+func TestAPartOfAConversationFollowsTheWindow(t *testing.T) {
+	for contextLength, wanted := range map[int]int{0: 12000, 32000: 12000, 120000: 20000, 1000000: 60000} {
+		if limit := compactChunkLimit(contextLength); limit != wanted {
+			t.Errorf("a window of %d reads %d tokens at a time, not %d", contextLength, limit, wanted)
+		}
+	}
+}
+
 // The tail kept word for word never starts after the message the turn
 // began with, however much the turn has gathered since: a long check-in
 // followed by long tool results used to be cut past, and the model,

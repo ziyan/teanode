@@ -200,8 +200,8 @@ A long conversation is folded into a note so the turn can continue.
 2. **Find the resume point.** Walk the older half backwards for the last stored
    message id. That id — not the note — is what `CompactedThrough` records.
    Without one, nothing is written and the history is returned unchanged.
-3. **Write the note.** Pack the older half into chunks of 12000 tokens, every
-   message whole (one longer than a chunk is read in parts, each marked as part
+3. **Write the note.** Pack the older half into chunks of a sixth of the
+   model's window, between 12000 and 60000 tokens, every message whole (one longer than a chunk is read in parts, each marked as part
    of that message), and call the compact model once per chunk,
    carrying the previous note forward so the note is folded rather than
    stacked. The prompt asks for plain text under five headings — Decided, Open,
@@ -253,7 +253,7 @@ can all leave one.
 | `askHistoryTokens/2` | 15000 | the tail's ceiling |
 | `askTailMessages` | 12 | messages kept verbatim |
 | `compactLeastTail` | 2 | fewest kept, and the tail after an overflow |
-| `compactChunkTokens` | 12000 | conversation per note-writing call |
+| window / `compactChunkWindowShare` | a sixth, `compactChunkTokens` (12000) to `compactLargestChunkTokens` (60000) | conversation per note-writing call |
 | `tools.AttachmentPageCharacters` | 60000 | the part of a file's text a turn shows, or one `read_attachment` gives |
 | `attachmentImageBytes` | 10 MiB | a picture the model may look at |
 | `DeferralThreshold` | 40 | catalog size above which tools defer |
