@@ -15726,11 +15726,6 @@ button.idea-history-title {
   min-width: 0;
 }
 
-.herdr-question-done {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-label);
-}
-
 /* The pane as it stands: kept as drawn, so its forms line up, and scrolled
    sideways in its own box rather than the page's. */
 /* A terminal's ground and text in either theme: the colors a program
