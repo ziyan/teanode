@@ -215,7 +215,7 @@ fun CodingPreviewScreen(onBack: () -> Unit) {
 
 /** Starts Claude Code or Codex in a new herdr pane, in a directory on one of the person's computers. */
 @Composable
-fun CodingOpenScreen(projectId: String = "", onBack: () -> Unit, onOpened: (computer: String, paneId: String) -> Unit) {
+fun CodingOpenScreen(onBack: () -> Unit, onOpened: (computer: String, paneId: String) -> Unit, projectId: String = "") {
     val connection = LocalConnection.current
     val snackbar = LocalSnackbar.current
     val model = rememberCodingModel(connection)

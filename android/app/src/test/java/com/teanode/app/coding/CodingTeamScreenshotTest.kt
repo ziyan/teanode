@@ -124,7 +124,7 @@ class CodingTeamScreenshotTest {
 
     @Test fun `settings dark`() = settings(Look.Dark, "dark")
 
-    @Test fun `open for a project light`() { draw(Look.Light) { CodingOpenScreen("seedling", {}, {}) }; composeRule.photograph("coding-project-open-light") }
+    @Test fun `open for a project light`() { draw(Look.Light) { CodingOpenScreen({}, { _, _ -> }, "seedling") }; composeRule.photograph("coding-project-open-light") }
 
     @Test fun `retiring asks first`() {
         draw(Look.Light) { CodingProjectScreen("seedling", {}) }
