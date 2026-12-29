@@ -5,14 +5,14 @@
    first; the dark set applies with the system unless the reader chose,
    and the reader's choice is stamped on the root as data-theme. */
 :root {
-  --background: #ffffff;
+  --background: #fff;
   /* The rail, one step off the page so the two read as separate surfaces
      without a rule between them. */
   --rail: #f7f7f6;
   /* What sits on the page: cards, menus, the selected pill. Level with the
      page in light, so a card is told apart by its outline rather than by a
      wash — which is why everything using it carries a border. */
-  --surface: #ffffff;
+  --surface: #fff;
   --border: #e7e7e4;
   /* What you type into inside the rail: filled rather than outlined, because
      it is a place to type and not a value being edited. */
@@ -28,8 +28,11 @@
   /* What you press. Near-black rather than true black, which reads as heavy.
      This is the accent, and it is deliberately not a color. */
   --accent: #1f1f22;
-  --accent-text: #ffffff;
-  --accent-hover: #000000;
+  --accent-text: #fff;
+  --accent-hover: #000;
+  /* Masks and fixed-contrast drawings keep these colors in either theme. */
+  --solid-black: #000;
+  --solid-white: #fff;
   /* The leaf from the mark, and from the front page. Not an accent: the
      accent here is deliberately not a color. This is for the one drawing that
      is decoration rather than interface. */
@@ -47,6 +50,20 @@
   --mood-3: #a3a39b;
   --mood-4: #94bb5c;
   --mood-5: #4f7a1f;
+  /* Twelve avatar colors keep initials readable on both themes. The server
+     chooses one from a stable hash, so the same person keeps the same color. */
+  --avatar-0: #b23a2e;
+  --avatar-1: #b0521a;
+  --avatar-2: #8c6600;
+  --avatar-3: #5c7a1c;
+  --avatar-4: #1d7a45;
+  --avatar-5: #0f7a73;
+  --avatar-6: #0e6e94;
+  --avatar-7: #2f5fb3;
+  --avatar-8: #5b4fc2;
+  --avatar-9: #8a44b3;
+  --avatar-10: #a63a82;
+  --avatar-11: #5f6873;
 
   /* Spacing, on an 8px unit. Quarter steps below one unit, half steps above;
      anything between these is drift, not a finer scale.
@@ -124,7 +141,7 @@
        and the text on it becomes near-black. */
     --accent: #f4f4f5;
     --accent-text: #18181b;
-    --accent-hover: #ffffff;
+    --accent-hover: #fff;
     /* Lifted off the leaf, which is too dark to read on this ground. */
     --leaf: #9fca63;
     --good: #4ade80;
@@ -135,6 +152,18 @@
     --mood-3: #8a8a92;
     --mood-4: #b5d68a;
     --mood-5: #9fca63;
+    --avatar-0: #a8392e;
+    --avatar-1: #a4501c;
+    --avatar-2: #7d5c00;
+    --avatar-3: #55711c;
+    --avatar-4: #1b6d3f;
+    --avatar-5: #0e6d67;
+    --avatar-6: #0e6485;
+    --avatar-7: #2c56a3;
+    --avatar-8: #5348b0;
+    --avatar-9: #7c3fa3;
+    --avatar-10: #953676;
+    --avatar-11: #565e69;
   }
 }
 
@@ -152,7 +181,7 @@
      and the text on it becomes near-black. */
   --accent: #f4f4f5;
   --accent-text: #18181b;
-  --accent-hover: #ffffff;
+  --accent-hover: #fff;
   --leaf: #9fca63;
   --good: #4ade80;
   --bad: #f87171;
@@ -162,6 +191,18 @@
   --mood-3: #8a8a92;
   --mood-4: #b5d68a;
   --mood-5: #9fca63;
+  --avatar-0: #a8392e;
+  --avatar-1: #a4501c;
+  --avatar-2: #7d5c00;
+  --avatar-3: #55711c;
+  --avatar-4: #1b6d3f;
+  --avatar-5: #0e6d67;
+  --avatar-6: #0e6485;
+  --avatar-7: #2c56a3;
+  --avatar-8: #5348b0;
+  --avatar-9: #7c3fa3;
+  --avatar-10: #953676;
+  --avatar-11: #565e69;
 }
 
 * {

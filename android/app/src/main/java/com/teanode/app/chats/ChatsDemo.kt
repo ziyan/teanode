@@ -41,6 +41,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.ByteArrayOutputStream
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 // What demo mode answers for Chats. Everything here is invented: the people, the places and the words. The ids name the
 // conversation each screen photographs: demo-main (the main chat), demo-cards (approvals, a question and a coding
@@ -270,8 +272,18 @@ private fun conversationAnswer(request: DemoRequest): DemoResponse? {
     if (!Regex("""\bReadAgentConversation\b""").containsMatchIn(request.document)) return null
     val conversationId = request.variables.text("conversationId")
     val found = conversationOf(conversationId)
-    val interactions = if (conversationId == "demo-cards") cardsInteractions else emptyList()
-    val messages = messagesOf(conversationId)
+    val midnight = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
+    val interactions = when (conversationId) {
+        "demo-cards" -> cardsInteractions
+        "demo-midnight" -> listOf(AgentInteraction("trip", "train", "question", "ask_user", "Which train should I take?", listOf("Early", "Late"), createdAt = midnight.minusSeconds(60).toString()))
+        else -> emptyList()
+    }
+    val messages = if (conversationId == "demo-midnight") {
+        listOf(
+            AgentMessage("before", midnight.minusSeconds(120).toString(), "user", "Help me choose a train."),
+            AgentMessage("after", midnight.toString(), "user", "I can leave at any time."),
+        )
+    } else messagesOf(conversationId)
     val read = JsonObject(
         mapOf(
             "conversation" to TeaNodeJson.encodeToJsonElement(AgentConversation.serializer(), found),

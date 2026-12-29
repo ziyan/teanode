@@ -107,7 +107,7 @@ func (self *Agent) AskCodingQuestion(ctx context.Context, agentId string, ask *C
 		if kept, err = tx.CreateCodingQuestion(question); err != nil {
 			return err
 		}
-		shown, laterCount := shownCodingQuestions(project, append(waiting, kept))
+		shown, laterCount := shownCodingQuestions(project, append(waiting, kept), time.Now())
 		result.WaitingCount = len(shown) + laterCount
 		for _, each := range shown {
 			result.IsShown = result.IsShown || each.ID == kept.ID
@@ -262,7 +262,7 @@ func (self *Agent) changeWaitingQuestion(ctx context.Context, agentId, questionS
 		}
 		result.WaitingCount = len(waiting)
 		for _, each := range append([]*models.CodingProject{project}, projects...) {
-			shown, _ := shownCodingQuestions(each, waiting)
+			shown, _ := shownCodingQuestions(each, waiting, time.Now())
 			for _, next := range shown {
 				if next.ID == question.ID {
 					result.IsShown = true
@@ -300,12 +300,21 @@ func (self *Agent) AnswerCodingQuestion(ctx context.Context, agentId, questionSa
 	return result, nil
 }
 
-// PostponeCodingQuestion sends a question behind the rest of its project.
+// codingQuestionPutOff is how long a question the person puts off is not shown.
+const codingQuestionPutOff = 4 * time.Hour
+
+// PostponeCodingQuestion puts a question away for a while, and then behind the
+// rest of its project.
 func (self *Agent) PostponeCodingQuestion(ctx context.Context, agentId, questionSaid string) (*CodingQuestionResult, error) {
-	return self.changeWaitingQuestion(ctx, agentId, questionSaid, func(question *models.CodingQuestion) {
+	result, err := self.changeWaitingQuestion(ctx, agentId, questionSaid, func(question *models.CodingQuestion) {
 		now := time.Now()
 		question.PostponedAt, question.IsUrgent = &now, false
 	})
+	if err != nil {
+		return nil, err
+	}
+	result.DeliveryText = fmt.Sprintf("%s comes back in %d hours", result.Question.QuestionLabel, int(codingQuestionPutOff.Hours()))
+	return result, nil
 }
 
 // WithdrawCodingQuestion takes a question back: nobody needs its answer.
@@ -489,7 +498,7 @@ func (self *Agent) ShownCodingQuestionCount(ctx context.Context, agentId string)
 			return err
 		}
 		for _, project := range projects {
-			shown, _ := shownCodingQuestions(project, waiting)
+			shown, _ := shownCodingQuestions(project, waiting, time.Now())
 			count += len(shown)
 		}
 		return nil

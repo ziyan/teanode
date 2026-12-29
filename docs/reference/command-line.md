@@ -1043,7 +1043,7 @@ one they run in, or `--session`. Every command that prints takes `--json`.
 | `teanode team project <project>` | one project whole: what its lead said, what is left, its questions, sessions and settings |
 | `teanode team questions [project] [--status waiting\|answered\|withdrawn] [--limit N]` | the questions that wait for you, held back ones too |
 | `teanode team answer <question> <answer>` | answer a question by its label, such as `KIT-7`; it is typed into the session that asked, and the next question is printed |
-| `teanode team later <question>`, `teanode team withdraw <question>` | put a question behind the rest; take back one nobody needs answered |
+| `teanode team later <question>`, `teanode team withdraw <question>` | put a question away for 4 hours; take back one nobody needs answered |
 | `teanode team ask <question> [--project P] [--detail TEXT] [--suggest ANSWER] [--option ANSWER]... [--urgent]` | put a question to you, from the coding session this runs in |
 | `teanode team ask-lead <project> <text>` | say something to the lead of a project |
 | `teanode team assign <session> [--name NAME] [--goal GOAL] [--text TEXT] [--replace-goal] [--clear-goal]` | give a session work, typed in once it is idle |

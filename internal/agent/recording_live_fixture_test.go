@@ -266,6 +266,7 @@ func newLiveRecordingFixture(test *testing.T) *liveRecordingFixture {
 	}
 	fixture := &liveRecordingFixture{test: test, database: database, files: store.(storage.StreamFiles), provider: provider, userId: dbtest.CreateUser(test, database, "live-owner"), configuration: configuration, claimedJobs: map[string]*models.AgentJob{}}
 	fixture.worker = New(&Settings{Database: database, Storage: store, Registry: registry, Configuration: func() *config.Configuration { return configuration }})
+	test.Cleanup(fixture.worker.Stop)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		role, err := transaction.CreateRole(&models.Role{Name: "Live recording", Permissions: []models.Permission{models.PermissionAgentUse}})
 		if err != nil {

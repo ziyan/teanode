@@ -89,6 +89,12 @@ class ChatsScreenshotTest {
         composeRule.photograph("chats-list-search-light")
     }
 
+    @Test fun `pending question across midnight`() {
+        conversation("demo-midnight", Look.Light, "midnight", "Which train should I take?")
+        composeRule.onNodeWithText("Yesterday").assertExists()
+        composeRule.onNodeWithText("Today").assertExists()
+    }
+
     @Test fun `main conversation light`() = conversation(null, Look.Light, "main", "Remind me to leave early")
     @Test fun `main conversation dark`() = conversation(null, Look.Dark, "main", "Remind me to leave early")
     @Test fun `main conversation at the largest text`() = conversation(null, Look.Light, "main-largest-text", "Remind me to leave early", 2f)
