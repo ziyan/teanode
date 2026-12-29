@@ -144,12 +144,20 @@ final class CodingSessionMenuTests: XCTestCase {
         XCTFail("\(element) cannot be scrolled to")
     }
 
+    /// Looks up the transcript and then down it: once the calls are back, the
+    /// place it was left at can be on either side of this one.
     @MainActor
     private func reveal(_ toolCall: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<4 where !toolCall.exists {
-            app.scrollViews.firstMatch.swipeDown()
+        if toolCall.waitForExistence(timeout: 3) { return }
+        let transcript = app.scrollViews.firstMatch
+        for ends in [(from: 0.35, to: 0.65), (from: 0.65, to: 0.35)] {
+            for _ in 0..<12 {
+                transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: ends.from))
+                    .press(forDuration: 0.05, thenDragTo: transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: ends.to)))
+                if toolCall.exists { return }
+            }
         }
-        XCTAssertTrue(toolCall.exists)
+        XCTFail("the tool call is not in the transcript")
     }
 
     @MainActor
