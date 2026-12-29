@@ -546,7 +546,7 @@ would; it does not give it the password.
   judge a turn by the whole conversation, not only by the part after their mark.
   The conversation tool's `search` and `search_everything`, and the command
   line's search, leave every message of a private turn out
-  (`SearchAgentConversations`, flag `isPrivateIncluded`, `internal/agent/privateturn`);
+  (`SearchAgentConversations`, flag `isPrivateIncluded`, `internal/models/privateturn`);
   only a tap on the dashboard or the phone app searches them, and a turn whose
   subagent read a note counts as private there too. The lock-screen
   notification for the answer of a private turn says "Your answer is ready".
