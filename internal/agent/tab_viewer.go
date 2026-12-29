@@ -155,17 +155,10 @@ func (self *Agent) tellViewers(agentId string) {
 	room.tellMutex.Lock()
 	defer room.tellMutex.Unlock()
 	tab := self.tabFor(agentId)
-	room.mutex.Lock()
-	tabs := append([]TabListing{}, room.tabs...)
+	tabs, controller, viewers := room.current()
 	if tab == nil {
 		tabs = nil
 	}
-	controller := room.controller
-	viewers := make(map[TabViewer]string, len(room.viewers))
-	for viewer, watching := range room.viewers {
-		viewers[viewer] = watching
-	}
-	room.mutex.Unlock()
 	for viewer, watching := range viewers {
 		state := tabViewerState{
 			Type: "state", IsConnected: tab != nil, CanCast: tab != nil && tab.canCast.Load(),
@@ -179,18 +172,39 @@ func (self *Agent) tellViewers(agentId string) {
 	}
 }
 
+// current is a copy of what the viewers are told.
+func (self *tabRoom) current() ([]TabListing, string, map[TabViewer]string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	viewers := make(map[TabViewer]string, len(self.viewers))
+	for viewer, watching := range self.viewers {
+		viewers[viewer] = watching
+	}
+	return append([]TabListing{}, self.tabs...), self.controller, viewers
+}
+
 // AddTabViewer opens a view of the person's browser, watching nothing until
 // the viewer says which tab.
 func (self *Agent) AddTabViewer(agentId string, viewer TabViewer) {
 	room := self.roomFor(agentId)
-	room.mutex.Lock()
-	room.viewers[viewer] = ""
-	if room.lapse != nil {
-		room.lapse.Stop()
-		room.lapse = nil
-	}
-	room.mutex.Unlock()
+	room.addViewer(viewer)
 	self.tellViewers(agentId)
+}
+
+// addViewer adds a view, which keeps a taken over tab from going back.
+func (self *tabRoom) addViewer(viewer TabViewer) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.viewers[viewer] = ""
+	self.stopLapseLocked()
+}
+
+// stopLapseLocked is called with the room's lock held.
+func (self *tabRoom) stopLapseLocked() {
+	if self.lapse != nil {
+		self.lapse.Stop()
+		self.lapse = nil
+	}
 }
 
 // RemoveTabViewer closes a view. The last view of a tab stops its stream,
@@ -201,34 +215,46 @@ func (self *Agent) RemoveTabViewer(agentId string, viewer TabViewer) {
 	if room == nil {
 		return
 	}
-	room.mutex.Lock()
-	delete(room.viewers, viewer)
-	if len(room.viewers) == 0 && room.controller == TabControllerPerson && room.lapse == nil {
-		var lapse *time.Timer
-		lapse = time.AfterFunc(room.lapseAfter, func() {
-			room.mutex.Lock()
-			// A timer stopped while this waited for the lock, or replaced
-			// by a newer one, does nothing.
-			if room.lapse != lapse {
-				room.mutex.Unlock()
-				return
-			}
-			isLapsed := len(room.viewers) == 0 && room.controller == TabControllerPerson
-			if isLapsed {
-				room.controller = TabControllerAgent
-			}
-			room.lapse = nil
-			room.mutex.Unlock()
-			if isLapsed {
-				// The phone's layout ended when its view closed.
-				log.Noticef("a taken over tab went back to the agent: nobody was watching it")
-			}
-		})
-		room.lapse = lapse
-	}
-	room.mutex.Unlock()
+	room.removeViewer(viewer)
 	self.endEmulation(agentId, viewer)
 	self.recast(agentId)
+}
+
+// removeViewer drops a view, and starts the wait that gives a taken over tab
+// back when it was the last one.
+func (self *tabRoom) removeViewer(viewer TabViewer) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	delete(self.viewers, viewer)
+	if len(self.viewers) != 0 || self.controller != TabControllerPerson || self.lapse != nil {
+		return
+	}
+	var lapse *time.Timer
+	lapse = time.AfterFunc(self.lapseAfter, func() {
+		if self.lapseUnwatched(&lapse) {
+			// The phone's layout ended when its view closed.
+			log.Noticef("a taken over tab went back to the agent: nobody was watching it")
+		}
+	})
+	self.lapse = lapse
+}
+
+// lapseUnwatched gives the tab back to the agent if nobody watches it, and
+// says whether it did. The timer is a pointer so it is read under the lock.
+func (self *tabRoom) lapseUnwatched(lapse **time.Timer) bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	// A timer stopped while this waited for the lock, or replaced by a
+	// newer one, does nothing.
+	if self.lapse != *lapse {
+		return false
+	}
+	isLapsed := len(self.viewers) == 0 && self.controller == TabControllerPerson
+	if isLapsed {
+		self.controller = TabControllerAgent
+	}
+	self.lapse = nil
+	return isLapsed
 }
 
 // WatchTab is a viewer saying which tab it watches: one the extension
@@ -238,28 +264,37 @@ func (self *Agent) WatchTab(agentId string, viewer TabViewer, tab string) {
 	if room == nil {
 		return
 	}
-	room.mutex.Lock()
-	if _, isOpen := room.viewers[viewer]; !isOpen {
-		room.mutex.Unlock()
+	isOpen, isMoved := room.watch(viewer, tab)
+	if !isOpen {
 		return
 	}
-	isListed := false
-	for _, listing := range room.tabs {
-		if listing.Tab == tab {
-			isListed = true
-			break
-		}
-	}
-	isMoved := isListed && room.viewers[viewer] != tab
-	if isListed {
-		room.viewers[viewer] = tab
-	}
-	room.mutex.Unlock()
 	if isMoved {
 		self.endEmulation(agentId, viewer)
 	}
 	self.recast(agentId)
 	self.tellViewers(agentId)
+}
+
+// watch points a view at a listed tab. It says whether the view is open, and
+// whether it moved.
+func (self *tabRoom) watch(viewer TabViewer, tab string) (bool, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if _, isOpen := self.viewers[viewer]; !isOpen {
+		return false, false
+	}
+	isListed := false
+	for _, listing := range self.tabs {
+		if listing.Tab == tab {
+			isListed = true
+			break
+		}
+	}
+	isMoved := isListed && self.viewers[viewer] != tab
+	if isListed {
+		self.viewers[viewer] = tab
+	}
+	return true, isMoved
 }
 
 // recast asks the extension to stream exactly the tabs somebody watches.
@@ -271,34 +306,7 @@ func (self *Agent) recast(agentId string) {
 	room.castMutex.Lock()
 	defer room.castMutex.Unlock()
 	tab := self.castingTab(agentId)
-	room.mutex.Lock()
-	wanted := map[string]bool{}
-	for _, watching := range room.viewers {
-		if watching != "" {
-			wanted[watching] = true
-		}
-	}
-	var starting, stopping []string
-	for watching := range wanted {
-		if !room.casting[watching] {
-			starting = append(starting, watching)
-		}
-	}
-	for casting := range room.casting {
-		if !wanted[casting] {
-			stopping = append(stopping, casting)
-		}
-	}
-	if tab == nil {
-		// Nothing to ask: the streams start when a browser that can cast
-		// connects (castAgain).
-		room.casting = map[string]bool{}
-		room.mutex.Unlock()
-		return
-	}
-	room.casting = wanted
-	emulation := room.emulation
-	room.mutex.Unlock()
+	starting, stopping, emulation := room.planCasts(tab != nil)
 	for _, watching := range starting {
 		tab.sendCast(watching, true)
 		// A stream started again is laid out again: the new one starts as
@@ -312,6 +320,37 @@ func (self *Agent) recast(agentId string) {
 	}
 }
 
+// planCasts records the streams the viewers want as asked for, and says which
+// to start and stop, and how the tab is laid out. With no browser to ask,
+// none are: they start when one that can cast connects (castAgain).
+func (self *tabRoom) planCasts(canAsk bool) ([]string, []string, *tabEmulation) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if !canAsk {
+		self.casting = map[string]bool{}
+		return nil, nil, nil
+	}
+	wanted := map[string]bool{}
+	for _, watching := range self.viewers {
+		if watching != "" {
+			wanted[watching] = true
+		}
+	}
+	var starting, stopping []string
+	for watching := range wanted {
+		if !self.casting[watching] {
+			starting = append(starting, watching)
+		}
+	}
+	for casting := range self.casting {
+		if !wanted[casting] {
+			stopping = append(stopping, casting)
+		}
+	}
+	self.casting = wanted
+	return starting, stopping, self.emulation
+}
+
 // castAgain asks a newly connected browser for the streams the viewers
 // want: the old connection's streams ended with it.
 func (self *Agent) castAgain(agentId string) {
@@ -319,13 +358,18 @@ func (self *Agent) castAgain(agentId string) {
 	if room == nil {
 		return
 	}
-	room.castMutex.Lock()
-	room.mutex.Lock()
-	room.casting = map[string]bool{}
-	room.mutex.Unlock()
-	room.castMutex.Unlock()
+	room.forgetCasts()
 	self.recast(agentId)
 	self.tellViewers(agentId)
+}
+
+// forgetCasts forgets the streams asked of a connection that is gone.
+func (self *tabRoom) forgetCasts() {
+	self.castMutex.Lock()
+	defer self.castMutex.Unlock()
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.casting = map[string]bool{}
 }
 
 // tabCastMessage asks the extension to stream a tab, or to stop.
@@ -399,15 +443,7 @@ func (self *Agent) TabFrame(agentId string, connection TabConnection, tab, data 
 	if room == nil {
 		return
 	}
-	room.mutex.Lock()
-	var watchers []TabViewer
-	for viewer, watching := range room.viewers {
-		if watching == tab {
-			watchers = append(watchers, viewer)
-		}
-	}
-	isStray := !room.casting[tab] && time.Since(room.strayStopAt[tab]) > 5*time.Second
-	room.mutex.Unlock()
+	watchers, isStray := room.watchersOf(tab)
 	if isStray {
 		self.stopStray(room, attached, tab)
 	}
@@ -420,30 +456,62 @@ func (self *Agent) TabFrame(agentId string, connection TabConnection, tab, data 
 	}
 }
 
+// watchersOf is the views of a tab, and whether its stream is one nobody
+// asked for.
+func (self *tabRoom) watchersOf(tab string) ([]TabViewer, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	var watchers []TabViewer
+	for viewer, watching := range self.viewers {
+		if watching == tab {
+			watchers = append(watchers, viewer)
+		}
+	}
+	return watchers, self.isStrayLocked(tab)
+}
+
+// isStrayLocked is called with the room's lock held.
+func (self *tabRoom) isStrayLocked(tab string) bool {
+	return !self.casting[tab] && time.Since(self.strayStopAt[tab]) > 5*time.Second
+}
+
 // stopStray stops a stream nobody asked for, left by a stop that crossed a
 // start, once in a while rather than for every picture. It is decided again
 // under the cast lock, so a start that came in meanwhile is not undone.
 func (self *Agent) stopStray(room *tabRoom, attached *attachedTab, tab string) {
 	room.castMutex.Lock()
 	defer room.castMutex.Unlock()
-	room.mutex.Lock()
-	isStray := !room.casting[tab] && time.Since(room.strayStopAt[tab]) > 5*time.Second
-	if isStray {
-		room.strayStopAt[tab] = time.Now()
-	}
-	room.mutex.Unlock()
-	if isStray {
+	if room.markStrayStop(tab) {
 		attached.sendCast(tab, false)
 	}
+}
+
+// markStrayStop notes that a stray stream is being stopped, if it still is one.
+func (self *tabRoom) markStrayStop(tab string) bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	isStray := self.isStrayLocked(tab)
+	if isStray {
+		self.strayStopAt[tab] = time.Now()
+	}
+	return isStray
 }
 
 // UpdateTabList is the extension saying which tabs the agent may act in.
 func (self *Agent) UpdateTabList(agentId string, tabs []TabListing) {
 	room := self.roomFor(agentId)
-	room.mutex.Lock()
-	room.tabs = append([]TabListing{}, tabs...)
+	room.setTabs(tabs)
+	self.recast(agentId)
+	self.tellViewers(agentId)
+}
+
+// setTabs keeps the listed tabs.
+func (self *tabRoom) setTabs(tabs []TabListing) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.tabs = append([]TabListing{}, tabs...)
 	// A view of a tab that has gone watches nothing.
-	for viewer, watching := range room.viewers {
+	for viewer, watching := range self.viewers {
 		isListed := false
 		for _, listing := range tabs {
 			if listing.Tab == watching {
@@ -452,12 +520,9 @@ func (self *Agent) UpdateTabList(agentId string, tabs []TabListing) {
 			}
 		}
 		if !isListed {
-			room.viewers[viewer] = ""
+			self.viewers[viewer] = ""
 		}
 	}
-	room.mutex.Unlock()
-	self.recast(agentId)
-	self.tellViewers(agentId)
 }
 
 // A phone's view is between these sizes, in CSS pixels: wider, the tab is
@@ -484,24 +549,10 @@ func (self *Agent) SetTabViewport(agentId string, viewer TabViewer, width, heigh
 	}
 	room.castMutex.Lock()
 	defer room.castMutex.Unlock()
-	room.mutex.Lock()
-	watching, isOpen := room.viewers[viewer]
-	previous := room.emulation
-	var next *tabEmulation
-	if isOpen && watching != "" && room.controller == TabControllerPerson && width >= mobileWidthLeast && width <= mobileWidthMost && height > 0 {
-		next = &tabEmulation{viewer: viewer, tab: watching, width: width, height: min(max(height, mobileHeightLeast), mobileHeightMost)}
-	}
-	// Another view's phone is not this one's to undo, and a size barely
-	// changed is the same size.
-	if (next == nil && previous != nil && previous.viewer != viewer) || (next != nil && previous != nil && next.viewer == previous.viewer && next.tab == previous.tab &&
-		math.Abs(next.width-previous.width) < viewportChangeLeast && math.Abs(next.height-previous.height) < viewportChangeLeast) {
-		room.mutex.Unlock()
+	previous, next, isChanged := room.setViewport(viewer, width, height)
+	if !isChanged {
 		return
 	}
-	// Recorded whether or not the browser is there to be told: a browser
-	// that connects later is laid out as it is now (recast).
-	room.emulation = next
-	room.mutex.Unlock()
 	tab := self.castingTab(agentId)
 	if tab == nil {
 		return
@@ -514,6 +565,29 @@ func (self *Agent) SetTabViewport(agentId string, viewer TabViewer, width, heigh
 	}
 }
 
+// setViewport records the layout a view asks for. It gives the layout before,
+// the one now, and whether the browser needs telling.
+func (self *tabRoom) setViewport(viewer TabViewer, width, height float64) (*tabEmulation, *tabEmulation, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	watching, isOpen := self.viewers[viewer]
+	previous := self.emulation
+	var next *tabEmulation
+	if isOpen && watching != "" && self.controller == TabControllerPerson && width >= mobileWidthLeast && width <= mobileWidthMost && height > 0 {
+		next = &tabEmulation{viewer: viewer, tab: watching, width: width, height: min(max(height, mobileHeightLeast), mobileHeightMost)}
+	}
+	// Another view's phone is not this one's to undo, and a size barely
+	// changed is the same size.
+	if (next == nil && previous != nil && previous.viewer != viewer) || (next != nil && previous != nil && next.viewer == previous.viewer && next.tab == previous.tab &&
+		math.Abs(next.width-previous.width) < viewportChangeLeast && math.Abs(next.height-previous.height) < viewportChangeLeast) {
+		return previous, next, false
+	}
+	// Recorded whether or not the browser is there to be told: a browser
+	// that connects later is laid out as it is now (recast).
+	self.emulation = next
+	return previous, next, true
+}
+
 // endEmulation lays the tab back out as it is, when the phone that held it
 // let go, went, or stopped watching it; viewer nil ends it whoever set it.
 func (self *Agent) endEmulation(agentId string, viewer TabViewer) {
@@ -523,17 +597,26 @@ func (self *Agent) endEmulation(agentId string, viewer TabViewer) {
 	}
 	room.castMutex.Lock()
 	defer room.castMutex.Unlock()
-	room.mutex.Lock()
-	ended := room.emulation
-	if ended == nil || (viewer != nil && ended.viewer != viewer) {
-		room.mutex.Unlock()
+	ended := room.takeEmulation(viewer)
+	if ended == nil {
 		return
 	}
-	room.emulation = nil
-	room.mutex.Unlock()
 	if tab := self.castingTab(agentId); tab != nil {
 		tab.sendEmulate(ended.tab, nil)
 	}
+}
+
+// takeEmulation ends the layout a view set, or any with viewer nil, and gives
+// what ended.
+func (self *tabRoom) takeEmulation(viewer TabViewer) *tabEmulation {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	ended := self.emulation
+	if ended == nil || (viewer != nil && ended.viewer != viewer) {
+		return nil
+	}
+	self.emulation = nil
+	return ended
 }
 
 // TabList is the tabs the extension last listed.
@@ -555,16 +638,20 @@ func (self *Agent) TakeOverTab(agentId string) bool {
 	if self.castingTab(agentId) == nil {
 		return false
 	}
-	room := self.roomFor(agentId)
-	room.mutex.Lock()
-	isNewlyHeld := room.controller != TabControllerPerson
-	room.controller = TabControllerPerson
-	room.mutex.Unlock()
-	if isNewlyHeld {
+	if self.roomFor(agentId).holdForPerson() {
 		log.Noticef("the person took over their browser tab")
 	}
 	self.tellViewers(agentId)
 	return true
+}
+
+// holdForPerson gives the person the tab, and says whether they did not have it.
+func (self *tabRoom) holdForPerson() bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	isNewlyHeld := self.controller != TabControllerPerson
+	self.controller = TabControllerPerson
+	return isNewlyHeld
 }
 
 // CastEnded is the extension saying a stream ended on its own: Chrome let
@@ -580,21 +667,26 @@ func (self *Agent) CastEnded(agentId string, connection TabConnection, tab strin
 	if room == nil {
 		return
 	}
-	room.castMutex.Lock()
-	room.mutex.Lock()
-	delete(room.casting, tab)
+	room.endCast(tab)
+	self.tellViewers(agentId)
+}
+
+// endCast forgets a stream that ended on its own.
+func (self *tabRoom) endCast(tab string) {
+	self.castMutex.Lock()
+	defer self.castMutex.Unlock()
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	delete(self.casting, tab)
 	// Chrome put the layout back with the debugger.
-	if room.emulation != nil && room.emulation.tab == tab {
-		room.emulation = nil
+	if self.emulation != nil && self.emulation.tab == tab {
+		self.emulation = nil
 	}
-	for viewer, watching := range room.viewers {
+	for viewer, watching := range self.viewers {
 		if watching == tab {
-			room.viewers[viewer] = ""
+			self.viewers[viewer] = ""
 		}
 	}
-	room.mutex.Unlock()
-	room.castMutex.Unlock()
-	self.tellViewers(agentId)
 }
 
 // HandBackTab gives the tab back to the agent. It says whether the person
@@ -604,19 +696,22 @@ func (self *Agent) HandBackTab(agentId string) bool {
 	if room == nil {
 		return false
 	}
-	room.mutex.Lock()
-	wasHeld := room.controller == TabControllerPerson
-	room.controller = TabControllerAgent
-	if room.lapse != nil {
-		room.lapse.Stop()
-		room.lapse = nil
-	}
-	room.mutex.Unlock()
+	wasHeld := room.giveBack()
 	if wasHeld {
 		log.Noticef("the person handed their browser tab back")
 	}
 	self.endEmulation(agentId, nil)
 	self.tellViewers(agentId)
+	return wasHeld
+}
+
+// giveBack gives the tab to the agent, and says whether the person held it.
+func (self *tabRoom) giveBack() bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	wasHeld := self.controller == TabControllerPerson
+	self.controller = TabControllerAgent
+	self.stopLapseLocked()
 	return wasHeld
 }
 
@@ -665,10 +760,7 @@ func (self *Agent) TabInput(agentId string, viewer TabViewer, input TabInputMess
 	if room == nil {
 		return
 	}
-	room.mutex.Lock()
-	watching, isOpen := room.viewers[viewer]
-	isHeld := room.controller == TabControllerPerson
-	room.mutex.Unlock()
+	watching, isOpen, isHeld := room.viewing(viewer)
 	if !isOpen || !isHeld || watching == "" {
 		return
 	}
@@ -683,4 +775,13 @@ func (self *Agent) TabInput(agentId string, viewer TabViewer, input TabInputMess
 	input.Tab = number
 	encoded, _ := json.Marshal(input)
 	_ = tab.connection.Send(encoded)
+}
+
+// viewing is what a view watches, whether it is open, and whether the person
+// holds the tab.
+func (self *tabRoom) viewing(viewer TabViewer) (string, bool, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	watching, isOpen := self.viewers[viewer]
+	return watching, isOpen, self.controller == TabControllerPerson
 }

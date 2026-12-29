@@ -87,24 +87,30 @@ type finishingSignIn struct {
 }
 
 func lockFinishing(signInId string) func() {
+	entry := joinFinishing(signInId)
+	entry.mutex.Lock()
+	return func() {
+		entry.mutex.Unlock()
+		finishing.Lock()
+		defer finishing.Unlock()
+		entry.callerCount--
+		if entry.callerCount == 0 {
+			delete(finishing.byID, signInId)
+		}
+	}
+}
+
+// joinFinishing gives the sign-in's entry, counting one more caller of it.
+func joinFinishing(signInId string) *finishingSignIn {
 	finishing.Lock()
+	defer finishing.Unlock()
 	entry := finishing.byID[signInId]
 	if entry == nil {
 		entry = &finishingSignIn{}
 		finishing.byID[signInId] = entry
 	}
 	entry.callerCount++
-	finishing.Unlock()
-	entry.mutex.Lock()
-	return func() {
-		entry.mutex.Unlock()
-		finishing.Lock()
-		entry.callerCount--
-		if entry.callerCount == 0 {
-			delete(finishing.byID, signInId)
-		}
-		finishing.Unlock()
-	}
+	return entry
 }
 
 func (self *graph) BeginAgentProviderSignIn(ctx context.Context, arguments BeginAgentProviderSignInArguments) (*AgentProviderSignInView, error) {

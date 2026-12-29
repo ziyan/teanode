@@ -659,19 +659,25 @@ func (self *FilledValues) HasSecretHost(tab, host string) bool {
 	return false
 }
 
+// rememberedValues is the text of every value still remembered.
+func (self *FilledValues) rememberedValues() []string {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.forgetExpiredLocked()
+	values := make([]string, 0, len(self.values))
+	for _, value := range self.values {
+		values = append(values, value.text)
+	}
+	return values
+}
+
 // Scrub replaces every remembered value in the text with [hidden], in every
 // form writtenForms lists.
 func (self *FilledValues) Scrub(text string) string {
 	if self == nil || text == "" {
 		return text
 	}
-	self.mutex.Lock()
-	self.forgetExpiredLocked()
-	values := make([]string, 0, len(self.values))
-	for _, value := range self.values {
-		values = append(values, value.text)
-	}
-	self.mutex.Unlock()
+	values := self.rememberedValues()
 	if len(values) == 0 {
 		return text
 	}

@@ -189,9 +189,9 @@ func (self *Client) Initialize(ctx context.Context, clientName, clientVersion st
 		return nil, err
 	}
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.server = result.ServerInfo
 	self.ready = true
-	self.mutex.Unlock()
 	return &result.ServerInfo, nil
 }
 

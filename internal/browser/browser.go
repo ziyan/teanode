@@ -115,19 +115,23 @@ func guardHost(host string, allowed []*net.IPNet) error {
 
 // Close ends every context and the connection.
 func (self *Browser) Close() error {
-	self.mutex.Lock()
-	contexts := make([]*Context, 0, len(self.contexts))
-	for _, context := range self.contexts {
-		contexts = append(contexts, context)
-	}
-	self.mutex.Unlock()
-	for _, context := range contexts {
+	for _, context := range self.listContexts() {
 		_ = context.Close()
 	}
 	if self.proxy != nil {
 		self.proxy.Close()
 	}
 	return self.connection.close()
+}
+
+func (self *Browser) listContexts() []*Context {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	contexts := make([]*Context, 0, len(self.contexts))
+	for _, context := range self.contexts {
+		contexts = append(contexts, context)
+	}
+	return contexts
 }
 
 // Context is a fresh, isolated browser context with one page in it: no
@@ -185,8 +189,8 @@ func (self *Browser) NewContext(ctx context.Context) (*Context, error) {
 	page := &Context{browser: self, contextId: opened.contextId, targetId: opened.targetId, sessionId: opened.sessionId, lastAt: time.Now(), filledWatch: make(chan struct{}), pageDone: make(chan struct{})}
 	go page.guardRequests(opened.sessionId, page.pageDone)
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.contexts[opened.contextId] = page
-	self.mutex.Unlock()
 	return page, nil
 }
 
@@ -253,10 +257,7 @@ func (self *Context) session() string {
 // its page, so a site it ran a script on is not filled again until this is
 // done (see CheckNotScripted); the values to hide from the model stay hidden.
 func (self *Context) Reset(ctx context.Context) error {
-	self.mutex.Lock()
-	closed := self.closed
-	self.mutex.Unlock()
-	if closed {
+	if self.isClosed() {
 		return fmt.Errorf("browser: the page is closed")
 	}
 	// The new page first, so that a failure leaves the old one as it was.
@@ -264,13 +265,48 @@ func (self *Context) Reset(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	self.mutex.Lock()
-	if self.closed {
-		self.mutex.Unlock()
+	old, fresh, isReplaced := self.replacePage(opened)
+	if !isReplaced {
 		_ = self.browser.connection.call(ctx, "", "Target.disposeBrowserContext", map[string]any{"browserContextId": opened.contextId}, nil)
 		return fmt.Errorf("browser: the page is closed")
 	}
-	oldContextID, oldWatch, oldDone, held := self.contextId, self.filledWatch, self.pageDone, self.heldPasskey
+	self.browser.moveContext(old.contextId, opened.contextId, self)
+	go self.guardRequests(opened.sessionId, fresh)
+	// What the old page started ends with it.
+	if old.heldPasskey != nil {
+		close(old.heldPasskey.done)
+	}
+	close(old.filledWatch)
+	close(old.pageDone)
+	self.filled.ForgetPages()
+	disposeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	return self.browser.connection.call(disposeCtx, "", "Target.disposeBrowserContext", map[string]any{"browserContextId": old.contextId}, nil)
+}
+
+func (self *Context) isClosed() bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.closed
+}
+
+// pageParts is what has to be ended when a page is replaced or closed.
+type pageParts struct {
+	contextId   string
+	filledWatch chan struct{}
+	pageDone    chan struct{}
+	heldPasskey *heldPasskey
+}
+
+// replacePage makes opened the page this value drives, unless it is closed. It
+// gives what the old page had, and the new page's done channel.
+func (self *Context) replacePage(opened *openedPage) (pageParts, chan struct{}, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.closed {
+		return pageParts{}, nil, false
+	}
+	old := pageParts{contextId: self.contextId, filledWatch: self.filledWatch, pageDone: self.pageDone, heldPasskey: self.heldPasskey}
 	self.contextId, self.targetId, self.sessionId = opened.contextId, opened.targetId, opened.sessionId
 	self.pageDone = make(chan struct{})
 	self.filledWatch = make(chan struct{})
@@ -280,23 +316,20 @@ func (self *Context) Reset(ctx context.Context) error {
 	self.knownEntryIDs = nil
 	self.heldPasskey = nil
 	self.lastAt = time.Now()
-	fresh := self.pageDone
-	self.mutex.Unlock()
-	self.browser.mutex.Lock()
-	delete(self.browser.contexts, oldContextID)
-	self.browser.contexts[opened.contextId] = self
-	self.browser.mutex.Unlock()
-	go self.guardRequests(opened.sessionId, fresh)
-	// What the old page started ends with it.
-	if held != nil {
-		close(held.done)
-	}
-	close(oldWatch)
-	close(oldDone)
-	self.filled.ForgetPages()
-	disposeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
-	return self.browser.connection.call(disposeCtx, "", "Target.disposeBrowserContext", map[string]any{"browserContextId": oldContextID}, nil)
+	return old, self.pageDone, true
+}
+
+func (self *Browser) moveContext(oldContextId, contextId string, page *Context) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	delete(self.contexts, oldContextId)
+	self.contexts[contextId] = page
+}
+
+func (self *Browser) forgetContext(contextId string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	delete(self.contexts, contextId)
 }
 
 // guardRequests answers every paused request of one session: continued when
@@ -388,8 +421,8 @@ func (self *Context) allowed(address string) error {
 
 func (self *Context) touch() {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.lastAt = time.Now()
-	self.mutex.Unlock()
 }
 
 // LastUsed is when the context last did anything, for the idle sweep.
@@ -401,31 +434,36 @@ func (self *Context) LastUsed() time.Time {
 
 // Close discards the context and everything in it.
 func (self *Context) Close() error {
-	self.mutex.Lock()
-	if self.closed {
-		self.mutex.Unlock()
+	parts, isFirstClose := self.markClosed()
+	if !isFirstClose {
 		return nil
 	}
-	self.closed = true
-	held := self.heldPasskey
-	self.heldPasskey = nil
-	contextID, watch, done := self.contextId, self.filledWatch, self.pageDone
-	self.mutex.Unlock()
-	if held != nil {
-		close(held.done)
+	if parts.heldPasskey != nil {
+		close(parts.heldPasskey.done)
 	}
-	if watch != nil {
-		close(watch)
+	if parts.filledWatch != nil {
+		close(parts.filledWatch)
 	}
-	if done != nil {
-		close(done)
+	if parts.pageDone != nil {
+		close(parts.pageDone)
 	}
-	self.browser.mutex.Lock()
-	delete(self.browser.contexts, contextID)
-	self.browser.mutex.Unlock()
+	self.browser.forgetContext(parts.contextId)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return self.browser.connection.call(ctx, "", "Target.disposeBrowserContext", map[string]any{"browserContextId": contextID}, nil)
+	return self.browser.connection.call(ctx, "", "Target.disposeBrowserContext", map[string]any{"browserContextId": parts.contextId}, nil)
+}
+
+// markClosed closes the value once, and gives what its page had.
+func (self *Context) markClosed() (pageParts, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.closed {
+		return pageParts{}, false
+	}
+	self.closed = true
+	parts := pageParts{contextId: self.contextId, filledWatch: self.filledWatch, pageDone: self.pageDone, heldPasskey: self.heldPasskey}
+	self.heldPasskey = nil
+	return parts, true
 }
 
 // Location is where a navigation ended.
@@ -867,11 +905,15 @@ func (self *Context) evaluate(ctx context.Context, expression string, result any
 }
 
 func (self *Context) call(ctx context.Context, method string, params any, result any) error {
-	self.mutex.Lock()
-	closed, sessionId := self.closed, self.sessionId
-	self.mutex.Unlock()
+	closed, sessionId := self.closedAndSession()
 	if closed {
 		return fmt.Errorf("browser: the page is closed")
 	}
 	return self.browser.connection.call(ctx, sessionId, method, params, result)
+}
+
+func (self *Context) closedAndSession() (bool, string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.closed, self.sessionId
 }

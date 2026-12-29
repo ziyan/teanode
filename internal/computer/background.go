@@ -177,9 +177,25 @@ func NewBackgroundCommands() *BackgroundCommands {
 // listen makes notify the way endings are told, and says again every ending
 // not yet acknowledged. It returns what undoes it.
 func (self *BackgroundCommands) listen(notify func(*BackgroundStatus)) func() {
+	listener, unheard := self.setNotify(notify)
+	for _, status := range unheard {
+		notify(status)
+	}
+	return func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		if self.listener == listener {
+			self.notify = nil
+		}
+	}
+}
+
+// setNotify makes notify the listener, and gives its number and the endings
+// nobody has heard.
+func (self *BackgroundCommands) setNotify(notify func(*BackgroundStatus)) (int64, []*BackgroundStatus) {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.listener++
-	listener := self.listener
 	self.notify = notify
 	var unheard []*BackgroundStatus
 	for _, held := range self.sortedLocked() {
@@ -187,17 +203,7 @@ func (self *BackgroundCommands) listen(notify func(*BackgroundStatus)) func() {
 			unheard = append(unheard, held.statusLocked(endedTailBytes))
 		}
 	}
-	self.mutex.Unlock()
-	for _, status := range unheard {
-		notify(status)
-	}
-	return func() {
-		self.mutex.Lock()
-		if self.listener == listener {
-			self.notify = nil
-		}
-		self.mutex.Unlock()
-	}
+	return self.listener, unheard
 }
 
 // adopt takes a started process into the registry: from here on it runs
@@ -264,13 +270,16 @@ func (self *BackgroundCommands) forgetLocked() {
 
 // ended records how one ended and tells the server, when one is connected.
 func (self *BackgroundCommands) ended(held *backgroundCommand) {
-	self.mutex.Lock()
-	notify := self.notify
-	status := held.statusLocked(endedTailBytes)
-	self.mutex.Unlock()
+	notify, status := self.endedStatus(held)
 	if notify != nil && !status.IsAcknowledged {
 		notify(status)
 	}
+}
+
+func (self *BackgroundCommands) endedStatus(held *backgroundCommand) (func(*BackgroundStatus), *BackgroundStatus) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.notify, held.statusLocked(endedTailBytes)
 }
 
 func (self *BackgroundCommands) find(id string) (*backgroundCommand, error) {
@@ -330,22 +339,10 @@ func (self *BackgroundCommands) read(arguments *BackgroundReadArguments) (*Backg
 
 // stopOne asks one to end, and kills its group when it will not.
 func (self *BackgroundCommands) stopOne(arguments *BackgroundStopArguments) (*BackgroundStatus, error) {
-	self.mutex.Lock()
-	held, err := self.find(arguments.ID)
-	if err != nil {
-		self.mutex.Unlock()
-		return nil, err
+	held, status, err := self.markStopping(arguments)
+	if err != nil || status != nil {
+		return status, err
 	}
-	if arguments.IsAcknowledged {
-		held.isAcknowledged = true
-	}
-	if held.hasEnded() {
-		status := held.statusLocked(-1)
-		self.mutex.Unlock()
-		return status, nil
-	}
-	held.stopReason = BackgroundStopReasonStopped
-	self.mutex.Unlock()
 
 	terminate(held.process)
 	select {
@@ -354,9 +351,32 @@ func (self *BackgroundCommands) stopOne(arguments *BackgroundStopArguments) (*Ba
 		held.stop()
 		<-held.done
 	}
+	return self.statusOf(held), nil
+}
+
+// markStopping records that one is being stopped. The status is given instead
+// when it has already ended.
+func (self *BackgroundCommands) markStopping(arguments *BackgroundStopArguments) (*backgroundCommand, *BackgroundStatus, error) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
-	return held.statusLocked(-1), nil
+	held, err := self.find(arguments.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if arguments.IsAcknowledged {
+		held.isAcknowledged = true
+	}
+	if held.hasEnded() {
+		return held, held.statusLocked(-1), nil
+	}
+	held.stopReason = BackgroundStopReasonStopped
+	return held, nil, nil
+}
+
+func (self *BackgroundCommands) statusOf(held *backgroundCommand) *BackgroundStatus {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return held.statusLocked(-1)
 }
 
 // acknowledge marks endings the server has heard about.
@@ -373,15 +393,7 @@ func (self *BackgroundCommands) acknowledge(arguments *BackgroundAcknowledgeArgu
 
 // Close kills every one still running, for the program ending.
 func (self *BackgroundCommands) Close() {
-	self.mutex.Lock()
-	var running []*backgroundCommand
-	for _, held := range self.commands {
-		if !held.hasEnded() {
-			held.stopReason = BackgroundStopReasonShutdown
-			running = append(running, held)
-		}
-	}
-	self.mutex.Unlock()
+	running := self.markShutdown()
 	for _, held := range running {
 		held.stop()
 	}
@@ -396,6 +408,20 @@ func (self *BackgroundCommands) Close() {
 	for _, held := range self.commands {
 		held.discard()
 	}
+}
+
+// markShutdown gives the ones still running, marked as ended by the shutdown.
+func (self *BackgroundCommands) markShutdown() []*backgroundCommand {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	var running []*backgroundCommand
+	for _, held := range self.commands {
+		if !held.hasEnded() {
+			held.stopReason = BackgroundStopReasonShutdown
+			running = append(running, held)
+		}
+	}
+	return running
 }
 
 // sortedLocked is every one, newest first. Called with the lock held.

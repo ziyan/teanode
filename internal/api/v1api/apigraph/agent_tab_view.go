@@ -82,19 +82,27 @@ func (self *tabViewerSocket) Send(message []byte) error {
 // SendState keeps how things stand for the writer, replacing a state it
 // has not written yet.
 func (self *tabViewerSocket) SendState(message []byte) {
-	self.frameMutex.Lock()
-	self.pendingState = message
-	self.frameMutex.Unlock()
+	self.keepState(message)
 	self.wake()
+}
+
+func (self *tabViewerSocket) keepState(message []byte) {
+	self.frameMutex.Lock()
+	defer self.frameMutex.Unlock()
+	self.pendingState = message
 }
 
 // SendFrame keeps the picture for the writer, replacing one it has not
 // written yet.
 func (self *tabViewerSocket) SendFrame(message []byte) {
-	self.frameMutex.Lock()
-	self.pendingFrame = message
-	self.frameMutex.Unlock()
+	self.keepFrame(message)
 	self.wake()
+}
+
+func (self *tabViewerSocket) keepFrame(message []byte) {
+	self.frameMutex.Lock()
+	defer self.frameMutex.Unlock()
+	self.pendingFrame = message
 }
 
 // wake tells the writer there is a state or a picture.
@@ -118,10 +126,8 @@ func (self *tabViewerSocket) write() {
 		case message := <-self.messages:
 			batch = append(batch, message)
 		case <-self.ready:
-			self.frameMutex.Lock()
-			batch = append(batch, self.pendingState, self.pendingFrame)
-			self.pendingState, self.pendingFrame = nil, nil
-			self.frameMutex.Unlock()
+			state, frame := self.takePending()
+			batch = append(batch, state, frame)
 		}
 		for _, message := range batch {
 			if message == nil {
@@ -133,6 +139,15 @@ func (self *tabViewerSocket) write() {
 			}
 		}
 	}
+}
+
+// takePending gives the state and the picture not written yet, and forgets them.
+func (self *tabViewerSocket) takePending() ([]byte, []byte) {
+	self.frameMutex.Lock()
+	defer self.frameMutex.Unlock()
+	state, frame := self.pendingState, self.pendingFrame
+	self.pendingState, self.pendingFrame = nil, nil
+	return state, frame
 }
 
 // writeNow writes one message, waiting up to ten seconds.

@@ -75,17 +75,9 @@ func (self *graph) touchLocation(request *http.Request) {
 		return
 	}
 	now := time.Now()
-	self.locations.mutex.Lock()
-	if self.locations.last == nil {
-		self.locations.last = map[string]locationTouch{}
-	}
-	if last, ok := self.locations.last[username]; ok && now.Sub(last.at) < locationTouchInterval &&
-		last.timezone == timezone && last.locale == locale {
-		self.locations.mutex.Unlock()
+	if !self.locations.takeTouchTurn(username, timezone, locale, now) {
 		return
 	}
-	self.locations.last[username] = locationTouch{at: now, timezone: timezone, locale: locale}
-	self.locations.mutex.Unlock()
 
 	if err := self.database.Transaction(func(tx db.Transaction) error {
 		user, err := tx.GetUserByUsername(username)
@@ -96,6 +88,22 @@ func (self *graph) touchLocation(request *http.Request) {
 	}); err != nil {
 		log.Warningf("cannot record where %s is: %s", username, err)
 	}
+}
+
+// takeTouchTurn says whether there is something to write for the account, and
+// if so records it as written.
+func (self *locationTouches) takeTouchTurn(username, timezone, locale string, now time.Time) bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.last == nil {
+		self.last = map[string]locationTouch{}
+	}
+	if last, ok := self.last[username]; ok && now.Sub(last.at) < locationTouchInterval &&
+		last.timezone == timezone && last.locale == locale {
+		return false
+	}
+	self.last[username] = locationTouch{at: now, timezone: timezone, locale: locale}
+	return true
 }
 
 // firstLanguage is the first tag of an Accept-Language header, reduced to

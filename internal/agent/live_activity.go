@@ -73,10 +73,7 @@ func (self *AskRun) RegisterLiveActivity(pushRegistration string) error {
 	if pushRegistration == "" {
 		return fmt.Errorf("agent: a Live Activity needs its registration")
 	}
-	self.mutex.Lock()
-	isFinished := self.finished
-	self.mutex.Unlock()
-	if isFinished {
+	if self.isFinished() {
 		return fmt.Errorf("agent: the turn has ended")
 	}
 	self.live.mutex.Lock()
@@ -97,8 +94,8 @@ func (self *AskRun) RegisterLiveActivity(pushRegistration string) error {
 // that says so.
 func (self *AskRun) leaveCardOpen() error {
 	self.live.mutex.Lock()
+	defer self.live.mutex.Unlock()
 	self.live.isCardLeftOpen = true
-	self.live.mutex.Unlock()
 	return ErrLeftOpen
 }
 
@@ -157,15 +154,10 @@ func (self *AskRun) queueLiveActivityLocked(pushRegistration string, update live
 // nothing is.
 func (self *AskRun) sendLiveActivities() {
 	for {
-		self.live.mutex.Lock()
-		pending := self.live.pending
-		self.live.pending = nil
+		pending := self.takePendingLiveActivities()
 		if len(pending) == 0 {
-			self.live.isSending = false
-			self.live.mutex.Unlock()
 			return
 		}
-		self.live.mutex.Unlock()
 		sender, err := self.agent.phoneSender()
 		if err != nil || sender == nil {
 			continue
@@ -174,6 +166,18 @@ func (self *AskRun) sendLiveActivities() {
 			self.agent.sendLiveActivity(sender, registration, update)
 		}
 	}
+}
+
+// takePendingLiveActivities empties the queue; an empty one ends the sender.
+func (self *AskRun) takePendingLiveActivities() map[string]liveActivityUpdate {
+	self.live.mutex.Lock()
+	defer self.live.mutex.Unlock()
+	pending := self.live.pending
+	self.live.pending = nil
+	if len(pending) == 0 {
+		self.live.isSending = false
+	}
+	return pending
 }
 
 // sendLiveActivity pushes one state to one Live Activity and waits for the

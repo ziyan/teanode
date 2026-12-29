@@ -193,8 +193,8 @@ func Everything(ctx context.Context, searchers []*Searcher, words string, option
 			defer group.Done()
 			found := searchOne(ctx, searcher, words, limit+1, timeout)
 			mutex.Lock()
+			defer mutex.Unlock()
 			outcomes[searcher.SearchArea] = found
-			mutex.Unlock()
 		}()
 	}
 	group.Wait()

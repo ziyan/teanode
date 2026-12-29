@@ -89,6 +89,73 @@ func (self *forwardedVideo) listWatchers() {
 	self.watcherList = list
 }
 
+func (self *forwardedVideo) removeWatcher(userId string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	delete(self.watchers, userId)
+	self.listWatchers()
+}
+
+func (self *forwardedVideo) addWatcher(watcher *videoWatcher) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.watchers[watcher.userId] = watcher
+	self.listWatchers()
+}
+
+// takeWatchers removes every watcher and hands them over.
+func (self *forwardedVideo) takeWatchers() map[string]*videoWatcher {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	watchers := self.watchers
+	self.watchers = map[string]*videoWatcher{}
+	self.listWatchers()
+	return watchers
+}
+
+func (self *forwardedVideo) watcherOf(userId string) *videoWatcher {
+	self.mutex.RLock()
+	defer self.mutex.RUnlock()
+	return self.watchers[userId]
+}
+
+func (self *forwardedVideo) currentWatchers() []*videoWatcher {
+	self.mutex.RLock()
+	defer self.mutex.RUnlock()
+	return self.watcherList
+}
+
+func (self *forwardedVideo) layerNamed(name string) *videoLayer {
+	self.mutex.RLock()
+	defer self.mutex.RUnlock()
+	return self.layers[name]
+}
+
+// setLayer takes a layer that started.
+func (self *forwardedVideo) setLayer(name string, layer *videoLayer) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	// A layer started again on a stream of its own starts its own count:
+	// whoever was sent the old one waits for a whole picture of this one.
+	if replaced := self.layers[name]; replaced != nil {
+		for _, watcher := range self.watchers {
+			watcher.forgetLayer(name)
+		}
+	}
+	self.layers[name] = layer
+}
+
+// dropLayer removes an ended layer unless another took its name, and says
+// whether the camera has none left.
+func (self *forwardedVideo) dropLayer(name string, layer *videoLayer) bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.layers[name] == layer {
+		delete(self.layers, name)
+	}
+	return len(self.layers) == 0
+}
+
 // videoWatcher is the way a camera goes to one person: the track the server
 // sends them, the layer they should be sent, the layer they are sent, and
 // what keeps the packets they get in one unbroken sequence when the layer
@@ -114,6 +181,53 @@ type videoWatcher struct {
 	sequenceOffset  uint16
 	timestampOffset uint32
 	pictureAskedAt  time.Time
+}
+
+// setWanted notes the layer preferred and the one to move to, and says whether
+// to ask the camera for a whole picture of it.
+func (self *videoWatcher) setWanted(preferred, available string) bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.preferredLayer = preferred
+	isNewlyWanted := !self.hasWanted || self.wantedLayer != available
+	self.wantedLayer, self.hasWanted = available, true
+	isWaiting := !self.isLayerSent || self.sentLayer != available
+	shouldAsk := isNewlyWanted && isWaiting
+	if shouldAsk {
+		self.pictureAskedAt = time.Now()
+	}
+	return shouldAsk
+}
+
+// noteAsked notes that a picture is asked for now, and returns the layer it is
+// of.
+func (self *videoWatcher) noteAsked() string {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.pictureAskedAt = time.Now()
+	return self.wantedLayer
+}
+
+func (self *videoWatcher) preference() (string, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.preferredLayer, self.hasWanted
+}
+
+// isAskDue says whether the watcher has waited long enough to ask again.
+func (self *videoWatcher) isAskDue(now time.Time) bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return (!self.isLayerSent || self.sentLayer != self.wantedLayer) && now.Sub(self.pictureAskedAt) >= pictureAskedEvery
+}
+
+// forgetLayer makes a watcher sent this layer wait for it anew.
+func (self *videoWatcher) forgetLayer(layer string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.isLayerSent && self.sentLayer == layer {
+		self.isLayerSent, self.hasWanted = false, false
+	}
 }
 
 // layerOf is the layer a layer's track carries: its stream id, or none for
@@ -153,30 +267,26 @@ func (self *forwardedVideo) availableLayer(preferred string, now time.Time) (str
 // want sets the layer a watcher should be sent, and asks the camera for the
 // whole picture that layer starts with when it changes.
 func (self *forwardedVideo) want(watcher *videoWatcher, preferred string) {
-	now := time.Now()
+	available, remote, ok := self.availableRemote(preferred, time.Now())
+	if !ok {
+		return
+	}
+	shouldAsk := watcher.setWanted(preferred, available)
+	if shouldAsk && remote != nil {
+		self.askPicture(remote)
+	}
+}
+
+// availableRemote is availableLayer and the track that carries it.
+func (self *forwardedVideo) availableRemote(preferred string, now time.Time) (string, *webrtc.TrackRemote, bool) {
 	self.mutex.RLock()
+	defer self.mutex.RUnlock()
 	available, ok := self.availableLayer(preferred, now)
 	var remote *webrtc.TrackRemote
 	if layer := self.layers[available]; layer != nil {
 		remote = layer.remote
 	}
-	self.mutex.RUnlock()
-	if !ok {
-		return
-	}
-	watcher.mutex.Lock()
-	watcher.preferredLayer = preferred
-	isNewlyWanted := !watcher.hasWanted || watcher.wantedLayer != available
-	watcher.wantedLayer, watcher.hasWanted = available, true
-	isWaiting := !watcher.isLayerSent || watcher.sentLayer != available
-	shouldAsk := isNewlyWanted && isWaiting
-	if shouldAsk {
-		watcher.pictureAskedAt = time.Now()
-	}
-	watcher.mutex.Unlock()
-	if shouldAsk && remote != nil {
-		self.askPicture(remote)
-	}
+	return available, remote, ok
 }
 
 // askPicture asks the camera for a whole picture of one layer.
@@ -187,13 +297,7 @@ func (self *forwardedVideo) askPicture(remote *webrtc.TrackRemote) {
 // askPictureFor asks again for the whole picture a watcher waits for, or
 // for the layer it is sent when it lost one.
 func (self *forwardedVideo) askPictureFor(watcher *videoWatcher) {
-	watcher.mutex.Lock()
-	layer := watcher.wantedLayer
-	watcher.pictureAskedAt = time.Now()
-	watcher.mutex.Unlock()
-	self.mutex.RLock()
-	found := self.layers[layer]
-	self.mutex.RUnlock()
+	found := self.layerNamed(watcher.noteAsked())
 	if found != nil {
 		self.askPicture(found.remote)
 	}
@@ -203,20 +307,12 @@ func (self *forwardedVideo) askPictureFor(watcher *videoWatcher) {
 // back to it once it sends again, and asks again for the pictures watchers
 // have waited for longer than pictureAskedEvery.
 func (self *forwardedVideo) askPicturesStillWaited(now time.Time) {
-	self.mutex.RLock()
-	watchers := self.watcherList
-	self.mutex.RUnlock()
-	for _, watcher := range watchers {
-		watcher.mutex.Lock()
-		preferred, hasWanted := watcher.preferredLayer, watcher.hasWanted
-		watcher.mutex.Unlock()
+	for _, watcher := range self.currentWatchers() {
+		preferred, hasWanted := watcher.preference()
 		if hasWanted {
 			self.want(watcher, preferred)
 		}
-		watcher.mutex.Lock()
-		isWaiting := (!watcher.isLayerSent || watcher.sentLayer != watcher.wantedLayer) && now.Sub(watcher.pictureAskedAt) >= pictureAskedEvery
-		watcher.mutex.Unlock()
-		if isWaiting {
+		if watcher.isAskDue(now) {
 			self.askPictureFor(watcher)
 		}
 	}
@@ -229,10 +325,7 @@ func (self *forwardedVideo) send(layer string, from *videoLayer, packet *rtp.Pac
 	now := time.Now()
 	from.heardAtNanos.Store(now.UnixNano())
 	isPictureStart := isWholePictureStart(self.codec.MimeType, packet.Payload)
-	self.mutex.RLock()
-	watchers := self.watcherList
-	self.mutex.RUnlock()
-	for _, watcher := range watchers {
+	for _, watcher := range self.currentWatchers() {
 		outgoing, ok := watcher.rewrite(layer, packet, isPictureStart, now)
 		if !ok {
 			continue
@@ -386,7 +479,29 @@ func isH264KeyFrameStart(payload []byte) bool {
 // sending the camera to everybody else, and each is read until it ends.
 func (self *room) forwardVideo(from *participant, remote *webrtc.TrackRemote) {
 	layer := layerOf(remote)
+	video, layerState, owed := self.addLayer(from, remote, layer)
+	for _, other := range owed {
+		go self.negotiate(other)
+	}
+
+	for {
+		packet, _, err := remote.ReadRTP()
+		if err != nil {
+			break
+		}
+		video.send(layer, layerState, packet)
+	}
+
+	if self.removeLayer(video, layer, layerState) {
+		self.unforwardVideo(video)
+	}
+}
+
+// addLayer puts a layer on its camera, starting the camera when it is the first,
+// and returns who is owed an offer for it.
+func (self *room) addLayer(from *participant, remote *webrtc.TrackRemote, layer string) (*forwardedVideo, *videoLayer, []*participant) {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	var video *forwardedVideo
 	for _, each := range self.videos {
 		if each.fromUserId == from.userId && each.publisher == from.connection {
@@ -408,68 +523,43 @@ func (self *room) forwardVideo(from *participant, remote *webrtc.TrackRemote) {
 	}
 	layerState := &videoLayer{remote: remote}
 	layerState.heardAtNanos.Store(time.Now().UnixNano())
-	video.mutex.Lock()
-	// A layer started again on a stream of its own starts its own count:
-	// whoever was sent the old one waits for a whole picture of this one.
-	if replaced := video.layers[layer]; replaced != nil {
-		for _, watcher := range video.watchers {
-			watcher.mutex.Lock()
-			if watcher.isLayerSent && watcher.sentLayer == layer {
-				watcher.isLayerSent, watcher.hasWanted = false, false
-			}
-			watcher.mutex.Unlock()
-		}
-	}
-	video.layers[layer] = layerState
-	video.mutex.Unlock()
+	video.setLayer(layer, layerState)
 	self.chooseLayers()
-	self.mutex.Unlock()
-	for _, other := range owed {
-		go self.negotiate(other)
-	}
+	return video, layerState, owed
+}
 
-	for {
-		packet, _, err := remote.ReadRTP()
-		if err != nil {
-			break
-		}
-		video.send(layer, layerState, packet)
-	}
-
+// removeLayer takes an ended layer off its camera, and says whether the camera
+// went with it.
+func (self *room) removeLayer(video *forwardedVideo, layer string, layerState *videoLayer) bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	// A camera whose last layer ended is taken out of the room at once, so
 	// that a layer that starts meanwhile starts a camera of its own.
-	self.mutex.Lock()
-	video.mutex.Lock()
-	if video.layers[layer] == layerState {
-		delete(video.layers, layer)
-	}
-	isGone := len(video.layers) == 0
-	video.mutex.Unlock()
+	isGone := video.dropLayer(layer, layerState)
 	if isGone {
-		for index, each := range self.videos {
-			if each == video {
-				self.videos = append(self.videos[:index], self.videos[index+1:]...)
-				break
-			}
-		}
+		self.removeVideo(video)
 	} else {
 		self.chooseLayers()
 	}
-	self.mutex.Unlock()
-	if isGone {
-		self.unforwardVideo(video)
+	return isGone
+}
+
+// removeVideo takes a camera out of the list; the room's mutex is held.
+func (self *room) removeVideo(video *forwardedVideo) {
+	for index, each := range self.videos {
+		if each == video {
+			self.videos = append(self.videos[:index], self.videos[index+1:]...)
+			break
+		}
 	}
 }
 
 // watch adds a way out for a camera to a person; the room's mutex is held.
 // It says whether one was added, for an offer to the person.
 func (self *room) watch(to *participant, video *forwardedVideo) bool {
-	video.mutex.Lock()
-	if _, ok := video.watchers[to.userId]; ok {
-		video.mutex.Unlock()
+	if video.watcherOf(to.userId) != nil {
 		return false
 	}
-	video.mutex.Unlock()
 	local, err := webrtc.NewTrackLocalStaticRTP(video.codec, "video", video.fromUserId)
 	if err != nil {
 		log.Warningf("cannot send %q's camera to %q on call %q: %s", video.fromUserId, to.userId, self.callId, err)
@@ -481,10 +571,7 @@ func (self *room) watch(to *participant, video *forwardedVideo) bool {
 		return false
 	}
 	watcher := &videoWatcher{userId: to.userId, local: local, sender: sender}
-	video.mutex.Lock()
-	video.watchers[to.userId] = watcher
-	video.listWatchers()
-	video.mutex.Unlock()
+	video.addWatcher(watcher)
 	// A picture the watcher's device lost is asked for again.
 	go func() {
 		defer deferutil.Recover()
@@ -506,20 +593,19 @@ func (self *room) watch(to *participant, video *forwardedVideo) bool {
 
 // unforwardVideo takes an ended camera away from everybody it went to.
 func (self *room) unforwardVideo(video *forwardedVideo) {
-	self.mutex.Lock()
-	for index, each := range self.videos {
-		if each == video {
-			self.videos = append(self.videos[:index], self.videos[index+1:]...)
-			break
-		}
+	for _, other := range self.removeWatched(video) {
+		go self.negotiate(other)
 	}
-	video.mutex.Lock()
-	watchers := video.watchers
-	video.watchers = map[string]*videoWatcher{}
-	video.listWatchers()
-	video.mutex.Unlock()
+}
+
+// removeWatched removes a camera and its watchers, and returns who is owed an
+// offer without it.
+func (self *room) removeWatched(video *forwardedVideo) []*participant {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.removeVideo(video)
 	var owed []*participant
-	for userId, watcher := range watchers {
+	for userId, watcher := range video.takeWatchers() {
 		other := self.participants[userId]
 		if other == nil {
 			continue
@@ -529,10 +615,7 @@ func (self *room) unforwardVideo(video *forwardedVideo) {
 		}
 	}
 	self.chooseLayers()
-	self.mutex.Unlock()
-	for _, other := range owed {
-		go self.negotiate(other)
-	}
+	return owed
 }
 
 // chooseLayers sets the layer of every camera each person is sent: whole
@@ -548,9 +631,7 @@ func (self *room) chooseLayers() {
 			}
 		}
 		for _, video := range self.videos {
-			video.mutex.RLock()
-			watcher := video.watchers[watching.userId]
-			video.mutex.RUnlock()
+			watcher := video.watcherOf(watching.userId)
 			if watcher == nil {
 				continue
 			}

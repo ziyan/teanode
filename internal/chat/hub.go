@@ -124,10 +124,7 @@ func (self *Hub) Start() {
 	if self.settings.Database == nil {
 		return
 	}
-	self.relayMutex.Lock()
-	self.isRelaying = true
-	self.relayWake = make(chan struct{}, 1)
-	self.relayMutex.Unlock()
+	self.enableRelay()
 	self.waitGroup.Add(1)
 	go func() {
 		defer deferutil.Recover()
@@ -148,6 +145,13 @@ func (self *Hub) Start() {
 			self.hearRelayed(payload)
 		}
 	}()
+}
+
+func (self *Hub) enableRelay() {
+	self.relayMutex.Lock()
+	defer self.relayMutex.Unlock()
+	self.isRelaying = true
+	self.relayWake = make(chan struct{}, 1)
 }
 
 func (self *Hub) hearRelayed(payload string) {
@@ -225,6 +229,7 @@ func (self *Hub) Stop() {
 func (self *Hub) Subscribe(conversationId string) (<-chan agent.Event, func()) {
 	channel := make(chan agent.Event, hubBacklogEvents)
 	self.feedsMutex.Lock()
+	defer self.feedsMutex.Unlock()
 	if self.feeds == nil {
 		self.feeds = map[string]map[int]chan agent.Event{}
 	}
@@ -234,7 +239,6 @@ func (self *Hub) Subscribe(conversationId string) (<-chan agent.Event, func()) {
 	id := self.nextFeed
 	self.nextFeed++
 	self.feeds[conversationId][id] = channel
-	self.feedsMutex.Unlock()
 	return channel, func() {
 		self.feedsMutex.Lock()
 		defer self.feedsMutex.Unlock()
@@ -318,6 +322,14 @@ func (self *Hub) relay(event agent.Event) {
 	}
 }
 
+func (self *Hub) takeRelayQueue() []agent.Event {
+	self.relayMutex.Lock()
+	defer self.relayMutex.Unlock()
+	queued := self.relayQueue
+	self.relayQueue = nil
+	return queued
+}
+
 // runRelay drains the queue into notifications until the hub stops.
 func (self *Hub) runRelay() {
 	var lastWarning time.Time
@@ -327,11 +339,7 @@ func (self *Hub) runRelay() {
 			return
 		case <-self.relayWake:
 		}
-		self.relayMutex.Lock()
-		queued := self.relayQueue
-		self.relayQueue = nil
-		self.relayMutex.Unlock()
-		for _, event := range queued {
+		for _, event := range self.takeRelayQueue() {
 			payload, err := json.Marshal(relayed{Instance: self.settings.Instance, Event: agent.FitEventForRelay(event)})
 			if err != nil {
 				continue

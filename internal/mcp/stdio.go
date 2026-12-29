@@ -103,23 +103,40 @@ func (self *StdioTransport) read() {
 		if err := json.Unmarshal([]byte(line), &response); err != nil || response.ID == nil {
 			continue // a notification, or noise on stdout
 		}
-		self.mutex.Lock()
-		channel, ok := self.pending[*response.ID]
-		if ok {
-			delete(self.pending, *response.ID)
-		}
-		self.mutex.Unlock()
+		channel, ok := self.takePending(*response.ID)
 		if ok {
 			channel <- &response
 		}
 	}
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.failure = fmt.Errorf("mcp: the server closed its output")
 	for id, channel := range self.pending {
 		delete(self.pending, id)
 		close(channel)
 	}
-	self.mutex.Unlock()
+}
+
+// takePending stops waiting for a response, and returns who was.
+func (self *StdioTransport) takePending(id int64) (chan *Response, bool) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	channel, ok := self.pending[id]
+	if ok {
+		delete(self.pending, id)
+	}
+	return channel, ok
+}
+
+// addPending waits for a response, unless the server is already gone.
+func (self *StdioTransport) addPending(id int64, channel chan *Response) error {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.failure != nil {
+		return self.failure
+	}
+	self.pending[id] = channel
+	return nil
 }
 
 func (self *StdioTransport) write(message any) error {
@@ -139,17 +156,11 @@ func (self *StdioTransport) Call(ctx context.Context, request *Request) (*Respon
 		return nil, fmt.Errorf("mcp: a request needs an id")
 	}
 	channel := make(chan *Response, 1)
-	self.mutex.Lock()
-	if self.failure != nil {
-		self.mutex.Unlock()
-		return nil, self.failure
+	if err := self.addPending(*request.ID, channel); err != nil {
+		return nil, err
 	}
-	self.pending[*request.ID] = channel
-	self.mutex.Unlock()
 	if err := self.write(request); err != nil {
-		self.mutex.Lock()
-		delete(self.pending, *request.ID)
-		self.mutex.Unlock()
+		self.takePending(*request.ID)
 		return nil, err
 	}
 	select {
@@ -159,9 +170,7 @@ func (self *StdioTransport) Call(ctx context.Context, request *Request) (*Respon
 		}
 		return response, nil
 	case <-ctx.Done():
-		self.mutex.Lock()
-		delete(self.pending, *request.ID)
-		self.mutex.Unlock()
+		self.takePending(*request.ID)
 		return nil, ctx.Err()
 	}
 }

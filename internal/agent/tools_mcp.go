@@ -367,16 +367,7 @@ func (self *Agent) connection(ctx context.Context, server *config.AgentMCPServer
 // server when the name is empty.
 func (self *Agent) connectionThrough(ctx context.Context, server *config.AgentMCPServer, agentId, computerName string) (*connectedServer, error) {
 	key := connectionKey(server.Name, agentId, computerName)
-	self.connectionsMutex.Lock()
-	if self.connections == nil {
-		self.connections = map[string]*connectedServer{}
-	}
-	entry := self.connections[key]
-	if entry == nil {
-		entry = &connectedServer{}
-		self.connections[key] = entry
-	}
-	self.connectionsMutex.Unlock()
+	entry := self.connectionEntry(key)
 
 	entry.mutex.Lock()
 	defer entry.mutex.Unlock()
@@ -426,6 +417,20 @@ func (self *Agent) connectionThrough(ctx context.Context, server *config.AgentMC
 	return entry, nil
 }
 
+func (self *Agent) connectionEntry(key string) *connectedServer {
+	self.connectionsMutex.Lock()
+	defer self.connectionsMutex.Unlock()
+	if self.connections == nil {
+		self.connections = map[string]*connectedServer{}
+	}
+	entry := self.connections[key]
+	if entry == nil {
+		entry = &connectedServer{}
+		self.connections[key] = entry
+	}
+	return entry
+}
+
 func (self *Agent) discoveryFailed(entry *connectedServer, err error) error {
 	entry.failures++
 	entry.err = err
@@ -440,21 +445,29 @@ func (self *Agent) discoveryFailed(entry *connectedServer, err error) error {
 // was through: a new credential or a new reach is true of all of them.
 func (self *Agent) ForgetConnection(serverName, agentId string) {
 	prefix := connectionPrefix(serverName, agentId)
-	var forgotten []*connectedServer
+	for _, entry := range self.takeConnections(prefix) {
+		entry.closeClient()
+	}
+}
+
+func (self *Agent) takeConnections(prefix string) []*connectedServer {
 	self.connectionsMutex.Lock()
+	defer self.connectionsMutex.Unlock()
+	var taken []*connectedServer
 	for key, entry := range self.connections {
 		if strings.HasPrefix(key, prefix) {
-			forgotten = append(forgotten, entry)
+			taken = append(taken, entry)
 			delete(self.connections, key)
 		}
 	}
-	self.connectionsMutex.Unlock()
-	for _, entry := range forgotten {
-		entry.mutex.Lock()
-		if entry.client != nil {
-			_ = entry.client.Close()
-		}
-		entry.mutex.Unlock()
+	return taken
+}
+
+func (self *connectedServer) closeClient() {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.client != nil {
+		_ = self.client.Close()
 	}
 }
 
@@ -538,9 +551,7 @@ func (self *Agent) remoteTools(ctx context.Context, agentId string) []*Tool {
 			log.Warningf("connected server %q is not answering: %s", server.Name, err)
 			continue
 		}
-		entry.mutex.Lock()
-		remote := append([]mcp.Tool{}, entry.tools...)
-		entry.mutex.Unlock()
+		remote := entry.listedTools()
 		for _, remoteTool := range remote {
 			if nameListed(server.Disabled, remoteTool.Name) {
 				continue
@@ -610,6 +621,18 @@ func (self *Agent) remoteTools(ctx context.Context, agentId string) []*Tool {
 		}
 	}
 	return tools
+}
+
+func (self *connectedServer) listedTools() []mcp.Tool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return append([]mcp.Tool{}, self.tools...)
+}
+
+func (self *connectedServer) currentClient() *mcp.Client {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.client
 }
 
 // remoteCall is one call of a connected server's tool, written out for the
@@ -684,9 +707,7 @@ func (self *Agent) remoteRunner(server *config.AgentMCPServer, toolName string, 
 			callContext, cancel = context.WithTimeout(ctx, timeout)
 			defer cancel()
 		}
-		entry.mutex.Lock()
-		client := entry.client
-		entry.mutex.Unlock()
+		client := entry.currentClient()
 		// It can be gone between the two: discovery clears it when the
 		// server stops answering, and the connection above may hand back an
 		// entry another turn has just emptied. Calling a tool on nothing is

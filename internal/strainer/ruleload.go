@@ -99,10 +99,7 @@ func (self *Strainer) refreshRules(ctx context.Context) {
 		}
 	}
 
-	self.rulesMutex.RLock()
-	unchanged := self.loaded.matches(stored)
-	self.rulesMutex.RUnlock()
-	if unchanged {
+	if self.isLoaded(stored) {
 		return
 	}
 
@@ -130,9 +127,7 @@ func (self *Strainer) refreshRules(ctx context.Context) {
 
 	loaded, skipped := self.SetRules(corpus.String())
 
-	self.rulesMutex.Lock()
-	self.loaded = stored
-	self.rulesMutex.Unlock()
+	self.keepLoaded(stored)
 
 	log.Noticef("spam rules from %d channel(s): %d loaded, %d skipped",
 		len(sets), loaded, skipped)
@@ -151,6 +146,18 @@ func (self *Strainer) refreshRules(ctx context.Context) {
 			log.Warningf("could not record how much of %s loaded: %s", sets[0].Channel, err)
 		}
 	}
+}
+
+func (self *Strainer) isLoaded(stored map[string]string) bool {
+	self.rulesMutex.RLock()
+	defer self.rulesMutex.RUnlock()
+	return self.loaded.matches(stored)
+}
+
+func (self *Strainer) keepLoaded(stored map[string]string) {
+	self.rulesMutex.Lock()
+	defer self.rulesMutex.Unlock()
+	self.loaded = stored
 }
 
 // ImportRules stores a rule set, for the command line and the dashboard.

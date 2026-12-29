@@ -251,9 +251,7 @@ func (self *Service) discover(ctx context.Context, provider Provider) (*oidc.Pro
 	if err := checkIssuer(issuer); err != nil {
 		return nil, err
 	}
-	self.mutex.Lock()
-	cached := self.providers[provider.ID+"\x00"+issuer]
-	self.mutex.Unlock()
+	cached := self.discovered(provider.ID + "\x00" + issuer)
 	if cached != nil {
 		return cached, nil
 	}
@@ -262,16 +260,22 @@ func (self *Service) discover(ctx context.Context, provider Provider) (*oidc.Pro
 		return nil, fmt.Errorf("sso: cannot read the provider's configuration: %w", err)
 	}
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.providers[provider.ID+"\x00"+issuer] = discovered
-	self.mutex.Unlock()
 	return discovered, nil
+}
+
+func (self *Service) discovered(key string) *oidc.Provider {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.providers[key]
 }
 
 // Forget drops what was discovered, for when the settings change.
 func (self *Service) Forget() {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.providers = map[string]*oidc.Provider{}
-	self.mutex.Unlock()
 }
 
 func checkIssuer(issuer string) error {

@@ -80,6 +80,7 @@ func (self *deviceSession) take() ([]byte, int, bool, int) {
 // program said most recently is what somebody driving it wants.
 func (self *deviceSession) arrived(data []byte) {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.touched = time.Now()
 	self.output = append(self.output, data...)
 	if excess := len(self.output) - sessionBuffer; excess > 0 {
@@ -92,14 +93,13 @@ func (self *deviceSession) arrived(data []byte) {
 		self.dropped += excess
 	}
 	self.wake()
-	self.mutex.Unlock()
 }
 
 func (self *deviceSession) finished(code int) {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	self.ended, self.code, self.touched = true, code, time.Now()
 	self.wake()
-	self.mutex.Unlock()
 }
 
 // wake releases anybody waiting for something to happen. Called with the
@@ -114,16 +114,10 @@ func (self *deviceSession) wake() {
 // settled waits until something arrives or the wait is over, so that a
 // reader need not poll.
 func (self *deviceSession) settled(ctx context.Context, wait time.Duration) {
-	self.mutex.Lock()
-	if len(self.output) > 0 || self.ended {
-		self.mutex.Unlock()
+	channel := self.arrivalChannel()
+	if channel == nil {
 		return
 	}
-	if self.waiting == nil {
-		self.waiting = make(chan struct{})
-	}
-	channel := self.waiting
-	self.mutex.Unlock()
 
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
@@ -132,6 +126,20 @@ func (self *deviceSession) settled(ctx context.Context, wait time.Duration) {
 	case <-timer.C:
 	case <-ctx.Done():
 	}
+}
+
+// arrivalChannel is closed when something next happens, or nil when there
+// is already something to read.
+func (self *deviceSession) arrivalChannel() chan struct{} {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if len(self.output) > 0 || self.ended {
+		return nil
+	}
+	if self.waiting == nil {
+		self.waiting = make(chan struct{})
+	}
+	return self.waiting
 }
 
 // StartSession opens a program on the device and returns its identifier.
@@ -151,12 +159,7 @@ func (self *deviceLink) startSession(ctx context.Context, kind, command string, 
 	// Kept before the request goes, because output can arrive before the
 	// answer to the request that started it does -- a program that greets
 	// is faster than a round trip.
-	self.mutex.Lock()
-	if self.sessions == nil {
-		self.sessions = map[string]*deviceSession{}
-	}
-	self.sessions[id] = held
-	self.mutex.Unlock()
+	self.keepSession(held)
 
 	if _, err := self.Ask(ctx, "session_start", &computer.SessionStartArguments{
 		Session: id, Kind: kind, Command: command, Arguments: arguments,
@@ -166,6 +169,15 @@ func (self *deviceLink) startSession(ctx context.Context, kind, command string, 
 		return nil, err
 	}
 	return held, nil
+}
+
+func (self *deviceLink) keepSession(held *deviceSession) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.sessions == nil {
+		self.sessions = map[string]*deviceSession{}
+	}
+	self.sessions[held.id] = held
 }
 
 // WriteSession writes to an open session's input.
@@ -207,10 +219,14 @@ func (self *deviceLink) ResizeSession(ctx context.Context, id string, columns, r
 // touchSession notes that somebody is still driving it, for the idle sweep.
 func (self *deviceLink) touchSession(id string) {
 	if held := self.Session(id); held != nil {
-		held.mutex.Lock()
-		held.touched = time.Now()
-		held.mutex.Unlock()
+		held.touch()
 	}
+}
+
+func (self *deviceSession) touch() {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.touched = time.Now()
 }
 
 // SignalSession sends a signal to one.
@@ -235,16 +251,14 @@ func (self *deviceLink) Session(id string) *deviceSession {
 
 func (self *deviceLink) forgetSession(id string) {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	delete(self.sessions, id)
-	self.mutex.Unlock()
 }
 
 // sessionSaid is the device saying something about a session without being
 // asked: output, or that it finished.
 func (self *deviceLink) sessionSaid(id, event, stream, data string, code int) {
-	self.mutex.Lock()
-	held := self.sessions[id]
-	self.mutex.Unlock()
+	held := self.Session(id)
 	if held == nil {
 		// A session this side has forgotten -- closed, or belonging to a
 		// connection that went. Nothing to keep it in.
@@ -265,45 +279,27 @@ func (self *deviceLink) sessionSaid(id, event, stream, data string, code int) {
 
 // ComputerSessionSaid routes what a computer said about a session.
 func (self *Agent) ComputerSessionSaid(agentId string, connection DeviceConnection, id, event, stream, data string, code int) {
-	self.computersMutex.Lock()
-	var found *attachedComputer
-	for _, computer := range self.computers[agentId] {
-		if computer.connection == connection {
-			found = computer
-			break
-		}
-	}
-	self.computersMutex.Unlock()
+	found := self.computerOnConnection(agentId, connection)
 	if found != nil {
 		found.sessionSaid(id, event, stream, data, code)
 	}
 }
 
-// sweepSessions closes the ones nobody has touched in a while.
-func (self *Agent) sweepSessions() {
+// computerOnConnection is the attached computer behind a connection, or nil.
+func (self *Agent) computerOnConnection(agentId string, connection DeviceConnection) *attachedComputer {
 	self.computersMutex.Lock()
-	var stale []struct {
-		computer *attachedComputer
-		id       string
-	}
-	for _, computers := range self.computers {
-		for _, computer := range computers {
-			computer.mutex.Lock()
-			for id, held := range computer.sessions {
-				held.mutex.Lock()
-				idle := held.sweepable(time.Now())
-				held.mutex.Unlock()
-				if idle {
-					stale = append(stale, struct {
-						computer *attachedComputer
-						id       string
-					}{computer, id})
-				}
-			}
-			computer.mutex.Unlock()
+	defer self.computersMutex.Unlock()
+	for _, attached := range self.computers[agentId] {
+		if attached.connection == connection {
+			return attached
 		}
 	}
-	self.computersMutex.Unlock()
+	return nil
+}
+
+// sweepSessions closes the ones nobody has touched in a while.
+func (self *Agent) sweepSessions() {
+	stale := self.staleSessions()
 
 	// Each on its own, and not waited for: closing asks the device and
 	// waits up to a minute for the answer, and a device that has stopped
@@ -317,6 +313,44 @@ func (self *Agent) sweepSessions() {
 			_ = computer.CloseSession(ctx, id)
 		}(one.computer, one.id)
 	}
+}
+
+// staleSession is one session the idle sweep is to close.
+type staleSession struct {
+	computer *attachedComputer
+	id       string
+}
+
+func (self *Agent) staleSessions() []staleSession {
+	self.computersMutex.Lock()
+	defer self.computersMutex.Unlock()
+	var stale []staleSession
+	for _, computers := range self.computers {
+		for _, computer := range computers {
+			for _, id := range computer.sweepableSessions() {
+				stale = append(stale, staleSession{computer, id})
+			}
+		}
+	}
+	return stale
+}
+
+func (self *deviceLink) sweepableSessions() []string {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	var ids []string
+	for id, held := range self.sessions {
+		if held.isIdle() {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+func (self *deviceSession) isIdle() bool {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.sweepable(time.Now())
 }
 
 // DecodedSessionData is what a session message carries, for the websocket

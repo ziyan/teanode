@@ -491,31 +491,36 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 			_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentID, ErrorMessage: "dictation has no answers to read"})
 			return
 		}
-		speakingMutex.Lock()
-		speakingIDs := make([]string, 0, len(speaking))
-		for speakingID := range speaking {
-			speakingIDs = append(speakingIDs, speakingID)
-		}
-		if _, isSpeaking := speaking[answerSegmentID]; isSpeaking || answerSegmentID == "" || !hasRoomToSpeak(answerSegmentID, speakingIDs) {
-			speakingMutex.Unlock()
+		speechContext, piece := func() (context.Context, *speakingPiece) {
+			speakingMutex.Lock()
+			defer speakingMutex.Unlock()
+			speakingIDs := make([]string, 0, len(speaking))
+			for speakingID := range speaking {
+				speakingIDs = append(speakingIDs, speakingID)
+			}
+			if _, isSpeaking := speaking[answerSegmentID]; isSpeaking || answerSegmentID == "" || !hasRoomToSpeak(answerSegmentID, speakingIDs) {
+				return nil, nil
+			}
+			speechContext, cancelSpeech := context.WithCancel(ctx)
+			piece := &speakingPiece{cancel: cancelSpeech}
+			speaking[answerSegmentID] = piece
+			return speechContext, piece
+		}()
+		if piece == nil {
 			_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentID, ErrorMessage: "too many pieces of an answer at once"})
 			return
 		}
-		speechContext, cancelSpeech := context.WithCancel(ctx)
-		piece := &speakingPiece{cancel: cancelSpeech}
-		speaking[answerSegmentID] = piece
-		speakingMutex.Unlock()
 		go func() {
 			defer deferutil.Recover()
+			defer piece.cancel()
 			defer func() {
 				speakingMutex.Lock()
+				defer speakingMutex.Unlock()
 				// Unless a cancellation already let it go, and the id was
 				// asked for again since.
 				if speaking[answerSegmentID] == piece {
 					delete(speaking, answerSegmentID)
 				}
-				speakingMutex.Unlock()
-				cancelSpeech()
 			}()
 			if err := requireBudget(); err != nil {
 				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentID, ErrorMessage: err.Error()})

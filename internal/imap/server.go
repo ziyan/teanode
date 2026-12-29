@@ -302,33 +302,41 @@ func newHub() *hub {
 func (self *hub) run(changes <-chan string) {
 	defer deferutil.Recover()
 	for folderId := range changes {
-		self.mutex.Lock()
-		for wake := range self.waiting[folderId] {
-			select {
-			case wake <- struct{}{}:
-			default:
-			}
+		self.wakeWaiting(folderId)
+	}
+}
+
+func (self *hub) wakeWaiting(folderId string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	for wake := range self.waiting[folderId] {
+		select {
+		case wake <- struct{}{}:
+		default:
 		}
-		self.mutex.Unlock()
 	}
 }
 
 func (self *hub) subscribe(folderId string) (chan struct{}, func()) {
 	wake := make(chan struct{}, 1)
-	self.mutex.Lock()
-	if self.waiting[folderId] == nil {
-		self.waiting[folderId] = map[chan struct{}]struct{}{}
-	}
-	self.waiting[folderId][wake] = struct{}{}
-	self.mutex.Unlock()
+	self.addWaiting(folderId, wake)
 	return wake, func() {
 		self.mutex.Lock()
+		defer self.mutex.Unlock()
 		delete(self.waiting[folderId], wake)
 		if len(self.waiting[folderId]) == 0 {
 			delete(self.waiting, folderId)
 		}
-		self.mutex.Unlock()
 	}
+}
+
+func (self *hub) addWaiting(folderId string, wake chan struct{}) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.waiting[folderId] == nil {
+		self.waiting[folderId] = map[chan struct{}]struct{}{}
+	}
+	self.waiting[folderId][wake] = struct{}{}
 }
 
 // --- session ------------------------------------------------------------------

@@ -277,10 +277,7 @@ func (self *limiter) wait(ctx context.Context) error {
 // The longest wait counts from when the caller began waiting for its own
 // turn, so that the two waits together are no longer than one.
 func (self *limiter) waitForClusterTurn(ctx context.Context, startedAt time.Time) error {
-	self.mutex.Lock()
-	take := self.takeClusterTurn
-	maximumWait := self.maximumWait
-	self.mutex.Unlock()
+	take, maximumWait := self.clusterLimit()
 	if take == nil {
 		return nil
 	}
@@ -313,8 +310,17 @@ func (self *limiter) waitForClusterTurn(ctx context.Context, startedAt time.Time
 	}
 }
 
-func (self *limiter) waitForOwnTurn(ctx context.Context) error {
+func (self *limiter) clusterLimit() (func(ctx context.Context) (bool, error), time.Duration) {
 	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.takeClusterTurn, self.maximumWait
+}
+
+// reserveTurn takes the next free time, and returns now, that time and the one
+// before it, or ErrProviderBusy when it is too far away.
+func (self *limiter) reserveTurn() (time.Time, time.Time, time.Time, error) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
 	now := time.Now()
 	allowedAt := self.lastRequestAt.Add(self.interval)
 	if allowedAt.Before(now) {
@@ -325,12 +331,18 @@ func (self *limiter) waitForOwnTurn(ctx context.Context) error {
 		maximumWait = maximumRequestWait
 	}
 	if allowedAt.Sub(now) > maximumWait {
-		self.mutex.Unlock()
-		return ErrProviderBusy
+		return time.Time{}, time.Time{}, time.Time{}, ErrProviderBusy
 	}
 	previousRequestAt := self.lastRequestAt
 	self.lastRequestAt = allowedAt
-	self.mutex.Unlock()
+	return now, allowedAt, previousRequestAt, nil
+}
+
+func (self *limiter) waitForOwnTurn(ctx context.Context) error {
+	now, allowedAt, previousRequestAt, err := self.reserveTurn()
+	if err != nil {
+		return err
+	}
 
 	giveBack := func() {
 		self.mutex.Lock()

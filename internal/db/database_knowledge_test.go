@@ -1,6 +1,7 @@
 package db_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -673,9 +674,9 @@ func TestReadingADocumentReadsItsCopies(test *testing.T) {
 	})
 }
 
-// The narrow search finds a passage holding every word that matters, best
-// match first, and nothing that holds only some of them.
-func TestEveryWordFindsOnlyPassagesWithAllTheWords(test *testing.T) {
+// The narrow search puts a passage holding every word that matters first,
+// then, for a short question, those missing one, and never one missing two.
+func TestMostWordsPutsPassagesWithAllTheWordsFirst(test *testing.T) {
 	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
@@ -688,23 +689,41 @@ func TestEveryWordFindsOnlyPassagesWithAllTheWords(test *testing.T) {
 		if err != nil {
 			test.Fatalf("PutAgentDocument: %s", err)
 		}
+		const (
+			everyWord  = "the plumber sent an invoice after a long morning of work under the sink in the kitchen"
+			withoutOne = "invoice invoice invoice plumber plumber plumber"
+			withoutTwo = "the kitchen kitchen kitchen is painted green"
+		)
 		if err := tx.ReplaceAgentChunks(document, []*models.AgentChunk{
-			{Text: "copy the image with docker save and load it on the other controller", Segmented: true},
-			{Text: "the docker daemon restarts on its own", Segmented: true},
-			{Text: "the other controller is in the next room", Segmented: true},
+			{Text: withoutTwo, Segmented: true},
+			{Text: withoutOne, Segmented: true},
+			{Text: everyWord, Segmented: true},
 		}); err != nil {
 			test.Fatalf("ReplaceAgentChunks: %s", err)
 		}
-		found, err := tx.SearchAgentChunksEveryWord(source.AgentID, "how do I move a docker image to another controller", 10)
-		if err != nil {
-			test.Fatalf("SearchAgentChunksEveryWord: %s", err)
-		}
-		if len(found) != 0 {
-			test.Fatalf("no passage holds every word, yet %d were found", len(found))
-		}
-		found, err = tx.SearchAgentChunksEveryWord(source.AgentID, "docker controller", 10)
-		if err != nil || len(found) != 1 || !strings.Contains(found[0].Text, "docker save") {
-			test.Fatalf("found %+v, %v", found, err)
+		for _, each := range []struct {
+			query string
+			texts []string
+		}{
+			{"where is the plumber invoice for the kitchen?", []string{everyWord, withoutOne}},
+			// Two words: one of them alone would match far too much.
+			{"plumber kitchen", []string{everyWord}},
+			// The same word again is not another word.
+			{"Plumber plumber kitchen.", []string{everyWord}},
+			// A long question holds to every word.
+			{"plumber invoice kitchen garden window ladder paint", nil},
+		} {
+			found, err := tx.SearchAgentChunksMostWords(source.AgentID, each.query, 10)
+			if err != nil {
+				test.Fatalf("SearchAgentChunksMostWords(%q): %s", each.query, err)
+			}
+			var texts []string
+			for _, chunk := range found {
+				texts = append(texts, chunk.Text)
+			}
+			if !slices.Equal(texts, each.texts) {
+				test.Errorf("%q found %q, want %q", each.query, texts, each.texts)
+			}
 		}
 	})
 }

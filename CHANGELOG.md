@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.259.3] - 2026-12-29
+
+### Changed
+
+- A short question to the agent also brings up passages of your documents that miss one of its words, after those that have them all. (#943)
+
 ## [0.259.2] - 2026-12-29
 
 ### Fixed

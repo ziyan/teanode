@@ -107,12 +107,7 @@ func (self *shoppingEventHub) deliver(database db.Database, payload string) {
 	if json.Unmarshal([]byte(payload), &event) != nil || event.ShoppingListID == "" {
 		return
 	}
-	self.mutex.Lock()
-	subscribers := make([]*shoppingEventSubscriber, 0, len(self.subscribers))
-	for _, each := range self.subscribers {
-		subscribers = append(subscribers, each)
-	}
-	self.mutex.Unlock()
+	subscribers := self.listSubscribers()
 	if len(subscribers) == 0 {
 		return
 	}
@@ -144,6 +139,16 @@ func (self *shoppingEventHub) deliver(database db.Database, payload string) {
 		default:
 		}
 	}
+}
+
+func (self *shoppingEventHub) listSubscribers() []*shoppingEventSubscriber {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	subscribers := make([]*shoppingEventSubscriber, 0, len(self.subscribers))
+	for _, each := range self.subscribers {
+		subscribers = append(subscribers, each)
+	}
+	return subscribers
 }
 
 // ShoppingEvents tells the viewer each time a list they reach changes. Whether

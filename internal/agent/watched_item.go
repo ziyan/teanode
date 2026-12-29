@@ -461,9 +461,7 @@ func (self *Agent) watchRefusal(ctx context.Context, run *Run, skill *skills.Ski
 // judgedWatchCall is the judgement of a watch's command, had once and kept
 // for as long as the server runs: a look runs the same command each time.
 func (self *Agent) judgedWatchCall(ctx context.Context, run *Run, text string) (string, bool) {
-	self.watchMutex.Lock()
-	callRisk, ok := self.watchJudgements[text]
-	self.watchMutex.Unlock()
+	callRisk, ok := self.keptWatchJudgement(text)
 	if ok {
 		return callRisk, true
 	}
@@ -473,12 +471,19 @@ func (self *Agent) judgedWatchCall(ctx context.Context, run *Run, text string) (
 	}
 	log.Infof("a watch's command was judged %s: %s", callRisk, riskReason)
 	self.watchMutex.Lock()
+	defer self.watchMutex.Unlock()
 	if self.watchJudgements == nil {
 		self.watchJudgements = map[string]string{}
 	}
 	self.watchJudgements[text] = callRisk
-	self.watchMutex.Unlock()
 	return callRisk, true
+}
+
+func (self *Agent) keptWatchJudgement(text string) (string, bool) {
+	self.watchMutex.Lock()
+	defer self.watchMutex.Unlock()
+	callRisk, ok := self.watchJudgements[text]
+	return callRisk, ok
 }
 
 // watchedItemRecord is the record that an item was looked at.
