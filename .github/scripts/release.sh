@@ -23,6 +23,10 @@ readonly VERSION="${1#v}"
 readonly OUTPUT="$2"
 readonly COMMIT="$(git rev-parse HEAD)"
 
+# The version of Go the module names, also where a newer one is installed.
+GOTOOLCHAIN="go$(awk '$1 == "toolchain" { sub("^go", "", $2); named = $2 } $1 == "go" && !named { named = $2 } END { print named }' go.mod)"
+export GOTOOLCHAIN
+
 readonly SERVER_PLATFORMS=(
   "linux/amd64"
   "linux/arm64"
