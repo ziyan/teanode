@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.262.1] - 2026-12-29
+
+### Fixed
+
+- The feed no longer invites you to link a chat app after the integration has been removed. (#975)
+
 ## [0.262.0] - 2026-12-29
 
 ### Removed
