@@ -881,11 +881,13 @@ struct FeedList: View {
         app.openedConversationId = ""
     }
 
-    /// Opens the coding session a card is about; any other card opens the
+    /// Opens the coding session or project a card is about; any other card opens the
     /// Coding part.
     private func open(_ item: AgentFeedItem) {
         if let location = item.codingSessionLocation {
             app.openedCodingTarget = CodingTarget(computer: location.computer, paneId: location.paneId)
+        } else if item.feedSourceKind == "coding_project" {
+            app.openedCodingProject = CodingProjectPlace(projectId: item.feedSourceId, questionId: "")
         }
         app.openedSection = .coding
     }
@@ -1598,6 +1600,7 @@ struct FeedInformationSheet: View {
         case "goal": String(localized: "A goal of yours posted it.")
         case "alert": String(localized: "Your agent thought you should know.")
         case "coding_session": String(localized: "A coding session asked you.")
+        case "coding_project": String(localized: "The status of a coding project.")
         default: String(localized: "Your agent posted it.")
         }
     }

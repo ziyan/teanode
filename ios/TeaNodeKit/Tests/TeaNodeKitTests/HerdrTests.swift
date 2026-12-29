@@ -34,7 +34,7 @@ final class HerdrTests: XCTestCase {
 
     func testTheListDecodesSessionsWithTheirPlacement() async throws {
         let (connection, fake) = try connection(
-            answering: #"{"data":{"ListAgentHerdrSessions":{"computerNames":["laptop","desk"],"failedComputerNames":["desk"],"sessions":[\#(sessionJSON)]}}}"#)
+            answering: #"{"data":{"ListAgentHerdrSessions":{"computerNames":["laptop","desk"],"failedComputerNames":["desk"],"shownQuestionCount":0,"sessions":[\#(sessionJSON)]}}}"#)
         let list = try await connection.herdrSessions()
         XCTAssertEqual(list.computerNames, ["laptop", "desk"])
         XCTAssertEqual(list.failedComputerNames, ["desk"])
@@ -64,7 +64,7 @@ final class HerdrTests: XCTestCase {
 
     func testTheQuestionKeepsItsAnsweringPathWithTheConversationsCard() async throws {
         let (connection, _) = try connection(
-            answering: #"{"data":{"ListAgentHerdrSessions":{"computerNames":["laptop"],"failedComputerNames":[],"sessions":[\#(sessionJSON)]}}}"#)
+            answering: #"{"data":{"ListAgentHerdrSessions":{"computerNames":["laptop"],"failedComputerNames":[],"shownQuestionCount":0,"sessions":[\#(sessionJSON)]}}}"#)
         let list = try await connection.herdrSessions(computer: "laptop")
         let session = try XCTUnwrap(list.sessions.first)
         let question = try XCTUnwrap(session.codingQuestion)

@@ -1,0 +1,470 @@
+package client
+
+import (
+	"fmt"
+	"math"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+// The team in text: what the command line prints and what an assistant reads.
+// One call says everything in a few thousand characters, sessions by the names
+// they are called by, questions by the labels that answer them.
+
+const (
+	teamLineCharacters     = 110
+	teamQuestionCharacters = 400
+	teamWorkItemsMost      = 25
+)
+
+// oneLine is a text on one line, cut to so many characters.
+func oneLine(text string, characters int) string {
+	text = strings.Join(strings.Fields(text), " ")
+	if utf8.RuneCountInString(text) <= characters {
+		return text
+	}
+	return strings.TrimSpace(string([]rune(text)[:characters-1])) + "…"
+}
+
+func ago(at *time.Time, now time.Time) string {
+	if at == nil {
+		return ""
+	}
+	return spanText(now.Sub(*at))
+}
+
+func spanText(span time.Duration) string {
+	switch {
+	case span < time.Minute:
+		return "under a minute"
+	case span < 2*time.Hour:
+		return fmt.Sprintf("%d min", int(span.Minutes()))
+	case span < 48*time.Hour:
+		return fmt.Sprintf("%d h", int(span.Hours()))
+	}
+	return fmt.Sprintf("%d days", int(span.Hours()/24))
+}
+
+func counted(count int, one string) string {
+	if count == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %ss", count, one)
+}
+
+var teamAttentionTexts = map[string]string{
+	"asking": "WAITS FOR AN ANSWER on its screen", "goal_failed": "NEEDS A LOOK: says its goal cannot be met", "idle_with_goal": "NEEDS A LOOK: stopped with its goal unmet",
+	"silent": "NEEDS A LOOK: works, but wrote nothing for a while", "forgotten": "NEEDS A LOOK: idle for over a day", "changes_merged": "NEEDS A LOOK: its work is merged, its goal still open",
+}
+
+// CodingTeamText is the whole team.
+func CodingTeamText(team *CodingTeam) string {
+	var text strings.Builder
+	now := team.ObservedAt.In(time.Local)
+	fmt.Fprintf(&text, "As of %s.\n", now.Format("Mon 15:04 MST"))
+	shownCount := 0
+	for _, project := range team.Projects {
+		shownCount += len(project.ShownQuestions)
+	}
+	fmt.Fprintf(&text, "\nQUESTIONS FOR THE PERSON: %d now, %d later\n", shownCount, team.WaitingQuestionCount-shownCount)
+	for _, project := range team.Projects {
+		for _, question := range project.ShownQuestions {
+			text.WriteString("  " + strings.ReplaceAll(CodingQuestionText(question), "\n", "\n  ") + "\n")
+		}
+		if project.LaterQuestionCount > 0 {
+			fmt.Fprintf(&text, "  %s: %d more, held back\n", project.Project.ProjectName, project.LaterQuestionCount)
+		}
+	}
+	text.WriteString("\nACCOUNTS\n")
+	for _, account := range team.Accounts {
+		text.WriteString("  " + teamAccountText(account, now) + "\n")
+	}
+	text.WriteString("\nCOMPUTERS\n")
+	for _, one := range team.Computers {
+		text.WriteString("  " + teamComputerText(one) + "\n")
+	}
+	for _, project := range team.Projects {
+		text.WriteString("\n" + teamProjectHeading(project) + "\n")
+		writeSessions(&text, project.Sessions, now)
+	}
+	if len(team.OtherSessions) > 0 {
+		fmt.Fprintf(&text, "\nIN NO PROJECT: %s\n", counted(len(team.OtherSessions), "session"))
+		writeSessions(&text, team.OtherSessions, now)
+	}
+	isFirst := true
+	for _, assignment := range team.Assignments {
+		if assignment.AssignmentStatus == "sent" || assignment.AssignmentStatus == "canceled" {
+			continue
+		}
+		if isFirst {
+			text.WriteString("\nWORK ON ITS WAY\n")
+			isFirst = false
+		}
+		text.WriteString("  " + CodingAssignmentText(assignment) + "\n")
+	}
+	return text.String()
+}
+
+func teamAccountText(account *TeamAccount, now time.Time) string {
+	name := map[string]string{"claude": "Claude", "codex": "Codex"}[account.CodingAgentKind]
+	if account.PlanName != "" {
+		name += " " + account.PlanName
+	}
+	parts := []string{name + ", on " + strings.Join(account.ComputerNames, " and ")}
+	if account.AccountEmail != "" {
+		parts[0] += " (" + account.AccountEmail + ")"
+	}
+	if len(account.UsageWindows) == 0 {
+		parts = append(parts, "usage not known")
+	}
+	for _, window := range account.UsageWindows {
+		span := spanText(time.Duration(window.WindowMinutes) * time.Minute)
+		switch {
+		case window.HasReset:
+			parts = append(parts, span+" limit has started again")
+		case window.ResetsAt != nil:
+			parts = append(parts, fmt.Sprintf("%.0f%% left of %s, resets %s", math.Max(0, 100-window.UsedPercent), span, window.ResetsAt.In(now.Location()).Format("Mon 15:04")))
+		default:
+			parts = append(parts, fmt.Sprintf("%.0f%% left of %s", math.Max(0, 100-window.UsedPercent), span))
+		}
+	}
+	if account.UsageObservedAt != nil && now.Sub(*account.UsageObservedAt) > 2*time.Hour {
+		parts = append(parts, "seen "+ago(account.UsageObservedAt, now)+" ago")
+	}
+	if account.IsUsageLow {
+		parts = append(parts, "RUNS OUT SOON")
+	}
+	return strings.Join(append(parts, counted(account.SessionCount, "session")), "; ")
+}
+
+func teamComputerText(one *TeamComputer) string {
+	parts := []string{fmt.Sprintf("%s: %d of %s working", one.ComputerName, one.WorkingSessionCount, counted(one.SessionCount, "session"))}
+	switch {
+	case !one.IsAnswering:
+		parts = append(parts, "does not answer now")
+	case one.IsProgramTooOld:
+		parts = append(parts, "its teanode is too old to say how loaded it is")
+	}
+	if health := one.ComputerHealth; health != nil {
+		if health.CPUUsedPercent != nil {
+			parts = append(parts, fmt.Sprintf("processor %.0f%%", *health.CPUUsedPercent))
+		}
+		if health.LoadAverage != nil {
+			parts = append(parts, fmt.Sprintf("load %.1f on %d cores", *health.LoadAverage, health.CoreCount))
+		}
+		if health.MemoryUsedBytes != nil && health.MemoryTotalBytes != nil {
+			parts = append(parts, fmt.Sprintf("memory %d of %d GB", *health.MemoryUsedBytes>>30, *health.MemoryTotalBytes>>30))
+		}
+		if health.TemperatureCelsius != nil {
+			parts = append(parts, fmt.Sprintf("%.0f°C", *health.TemperatureCelsius))
+		}
+		var disks []string
+		for _, disk := range health.Disks {
+			disks = append(disks, fmt.Sprintf("%s %d GB", disk.MountPath, disk.FreeBytes>>30))
+		}
+		if len(disks) > 0 {
+			parts = append(parts, "free on "+strings.Join(disks, ", "))
+		}
+	}
+	return strings.Join(parts, "; ")
+}
+
+func teamProjectHeading(project *TeamProject) string {
+	heading := fmt.Sprintf("%s (%s): %s, %d working", strings.ToUpper(project.Project.ProjectName), project.Project.ProjectKey, counted(len(project.Sessions), "session"), project.WorkingSessionCount)
+	if project.AttentionCount > 0 {
+		heading += fmt.Sprintf(", %d to look at", project.AttentionCount)
+	}
+	if project.IsLeadMissing {
+		heading += ". ITS LEAD IS NOT RUNNING"
+	}
+	for _, row := range project.Project.FactRows {
+		heading += fmt.Sprintf(". %s: %s", row.FactLabel, row.FactValue)
+	}
+	return heading
+}
+
+func writeSessions(text *strings.Builder, sessions []*TeamSession, now time.Time) {
+	for _, session := range sessions {
+		text.WriteString("  " + strings.ReplaceAll(TeamSessionText(session, now), "\n", "\n    ") + "\n")
+	}
+}
+
+// TeamSessionText is one session: what it is called and where, its state, and
+// what it last said.
+func TeamSessionText(session *TeamSession, now time.Time) string {
+	name := session.SessionName
+	if session.IsLead {
+		name += " (lead)"
+	}
+	parts := []string{fmt.Sprintf("%s [%s %s] %s", name, session.ComputerName, session.PaneID, session.HerdrSessionState)}
+	if attention := teamAttentionTexts[session.TeamAttention]; attention != "" {
+		parts = append(parts, attention)
+	} else if session.HerdrSessionState != "working" && session.LastWrittenAt != nil {
+		parts[0] += " for " + ago(session.LastWrittenAt, now)
+	}
+	if count := len(session.Changes); count > 0 {
+		parts = append(parts, session.Changes[count-1].ChangeURL)
+	}
+	if session.RunningSubagentCount > 0 {
+		parts = append(parts, counted(session.RunningSubagentCount, "agent"))
+	}
+	if session.RunningCommandCount > 0 {
+		commands := counted(session.RunningCommandCount, "command")
+		if session.OldestCommandAt != nil && now.Sub(*session.OldestCommandAt) > 10*time.Minute {
+			commands += ", longest " + ago(session.OldestCommandAt, now)
+		}
+		parts = append(parts, commands)
+	}
+	text := strings.Join(parts, "; ")
+	if session.ProgressFraction != nil {
+		text += "\n" + CodingProgressText(session, now)
+	}
+	switch {
+	case session.Question != nil:
+		text += "\nasks: " + oneLine(session.Question.QuestionText, 2*teamLineCharacters)
+	case session.TeamAttention == "goal_failed" && session.GoalReason != "":
+		text += "\nwhy: " + oneLine(session.GoalReason, 2*teamLineCharacters)
+	case session.LastAgentText != "":
+		text += "\n" + oneLine(session.LastAgentText, teamLineCharacters)
+	}
+	return text
+}
+
+// CodingProgressText is how far a session says it is.
+func CodingProgressText(session *TeamSession, now time.Time) string {
+	if session.ProgressFraction == nil {
+		return "no progress reported"
+	}
+	const width = 20
+	filled := int(*session.ProgressFraction*width + 0.5)
+	text := fmt.Sprintf("[%s%s] %.0f%%", strings.Repeat("#", filled), strings.Repeat("-", width-filled), *session.ProgressFraction*100)
+	if session.ProgressText != "" {
+		text += " " + session.ProgressText
+	}
+	if session.ProgressReportedAt != nil && now.Sub(*session.ProgressReportedAt) > time.Hour {
+		text += ", said " + ago(session.ProgressReportedAt, now) + " ago"
+	}
+	return text
+}
+
+// CodingQuestionText is a question with what answers it.
+func CodingQuestionText(question *TeamQuestion) string {
+	asked := question.Question
+	text := question.QuestionLabel
+	if asked.IsUrgent {
+		text += " URGENT"
+	}
+	text += ": " + oneLine(asked.QuestionText, teamQuestionCharacters)
+	if asked.QuestionDetail != "" {
+		text += "\n  " + oneLine(asked.QuestionDetail, teamQuestionCharacters)
+	}
+	if len(asked.AnswerOptions) > 0 {
+		text += "\n  answers: " + strings.Join(asked.AnswerOptions, " | ")
+	}
+	if asked.SuggestedAnswer != "" {
+		text += "\n  suggested: " + oneLine(asked.SuggestedAnswer, teamQuestionCharacters)
+	}
+	if asked.AskerName != "" {
+		text += "\n  asked by " + asked.AskerName
+	}
+	if asked.QuestionStatus == "answered" {
+		text += "\n  answered from " + asked.AnsweredFrom + ": " + oneLine(asked.AnswerText, teamQuestionCharacters)
+		if asked.DeliveredAt == nil && asked.DeliveryError != "" {
+			text += "\n  " + asked.DeliveryError
+		}
+	}
+	return text
+}
+
+// CodingQuestionsText is a list of them.
+func CodingQuestionsText(questions []*TeamQuestion) string {
+	if len(questions) == 0 {
+		return "no questions here\n"
+	}
+	var text strings.Builder
+	for _, question := range questions {
+		text.WriteString(CodingQuestionText(question) + "\n")
+	}
+	return text.String()
+}
+
+// CodingQuestionResultText says what became of a question, and what is next.
+func CodingQuestionResultText(result *CodingQuestionResult, done string) string {
+	text := result.Question.QuestionLabel + " " + done
+	if result.DeliveryText != "" {
+		text += "; " + result.DeliveryText
+	}
+	text += ".\n"
+	if result.NextQuestion != nil {
+		text += "\nNEXT: " + CodingQuestionText(result.NextQuestion) + "\n"
+	} else {
+		text += "Nothing else to answer now.\n"
+	}
+	return text
+}
+
+// CodingAssignmentText is work on its way, and how far it is.
+func CodingAssignmentText(assignment *CodingAssignment) string {
+	what := assignment.TaskName
+	if what == "" {
+		what = oneLine(assignment.GoalText+" "+assignment.InstructionText, 80)
+	}
+	if strings.TrimSpace(what) == "" {
+		what = "its goal is cleared"
+	}
+	status := map[string]string{
+		"waiting_for_handoff": "waits for the handoff note of " + assignment.SourcePaneName, "waiting_for_idle": "typed in as soon as the session is idle",
+		"sent": "typed in", "failed": "failed: " + assignment.FailureText, "canceled": "canceled",
+	}[assignment.AssignmentStatus]
+	return fmt.Sprintf("%s, for %s on %s: %s (id %s)", what, assignment.PaneName, assignment.ComputerName, status, assignment.ID)
+}
+
+var teamWorkHeadings = []struct{ state, heading string }{
+	{"merging", "MERGING"}, {"open", "OPEN"}, {"in_work", "IN WORK"}, {"not_started", "NOT STARTED"}, {"merged", "MERGED SINCE"},
+}
+
+// CodingProjectText is one project whole.
+func CodingProjectText(page *CodingProjectPage) string {
+	var text strings.Builder
+	project := page.TeamProject
+	now := time.Now()
+	text.WriteString(teamProjectHeading(project) + "\n")
+	for _, session := range project.Sessions {
+		if session.IsLead && session.LastAgentText != "" {
+			fmt.Fprintf(&text, "\nTHE LEAD SAID %s ago:\n%s\n", ago(session.LastAgentTextAt, now), strings.TrimSpace(session.LastAgentText))
+		}
+	}
+	if len(page.MetGoalSessionNames) > 0 {
+		fmt.Fprintf(&text, "\nMET THEIR GOAL since %s: %s\n", page.SinceAt.In(time.Local).Format("Mon 15:04"), strings.Join(page.MetGoalSessionNames, ", "))
+	}
+	for _, group := range teamWorkHeadings {
+		var items []*TeamWorkItem
+		for _, item := range page.WorkItems {
+			if item.TeamWorkState == group.state {
+				items = append(items, item)
+			}
+		}
+		if len(items) == 0 {
+			continue
+		}
+		heading := group.heading
+		if group.state == "merged" {
+			heading += " " + page.SinceAt.In(time.Local).Format("Mon 15:04")
+		}
+		fmt.Fprintf(&text, "\n%s (%d)\n", heading, len(items))
+		for index, item := range items {
+			if index == teamWorkItemsMost {
+				fmt.Fprintf(&text, "  and %d more\n", len(items)-index)
+				break
+			}
+			text.WriteString("  " + teamWorkItemText(item) + "\n")
+		}
+	}
+	for _, failure := range page.WorkFailures {
+		fmt.Fprintf(&text, "\nWhat is left could not be read: %s\n", failure)
+	}
+	fmt.Fprintf(&text, "\nQUESTIONS: %d now, %d later\n", len(project.ShownQuestions), project.LaterQuestionCount)
+	for _, question := range project.ShownQuestions {
+		text.WriteString("  " + strings.ReplaceAll(CodingQuestionText(question), "\n", "\n  ") + "\n")
+	}
+	text.WriteString("\nSESSIONS\n")
+	writeSessions(&text, project.Sessions, now)
+	settings := project.Project
+	fmt.Fprintf(&text, "\nSETTINGS: may ask the person: %s; questions at once: %d; status every: %s; keep the lead running: %s; permission prompts: %s; belongs to it: %s\n",
+		settings.QuestionAsker, settings.QuestionsShownMost, statusEveryText(settings.StatusUpdateMinutes), yesOrNo(settings.IsLeadKeptRunning),
+		strings.ReplaceAll(settings.CommandPromptPolicy, "_", " "), strings.Join(settings.SessionMatches, ", "))
+	return text.String()
+}
+
+func statusEveryText(minutes int) string {
+	if minutes == 0 {
+		return "never"
+	}
+	return spanText(time.Duration(minutes) * time.Minute)
+}
+
+func yesOrNo(isYes bool) string {
+	if isYes {
+		return "yes"
+	}
+	return "no"
+}
+
+func teamWorkItemText(item *TeamWorkItem) string {
+	parts := []string{fmt.Sprintf("%s %s %s", item.ItemLabel, oneLine(item.ItemTitle, 90), item.ItemURL)}
+	if item.IsDraft {
+		parts = append(parts, "draft")
+	}
+	if item.HasConflict {
+		parts = append(parts, "has a conflict")
+	}
+	if item.ChangeChecksState != "" {
+		parts = append(parts, "checks "+item.ChangeChecksState)
+	}
+	if item.SessionName != "" {
+		parts = append(parts, item.SessionName)
+	}
+	return strings.Join(parts, "; ")
+}
+
+// CodingQuestionAskedText says where a question went.
+func CodingQuestionAskedText(result *CodingQuestionResult) string {
+	if result.IsShown {
+		return fmt.Sprintf("Asked as %s; the person is told now. Go on with what does not depend on it: the answer is typed into the session that asked.\n", result.Question.QuestionLabel)
+	}
+	return fmt.Sprintf("Kept as %s; it waits its turn behind others (%d wait in this project). Go on with what does not depend on it: the answer is typed into the session that asked.\n", result.Question.QuestionLabel, result.WaitingCount)
+}
+
+// CodingLeadAskedText says which session was asked.
+func CodingLeadAskedText(lead *TeamSession) string {
+	text := fmt.Sprintf("Said to %s on %s.", lead.SessionName, lead.ComputerName)
+	if lead.HerdrSessionState == "working" {
+		text += " It is working and reads it in its turn."
+	}
+	return text
+}
+
+// CodingProjectSettingsText is a project's settings.
+func CodingProjectSettingsText(project *CodingProject) string {
+	lead := "none"
+	if project.LeadPaneID != "" {
+		lead = fmt.Sprintf("pane %s on %s", project.LeadPaneID, project.LeadComputerName)
+	}
+	return fmt.Sprintf("%s (%s). Lead: %s, kept running: %s. Belongs to it: %s. May ask the person: %s. Questions at once: %d. Status every: %s. Permission prompts: %s. Common questions: %s.\n",
+		project.ProjectName, project.ProjectKey, lead, yesOrNo(project.IsLeadKeptRunning), strings.Join(project.SessionMatches, ", "), project.QuestionAsker, project.QuestionsShownMost,
+		statusEveryText(project.StatusUpdateMinutes), strings.ReplaceAll(project.CommandPromptPolicy, "_", " "), strings.Join(project.CommonQuestions, " | "))
+}
+
+// CodingPromptsText is a page of the prompts answered with yes.
+func CodingPromptsText(page *CodingPromptPage, zone *time.Location) string {
+	if len(page.Prompts) == 0 {
+		return "no permission prompt was answered by itself here\n"
+	}
+	var text strings.Builder
+	fmt.Fprintf(&text, "%d of %d\n", len(page.Prompts), page.TotalCount)
+	for _, prompt := range page.Prompts {
+		fmt.Fprintf(&text, "%s  %s on %s: %s\n", prompt.CreatedAt.In(zone).Format("Jan 2 15:04"), prompt.PaneName, prompt.ComputerName, oneLine(prompt.PromptText, 300))
+	}
+	return text.String()
+}
+
+// CodingWatchesText is what a session waits for.
+func CodingWatchesText(watches []*CodingWatch) string {
+	if len(watches) == 0 {
+		return "It waits for nothing now.\n"
+	}
+	var text strings.Builder
+	fmt.Fprintf(&text, "TeaNode types a line into %s when there is news, so end the turn or go on with other work; do not look again and again. It waits for:\n", watches[0].WatcherName)
+	for _, watch := range watches {
+		switch watch.WatchKind {
+		case "project":
+			fmt.Fprintf(&text, "- every session of %s: when it stops, asks or is gone\n", watch.TargetName)
+		case "session":
+			fmt.Fprintf(&text, "- %s on %s: when it next stops, asks or is gone\n", watch.TargetName, watch.TargetComputerName)
+		default:
+			fmt.Fprintf(&text, "- %s: when its checks finish, it has a conflict, or it is merged or closed\n", watch.ChangeURL)
+		}
+	}
+	return text.String()
+}

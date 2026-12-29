@@ -105,6 +105,7 @@ stand-in server (`FakePasswordsServer`), which keeps only sealed text, in the JV
 | CodingViews.swift: the model (the list kept when a computer does not answer), the list by computer and workspace, the state tags, polling, the session (turns, agents, screen), the transcript with earlier turns, the tool call detail, the answer card, the composer, the actions menu (new tab, show on computer, tell me, close), the open sheet | CodingModel.kt, CodingSection.kt, CodingSessionScreen.kt, CodingMarkdown.kt | partly: the composer adds files from the system picker (photos and files), not the camera or a pasted picture; the agent's words are drawn by a small Markdown renderer (paragraphs, lists, headings, code, bold, tables as columns), not the Chats part's; the session shows no computer as a subtitle; a notification opening a session on its question is the notifications part's |
 | CodingAgentsViews.swift | CodingAgentsScreen.kt | done |
 | CodingSetupViews.swift: reporting hooks, what a session sees, `CodingTool` menu | CodingSetupScreens.kt, CodingSection.kt | done |
+| Coding team (web/src/components/codingTeam.tsx, pages codingTeam, codingProject): projects and all sessions, waiting questions, accounts, computers, project screen, assign and hand off, project settings, order, one by one, allowed commands, feed card and notification opening | kit `CodingTeam.kt`, app `CodingTeamScreen.kt`, `CodingProjectScreen.kt`, `CodingTeamForms.kt`, `CodingTeamParts.kt` | done |
 | CodeScanner.swift | the foundation's scanner | not this part's |
 
 ## Demo cases

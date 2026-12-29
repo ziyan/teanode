@@ -1,0 +1,356 @@
+package com.teanode.app.coding
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddTask
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.teanode.app.R
+import com.teanode.app.session.LocalAppSession
+import com.teanode.app.session.LocalConnection
+import com.teanode.app.shell.LocalAppNavigator
+import com.teanode.app.ui.components.ErrorState
+import com.teanode.app.ui.components.LoadingState
+import com.teanode.app.ui.components.LocalSnackbar
+import com.teanode.app.ui.components.PullToRefresh
+import com.teanode.app.ui.components.TeaNodeScreen
+import com.teanode.app.ui.components.openWebPage
+import com.teanode.kit.coding.CodingAssignment
+import com.teanode.kit.coding.CodingProjectRead
+import com.teanode.kit.coding.TeamSession
+import com.teanode.kit.coding.TeamWorkItem
+import com.teanode.kit.coding.askCodingLead
+import com.teanode.kit.coding.cancelCodingAssignment
+import com.teanode.kit.coding.codingProject
+import com.teanode.kit.coding.markCodingProjectLooked
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+/**
+ * One project: what happened since the person last looked, what waits on them, what is left, a word with its lead, and
+ * who does what.
+ */
+@Composable
+fun CodingProjectScreen(projectId: String, onBack: () -> Unit) {
+    val connection = LocalConnection.current
+    val session = LocalAppSession.current
+    val snackbar = LocalSnackbar.current
+    val navigator = LocalAppNavigator.current
+    val scope = rememberCoroutineScope()
+    val model = remember(connection) { CodingTeamModel.of(connection) }
+    var read by remember(projectId, connection) { mutableStateOf<CodingProjectRead?>(null) }
+    var failureText by remember(projectId, connection) { mutableStateOf<String?>(null) }
+    // The moment the person last looked before this visit: the first read says it, the later ones ask for the same, so
+    // what is new stays on the screen while they read it.
+    var since by rememberSaveable(projectId) { mutableStateOf<String?>(null) }
+    val readFailedText = stringResource(R.string.coding_team_read_failed)
+
+    suspend fun load() {
+        if (projectId in model.deletedProjectIds) return
+        try {
+            val answer = connection.codingProject(projectId, since)
+            read = answer
+            failureText = null
+            if (since == null) {
+                since = answer.sinceAt
+                // Not being able to note it is nothing to tell the person of.
+                scope.launch {
+                    try {
+                        connection.markCodingProjectLooked(projectId)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            val described = session.describe(error)
+            if (read != null && described != failureText) snackbar.showProblem("$readFailedText $described")
+            failureText = described
+        }
+        model.load()
+    }
+    PollWhileVisible(projectId) { load() }
+    LaunchedEffect(projectId) { if (projectId in model.deletedProjectIds) onBack() }
+    val actions = rememberTeamActions { load() }
+    val projectRead = read
+    val project = projectRead?.teamProject?.project
+
+    TeaNodeScreen(
+        title = project?.projectName ?: "",
+        onBack = onBack,
+        actions = {
+            if (project != null) {
+                IconButton(onClick = { navigator.navigate(codingAssignRoute()) }) {
+                    Icon(Icons.Outlined.AddTask, contentDescription = stringResource(R.string.coding_team_assign_work))
+                }
+                IconButton(onClick = { navigator.navigate(codingProjectSettingsRoute(projectId)) }) {
+                    Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.coding_team_settings))
+                }
+            }
+        },
+    ) { contentPadding ->
+        Column(Modifier.fillMaxSize().padding(contentPadding).imePadding()) {
+            when {
+                projectRead != null -> PullToRefresh(onRefresh = { load() }, modifier = Modifier.fillMaxSize()) {
+                    ProjectContent(projectRead, model.team?.assignments.orEmpty(), model.team?.observedAt.orEmpty(), actions)
+                }
+                failureText != null -> ErrorState(
+                    stringResource(R.string.coding_team_project_gone) + " " + failureText,
+                    onRetry = { scope.launch { load() } },
+                )
+                else -> LoadingState()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssignment>, observedAt: String, actions: TeamActions) {
+    val teamProject = read.teamProject
+    val project = teamProject.project
+    val sessionKeys = teamProject.sessions.map { session -> session.sessionKey }.toSet()
+    val open = assignments.filter { assignment -> assignment.isOpen && assignment.sessionKey in sessionKeys }
+    // The groups of work opened to all their items.
+    var openStates by rememberSaveable { mutableStateOf("") }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item(key = "since") { SinceCard(read) }
+        if (teamProject.waitingCount > 0 || teamProject.laterQuestionCount > 0) {
+            item(key = "waiting") {
+                Text(
+                    stringResource(R.string.coding_team_waiting_on_you),
+                    Modifier.padding(16.dp, 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            items(teamProject.screenQuestionSessions, key = { session -> "screen-${session.sessionKey}" }) { session -> ScreenQuestionCard(session, actions) }
+            items(teamProject.shownQuestions, key = { question -> "question-${question.id}" }) { question ->
+                TeamQuestionCard(question, isProjectNamed = false, actions)
+            }
+            val laterCount = teamProject.laterQuestionCount
+            if (laterCount > 0) {
+                item(key = "later") { MutedText(pluralStringResource(R.plurals.coding_team_later, laterCount, laterCount), Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+            }
+        }
+        val isWorkShown = WORK_GROUPS.any { (state, _) -> read.items(state).isNotEmpty() } || read.workFailures.isNotEmpty()
+        if (isWorkShown) {
+            item(key = "work") {
+                WorkCard(read, openStates.split(",")) { state ->
+                    val states = openStates.split(",").filter { each -> each.isNotEmpty() }
+                    openStates = (if (state in states) states - state else states + state).joinToString(",")
+                }
+            }
+        }
+        item(key = "lead") { AskLeadCard(project.id, project.commonQuestions, project.leadPaneId.isNotEmpty(), teamProject.lead, actions) }
+        if (open.isNotEmpty()) item(key = "assignments") { AssignmentsCard(open, actions) }
+        item(key = "sessions") {
+            TeamCard(stringResource(R.string.coding_team_sessions)) { TeamSessionRows(teamProject.sessions, observedAt, actions) }
+        }
+    }
+}
+
+@Composable
+private fun SinceCard(read: CodingProjectRead) {
+    val teamProject = read.teamProject
+    val navigator = LocalAppNavigator.current
+    val merged = read.mergedItems
+    TeamCard(stringResource(R.string.coding_team_since_you_looked)) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            MutedText(shortMomentText(read.sinceAt))
+            val goalsMet = if (read.metGoalSessionNames.isNotEmpty()) {
+                stringResource(R.string.coding_team_goals_met, read.metGoalSessionNames.joinToString(", "))
+            } else {
+                null
+            }
+            Text(
+                listOfNotNull(
+                    sessionCountsText(teamProject.sessions),
+                    pluralStringResource(R.plurals.coding_team_merged, merged.size, merged.size),
+                    goalsMet,
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            attentionCountText(teamProject.sessions)?.let { text -> WarningText(text) }
+            if (teamProject.isLeadMissing) WarningText(stringResource(R.string.coding_team_lead_missing))
+        }
+        merged.forEach { item -> WorkItemRow(item) }
+        TeamFactRows(teamProject.project.factRows)
+        val answered = read.answeredPromptCount
+        if (answered > 0) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                MutedText(pluralStringResource(R.plurals.coding_team_prompts_answered, answered, answered))
+                OutlinedButton(onClick = { navigator.navigate(codingPromptsRoute(teamProject.id)) }) { Text(stringResource(R.string.coding_team_see_prompts)) }
+            }
+        }
+    }
+}
+
+/** This many items of a kind are listed; the rest are counted, and opened. */
+private const val WORK_ITEMS_SHOWN = 8
+
+private val WORK_GROUPS = listOf(
+    "merging" to R.string.coding_team_work_merging,
+    "open" to R.string.coding_team_work_open,
+    "in_work" to R.string.coding_team_work_in_work,
+    "not_started" to R.string.coding_team_work_not_started,
+)
+
+/** One item of work, which opens in the browser when it has a page. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WorkItemRow(item: TeamWorkItem) {
+    val context = LocalContext.current
+    val opens = if (item.itemUrl.isNotEmpty()) Modifier.clickable(role = Role.Button) { openWebPage(context, item.itemUrl) } else Modifier
+    Row(Modifier.fillMaxWidth().then(opens).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(listOf(item.itemLabel, item.itemTitle).filter { part -> part.isNotEmpty() }.joinToString("  "), style = MaterialTheme.typography.bodyMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (item.isDraft) Tag(stringResource(R.string.coding_team_draft), mutedColor(), isFilled = false)
+                if (item.hasConflict) Tag(stringResource(R.string.coding_team_conflict), MaterialTheme.colorScheme.error, isFilled = true)
+                when (item.changeChecksState) {
+                    "passed" -> Tag(stringResource(R.string.coding_team_checks_passed), MaterialTheme.colorScheme.primary, isFilled = true)
+                    "failed" -> Tag(stringResource(R.string.coding_team_checks_failed), MaterialTheme.colorScheme.error, isFilled = true)
+                    "running" -> Tag(stringResource(R.string.coding_team_checks_running), mutedColor(), isFilled = false)
+                    "" -> {}
+                    else -> Tag(item.changeChecksState, mutedColor(), isFilled = false)
+                }
+                if (item.sessionName.isNotEmpty()) MutedText(item.sessionName)
+            }
+        }
+        if (item.itemUrl.isNotEmpty()) Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp).size(18.dp))
+    }
+}
+
+@Composable
+private fun WorkCard(read: CodingProjectRead, openStates: List<String>, onToggle: (String) -> Unit) {
+    TeamCard(stringResource(R.string.coding_team_what_is_left)) {
+        WORK_GROUPS.forEach { (state, words) ->
+            val items = read.items(state)
+            if (items.isEmpty()) return@forEach
+            val isAllShown = state in openStates || items.size <= WORK_ITEMS_SHOWN
+            Text(
+                stringResource(words) + "  " + items.size, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { heading() },
+                style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+            )
+            (if (isAllShown) items else items.take(WORK_ITEMS_SHOWN)).forEach { item -> WorkItemRow(item) }
+            if (items.size > WORK_ITEMS_SHOWN) {
+                OutlinedButton(onClick = { onToggle(state) }, modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Text(if (isAllShown) stringResource(R.string.coding_team_show_fewer) else stringResource(R.string.coding_team_show_all, items.size))
+                }
+            }
+        }
+        if (read.isWorkTruncated) MutedText(stringResource(R.string.coding_team_work_truncated), Modifier.padding(horizontal = 16.dp))
+        read.workFailures.forEach { failure -> WarningText(failure, Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AskLeadCard(projectId: String, commonQuestions: List<String>, isLeadChosen: Boolean, lead: TeamSession?, actions: TeamActions) {
+    val connection = LocalConnection.current
+    var text by rememberSaveable(projectId) { mutableStateOf("") }
+    val failedText = stringResource(R.string.coding_team_ask_lead_failed)
+    val askedText = stringResource(R.string.coding_team_lead_asked)
+    val willReadText = stringResource(R.string.coding_team_lead_will_read)
+    fun ask(said: String) = actions.run(failedText, done = { if (said == text.trim()) text = "" }) {
+        val asked = connection.askCodingLead(projectId, said)
+        if (asked.herdrSessionState == "working") willReadText else askedText
+    }
+    TeamCard(stringResource(R.string.coding_team_ask_the_lead)) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (lead == null) {
+                if (isLeadChosen) WarningText(stringResource(R.string.coding_team_lead_missing)) else MutedText(stringResource(R.string.coding_team_no_lead_yet))
+                return@Column
+            }
+            val stateText = when (lead.herdrSessionState) {
+                "asking" -> stringResource(R.string.coding_state_asking)
+                "working" -> stringResource(R.string.coding_state_working)
+                "idle" -> stringResource(R.string.coding_state_idle)
+                else -> lead.herdrSessionState
+            }
+            MutedText(listOf(lead.sessionName, lead.computerName, stateText).filter { part -> part.isNotEmpty() }.joinToString(" · "))
+            if (lead.lastAgentText.isNotEmpty()) {
+                MutedText(stringResource(R.string.coding_team_last_said, lead.lastAgentTextAt?.let { moment -> shortMomentText(moment) }.orEmpty()))
+                CodingMarkdown(lead.lastAgentText)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            val canAsk = lead.herdrSessionState != "asking"
+            if (!canAsk) WarningText(stringResource(R.string.coding_team_lead_asks))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                commonQuestions.forEach { question -> OutlinedButton(onClick = { ask(question) }, enabled = canAsk) { Text(question) } }
+            }
+            OutlinedTextField(
+                text, { text = it }, Modifier.fillMaxWidth(), enabled = canAsk,
+                placeholder = { Text(stringResource(R.string.coding_team_ask_else)) }, maxLines = 4,
+            )
+            Button(onClick = { ask(text.trim()) }, enabled = canAsk && text.isNotBlank()) { Text(stringResource(R.string.coding_send)) }
+        }
+    }
+}
+
+/** The work that is not typed in yet, or could not be. */
+@Composable
+private fun AssignmentsCard(assignments: List<CodingAssignment>, actions: TeamActions) {
+    val connection = LocalConnection.current
+    val failedText = stringResource(R.string.coding_team_cancel_failed)
+    val canceledText = stringResource(R.string.coding_team_canceled)
+    TeamCard(stringResource(R.string.coding_team_on_its_way)) {
+        assignments.forEach { assignment ->
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(assignment.title, style = MaterialTheme.typography.titleSmall)
+                val words = when (assignment.assignmentStatus) {
+                    "waiting_for_handoff" -> stringResource(R.string.coding_team_assignment_waiting_for_handoff, assignment.sourcePaneName, assignment.paneName)
+                    "waiting_for_idle" -> stringResource(R.string.coding_team_assignment_waiting_for_idle, assignment.paneName)
+                    else -> stringResource(R.string.coding_team_assignment_failed, assignment.paneName)
+                }
+                if (assignment.assignmentStatus == "failed") {
+                    WarningText(listOf(words, assignment.failureText).filter { part -> part.isNotEmpty() }.joinToString(" "))
+                } else {
+                    MutedText(words)
+                    OutlinedButton(onClick = { actions.run(failedText) { connection.cancelCodingAssignment(assignment.id); canceledText } }) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                }
+            }
+        }
+    }
+}

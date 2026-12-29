@@ -119,7 +119,7 @@ func (self *deviceLink) AskFor(ctx context.Context, action string, args any, wai
 	select {
 	case answer, ok := <-channel:
 		if !ok {
-			return nil, fmt.Errorf("%s: %w", self.what, ErrDeviceDetached)
+			return nil, &unansweredError{fmt.Errorf("%s: %w", self.what, ErrDeviceDetached)}
 		}
 		if !answer.OK {
 			return nil, fmt.Errorf("%s refused: %s", self.what, answer.Error)
@@ -127,12 +127,18 @@ func (self *deviceLink) AskFor(ctx context.Context, action string, args any, wai
 		return answer.Data, nil
 	case <-timer.C:
 		forget()
-		return nil, fmt.Errorf("%s did not answer within %s", self.what, wait.Round(time.Second))
+		return nil, &unansweredError{fmt.Errorf("%s did not answer within %s", self.what, wait.Round(time.Second))}
 	case <-ctx.Done():
 		forget()
-		return nil, ctx.Err()
+		return nil, &unansweredError{ctx.Err()}
 	}
 }
+
+// unansweredError is a request that reached the device and was not answered:
+// what it asked for may have been done.
+type unansweredError struct{ error }
+
+func (self *unansweredError) Unwrap() error { return self.error }
 
 // answered is the device answering a request.
 func (self *deviceLink) answered(id int64, ok bool, data json.RawMessage, failure string) {

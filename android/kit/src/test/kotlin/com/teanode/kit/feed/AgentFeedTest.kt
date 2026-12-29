@@ -101,6 +101,14 @@ class AgentFeedTest {
     }
 
     @Test
+    fun aCodingProjectCardNamesItsProject() {
+        val coding = TeaNodeJson.decodeFromString(AgentFeedItemView.serializer(), card("a", sourceKind = "coding_project", sourceId = "p1"))
+        assertEquals("p1", coding.codingProjectId)
+        assertNull(coding.codingSessionPlace)
+        assertNull(item("b").codingProjectId)
+    }
+
+    @Test
     fun readingCardsMarksThemAndTakesTheNewlyReadOffTheCountNeverBelowZero() {
         val list = AgentFeedList(listOf(item("a"), item("b")), null, 2)
         val read = list.markedRead(setOf("a"), 1)

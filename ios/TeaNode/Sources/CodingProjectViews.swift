@@ -1,0 +1,579 @@
+import SwiftUI
+import TeaNodeKit
+
+/// CodingProjectScreen is one project: what happened since the person last
+/// looked, what waits on them, what is left, a word with its lead, and who
+/// does what.
+struct CodingProjectScreen: View {
+    let projectId: String
+    let model: CodingTeamModel
+    @Binding var sheet: CodingTeamSheet?
+    @Binding var doneText: String?
+    @Binding var problemText: String?
+    @Environment(AppModel.self) private var app
+    @State private var sinceAt: String?
+    @State private var askText = ""
+    @State private var isAsking = false
+    @State private var askedCount = 0
+
+    /// This many items of a kind are listed; the rest have a screen.
+    private static let itemsShown = 5
+
+    private var teamProject: CodingTeamProject? { model.project(id: projectId) }
+    private var read: CodingProjectRead? { model.projectRead?.teamProject.id == projectId ? model.projectRead : nil }
+
+    var body: some View {
+        List {
+            if let teamProject {
+                sinceSection(teamProject)
+                waitingSection(teamProject)
+                workSections
+                leadSection(teamProject)
+                assignmentsSection(teamProject)
+                sessionsSection(teamProject)
+            }
+        }
+        .navigationTitle(Text(verbatim: teamProject?.project.projectName ?? ""))
+        .refreshable {
+            await model.load()
+            await readProject()
+        }
+        .toolbar {
+            if let teamProject {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
+                        Button("Project settings", systemImage: "gearshape") { sheet = .project(teamProject.project) }
+                    } label: {
+                        Label("Project actions", systemImage: "ellipsis.circle")
+                    }
+                }
+            }
+        }
+        .overlay {
+            if model.team != nil, teamProject == nil {
+                ContentUnavailableView("This project is gone", systemImage: "folder.badge.questionmark")
+            }
+        }
+        .sensoryFeedback(.success, trigger: askedCount)
+        // What a project's repositories hold is read with the team, each
+        // time a new one is.
+        .task(id: model.team?.observedAt) {
+            if model.team != nil { await readProject() }
+        }
+    }
+
+    /// Reads the project again. The first read says when the person looked
+    /// before this visit; the later ones ask for the same moment.
+    private func readProject() async {
+        do {
+            let read = try await model.connection.codingProject(id: projectId, since: sinceAt)
+            model.projectRead = read
+            if sinceAt == nil {
+                sinceAt = read.sinceAt
+                // Not being able to note it is nothing to tell the person of.
+                try? await model.connection.markCodingProjectLooked(id: projectId)
+            }
+        } catch is CancellationError {
+        } catch {
+            if (error as? URLError)?.code != .cancelled, read == nil { problemText = app.describe(error) }
+        }
+    }
+
+    // MARK: What happened
+
+    private func sinceSection(_ teamProject: CodingTeamProject) -> some View {
+        let merged = (read?.workItems ?? []).filter { $0.teamWorkState == "merged" }
+        let needsLookText = CodingWords.needsLook(teamProject.sessions)
+        return Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: CodingWords.counts(teamProject.sessions))
+                if read != nil {
+                    Text("\(merged.count) merged")
+                }
+                if let names = read?.metGoalSessionNames, !names.isEmpty {
+                    Text("Goals met: \(names.joined(separator: ", "))")
+                }
+                if !needsLookText.isEmpty {
+                    Text(verbatim: needsLookText).foregroundStyle(.orange)
+                }
+            }
+            ForEach(merged.prefix(Self.itemsShown)) { item in
+                CodingWorkItemRow(item: item)
+            }
+            if merged.count > Self.itemsShown {
+                showAllLink(teamWorkState: "merged", count: merged.count)
+            }
+            ForEach(teamProject.project.factRows, id: \.factLabel) { fact in
+                LabeledContent {
+                    Text(verbatim: fact.factValue)
+                } label: {
+                    Text(verbatim: fact.factLabel)
+                }
+            }
+            if let answeredPromptCount = read?.answeredPromptCount, answeredPromptCount > 0 {
+                NavigationLink(value: CodingTeamRoute.prompts(projectId)) {
+                    Text("\(answeredPromptCount) commands allowed by themselves")
+                }
+            }
+        } header: {
+            if let sinceAt {
+                Text("Since you last looked, \(CodingWords.moment(sinceAt))")
+            } else {
+                Text("Since you last looked")
+            }
+        }
+    }
+
+    // MARK: What waits
+
+    @ViewBuilder
+    private func waitingSection(_ teamProject: CodingTeamProject) -> some View {
+        let shown = model.shownQuestions(projectId: projectId)
+        if !shown.isEmpty || !teamProject.askingSessions.isEmpty || teamProject.laterQuestionCount > 0 {
+            Section {
+                ForEach(teamProject.askingSessions) { session in
+                    CodingScreenQuestionLink(session: session)
+                }
+                CodingQuestionLinks(questions: shown, projectId: projectId)
+            } header: {
+                Text("Waiting on you")
+            } footer: {
+                if teamProject.laterQuestionCount > 0 {
+                    CodingLaterText(laterCount: teamProject.laterQuestionCount)
+                }
+            }
+        }
+    }
+
+    // MARK: What is left
+
+    @ViewBuilder
+    private var workSections: some View {
+        if let read {
+            ForEach(CodingWorkState.allCases) { state in
+                let items = read.workItems.filter { $0.teamWorkState == state.rawValue }
+                if !items.isEmpty {
+                    Section {
+                        ForEach(items.prefix(Self.itemsShown)) { item in
+                            CodingWorkItemRow(item: item)
+                        }
+                        if items.count > Self.itemsShown {
+                            showAllLink(teamWorkState: state.rawValue, count: items.count)
+                        }
+                    } header: {
+                        Text(state.title)
+                    }
+                }
+            }
+            if !read.workFailures.isEmpty {
+                Section {
+                    ForEach(read.workFailures, id: \.self) { failure in
+                        Label {
+                            Text(verbatim: failure)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle")
+                        }
+                        .foregroundStyle(.orange)
+                    }
+                }
+            }
+        }
+    }
+
+    private func showAllLink(teamWorkState: String, count: Int) -> some View {
+        NavigationLink(value: CodingTeamRoute.work(projectId: projectId, teamWorkState: teamWorkState)) {
+            Text("Show all \(count)")
+        }
+    }
+
+    // MARK: The lead
+
+    @ViewBuilder
+    private func leadSection(_ teamProject: CodingTeamProject) -> some View {
+        Section {
+            if let lead = teamProject.lead {
+                let isWaiting = lead.herdrSessionState == "asking"
+                if !lead.lastAgentText.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        MarkdownView(text: lead.lastAgentText)
+                        Text(verbatim: CodingWords.moment(lead.lastAgentTextAt))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if isWaiting {
+                    Text("The lead waits for an answer on its screen first.")
+                        .foregroundStyle(.orange)
+                }
+                Group {
+                    ForEach(teamProject.project.commonQuestions, id: \.self) { question in
+                        Button {
+                            Task { await ask(question) }
+                        } label: {
+                            Text(verbatim: question)
+                        }
+                        .actionColor()
+                    }
+                    TextField("Ask something else", text: $askText, axis: .vertical)
+                        .lineLimit(1...5)
+                    if !askText.trimmed.isEmpty {
+                        Button("Ask", systemImage: "arrow.up") {
+                            Task {
+                                if await ask(askText.trimmed) { askText = "" }
+                            }
+                        }
+                        .actionColor()
+                    }
+                }
+                .disabled(isWaiting || isAsking)
+                NavigationLink(value: CodingTarget(computer: lead.computerName, paneId: lead.paneId)) {
+                    Text("The lead's conversation")
+                }
+            } else {
+                if teamProject.isLeadMissing {
+                    Text("The lead is not running.").foregroundStyle(.orange)
+                }
+                Button("Choose a lead", systemImage: "person.badge.key") { sheet = .project(teamProject.project) }
+                    .actionColor()
+            }
+        } header: {
+            Text("Ask the lead")
+        }
+    }
+
+    @discardableResult
+    private func ask(_ text: String) async -> Bool {
+        isAsking = true
+        defer { isAsking = false }
+        do {
+            let state = try await model.connection.askCodingLead(projectId: projectId, text: text)
+            doneText = state == "working" ? String(localized: "The lead reads it in its turn") : String(localized: "Asked")
+            askedCount += 1
+            await model.load()
+            return true
+        } catch {
+            problemText = app.describe(error)
+            return false
+        }
+    }
+
+    // MARK: Who does what
+
+    @ViewBuilder
+    private func assignmentsSection(_ teamProject: CodingTeamProject) -> some View {
+        let sessionIds = Set(teamProject.sessions.map(\.id))
+        let open = (model.team?.assignments ?? []).filter { $0.isOpen && sessionIds.contains($0.sessionId) }
+        if !open.isEmpty {
+            Section("On its way") {
+                ForEach(open) { assignment in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: assignment.title).font(.headline).lineLimit(2)
+                        Text(verbatim: Self.words(of: assignment))
+                            .font(.subheadline)
+                            .foregroundStyle(assignment.assignmentStatus == "failed" ? .orange : .secondary)
+                    }
+                    if assignment.assignmentStatus != "failed" {
+                        Button("Take it back", systemImage: "arrow.uturn.backward", role: .destructive) {
+                            Task { await cancel(assignment) }
+                        }
+                        .tint(.red)
+                        .actionColor(isDestructive: true)
+                        .actionColor(isDestructive: true)
+                    }
+                }
+            }
+        }
+    }
+
+    private static func words(of assignment: CodingAssignment) -> String {
+        switch assignment.assignmentStatus {
+        case "waiting_for_handoff":
+            String(localized: "Waits for a note from \(assignment.sourcePaneName), then goes to \(assignment.paneName).")
+        case "waiting_for_idle": String(localized: "Goes to \(assignment.paneName) once it is idle.")
+        default:
+            [String(localized: "Could not be given to \(assignment.paneName)."), assignment.failureText].filter { !$0.isEmpty }
+                .joined(separator: " ")
+        }
+    }
+
+    private func cancel(_ assignment: CodingAssignment) async {
+        do {
+            try await model.connection.cancelCodingAssignment(id: assignment.id)
+        } catch {
+            problemText = app.describe(error)
+        }
+        await model.load()
+    }
+
+    private func sessionsSection(_ teamProject: CodingTeamProject) -> some View {
+        Section {
+            if teamProject.sessions.isEmpty {
+                Text("No session belongs to it now.").foregroundStyle(.secondary)
+            } else {
+                CodingSessionLinks(sessions: teamProject.sessions, model: model, doneText: $doneText, problemText: $problemText)
+                NavigationLink(value: CodingTeamRoute.agents(projectId)) {
+                    Text("Sessions and their agents")
+                }
+            }
+        } header: {
+            Text("Sessions")
+        }
+    }
+}
+
+/// CodingWorkState is a kind of what is left, in the order it is listed.
+enum CodingWorkState: String, CaseIterable, Identifiable {
+    case merging, open, inWork = "in_work", notStarted = "not_started", merged
+
+    var id: String { rawValue }
+
+    /// What is merged is told apart, with what happened.
+    static let allCases: [CodingWorkState] = [.merging, .open, .inWork, .notStarted]
+
+    var title: String {
+        switch self {
+        case .merging: String(localized: "Merging now")
+        case .open: String(localized: "Open pull requests")
+        case .inWork: String(localized: "In work")
+        case .notStarted: String(localized: "Not started")
+        case .merged: String(localized: "coding-work-merged", defaultValue: "Merged")
+        }
+    }
+}
+
+/// CodingWorkItemRow is one pull request or issue, opening where it is.
+struct CodingWorkItemRow: View {
+    let item: CodingWorkItem
+
+    /// How it stands, the words that need the person apart from the rest.
+    private var stateTexts: [(text: String, isProblem: Bool)] {
+        var texts: [(text: String, isProblem: Bool)] = []
+        if item.isDraft { texts.append((String(localized: "draft"), false)) }
+        if item.hasConflict { texts.append((String(localized: "conflict"), true)) }
+        switch item.changeChecksState {
+        case "passed": texts.append((String(localized: "checks passed"), false))
+        case "failed": texts.append((String(localized: "checks failed"), true))
+        case "running": texts.append((String(localized: "checks run"), false))
+        default: break
+        }
+        if !item.sessionName.isEmpty { texts.append((item.sessionName, false)) }
+        return texts
+    }
+
+    private var stateWords: AttributedString {
+        var words = AttributedString()
+        for state in stateTexts {
+            if !words.characters.isEmpty { words += AttributedString(" · ") }
+            var part = AttributedString(state.text)
+            if state.isProblem { part.foregroundColor = .orange }
+            words += part
+        }
+        return words
+    }
+
+    var body: some View {
+        if let url = URL(string: item.itemUrl) {
+            Link(destination: url) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: item.itemLabel)
+                        .foregroundStyle(Color.accentColor)
+                    Text(verbatim: item.itemTitle)
+                        .foregroundStyle(Color(.label))
+                        .lineLimit(3)
+                    if !stateTexts.isEmpty {
+                        Text(stateWords)
+                            .font(.footnote)
+                            .foregroundStyle(Color(.secondaryLabel))
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+/// CodingWorkScreen is every item of one kind of a project's work.
+struct CodingWorkScreen: View {
+    let projectId: String
+    let teamWorkState: String
+    let model: CodingTeamModel
+
+    private var read: CodingProjectRead? { model.projectRead?.teamProject.id == projectId ? model.projectRead : nil }
+
+    var body: some View {
+        List {
+            Section {
+                ForEach((read?.workItems ?? []).filter { $0.teamWorkState == teamWorkState }) { item in
+                    CodingWorkItemRow(item: item)
+                }
+            } footer: {
+                if read?.isWorkTruncated == true { Text("Only the newest are listed.") }
+            }
+        }
+        .navigationTitle(CodingWorkState(rawValue: teamWorkState)?.title ?? "")
+    }
+}
+
+/// CodingSessionLinks are the sessions of a project, each opening itself. A
+/// goal that is over is cleared with a swipe or from the row's menu.
+struct CodingSessionLinks: View {
+    let sessions: [CodingTeamSession]
+    let model: CodingTeamModel
+    @Binding var doneText: String?
+    @Binding var problemText: String?
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        ForEach(sessions) { session in
+            CodingTeamSessionLink(session: session)
+                .swipeActions(edge: .trailing) {
+                    if session.isGoalToClear {
+                        Button("Clear goal", systemImage: "flag.slash") { Task { await clearGoal(session) } }
+                            .tint(.orange)
+                    }
+                }
+                .contextMenu {
+                    if !session.goalText.isEmpty {
+                        Button("Clear goal", systemImage: "flag.slash") { Task { await clearGoal(session) } }
+                    }
+                    ForEach(session.changes, id: \.changeUrl) { change in
+                        if let url = URL(string: change.changeUrl) {
+                            Link(destination: url) {
+                                Label {
+                                    Text(verbatim: change.changeLabel)
+                                } icon: {
+                                    Image(systemName: "arrow.triangle.pull")
+                                }
+                            }
+                        }
+                    }
+                }
+        }
+    }
+
+    private func clearGoal(_ session: CodingTeamSession) async {
+        do {
+            var work = CodingWork()
+            work.isGoalCleared = true
+            try await model.connection.assignCodingWork(computerName: session.computerName, paneId: session.paneId, work: work)
+            doneText = String(localized: "The goal of \(session.sessionName) is cleared")
+        } catch {
+            problemText = app.describe(error)
+        }
+        await model.load()
+    }
+}
+
+/// CodingOtherSessionsScreen is the sessions no project has.
+struct CodingOtherSessionsScreen: View {
+    let model: CodingTeamModel
+    @Binding var doneText: String?
+    @Binding var problemText: String?
+
+    var body: some View {
+        List {
+            if let team = model.team {
+                CodingSessionLinks(sessions: team.otherSessions, model: model, doneText: $doneText, problemText: $problemText)
+            }
+        }
+        .navigationTitle(model.team?.projects.isEmpty == true ? Text("Sessions") : Text("Everything else"))
+        .refreshable { await model.load() }
+    }
+}
+
+/// CodingProjectAgentsScreen is a project's tree: its lead, the other
+/// sessions, and under each the agents it started.
+struct CodingProjectAgentsScreen: View {
+    let projectId: String
+    let model: CodingTeamModel
+    /// The agents of each session that runs some, by the session's id.
+    @State private var reads: [String: HerdrSubagents] = [:]
+
+    private var sessions: [CodingTeamSession] { model.project(id: projectId)?.sessions ?? [] }
+
+    var body: some View {
+        List {
+            ForEach(sessions) { session in
+                Section {
+                    CodingTeamSessionLink(session: session, isShort: true)
+                    ForEach(reads[session.id]?.tree ?? []) { node in
+                        CodingAgentNodeView(node: node)
+                    }
+                    if session.runningSubagentCount > 0, reads[session.id] == nil {
+                        ProgressView().frame(maxWidth: .infinity)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Sessions and their agents")
+        .task(id: model.team?.observedAt) {
+            for session in sessions where session.runningSubagentCount > 0 {
+                guard !Task.isCancelled else { return }
+                // A session that cannot be read keeps what was read before.
+                if let read = try? await model.connection.readHerdrSubagents(computer: session.computerName, paneId: session.paneId) {
+                    reads[session.id] = read
+                }
+            }
+        }
+    }
+}
+
+/// CodingPromptsScreen is the commands TeaNode allowed by itself.
+struct CodingPromptsScreen: View {
+    let projectId: String
+    let connection: Connection
+    @Environment(AppModel.self) private var app
+    @State private var prompts: [CodingPrompt] = []
+    @State private var totalCount: Int?
+    @State private var problemText: String?
+    private static let pageCount = 50
+
+    var body: some View {
+        List {
+            ForEach(Array(prompts.enumerated()), id: \.offset) { _, prompt in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: prompt.promptText)
+                        .font(.callout)
+                        .monospaced()
+                    Text(verbatim: [prompt.paneName, prompt.computerName, CodingWords.moment(prompt.createdAt)].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let totalCount, prompts.count < totalCount {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .task(id: prompts.count) { await load() }
+            }
+        }
+        .navigationTitle("Allowed commands")
+        .overlay {
+            if totalCount == 0 {
+                ContentUnavailableView("Nothing was allowed by itself yet", systemImage: "checkmark.shield")
+            } else if totalCount == nil {
+                if let problemText {
+                    LoadFailedView(problemText: problemText) { await load() }
+                } else {
+                    ProgressView()
+                }
+            }
+        }
+        .task { if totalCount == nil { await load() } }
+    }
+
+    private func load() async {
+        do {
+            let page = try await connection.codingPrompts(projectId: projectId, limit: Self.pageCount, offset: prompts.count)
+            prompts += page.prompts
+            // Fewer than were counted, when some went meanwhile.
+            totalCount = page.prompts.isEmpty ? prompts.count : page.totalCount
+        } catch is CancellationError {
+        } catch {
+            problemText = app.describe(error)
+        }
+    }
+}

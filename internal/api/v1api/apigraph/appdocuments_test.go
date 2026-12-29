@@ -80,12 +80,16 @@ func TestTheAppDocumentsMatchTheSchema(t *testing.T) {
 		}
 	}
 	for _, match := range operations {
-		name, text := match[1], appSharedFieldsPattern.ReplaceAllStringFunc(match[2], func(written string) string {
-			if shared, isKnown := fields[written[2:len(written)-1]]; isKnown {
-				return shared
-			}
-			return written
-		})
+		name, text := match[1], match[2]
+		// Shared fields may be written with shared fields themselves.
+		for range 3 {
+			text = appSharedFieldsPattern.ReplaceAllStringFunc(text, func(written string) string {
+				if shared, isKnown := fields[written[2:len(written)-1]]; isKnown {
+					return shared
+				}
+				return written
+			})
+		}
 		document, err := gqlparser.Parse(gqlparser.ParseParams{Source: text})
 		if err != nil {
 			t.Errorf("%s: does not parse: %s\n%s", name, err, text)

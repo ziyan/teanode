@@ -14,6 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -131,7 +135,9 @@ internal fun markdownBlocks(text: String): List<MarkdownBlock> {
 
 private fun tableCells(line: String): List<String> = line.trim().trim('|').split("|").map { cell -> cell.trim() }
 
-/** Bold, italic and code spans of one line. */
+private val webLink = Regex("""\[([^\]]+)]\((https?://[^)\s]+)\)""")
+
+/** Bold, code spans and web links of one line. */
 internal fun inlineMarkdown(text: String): AnnotatedString = buildAnnotatedString {
     var index = 0
     while (index < text.length) {
@@ -140,6 +146,11 @@ internal fun inlineMarkdown(text: String): AnnotatedString = buildAnnotatedStrin
                 val end = text.indexOf("**", index + 2)
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(text.substring(index + 2, end)) }
                 index = end + 2
+            }
+            text[index] == '[' && webLink.matchAt(text, index) != null -> {
+                val link = webLink.matchAt(text, index)!!
+                withLink(LinkAnnotation.Url(link.groupValues[2], TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline)))) { append(link.groupValues[1]) }
+                index = link.range.last + 1
             }
             text[index] == '`' && text.indexOf('`', index + 1) > 0 -> {
                 val end = text.indexOf('`', index + 1)

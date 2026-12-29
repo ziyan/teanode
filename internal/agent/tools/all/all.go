@@ -53,6 +53,7 @@ import (
 	_ "github.com/ziyan/teanode/internal/agent/tools/share"
 	_ "github.com/ziyan/teanode/internal/agent/tools/shopping"
 	_ "github.com/ziyan/teanode/internal/agent/tools/subscription"
+	_ "github.com/ziyan/teanode/internal/agent/tools/team"
 	_ "github.com/ziyan/teanode/internal/agent/tools/todo"
 	_ "github.com/ziyan/teanode/internal/agent/tools/toolsearch"
 	_ "github.com/ziyan/teanode/internal/agent/tools/webfetch"

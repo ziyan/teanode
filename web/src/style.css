@@ -16925,11 +16925,14 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   border-right: 1px solid var(--border);
 }
 
-/* On a phone, where the heading is not drawn, the way to open a session sits
-   at the top of the list, at the right. */
+/* The page's two views at the top of the list, and on a phone, where the
+   heading is not drawn, the way to open a session at the right of them. */
 .coding-toolbar {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
 }
@@ -26896,4 +26899,473 @@ a.feed-file-row:hover {
   border: 1px solid var(--border);
   border-radius: var(--radius-2);
   background: var(--field);
+}
+
+/* The Coding page: the coding sessions as one team, in cards. The accounts
+   and the computers beside each other where there is room, then the questions
+   and the projects, each with a table of who does what. */
+.coding-overview {
+  display: grid;
+  /* The computers have seven columns to the accounts' four. */
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 1750px) {
+  .coding-overview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+.coding-team .coding-card h3 {
+  margin: 0;
+}
+
+.coding-team .coding-card > h3 {
+  margin-bottom: var(--space-2);
+}
+
+.coding-team .warn,
+.dialog .warn {
+  color: var(--warn);
+}
+
+.coding-team .numeric,
+.dialog .numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.coding-team .nowrap {
+  white-space: nowrap;
+}
+
+.coding-team td:first-child,
+.coding-team th:first-child {
+  padding-left: 0;
+}
+
+.coding-team td:last-child,
+.coding-team th:last-child {
+  padding-right: 0;
+}
+
+.coding-team tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* What a session works towards, its first two lines. */
+.coding-goal {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--text-label);
+}
+
+/* A second, quieter line in a cell or under a choice. */
+.coding-sub {
+  display: block;
+  font-size: var(--text-label);
+}
+
+.coding-sub-first {
+  display: block;
+}
+
+/* A button inside a row of text or a table's cell, as tall as the line. */
+.coding-team button.compact,
+.dialog button.compact {
+  padding: 2px var(--space-2);
+  min-height: 0;
+  font-size: var(--text-label);
+}
+
+.coding-meter {
+  display: block;
+  width: 100%;
+  min-width: 64px;
+  height: 5px;
+  margin-top: 5px;
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-round);
+  overflow: hidden;
+  background: var(--field);
+}
+
+.coding-meter::-webkit-progress-bar {
+  background: var(--field);
+}
+
+.coding-meter::-webkit-progress-value {
+  background: var(--leaf);
+}
+
+.coding-meter::-moz-progress-bar {
+  background: var(--leaf);
+}
+
+.coding-meter.low::-webkit-progress-value {
+  background: var(--warn);
+}
+
+.coding-meter.low::-moz-progress-bar {
+  background: var(--warn);
+}
+
+.coding-progress {
+  display: grid;
+  grid-template-columns: minmax(64px, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  margin-top: var(--space-1);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.coding-progress .coding-meter {
+  margin-top: 0;
+}
+
+.coding-progress-words {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.coding-usage {
+  min-width: 130px;
+}
+
+.coding-usage > span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  column-gap: var(--space-2);
+}
+
+.coding-usage strong {
+  font-weight: 500;
+}
+
+.coding-usage > span > span {
+  font-size: var(--text-label);
+}
+
+.coding-disks {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  justify-content: start;
+  column-gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.coding-disks li {
+  display: contents;
+}
+
+/* What can be done about something, at the end of the line that says it. */
+.coding-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.coding-notice button {
+  flex: none;
+}
+
+.coding-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.coding-card-head > button:last-child {
+  margin-left: auto;
+}
+
+.coding-card-foot {
+  margin-top: var(--space-3);
+}
+
+/* Six projects are wider than a phone: the row scrolls, the page does not. */
+.coding-question-projects {
+  margin-top: var(--space-3);
+  overflow-x: auto;
+}
+
+/* One question: the words and, beside them where there is room, the answers. */
+.coding-question {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: flex-start;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.dialog .coding-question {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.coding-question.on-screen {
+  display: block;
+}
+
+.coding-question-words {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.coding-question-words .markdown > :first-child {
+  margin-top: 0;
+}
+
+.coding-question-words .markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.coding-question-title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.coding-question-from {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-label);
+}
+
+.coding-question-answers,
+.coding-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.coding-chips {
+  margin: 0 0 var(--space-3);
+}
+
+.coding-question-reply {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.coding-question-reply textarea {
+  flex: 1 1 auto;
+}
+
+/* Who does what. The words take the room, the rest what it needs. */
+.coding-sessions {
+  min-width: 760px;
+}
+
+.coding-sessions th:nth-child(1) {
+  width: 20%;
+}
+
+.coding-sessions th:nth-child(2) {
+  width: 44%;
+}
+
+.coding-sessions .tag {
+  margin-left: var(--space-1);
+}
+
+.coding-sessions td:nth-child(3) .tag {
+  margin-left: 0;
+}
+
+.coding-lead > td {
+  background: color-mix(in srgb, var(--rail) 60%, transparent);
+}
+
+.coding-changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  font-size: var(--text-label);
+}
+
+/* The last words, cut to three lines; the session's page has them whole. */
+.coding-now-words {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.coding-now-words .markdown > * {
+  margin: 0;
+}
+
+.coding-attention {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
+  font-size: var(--text-label);
+}
+
+.coding-agents-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.coding-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: var(--space-3) 0;
+}
+
+.coding-facts dt {
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.coding-facts dd {
+  margin: 0;
+}
+
+.coding-merged,
+.coding-work ul,
+.coding-prompts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coding-work h4 {
+  margin: var(--space-3) 0 var(--space-1);
+}
+
+.coding-merged li,
+.coding-work li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 3px 0;
+}
+
+.coding-work-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coding-last-said {
+  max-width: var(--measure);
+  margin: var(--space-2) 0;
+}
+
+.coding-ask {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.coding-ask input {
+  flex: 1 1 auto;
+}
+
+.coding-prompts li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.coding-prompts pre {
+  margin: var(--space-1) 0 0;
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A choice of a few in the project's settings, headed the way a field is. */
+fieldset.coding-choice {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+fieldset.coding-choice legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+fieldset.coding-choice label:last-child {
+  margin-bottom: 0;
+}
+
+.coding-assign-kind {
+  margin: var(--space-3) 0;
+}
+
+.dialog .coding-order td:first-child,
+.dialog .coding-order th {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.coding-form-pair {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--space-3);
+}
+
+.coding-indented {
+  margin-left: var(--space-6);
+}
+
+.dialog input.coding-number {
+  width: 72px;
+}
+
+@media (max-width: 600px) {
+  /* A table's cells do not wrap here; what a session works towards does, or
+     its column alone is wider than the screen. */
+  .coding-goal {
+    width: 170px;
+    white-space: normal;
+  }
+
+  .coding-now-words {
+    width: 260px;
+    white-space: normal;
+  }
+
+  .coding-work-title {
+    white-space: normal;
+  }
+
+  .coding-merged li,
+  .coding-work li {
+    flex-wrap: wrap;
+  }
 }

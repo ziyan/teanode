@@ -10,6 +10,9 @@ they fit together; the detail is in the sections it points to.
 | memory into sessions | each session is shown what memory knows about its checkout | `teanode hook` | `memory.md`, "In the person's coding sessions" |
 | the agent into sessions | the agent lists, reads, types into and answers them | herdr and the computer program | `devices.md`, "Herdr" |
 
+Projects, leads, questions for the person, accounts and computers are built on
+the third: `coding-team.md`.
+
 ## Sessions into memory
 
 A source of type `claude-code` or `codex`, installed from the signed registry

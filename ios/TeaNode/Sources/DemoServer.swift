@@ -88,6 +88,8 @@
                 answer = financeEntryAnswer
             } else if let recordingAnswer = Self.recordingAnswer(query: query) {
                 answer = recordingAnswer
+            } else if let codingTeamAnswer = Self.codingTeamAnswer(query: query) {
+                answer = codingTeamAnswer
             } else if let herdrAnswer = Self.herdrAnswer(query: query, body: request.httpBody) {
                 // Before "ReadAgent" below, which these operation names start with.
                 answer = herdrAnswer
@@ -381,7 +383,7 @@
                 let middle = #","sessionModelName":"claude-opus-5-0","requestStartedAt":"\#(requestStartedAt)","isTruncated":false,"subagents":["#
                 return head + middle + subagentsText + "]}}}"
             } else if query.contains("ListAgentHerdrSessions") {
-                return #"{"data":{"ListAgentHerdrSessions":{"computerNames":["laptop","desk"],"failedComputerNames":[],"sessions":["# + sessions.joined(separator: ",") + "]}}}"
+                return #"{"data":{"ListAgentHerdrSessions":{"computerNames":["laptop","desk"],"failedComputerNames":[],"shownQuestionCount":2,"sessions":["# + sessions.joined(separator: ",") + "]}}}"
             } else if query.contains("ReadAgentHerdrSession") {
                 return herdrTurnsAnswer(session: named, variables: variables)
             } else if query.contains("ReadAgentHerdrScreen") {

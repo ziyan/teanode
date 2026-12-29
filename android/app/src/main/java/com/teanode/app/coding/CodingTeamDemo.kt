@@ -1,0 +1,131 @@
+package com.teanode.app.coding
+
+import com.teanode.app.demo.DemoAnswerer
+import com.teanode.app.demo.graphQLField
+import kotlinx.serialization.json.JsonPrimitive
+import java.time.Instant
+
+// The demo's team: an invented garden planner and recipe box, run by the sessions of the demo's two computers.
+
+private fun secondsAgo(seconds: Long): String = Instant.now().minusSeconds(seconds).toString()
+
+private fun secondsAhead(seconds: Long): String = Instant.now().plusSeconds(seconds).toString()
+
+private fun teamSession(
+    computer: String,
+    paneId: String,
+    name: String,
+    state: String,
+    said: String,
+    isLead: Boolean = false,
+    kind: String = "claude",
+    goal: String = "",
+    attention: String = "",
+    changes: String = "[]",
+    commandCount: Int = 0,
+    agentCount: Int = 0,
+    question: String = "null",
+    repository: String = "https://github.com/example/seedling",
+    account: String = "claude-garden",
+    progressFraction: Float? = null,
+    progressText: String = "",
+): String =
+    """{"computerName":"$computer","paneId":"$paneId","paneName":"$name","codingAgentKind":"$kind","herdrSessionState":"$state","workingDirectory":"/work/seedling","repositoryUrl":"$repository","accountKey":"$account","sessionName":"$name","isLead":$isLead,"goalText":"$goal","codingGoalState":"${if (goal.isEmpty()) "" else "active"}","goalReason":"","lastAgentText":"$said","lastAgentTextAt":"${secondsAgo(240)}","lastWrittenAt":"${secondsAgo(60)}","changes":$changes,"runningCommandCount":$commandCount,"oldestCommandAt":${if (commandCount > 0) "\"" + secondsAgo(420) + "\"" else "null"},"runningSubagentCount":$agentCount,"teamAttention":"$attention","progressFraction":$progressFraction,"progressText":"$progressText","progressReportedAt":${if (progressFraction == null) "null" else "\"" + secondsAgo(90) + "\""},"question":$question}"""
+
+private fun leadSession() = teamSession(
+    "laptop", "p1", "Garden lead", "working",
+    "Merged the planting calendar. [#12](https://github.com/example/seedling/pull/12) waits for its checks, then the watering reminders go out.",
+    isLead = true, goal = "Ship the spring planting planner", commandCount = 1, agentCount = 3, progressFraction = 0.6f, progressText = "Writing the tests",
+    changes = """[{"changeLabel":"#12","changeUrl":"https://github.com/example/seedling/pull/12"}]""",
+)
+
+private fun gardenSessions() = listOf(
+    leadSession(),
+    teamSession("laptop", "p2", "Bed layout", "asking", "Two ways to show the contact link. Waiting for a choice.", attention = "asking", question = DEMO_QUESTION),
+    teamSession(
+        "laptop", "p3", "Frost dates", "idle", "The frost table is merged and the tests pass.", kind = "codex",
+        goal = "Show the last frost date for a garden", attention = "changes_merged", account = "codex-garden", progressFraction = 1f, progressText = "Done",
+    ),
+)
+
+private fun otherSessions() = listOf(
+    teamSession("desk", "p4", "Seed notes", "idle", "Sorted the seed list by sowing month.", repository = "https://github.com/example/seed-notes"),
+)
+
+private const val COMMON_QUESTIONS = """["What is left?","What did you finish today?","Is anything blocked?"]"""
+
+private fun project(id: String, name: String, key: String, facts: String, lead: String = "p1") =
+    """{"id":"$id","projectName":"$name","projectKey":"$key","sessionMatches":["github.com/example/seedling"],"leadComputerName":"${if (lead.isEmpty()) "" else "laptop"}","leadPaneId":"$lead","isLeadKeptRunning":true,"questionAsker":"session","questionsShownMost":2,"commonQuestions":$COMMON_QUESTIONS,"statusUpdateMinutes":60,"commandPromptPolicy":"always_yes","isAskingBeforeDelete":true,"isAskingBeforeSudoOrForcePush":true,"factRows":$facts,"factsPublishedAt":"${secondsAgo(600)}","lastLookedAt":"${secondsAgo(7_200)}"}"""
+
+private fun question(id: String, label: String, project: String, text: String, detail: String, options: String, suggested: String, isUrgent: Boolean = false) =
+    """{"questionLabel":"$label","projectName":"$project","question":{"id":"$id","questionText":"$text","questionDetail":"$detail","suggestedAnswer":"$suggested","answerOptions":$options,"isUrgent":$isUrgent,"askerName":"Garden lead","askerComputerName":"laptop","createdAt":"${secondsAgo(900)}"}}"""
+
+private fun gardenQuestions() = listOf(
+    question(
+        "question-1", "SEED-4", "Seedling", "Should the planner remind about watering in the morning or the evening?",
+        "Both work with the weather check. Morning is what most gardens do.", """["Morning","Evening"]""", "Morning", isUrgent = true,
+    ),
+    question("question-2", "SEED-5", "Seedling", "May the old seed import be removed?", "Nothing reads it since the new list.", "[]", "Yes, remove it"),
+)
+
+private fun gardenProject() =
+    """{"project":${project("seedling", "Seedling", "SEED", """[{"factLabel":"Build time","factValue":"2 min 10 s"},{"factLabel":"Plants listed","factValue":"148"}]""")},"sessions":[${gardenSessions().joinToString(",")}],"isLeadMissing":false,"workingSessionCount":1,"attentionCount":2,"shownQuestions":[${gardenQuestions().joinToString(",")}],"laterQuestionCount":2}"""
+
+private fun pantryProject() =
+    """{"project":${project("pantry", "Pantry", "PAN", "[]", lead = "")},"sessions":[],"isLeadMissing":false,"workingSessionCount":0,"attentionCount":0,"shownQuestions":[${question("question-3", "PAN-1", "Pantry", "Grams or cups for the soup recipes?", "", """["Grams","Cups"]""", "Grams")}],"laterQuestionCount":0}"""
+
+private fun account(key: String, kind: String, plan: String, computers: String, sessionCount: Int, week: Int, hours: Int, isLow: Boolean) =
+    """{"accountKey":"$key","codingAgentKind":"$kind","accountEmail":"gardener@example.com","organizationName":"","planName":"$plan","computerNames":$computers,"sessionCount":$sessionCount,"usageObservedAt":"${secondsAgo(120)}","usageWindows":[{"windowMinutes":10080,"usedPercent":$week,"resetsAt":"${secondsAhead(3 * 86_400)}","hasReset":false},{"windowMinutes":300,"usedPercent":$hours,"resetsAt":"${secondsAhead(7_200)}","hasReset":false}],"isUsageLow":$isLow}"""
+
+private fun assignments() =
+    """[{"id":"assignment-1","computerName":"laptop","paneId":"p3","paneName":"Frost dates","taskName":"Harvest calendar","goalText":"","instructionText":"","sourcePaneName":"","assignmentStatus":"waiting_for_idle","failureText":"","createdAt":"${secondsAgo(300)}"}]"""
+
+private fun demoTeam(): String {
+    val accounts = listOf(
+        account("claude-garden", "claude", "max", """["laptop","desk"]""", 3, week = 93, hours = 41, isLow = true),
+        account("codex-garden", "codex", "plus", """["laptop"]""", 1, week = 22, hours = 8, isLow = false),
+    )
+    val computers = listOf(
+        """{"computerName":"laptop","sessionCount":3,"workingSessionCount":1,"isProgramTooOld":false,"isAnswering":true,"computerHealth":{"loadAverage":3.4,"coreCount":8,"cpuUsedPercent":37,"memoryUsedBytes":12884901888,"memoryTotalBytes":34359738368,"temperatureCelsius":61,"disks":[{"mountPath":"/","freeBytes":128849018880,"totalBytes":536870912000},{"mountPath":"/data","freeBytes":1649267441664,"totalBytes":2199023255552}]}}""",
+        """{"computerName":"desk","sessionCount":1,"workingSessionCount":0,"isProgramTooOld":true,"isAnswering":true,"computerHealth":null}""",
+    )
+    return """{"observedAt":"${Instant.now()}","waitingQuestionCount":5,"accounts":[${accounts.joinToString(",")}],"computers":[${computers.joinToString(",")}],"projects":[${gardenProject()},${pantryProject()}],"otherSessions":[${otherSessions().joinToString(",")}],"assignments":${assignments()}}"""
+}
+
+private fun workItem(state: String, label: String, title: String, checks: String = "", isDraft: Boolean = false, hasConflict: Boolean = false, session: String = "") =
+    """{"teamWorkState":"$state","itemLabel":"$label","itemTitle":"$title","itemUrl":"https://github.com/example/seedling/pull/${label.drop(1)}","isChange":true,"isDraft":$isDraft,"hasConflict":$hasConflict,"changeChecksState":"$checks","sessionName":"$session","computerName":""}"""
+
+private fun demoProject(projectId: String): String {
+    val teamProject = if (projectId == "pantry") pantryProject() else gardenProject()
+    val workItems = if (projectId == "pantry") emptyList() else listOf(
+        workItem("merged", "#9", "Add the planting calendar", checks = "passed"),
+        workItem("merging", "#12", "Watering reminders", checks = "running", session = "Garden lead"),
+        workItem("open", "#13", "Raised bed layout", checks = "failed", hasConflict = true, session = "Bed layout"),
+        workItem("in_work", "#14", "Frost date table", isDraft = true, session = "Frost dates"),
+        workItem("not_started", "#15", "Print a sowing plan for the shed"),
+    )
+    val metGoals = if (projectId == "pantry") "[]" else """["Frost dates"]"""
+    return """{"teamProject":$teamProject,"sinceAt":"${secondsAgo(7_200)}","workItems":[${workItems.joinToString(",")}],"workFailures":[],"isWorkTruncated":false,"metGoalSessionNames":$metGoals,"answeredPromptCount":${if (projectId == "pantry") 0 else 3}}"""
+}
+
+private fun demoPrompts() =
+    """{"totalCount":2,"prompts":[{"computerName":"laptop","paneName":"Garden lead","promptText":"Bash command\nnpm test -- planting","answeredWith":"Yes","createdAt":"${secondsAgo(1_200)}"},{"computerName":"laptop","paneName":"Frost dates","promptText":"Bash command\ngit fetch origin","answeredWith":"Yes","createdAt":"${secondsAgo(5_400)}"}]}"""
+
+private const val DEMO_ASSIGNMENT =
+    """{"id":"assignment-2","computerName":"laptop","paneId":"p1","paneName":"Garden lead","taskName":"","goalText":"","instructionText":"","sourcePaneName":"","assignmentStatus":"waiting_for_idle","failureText":"","createdAt":"2030-05-01T10:00:00Z"}"""
+
+/** What demo mode answers for the team of coding sessions. */
+val codingTeamDemoAnswerers: List<DemoAnswerer> = listOf(
+    graphQLField("GetCodingTeam") { _ -> demoTeam() },
+    graphQLField("GetCodingProject") { variables -> demoProject((variables["project"] as? JsonPrimitive)?.content ?: "seedling") },
+    graphQLField("ListCodingPrompts") { _ -> demoPrompts() },
+    graphQLField("MarkCodingProjectLooked") { _ -> "true" },
+    graphQLField("SaveCodingProject") { _ -> project("seedling", "Seedling", "SEED", "[]") },
+    graphQLField("DeleteCodingProject") { _ -> "true" },
+    graphQLField("OrderCodingProjects") { _ -> """[{"id":"seedling"}]""" },
+    graphQLField("AnswerCodingQuestion") { _ -> """{"waitingCount":1,"deliveryText":"Typed into Garden lead"}""" },
+    graphQLField("PostponeCodingQuestion") { _ -> """{"waitingCount":1,"deliveryText":""}""" },
+    graphQLField("AssignCodingWork") { _ -> DEMO_ASSIGNMENT },
+    graphQLField("CancelCodingAssignment") { _ -> """{"id":"assignment-1"}""" },
+    graphQLField("AskCodingLead") { _ -> """{"herdrSessionState":"working"}""" },
+)

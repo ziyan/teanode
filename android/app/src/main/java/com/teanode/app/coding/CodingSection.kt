@@ -28,7 +28,12 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,12 +74,17 @@ import com.teanode.kit.coding.captureCodingSession
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** The two ways of seeing Coding: the team by project, or every session one by one. */
+enum class CodingView { Team, Sessions }
+
 /**
- * The first screen of Coding: the coding sessions on the person's computers, by computer and workspace, each opening to
- * read and type into.
+ * The first screen of Coding: the team of sessions by project, and beside it every coding session on the person's
+ * computers, by computer and workspace, each opening to read and type into.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CodingSection() {
+fun CodingSection(initialView: CodingView = CodingView.Team) {
+    var view by rememberSaveable { mutableStateOf(initialView) }
     val connection = LocalConnection.current
     val session = LocalAppSession.current
     val navigator = LocalAppNavigator.current
@@ -87,7 +97,12 @@ fun CodingSection() {
     val failure = model.loadFailure
 
     // Read while this list is what is on screen and the app is in front; a demo reads once.
-    LaunchedEffect(model) {
+    LaunchedEffect(model, view) {
+        // The team reads for itself; the list is then only needed once, for the computers a session can be opened on.
+        if (view == CodingView.Team) {
+            if (model.list == null) model.load()
+            return@LaunchedEffect
+        }
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 model.load()
@@ -122,7 +137,14 @@ fun CodingSection() {
         },
     ) { contentPadding ->
         Column(Modifier.fillMaxSize().padding(contentPadding)) {
-            when {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                CodingView.entries.forEachIndexed { index, choice ->
+                    SegmentedButton(selected = view == choice, onClick = { view = choice }, shape = SegmentedButtonDefaults.itemShape(index, CodingView.entries.size)) {
+                        Text(stringResource(if (choice == CodingView.Team) R.string.coding_team_view_team else R.string.coding_team_view_sessions))
+                    }
+                }
+            }
+            if (view == CodingView.Team) CodingTeamView() else when {
                 // Coding stays in the menu while the computers are away; this is where that is said.
                 list != null && list.computerNames.isEmpty() -> EmptyState(
                     Icons.Outlined.Terminal, stringResource(R.string.coding_no_computer_title),

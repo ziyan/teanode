@@ -91,7 +91,7 @@ function drawFeed() {
       <MemoryRouter initialEntries={['/feed']}>
         <Routes>
           <Route path="/feed" element={<FeedPage />} />
-          <Route path="/coding" element={<p>The Coding page</p>} />
+          <Route path="/coding/sessions" element={<p>The Coding page</p>} />
           <Route path="/settings/agent/goals" element={<p>The goals tab</p>} />
         </Routes>
       </MemoryRouter>

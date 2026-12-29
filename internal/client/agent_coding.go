@@ -14,8 +14,8 @@ const (
 			lessons shownPaths text
 			lastSession { title assistant lastActiveAt requests lastAnswer }`
 
-	DocumentReadAgentCodingContext = `query ($directory: String!, $computerName: String, $homeDirectory: String, $sessionId: String, $remoteUrls: [String!], $head: String, $checkoutRoot: String) {
-		ReadAgentCodingContext(directory: $directory, computerName: $computerName, homeDirectory: $homeDirectory, sessionId: $sessionId, remoteUrls: $remoteUrls, head: $head, checkoutRoot: $checkoutRoot) {
+	DocumentReadAgentCodingContext = `query ($directory: String!, $computerName: String, $homeDirectory: String, $sessionId: String, $paneId: String, $remoteUrls: [String!], $head: String, $checkoutRoot: String) {
+		ReadAgentCodingContext(directory: $directory, computerName: $computerName, homeDirectory: $homeDirectory, sessionId: $sessionId, paneId: $paneId, remoteUrls: $remoteUrls, head: $head, checkoutRoot: $checkoutRoot) {
 			` + agentCodingContextSelection + `
 		}
 	}`
@@ -35,6 +35,8 @@ type AgentCodingPlace struct {
 	ComputerName  string
 	HomeDirectory string
 	SessionID     string
+	// PaneID is the herdr pane it runs in, empty outside herdr.
+	PaneID string
 
 	// RemoteURLs, Head and CheckoutRoot are what git says about the
 	// checkout the directory is in, where it is one.
@@ -90,6 +92,9 @@ func ReadAgentCodingContext(ctx context.Context, connection *Client, place *Agen
 	variables := codingPlaceVariables(place)
 	if place.SessionID != "" {
 		variables["sessionId"] = place.SessionID
+	}
+	if place.PaneID != "" {
+		variables["paneId"] = place.PaneID
 	}
 	var result struct {
 		ReadAgentCodingContext *AgentCodingContext `json:"ReadAgentCodingContext"`

@@ -21,6 +21,7 @@
     <string name="feed_source_goal">あなたの目標が投稿しました。</string>
     <string name="feed_source_alert">エージェントがお知らせすべきだと判断しました。</string>
     <string name="feed_source_coding_session">コーディングセッションから質問があります。</string>
+    <string name="feed_source_coding_project">コーディングプロジェクトの状況。</string>
     <string name="feed_source_agent">エージェントが投稿しました。</string>
     <string name="feed_more_cards">ほかのカード</string>
     <string name="feed_agenda_meeting">会議</string>

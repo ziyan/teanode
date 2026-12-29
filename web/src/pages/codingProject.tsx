@@ -1,0 +1,413 @@
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+
+import { PageHeadingActions, useBreadcrumbDetail, useHeadingActionSlot } from '../components/breadcrumb'
+import {
+  FactRows,
+  projectCountsText,
+  runOnTeam,
+  ScreenQuestion,
+  sessionKeyOf,
+  SessionsTable,
+  shortMomentText,
+  TEAM_EVERY_MS,
+  TeamQuestionRow,
+  type CodingAssignment,
+  type CodingProject,
+  type CodingProjectRead,
+  type CodingTeam,
+  type TeamSession,
+  type TeamWorkItem,
+} from '../components/codingTeam'
+import { AssignWorkDialog, CodingProjectDialog, CodingPromptsDialog } from '../components/codingTeamDialogs'
+import { Loading, Tag } from '../components/common'
+import { Markdown } from '../components/markdown'
+import { PageToolbar } from '../components/pageToolbar'
+import { SettingsEmpty } from '../components/settingsList'
+import { useToast } from '../components/toast'
+import { useVisiblePolling } from '../components/visiblePolling'
+import { useTranslation, type Key } from '../i18n/i18n'
+
+// One project of the Coding page: what happened since the person last looked,
+// what is left, a word with its lead, its questions, and who does what.
+
+// This many items of a kind are listed; the rest are counted, and opened.
+const WORK_ITEMS_SHOWN = 8
+
+const WORK_GROUPS: { state: TeamWorkItem['teamWorkState']; label: Key }[] = [
+  { state: 'merging', label: 'coding.workMerging' },
+  { state: 'open', label: 'coding.workOpen' },
+  { state: 'in_work', label: 'coding.workInWork' },
+  { state: 'not_started', label: 'coding.workNotStarted' },
+]
+
+function WorkItemRow({ item }: { item: TeamWorkItem }) {
+  const { t } = useTranslation()
+  return (
+    <li>
+      <a href={item.itemUrl} target="_blank" rel="noreferrer">
+        {item.itemLabel}
+      </a>
+      <span className="coding-work-title">{item.itemTitle}</span>
+      {item.isDraft ? <Tag value={t('coding.draft')} /> : null}
+      {item.hasConflict ? <Tag value={t('coding.conflict')} tone="bad" /> : null}
+      {item.changeChecksState ? (
+        <Tag
+          value={t(`coding.checks.${item.changeChecksState}` as 'coding.checks.passed')}
+          tone={item.changeChecksState === 'passed' ? 'good' : item.changeChecksState === 'failed' ? 'bad' : undefined}
+        />
+      ) : null}
+      {item.sessionName ? <span className="muted">{item.sessionName}</span> : null}
+    </li>
+  )
+}
+
+function WhatIsLeft({ read }: { read: CodingProjectRead }) {
+  const { t } = useTranslation()
+  const [openStates, setOpenStates] = useState<string[]>([])
+  const groups = WORK_GROUPS.map((group) => ({
+    ...group,
+    items: read.workItems.filter((item) => item.teamWorkState === group.state),
+  })).filter((group) => group.items.length > 0)
+  if (groups.length === 0 && read.workFailures.length === 0) return null
+  return (
+    <section className="card coding-card" aria-label={t('coding.whatIsLeft')}>
+      <h3>{t('coding.whatIsLeft')}</h3>
+      {groups.map(({ state, label, items }) => {
+        const isAllShown = openStates.includes(state) || items.length <= WORK_ITEMS_SHOWN
+        return (
+          <div key={state} className="coding-work">
+            <h4>
+              {t(label)} <span className="muted">{items.length}</span>
+            </h4>
+            <ul>
+              {(isAllShown ? items : items.slice(0, WORK_ITEMS_SHOWN)).map((item) => (
+                <WorkItemRow key={item.itemUrl} item={item} />
+              ))}
+            </ul>
+            {items.length > WORK_ITEMS_SHOWN ? (
+              <button
+                type="button"
+                className="compact"
+                aria-expanded={isAllShown}
+                onClick={() =>
+                  setOpenStates(isAllShown ? openStates.filter((each) => each !== state) : [...openStates, state])
+                }
+              >
+                {isAllShown ? t('coding.showFewer') : t('coding.showAll', { count: items.length })}
+              </button>
+            ) : null}
+          </div>
+        )
+      })}
+      {read.isWorkTruncated ? <p className="muted">{t('coding.workTruncated')}</p> : null}
+      {read.workFailures.map((failure) => (
+        <p key={failure} className="warn">
+          {failure}
+        </p>
+      ))}
+    </section>
+  )
+}
+
+function AskTheLead({
+  project,
+  lead,
+  onAsked,
+}: {
+  project: CodingProject
+  lead: TeamSession | undefined
+  onAsked: () => void
+}) {
+  const { t, language } = useTranslation()
+  const toast = useToast()
+  const [text, setText] = useState('')
+  const [isBusy, setBusy] = useState(false)
+  const ask = async (said: string) => {
+    setBusy(true)
+    try {
+      const asked = await runOnTeam<{ herdrSessionState: string }>('AskCodingLead', { project: project.id, text: said })
+      toast.done(t(asked.herdrSessionState === 'working' ? 'coding.leadWillRead' : 'coding.leadAsked'))
+      setText('')
+    } catch (caught) {
+      toast.failure(caught, t('coding.askLeadFailed'))
+    }
+    setBusy(false)
+    onAsked()
+  }
+  if (!lead) {
+    return (
+      <section className="card coding-card" aria-label={t('coding.askTheLead')}>
+        <h3>{t('coding.askTheLead')}</h3>
+        <p className={project.leadPaneId ? 'warn' : 'muted'}>
+          {t(project.leadPaneId ? 'coding.leadMissing' : 'coding.noLeadYet')}
+        </p>
+      </section>
+    )
+  }
+  const canAsk = lead.herdrSessionState !== 'asking'
+  return (
+    <section className="card coding-card" aria-label={t('coding.askTheLead')}>
+      <div className="coding-card-head">
+        <h3>{t('coding.askTheLead')}</h3>
+        <span className="muted">
+          {[lead.sessionName, lead.computerName, t(`herdr.state.${lead.herdrSessionState}` as 'herdr.state.idle')].join(
+            ' · ',
+          )}
+        </span>
+      </div>
+      {lead.lastAgentText ? (
+        <div className="coding-last-said">
+          <span className="muted">
+            {t('coding.lastSaid', {
+              time: lead.lastAgentTextAt ? shortMomentText(lead.lastAgentTextAt, language) : '',
+            })}
+          </span>
+          <Markdown text={lead.lastAgentText} />
+        </div>
+      ) : null}
+      {canAsk ? null : <p className="warn">{t('coding.leadAsks')}</p>}
+      <div className="coding-chips">
+        {project.commonQuestions.map((question) => (
+          <button key={question} type="button" disabled={isBusy || !canAsk} onClick={() => void ask(question)}>
+            {question}
+          </button>
+        ))}
+      </div>
+      <form
+        className="coding-ask"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (text.trim()) void ask(text.trim())
+        }}
+      >
+        <input
+          type="text"
+          value={text}
+          disabled={!canAsk}
+          placeholder={t('coding.askElse')}
+          aria-label={t('coding.askElse')}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <button type="submit" disabled={isBusy || !canAsk || !text.trim()}>
+          {t('herdr.send')}
+        </button>
+      </form>
+    </section>
+  )
+}
+
+const ASSIGNMENT_KEYS: Record<string, Key> = {
+  waiting_for_handoff: 'coding.assignment.waitingForHandoff',
+  waiting_for_idle: 'coding.assignment.waitingForIdle',
+  failed: 'coding.assignment.failed',
+}
+
+// AssignmentsCard is the work that is not typed in yet, or could not be.
+function AssignmentsCard({ assignments, onChanged }: { assignments: CodingAssignment[]; onChanged: () => void }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const open = assignments.filter((assignment) => ASSIGNMENT_KEYS[assignment.assignmentStatus])
+  if (open.length === 0) return null
+  return (
+    <section className="card coding-card" aria-label={t('coding.onItsWay')}>
+      <h3>{t('coding.onItsWay')}</h3>
+      {open.map((assignment) => (
+        <div key={assignment.id} className="coding-notice">
+          <span>
+            <strong>{assignment.taskName || assignment.goalText || assignment.instructionText}</strong>
+            <span className={assignment.assignmentStatus === 'failed' ? 'warn coding-sub' : 'muted coding-sub'}>
+              {t(ASSIGNMENT_KEYS[assignment.assignmentStatus], {
+                session: assignment.paneName,
+                source: assignment.sourcePaneName,
+              })}
+              {assignment.failureText ? ` ${assignment.failureText}` : ''}
+            </span>
+          </span>
+          {assignment.assignmentStatus === 'failed' ? null : (
+            <button
+              type="button"
+              onClick={() =>
+                void runOnTeam('CancelCodingAssignment', { assignmentId: assignment.id })
+                  .catch((caught) => toast.failure(caught, t('coding.cancelFailed')))
+                  .finally(onChanged)
+              }
+            >
+              {t('common.cancel')}
+            </button>
+          )}
+        </div>
+      ))}
+    </section>
+  )
+}
+
+export function CodingProjectPage() {
+  const { t, plural, language } = useTranslation()
+  const toast = useToast()
+  const navigate = useNavigate()
+  const { projectId = '' } = useParams()
+  const headingActionSlot = useHeadingActionSlot()
+  const [isAssigning, setAssigning] = useState(false)
+  const [isEditing, setEditing] = useState(false)
+  const [arePromptsShown, setPromptsShown] = useState(false)
+  // The moment the person last looked before this visit. The first read says
+  // it, the later ones ask for the same, so what is new stays on the page
+  // while they read it.
+  const since = useRef<{ projectId: string; sinceAt: string } | null>(null)
+  const {
+    data: read,
+    error,
+    reload,
+  } = useVisiblePolling(
+    async () => {
+      const isKnown = since.current?.projectId === projectId
+      const [projectRead, team] = await Promise.all([
+        runOnTeam<CodingProjectRead>('GetCodingProject', {
+          project: projectId,
+          since: isKnown ? since.current?.sinceAt : null,
+        }),
+        runOnTeam<CodingTeam>('GetCodingTeam'),
+      ])
+      if (!isKnown) {
+        since.current = { projectId, sinceAt: projectRead.sinceAt }
+        // Not being able to note it is nothing to tell the person of.
+        void runOnTeam('MarkCodingProjectLooked', { project: projectId }).catch(() => undefined)
+      }
+      return { projectRead, team }
+    },
+    TEAM_EVERY_MS,
+    projectId,
+  )
+  useEffect(() => {
+    if (error) toast.failure(error, t('coding.readFailed'))
+  }, [error, toast, t])
+  useBreadcrumbDetail(read?.projectRead.teamProject.project.projectName)
+  if (read === null) return error ? <SettingsEmpty>{t('coding.projectGone')}</SettingsEmpty> : <Loading />
+
+  const { projectRead, team } = read
+  const { teamProject } = projectRead
+  const { project, sessions } = teamProject
+  const { countsText, attentionText } = projectCountsText(sessions, { t, plural })
+  const merged = projectRead.workItems.filter((item) => item.teamWorkState === 'merged')
+  const sessionKeys = new Set(sessions.map(sessionKeyOf))
+  const newsTexts = [
+    projectRead.metGoalSessionNames.length > 0
+      ? t('coding.goalsMet', { sessions: projectRead.metGoalSessionNames.join(', ') })
+      : '',
+  ].filter(Boolean)
+  const actions = (
+    <>
+      <button type="button" onClick={() => setAssigning(true)}>
+        {t('coding.assignWork')}
+      </button>
+      <button type="button" onClick={() => setEditing(true)}>
+        {t('coding.settings')}
+      </button>
+    </>
+  )
+  const screenQuestions = sessions.filter((session) => session.question)
+
+  return (
+    <div className="coding-team">
+      {headingActionSlot ? (
+        <PageHeadingActions>{actions}</PageHeadingActions>
+      ) : (
+        <PageToolbar end={actions}>{null}</PageToolbar>
+      )}
+      <section className="card coding-card" aria-label={t('coding.sinceYouLooked')}>
+        <div className="coding-card-head">
+          <h3>{t('coding.sinceYouLooked')}</h3>
+          <span className="muted">{shortMomentText(projectRead.sinceAt, language)}</span>
+        </div>
+        <p>
+          {[
+            countsText,
+            plural(merged.length, { one: 'coding.mergedOne', other: 'coding.mergedOther' }),
+            ...newsTexts,
+          ].join(' · ')}
+          {attentionText ? <span className="warn">{` · ${attentionText}`}</span> : null}
+        </p>
+        {merged.length > 0 ? (
+          <ul className="coding-merged">
+            {merged.map((item) => (
+              <WorkItemRow key={item.itemUrl} item={item} />
+            ))}
+          </ul>
+        ) : null}
+        <FactRows factRows={project.factRows} />
+        {projectRead.answeredPromptCount > 0 ? (
+          <div className="coding-notice">
+            <span className="muted">
+              {plural(projectRead.answeredPromptCount, {
+                one: 'coding.promptsAnsweredOne',
+                other: 'coding.promptsAnsweredOther',
+              })}
+            </span>
+            <button type="button" onClick={() => setPromptsShown(true)}>
+              {t('coding.seePrompts')}
+            </button>
+          </div>
+        ) : null}
+      </section>
+
+      {screenQuestions.length > 0 || teamProject.shownQuestions.length > 0 || teamProject.laterQuestionCount > 0 ? (
+        <section className="card coding-card" aria-label={t('coding.waitingOnYou')}>
+          <h3>{t('coding.waitingOnYou')}</h3>
+          {screenQuestions.map((session) => (
+            <ScreenQuestion key={sessionKeyOf(session)} session={session} onDone={reload} />
+          ))}
+          {teamProject.shownQuestions.map((teamQuestion) => (
+            <TeamQuestionRow
+              key={teamQuestion.question.id}
+              teamQuestion={teamQuestion}
+              isProjectNamed={false}
+              onDone={reload}
+            />
+          ))}
+          {teamProject.laterQuestionCount > 0 ? (
+            <p className="muted coding-card-foot">
+              {plural(teamProject.laterQuestionCount, { one: 'coding.laterOne', other: 'coding.laterOther' })}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      <WhatIsLeft read={projectRead} />
+      <AskTheLead project={project} lead={sessions.find((session) => session.isLead)} onAsked={reload} />
+      <AssignmentsCard
+        assignments={team.assignments.filter((assignment) => sessionKeys.has(sessionKeyOf(assignment)))}
+        onChanged={reload}
+      />
+      <section className="card coding-card" aria-label={t('coding.sessions')}>
+        <h3>{t('coding.sessions')}</h3>
+        <SessionsTable sessions={sessions} observedAt={team.observedAt} onChanged={reload} />
+      </section>
+
+      {isAssigning ? (
+        <AssignWorkDialog
+          team={team}
+          start={{}}
+          onDone={() => {
+            setAssigning(false)
+            reload()
+          }}
+          onClose={() => setAssigning(false)}
+        />
+      ) : null}
+      {isEditing ? (
+        <CodingProjectDialog
+          team={team}
+          project={project}
+          onDone={() => {
+            setEditing(false)
+            reload()
+          }}
+          onDeleted={() => navigate('/coding')}
+          onClose={() => setEditing(false)}
+        />
+      ) : null}
+      {arePromptsShown ? <CodingPromptsDialog project={project} onClose={() => setPromptsShown(false)} /> : null}
+    </div>
+  )
+}

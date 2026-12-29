@@ -56,6 +56,9 @@ type ReadAgentCodingContextArguments struct {
 	// SessionID is the coding tool's id for the session, so that a
 	// session being resumed is not reported as the one before it.
 	SessionID string `json:"sessionId" graphapi:"nullable"`
+	// PaneID is the herdr pane it runs in, so that it is told which project
+	// it works for and who leads it.
+	PaneID string `json:"paneId" graphapi:"nullable"`
 	// RemoteURLs, Head and CheckoutRoot are what git says about the
 	// checkout: where it is pushed, its commit and its top directory. A
 	// checkout this computer never profiled is found by its remote, and
@@ -137,7 +140,7 @@ func (self *graph) ReadAgentCodingContext(ctx context.Context, arguments ReadAge
 		return nil, err
 	}
 	request := &agent.CodingRequest{
-		Directory: arguments.Directory, ComputerName: arguments.ComputerName, HomeDirectory: arguments.HomeDirectory, SessionID: arguments.SessionID,
+		Directory: arguments.Directory, ComputerName: arguments.ComputerName, HomeDirectory: arguments.HomeDirectory, SessionID: arguments.SessionID, PaneID: arguments.PaneID,
 		RemoteURLs: arguments.RemoteURLs, Head: arguments.Head, CheckoutRoot: arguments.CheckoutRoot,
 	}
 	return self.codingContext(ctx, principal, found, request, false)

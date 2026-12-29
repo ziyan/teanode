@@ -234,6 +234,9 @@ type AgentHerdrListView struct {
 	// are not in the list.
 	FailedComputerNames []string                 `json:"failedComputerNames"`
 	Sessions            []*AgentHerdrSessionView `json:"sessions"`
+	// ShownQuestionCount is how many questions of the coding projects wait on
+	// the person now, without those held back for later.
+	ShownQuestionCount int `json:"shownQuestionCount"`
 }
 
 // AgentHerdrSessionView is one coding session in one pane.
@@ -421,6 +424,9 @@ func (self *graph) ListAgentHerdrSessions(ctx context.Context, arguments ListAge
 	}
 	sessions, failedComputerNames, err := worker.HerdrSessions(ctx, found.ID, arguments.Computer)
 	if err != nil {
+		return nil, err
+	}
+	if view.ShownQuestionCount, err = worker.ShownCodingQuestionCount(ctx, found.ID); err != nil {
 		return nil, err
 	}
 	view.FailedComputerNames = failedComputerNames

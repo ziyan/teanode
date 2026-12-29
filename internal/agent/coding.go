@@ -73,6 +73,9 @@ type CodingRequest struct {
 	ComputerName  string
 	HomeDirectory string
 
+	// PaneID is the herdr pane it runs in, empty outside herdr.
+	PaneID string
+
 	// SessionID is the coding tool's own id for the session, so that the
 	// session being resumed is not reported as the one before it.
 	SessionID string
@@ -127,6 +130,10 @@ type CodingContext struct {
 
 	// ShownPaths is every page shown, for the session to skip next time.
 	ShownPaths []string
+
+	// TeamText says which project a session in herdr works for, who leads it
+	// and how to reach them; at session start only.
+	TeamText string
 
 	// Text is all of it as the session reads it, wrapped in
 	// CodingMemoryTag; empty where there is nothing to show.
@@ -252,6 +259,7 @@ func (self *Agent) CodingSessionStart(ctx context.Context, found *models.Agent, 
 	}); err != nil {
 		return nil, err
 	}
+	result.TeamText = self.codingTeamRole(ctx, found.ID, request)
 	result.Text = renderCodingStart(result)
 	return result, nil
 }
@@ -924,6 +932,9 @@ func cutWords(text string, limit int) string {
 // renderCodingStart is the session-start block as the session reads it.
 func renderCodingStart(result *CodingContext) string {
 	var text strings.Builder
+	if result.TeamText != "" {
+		text.WriteString(result.TeamText + "\n\n")
+	}
 	if result.ProjectPath != "" {
 		fmt.Fprintf(&text, "TeaNode, the person's agent, remembers this about the checkout at %s (page %s). Facts are cited as page#number; its memory tool, or `teanode agent memory get <page>`, reads a page whole.\n", result.CheckoutDirectory, result.ProjectPath)
 		if result.ReadFrom != "" {

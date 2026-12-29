@@ -334,8 +334,11 @@ func TestTheCatalogStaysShort(t *testing.T) {
 	// days, whose verbs (read a day or a period, write their words, set the
 	// mood, pin a record) no other tool has. 74 since feed, a new thing: the
 	// cards the agent posts for what the person did not ask, whose verbs
-	// (post, update, withdraw, list) no other tool has.
-	if count := len(catalog.All()); count > 74 {
+	// (post, update, withdraw, list) no other tool has. 75 since team, a new
+	// thing: the person's coding projects and the questions their sessions
+	// ask, whose verbs (answer, assign, hand off, watch) no other tool has.
+	// herdr is one session's screen and typing, not who does what.
+	if count := len(catalog.All()); count > 75 {
 		t.Fatalf("the catalog is %d tools; merge the verbs of something before adding another name", count)
 	}
 

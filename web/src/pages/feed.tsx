@@ -8,6 +8,7 @@ import { ErrorMessage, Loading } from '../components/common'
 import { FormDialog } from '../components/dialog'
 import { AGENT_FEED_CHANGED, announceFeedUnread } from '../components/feedUnread'
 import { codingPagePath } from '../components/herdrSessions'
+import { codingProjectPath } from '../components/codingTeam'
 import {
   BellIcon,
   CalendarIcon,
@@ -290,6 +291,15 @@ function codingSessionPath(feedSourceId: string): string {
   const slash = feedSourceId.indexOf('/')
   if (slash < 0) return '/coding'
   return codingPagePath({ computer: feedSourceId.slice(0, slash), paneId: feedSourceId.slice(slash + 1) })
+}
+
+// codingSourcePath is where a card about coding opens: the session it came
+// from, or the project whose status it tells. Empty for any other card.
+function codingSourcePath(item: Pick<FeedItem, 'feedSourceKind' | 'feedSourceId'>): string {
+  if (!item.feedSourceId) return ''
+  if (item.feedSourceKind === 'coding_session') return codingSessionPath(item.feedSourceId)
+  if (item.feedSourceKind === 'coding_project') return codingProjectPath(item.feedSourceId)
+  return ''
 }
 
 // A dismissed card that sits beside the others of its stack in the list.
@@ -910,8 +920,9 @@ function FeedCard({
     })
 
   const open = () => {
-    if (item.feedSourceKind === 'coding_session') {
-      navigate(codingSessionPath(item.feedSourceId))
+    const codingPath = codingSourcePath(item)
+    if (codingPath) {
+      navigate(codingPath)
       return
     }
     if (item.runConversationId && !openAgentConversation(item.runConversationId)) {
@@ -1308,9 +1319,7 @@ function FeedInfoDialog({
   const sourcePath =
     item.feedSourceKind === 'goal' && item.feedSourceId
       ? `/settings/agent/goals?goal=${encodeURIComponent(item.feedSourceId)}`
-      : item.feedSourceKind === 'coding_session' && item.feedSourceId
-        ? codingSessionPath(item.feedSourceId)
-        : ''
+      : codingSourcePath(item)
   const sourceNode = sourcePath ? (
     <Link to={sourcePath} onClick={onClose}>
       {sourceName}
@@ -1318,7 +1327,7 @@ function FeedInfoDialog({
   ) : (
     sourceName
   )
-  const knownKinds = ['goal', 'alert', 'speak_first', 'coding_session', 'agent']
+  const knownKinds = ['goal', 'alert', 'speak_first', 'coding_session', 'coding_project', 'agent']
   const sourceKey = `feed.source.${knownKinds.includes(item.feedSourceKind) ? item.feedSourceKind : 'agent'}` as Key
   const sourceLinks = item.sourceLinks
     .map((link) => ({ ...link, address: webAddressOf(link.sourceUrl) }))

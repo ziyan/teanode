@@ -1,0 +1,107 @@
+# A team of coding sessions
+
+A person may run dozens of Claude Code and Codex sessions on several
+computers, usually with one session per project, the *lead*, that merges and
+deals out work to the others. The Coding page shows them as a team: every
+project with its sessions and what is left, the questions that wait for the
+person, how much of each Claude and Codex plan is left, and how loaded each
+computer is. "All sessions", on the same page, is the plain list by computer
+and workspace, where any session opens with one press.
+
+`coding-sessions.md` says how a session is listed, read, typed into and
+answered. This page is about what is built on that.
+
+| Where | What |
+| --- | --- |
+| `internal/computer/team*.go` | what a computer reports: load, disks, accounts, and for each session its task, goal, last words, background commands and pull requests |
+| `internal/agent/team*.go` | the overview, questions, assignments, watches, status updates and permission prompts |
+| `internal/db/database_coding_team.go` | projects, questions, assignments, answered prompts and watches |
+| `internal/api/v1api/apigraph/agent_team.go` | the operations every surface uses |
+| `internal/agent/tools/team`, `internal/cmd/team.go` | the `team` tool, also reached over the Model Context Protocol, and `teanode team` |
+| `internal/cmd/skill/teanode-team.md` | what the sessions themselves are told |
+| `web/src/pages/codingTeam.tsx`, `codingProject.tsx` | the dashboard |
+| `ios/TeaNode/Sources/CodingTeam*.swift`, `android/app/src/main/java/com/teanode/app/coding/CodingTeam*.kt` | the phone apps |
+
+## Projects
+
+A project is a name, what belongs to it (repositories, directories or herdr
+workspace labels), and its lead. A session belongs to the first project, in the
+person's order, that it matches; the rest are under "Everything else". TeaNode
+knows nothing particular to a project: a session publishes the project's own
+figures, up to eight labels with a value each, and they are shown as given.
+
+Nothing a computer reports is stored, except what a session says of its progress. The overview is read from the computers
+when somebody looks and kept for a few seconds. What is left (pull and merge
+requests, tickets) is asked of `gh` or `glab` on a computer that has a session
+in the repository and is signed in, and kept for two minutes. Load and
+processor use are both shown, because a load above the number of cores can
+still leave half the processor free.
+
+An account is apart from a computer: one may be signed in on several. Only its
+own identifier, plan and address leave the computer, never a token. Claude Code
+tells its usage only to its status line, so the one `teanode hook install` adds
+saves it to a file; without that the usage is "not known". Codex writes it in
+its history. Nothing moves between accounts by itself: a plan that runs low is
+a warning with a button to hand a session off.
+
+## Questions
+
+Who may put a question to the person is set per project: only the lead, every
+session, or nobody. A session that may not is told what to do instead. So many
+show at once as the project says, urgent ones always, and the next one appears
+when one is answered. "Later" puts a question behind the rest.
+
+An answer is typed into the session that asked, or into the lead when that
+session is gone, once it shows no form of its own. The first answer counts, from
+whichever surface; a second is refused and told who answered. A form a session
+shows on its screen comes before all questions, since that session stands still.
+
+## Progress
+
+`teanode team progress 0.6 "writing the tests"` is a session's own estimate, from
+0 to 1, and is drawn as a bar beside it. The skill asks for it at the start, after
+each step and at the end; nothing is guessed for a session that does not say. It
+is the only thing of a session's that is stored, by its conversation and its name:
+another conversation in the pane, a new name or newly assigned work begins it
+over.
+
+## Permission prompts
+
+"Always say yes", a setting of a project, answers a session's prompt to run a
+command with its one-time yes, and records it. It never chooses "and do not ask
+again", never answers a plan, a question about the work or a prompt for
+anything but a command, and leaves to the person what it cannot read for
+certain. Two more settings still ask before deleting outside the project and
+before `sudo` or a force push. Those read the command's text, so they are a
+help, not a guarantee. Every session that matches the project gets the yes, so a
+session opened in, or moved to, one of its directories gets it as well. A lead or
+a handoff cannot be used to bring in a session from outside while it is on.
+
+It is off until the person turns it on, on the dashboard or in a phone app. An
+API token, the command line and the agent's tool are refused: a coding session
+has all three within reach and could loosen its own checks.
+
+## Work
+
+`/rename` and `/goal` are taken only at an idle prompt, so an assignment waits
+until its session is idle and is then typed line by line. A session still at a
+goal is not given another unless that was said. In a handoff the old session is
+asked for a note that begins with `Handoff:`, the new one is given it, and the
+old one's goal is cleared.
+
+## Status updates and watches
+
+At a project's interval its lead is asked one fixed question and its answer,
+which begins with `Status:`, becomes the project's card in the feed, with a
+notification. A lead that is gone, waits on a form or does not answer in ten
+minutes gets a card made of what TeaNode knows, which says so. When nothing
+happened, nothing is asked and nothing is posted.
+
+`teanode team watch` has the server do the looking, every ten seconds and
+without a model, and types one line into the waiting session. It is told of
+another session once, when that next stops; of a pull request until it is
+merged or closed; and of a whole project only when it leads it. Two sessions can
+therefore not wake each other for ever.
+
+"Keep the lead running" opens the lead again, with its conversation, when its
+pane is gone.

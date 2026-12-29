@@ -38,7 +38,7 @@ enum class NotificationChannelKind(val channelId: String) {
             "chat" -> Chats
             "circle", "skill_share_call" -> Circles
             "location", "shopping" -> Places
-            "herdr_question" -> Coding
+            "herdr_question", "coding_question" -> Coding
             "journalEveningQuestion" -> Journal
             "photo" -> Photos
             "alert", "message", "approval", "question", "answer", "goal_needs_you", "speak_first", "agent_feed" -> Agent
@@ -85,6 +85,7 @@ object NotificationCategories {
     const val LOCATION = "location"
     const val SHOPPING = "shopping"
     const val CODING_QUESTION = "herdr_question"
+    const val CODING_PROJECT_QUESTION = "coding_question"
     const val QUESTION = "question"
 
     /**
@@ -141,7 +142,7 @@ object NotificationCategories {
         // Arrived at a store, or somebody started shopping: only Shopping to open.
         SHOPPING -> listOf(open)
         // A coding session asks: it is answered on the Coding screen, where its options are.
-        CODING_QUESTION -> listOf(open)
+        CODING_QUESTION, CODING_PROJECT_QUESTION -> listOf(open)
         JOURNAL_EVENING_QUESTION -> moodButtons
         FEED_ITEM -> (content.buttons ?: emptyList()).filter { button -> button.buttonAction.startsWith(CHOOSE_ACTION_PREFIX) }.take(FEED_CHOICE_BUTTONS_MOST)
             .map { button -> NotificationButtonSpec(button.buttonAction, literalLabel = button.label) } + open
@@ -181,6 +182,9 @@ data class NotificationInfo(
     /** For a coding session's question, the computer and pane of the session. */
     val computer: String = "",
     val paneId: String = "",
+    /** For a coding project's question, the project and the question. */
+    val codingProjectId: String = "",
+    val codingQuestionId: String = "",
     /** For the journal's evening question, the day it asks about, YYYY-MM-DD. */
     val journalDay: String = "",
     /** For an urgent card of the feed, the card. */
@@ -200,6 +204,8 @@ data class NotificationInfo(
             shoppingListId = content.shoppingListId ?: "",
             computer = content.computer ?: "",
             paneId = content.paneId ?: "",
+            codingProjectId = content.codingProjectId ?: "",
+            codingQuestionId = content.codingQuestionId ?: "",
             journalDay = content.journalDay ?: "",
             feedItemId = content.feedItemId ?: "",
             answers = (content.buttons ?: emptyList()).filter { button -> button.buttonAction.startsWith("answer:") }.associate { button -> button.buttonAction to button.label },
@@ -224,6 +230,9 @@ sealed class NotificationDestination {
             fun of(computer: String, paneId: String): NotificationDestination = if (computer.isNotEmpty() && paneId.isNotEmpty()) Coding(computer, paneId) else CodingHome
         }
     }
+
+    /** A coding project has a question: Coding, on that project. */
+    data class CodingProject(val projectId: String) : NotificationDestination()
 
     /** Coding, with no session chosen. */
     data object CodingHome : NotificationDestination()
@@ -317,6 +326,8 @@ sealed class NotificationPress {
             info.notificationKind == NotificationCategories.FEED_ITEM ->
                 NotificationDestination.Feed
             info.notificationKind == "herdr_question" -> NotificationDestination.Coding.of(info.computer, info.paneId)
+            info.notificationKind == NotificationCategories.CODING_PROJECT_QUESTION ->
+                if (info.codingProjectId.isEmpty()) NotificationDestination.CodingHome else NotificationDestination.CodingProject(info.codingProjectId)
             info.notificationKind == NotificationCategories.JOURNAL_EVENING_QUESTION -> NotificationDestination.JournalDay(info.journalDay)
             info.conversationId.isNotEmpty() -> NotificationDestination.Conversation(info.conversationId)
             else -> NotificationDestination.Main

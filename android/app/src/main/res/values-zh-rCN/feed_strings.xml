@@ -21,6 +21,7 @@
     <string name="feed_source_goal">这是你的某个目标发布的。</string>
     <string name="feed_source_alert">你的助手认为你应该知道。</string>
     <string name="feed_source_coding_session">有一个编程会话在向你提问。</string>
+    <string name="feed_source_coding_project">编程项目的状态。</string>
     <string name="feed_source_agent">这是你的助手发布的。</string>
     <string name="feed_more_cards">更多卡片</string>
     <string name="feed_agenda_meeting">会议</string>

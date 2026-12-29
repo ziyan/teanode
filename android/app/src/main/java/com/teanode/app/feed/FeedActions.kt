@@ -1,6 +1,7 @@
 package com.teanode.app.feed
 
 import com.teanode.app.chats.ChatsHooks
+import com.teanode.app.coding.codingProjectRoute
 import com.teanode.app.coding.codingSessionRoute
 import com.teanode.app.shell.AppLinkOpener
 import com.teanode.app.shell.AppNavigator
@@ -45,6 +46,8 @@ class FeedActions(
     }
 
     fun open(item: AgentFeedItemView) {
+        val projectId = item.codingProjectId
+        if (projectId != null) return navigator.openInSection(AppSection.Coding, codingProjectRoute(projectId))
         val place = item.codingSessionPlace
         if (place != null) navigator.openInSection(AppSection.Coding, codingSessionRoute(place.first, place.second)) else navigator.openSection(AppSection.Coding)
     }

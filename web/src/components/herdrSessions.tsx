@@ -79,6 +79,8 @@ export interface HerdrList {
   // The computers that did not answer, whose sessions are not listed.
   failedComputerNames: string[]
   sessions: HerdrSession[]
+  // The questions of the coding projects that wait on the person now.
+  shownQuestionCount?: number
 }
 
 export interface HerdrTurn {
@@ -160,7 +162,7 @@ export const HERDR_SESSION_FILES_DOCUMENT = `query ($computer: String, $paneId: 
 
 export const HERDR_DOCUMENTS = {
   ListAgentHerdrSessions: `query ($computer: String) {
-    ListAgentHerdrSessions(computer: $computer) { computerNames failedComputerNames sessions { ${SESSION_FIELDS} } }
+    ListAgentHerdrSessions(computer: $computer) { computerNames failedComputerNames shownQuestionCount sessions { ${SESSION_FIELDS} } }
   }`,
   ReadAgentHerdrSession: `query ($computer: String, $paneId: String!, $turnCount: Int, $offset: Int, $beforeTurnId: String, $herdrTurnFilter: String, $shouldIncludeToolDetail: Boolean) {
     ReadAgentHerdrSession(computer: $computer, paneId: $paneId, turnCount: $turnCount, offset: $offset, beforeTurnId: $beforeTurnId, herdrTurnFilter: $herdrTurnFilter, shouldIncludeToolDetail: $shouldIncludeToolDetail) {
@@ -1056,7 +1058,7 @@ export function HerdrOpenDialog({
 // codingPagePath is where a session is read and typed into: the Coding page
 // with the session in its address.
 export function codingPagePath(session: { computer: string; paneId: string }): string {
-  return `/coding?${new URLSearchParams({ computer: session.computer, pane: session.paneId })}`
+  return `/coding/sessions?${new URLSearchParams({ computer: session.computer, pane: session.paneId })}`
 }
 
 // HerdrSessionsCard is every session on every computer, for the agent page:

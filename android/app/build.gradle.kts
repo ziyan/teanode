@@ -60,6 +60,8 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
+        // Every screen photographed in one process needs more than the default heap.
+        unitTests.all { test -> test.maxHeapSize = "2g" }
     }
 
     lint {

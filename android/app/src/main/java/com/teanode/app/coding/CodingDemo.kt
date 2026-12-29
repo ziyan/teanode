@@ -32,7 +32,7 @@ private fun demoSession(
 ): String =
     """{"computer":"$computer","paneId":"$paneId","paneName":"$workspaceLabel $tabNumber $kind","codingAgentKind":"$kind","codingSessionId":"session-$paneId","herdrSessionState":"$state","herdrAgentStatus":"$state","paneTitle":"$paneTitle","workingDirectory":"$directory","transcriptPath":"$transcriptPath","isWatched":false,"workspaceId":"$workspaceId","workspaceLabel":"$workspaceLabel","workspaceNumber":$workspaceNumber,"tabId":"$workspaceId:$tabNumber","tabLabel":"$tabLabel","tabNumber":$tabNumber,"isTabFocused":$isTabFocused,"question":$question}"""
 
-private const val DEMO_QUESTION =
+internal const val DEMO_QUESTION =
     """{"questionFingerprint":"fingerprint-1","herdrQuestionKind":"question","questionText":"Link style\nHow should the new Contact link look?","isMultipleChoice":false,"isFromTranscript":false,"options":[{"optionNumber":1,"optionLabel":"Plain text link","optionDescription":"Matches About and Privacy.","herdrOptionKind":"choice"},{"optionNumber":2,"optionLabel":"Button","optionDescription":"Stands out in the footer.","herdrOptionKind":"choice"},{"optionNumber":3,"optionLabel":"Type something","optionDescription":"","herdrOptionKind":"freeText"}]}"""
 
 private val demoSessions: List<String> = listOf(
@@ -111,7 +111,7 @@ private fun sessionNamed(request: DemoRequest): String {
  * What demo mode answers for Coding: the sessions of two invented computers, a transcript, the screen, the agents a
  * session started, the hooks and what a session is shown. Most specific first.
  */
-val codingDemoAnswerers: List<DemoAnswerer> = listOf(
+val codingDemoAnswerers: List<DemoAnswerer> = codingTeamDemoAnswerers + listOf(
     graphQLField("ReadAgentHerdrSubagents") { _ ->
         """{"herdrSession":${demoSessions[0]},"sessionModelName":"claude-opus-5-0","requestStartedAt":"${Instant.now().minusSeconds(320)}","isTruncated":false,"subagents":[${demoSubagents().joinToString(",")}]}"""
     },

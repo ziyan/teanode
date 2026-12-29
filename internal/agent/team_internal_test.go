@@ -1,0 +1,774 @@
+package agent
+
+import (
+	"encoding/json"
+	"errors"
+	"math"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/models"
+)
+
+const kitchenRepository = "https://github.com/example/kitchen"
+
+// teamWorld is a pretend computer with coding sessions on it, which a test
+// changes, and what was typed into each.
+type teamWorld struct {
+	mutex    sync.Mutex
+	sessions []*computer.HerdrSession
+	reports  map[string]*computer.CodingSessionReport
+	turns    map[string][]*computer.HerdrTurn
+	work     computer.RepositoryWork
+	health   *computer.ComputerHealth
+	accounts []*computer.CodingAccount
+	typed    []string
+	opened   []computer.HerdrArguments
+	answered []computer.HerdrArguments
+	isAway   bool
+	// isHerdrDown is a computer that answers without listing its sessions, and
+	// isTypingUncertain one that cannot say whether a text was typed.
+	isHerdrDown       bool
+	isTypingUncertain bool
+}
+
+func (self *teamWorld) session(paneId string) *computer.HerdrSession {
+	for _, session := range self.sessions {
+		if session.PaneID == paneId {
+			return session
+		}
+	}
+	return nil
+}
+
+func (self *teamWorld) answer(action string, encoded json.RawMessage) (bool, string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	if self.isAway {
+		return false, "the computer is asleep"
+	}
+	var arguments computer.HerdrArguments
+	_ = json.Unmarshal(encoded, &arguments)
+	var result any
+	switch action {
+	case "herdr_list":
+		if self.isHerdrDown {
+			return false, "herdr is not running"
+		}
+		result = self.sessions
+	case "herdr_team":
+		report := &computer.CodingTeamReport{Health: self.health, Accounts: self.accounts, Sessions: []*computer.CodingSessionReport{}}
+		for _, session := range self.sessions {
+			if each := self.reports[session.PaneID]; each != nil {
+				report.Sessions = append(report.Sessions, each)
+			}
+		}
+		result = report
+	case "herdr_send":
+		session := self.session(arguments.PaneID)
+		if session == nil {
+			return false, "there is no such pane"
+		}
+		if session.HerdrSessionState == computer.HerdrSessionStateAsking {
+			return false, "the session waits for an answer"
+		}
+		if self.isTypingUncertain {
+			self.typed = append(self.typed, arguments.PaneID+": "+arguments.Text)
+			return false, "the text may not have been typed into the session; look at its screen before sending again"
+		}
+		self.typed = append(self.typed, arguments.PaneID+": "+arguments.Text)
+		result = &computer.HerdrSendResult{HerdrSession: session, IsSent: true}
+	case "herdr_read":
+		result = &computer.HerdrReadResult{HerdrSession: self.session(arguments.PaneID), Turns: self.turns[arguments.PaneID]}
+	case "herdr_answer":
+		session := self.session(arguments.PaneID)
+		self.answered = append(self.answered, arguments)
+		session.Question, session.HerdrSessionState = nil, computer.HerdrSessionStateWorking
+		result = &computer.HerdrAnswerResult{HerdrSession: session, IsAnswerAccepted: true, AnsweredWith: "Yes"}
+	case "herdr_open":
+		self.opened = append(self.opened, arguments)
+		session := &computer.HerdrSession{PaneID: "p9", PaneName: "lead", CodingAgentKind: arguments.CodingAgentKind, CodingSessionID: arguments.ResumeCodingSessionID,
+			HerdrSessionState: computer.HerdrSessionStateIdle, WorkingDirectory: arguments.Directory}
+		self.sessions = append(self.sessions, session)
+		result = session
+	case "herdr_work":
+		result = self.work
+	default:
+		return false, "this computer does not know " + action
+	}
+	answer, _ := json.Marshal(result)
+	return true, string(answer)
+}
+
+// change changes the world under its lock.
+func (self *teamWorld) change(change func()) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	change()
+}
+
+// said takes what was typed so far.
+func (self *teamWorld) said() []string {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	typed := self.typed
+	self.typed = nil
+	return typed
+}
+
+type teamFixture struct {
+	*alertFixture
+	world   *teamWorld
+	project *models.CodingProject
+}
+
+// look is a tick's look at the world as it is now, as of a moment.
+func (self *teamFixture) look(now time.Time) {
+	self.worker.forgetTeamReports(self.agent.ID)
+	self.worker.teamMutex.Lock()
+	self.worker.teamWork = nil
+	self.worker.teamMutex.Unlock()
+	self.worker.tendCodingTeams(self.worker.ctx, now)
+	self.worker.waitGroup.Wait()
+}
+
+func (self *teamFixture) change(t *testing.T, change *CodingProjectChange) {
+	t.Helper()
+	project, err := self.worker.SaveCodingProject(t.Context(), self.agent.ID, self.project.ID, change, true)
+	if err != nil {
+		t.Fatalf("SaveCodingProject: %s", err)
+	}
+	self.project = project
+	self.worker.waitGroup.Wait()
+}
+
+func pointerTo[Value any](value Value) *Value { return &value }
+
+// newTeamFixture is a project, Kitchen, led by the session Planner, with two
+// more sessions, Oven and Sink; a fourth is in no project.
+func newTeamFixture(t *testing.T) *teamFixture {
+	t.Helper()
+	spokenAt := time.Now().Add(-time.Minute).Truncate(time.Second)
+	session := func(paneId, name, state, directory string) (*computer.HerdrSession, *computer.CodingSessionReport) {
+		repositoryUrl := kitchenRepository
+		if directory != "/srv/robin/kitchen" {
+			repositoryUrl = "https://github.com/example/garden"
+		}
+		return &computer.HerdrSession{PaneID: paneId, PaneName: "workspace " + paneId, CodingAgentKind: computer.CodingAgentKindClaude, CodingSessionID: "session-" + paneId,
+				HerdrSessionState: state, WorkingDirectory: directory},
+			&computer.CodingSessionReport{PaneID: paneId, TaskName: name, AccountKey: "account", RepositoryURL: repositoryUrl, LastAgentText: name + " is on it, see #12.", LastAgentTextAt: &spokenAt, LastWrittenAt: &spokenAt, ChangeURLs: []string{}}
+	}
+	world := &teamWorld{reports: map[string]*computer.CodingSessionReport{}, turns: map[string][]*computer.HerdrTurn{},
+		accounts: []*computer.CodingAccount{{AccountKey: "account", CodingAgentKind: computer.CodingAgentKindClaude, PlanName: "Max", UsageObservedAt: &spokenAt,
+			UsageWindows: []*computer.CodingUsageWindow{{WindowMinutes: 10080, UsedPercent: 95, ResetsAt: pointerTo(time.Now().Add(time.Hour))}}}},
+		health: &computer.ComputerHealth{CoreCount: 8, Disks: []*computer.ComputerDisk{}}}
+	for _, each := range [][4]string{
+		{"p1", "Planner", computer.HerdrSessionStateIdle, "/srv/robin/kitchen"}, {"p2", "Oven", computer.HerdrSessionStateWorking, "/srv/robin/kitchen"},
+		{"p3", "Sink", computer.HerdrSessionStateIdle, "/srv/robin/kitchen"}, {"p4", "Shed", computer.HerdrSessionStateIdle, "/srv/robin/garden"},
+	} {
+		listed, report := session(each[0], each[1], each[2], each[3])
+		world.sessions = append(world.sessions, listed)
+		world.reports[each[0]] = report
+	}
+	fixture := &teamFixture{alertFixture: newAlertFixtureWith(t, "", "UTC"), world: world}
+	fixture.worker.AttachComputer(fixture.agent.ID, &fakeComputer{agent: fixture.worker, agentId: fixture.agent.ID, answers: world.answer},
+		ComputerIdentity{Name: "laptop", System: "linux", Home: "/srv/robin", Features: []string{computer.FeatureHerdr, computer.FeatureCodingTeam}})
+	project, err := fixture.worker.SaveCodingProject(t.Context(), fixture.agent.ID, "", &CodingProjectChange{
+		ProjectName: pointerTo("Kitchen"), SessionMatches: &[]string{"github.com/example/kitchen"}, LeadComputerName: pointerTo("laptop"), LeadPaneID: pointerTo("Planner"),
+	}, true)
+	if err != nil {
+		t.Fatalf("SaveCodingProject: %s", err)
+	}
+	fixture.project = project
+	return fixture
+}
+
+func TestTheTeamPutsEachSessionInItsProject(t *testing.T) {
+	fixture := newTeamFixture(t)
+	team, err := fixture.worker.CodingTeam(t.Context(), fixture.agent.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(team.Projects) != 1 || len(team.Projects[0].Sessions) != 3 || len(team.OtherSessions) != 1 || team.OtherSessions[0].SessionName != "Shed" {
+		t.Fatalf("three sessions in Kitchen and Shed in none: %+v", team)
+	}
+	lead := team.Projects[0].Sessions[0]
+	if !lead.IsLead || lead.SessionName != "Planner" || team.Projects[0].IsLeadMissing || team.Projects[0].WorkingSessionCount != 1 {
+		t.Fatalf("the lead comes first: %+v", lead)
+	}
+	if lead.LastAgentText != "Planner is on it, see [#12]("+kitchenRepository+"/issues/12)." {
+		t.Fatalf("a bare number is a link: %q", lead.LastAgentText)
+	}
+	if len(team.Accounts) != 1 || team.Accounts[0].SessionCount != 4 || !team.Accounts[0].IsUsageLow {
+		t.Fatalf("one account, nearly used up: %+v", team.Accounts[0])
+	}
+	if len(team.Computers) != 1 || !team.Computers[0].IsAnswering || team.Computers[0].ComputerHealth == nil {
+		t.Fatalf("the computer and its health: %+v", team.Computers)
+	}
+	if fixture.project.ProjectKey != "KIT" {
+		t.Fatalf("a key is made of the name: %q", fixture.project.ProjectKey)
+	}
+
+	// A computer that stopped answering keeps what it last said for a while.
+	fixture.world.change(func() { fixture.world.isAway = true })
+	fixture.worker.teamMutex.Lock()
+	for _, kept := range fixture.worker.teamReports {
+		kept.observedAt = kept.observedAt.Add(-time.Minute)
+	}
+	fixture.worker.teamMutex.Unlock()
+	team, err = fixture.worker.CodingTeam(t.Context(), fixture.agent.ID)
+	if err != nil || team.Computers[0].IsAnswering || len(team.Projects[0].Sessions) != 3 {
+		t.Fatalf("the last report stands while the computer is away: %+v %v", team.Computers[0], err)
+	}
+}
+
+func TestQuestionsAreDealtOutAndTheAnswerGoesBack(t *testing.T) {
+	fixture := newTeamFixture(t)
+	fixture.change(t, &CodingProjectChange{QuestionsShownMost: pointerTo(1)})
+	ask := func(paneId, text string, isUrgent bool) *CodingQuestionResult {
+		t.Helper()
+		result, err := fixture.worker.AskCodingQuestion(t.Context(), fixture.agent.ID, &CodingQuestionAsk{ComputerName: "laptop", PaneID: paneId, QuestionText: text, IsUrgent: isUrgent})
+		if err != nil {
+			t.Fatalf("AskCodingQuestion: %s", err)
+		}
+		return result
+	}
+	if first := ask("p2", "Gas or electric?", false); first.Question.QuestionLabel != "KIT-1" || !first.IsShown || first.Question.Question.AskerName != "Oven" {
+		t.Fatalf("the first is shown: %+v", first)
+	}
+	if second := ask("p3", "One bowl or two?", false); second.IsShown || second.WaitingCount != 2 {
+		t.Fatalf("the second is held back: %+v", second)
+	}
+	if urgent := ask("p3", "Water is running, stop it?", true); !urgent.IsShown {
+		t.Fatalf("an urgent one is shown at once: %+v", urgent)
+	}
+	fixture.world.said()
+
+	answered, err := fixture.worker.AnswerCodingQuestion(t.Context(), fixture.agent.ID, "kit-1", "Gas", "the phone")
+	if err != nil || answered.Question.Question.DeliveredAt == nil || answered.NextQuestion == nil {
+		t.Fatalf("answered and delivered, with the next one: %+v %v", answered, err)
+	}
+	typed := fixture.world.said()
+	if len(typed) != 1 || !strings.HasPrefix(typed[0], "p2: The person's answer to KIT-1") || !strings.HasSuffix(typed[0], "Gas") {
+		t.Fatalf("typed into the session that asked: %q", typed)
+	}
+	if _, err := fixture.worker.AnswerCodingQuestion(t.Context(), fixture.agent.ID, "KIT-1", "Electric", "the dashboard"); !errors.Is(err, ErrTeamRefused) || !strings.Contains(err.Error(), "Gas") {
+		t.Fatalf("the first answer counts, and the refusal says it: %v", err)
+	}
+
+	// The session that asked is gone: its lead is told, and who asked.
+	fixture.world.change(func() {
+		fixture.world.sessions = slices.DeleteFunc(fixture.world.sessions, func(session *computer.HerdrSession) bool { return session.PaneID == "p3" })
+	})
+	fixture.worker.forgetTeamReports(fixture.agent.ID)
+	if _, err := fixture.worker.AnswerCodingQuestion(t.Context(), fixture.agent.ID, "KIT-2", "Two", "the phone"); err != nil {
+		t.Fatal(err)
+	}
+	if typed := fixture.world.said(); len(typed) != 1 || !strings.HasPrefix(typed[0], "p1: ") || !strings.Contains(typed[0], "asked by Sink") {
+		t.Fatalf("told to the lead: %q", typed)
+	}
+
+	// One that cannot be typed now is typed by a later tick.
+	fixture.world.change(func() { fixture.world.session("p1").HerdrSessionState = computer.HerdrSessionStateAsking })
+	fixture.worker.forgetTeamReports(fixture.agent.ID)
+	kept, err := fixture.worker.AnswerCodingQuestion(t.Context(), fixture.agent.ID, "KIT-3", "Yes", "the phone")
+	if err != nil || kept.Question.Question.DeliveredAt != nil || kept.Question.Question.DeliveryError == "" {
+		t.Fatalf("kept, and why: %+v %v", kept, err)
+	}
+	fixture.world.change(func() { fixture.world.session("p1").HerdrSessionState = computer.HerdrSessionStateIdle })
+	fixture.look(time.Now().Add(2 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 1 || !strings.Contains(typed[0], "KIT-3") {
+		t.Fatalf("typed in later: %q", typed)
+	}
+}
+
+func TestWhoMayAskIsTheProjectsChoice(t *testing.T) {
+	fixture := newTeamFixture(t)
+	ask := func(paneId string) error {
+		_, err := fixture.worker.AskCodingQuestion(t.Context(), fixture.agent.ID, &CodingQuestionAsk{PaneID: paneId, QuestionText: "Tiles or wood?"})
+		return err
+	}
+	fixture.change(t, &CodingProjectChange{QuestionAsker: pointerTo(string(models.CodingQuestionAskerLead))})
+	if err := ask("Oven"); !errors.Is(err, ErrTeamRefused) || !strings.Contains(err.Error(), "Planner") {
+		t.Fatalf("sent to the lead: %v", err)
+	}
+	if err := ask("Planner"); err != nil {
+		t.Fatalf("the lead asks: %s", err)
+	}
+	fixture.change(t, &CodingProjectChange{QuestionAsker: pointerTo(string(models.CodingQuestionAskerNobody))})
+	if err := ask("Planner"); !errors.Is(err, ErrTeamRefused) || !strings.Contains(err.Error(), "decide for themselves") {
+		t.Fatalf("nobody asks: %v", err)
+	}
+}
+
+func TestWorkIsTypedOnceTheSessionIsIdle(t *testing.T) {
+	fixture := newTeamFixture(t)
+	assigned, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "Oven", TaskName: "Hinges", InstructionText: "Start with the door."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture.worker.waitGroup.Wait()
+	if typed := fixture.world.said(); len(typed) != 0 {
+		t.Fatalf("nothing is typed into a session at work: %q", typed)
+	}
+	fixture.world.change(func() { fixture.world.session("p2").HerdrSessionState = computer.HerdrSessionStateIdle })
+	fixture.look(time.Now())
+	if typed := fixture.world.said(); !slices.Equal(typed, []string{"p2: /rename Hinges", "p2: Start with the door."}) {
+		t.Fatalf("the name, then what to do: %q", typed)
+	}
+	if _, err := fixture.worker.CancelCodingAssignment(t.Context(), fixture.agent.ID, assigned.ID); !errors.Is(err, ErrTeamRefused) {
+		t.Fatalf("what is typed cannot be taken back: %v", err)
+	}
+
+	fixture.world.change(func() {
+		fixture.world.reports["p2"].GoalText, fixture.world.reports["p2"].CodingGoalState = "The door closes.", computer.CodingGoalStateActive
+	})
+	fixture.worker.forgetTeamReports(fixture.agent.ID)
+	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "p2", GoalText: "The oven heats."}); !errors.Is(err, ErrTeamRefused) || !strings.Contains(err.Error(), "The door closes.") {
+		t.Fatalf("a goal is not replaced by accident: %v", err)
+	}
+	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "p2", GoalText: "The oven heats.", ShouldReplaceGoal: true}); err != nil {
+		t.Fatalf("it is when that is meant: %s", err)
+	}
+	fixture.worker.waitGroup.Wait()
+	if typed := fixture.world.said(); !slices.Equal(typed, []string{"p2: /goal The oven heats."}) {
+		t.Fatalf("the goal: %q", typed)
+	}
+}
+
+func TestAHandoffCarriesTheNoteTheGoalAndTheLead(t *testing.T) {
+	fixture := newTeamFixture(t)
+	fixture.world.change(func() {
+		fixture.world.reports["p1"].GoalText, fixture.world.reports["p1"].CodingGoalState = "The kitchen is done.", computer.CodingGoalStateActive
+	})
+	fixture.worker.forgetTeamReports(fixture.agent.ID)
+	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "Sink", FromPaneID: "Planner"}); err != nil {
+		t.Fatal(err)
+	}
+	fixture.worker.waitGroup.Wait()
+	if typed := fixture.world.said(); len(typed) != 1 || !strings.HasPrefix(typed[0], "p1: ") || !strings.Contains(typed[0], "Handoff:") {
+		t.Fatalf("the note is asked for: %q", typed)
+	}
+	saidAt := time.Now().Add(time.Second)
+	fixture.world.change(func() {
+		fixture.world.turns["p1"] = []*computer.HerdrTurn{{HerdrTurnRole: computer.HerdrTurnRoleAgent, TurnText: "**Handoff:** the plumbing is left.", TurnAt: &saidAt}}
+	})
+	fixture.look(time.Now())
+	fixture.look(time.Now())
+	typed := fixture.world.said()
+	if len(typed) != 4 || typed[0] != "p3: /rename Planner" || typed[1] != "p3: /goal The kitchen is done." || !strings.Contains(typed[2], "the plumbing is left.") || typed[3] != "p1: /goal clear" {
+		t.Fatalf("the name, the goal and the note to one, and the goal off the other: %q", typed)
+	}
+	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
+		project, err := tx.GetCodingProject(fixture.agent.ID, fixture.project.ID)
+		if err != nil || project.LeadPaneID != "p3" || project.LeadCodingSessionID != "session-p3" {
+			t.Fatalf("the one that took over leads now: %+v %v", project, err)
+		}
+	})
+}
+
+func TestAWatcherIsToldOnceAndNotAskedToLook(t *testing.T) {
+	fixture := newTeamFixture(t)
+	watch := func(ask *CodingWatchAsk) ([]*models.CodingWatch, error) {
+		return fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, ask)
+	}
+	if watches, err := watch(&CodingWatchAsk{PaneID: "Sink", TargetPaneID: "Oven"}); err != nil || len(watches) != 1 {
+		t.Fatalf("one watch: %+v %v", watches, err)
+	}
+	now := time.Now()
+	fixture.look(now)
+	if typed := fixture.world.said(); len(typed) != 0 {
+		t.Fatalf("nothing happened yet: %q", typed)
+	}
+	stop := func(paneId, text string) {
+		saidAt := time.Now().Add(time.Duration(len(text)) * time.Second)
+		fixture.world.change(func() {
+			fixture.world.session(paneId).HerdrSessionState = computer.HerdrSessionStateIdle
+			fixture.world.reports[paneId].LastAgentText, fixture.world.reports[paneId].LastAgentTextAt = text, &saidAt
+		})
+	}
+	stop("p2", "The oven is in.")
+	fixture.look(now.Add(time.Minute))
+	typed := fixture.world.said()
+	if len(typed) != 1 || !strings.HasPrefix(typed[0], "p3: ") || !strings.Contains(typed[0], "Oven (laptop, pane p2) finished its turn: The oven is in.") {
+		t.Fatalf("told what it waited for: %q", typed)
+	}
+	stop("p2", "The oven is in, and level.")
+	fixture.look(now.Add(2 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 0 {
+		t.Fatalf("told once: %q", typed)
+	}
+
+	// Only a lead is told of every session, over and over.
+	if _, err := watch(&CodingWatchAsk{PaneID: "Sink"}); !errors.Is(err, ErrTeamRefused) {
+		t.Fatalf("not for a session that leads nothing: %v", err)
+	}
+	if _, err := watch(&CodingWatchAsk{PaneID: "Planner"}); err != nil {
+		t.Fatal(err)
+	}
+	stop("p2", "The oven is in, level, and hot.")
+	fixture.world.change(func() {
+		fixture.world.session("p3").HerdrSessionState = computer.HerdrSessionStateAsking
+		fixture.world.session("p3").Question = &computer.HerdrQuestion{QuestionFingerprint: "f", QuestionText: "Copper or plastic?"}
+	})
+	fixture.look(now.Add(3 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 1 || !strings.HasPrefix(typed[0], "p1: ") || !strings.Contains(typed[0], "and hot.") || !strings.Contains(typed[0], "Copper or plastic?") {
+		t.Fatalf("both in one message to the lead: %q", typed)
+	}
+	// A lead at work is left alone for a while, and nothing is lost.
+	fixture.world.change(func() { fixture.world.session("p1").HerdrSessionState = computer.HerdrSessionStateWorking })
+	stop("p2", "The oven is in, level, hot and clean.")
+	fixture.look(now.Add(4 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 0 {
+		t.Fatalf("not so soon after the last: %q", typed)
+	}
+	fixture.look(now.Add(10 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 1 || !strings.Contains(typed[0], "and clean.") {
+		t.Fatalf("told then: %q", typed)
+	}
+	if watches, err := watch(&CodingWatchAsk{PaneID: "Planner", IsStopped: true}); err != nil || len(watches) != 0 {
+		t.Fatalf("stopped: %+v %v", watches, err)
+	}
+	stop("p2", "The oven is in, level, hot, clean and paid for.")
+	fixture.look(now.Add(20 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 0 {
+		t.Fatalf("told no more: %q", typed)
+	}
+}
+
+func TestAPullRequestIsWatchedUntilItIsMerged(t *testing.T) {
+	fixture := newTeamFixture(t)
+	change := &computer.RepositoryChange{ChangeURL: kitchenRepository + "/pull/7", ChangeTitle: "Hang the door", ChangeChecksState: computer.ChangeChecksRunning, ChangeState: computer.ChangeStateOpen}
+	fixture.world.work = computer.RepositoryWork{RepositoryURL: kitchenRepository, AskedChange: change}
+	if _, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, &CodingWatchAsk{PaneID: "Sink", ChangeURL: kitchenRepository}); !errors.Is(err, ErrTeamRefused) {
+		t.Fatalf("a repository is not a change: %v", err)
+	}
+	if _, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, &CodingWatchAsk{PaneID: "Sink", ChangeURL: change.ChangeURL}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	for index, step := range []struct {
+		change   func()
+		newsLine string
+	}{
+		{func() {}, ""},
+		{func() { change.ChangeChecksState = computer.ChangeChecksFailed }, "failed"},
+		{func() {}, ""},
+		{func() { change.ChangeChecksState = computer.ChangeChecksRunning }, ""},
+		{func() { change.ChangeChecksState = computer.ChangeChecksPassed }, "passed"},
+		{func() { fixture.world.work.AskedChange = nil }, ""},
+		{func() {
+			fixture.world.work.AskedChange, change.ChangeState = change, computer.ChangeStateMerged
+		}, "is merged"},
+		{func() { change.ChangeState = computer.ChangeStateClosed }, ""},
+	} {
+		fixture.world.change(step.change)
+		fixture.look(now.Add(time.Duration(index) * time.Minute))
+		typed := fixture.world.said()
+		if (step.newsLine == "" && len(typed) != 0) || (step.newsLine != "" && (len(typed) != 1 || !strings.Contains(typed[0], step.newsLine))) {
+			t.Fatalf("step %d: %q instead of %q", index, typed, step.newsLine)
+		}
+	}
+}
+
+func TestACommandPromptIsAnsweredOnlyWhereThePersonSaidSo(t *testing.T) {
+	fixture := newTeamFixture(t)
+	prompt := func(command string) *computer.HerdrSession {
+		question := &computer.HerdrQuestion{QuestionFingerprint: "f", HerdrQuestionKind: computer.HerdrQuestionKindToolApproval, QuestionText: "Bash command\n" + command + "\nDo you want to proceed?",
+			Options: []computer.HerdrQuestionOption{{OptionNumber: 1, OptionLabel: "Yes", HerdrOptionKind: computer.HerdrOptionKindChoice}, {OptionNumber: 2, OptionLabel: "No", HerdrOptionKind: computer.HerdrOptionKindChoice}}}
+		fixture.world.change(func() {
+			session := fixture.world.session("p3")
+			session.HerdrSessionState, session.Question = computer.HerdrSessionStateAsking, question
+		})
+		fixture.worker.forgetTeamReports(fixture.agent.ID)
+		return fixture.world.session("p3")
+	}
+	attached := fixture.worker.herdrComputers(fixture.agent.ID)[0]
+	if fixture.worker.answerCommandPrompt(fixture.agent.ID, attached, prompt("go test ./...")) {
+		t.Fatal("nothing is answered by itself until the person turns it on")
+	}
+	if _, err := fixture.worker.SaveCodingProject(t.Context(), fixture.agent.ID, "KIT", &CodingProjectChange{CommandPromptPolicy: pointerTo(string(models.CodingCommandPromptAlwaysYes))}, false); !errors.Is(err, ErrTeamRefused) {
+		t.Fatalf("only the person's own tap turns it on: %v", err)
+	}
+	if _, err := fixture.worker.SaveCodingProject(t.Context(), fixture.agent.ID, "KIT", &CodingProjectChange{CommandPromptPolicy: pointerTo(" always_yes\n")}, false); !errors.Is(err, ErrTeamRefused) {
+		t.Fatalf("nor with a space around it: %v", err)
+	}
+	// Turned on while a prompt waits: that one is answered too.
+	fixture.change(t, &CodingProjectChange{CommandPromptPolicy: pointerTo(string(models.CodingCommandPromptAlwaysYes))})
+	if len(fixture.world.answered) != 1 {
+		t.Fatalf("the prompt that waited is answered: %+v", fixture.world.answered)
+	}
+	for command, isAnswered := range map[string]bool{
+		"go build ./...": true, "rm -rf build": true, "rm -rf ~/elsewhere": false, "rm -rf $HOME": false, "sudo reboot": false, "git push --force origin main": false, "git push origin main": true,
+		"cd && rm -rf Documents": false, "cd - ; rm -rf old": false, `\rm -rf ~/elsewhere`: false, `git push origin "+main"`: false, `git push origin ':old'`: false, `\sudo reboot`: false,
+	} {
+		if fixture.worker.answerCommandPrompt(fixture.agent.ID, attached, prompt(command)) != isAnswered {
+			t.Errorf("%q answered by itself: should be %v", command, isAnswered)
+		}
+	}
+	if _, err := fixture.worker.SaveCodingProject(t.Context(), fixture.agent.ID, "KIT", &CodingProjectChange{IsAskingBeforeDelete: pointerTo(false)}, false); !errors.Is(err, ErrTeamRefused) {
+		t.Fatalf("nor may an assistant loosen it: %v", err)
+	}
+	// The lead's place decides who gets the yes, so it is the person's as well.
+	if _, err := fixture.worker.SaveCodingProject(t.Context(), fixture.agent.ID, "KIT", &CodingProjectChange{LeadPaneID: pointerTo("p1"), LeadComputerName: pointerTo("desk")}, false); !errors.Is(err, ErrTeamRefused) {
+		t.Fatalf("the same pane on another computer is another lead: %v", err)
+	}
+	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "Shed", FromPaneID: "Planner"}); !errors.Is(err, ErrTeamRefused) || !strings.Contains(err.Error(), "does not belong") {
+		t.Fatalf("a handoff brings nobody in: %v", err)
+	}
+	prompts, count, err := fixture.worker.CodingPrompts(t.Context(), fixture.agent.ID, "Kitchen", 10, 0)
+	if err != nil || count != 4 || len(prompts) != 4 {
+		t.Fatalf("each one is written down: %d %v", count, err)
+	}
+}
+
+func TestTheLeadIsAskedForItsStatusAndTheCardHasIt(t *testing.T) {
+	fixture := newTeamFixture(t)
+	fixture.useFeed(t)
+	fixture.change(t, &CodingProjectChange{StatusUpdateMinutes: pointerTo(15)})
+	if _, err := fixture.worker.PublishCodingFacts(t.Context(), fixture.agent.ID, "KIT", []models.FeedFactRow{{FactLabel: "Cupboards hung", FactValue: "4 of 9"}}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	fixture.look(now)
+	if typed := fixture.world.said(); len(typed) != 1 || !strings.HasPrefix(typed[0], "p1: ") || !strings.Contains(typed[0], "Status:") {
+		t.Fatalf("the lead is asked: %q", typed)
+	}
+	saidAt := now.Add(time.Second)
+	fixture.world.change(func() {
+		fixture.world.turns["p1"] = []*computer.HerdrTurn{{HerdrTurnRole: computer.HerdrTurnRoleAgent, TurnText: "Status:\n- the oven is in", TurnAt: &saidAt}}
+	})
+	fixture.look(now.Add(time.Minute))
+	var items []*models.AgentFeedItem
+	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
+		page, _, err := tx.ListAgentFeedItems(fixture.owner.ID, nil, 10, false, now.Add(time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		items = page
+	})
+	if len(items) != 1 || !strings.Contains(items[0].Body, "the oven is in") || items[0].FeedSourceKind != models.FeedSourceCodingProject || items[0].FeedSourceID != fixture.project.ID {
+		t.Fatalf("a card with the lead's own words: %+v", items)
+	}
+	if !slices.ContainsFunc(items[0].FactRows, func(row models.FeedFactRow) bool {
+		return row.FactLabel == "Cupboards hung" && row.FactValue == "4 of 9"
+	}) {
+		t.Fatalf("with the project's own figure: %+v", items[0].FactRows)
+	}
+	// Nothing was written since: not asked again.
+	fixture.look(now.Add(time.Hour))
+	if typed := fixture.world.said(); len(typed) != 0 {
+		t.Fatalf("a quiet project is left alone: %q", typed)
+	}
+}
+
+func TestALeadThatIsGoneIsOpenedAgain(t *testing.T) {
+	fixture := newTeamFixture(t)
+	fixture.change(t, &CodingProjectChange{IsLeadKeptRunning: pointerTo(true)})
+	now := time.Now()
+	fixture.look(now)
+	fixture.world.change(func() { fixture.world.sessions = fixture.world.sessions[1:] })
+	fixture.look(now.Add(2 * time.Minute))
+	if len(fixture.world.opened) != 0 {
+		t.Fatal("not at once: herdr may only be restarting")
+	}
+	fixture.look(now.Add(5 * time.Minute))
+	if len(fixture.world.opened) != 1 || fixture.world.opened[0].ResumeCodingSessionID != "session-p1" || fixture.world.opened[0].Directory != "/srv/robin/kitchen" {
+		t.Fatalf("opened with its conversation, where it was: %+v", fixture.world.opened)
+	}
+	fixture.look(now.Add(10 * time.Minute))
+	if len(fixture.world.opened) != 1 {
+		t.Fatal("once")
+	}
+}
+
+func TestWhatIsLeftSaysWhoWorksOnIt(t *testing.T) {
+	fixture := newTeamFixture(t)
+	mergedAt := time.Now().Add(-time.Hour)
+	fixture.world.change(func() {
+		fixture.world.reports["p2"].ChangeURLs = []string{kitchenRepository + "/pull/7"}
+		fixture.world.reports["p3"].TaskName = "Sink #21"
+		fixture.world.work = computer.RepositoryWork{RepositoryURL: kitchenRepository,
+			OpenChanges:   []*computer.RepositoryChange{{ChangeURL: kitchenRepository + "/pull/7", ChangeTitle: "Hang the door"}, {ChangeURL: kitchenRepository + "/pull/8", ChangeTitle: "Light", IsMergingItself: true}},
+			MergedChanges: []*computer.RepositoryChange{{ChangeURL: kitchenRepository + "/pull/5", ChangeTitle: "Floor", MergedAt: &mergedAt}},
+			OpenIssues:    []*computer.RepositoryIssue{{IssueNumber: 21, IssueTitle: "Fit the sink"}, {IssueNumber: 22, IssueTitle: "Paint"}}}
+	})
+	fixture.worker.forgetTeamReports(fixture.agent.ID)
+	page, err := fixture.worker.CodingProjectPage(t.Context(), fixture.agent.ID, "kitchen", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var said []string
+	for _, item := range page.WorkItems {
+		said = append(said, item.TeamWorkState+" "+item.ItemLabel+" "+item.SessionName)
+	}
+	if want := []string{"merging #8 ", "open #7 Oven", "in_work #21 Sink #21", "not_started #22 ", "merged #5 "}; !slices.Equal(said, want) {
+		t.Fatalf("%q instead of %q", said, want)
+	}
+}
+
+func TestASessionIsToldItsPartAsItStarts(t *testing.T) {
+	fixture := newTeamFixture(t)
+	role := func(paneId string, remotes ...string) string {
+		return fixture.worker.codingTeamRole(t.Context(), fixture.agent.ID, &CodingRequest{ComputerName: "laptop", PaneID: paneId, Directory: "/srv/robin/new", RemoteURLs: remotes})
+	}
+	if said := role("p1"); !strings.HasPrefix(said, "You lead the project Kitchen (KIT)") {
+		t.Fatalf("the lead: %q", said)
+	}
+	if said := role("p2"); !strings.Contains(said, "Its lead is Planner on laptop (pane p1)") || !strings.Contains(said, "teanode team ask") {
+		t.Fatalf("one that works for it: %q", said)
+	}
+	if said := role("p8", "git@github.com:example/kitchen.git"); !strings.HasPrefix(said, "You work on the project Kitchen") {
+		t.Fatalf("one herdr does not list yet, by its repository: %q", said)
+	}
+	if said := role("p4"); said != "" {
+		t.Fatalf("one in no project: %q", said)
+	}
+	if said := role(""); said != "" {
+		t.Fatalf("one outside herdr: %q", said)
+	}
+}
+
+func TestNumbersInWhatIsSaidBecomeLinks(t *testing.T) {
+	const gitlab = "https://gitlab.example.com/group/kitchen"
+	for _, each := range []struct{ text, repositoryUrl, want string }{
+		{"see #7 and (#8)", kitchenRepository, "see [#7](" + kitchenRepository + "/issues/7) and ([#8](" + kitchenRepository + "/issues/8))"},
+		{"see !7", gitlab, "see [!7](" + gitlab + "/-/merge_requests/7)"},
+		{"example/garden#3", kitchenRepository, "[example/garden#3](https://github.com/example/garden/issues/3)"},
+		{"`#7` and [#7](https://example.com) and https://example.com/#7", kitchenRepository, "`#7` and [#7](https://example.com) and https://example.com/#7"},
+		{"see #7", "", "see #7"}, {"color #123abc", kitchenRepository, "color #123abc"},
+	} {
+		if linked := linkNumbers(each.text, each.repositoryUrl); linked != each.want {
+			t.Errorf("%q became %q, not %q", each.text, linked, each.want)
+		}
+	}
+}
+
+func TestSessionsAreNotGoneWhileHerdrIsDown(t *testing.T) {
+	fixture := newTeamFixture(t)
+	if _, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, &CodingWatchAsk{PaneID: "Sink", TargetPaneID: "Oven"}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	fixture.look(now)
+	fixture.world.change(func() { fixture.world.isHerdrDown = true })
+	for minute := 1; minute < 20; minute++ {
+		fixture.look(now.Add(time.Duration(minute) * time.Minute))
+	}
+	team, err := fixture.worker.CodingTeam(t.Context(), fixture.agent.ID)
+	if err != nil || !team.Computers[0].IsAnswering || team.Projects[0].IsLeadMissing {
+		t.Fatalf("the computer answers, and its lead is not missing: %+v %v", team, err)
+	}
+	fixture.world.change(func() {
+		fixture.world.isHerdrDown = false
+		fixture.world.session("p2").HerdrSessionState = computer.HerdrSessionStateIdle
+	})
+	fixture.look(now.Add(30 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 1 || !strings.HasPrefix(typed[0], "p3: ") || !strings.Contains(typed[0], "Oven") || strings.Contains(typed[0], "gone") {
+		t.Fatalf("the watch outlived it: %q", typed)
+	}
+}
+
+func TestWhatMayHaveBeenTypedIsNotTypedAgain(t *testing.T) {
+	fixture := newTeamFixture(t)
+	fixture.world.change(func() { fixture.world.isTypingUncertain = true })
+	if _, err := fixture.worker.AskCodingQuestion(t.Context(), fixture.agent.ID, &CodingQuestionAsk{PaneID: "Sink", QuestionText: "Tiles or wood?"}); err != nil {
+		t.Fatal(err)
+	}
+	answered, err := fixture.worker.AnswerCodingQuestion(t.Context(), fixture.agent.ID, "KIT-1", "Tiles", "the phone")
+	if err != nil || !strings.Contains(answered.Question.Question.DeliveryError, "look at it") {
+		t.Fatalf("the person is told to look: %+v %v", answered, err)
+	}
+	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "Sink", InstructionText: "Tile\r\nthe \x1b[31mwall\x1b[0m."}); err != nil {
+		t.Fatal(err)
+	}
+	fixture.worker.waitGroup.Wait()
+	for minute := 2; minute < 6; minute++ {
+		fixture.look(time.Now().Add(time.Duration(minute) * time.Minute))
+	}
+	typed := fixture.world.said()
+	if len(typed) != 2 || !strings.HasSuffix(typed[0], "Tiles") || typed[1] != "p3: Tile\nthe wall." {
+		t.Fatalf("each once, as words: %q", typed)
+	}
+}
+
+func TestAReusedPaneIsNotTheLead(t *testing.T) {
+	fixture := newTeamFixture(t)
+	fixture.world.change(func() {
+		planner := fixture.world.session("p1")
+		planner.CodingSessionID, planner.WorkingDirectory = "another", "/srv/robin/garden"
+	})
+	fixture.worker.forgetTeamReports(fixture.agent.ID)
+	team, err := fixture.worker.CodingTeam(t.Context(), fixture.agent.ID)
+	if err != nil || !team.Projects[0].IsLeadMissing {
+		t.Fatalf("another conversation elsewhere in its pane: %+v %v", team, err)
+	}
+}
+
+func TestASessionSaysHowFarItIs(t *testing.T) {
+	fixture := newTeamFixture(t)
+	progress := func() *TeamSession {
+		t.Helper()
+		fixture.worker.forgetTeamReports(fixture.agent.ID)
+		team, err := fixture.worker.CodingTeam(t.Context(), fixture.agent.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, project := range team.Projects {
+			for _, session := range project.Sessions {
+				if session.PaneID == "p3" {
+					return session
+				}
+			}
+		}
+		t.Fatal("no such session")
+		return nil
+	}
+	report := func(fraction float64) error {
+		_, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "p3", &fraction, " Half the\ntiles ")
+		return err
+	}
+	if session := progress(); session.ProgressFraction != nil {
+		t.Fatalf("nothing said yet: %v", *session.ProgressFraction)
+	}
+	for _, fraction := range []float64{-0.1, 1.2, 60, math.NaN()} {
+		if err := report(fraction); !errors.Is(err, ErrTeamRefused) {
+			t.Fatalf("%v is not from 0 to 1: %v", fraction, err)
+		}
+	}
+	for _, fraction := range []float64{0.6, 0.5} {
+		if err := report(fraction); err != nil {
+			t.Fatal(err)
+		}
+		if session := progress(); session.ProgressFraction == nil || *session.ProgressFraction != fraction || session.ProgressText != "Half the tiles" {
+			t.Fatalf("the last word counts, also when it goes down: %+v", session)
+		}
+	}
+	// Another conversation in the pane does other work.
+	kept := *fixture.world.session("p3")
+	fixture.world.change(func() { fixture.world.session("p3").CodingSessionID = "another" })
+	if session := progress(); session.ProgressFraction != nil {
+		t.Fatalf("said by the conversation before: %+v", session)
+	}
+	fixture.world.change(func() { *fixture.world.session("p3") = kept })
+	// New work begins it over.
+	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "p3", InstructionText: "Paint the door."}); err != nil {
+		t.Fatal(err)
+	}
+	fixture.worker.waitGroup.Wait()
+	if session := progress(); session.ProgressFraction != nil {
+		t.Fatalf("new work begins at nothing: %+v", session)
+	}
+	if err := report(1); err != nil {
+		t.Fatal(err)
+	}
+	if session, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "p3", nil, ""); err != nil || session.ProgressFraction != nil || progress().ProgressFraction != nil {
+		t.Fatalf("taken away: %+v %v", session, err)
+	}
+}

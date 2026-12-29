@@ -309,6 +309,7 @@ type Transaction interface {
 	EvaluationOperation
 	InteractionOperation
 	IdeaOperation
+	CodingTeamOperation
 	BackgroundWorkOperation
 	VoiceTimingOperation
 	GoalOperation

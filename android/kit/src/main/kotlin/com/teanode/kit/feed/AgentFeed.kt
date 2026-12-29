@@ -369,7 +369,7 @@ data class AgentFeedItemView(
     val feedItemId: String,
     /** update, decision, alert, report, idea, news or mail_organize. */
     val feedItemKind: String = "update",
-    /** goal, schedule, alert, speak_first, coding_session or agent. */
+    /** goal, schedule, alert, speak_first, coding_session, coding_project or agent. */
     val feedSourceKind: String = "agent",
     val feedSourceId: String = "",
     /** The goal's or schedule's name; empty otherwise. */
@@ -504,6 +504,9 @@ data class AgentFeedItemView(
             val paneId = feedSourceId.substringAfterLast('/', "")
             return if (computer.isEmpty() || paneId.isEmpty()) null else computer to paneId
         }
+
+    /** The project of a coding project's status card (`feedSourceId`); null for any other card. */
+    val codingProjectId: String? get() = feedSourceId.takeIf { identifier -> feedSourceKind == "coding_project" && identifier.isNotEmpty() }
 
     /** The words the card settled on: what the agent said came of the choice, or nothing yet while it works. */
     val settledText: String? get() = outcomeText.takeIf { text -> text.isNotEmpty() && isChosen && !isOutcomePending }

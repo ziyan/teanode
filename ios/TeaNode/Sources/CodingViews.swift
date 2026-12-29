@@ -46,7 +46,8 @@ final class CodingModel {
                 let carried = previous.sessions.filter { read.failedComputerNames.contains($0.computer) }
                 list = HerdrList(
                     computerNames: read.computerNames, failedComputerNames: read.failedComputerNames,
-                    sessions: read.sessions.filter { !read.failedComputerNames.contains($0.computer) } + carried)
+                    sessions: read.sessions.filter { !read.failedComputerNames.contains($0.computer) } + carried,
+                    shownQuestionCount: read.shownQuestionCount)
             } else {
                 list = read
             }
@@ -71,14 +72,16 @@ final class CodingModel {
         } else {
             sessions.append(session)
         }
-        list = HerdrList(computerNames: current.computerNames, failedComputerNames: current.failedComputerNames, sessions: sessions)
+        list = HerdrList(
+            computerNames: current.computerNames, failedComputerNames: current.failedComputerNames, sessions: sessions,
+            shownQuestionCount: current.shownQuestionCount)
     }
 
     func remove(id: String) {
         guard let current = list else { return }
         list = HerdrList(
             computerNames: current.computerNames, failedComputerNames: current.failedComputerNames,
-            sessions: current.sessions.filter { $0.id != id })
+            sessions: current.sessions.filter { $0.id != id }, shownQuestionCount: current.shownQuestionCount)
     }
 
     /// Every workspace, by computer in name order, so each stays where the
@@ -136,14 +139,32 @@ struct CodingComputer: Identifiable {
     var workingCount: Int { sessions.filter(\.isWorking).count }
 }
 
-/// CodingScreen is the Coding section: the coding sessions on the person's
-/// computers, by computer and workspace, each opening to read and type into.
+/// CodingSectionView is which of its two views the Coding section shows.
+enum CodingSectionView: String, CaseIterable, Identifiable {
+    case team, sessions
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .team: String(localized: "Projects")
+        case .sessions: String(localized: "All sessions")
+        }
+    }
+}
+
+/// CodingScreen is the Coding section: the person's projects with what waits
+/// on them, or the coding sessions on their computers, by computer and
+/// workspace, each opening to read and type into.
 struct CodingScreen: View {
     let connection: Connection
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: CodingModel
+    @State private var teamModel: CodingTeamModel
+    @AppStorage("codingSectionView") private var shownView = CodingSectionView.team
     @State private var path = NavigationPath()
+    @State private var sheet: CodingTeamSheet?
     @State private var isOpening = false
     @State private var tool: CodingTool?
     @State private var doneText: String?
@@ -152,143 +173,185 @@ struct CodingScreen: View {
     init(connection: Connection) {
         self.connection = connection
         _model = State(initialValue: CodingModel(connection: connection))
+        _teamModel = State(initialValue: CodingTeamModel(connection: connection))
     }
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                if let list = model.list {
-                    // A section for each computer, and in it each workspace's
-                    // name above its tabs, laid out as the knowledge list is:
-                    // no chevrons, no lines, rows close together.
-                    ForEach(model.computers) { computer in
-                        Section {
-                            ForEach(computer.workspaces) { workspace in
-                                if !workspace.title.isEmpty {
-                                    CodingWorkspaceHeader(workspace: workspace)
-                                        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 0, trailing: 16))
-                                        .listRowSeparator(.hidden)
-                                }
-                                ForEach(workspace.sessions) { session in
-                                    NavigationLink(value: CodingTarget(computer: session.computer, paneId: session.paneId)) {
-                                        CodingSessionRow(session: session)
-                                    }
-                                    .knowledgeListRow()
-                                }
-                            }
-                        } header: {
-                            CodingComputerHeader(computer: computer)
+            shownList
+                .navigationTitle("Coding")
+                .navigationDestination(for: CodingTarget.self) { target in
+                    CodingSessionView(model: model, initialId: target.id, doneText: $doneText, problemText: $problemText)
+                }
+                .toolbar {
+                    MoreBackButton()
+                    ToolbarItem(placement: .topBarTrailing) {
+                        codingMenu
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            isOpening = true
+                        } label: {
+                            Label("Open a session", systemImage: "plus")
                         }
-                        .listSectionSeparator(.hidden)
+                        .disabled(model.list?.computerNames.isEmpty ?? true)
                     }
-                    if !list.failedComputerNames.isEmpty {
-                        let names = list.failedComputerNames.joined(separator: ", ")
-                        Section {
-                            Label(String(localized: "\(names) did not answer, so their sessions are not listed."), systemImage: "wifi.exclamationmark")
-                                .foregroundStyle(.secondary)
+                }
+                .navigationDestination(for: CodingTeamRoute.self) { route in
+                    CodingTeamDestination(route: route, model: teamModel, sheet: $sheet, doneText: $doneText, problemText: $problemText)
+                }
+                // Read while this list is what is on screen, and not while a
+                // screen is open over it, which reads what it shows itself.
+                .task(id: "\(path.isEmpty)-\(scenePhase == .active)-\(shownView)") {
+                    guard path.isEmpty, scenePhase == .active else { return }
+                    while !Task.isCancelled {
+                        if shownView == .team { await teamModel.load() }
+                        // Opening a session needs the computers in either view.
+                        if shownView == .sessions || model.list?.computerNames.isEmpty != false { await model.load() }
+                        if model.list?.computerNames.isEmpty == false { app.noteCodingComputers() }
+                        do { try await Task.sleep(for: .seconds(shownView == .team ? 5 : 10)) } catch { return }
+                    }
+                }
+                // A pressed notification of a session's question opens it here, on
+                // the question, over whatever was open.
+                .onChange(of: app.openedCodingTarget, initial: true) { _, target in
+                    guard let target else { return }
+                    app.openedCodingTarget = nil
+                    path = NavigationPath([target])
+                }
+                // The badge on the tab that holds Coding counts what asks, from each
+                // read here too, so an answered question leaves it at once.
+                .onChange(of: model.list?.waitingCount) { _, waitingCount in
+                    if let waitingCount { app.noteCodingAsking(waitingCount) }
+                }
+                .onChange(of: teamModel.team?.waitingCount) { _, waitingCount in
+                    if let waitingCount { app.noteCodingAsking(waitingCount) }
+                }
+                // A status card of the feed, or a pressed notification of a
+                // project's question, opens the project here.
+                .onChange(of: app.openedCodingProject, initial: true) { _, opened in
+                    guard let opened else { return }
+                    app.openedCodingProject = nil
+                    path = NavigationPath([CodingTeamRoute.project(opened.projectId)])
+                    if !opened.questionId.isEmpty { path.append(CodingTeamRoute.questions(projectId: opened.projectId, firstId: opened.questionId)) }
+                }
+                .sheet(item: $sheet) { sheet in
+                    CodingTeamSheetView(sheet: sheet, model: teamModel, doneText: $doneText)
+                }
+                .sheet(isPresented: $isOpening) {
+                    CodingOpenSheet(model: model) { session in
+                        model.upsert(session)
+                        path.append(CodingTarget(computer: session.computer, paneId: session.paneId))
+                    }
+                }
+                .sheet(item: $tool) { tool in
+                    let computerNames = model.list?.computerNames ?? []
+                    switch tool {
+                    case .hooks: CodingHooksSheet(computerNames: computerNames, connection: connection)
+                    case .preview: CodingPreviewSheet(computerNames: computerNames, connection: connection)
+                    }
+                }
+                #if DEBUG
+                    // A screenshot of a session with its transcript, asking
+                    // (`-TeaNodeScreen coding-session`) or working
+                    // (`-TeaNodeScreen coding-session-working`), its agents, or its files.
+                    .task {
+                        guard DemoServer.isRequested, path.isEmpty else { return }
+                        shownView = DemoServer.screen == "coding" ? .sessions : .team
+                        if let route = CodingTeamRoute.demo(DemoServer.screen) { path.append(route) }
+                        if DemoServer.screen == "coding-session" {
+                            path.append(CodingTarget(computer: "laptop", paneId: "p2"))
+                        } else if ["coding-session-working", "coding-session-agents", "coding-session-files"].contains(DemoServer.screen ?? "") {
+                            path.append(CodingTarget(computer: "laptop", paneId: "p1"))
                         }
                     }
-                }
-            }
-            .listStyle(.plain)
-            .listSectionSpacing(.compact)
-            // A workspace's name is one short line, not a 44 point row.
-            .environment(\.defaultMinListRowHeight, 24)
-            .navigationTitle("Coding")
-            .navigationDestination(for: CodingTarget.self) { target in
-                CodingSessionView(model: model, initialId: target.id, doneText: $doneText, problemText: $problemText)
-            }
-            .overlay {
-                if let list = model.list {
-                    // Coding stays in the menu while the computers are away;
-                    // this is where that is said.
-                    if list.computerNames.isEmpty {
-                        ContentUnavailableView(
-                            "No computer is connected", systemImage: "desktopcomputer",
-                            description: Text("Your coding sessions show here again once TeaNode on your computer is back online."))
-                    } else if list.sessions.isEmpty {
-                        ContentUnavailableView(
-                            "No coding sessions", systemImage: "chevron.left.forwardslash.chevron.right",
-                            description: Text("Open one with the plus button, or start Claude Code or Codex in herdr on your computer."))
+                    // A screenshot of the reporting hooks, once the computers
+                    // are known (`-TeaNodeScreen coding-hooks`).
+                    .task(id: model.list?.computerNames.count ?? 0) {
+                        if DemoServer.isRequested, DemoServer.screen == "coding-hooks", tool == nil, model.list?.computerNames.isEmpty == false {
+                            tool = .hooks
+                        }
                     }
-                } else if let failure = model.loadFailureText {
-                    ContentUnavailableView("The coding sessions could not be read", systemImage: "wifi.exclamationmark", description: Text(failure))
-                } else {
-                    ProgressView()
-                }
-            }
-            .toolbar {
-                MoreBackButton()
-                ToolbarItem(placement: .topBarTrailing) {
-                    codingMenu
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        isOpening = true
-                    } label: {
-                        Label("Open a session", systemImage: "plus")
+                    .task(id: teamModel.team == nil) {
+                        if DemoServer.isRequested, let team = teamModel.team, sheet == nil { sheet = .demo(DemoServer.screen, team: team) }
                     }
-                    .disabled(model.list?.computerNames.isEmpty ?? true)
-                }
-            }
-            // Read while this list is what is on screen, and not while a
-            // session is open over it, which reads the list itself.
-            .task(id: "\(path.isEmpty)-\(scenePhase == .active)") {
-                guard path.isEmpty, scenePhase == .active else { return }
-                while !Task.isCancelled {
-                    await model.load()
-                    if model.list?.computerNames.isEmpty == false { app.noteCodingComputers() }
-                    do { try await Task.sleep(for: .seconds(10)) } catch { return }
-                }
-            }
-            .refreshable { await model.load() }
-            // A pressed notification of a session's question opens it here, on
-            // the question, over whatever was open.
-            .onChange(of: app.openedCodingTarget, initial: true) { _, target in
-                guard let target else { return }
-                app.openedCodingTarget = nil
-                path = NavigationPath([target])
-            }
-            // The badge on the tab that holds Coding counts what asks, from each
-            // read here too, so an answered question leaves it at once.
-            .onChange(of: model.list.map { $0.sessions.filter(\.isAsking).count }) { _, askingCount in
-                if let askingCount { app.noteCodingAsking(askingCount) }
-            }
-            .sheet(isPresented: $isOpening) {
-                CodingOpenSheet(model: model) { session in
-                    model.upsert(session)
-                    path.append(CodingTarget(computer: session.computer, paneId: session.paneId))
-                }
-            }
-            .sheet(item: $tool) { tool in
-                let computerNames = model.list?.computerNames ?? []
-                switch tool {
-                case .hooks: CodingHooksSheet(computerNames: computerNames, connection: connection)
-                case .preview: CodingPreviewSheet(computerNames: computerNames, connection: connection)
-                }
-            }
-            #if DEBUG
-                // A screenshot of a session with its transcript, asking
-                // (`-TeaNodeScreen coding-session`) or working
-                // (`-TeaNodeScreen coding-session-working`), its agents, or its files.
-                .task {
-                    guard DemoServer.isRequested, path.isEmpty else { return }
-                    if DemoServer.screen == "coding-session" {
-                        path.append(CodingTarget(computer: "laptop", paneId: "p2"))
-                    } else if ["coding-session-working", "coding-session-agents", "coding-session-files"].contains(DemoServer.screen ?? "") {
-                        path.append(CodingTarget(computer: "laptop", paneId: "p1"))
-                    }
-                }
-                // A screenshot of the reporting hooks, once the computers
-                // are known (`-TeaNodeScreen coding-hooks`).
-                .task(id: model.list?.computerNames.count ?? 0) {
-                    if DemoServer.isRequested, DemoServer.screen == "coding-hooks", tool == nil, model.list?.computerNames.isEmpty == false {
-                        tool = .hooks
-                    }
-                }
-            #endif
+                #endif
         }
         .toast(done: $doneText, problem: $problemText)
+    }
+
+    @ViewBuilder
+    private var shownList: some View {
+        switch shownView {
+        case .team:
+            CodingTeamList(model: teamModel, shownView: $shownView, sheet: $sheet)
+        case .sessions:
+            sessionList
+        }
+    }
+
+    /// Every coding session, by computer and workspace.
+    private var sessionList: some View {
+        List {
+            CodingViewPicker(shownView: $shownView, rowInsets: EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                .listRowSeparator(.hidden)
+            if let list = model.list {
+                // A section for each computer, and in it each workspace's
+                // name above its tabs, laid out as the knowledge list is:
+                // no chevrons, no lines, rows close together.
+                ForEach(model.computers) { computer in
+                    Section {
+                        ForEach(computer.workspaces) { workspace in
+                            if !workspace.title.isEmpty {
+                                CodingWorkspaceHeader(workspace: workspace)
+                                    .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 0, trailing: 16))
+                                    .listRowSeparator(.hidden)
+                            }
+                            ForEach(workspace.sessions) { session in
+                                NavigationLink(value: CodingTarget(computer: session.computer, paneId: session.paneId)) {
+                                    CodingSessionRow(session: session)
+                                }
+                                .knowledgeListRow()
+                            }
+                        }
+                    } header: {
+                        CodingComputerHeader(computer: computer)
+                    }
+                    .listSectionSeparator(.hidden)
+                }
+                if !list.failedComputerNames.isEmpty {
+                    let names = list.failedComputerNames.joined(separator: ", ")
+                    Section {
+                        Label(String(localized: "\(names) did not answer, so their sessions are not listed."), systemImage: "wifi.exclamationmark")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .listStyle(.plain)
+        .listSectionSpacing(.compact)
+        // A workspace's name is one short line, not a 44 point row.
+        .environment(\.defaultMinListRowHeight, 24)
+        .refreshable { await model.load() }
+        .overlay {
+            if let list = model.list {
+                // Coding stays in the menu while the computers are away;
+                // this is where that is said.
+                if list.computerNames.isEmpty {
+                    ContentUnavailableView(
+                        "No computer is connected", systemImage: "desktopcomputer",
+                        description: Text("Your coding sessions show here again once TeaNode on your computer is back online."))
+                } else if list.sessions.isEmpty {
+                    ContentUnavailableView(
+                        "No coding sessions", systemImage: "chevron.left.forwardslash.chevron.right",
+                        description: Text("Open one with the plus button, or start Claude Code or Codex in herdr on your computer."))
+                }
+            } else if let failure = model.loadFailureText {
+                ContentUnavailableView("The coding sessions could not be read", systemImage: "wifi.exclamationmark", description: Text(failure))
+            } else {
+                ProgressView()
+            }
+        }
     }
 }
 
@@ -298,6 +361,15 @@ extension CodingScreen {
     fileprivate var codingMenu: some View {
         let computerNames = model.list?.computerNames ?? []
         return Menu {
+            if shownView == .team, let team = teamModel.team {
+                Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
+                    .disabled(team.sessions.isEmpty)
+                Button("New project", systemImage: "folder.badge.plus") { sheet = .project(nil) }
+                if !team.projects.isEmpty {
+                    Button("Edit projects", systemImage: "arrow.up.arrow.down") { sheet = .order }
+                }
+                Divider()
+            }
             Button("Set up hooks", systemImage: "link") { tool = .hooks }
             Button("What a session sees", systemImage: "text.viewfinder") { tool = .preview }
             Menu {
@@ -420,14 +492,25 @@ struct CodingSessionRow: View {
 /// accent, asking in orange with a question mark, so color is never the only
 /// thing that says it.
 struct CodingStateLabel: View {
-    let session: HerdrSession
+    private let isAsking: Bool
+    private let isWorking: Bool
+
+    init(session: HerdrSession) {
+        isAsking = session.isAsking
+        isWorking = session.isWorking
+    }
+
+    init(session: CodingTeamSession) {
+        isAsking = session.herdrSessionState == "asking"
+        isWorking = session.herdrSessionState == "working"
+    }
 
     var body: some View {
-        if session.isAsking {
+        if isAsking {
             tag(color: .orange) {
                 Label("Asking", systemImage: "questionmark").labelStyle(.tag)
             }
-        } else if session.isWorking {
+        } else if isWorking {
             tag(color: .accentColor) { Text("Working") }
         } else {
             Text("Idle")

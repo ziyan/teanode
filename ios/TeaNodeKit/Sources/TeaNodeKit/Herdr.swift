@@ -23,6 +23,16 @@ public struct HerdrQuestion: Decodable, Hashable, Sendable {
     public let isMultipleChoice: Bool
     public let isFromTranscript: Bool
     public let options: [HerdrQuestionOption]
+
+    /// The question of the session named, as the conversation's card holds it.
+    func codingQuestion(computer: String, paneId: String, codingAgentKind: String, sessionName: String) -> CodingQuestion {
+        CodingQuestion(
+            computer: computer, paneId: paneId, questionFingerprint: questionFingerprint, codingAgentKind: codingAgentKind,
+            sessionName: sessionName, questionText: questionText, isMultipleChoice: isMultipleChoice,
+            options: options.map {
+                CodingQuestion.Option(optionNumber: $0.optionNumber, optionLabel: $0.optionLabel, optionDescription: $0.optionDescription, herdrOptionKind: $0.herdrOptionKind)
+            })
+    }
 }
 
 /// HerdrSession is one coding session in one herdr pane.
@@ -108,14 +118,7 @@ public struct HerdrSession: Decodable, Hashable, Sendable, Identifiable {
     /// The question as the conversation's card holds it, so one answering
     /// path serves both.
     public var codingQuestion: CodingQuestion? {
-        guard let question else { return nil }
-        return CodingQuestion(
-            computer: computer, paneId: paneId, questionFingerprint: question.questionFingerprint,
-            codingAgentKind: codingAgentKind, sessionName: tabTitle, questionText: question.questionText,
-            isMultipleChoice: question.isMultipleChoice,
-            options: question.options.map {
-                CodingQuestion.Option(optionNumber: $0.optionNumber, optionLabel: $0.optionLabel, optionDescription: $0.optionDescription, herdrOptionKind: $0.herdrOptionKind)
-            })
+        question?.codingQuestion(computer: computer, paneId: paneId, codingAgentKind: codingAgentKind, sessionName: tabTitle)
     }
 }
 
@@ -125,12 +128,19 @@ public struct HerdrList: Decodable, Hashable, Sendable {
     /// The computers that did not answer, whose sessions are not listed.
     public let failedComputerNames: [String]
     public let sessions: [HerdrSession]
+    /// How many questions of the coding projects wait on the person besides
+    /// those the sessions show on their screens.
+    public let shownQuestionCount: Int
 
-    public init(computerNames: [String], failedComputerNames: [String], sessions: [HerdrSession]) {
+    public init(computerNames: [String], failedComputerNames: [String], sessions: [HerdrSession], shownQuestionCount: Int) {
         self.computerNames = computerNames
         self.failedComputerNames = failedComputerNames
         self.sessions = sessions
+        self.shownQuestionCount = shownQuestionCount
     }
+
+    /// What the badge counts: the sessions that ask and the questions shown.
+    public var waitingCount: Int { sessions.filter(\.isAsking).count + shownQuestionCount }
 }
 
 /// HerdrTurn is one thing said or done in a session.
@@ -342,7 +352,7 @@ extension Documents {
         """
     public static let listHerdrSessions = """
         query ($computer: String) {
-          ListAgentHerdrSessions(computer: $computer) { computerNames failedComputerNames sessions { \(herdrSessionFields) } }
+          ListAgentHerdrSessions(computer: $computer) { computerNames failedComputerNames sessions { \(herdrSessionFields) } shownQuestionCount }
         }
         """
     public static let readHerdrSession = herdrSessionRead(shouldIncludeFileDates: false)

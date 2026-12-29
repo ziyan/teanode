@@ -1,0 +1,246 @@
+package models
+
+import "time"
+
+// The person's coding sessions as a team: projects with a lead, questions
+// that wait on the person, work on its way into a session, and the permission
+// prompts TeaNode answered by itself. docs/subsystems/coding-team.md.
+
+// CodingQuestionAsker is which of a project's sessions may put a question to
+// the person.
+type CodingQuestionAsker string
+
+const (
+	CodingQuestionAskerLead    CodingQuestionAsker = "lead"
+	CodingQuestionAskerSession CodingQuestionAsker = "session"
+	CodingQuestionAskerNobody  CodingQuestionAsker = "nobody"
+)
+
+// IsValid says whether it is one of the three.
+func (self CodingQuestionAsker) IsValid() bool {
+	return self == CodingQuestionAskerLead || self == CodingQuestionAskerSession || self == CodingQuestionAskerNobody
+}
+
+// CodingCommandPromptPolicy is what happens when a session asks whether it may
+// run a command.
+type CodingCommandPromptPolicy string
+
+const (
+	CodingCommandPromptAsk       CodingCommandPromptPolicy = "ask"
+	CodingCommandPromptAlwaysYes CodingCommandPromptPolicy = "always_yes"
+)
+
+// IsValid says whether it is one of the two.
+func (self CodingCommandPromptPolicy) IsValid() bool {
+	return self == CodingCommandPromptAsk || self == CodingCommandPromptAlwaysYes
+}
+
+// The bounds of a project.
+const (
+	CodingQuestionsShownMost  = 20
+	CodingCommonQuestionsMost = 8
+	CodingSessionMatchesMost  = 40
+	CodingAnswerOptionsMost   = 6
+	CodingFactRowsMost        = 8
+)
+
+// CodingStatusUpdateMinutes are how often a lead may be asked for its status;
+// 0 is never.
+var CodingStatusUpdateMinutes = []int{0, 15, 30, 60, 120, 240, 480}
+
+// CodingProject is a name, the sessions that belong to it, and one lead.
+type CodingProject struct {
+	ID          string `json:"id"`
+	AgentID     string `json:"agentId"`
+	ProjectName string `json:"projectName"`
+	ProjectKey  string `json:"projectKey"`
+	// SessionMatches are the repositories, directories and workspace labels
+	// whose sessions belong to it.
+	SessionMatches []string `json:"sessionMatches"`
+
+	LeadComputerName     string `json:"leadComputerName"`
+	LeadPaneID           string `json:"leadPaneId"`
+	LeadCodingSessionID  string `json:"leadCodingSessionId"`
+	LeadWorkingDirectory string `json:"leadWorkingDirectory"`
+	LeadCodingAgentKind  string `json:"leadCodingAgentKind"`
+	// IsLeadKeptRunning opens the lead again, with its conversation, when its
+	// pane is gone; LeadMissingSince is when it was first seen gone.
+	IsLeadKeptRunning bool       `json:"isLeadKeptRunning"`
+	LeadMissingSince  *time.Time `json:"leadMissingSince" graphapi:"nullable"`
+
+	// SortOrder is the project's importance, the lowest first.
+	SortOrder          int                 `json:"sortOrder"`
+	QuestionAsker      CodingQuestionAsker `json:"questionAsker"`
+	QuestionsShownMost int                 `json:"questionsShownMost"`
+	LastQuestionNumber int                 `json:"lastQuestionNumber"`
+	CommonQuestions    []string            `json:"commonQuestions"`
+
+	StatusUpdateMinutes int        `json:"statusUpdateMinutes"`
+	StatusAskedAt       *time.Time `json:"statusAskedAt" graphapi:"nullable"`
+	StatusPostedAt      *time.Time `json:"statusPostedAt" graphapi:"nullable"`
+
+	CommandPromptPolicy           CodingCommandPromptPolicy `json:"commandPromptPolicy"`
+	IsAskingBeforeDelete          bool                      `json:"isAskingBeforeDelete"`
+	IsAskingBeforeSudoOrForcePush bool                      `json:"isAskingBeforeSudoOrForcePush"`
+
+	// FactRows are figures the project's own sessions publish. TeaNode shows
+	// them and knows nothing of what they mean.
+	FactRows         []FeedFactRow `json:"factRows"`
+	FactsPublishedAt *time.Time    `json:"factsPublishedAt" graphapi:"nullable"`
+
+	LastLookedAt *time.Time `json:"lastLookedAt" graphapi:"nullable"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	ModifiedAt   time.Time  `json:"modifiedAt"`
+}
+
+// CodingQuestionStatus is what became of a question.
+type CodingQuestionStatus string
+
+const (
+	CodingQuestionWaiting   CodingQuestionStatus = "waiting"
+	CodingQuestionAnswered  CodingQuestionStatus = "answered"
+	CodingQuestionWithdrawn CodingQuestionStatus = "withdrawn"
+)
+
+// CodingQuestion is a question a session put to the person.
+type CodingQuestion struct {
+	ID             string `json:"id"`
+	AgentID        string `json:"agentId"`
+	ProjectID      string `json:"projectId"`
+	QuestionNumber int    `json:"questionNumber"`
+
+	QuestionText    string   `json:"questionText"`
+	QuestionDetail  string   `json:"questionDetail"`
+	SuggestedAnswer string   `json:"suggestedAnswer"`
+	AnswerOptions   []string `json:"answerOptions"`
+	IsUrgent        bool     `json:"isUrgent"`
+
+	AskerName            string `json:"askerName"`
+	AskerComputerName    string `json:"askerComputerName"`
+	AskerPaneID          string `json:"askerPaneId"`
+	AskerCodingSessionID string `json:"askerCodingSessionId"`
+
+	QuestionStatus CodingQuestionStatus `json:"questionStatus"`
+	// PostponedAt is when the person put it off, which sends it behind the
+	// rest.
+	PostponedAt *time.Time `json:"postponedAt" graphapi:"nullable"`
+	NotifiedAt  *time.Time `json:"notifiedAt" graphapi:"nullable"`
+
+	AnswerText string     `json:"answerText"`
+	AnsweredAt *time.Time `json:"answeredAt" graphapi:"nullable"`
+	// AnsweredFrom is where the person answered it, in words.
+	AnsweredFrom string `json:"answeredFrom"`
+	// DeliveredAt is when the answer was typed into the session.
+	DeliveredAt   *time.Time `json:"deliveredAt" graphapi:"nullable"`
+	DeliveryError string     `json:"deliveryError"`
+
+	CreatedAt  time.Time `json:"createdAt"`
+	ModifiedAt time.Time `json:"modifiedAt"`
+}
+
+// CodingAssignmentStatus is how far work on its way into a session is.
+type CodingAssignmentStatus string
+
+const (
+	CodingAssignmentWaitingForHandoff CodingAssignmentStatus = "waiting_for_handoff"
+	CodingAssignmentWaitingForIdle    CodingAssignmentStatus = "waiting_for_idle"
+	CodingAssignmentSent              CodingAssignmentStatus = "sent"
+	CodingAssignmentFailed            CodingAssignmentStatus = "failed"
+	CodingAssignmentCanceled          CodingAssignmentStatus = "canceled"
+)
+
+// CodingAssignment is a task on its way into a session: its name, its goal and
+// what to do, typed once the session is idle.
+type CodingAssignment struct {
+	ID              string `json:"id"`
+	AgentID         string `json:"agentId"`
+	ComputerName    string `json:"computerName"`
+	PaneID          string `json:"paneId"`
+	PaneName        string `json:"paneName"`
+	TaskName        string `json:"taskName"`
+	GoalText        string `json:"goalText"`
+	InstructionText string `json:"instructionText"`
+	// IsGoalCleared takes away the goal the session has.
+	IsGoalCleared bool `json:"isGoalCleared"`
+
+	SourceComputerName string     `json:"sourceComputerName"`
+	SourcePaneID       string     `json:"sourcePaneId"`
+	SourcePaneName     string     `json:"sourcePaneName"`
+	HandoffAskedAt     *time.Time `json:"handoffAskedAt" graphapi:"nullable"`
+
+	AssignmentStatus CodingAssignmentStatus `json:"assignmentStatus"`
+	SentStepCount    int                    `json:"sentStepCount"`
+	FailureText      string                 `json:"failureText"`
+	CreatedAt        time.Time              `json:"createdAt"`
+	ModifiedAt       time.Time              `json:"modifiedAt"`
+	SentAt           *time.Time             `json:"sentAt" graphapi:"nullable"`
+}
+
+// CodingPrompt is a permission prompt TeaNode answered with yes.
+type CodingPrompt struct {
+	ID           string    `json:"id"`
+	AgentID      string    `json:"agentId"`
+	ProjectID    string    `json:"projectId"`
+	ComputerName string    `json:"computerName"`
+	PaneID       string    `json:"paneId"`
+	PaneName     string    `json:"paneName"`
+	PromptText   string    `json:"promptText"`
+	AnsweredWith string    `json:"answeredWith"`
+	CreatedAt    time.Time `json:"createdAt"`
+}
+
+// CodingWatchKind is what a session is told of.
+type CodingWatchKind string
+
+const (
+	// CodingWatchSession is one session, until it next stops.
+	CodingWatchSession CodingWatchKind = "session"
+	// CodingWatchProject is every session of a project, for its lead.
+	CodingWatchProject CodingWatchKind = "project"
+	// CodingWatchChange is a pull or merge request, until it is merged or
+	// closed.
+	CodingWatchChange CodingWatchKind = "change"
+)
+
+// IsValid says whether it is one of the three.
+func (self CodingWatchKind) IsValid() bool {
+	return self == CodingWatchSession || self == CodingWatchProject || self == CodingWatchChange
+}
+
+// CodingWatch is what a session asked to be told of, so that it does not look
+// again and again itself.
+type CodingWatch struct {
+	ID                     string          `json:"id"`
+	AgentID                string          `json:"agentId"`
+	WatcherComputerName    string          `json:"watcherComputerName"`
+	WatcherPaneID          string          `json:"watcherPaneId"`
+	WatcherCodingSessionID string          `json:"watcherCodingSessionId"`
+	WatcherName            string          `json:"watcherName"`
+	WatchKind              CodingWatchKind `json:"watchKind"`
+	ProjectID              string          `json:"projectId"`
+	TargetComputerName     string          `json:"targetComputerName"`
+	TargetPaneID           string          `json:"targetPaneId"`
+	// TargetName is what is watched, in words.
+	TargetName string `json:"targetName"`
+	ChangeURL  string `json:"changeUrl"`
+	// SeenStates is how each thing watched stood at the last look.
+	SeenStates map[string]string `json:"-" graphapi:"-"`
+	LastToldAt *time.Time        `json:"lastToldAt" graphapi:"nullable"`
+	CreatedAt  time.Time         `json:"createdAt"`
+	ModifiedAt time.Time         `json:"modifiedAt"`
+}
+
+// CodingProgress is how far a session says it is with its work.
+type CodingProgress struct {
+	ID              string `json:"id"`
+	AgentID         string `json:"agentId"`
+	ComputerName    string `json:"computerName"`
+	PaneID          string `json:"paneId"`
+	CodingSessionID string `json:"codingSessionId"`
+	// SessionName is what it was called when it said so.
+	SessionName string `json:"sessionName"`
+	// ProgressFraction is from 0 to 1.
+	ProgressFraction float64   `json:"progressFraction"`
+	ProgressText     string    `json:"progressText"`
+	ReportedAt       time.Time `json:"reportedAt"`
+}

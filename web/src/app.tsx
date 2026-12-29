@@ -173,6 +173,12 @@ const SharedRecordingPage = lazyPage(async () => ({
 const CodingPage = lazyPage(async () => ({
   default: (await import(/* webpackChunkName: "coding" */ './pages/coding')).CodingPage,
 }))
+const CodingTeamPage = lazyPage(async () => ({
+  default: (await import(/* webpackChunkName: "coding" */ './pages/codingTeam')).CodingTeamPage,
+}))
+const CodingProjectPage = lazyPage(async () => ({
+  default: (await import(/* webpackChunkName: "coding" */ './pages/codingProject')).CodingProjectPage,
+}))
 const BrowserPage = lazyPage(async () => ({
   default: (await import(/* webpackChunkName: "browser" */ './pages/browser')).BrowserPage,
 }))
@@ -746,7 +752,9 @@ export function App() {
                       <Route path="/recordings" element={<RecordingsPage />} />
                       <Route path="/recordings/shared/:recordingId" element={<SharedRecordingPage />} />
                       <Route path="/recordings/:recordingId" element={<RecordingsPage />} />
-                      <Route path="/coding" element={<CodingPage />} />
+                      <Route path="/coding" element={<CodingTeamPage />} />
+                      <Route path="/coding/sessions" element={<CodingPage />} />
+                      <Route path="/coding/projects/:projectId" element={<CodingProjectPage />} />
                       {/* The person's browser tab live, reached from the
                       agent drawer's tab menu: no row in the rail. */}
                       <Route path="/browser" element={<BrowserPage />} />

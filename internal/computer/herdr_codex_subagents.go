@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -94,6 +95,9 @@ type codexSubagentRecord struct {
 	} `json:"payload"`
 }
 
+// encryptedTask is a Fernet token, perhaps cut at its end.
+var encryptedTask = regexp.MustCompile(`^gAAAA[A-Za-z0-9_-]{40,}[=…]*$`)
+
 type codexSpawnArguments struct {
 	Message   string `json:"message"`
 	AgentType string `json:"agent_type"`
@@ -115,7 +119,8 @@ func (self *codexSubagentActivity) started(startedAt *time.Time, spawn codexSpaw
 	if self.subagent.StartedAt == nil {
 		self.subagent.StartedAt = startedAt
 	}
-	if spawn.Message != "" {
+	// Codex may keep the task encrypted, which says nothing to anybody.
+	if spawn.Message != "" && !encryptedTask.MatchString(spawn.Message) {
 		self.subagent.TaskText = firstCharacters(strings.Join(strings.Fields(spawn.Message), " "), subagentsTaskCharacters)
 	}
 	if spawn.AgentType != "" {

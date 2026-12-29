@@ -1,0 +1,78 @@
+import XCTest
+
+@testable import TeaNodeKit
+
+final class CodingTeamTests: XCTestCase {
+    private func connection(answering body: String) throws -> (Connection, FakeServer) {
+        let fake = FakeServer { _ in (200, body) }
+        let account = Account(
+            server: try ServerAddress(parsing: "assistant.example.com"), clientId: "test-client", accessToken: "tnt_test", refreshToken: "",
+            expiresAt: Date().addingTimeInterval(3600), username: "robin")
+        return (Connection(account: account, transport: fake), fake)
+    }
+
+    private func sentVariables(_ fake: FakeServer) throws -> [String: JSONValue] {
+        let body = try JSONDecoder().decode([String: JSONValue].self, from: fake.sent.last?.httpBody ?? Data())
+        guard case .object(let variables) = body["variables"] else {
+            XCTFail("no variables")
+            return [:]
+        }
+        return variables
+    }
+
+    private func sessionJSON(paneId: String, isLead: Bool, question: String = "null") -> String {
+        """
+        {"computerName":"laptop","paneId":"\(paneId)","paneName":"website","codingAgentKind":"claude","herdrSessionState":"idle",
+         "repositoryUrl":"","accountKey":"a","sessionName":"Footer","isLead":\(isLead),"goalText":"","codingGoalState":"","goalReason":"",
+         "lastAgentText":"","lastAgentTextAt":null,"changes":[],"runningCommandCount":0,"oldestCommandAt":null,"runningSubagentCount":0,
+         "teamAttention":"","progressFraction":\(isLead ? "0.6" : "null"),"progressText":"","question":\(question)}
+        """
+    }
+
+    func testTheBadgeCountsScreensAndShownQuestionsButNotLaterOnes() async throws {
+        let form = #"{"questionFingerprint":"f","herdrQuestionKind":"question","questionText":"Go on?","isMultipleChoice":false,"isFromTranscript":false,"options":[]}"#
+        let asked = #"{"questionLabel":"WEB-1","projectName":"Website","question":{"id":"q1","questionText":"With tax?","questionDetail":"","suggestedAnswer":"Yes","answerOptions":[],"isUrgent":false,"askerName":"","askerComputerName":"","createdAt":"2033-03-04T15:30:00Z"}}"#
+        let project = #"{"id":"website","projectName":"Website","projectKey":"WEB","sessionMatches":[],"leadComputerName":"laptop","leadPaneId":"p1","isLeadKeptRunning":true,"questionAsker":"lead","questionsShownMost":1,"commonQuestions":[],"statusUpdateMinutes":0,"commandPromptPolicy":"ask","isAskingBeforeDelete":true,"isAskingBeforeSudoOrForcePush":true,"factRows":[]}"#
+        let (connection, _) = try connection(
+            answering: """
+                {"data":{"GetCodingTeam":{"observedAt":"2033-03-04T15:30:00Z","accounts":[],"computers":[],
+                 "projects":[{"project":\(project),"sessions":[\(sessionJSON(paneId: "p1", isLead: true))],"isLeadMissing":false,
+                   "workingSessionCount":0,"attentionCount":0,"shownQuestions":[\(asked)],"laterQuestionCount":3}],
+                 "otherSessions":[\(sessionJSON(paneId: "p2", isLead: false, question: form))],"assignments":[]}}}
+                """)
+        let team = try await connection.codingTeam()
+        XCTAssertEqual(team.waitingCount, 2)
+        XCTAssertEqual(team.laterQuestionCount, 3)
+        XCTAssertEqual(team.projects.first?.lead?.paneId, "p1")
+        XCTAssertEqual(team.projects.first?.lead?.progressFraction, 0.6)
+        XCTAssertNil(team.otherSessions.first?.progressFraction)
+        // With no options of its own, a question offers what it suggests.
+        XCTAssertEqual(team.shownQuestions.first?.answers, ["Yes"])
+    }
+
+    func testOnlyWhatWasChangedOfAProjectIsSent() throws {
+        var change = CodingProjectChange()
+        change.questionsShownMost = 0
+        change.leadPaneId = ""
+        XCTAssertEqual(change.variables(projectId: "website"), ["project": .string("website"), "questionsShownMost": .number(0), "leadPane": .string("")])
+    }
+
+    func testAHandoffNamesBothSessionsAndNoEmptyFields() async throws {
+        let answer = #"{"data":{"AssignCodingWork":{"id":"1","computerName":"desk","paneId":"p2","paneName":"Notes","taskName":"","goalText":"","instructionText":"","sourcePaneName":"Footer","assignmentStatus":"waiting_for_handoff","failureText":""}}}"#
+        let (connection, fake) = try connection(answering: answer)
+        var work = CodingWork()
+        work.sourceComputerName = "laptop"
+        work.sourcePaneId = "p1"
+        let assignment = try await connection.assignCodingWork(computerName: "desk", paneId: "p2", work: work)
+        XCTAssertTrue(assignment.isOpen)
+        XCTAssertEqual(
+            try sentVariables(fake), ["computer": .string("desk"), "pane": .string("p2"), "fromComputer": .string("laptop"), "fromPane": .string("p1")])
+    }
+
+    func testAProjectsQuestionNotificationNamesTheQuestion() throws {
+        let json = #"{"notificationKind":"coding_question","codingProjectId":"website","codingQuestionId":"q1","title":"Website asks","body":"With tax?"}"#
+        let content = try JSONDecoder().decode(NotificationContent.self, from: Data(json.utf8))
+        XCTAssertEqual(content.codingProjectId, "website")
+        XCTAssertEqual(content.codingQuestionId, "q1")
+    }
+}
