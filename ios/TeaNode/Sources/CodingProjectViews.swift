@@ -509,7 +509,7 @@ private struct CodingRetireAlert: ViewModifier {
 }
 
 extension View {
-    fileprivate func retiresCodingSession(
+    func retiresCodingSession(
         _ retired: Binding<CodingTeamSession?>, model: CodingTeamModel, doneText: Binding<String?>, problemText: Binding<String?>
     ) -> some View {
         modifier(CodingRetireAlert(retired: retired, model: model, doneText: doneText, problemText: problemText))
