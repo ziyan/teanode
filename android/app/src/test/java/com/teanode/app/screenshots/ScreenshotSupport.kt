@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.teanode.app.ui.theme.AppearanceChoice
 import java.io.File
 
@@ -33,5 +34,12 @@ internal fun WithFontScale(fontScale: Float, content: @Composable () -> Unit) {
 internal fun ComposeContentTestRule.photograph(name: String): File {
     val file = File(screenshotDirectory, "$name.png")
     onRoot().captureRoboImage(file.path)
+    return file
+}
+
+/** Writes every window, including an open menu or dialog, into one picture. */
+internal fun ComposeContentTestRule.photographScreen(name: String): File {
+    val file = File(screenshotDirectory, "$name.png")
+    captureScreenRoboImage(file.path)
     return file
 }

@@ -5,10 +5,9 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -18,6 +17,7 @@ import com.teanode.app.screenshots.Look
 import com.teanode.app.screenshots.PHONE_QUALIFIERS
 import com.teanode.app.screenshots.WithFontScale
 import com.teanode.app.screenshots.photograph
+import com.teanode.app.screenshots.photographScreen
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,13 +70,13 @@ class CodingTeamScreenshotTest {
     @Test fun `ask lead from project card`() {
         draw(Look.Light) { CodingSection() }
         composeRule.onAllNodesWithText("Ask the lead").onFirst().performClick()
-        composeRule.photograph("coding-project-card-ask-lead-light")
+        composeRule.photographScreen("coding-project-card-ask-lead-light")
     }
 
     @Test fun `project menu open`() {
         draw(Look.Light) { CodingProjectScreen("garden", {}) }
         composeRule.onNodeWithContentDescription("Coding actions").performClick()
-        composeRule.photograph("coding-project-menu-light")
+        composeRule.photographScreen("coding-project-menu-light")
     }
 
     @Test fun `team at the largest text`() {
@@ -147,10 +147,10 @@ class CodingTeamScreenshotTest {
     @Test fun `retiring asks first`() {
         draw(Look.Light) { CodingProjectScreen("seedling", {}) }
         scrollTo("Bed layout")
-        composeRule.onAllNodesWithContentDescription("Coding actions").onLast().performClick()
+        composeRule.onNodeWithTag("coding-session-actions-laptop/p2").performClick()
         composeRule.onNodeWithText("Retire").performClick()
         composeRule.waitForIdle()
-        composeRule.photograph("coding-project-retire-light")
+        composeRule.photographScreen("coding-project-retire-light")
     }
 
     @Test fun `new project`() { draw(Look.Light) { CodingProjectSettingsScreen("", {}) }; composeRule.photograph("coding-settings-new-light") }

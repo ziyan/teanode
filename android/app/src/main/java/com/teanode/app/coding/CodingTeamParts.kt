@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -186,7 +187,9 @@ internal fun TeamSessionRow(session: TeamSession, observedAt: String, actions: T
             Text(session.sessionName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (session.isLead) Tag(stringResource(R.string.coding_team_lead), MaterialTheme.colorScheme.tertiary, isFilled = true)
             TeamStateTag(session.herdrSessionState)
-            IconButton(onClick = { isMenuOpen = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.coding_actions)) }
+            IconButton(onClick = { isMenuOpen = true }, modifier = Modifier.testTag("coding-session-actions-${session.sessionKey}")) {
+                Icon(Icons.Outlined.MoreVert, stringResource(R.string.coding_actions))
+            }
             DropdownMenu(isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_assign_work)) }, onClick = { isMenuOpen = false; navigator.navigate(codingAssignRoute(targetKey = session.sessionKey)) })
                 DropdownMenuItem(text = { Text(stringResource(R.string.coding_team_hand_off)) }, onClick = { isMenuOpen = false; navigator.navigate(codingAssignRoute(isHandoff = true, accountKey = session.accountKey, sourceKey = session.sessionKey)) })
