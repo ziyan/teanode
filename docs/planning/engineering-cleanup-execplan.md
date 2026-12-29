@@ -82,6 +82,13 @@ done in under 10 minutes.
 3. Delete exports nobody uses, and those only tests use, with their tests. A
    check fails on a new one.
 4. Compatibility code without a date of removal gets one, or goes.
+5. The dashboard's CSS has a linter (Stylelint) beside eslint: unknown and
+   duplicate properties, colors only from `web/src/tokens.css`, no `!important`,
+   and classes nothing uses.
+6. The rules of `CONTRIBUTING.md` that only review checks today get a check, each
+   with a list of today's exceptions that may only get shorter: package variables
+   that change, fields set from outside the package that keeps them, American
+   spelling, and links between documents that lead nowhere.
 
 Acceptance: `make lint-ci` and `make lint` pass with no finding hidden by a
 limit.

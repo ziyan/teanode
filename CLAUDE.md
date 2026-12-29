@@ -6,6 +6,8 @@ how a message flows through it, and the invariants that matter.
 Then, depending on what you are doing:
 
 - `CONTRIBUTING.md` — naming, comments, commits, changelog, tests
+- `docs/team/agent-team.md`: who does what when several sessions work here
+- `docs/coding/lessons-learned.md`: mistakes already made once, by subject
 - `docs/reference/local-development.md` — build, test, run a dev server
 - `docs/reference/project-structure.md` — what each package is for
 - `docs/subsystems/` — how the agent works: the loop, the prompt, streaming,
