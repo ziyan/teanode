@@ -188,7 +188,9 @@ do each acceptance above.
 
 - [x] Plan.
 - [x] Computer, storage, server, tool, command line, skill, with tests.
-- [ ] Dashboard, iPhone, Android, documentation.
+- [x] Dashboard, iPhone, Android, documentation.
+- [x] A session's own progress as a bar, added while building.
+- [x] A review by a fresh reader, its findings fixed.
 - [ ] Milestone 1.
 - [ ] Milestone 2.
 - [ ] Milestone 3.
@@ -198,6 +200,10 @@ do each acceptance above.
 - Load is not processor use: a machine with a load above its core count can
   still have half its processor free, so both are shown.
 - A `/rename` typed into a busy session is taken as a message.
+- A text that may have been typed must not be typed again: a second handoff
+  request or answer does more harm than a person having to look.
+- A computer can answer while its herdr does not. Sessions then count as not
+  known, never as gone.
 
 ## Decision Log
 
@@ -206,6 +212,10 @@ do each acceptance above.
   lead's status update says what was deployed.
 - Nothing moves between accounts by itself; a low plan is a warning with a
   button.
+- Whatever widens who gets a yes without being asked (the setting, the lead, a
+  handoff) is refused to a token, not the setting alone.
+- Progress is only what a session says of itself, with its conversation and name
+  kept beside it, so that other work in the same pane does not inherit it.
 
 ## Outcomes & Retrospective
 

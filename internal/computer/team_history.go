@@ -26,6 +26,10 @@ const (
 	historySearchChunk = 4 << 20
 	// lastAgentTextCharacters is how much of a session's last words is said.
 	lastAgentTextCharacters = 600
+	// goalTextCharacters is as long as a goal may be, so that one handed on
+	// is whole.
+	goalTextCharacters = 4000
+	taskNameCharacters = 200
 	// changeURLsMost is how many pull or merge requests a session is said to
 	// have worked on, the newest.
 	changeURLsMost = 5
@@ -208,7 +212,8 @@ func (self *codingHistory) addChangeURL(changeUrl string) {
 
 // fill puts what is known on a session's report.
 func (self *codingHistory) fill(report *CodingSessionReport) {
-	report.TaskName, report.GoalText, report.CodingGoalState, report.GoalReason = self.taskName, self.goalText, self.codingGoalState, self.goalReason
+	report.TaskName, report.GoalText = firstCharacters(self.taskName, taskNameCharacters), firstCharacters(self.goalText, goalTextCharacters)
+	report.CodingGoalState, report.GoalReason = self.codingGoalState, firstCharacters(self.goalReason, lastAgentTextCharacters)
 	report.LastAgentText, report.LastAgentTextAt = firstCharacters(self.lastAgentText, lastAgentTextCharacters), self.lastAgentTextAt
 	report.ChangeURLs = append(report.ChangeURLs, self.changeURLs...)
 	if !self.writtenAt.IsZero() {
