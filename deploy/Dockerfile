@@ -2,7 +2,10 @@
 # and the client beside it. The runtime includes local media readers, with no
 # shell or package manager.
 
-FROM node:22 AS dashboard
+# These two stages run on the machine that builds, whatever the image is for: the
+# dashboard is the same everywhere and Go builds for another processor by itself.
+# Emulating one takes many times as long.
+FROM --platform=$BUILDPLATFORM node:22 AS dashboard
 WORKDIR /src
 # Install dependencies first so that a source-only change does not repeat it.
 COPY web/package.json web/package-lock.json ./web/
@@ -12,22 +15,25 @@ COPY web ./web
 # The build writes into internal/frontend/static, which the Go build embeds.
 RUN mkdir -p internal/frontend/static && cd web && npm run build
 
-FROM golang:1.26.12 AS server
+FROM --platform=$BUILDPLATFORM golang:1.26.12 AS server
 # Passed by the release workflow so the binary can report what it is. Without
 # them "teanode-server version" says 0.0.0-dev, which is useless in a bug
 # report.
 ARG VERSION=0.0.0-dev
 ARG COMMIT=unknown
+# Set by docker to what the image is for.
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /src
 COPY . .
 COPY --from=dashboard /src/internal/frontend/static ./internal/frontend/static
 RUN CGO_ENABLED=0 go generate -mod=vendor ./internal/util/commentparse \
- && CGO_ENABLED=0 go build -mod=vendor \
+ && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -mod=vendor \
     -ldflags "-s -w -extldflags \"-static\" \
       -X github.com/ziyan/teanode/internal/version.version=${VERSION} \
       -X github.com/ziyan/teanode/internal/version.commit=${COMMIT}" \
     -o /teanode-server ./cmd/teanode-server \
- && CGO_ENABLED=0 go build -mod=vendor \
+ && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -mod=vendor \
     -ldflags "-s -w -extldflags \"-static\" \
       -X github.com/ziyan/teanode/internal/version.version=${VERSION} \
       -X github.com/ziyan/teanode/internal/version.commit=${COMMIT}" \
@@ -91,7 +97,7 @@ COPY --from=media-readers /reader-root/ /
 COPY --from=faces-reader /faces-root/ /
 
 FROM server AS recording-test-build
-RUN CGO_ENABLED=0 go test -mod=vendor -c -o /recording-tests ./internal/recording
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go test -mod=vendor -c -o /recording-tests ./internal/recording
 
 # The image check exercises the packaged readers without networking. Decoder
 # tests may skip on developer machines, but must never skip in this target.

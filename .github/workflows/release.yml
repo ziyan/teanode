@@ -13,15 +13,14 @@ permissions:
   contents: write
   packages: write
 
-# One release at a time. Every run pushes the image as :latest as well as
-# under its own version, and a run takes about half an hour, so releases cut
-# minutes apart overlap and whichever finishes last decides what :latest
-# means. Six of them once ran at once and only finished in the right order by
-# luck. Queue instead of cancelling: a release killed part way through would
-# leave the tag published and the image missing.
+# One release at a time, in the order they were cut: every run pushes the image
+# as :latest too, and the last to finish decides what that is. All that wait
+# are kept. Without "queue" GitHub keeps one, and drops the release before it:
+# its tag stays, with no binaries and no image.
 concurrency:
   group: release
   cancel-in-progress: false
+  queue: max
 
 jobs:
   release:
