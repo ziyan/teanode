@@ -1,8 +1,11 @@
 package upgrade
 
 import (
+	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -221,8 +224,27 @@ func sha256Of(content []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// testReleaseKey signs the pretend releases.
+var testReleaseKey = ed25519.NewKeyFromSeed(bytes.Repeat([]byte{7}, ed25519.SeedSize))
+
+func signatureOf(version, checksums string) string {
+	return base64.StdEncoding.EncodeToString(ed25519.Sign(testReleaseKey, signedText(version, []byte(checksums))))
+}
+
+func releaseDocument(address, version string) map[string]any {
+	return map[string]any{
+		"tag_name": "v" + version,
+		"body":     "what changed",
+		"assets": []map[string]any{
+			{"name": assetName(), "browser_download_url": address + "/binary"},
+			{"name": checksumsAsset, "browser_download_url": address + "/sums"},
+			{"name": signatureAsset, "browser_download_url": address + "/signature"},
+		},
+	}
+}
+
 // releaseServer stands in for GitHub: the release document, the binary, and a
-// checksum file that may or may not describe it.
+// signed checksum file that may or may not describe it.
 func releaseServer(t *testing.T, version string, binary []byte, checksum string) *httptest.Server {
 	t.Helper()
 
@@ -235,16 +257,12 @@ func releaseServer(t *testing.T, version string, binary []byte, checksum string)
 	mux.HandleFunc("/sums", func(writer http.ResponseWriter, _ *http.Request) {
 		_, _ = fmt.Fprintf(writer, "%s  %s\n", checksum, assetName())
 	})
+	mux.HandleFunc("/signature", func(writer http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprintln(writer, signatureOf(version, fmt.Sprintf("%s  %s\n", checksum, assetName())))
+	})
 	mux.HandleFunc("/release", func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(writer).Encode(map[string]any{
-			"tag_name": "v" + version,
-			"body":     "what changed",
-			"assets": []map[string]any{
-				{"name": assetName(), "browser_download_url": server.URL + "/binary"},
-				{"name": checksumsAsset, "browser_download_url": server.URL + "/sums"},
-			},
-		})
+		_ = json.NewEncoder(writer).Encode([]map[string]any{releaseDocument(server.URL, version)})
 	})
 	return server
 }
@@ -260,6 +278,7 @@ func testManager(t *testing.T, executable, base string, client *http.Client, cur
 		restarter:  api.NewRestarter(restart),
 		repository: "example/teanode",
 		client:     client,
+		releaseKey: testReleaseKey.Public().(ed25519.PublicKey),
 		executable: executable,
 		status:     Status{Current: current, Applicable: true},
 		endpoint:   base + "/release",
@@ -300,14 +319,11 @@ func TestApplyRefusesToRunTwice(t *testing.T) {
 	mux.HandleFunc("/sums", func(writer http.ResponseWriter, _ *http.Request) {
 		_, _ = fmt.Fprintf(writer, "%s  %s\n", sha256Of(binary), assetName())
 	})
+	mux.HandleFunc("/signature", func(writer http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprintln(writer, signatureOf("0.9.0", fmt.Sprintf("%s  %s\n", sha256Of(binary), assetName())))
+	})
 	mux.HandleFunc("/release", func(writer http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(writer).Encode(map[string]any{
-			"tag_name": "v0.9.0",
-			"assets": []map[string]any{
-				{"name": assetName(), "browser_download_url": server.URL + "/binary"},
-				{"name": checksumsAsset, "browser_download_url": server.URL + "/sums"},
-			},
-		})
+		_ = json.NewEncoder(writer).Encode([]map[string]any{releaseDocument(server.URL, "0.9.0")})
 	})
 
 	manager := testManager(t, executable, server.URL, server.Client(), "0.1.0", func() {})

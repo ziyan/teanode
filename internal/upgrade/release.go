@@ -19,10 +19,10 @@ import (
 // install a release of this program.
 const Repository = "ziyan/teanode"
 
-// releaseEndpoint is GitHub's release endpoint. Public releases need no credential, and
+// releaseEndpoint lists GitHub's newest releases. Public releases need no credential, and
 // none is ever sent: this request says which program is asking and nothing
 // about the deployment asking it.
-const releaseEndpoint = "https://api.github.com/repos/%s/releases/latest"
+const releaseEndpoint = "https://api.github.com/repos/%s/releases?per_page=100"
 
 // checksumsAsset is the file every release carries listing the SHA-256 of the
 // binaries beside it.
@@ -30,12 +30,14 @@ const checksumsAsset = "SHA256SUMS"
 
 // release is the part of GitHub's answer this needs.
 type release struct {
-	Tag    string `json:"tag_name"`
-	Name   string `json:"name"`
-	Notes  string `json:"body"`
-	URL    string `json:"html_url"`
-	Draft  bool   `json:"draft"`
-	Assets []struct {
+	Tag   string `json:"tag_name"`
+	Name  string `json:"name"`
+	Notes string `json:"body"`
+	URL   string `json:"html_url"`
+	Draft bool   `json:"draft"`
+	// IsPrerelease is one for trying out, which nobody is moved to.
+	IsPrerelease bool `json:"prerelease"`
+	Assets       []struct {
 		Name string `json:"name"`
 		URL  string `json:"browser_download_url"`
 		Size int64  `json:"size"`
@@ -63,12 +65,13 @@ func (self *release) version() string {
 	return strings.TrimPrefix(strings.TrimSpace(self.Tag), "v")
 }
 
-// latestRelease asks what the newest release is.
+// latestSignedRelease asks what the newest signed release is. A release is
+// published by itself and signed later, so the newest of all may not be yet.
 //
 // The timeout is short and the body is capped: this runs on a schedule on a
 // machine whose job is mail, and an endpoint that hangs must not become a
 // goroutine that stays.
-func latestRelease(ctx context.Context, client *http.Client, endpoint string) (*release, error) {
+func latestSignedRelease(ctx context.Context, client *http.Client, endpoint string) (*release, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
@@ -91,19 +94,31 @@ func latestRelease(ctx context.Context, client *http.Client, endpoint string) (*
 		return nil, fmt.Errorf("upgrade: the release list answered %s", response.Status)
 	}
 
-	// A release description is prose and a few kilobytes; anything of this
-	// size is not an answer to this question.
-	body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	// A release's description and files are a few kilobytes each; anything of
+	// this size is not an answer to this question.
+	body, err := io.ReadAll(io.LimitReader(response.Body, 16<<20))
 	if err != nil {
 		return nil, fmt.Errorf("upgrade: cannot read the release list: %w", err)
 	}
 
-	var found release
-	if err := json.Unmarshal(body, &found); err != nil {
+	var releases []*release
+	if err := json.Unmarshal(body, &releases); err != nil {
 		return nil, fmt.Errorf("upgrade: cannot read the release list: %w", err)
 	}
-	if found.Draft || found.version() == "" {
-		return nil, fmt.Errorf("upgrade: the newest release has no version")
+	var newest *release
+	for _, found := range releases {
+		if found.Draft || found.IsPrerelease || found.assetUrl(signatureAsset) == "" {
+			continue
+		}
+		if _, err := parseVersion(found.version()); err != nil {
+			continue
+		}
+		if newest == nil || isUpgrade(newest.version(), found.version()) {
+			newest = found
+		}
 	}
-	return &found, nil
+	if newest == nil {
+		return nil, fmt.Errorf("upgrade: none of the newest %d releases is signed", len(releases))
+	}
+	return newest, nil
 }

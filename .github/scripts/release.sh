@@ -48,7 +48,10 @@ build() {
   local binary="${OUTPUT}/${program}-${goos}-${goarch}"
 
   echo "building ${binary}"
-  CGO_ENABLED=0 GOOS="${goos}" GOARCH="${goarch}" go build -mod=vendor \
+  # Neither the folder nor the state of the checkout goes into a binary, so that
+  # a second build elsewhere is the same, byte for byte. scripts/sign-release.sh
+  # signs only a release for which it is.
+  CGO_ENABLED=0 GOOS="${goos}" GOARCH="${goarch}" go build -mod=vendor -trimpath -buildvcs=false \
     -ldflags "-s -w -extldflags \"-static\" \
       -X github.com/ziyan/teanode/internal/version.version=${VERSION} \
       -X github.com/ziyan/teanode/internal/version.commit=${COMMIT}" \

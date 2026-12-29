@@ -9,12 +9,10 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
-	"crypto/x509"
 	_ "embed"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"encoding/pem"
 	"fmt"
 	"io"
 	"net/http"
@@ -23,6 +21,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/util/safefetch"
+	"github.com/ziyan/teanode/internal/util/signingkey"
 )
 
 // OfficialIndex is the registry this server knows, and publicKeyPEM the
@@ -109,17 +108,9 @@ func (self *Registry) key() (ed25519.PublicKey, error) {
 
 // BuiltinKey is the official registry's signing key, as shipped.
 func BuiltinKey() (ed25519.PublicKey, error) {
-	block, _ := pem.Decode(publicKeyPEM)
-	if block == nil || block.Type != "PUBLIC KEY" {
-		return nil, fmt.Errorf("skills: the built-in key is not a public key in PEM")
-	}
-	parsed, err := x509.ParsePKIXPublicKey(block.Bytes)
+	key, err := signingkey.Parse(publicKeyPEM)
 	if err != nil {
-		return nil, fmt.Errorf("skills: the built-in key cannot be read: %w", err)
-	}
-	key, ok := parsed.(ed25519.PublicKey)
-	if !ok {
-		return nil, fmt.Errorf("skills: the built-in key is %T, not an Ed25519 key", parsed)
+		return nil, fmt.Errorf("skills: the built-in key: %w", err)
 	}
 	return key, nil
 }

@@ -453,7 +453,7 @@ stripped.
    configured at all (SEC-7).~~ Done; see SEC-20.
 2. Re-run `govulncheck` on a schedule. It found forty-three things nobody had
    looked for; it will find more. (It now runs weekly; see SEC-12.)
-3. Sign releases (SEC-31).
+3. Sign releases (SEC-31, done since).
 
 ## 8. What this review did not do
 
@@ -742,7 +742,7 @@ it; it now reads the token from the terminal without echo.
   principal built from its old grants; the middleware already refused it,
   so this was latent.
 
-### SEC-31 — Releases are verified by checksum, not signature (Medium, half fixed later; see SEC-31 below)
+### SEC-31 — Releases are verified by checksum, not signature (Medium, fixed later; see SEC-31 below)
 
 The self-upgrade downloads a release from GitHub over TLS and checks it
 against the `SHA256SUMS` published beside it. The checksum is produced by
@@ -1370,20 +1370,18 @@ nothing and was ignored. What stands in its place is stronger than DMARC:
 this server took the message from a session it authenticated and checked the
 address that session was allowed to send as.
 
-### SEC-31 — Releases: the actions are pinned; signing is still open (Medium, half fixed)
+### SEC-31 — Releases: the actions are pinned, and releases are signed (Medium, fixed)
 
 The second review asked for two things. The workflow actions are now pinned
 to commit SHAs with the tag beside them in a comment, so a tag moving under
 this repository no longer changes what runs with a token that can publish a
 release.
 
-Signing is not done, and is not something to decide quietly: it changes how
-everybody who installs this server establishes that a binary is the one this
-repository built. The shape that costs least is keyless signing through the
-workflow's own identity -- an attestation step in `release.yml` and
-`gh attestation verify` in the install documentation -- which needs no key to
-keep and no key to lose. It needs the owner's decision, and a release to try
-it on.
+Signing was done later: `SHA256SUMS` carries an Ed25519 signature over the
+version and the checksums, made by `scripts/sign-release.sh` with a key that is
+not on GitHub, after a second build gave the same files. A server installs
+nothing without it (`internal/upgrade/signature.go`). The container image is not
+signed.
 
 ### SEC-32 — The compose file's database password (Low, fixed)
 
@@ -1700,7 +1698,8 @@ are approving.
 - **Releases are verified by checksum, not by signature** (Medium, and SEC-31).
   Every local control is careful and not one is independent of the distribution
   channel, which is why none substitutes for a signature. This needs a key held
-  outside the build platform — an operator decision, not a patch.
+  outside the build platform — an operator decision, not a patch. Fixed since,
+  see SEC-31 above.
 - **IMAP `APPEND` files a client's message as domain-scoped outgoing mail**
   (Low), and **revoking the write permission does not reach an already-selected
   folder** (Low). The first changes what the Sent folder means; the second is
