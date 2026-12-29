@@ -226,6 +226,43 @@ func referenceLines(references []models.AgentReference) string {
 	return "<references>\nThe person points at these; \"this\" means them. Read a message with mail_read before answering about it.\n" + strings.Join(lines, "\n") + "\n</references>"
 }
 
+// savedUserTurn starts with exactly what a restart will read. Reference
+// details follow the latest results, but a file stays beside its message.
+func (self *AskRun) savedUserTurn(ctx context.Context, settings *AskSettings, saved *models.AgentMessage) llm.ChatMessage {
+	text := strings.TrimSuffix(personText(settings), settings.Message)
+	details := turnDetails(ctx, nil, nil, strings.TrimSpace(text), nil, nil, settings.References)
+	if details.Content != "" {
+		self.turnContext = append(self.turnContext, details)
+	}
+	if len(settings.Attachments) > 0 || len(settings.Pictures) > 0 {
+		self.keepTurnFiles(saved.ID, userTurn(ctx, self.agent.settings.Storage, "", settings.Attachments, settings.Pictures, nil))
+	}
+	return llm.ChatMessage{Role: llm.RoleUser, Content: historyTurn(saved), SourceID: saved.ID}
+}
+
+// keepTurnFiles attaches the bytes to the saved row for this run alone.
+func (self *AskRun) keepTurnFiles(messageId string, files llm.ChatMessage) {
+	if self.filesAfter == nil {
+		self.filesAfter = make(map[string]llm.ChatMessage)
+	}
+	self.filesAfter[messageId] = files
+}
+
+// withTurnFiles also works when a concurrent compaction reloaded the rows.
+func (self *AskRun) withTurnFiles(history []llm.ChatMessage) []llm.ChatMessage {
+	if len(self.filesAfter) == 0 {
+		return history
+	}
+	messages := make([]llm.ChatMessage, 0, len(history)+len(self.filesAfter))
+	for _, message := range history {
+		messages = append(messages, message)
+		if files, ok := self.filesAfter[message.SourceID]; ok {
+			messages = append(messages, files)
+		}
+	}
+	return messages
+}
+
 // userTurn is the person's message as the model is given it in the turn it
 // was said: the references, a finance transaction pointed at described, the text, the text files read out, the files
 // it cannot open named, and the pictures as image parts.
@@ -239,6 +276,10 @@ func userTurn(ctx context.Context, store storage.Storage, text string, attachmen
 	if lines := referenceLines(references); lines != "" {
 		blocks = append(blocks, lines)
 	}
+	return turnDetails(ctx, store, blocks, text, attachments, pictures, references)
+}
+
+func turnDetails(ctx context.Context, store storage.Storage, blocks []string, text string, attachments []*models.AgentAttachment, pictures []llm.ContentPart, references []models.AgentReference) llm.ChatMessage {
 	for _, reference := range references {
 		if reference.FinanceTransactionContext != "" {
 			blocks = append(blocks, reference.FinanceTransactionContext)
@@ -253,7 +294,9 @@ func userTurn(ctx context.Context, store storage.Storage, text string, attachmen
 			blocks = append(blocks, reference.FeedItemContext)
 		}
 	}
-	blocks = append(blocks, text)
+	if text != "" {
+		blocks = append(blocks, text)
+	}
 	var images []llm.ContentPart
 	var named []models.AgentAttachment
 	for _, attachment := range attachments {
