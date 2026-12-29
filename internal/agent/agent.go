@@ -87,6 +87,10 @@ type Settings struct {
 
 	// Tick is how often the worker looks for work. Zero means five seconds.
 	Tick time.Duration
+
+	// JobClaimRenewedEvery is how often a job that renews its claim does so
+	// (see isJobClaimRenewed). Zero means a minute.
+	JobClaimRenewedEvery time.Duration
 }
 
 // Agent is the worker and, for the rest of the server, the way to hand it
@@ -366,6 +370,9 @@ func (self *Run) Configuration() *config.Configuration { return self.settings.Co
 func New(settings *Settings) *Agent {
 	if settings.Tick <= 0 {
 		settings.Tick = 5 * time.Second
+	}
+	if settings.JobClaimRenewedEvery <= 0 {
+		settings.JobClaimRenewedEvery = time.Minute
 	}
 	self := &Agent{settings: settings, handlers: map[models.AgentJobKind]Handler{}, presence: settings.Presence, wakeGather: backgroundWakeGather}
 	self.journalWeather = journal.NewWeatherFetcher(nil, journal.DefaultWeatherURLs)
@@ -728,11 +735,11 @@ func (self *Deferral) Error() string {
 	return fmt.Sprintf("deferred until %s: %s", self.Until.Format(time.RFC3339), self.Reason)
 }
 
-// keepJobClaimed renews the claim of a job with no deadline every minute
-// until its context ends, so that the job is not taken for a lost one.
-func (self *Agent) keepJobClaimed(ctx context.Context, job *models.AgentJob) {
+// keepJobClaimed renews the claim of a job each time so long has passed, until
+// its context ends, so that the job is not taken for a lost one.
+func (self *Agent) keepJobClaimed(ctx context.Context, job *models.AgentJob, every time.Duration) {
 	defer deferutil.Recover()
-	ticker := time.NewTicker(jobClaimRenewedEvery)
+	ticker := time.NewTicker(every)
 	defer ticker.Stop()
 	for {
 		select {
@@ -758,11 +765,16 @@ func (self *Agent) execute(job *models.AgentJob, now time.Time) {
 	var cancel context.CancelFunc
 	if jobHasNoDeadline(job.Kind) {
 		ctx, cancel = context.WithCancel(self.ctx)
-		go self.keepJobClaimed(ctx, job)
 	} else {
 		ctx, cancel = context.WithTimeout(self.ctx, jobTimeout(job.Kind))
 	}
 	defer cancel()
+	if isJobClaimRenewed(job.Kind) {
+		// Until the work returns, which may be after its deadline.
+		working, stopRenewing := context.WithCancel(self.ctx)
+		defer stopRenewing()
+		go self.keepJobClaimed(working, job, self.settings.JobClaimRenewedEvery)
+	}
 
 	run, err := self.resolve(ctx, job)
 	if job.MailboxID != "" && !self.settings.Configuration().Services.IsEnabled(models.ServiceMailboxes) {

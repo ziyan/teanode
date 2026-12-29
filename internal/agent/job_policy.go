@@ -66,13 +66,17 @@ func jobHasNoDeadline(jobKind models.AgentJobKind) bool {
 	return jobKind == models.AgentJobBackground || jobKind == models.AgentJobSpeakFirst
 }
 
-const (
-	// jobClaimRenewedEvery is how often a job with no deadline says it is
-	// still running, and jobClaimLapsesAfter how long after the last time
-	// it did one is put back in the queue as lost.
-	jobClaimRenewedEvery = time.Minute
-	jobClaimLapsesAfter  = 5 * time.Minute
-)
+// isJobClaimRenewed says a job renews its claim while it runs. So does a dream,
+// because what it must finish however the night went (see graceAfter) has time
+// of its own after the deadline, and taken for lost then, it was begun a second
+// time beside itself.
+func isJobClaimRenewed(jobKind models.AgentJobKind) bool {
+	return jobHasNoDeadline(jobKind) || jobKind == models.AgentJobDream
+}
+
+// jobClaimLapsesAfter is how long after a job with no deadline last renewed its
+// claim it is put back in the queue as lost.
+const jobClaimLapsesAfter = 5 * time.Minute
 
 func jobClaimLifetime(jobKind models.AgentJobKind) time.Duration {
 	if jobHasNoDeadline(jobKind) {
