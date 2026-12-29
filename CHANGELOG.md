@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.262.2] - 2026-12-29
+
+### Fixed
+
+- Concurrent recording updates no longer fail with a database deadlock. (#977)
+
 ## [0.262.1] - 2026-12-29
 
 ### Fixed
