@@ -92,6 +92,15 @@ It is off until the person turns it on, on the dashboard or in a phone app. An
 API token, the command line and the agent's tool are refused: a coding session
 has all three within reach and could loosen its own checks.
 
+## Typing into a session
+
+What TeaNode types of its own accord, such as a line for a lead, work, or the
+answer to a question, waits while somebody has begun a message in that session
+and has not sent it: the enter after it would send theirs too, half written. The
+computer looks at the input right before it types, tells typed words from the
+program's faint suggestion, and refuses; the server tries again a little later.
+What a person sends to a session themselves goes at once.
+
 ## Work
 
 `/rename` and `/goal` are taken only at an idle prompt, so an assignment waits

@@ -182,8 +182,11 @@ type HerdrArguments struct {
 	ShouldIncludeToolDetail bool `json:"shouldIncludeToolDetail,omitempty"`
 	// ShouldKeepColor asks for the screen with its colors, as the codes
 	// that select them and nothing else a terminal would act on.
-	ShouldKeepColor     bool   `json:"shouldKeepColor,omitempty"`
-	Text                string `json:"text,omitempty"`
+	ShouldKeepColor bool   `json:"shouldKeepColor,omitempty"`
+	Text            string `json:"text,omitempty"`
+	// ShouldKeepDraft has a send refused while the input holds a message that
+	// somebody has not finished: the text and enter would send it with theirs.
+	ShouldKeepDraft     bool   `json:"shouldKeepDraft,omitempty"`
 	WaitSeconds         int    `json:"waitSeconds,omitempty"`
 	QuestionFingerprint string `json:"questionFingerprint,omitempty"`
 	OptionNumbers       []int  `json:"optionNumbers,omitempty"`
@@ -1277,6 +1280,15 @@ func (self *Herdr) send(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 		editor := codexQuestionEditorOnScreen(screen)
 		if editor.isExpanded || editor.questionCount > 0 || recognizeQuestion(session.CodingAgentKind, screen) != nil {
 			return nil, fmt.Errorf("%s is asking a question; answer it first", session.named())
+		}
+	}
+	if arguments.ShouldKeepDraft {
+		screen, err := self.client.readAgentColored(ctx, session.PaneID, "visible")
+		if err != nil {
+			return nil, fmt.Errorf("cannot check whether somebody is writing in %s: %w", session.named(), err)
+		}
+		if hasUnsentText(session.CodingAgentKind, screen) {
+			return nil, fmt.Errorf("%s has an unfinished message in its input; it has to be sent or cleared first", session.named())
 		}
 	}
 	text := strings.TrimSpace(arguments.Text)

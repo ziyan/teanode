@@ -26909,8 +26909,9 @@ a.feed-file-row:hover {
    and the projects, each with a table of who does what. */
 .coding-overview {
   display: grid;
-  /* The computers have seven columns to the accounts' four. */
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  /* The computers have seven columns to the accounts' four, whose names are
+     the longer ones: the accounts are never narrower than what they hold. */
+  grid-template-columns: minmax(min-content, 2fr) minmax(0, 3fr);
   gap: var(--space-4);
   align-items: start;
 }
