@@ -26942,14 +26942,28 @@ a.feed-file-row:hover {
   white-space: nowrap;
 }
 
-.coding-team td:first-child,
-.coding-team th:first-child {
-  padding-left: 0;
+/* A table runs from border to border of its card, which on a phone is the
+   screen's edge, and has the card's padding inside: a row under the pointer
+   is tinted, and with the padding outside its words touched the tint's edge. */
+.coding-card > .table-wrap {
+  max-width: none;
+  margin-inline: calc(var(--card-padding-inline) * -1);
 }
 
-.coding-team td:last-child,
-.coding-team th:last-child {
-  padding-right: 0;
+.coding-card > .table-wrap:last-child {
+  margin-bottom: calc(var(--space-4) * -1);
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
+
+.coding-card > .table-wrap td:first-child,
+.coding-card > .table-wrap th:first-child {
+  padding-left: var(--card-padding-inline);
+}
+
+.coding-card > .table-wrap td:last-child,
+.coding-card > .table-wrap th:last-child {
+  padding-right: var(--card-padding-inline);
 }
 
 .coding-team tbody tr:last-child > td {
@@ -27080,6 +27094,13 @@ a.feed-file-row:hover {
   margin-top: var(--space-2);
   padding-top: var(--space-2);
   border-top: 1px solid var(--border);
+}
+
+/* A repository's address is one long word: it breaks rather than push the
+   button off a phone. */
+.coding-notice > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .coding-notice button {

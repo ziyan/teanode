@@ -868,6 +868,7 @@ func TestABlockedGoalIsItsLeadsToPutRight(t *testing.T) {
 
 	// With no lead running, it is the person's to see.
 	fixture.world.change(func() { fixture.world.sessions = fixture.world.sessions[1:] })
+	fixture.look(now.Add(30 * time.Minute))
 	if team, err = fixture.worker.CodingTeam(t.Context(), fixture.agent.ID); err != nil {
 		t.Fatal(err)
 	}
