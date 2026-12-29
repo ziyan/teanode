@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -211,5 +212,18 @@ func TestHerdrCodexSubagentsReadsLegacyActivityForReusedAgents(t *testing.T) {
 	child := subagentByID(subagents, childID)
 	if child == nil || child.SubagentName != "reviewer" || child.TaskText != "Review the outline" || child.SubagentState != HerdrSubagentStateDone {
 		t.Errorf("reused agent from legacy activity = %+v", child)
+	}
+}
+
+func TestAnEncryptedTaskIsNotShown(t *testing.T) {
+	for message, taskText := range map[string]string{
+		"gAAAA" + strings.Repeat("Bq_9-x", 60) + "==": "",
+		"gAAAA is how such a token begins":            "gAAAA is how such a token begins",
+	} {
+		activity := &codexSubagentActivity{}
+		activity.started(nil, codexSpawnArguments{Message: firstCharacters(message, subagentsTaskCharacters)}, "")
+		if activity.subagent.TaskText != taskText {
+			t.Errorf("shown as %q instead of %q", activity.subagent.TaskText, taskText)
+		}
 	}
 }

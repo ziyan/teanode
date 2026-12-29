@@ -210,11 +210,20 @@ func (self *codingHistory) addChangeURL(changeUrl string) {
 	self.changeURLs = kept[max(len(kept)-changeURLsMost, 0):]
 }
 
+// cutText is the first characters of a text with its lines as they are, since
+// a list in one line cannot be read.
+func cutText(text string, most int) string {
+	if characters := []rune(text); len(characters) > most {
+		return string(characters[:most]) + "…"
+	}
+	return text
+}
+
 // fill puts what is known on a session's report.
 func (self *codingHistory) fill(report *CodingSessionReport) {
-	report.TaskName, report.GoalText = firstCharacters(self.taskName, taskNameCharacters), firstCharacters(self.goalText, goalTextCharacters)
+	report.TaskName, report.GoalText = firstCharacters(self.taskName, taskNameCharacters), cutText(self.goalText, goalTextCharacters)
 	report.CodingGoalState, report.GoalReason = self.codingGoalState, firstCharacters(self.goalReason, lastAgentTextCharacters)
-	report.LastAgentText, report.LastAgentTextAt = firstCharacters(self.lastAgentText, lastAgentTextCharacters), self.lastAgentTextAt
+	report.LastAgentText, report.LastAgentTextAt = cutText(self.lastAgentText, lastAgentTextCharacters), self.lastAgentTextAt
 	report.ChangeURLs = append(report.ChangeURLs, self.changeURLs...)
 	if !self.writtenAt.IsZero() {
 		writtenAt := self.writtenAt
