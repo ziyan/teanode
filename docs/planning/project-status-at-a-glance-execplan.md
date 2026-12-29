@@ -113,6 +113,26 @@ middle. The whole message (`lastAgentText`) stays in the lead's panel on the
 project's page. An older server has no such field: then the row shows the first
 paragraph of `lastAgentText`.
 
+## Buttons that are seldom used go behind "..."
+
+What is needed now is a button; what is used once in a while is in a "..." menu
+at the end of its row, card or page heading, never repeated on every row. The menu is
+the one the "All sessions" list has for a computer already, the same on every
+surface: `Menu` on the iPhone (a long press on the row opens the same), the
+overflow menu on Android.
+
+- **A session's row:** no button of its own. In the menu: "Give it work", "Hand off", "Clear goal" when
+  it has one, "Retire". Only what waits for the person is in the open: a
+  question's answers. While a session is retiring, the row says so and "Keep it open"
+  is in the open, since that is what somebody who sees it would want.
+- **A project's card:** "Ask the lead" is a button. "Open a session", "Assign work" and "Settings" are in the menu.
+- **A project's page:** the same: "Open a session" stays a button, "Assign work", "Settings" and
+  "Permission prompts" go into the heading's menu.
+- **The Coding page:** "Open a session" stays a button, "Assign work" and "New project" go into the menu.
+- **A question:** its answers and "Reply" are buttons, "Later" stays beside them.
+- A menu with one entry is a menu all the same. An action that cannot be taken now is left
+  out, not grayed. One that ends something asks first, as today.
+
 ## Interrupting a session
 
 A coding session's page (web and both apps) has a round stop button beside the
