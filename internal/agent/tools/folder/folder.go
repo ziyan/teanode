@@ -147,7 +147,7 @@ func precheckFolderDelete(ctx context.Context, arguments json.RawMessage) error 
 		return err
 	}
 	if folder != nil && folder.Kind != models.MailboxFolderKindCustom {
-		return fmt.Errorf("%q is a folder every mailbox has and cannot be deleted", mailbox.FolderPath(view, folder))
+		return fmt.Errorf("folder: %q is a folder every mailbox has and cannot be deleted", mailbox.FolderPath(view, folder))
 	}
 	return nil
 }
@@ -240,7 +240,7 @@ func runFolderManage(ctx context.Context, call *tools.Call) (*tools.Result, erro
 		changed := *folder
 		if arguments.Action == "rename" {
 			if strings.TrimSpace(arguments.Name) == "" {
-				return nil, fmt.Errorf("rename needs name")
+				return nil, fmt.Errorf("folder: rename needs name")
 			}
 			changed.Name = strings.TrimSpace(arguments.Name)
 			variables["name"] = changed.Name
@@ -279,7 +279,7 @@ func runFolderManage(ctx context.Context, call *tools.Call) (*tools.Result, erro
 		return tools.TextResult("%s done for %q", arguments.Action, arguments.Folder), nil
 	case "delete":
 		if !call.Confirmed {
-			return nil, fmt.Errorf("deleting a folder needs the person's confirmation")
+			return nil, fmt.Errorf("folder: deleting a folder needs the person's confirmation")
 		}
 		folder, err := mailbox.FindFolder(view, arguments.Folder)
 		if err != nil {
@@ -290,7 +290,7 @@ func runFolderManage(ctx context.Context, call *tools.Call) (*tools.Result, erro
 		}
 		return tools.TextResult("deleted the folder %q and what was in it", arguments.Folder), nil
 	}
-	return nil, fmt.Errorf("%q is not an action of folder_manage", arguments.Action)
+	return nil, fmt.Errorf("folder: %q is not an action of folder_manage", arguments.Action)
 }
 
 // --- rules --------------------------------------------------------------

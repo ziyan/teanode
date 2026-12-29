@@ -626,7 +626,7 @@ func init() {
 					}
 					memberRole := strings.TrimSpace(arguments.MemberRole)
 					if memberRole != string(models.MemberRoleAdmin) && memberRole != string(models.MemberRoleMember) {
-						return nil, fmt.Errorf("member_role is admin or member")
+						return nil, fmt.Errorf("circle: member_role is admin or member")
 					}
 					circleID := strings.TrimSpace(arguments.CircleID)
 					member, err := findMember(ctx, circleID, arguments.Username)
@@ -803,7 +803,7 @@ func findPerson(ctx context.Context, username string) (*circlePerson, error) {
 			return &result.ListCirclePeople[index], nil
 		}
 	}
-	return nil, fmt.Errorf("nobody called %q shares a circle with the person; people lists who does", strings.TrimSpace(username))
+	return nil, fmt.Errorf("circle: nobody called %q shares a circle with the person; people lists who does", strings.TrimSpace(username))
 }
 
 // untrusted is an answer holding names other people chose.
@@ -930,7 +930,7 @@ func readCircleMembers(ctx context.Context, operations tools.Operations, circleI
 		return nil, err
 	}
 	if result.ReadCircle == nil {
-		return nil, fmt.Errorf("that circle was not found")
+		return nil, fmt.Errorf("circle: that circle was not found")
 	}
 	return result.ReadCircle, nil
 }
@@ -955,7 +955,7 @@ func findMember(ctx context.Context, circleID, username string) (*circleMember, 
 	}
 	member := circle.memberWithUsername(username)
 	if member == nil {
-		return nil, fmt.Errorf("nobody called %q is in that circle; show lists who is", strings.TrimSpace(username))
+		return nil, fmt.Errorf("circle: nobody called %q is in that circle; show lists who is", strings.TrimSpace(username))
 	}
 	return member, nil
 }

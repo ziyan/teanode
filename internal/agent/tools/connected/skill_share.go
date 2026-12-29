@@ -65,16 +65,16 @@ func skillShareCard(call *skillRequest) string {
 // dashboard or in the app, never by the agent.
 func shareRefusal(call *skillRequest) error {
 	if strings.TrimSpace(call.Name) == "" {
-		return fmt.Errorf("which skill? list says which are installed")
+		return fmt.Errorf("connected: which skill? list says which are installed")
 	}
 	if len(call.ToolNames) == 0 {
-		return fmt.Errorf("which of its tools? give tool_names; list with name says what each does and which declare an amount")
+		return fmt.Errorf("connected: which of its tools? give tool_names; list with name says what each does and which declare an amount")
 	}
 	if strings.TrimSpace(call.With) == "" {
-		return fmt.Errorf("with whom? give 'with': the username of somebody the person shares a circle with")
+		return fmt.Errorf("connected: with whom? give 'with': the username of somebody the person shares a circle with")
 	}
 	if !call.IsApprovalRequired || strings.TrimSpace(call.PaymentLimit) != "" || strings.TrimSpace(call.MonthlyLimit) != "" {
-		return fmt.Errorf("you can share a skill only so that every call waits for the person's approval: give is_approval_required true, and no limits. Limits that let a call through without asking are set by the person, on the dashboard's Agent page (Connections) or in the TeaNode phone app")
+		return fmt.Errorf("connected: you can share a skill only so that every call waits for the person's approval: give is_approval_required true, and no limits. Limits that let a call through without asking are set by the person, on the dashboard's Agent page (Connections) or in the TeaNode phone app")
 	}
 	return nil
 }
@@ -86,7 +86,7 @@ func minorLimit(text, currencyCode, what string) (*int64, error) {
 	}
 	minor, err := models.ParseMinor(text, currencyCode)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", what, err)
+		return nil, fmt.Errorf("connected: %s: %w", what, err)
 	}
 	return &minor, nil
 }
@@ -99,7 +99,7 @@ func shareSkillAction(ctx context.Context, run tools.Run, arguments *skillReques
 	with := strings.TrimSpace(arguments.With)
 	currencyCode, hasCurrency := models.NormalizeCurrencyCode(arguments.Currency)
 	if strings.TrimSpace(arguments.Currency) != "" && !hasCurrency {
-		return nil, fmt.Errorf("a currency is three letters, such as usd")
+		return nil, fmt.Errorf("connected: a currency is three letters, such as usd")
 	}
 	paymentLimit, err := minorLimit(arguments.PaymentLimit, currencyCode, "payment_limit")
 	if err != nil {
@@ -110,7 +110,7 @@ func shareSkillAction(ctx context.Context, run tools.Run, arguments *skillReques
 		return nil, err
 	}
 	if (paymentLimit != nil || monthlyLimit != nil) && !hasCurrency {
-		return nil, fmt.Errorf("a limit is in a currency: give currency, such as usd")
+		return nil, fmt.Errorf("connected: a limit is in a currency: give currency, such as usd")
 	}
 
 	var people struct {
@@ -129,7 +129,7 @@ func shareSkillAction(ctx context.Context, run tools.Run, arguments *skillReques
 		}
 	}
 	if granteeUserId == "" {
-		return nil, fmt.Errorf("%q is not somebody the person shares a circle with", with)
+		return nil, fmt.Errorf("connected: %q is not somebody the person shares a circle with", with)
 	}
 
 	variables := map[string]any{
@@ -187,7 +187,7 @@ func limitsPhrase(paymentLimit, monthlyLimit *int64, currencyCode string, isAppr
 func unshareSkillAction(ctx context.Context, run tools.Run, arguments *skillRequest) (*tools.Result, error) {
 	shareId := strings.TrimSpace(arguments.ShareID)
 	if shareId == "" {
-		return nil, fmt.Errorf("which share? give share_id, from shares")
+		return nil, fmt.Errorf("connected: which share? give share_id, from shares")
 	}
 	if err := run.Operations().Execute(ctx, documentUnshareSkill, map[string]any{"shareId": shareId}, &struct{}{}); err != nil {
 		return nil, err
@@ -266,7 +266,7 @@ type skillShareCallView struct {
 func skillShareCallsAction(ctx context.Context, run tools.Run, arguments *skillRequest) (*tools.Result, error) {
 	shareId := strings.TrimSpace(arguments.ShareID)
 	if shareId == "" && !arguments.IsShareEnded {
-		return nil, fmt.Errorf("which share? give share_id, from shares, or is_share_ended true for the calls of shares that ended")
+		return nil, fmt.Errorf("connected: which share? give share_id, from shares, or is_share_ended true for the calls of shares that ended")
 	}
 	askedCallStates, err := models.SkillShareCallStatesAsked(arguments.CallStates)
 	if err != nil {

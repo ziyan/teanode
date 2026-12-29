@@ -60,7 +60,7 @@ func runDatetime(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		if loaded, err := time.LoadLocation(arguments.Timezone); err == nil {
 			location = loaded
 		} else {
-			return nil, fmt.Errorf("%q is not a time zone", arguments.Timezone)
+			return nil, fmt.Errorf("datetime: %q is not a time zone", arguments.Timezone)
 		}
 	}
 	describe := func(moment time.Time) map[string]any {
@@ -85,14 +85,14 @@ func runDatetime(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		if arguments.From != "" {
 			from, err := time.LoadLocation(arguments.From)
 			if err != nil {
-				return nil, fmt.Errorf("%q is not a time zone", arguments.From)
+				return nil, fmt.Errorf("datetime: %q is not a time zone", arguments.From)
 			}
 			moment = time.Date(moment.Year(), moment.Month(), moment.Day(), moment.Hour(), moment.Minute(), moment.Second(), 0, from)
 		}
 		to := location
 		if arguments.To != "" {
 			if to, err = time.LoadLocation(arguments.To); err != nil {
-				return nil, fmt.Errorf("%q is not a time zone", arguments.To)
+				return nil, fmt.Errorf("datetime: %q is not a time zone", arguments.To)
 			}
 		}
 		location = to
@@ -125,5 +125,5 @@ func runDatetime(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 		return tools.JSONResult(describe(moment))
 	}
-	return nil, fmt.Errorf("%q is not an action of datetime", arguments.Action)
+	return nil, fmt.Errorf("datetime: %q is not an action of datetime", arguments.Action)
 }

@@ -258,7 +258,7 @@ func runSkill(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 					return tools.JSONResult(map[string]any{"skill": describedSkill(skill, true)})
 				}
 			}
-			return nil, fmt.Errorf("no skill named %q is installed; list without a name says which are", name)
+			return nil, fmt.Errorf("connected: no skill named %q is installed; list without a name says which are", name)
 		}
 		// Each skill's tools by name alone: their descriptions were four
 		// fifths of a listing, which came to more than twenty thousand
@@ -317,7 +317,7 @@ func runSkill(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 
 	case "install", "update":
 		if name == "" {
-			return nil, fmt.Errorf("which skill: search says what the registry offers")
+			return nil, fmt.Errorf("connected: which skill: search says what the registry offers")
 		}
 		var answer struct {
 			InstallAgentSkill *skillView `json:"InstallAgentSkill"`
@@ -350,7 +350,7 @@ func runSkill(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 
 	case "remove":
 		if name == "" {
-			return nil, fmt.Errorf("which skill")
+			return nil, fmt.Errorf("connected: which skill")
 		}
 		var answer struct {
 			RemoveAgentSkill bool `json:"RemoveAgentSkill"`
@@ -364,7 +364,7 @@ func runSkill(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 
 	case "enable", "disable":
 		if name == "" {
-			return nil, fmt.Errorf("which skill")
+			return nil, fmt.Errorf("connected: which skill")
 		}
 		enabled := arguments.Action == "enable"
 		var answer struct {
@@ -389,7 +389,7 @@ func runSkill(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 
 	case "scope":
 		if name == "" {
-			return nil, fmt.Errorf("which skill")
+			return nil, fmt.Errorf("connected: which skill")
 		}
 		// "skill" is how the person says "leave it as the skill declares",
 		// which over an argument is easier to say than nothing at all.
@@ -405,7 +405,7 @@ func runSkill(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 		settled := answer.SetAgentSkillScope
 		if settled == nil {
-			return nil, fmt.Errorf("%s answered nothing", name)
+			return nil, fmt.Errorf("connected: %s answered nothing", name)
 		}
 		switch settled.Scope {
 		case "person":
@@ -422,5 +422,5 @@ func runSkill(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return tools.TextResult("%s fills its values in as the skill declares them: %d for an operator, %d for each person",
 			name, len(settled.Secrets), len(settled.PersonalSecrets)), nil
 	}
-	return nil, fmt.Errorf("%q is not an action of skill", arguments.Action)
+	return nil, fmt.Errorf("connected: %q is not an action of skill", arguments.Action)
 }

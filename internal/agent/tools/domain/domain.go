@@ -150,7 +150,7 @@ func init() {
 						parameters["linkHost"] = *arguments.LinkHost
 					}
 					if len(parameters) == 0 {
-						return nil, fmt.Errorf("nothing to change")
+						return nil, fmt.Errorf("domain: nothing to change")
 					}
 					if _, err := operator.Execute(ctx, `mutation ($domainId: String!, $domainParameters: DomainParametersInput!) { UpdateDomain(domainId: $domainId, domainParameters: $domainParameters) { id } }`, map[string]any{"domainId": domain.ID, "domainParameters": parameters}); err != nil {
 						return nil, err
@@ -328,7 +328,7 @@ func init() {
 						}
 					}
 					if !found {
-						return nil, fmt.Errorf("there is no alias %q among the person's domains", arguments.AliasID)
+						return nil, fmt.Errorf("domain: there is no alias %q among the person's domains", arguments.AliasID)
 					}
 					if arguments.Pattern != "" {
 						parameters["pattern"] = arguments.Pattern

@@ -30,7 +30,12 @@ func ForPerson(err error) string {
 		replaceCause(wrapped.Unwrap())
 	}
 	for _, prefix := range [...]string{
-		"commands: ", "computer: ", "emoji: ", "health: ", "scheduling: ", "spamfilter: ",
+		"agentprofile: ", "askuser: ", "circle: ", "coding: ", "commands: ", "computer: ",
+		"connected: ", "datetime: ", "domain: ", "emoji: ", "folder: ", "health: ",
+		"indexed: ", "location: ", "mailact: ", "mailaudit: ", "mailboxsettings: ", "mailcomposehelp: ",
+		"maildraft: ", "mailread: ", "mailsearch: ", "mailsend: ", "memorycheck: ", "openpage: ",
+		"operator: ", "phone: ", "replyqueue: ", "rule: ", "scheduling: ", "searcheverything: ",
+		"server: ", "shopping: ", "spamfilter: ", "webfetch: ", "websearch: ",
 	} {
 		if withoutPrefix, hasPrefix := strings.CutPrefix(text, prefix); hasPrefix {
 			return withoutPrefix

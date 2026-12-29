@@ -89,10 +89,10 @@ func ownFiles(ctx context.Context, run tools.Run, ids []string) ([]string, error
 			}
 			if attachment == nil || attachment.AgentID != run.Agent().ID ||
 				(attachment.ConversationID != "" && attachment.ConversationID != tools.ConversationIDOf(run)) {
-				return fmt.Errorf("there is no file %q in this conversation", id)
+				return fmt.Errorf("maildraft: there is no file %q in this conversation", id)
 			}
 			if !tools.IsImage(attachment.ContentType) {
-				return fmt.Errorf("%s is %s; only a picture goes in the body", attachment.Name, attachment.ContentType)
+				return fmt.Errorf("maildraft: %s is %s; only a picture goes in the body", attachment.Name, attachment.ContentType)
 			}
 			if strings.EqualFold(strings.TrimSpace(attachment.ContentType), "image/svg+xml") {
 				drawingNames = append(drawingNames, attachment.Name)
@@ -121,7 +121,7 @@ func runMailDraft(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 		return discard(ctx, operations, views, arguments.DraftID)
 	}
 	if strings.TrimSpace(arguments.Text) == "" {
-		return nil, fmt.Errorf("a draft needs text")
+		return nil, fmt.Errorf("maildraft: a draft needs text")
 	}
 	var view *mailbox.MailboxView
 	var original *mailbox.ThreadView
@@ -132,7 +132,7 @@ func runMailDraft(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 	}
 	if mode != "new" {
 		if arguments.InReplyTo == "" {
-			return nil, fmt.Errorf("%s needs in_reply_to", mode)
+			return nil, fmt.Errorf("maildraft: %s needs in_reply_to", mode)
 		}
 		if view, original, err = mailbox.MailboxOfItem(ctx, operations, views, arguments.InReplyTo); err != nil {
 			return nil, err
@@ -175,7 +175,7 @@ func runMailDraft(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 		}
 	}
 	if !mine[strings.ToLower(from)] {
-		return nil, fmt.Errorf("%q is not an address of mailbox %q", from, view.Mailbox.Name)
+		return nil, fmt.Errorf("maildraft: %q is not an address of mailbox %q", from, view.Mailbox.Name)
 	}
 	to, cc, bcc := arguments.To, arguments.Cc, arguments.Bcc
 	subject := strings.TrimSpace(arguments.Subject)
@@ -188,7 +188,7 @@ func runMailDraft(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 	}
 	if len(arguments.Images) > 0 {
 		if strings.TrimSpace(arguments.HTML) == "" {
-			return nil, fmt.Errorf("a picture in the body needs html to refer to it")
+			return nil, fmt.Errorf("maildraft: a picture in the body needs html to refer to it")
 		}
 		// This conversation's files, for the reason share_file asks the
 		// same: the ids of files in other conversations are readable, and
@@ -202,7 +202,7 @@ func runMailDraft(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 	switch mode {
 	case "reply", "reply_all":
 		if originalMail == nil {
-			return nil, fmt.Errorf("the message to answer is gone")
+			return nil, fmt.Errorf("maildraft: the message to answer is gone")
 		}
 		if len(to) == 0 {
 			to = []string{originalMail.From}
@@ -220,21 +220,21 @@ func runMailDraft(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 		message["replyToItemId"] = originalItemId
 	case "forward":
 		if originalMail == nil {
-			return nil, fmt.Errorf("the message to forward is gone")
+			return nil, fmt.Errorf("maildraft: the message to forward is gone")
 		}
 		if subject == "" {
 			subject = "Fwd: " + tools.ThreadSubject(originalMail.Subject)
 		}
 		if len(to) == 0 {
-			return nil, fmt.Errorf("a forward needs to")
+			return nil, fmt.Errorf("maildraft: a forward needs to")
 		}
 		message["forwardItemId"] = originalItemId
 	case "new":
 		if len(to) == 0 {
-			return nil, fmt.Errorf("a new message needs to")
+			return nil, fmt.Errorf("maildraft: a new message needs to")
 		}
 	default:
-		return nil, fmt.Errorf("%q is not a mode of mail_draft", mode)
+		return nil, fmt.Errorf("maildraft: %q is not a mode of mail_draft", mode)
 	}
 	message["to"], message["cc"], message["bcc"], message["subject"] = to, cc, bcc, subject
 	if arguments.DraftID != "" {
@@ -323,7 +323,7 @@ func htmlProblems(html string, drawingNames []string) []string {
 // save and is stale the moment the person opens the draft.
 func discard(ctx context.Context, operations tools.Operations, views []*mailbox.MailboxView, draftId string) (*tools.Result, error) {
 	if strings.TrimSpace(draftId) == "" {
-		return nil, fmt.Errorf("which draft? give draft_id")
+		return nil, fmt.Errorf("maildraft: which draft? give draft_id")
 	}
 	var found *mailbox.DraftView
 	var view *mailbox.MailboxView
@@ -334,7 +334,7 @@ func discard(ctx context.Context, operations tools.Operations, views []*mailbox.
 		}
 	}
 	if found == nil {
-		return nil, fmt.Errorf("there is no draft %q; it may have been sent or thrown away already", draftId)
+		return nil, fmt.Errorf("maildraft: there is no draft %q; it may have been sent or thrown away already", draftId)
 	}
 	var deleted map[string]any
 	if err := operations.Execute(ctx, `mutation ($itemIds: [String!]!) { DeleteMailboxItems(itemIds: $itemIds) }`, map[string]any{"itemIds": []string{found.ItemID}}, &deleted); err != nil {

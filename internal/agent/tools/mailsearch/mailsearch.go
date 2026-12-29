@@ -123,7 +123,7 @@ func runMailSearch(ctx context.Context, call *tools.Call) (*tools.Result, error)
 		return nil, err
 	}
 	if len(views) == 0 {
-		return nil, fmt.Errorf("the person has not given you any mailbox")
+		return nil, fmt.Errorf("mailsearch: the person has not given you any mailbox")
 	}
 	targets := views
 	if arguments.Mailbox != "" {
@@ -164,14 +164,14 @@ func runMailSearch(ctx context.Context, call *tools.Call) (*tools.Result, error)
 	if arguments.Since != "" {
 		since, err := tools.ParseTime(arguments.Since, location, time.Now())
 		if err != nil {
-			return nil, fmt.Errorf("since: %w", err)
+			return nil, fmt.Errorf("mailsearch: since: %w", err)
 		}
 		variables["since"] = since.UTC().Format(time.RFC3339)
 	}
 	if arguments.Before != "" {
 		before, err := tools.ParseTime(arguments.Before, location, time.Now())
 		if err != nil {
-			return nil, fmt.Errorf("before: %w", err)
+			return nil, fmt.Errorf("mailsearch: before: %w", err)
 		}
 		variables["before"] = before.UTC().Format(time.RFC3339)
 	}
