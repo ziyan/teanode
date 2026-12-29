@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.259.2] - 2026-12-29
+
+### Fixed
+
+- A crash in one background task no longer stops the server, and no longer stops outgoing mail or live updates until the next restart (#941)
+
 ## [0.259.1] - 2026-12-29
 
 ### Fixed
