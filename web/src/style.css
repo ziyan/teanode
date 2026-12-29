@@ -7464,7 +7464,11 @@ label .select-value.placeholder {
 
 /* What a coding session suggests to say next, on its box. */
 .herdr-suggested {
-  padding: var(--space-2) var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.herdr-suggested button {
+  border-radius: 16px;
 }
 
 /* What the agent is waiting for, directly above the box: what it needs
