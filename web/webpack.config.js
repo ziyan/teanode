@@ -10,6 +10,7 @@ const { join } = require('node:path')
 // interface.
 
 const path = require('path')
+const { DefinePlugin } = require('webpack')
 const HtmlWebpackPlugin = require('html-webpack-plugin')
 const MiniCssExtractPlugin = require('mini-css-extract-plugin')
 const CopyWebpackPlugin = require('copy-webpack-plugin')
@@ -112,6 +113,9 @@ module.exports = {
     },
   },
   plugins: [
+    // Otherwise it is the file's path on the machine that builds, and two builds
+    // of one source would differ. The map is told where its worker is.
+    new DefinePlugin({ 'import.meta.url': '""' }),
     // excludeChunks rather than chunks: what the dashboard's entry is split
     // into belongs on the page, and naming the entry alone left the runtime
     // and the libraries off it.
