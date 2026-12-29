@@ -182,10 +182,6 @@ val settingsDemoAnswerers: List<DemoAnswerer> = com.teanode.app.settings.manage.
         "ReadAgentComputers" to """{"computers":[{"name":"studio","system":"Linux","description":"The desk computer"},{"name":"laptop","system":"Linux","description":""}]}""",
     ),
     graphQLField(
-        "ListAgentChannels",
-        """[{"kind":"telegram","hasToken":true,"botName":"example_helper_bot","linked":false,"linkCode":"4821","enabled":true,"running":true},{"kind":"discord","hasToken":true,"botName":"Helper","linked":true,"linkedName":"Alex","enabled":false,"running":false}]""",
-    ),
-    graphQLField(
         "ListAgentBackgroundWork",
         """[{"id":"w1","workKind":"survey","workStatus":"running","title":"Survey of the club mail","errorMessage":"","runIds":[],"createdAt":"2030-01-05T09:00:00Z"},{"id":"w2","workKind":"survey","workStatus":"done","title":"Trip ideas","errorMessage":"","runIds":["r1"],"createdAt":"2030-01-04T09:00:00Z","finishedAt":"2030-01-04T09:05:00Z","resultText":"Three options found."}]""",
     ),

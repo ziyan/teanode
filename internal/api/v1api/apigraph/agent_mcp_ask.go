@@ -189,9 +189,7 @@ func mcpCollect(ctx context.Context, events <-chan agent.Event, personName, conv
 		case <-deadline.C:
 			said := strings.TrimSpace(answer.String())
 			if said == "" {
-				// The pieces are the answer as it streamed, hidden line and
-				// all, which the caller is no more able to read than a
-				// chat app is.
+				// The streamed pieces still contain the hidden line.
 				said = strings.TrimSpace(models.StripHiddenMarkers(pieces.String()))
 			}
 			unfinished := fmt.Sprintf(

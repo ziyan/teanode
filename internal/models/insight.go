@@ -867,7 +867,7 @@ const (
 )
 
 // noteEnglish is each kind in English, for whoever reads a note without
-// the kinds: the command line, a chat channel, an old client.
+// the kinds: the command line or an old client.
 var noteEnglish = map[AgentNoteKind]string{
 	NoteQueued:                "queued behind the turn before it",
 	NoteStopped:               "stopped",
@@ -1209,7 +1209,7 @@ type AgentInteraction struct {
 var suggestedRepliesPattern = regexp.MustCompile(`\n?<!--suggestions:(?:\[[^\]]*\]-->|[^>]*)\s*$`)
 
 // StripSuggestedReplies takes the hidden suggested replies off an answer,
-// for anywhere but the dashboard, which reads them: a chat app, a mail, a
+// for anywhere but the dashboard, which reads them: a mail, a
 // terminal. See web/src/suggestions.ts.
 func StripSuggestedReplies(text string) string {
 	return strings.TrimRight(suggestedRepliesPattern.ReplaceAllString(text, ""), " \n")

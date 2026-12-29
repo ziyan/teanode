@@ -134,7 +134,7 @@ func TestAMessageRefusedForWantOfAllowanceIsAnsweredAfterTheLimit(t *testing.T) 
 	}
 	opening, answer := messages[len(messages)-2], messages[len(messages)-1]
 	if opening.Role != "user" || !strings.HasPrefix(opening.Content, models.RestartResumeMarker) || !models.IsOwnTurn(opening.Content) {
-		t.Fatalf("the turn opens with the marker the clients and relays know: %+v", opening)
+		t.Fatalf("the turn opens with the marker the clients know: %+v", opening)
 	}
 	if answer.Role != "assistant" || answer.Content == "" {
 		t.Fatalf("the turn answered in the same conversation: %+v", answer)

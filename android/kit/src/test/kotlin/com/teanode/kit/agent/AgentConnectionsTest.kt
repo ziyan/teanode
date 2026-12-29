@@ -4,7 +4,6 @@ import com.teanode.kit.TeaNodeJson
 import com.teanode.kit.chats.AgentStatus
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -32,21 +31,6 @@ class AgentConnectionsTest {
         val options = AgentReach("server", "notes", computerName = "old-box", isOnComputer = true).options(listOf(laptop))
         assertEquals(AgentReach.Option("old-box", AgentReach.OptionKind.ThroughComputerNotAttached), options.last())
         assertFalse(AgentReach("server", "notes", computerName = "laptop").options(listOf(laptop)).any { option -> option.optionKind == AgentReach.OptionKind.ThroughComputerNotAttached })
-    }
-
-    @Test
-    fun aChatBotShowsOffBeforeAnythingElse() {
-        assertEquals(AgentChatChannel.Condition.Off, AgentChatChannel("telegram", enabled = false, running = true).condition)
-        assertEquals(AgentChatChannel.Condition.NotAnswering, AgentChatChannel("telegram", enabled = true, lastError = "bad token").condition)
-        assertEquals(AgentChatChannel.Condition.Running, AgentChatChannel("telegram", enabled = true, running = true, lastError = "").condition)
-        assertEquals(AgentChatChannel.Condition.Starting, AgentChatChannel("discord", enabled = true).condition)
-    }
-
-    @Test
-    fun theLinkCommandShowsOnlyUntilAChatIsLinked() {
-        assertEquals("/link 4821", AgentChatChannel("telegram", linkCode = "4821").linkCommand)
-        assertNull(AgentChatChannel("telegram", linkCode = "4821", linked = true).linkCommand)
-        assertNull(AgentChatChannel("telegram", linkCode = "").linkCommand)
     }
 
     @Test

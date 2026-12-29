@@ -221,7 +221,7 @@ async function hasChats(): Promise<boolean> {
 // continuous conversation or a named one, with what they have open told to
 // the agent so "this" means it. The conversation's turns stream back over
 // the websocket, whichever surface started them — this drawer, a phone, a
-// terminal, a chat app: the words as they come, the tools as they run,
+// terminal: the words as they come, the tools as they run,
 // and a card when the agent needs the person's word before it does
 // something it cannot undo. A
 // second turn sent while one runs queues behind it on the server, so the
@@ -3649,7 +3649,7 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
   }, [conversationId])
 
   // The conversation's events while the drawer is open — every turn,
-  // wherever it was started: here, a phone, a terminal, a chat app. The
+  // wherever it was started: here, a phone, a terminal. The
   // turns in flight are replayed once the transcript has been read, and
   // a socket that drops comes back on its own, reading the transcript
   // again first so that the replay lands on a fresh one.
@@ -4553,8 +4553,8 @@ export function AgentDrawer({ standalone = false }: { standalone?: boolean } = {
   }
 
   // A turn begins: the feed says what was said and where from. The
-  // drawer's own words are on the page already. Anyone else's — a phone,
-  // a chat app, a terminal — go on it now; and a turn replayed after the
+  // drawer's own words are on the page already. Words from a phone
+  // or terminal go on it now. A turn replayed after the
   // transcript was read is already there from its words on, which the
   // events draw again.
   const asked = (event: RunEvent) => {

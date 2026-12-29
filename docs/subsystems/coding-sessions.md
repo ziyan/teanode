@@ -70,8 +70,7 @@ and the iPhone's Coding row count them. The person's phones are told, as a
 "Questions for you" notification (`herdr_question`, filtered by the phone's
 `question` kind) naming the session and its computer, and tapping it opens
 that session on the iPhone's Coding screen, at its question. Nothing is
-written into a conversation, so the main conversation and the chat apps that
-follow it are not told; conversations from before keep the question cards
+written into a conversation. Older conversations keep the question cards
 they had. The answer is pressed only after the screen is read again.
 The decision is
 `docs/decisions/20261008-the-agent-works-in-the-persons-herdr-sessions.md`.

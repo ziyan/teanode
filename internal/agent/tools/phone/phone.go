@@ -157,7 +157,7 @@ func decode(arguments json.RawMessage) (*phoneArguments, error) {
 }
 
 // show takes the dashboard the person reads this in to a page, or says
-// where to find it when there is no dashboard to take: a chat app, the
+// where to find it when there is no dashboard to take: the
 // command line, Siri, a mail, or a turn the agent started itself.
 func show(ctx context.Context, path, shownNote, elsewhere string) (*tools.Result, error) {
 	showing, ok := tools.MustRun(ctx).(tools.Showing)

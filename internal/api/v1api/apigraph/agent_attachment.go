@@ -244,9 +244,8 @@ func contentTypeOf(name, declared string, content []byte) string {
 func (self *graph) agentAttachmentView(response http.ResponseWriter, request *http.Request) {
 	attachmentId := mux.Vars(request)["attachmentId"]
 	// A shared file opens without a sign-in: the address itself is signed,
-	// names this one file, and expires. A chat app hands it to a browser
-	// that has no session here, and so does the drawer framed into another
-	// site, which cannot put a header on a picture or a framed page.
+	// names this one file, and expires. An embedded drawer cannot put
+	// a header on a picture or a framed page.
 	if share := request.URL.Query().Get("share"); share != "" && (request.Method == http.MethodGet || request.Method == http.MethodHead) {
 		worker := self.agentWorker()
 		if worker == nil || !worker.SharedAttachment(attachmentId, share) {

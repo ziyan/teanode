@@ -263,7 +263,7 @@ What stands between an item and a page:
   app or an MCP program raised and the person answered later does not become
   theirs. A message written while the person's turn runs is handed to that turn
   only when it is itself one the person wrote (`AskRun.IsStartedByPerson`); a
-  message from MCP or a chat app that names the same conversation waits for its
+  message from MCP that names the same conversation waits for its
   own turn. And a goal started, reworded, retimed or paused from the command line
   is recorded as the agent's, since the agent's shell holds the same token: only
   a tap on the dashboard or in the phone app (`Principal.IsPersonsTap`) writes
@@ -273,8 +273,7 @@ What stands between an item and a page:
   a write for the approval setting. In a run with nobody present, the person's
   tab refuses them as it refuses a click, unless the person lets the agent act
   for them there; the headless browser accepts them in a goal the person
-  wrote on times they chose. They are refused in a chat with other people and over Telegram or
-  Discord.
+  wrote on times they chose. They are refused in a chat with other people.
 - **The use is recorded** on the item, with the host, before any value is put
   anywhere (the same `last_used_by_agent_at` and `password_item` "used by the
   agent" event as for a note).
@@ -498,7 +497,7 @@ would; it does not give it the password.
   actions do (see "How the agent signs in"), by the item's id, only on a page
   whose host matches one of the item's sites.
 - **Only where the person alone reads the answer.** In a chat with other people
-  and over Telegram or Discord every action answers in one sentence that
+  every action answers in one sentence that
   Passwords is not used there, because what was read would reach the room. Unlike
   Health, a run nobody is watching is allowed when the person started it: a
   goal they wrote themselves on times they chose, since signing in at a set time
@@ -536,7 +535,7 @@ would; it does not give it the password.
   Passwords into notes, memory or messages.
 
   The same filter applies wherever else the conversation is read. A run the
-  person did not start (a chat app, a mail, a goal the agent wrote,
+  person did not start (a mail, a goal the agent wrote,
   a command left running, a program speaking MCP, a card answered after one of
   those, the agent speaking first) is given the marker where a private turn was
   when its history is loaded (`historyForRun`), and the person's own runs get the

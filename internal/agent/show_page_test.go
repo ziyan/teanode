@@ -36,7 +36,7 @@ func requestedTools(request map[string]any) map[string]bool {
 // Asked in the drawer to be shown a page, the agent moves the dashboard
 // there: the turn carries a navigate event with the page's path, which the
 // drawer follows. Anywhere the turn is not read in the dashboard's own
-// drawer -- a chat app, a terminal, the drawer framed into another site, a
+// drawer -- a terminal, the drawer framed into another site, a
 // run with nobody present, a program over MCP -- the tool is not offered,
 // and the agent gives a link instead.
 func TestOpenPageMovesTheDrawerAndIsOfferedNowhereElse(t *testing.T) {
@@ -110,7 +110,7 @@ func TestOpenPageMovesTheDrawerAndIsOfferedNowhereElse(t *testing.T) {
 		}
 	}
 	for _, settings := range []*agent.AskSettings{
-		{Surface: "telegram"}, {Surface: "discord"}, {Surface: "cli"}, {Surface: "extension"}, {Surface: "mail"},
+		{Surface: "cli"}, {Surface: "extension"}, {Surface: "mail"},
 		{Surface: "schedule", Headless: true},
 	} {
 		settings.Agent, settings.Owner, settings.Operations, settings.Conversation, settings.Message = found, owner, operations, conversation, "show me the page"

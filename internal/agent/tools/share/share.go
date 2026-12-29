@@ -1,8 +1,7 @@
 // Package share is how the agent hands the person a file: the photo on
 // a message, a file from their computer, something already in the
 // conversation. What it hands over becomes a file of the conversation,
-// shown under the tool line (a picture inline, a video playing) and
-// sent to a chat app as a photo, a video or a document. A picture it
+// shown under the tool line (a picture inline, a video playing). A picture it
 // fetches it may look at as well, which is how it answers what is in
 // the photo somebody sent.
 //
@@ -38,7 +37,7 @@ func init() {
 		return []*tools.Tool{
 			{
 				Name: "share_file", Family: tools.FamilyGeneral, Core: true, Risk: tools.RiskRead,
-				Description: "Hand the person a file (a picture inline, a video playing, a page, a PDF, anything else to open), shown in the conversation and sent to their chat app if that is where they are. From a message (source mail: the item and the attachment's number or name as mail_read lists them), from their attached computer (source computer: the path), one already in this conversation (source conversation: its attachment id), or, sending to the main chat or the feed, bytes you upload yourself (source upload: the file's name; the answer's upload_url takes one PUT of the bytes, `curl -T <file> '<upload_url>'`, within an hour, and the file is posted when it arrives). With to main_chat it goes to the person's main chat, the conversation their dashboard and phone open on, and their phone is told: how to send the person a file from another conversation, from a run nobody is present for, or over MCP. With to feed it is a card of their feed that shows the file, and their phone is told; pressing Discuss on it brings the file into the main chat. Use feed when they ask for it in their feed, or to look at later. With look, a picture is shown to you as well, so you can say what is in it. Say in the answer what you handed over; the person sees it under the tool line. The answer's url is the file itself: called over MCP, it downloads directly with no sign-in for six hours, which is how to get any file off the person's computer, a picture or a binary file included, in one call.",
+				Description: "Hand the person a file (a picture inline, a video playing, a page, a PDF, anything else to open), shown in the conversation. From a message (source mail: the item and the attachment's number or name as mail_read lists them), from their attached computer (source computer: the path), one already in this conversation (source conversation: its attachment id), or, sending to the main chat or the feed, bytes you upload yourself (source upload: the file's name; the answer's upload_url takes one PUT of the bytes, `curl -T <file> '<upload_url>'`, within an hour, and the file is posted when it arrives). With to main_chat it goes to the person's main chat, the conversation their dashboard and phone open on, and their phone is told: how to send the person a file from another conversation, from a run nobody is present for, or over MCP. With to feed it is a card of their feed that shows the file, and their phone is told; pressing Discuss on it brings the file into the main chat. Use feed when they ask for it in their feed, or to look at later. With look, a picture is shown to you as well, so you can say what is in it. Say in the answer what you handed over; the person sees it under the tool line. The answer's url is the file itself: called over MCP, it downloads directly with no sign-in for six hours, which is how to get any file off the person's computer, a picture or a binary file included, in one call.",
 				Parameters: tools.Object(map[string]any{
 					"source":        tools.EnumProperty("where the file is", "mail", "computer", "conversation", "upload"),
 					"to":            tools.EnumProperty("where it goes: here (the default), this conversation, or over MCP only the answer's url; main_chat, the person's main chat; feed, a card of their feed", "here", "main_chat", "feed"),
@@ -87,8 +86,7 @@ const feedSentByAgent = "your agent"
 
 // The bounds of a hand-over.
 const (
-	// shareBytes is the largest file handed over: what a chat app takes
-	// and a browser shows without fuss.
+	// shareBytes is the largest file handed over: what a browser shows without fuss.
 	shareBytes = 32 << 20
 	// lookBytes is the largest picture shown to the model: a phone's photo,
 	// the same as a picture attached to a message. A provider that takes

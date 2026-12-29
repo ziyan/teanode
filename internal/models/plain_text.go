@@ -21,7 +21,7 @@ var hiddenMarkerPattern = regexp.MustCompile("(?s)```.*?(?:```|$)|`[^`\n]*`|<!--
 // StripHiddenMarkers takes everything off an answer that only the dashboard
 // and the app read: the suggested replies it ends with, and any other HTML
 // comment, including one still being written. For a surface that draws
-// Markdown but not these, such as a chat app, a mail or a terminal.
+// Markdown but not these, such as a mail or a terminal.
 func StripHiddenMarkers(text string) string {
 	text = StripSuggestedReplies(text)
 	text = hiddenMarkerPattern.ReplaceAllStringFunc(text, func(found string) string {

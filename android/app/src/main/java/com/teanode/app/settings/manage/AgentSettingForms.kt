@@ -269,7 +269,6 @@ private fun featureLabel(feature: String): String = stringResource(
         "browser" -> R.string.manage_feature_browser
         "connectedServers" -> R.string.manage_feature_connected_servers
         "computer" -> R.string.manage_feature_computer
-        "chatApps" -> R.string.manage_feature_chat_apps
         "skills" -> R.string.manage_feature_skills
         "subagents" -> R.string.manage_feature_subagents
         "remember" -> R.string.manage_feature_remember

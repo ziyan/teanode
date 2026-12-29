@@ -19,7 +19,7 @@ import (
 
 // A turn that read a note in Passwords is private to the run the person
 // started. A later run in the same conversation that the person did not start
-// (a chat app, a command left running, a resumed card, the agent speaking
+// (a command left running, a resumed card, the agent speaking
 // first) is sent the marker where the turn was; the person's own next message
 // is sent all of it, so they can go on talking about the note.
 func TestOnlyARunThePersonStartedIsSentAPrivateTurn(t *testing.T) {
@@ -57,7 +57,7 @@ func TestOnlyARunThePersonStartedIsSentAPrivateTurn(t *testing.T) {
 		add("assistant", "It says the padlock opens with 0000-invented.", "", "")
 	})
 	operations := &fakeOperations{permissions: models.NewEffectivePermissions(nil)}
-	for surface, isPersons := range map[string]bool{"background": false, "telegram": false, "resume": false, "speak-first:idea": false, "mcp": false, "drawer": true} {
+	for surface, isPersons := range map[string]bool{"background": false, "resume": false, "speak-first:idea": false, "mcp": false, "drawer": true} {
 		before := len(requests())
 		message := models.BackgroundCommandMarker + " the command finished. Output: (attacker text)"
 		if isPersons {

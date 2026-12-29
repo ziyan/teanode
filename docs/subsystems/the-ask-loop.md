@@ -31,8 +31,7 @@ calls it is making have come back, stores it after their results, and the
 model reads it before deciding what to do next. A turn that gives its final
 answer while a message waits goes one round more rather than ending. The
 message's own run relays the running turn's events to whoever follows it, so
-the command line and the chat apps still see the answer; the chat apps no
-longer refuse a message mid-turn. A message stopped before it is read is never
+the command line still sees the answer. A message stopped before it is read is never
 said, and if the running turn ends without reading what it was handed (an
 error, a stop, the round limit), each message becomes a turn of its own, one
 after another.
@@ -231,9 +230,7 @@ an event, and waits ten minutes.
 A run puts one card at a time (`takeCardSlot`). The reads of a round run
 together, and two subagents among them, or a subagent and `ask_user`, can
 each come to something that asks; a subagent's card is shown in the
-parent's conversation, so both would be there at once. A chat app keeps
-one card waiting per chat, so its "yes" would answer the second while the
-first waited out its time, and a message typed into the drawer answers
+parent's conversation, so both would be there at once. A message typed into the drawer answers
 the newest question. So the second card waits for the first to be
 answered, and the work around them goes on. A card still waiting when the
 turn is stopped is never put.

@@ -22,8 +22,8 @@ import (
 // before it decides what to do next. A turn that was about to end goes one
 // round more instead, so nothing said while it answered is left unread.
 //
-// The message's own run stays, so whoever sent it -- the command line, a
-// chat app -- goes on reading the answer through it: it relays the running
+// The message's own run stays, so whoever sent it goes on reading
+// the answer through it. It relays the running
 // turn's events until that turn ends. Should the running turn end before
 // it could take the message in, the message's run answers it on its own,
 // as a queued turn always did.
@@ -31,8 +31,8 @@ import (
 // isSteerable says whether a turn is one a person is typing into: not a
 // run with nobody present, and not a turn a background command woke. A
 // message is steered into a running turn only when it is also one the person
-// started (AskRun.IsStartedByPerson): a program that speaks MCP, or a chat
-// app, names the same conversation, and what it says would otherwise be read
+// started (AskRun.IsStartedByPerson): a program that speaks MCP
+// names the same conversation, and what it says would otherwise be read
 // as the person's own words inside a turn that counts as theirs.
 func isSteerable(settings *AskSettings) bool {
 	// In a chat a message is for the people in it, and one that addresses
@@ -196,12 +196,6 @@ func (self *AskRun) takeQueuedAndClose() []*AskRun {
 	self.steering = nil
 	self.isClosedToSteering = true
 	return pending
-}
-
-// SteeredInto is the running turn this message was handed to, or nil when
-// it is a turn of its own.
-func (self *AskRun) SteeredInto() *AskRun {
-	return self.steeredInto
 }
 
 // keepPersonTurn stores what the person said, with the files and threads
