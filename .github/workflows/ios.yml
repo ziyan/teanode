@@ -9,6 +9,11 @@ on:
   # on any branch, for a build that also goes to TestFlight.
   pull_request:
   workflow_dispatch:
+    inputs:
+      with_screenshots:
+        description: Take screenshots alongside the TestFlight build
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -105,7 +110,7 @@ jobs:
   screenshots:
     name: Screenshots (${{ matrix.shard }})
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    if: needs.changes.outputs.ios == 'true' && (github.event_name == 'pull_request' || inputs.with_screenshots)
     runs-on: macos-latest
     strategy:
       fail-fast: false
@@ -1031,8 +1036,7 @@ jobs:
   # Signing is automatic: the development certificate kept in the secrets
   # signs the archive, and the App Store Connect key, with the Admin role,
   # lets Xcode fetch the profiles and the distribution certificate it
-  # needs. Only a push to main or to an ios/... branch uploads, never a
-  # pull request.
+  # needs. Only a manual run uploads to TestFlight.
   testflight:
     name: TestFlight
     if: github.event_name != 'pull_request'

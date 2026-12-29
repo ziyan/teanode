@@ -22,6 +22,10 @@ Every pull request that touches `ios/` is built on GitHub's macOS runners (`.git
 
     gh workflow run ios.yml --ref <branch>
 
+TestFlight builds skip screenshots by default. To include them, check **Take screenshots alongside the TestFlight build** or run
+
+    gh workflow run ios.yml --ref <branch> -f with_screenshots=true
+
 A newer build of the same branch or pull request replaces one still running.
 
 On a Mac with Xcode 26 and XcodeGen (`brew install xcodegen`):
