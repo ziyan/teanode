@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { graphql } from '../api'
 import { Loading, Tag, formatBytes } from './common'
 import { isSendKey } from './composerKeys'
-import { ArrowUpIcon, CheckIcon, CloseIcon, DocumentIcon, MicrophoneIcon, PaperclipIcon, PictureIcon } from './icons'
+import { ArrowUpIcon, CheckIcon, CloseIcon, DocumentIcon, MicrophoneIcon, PaperclipIcon, PictureIcon, StopIcon } from './icons'
 import { fileTypeLabelOf } from './feedMediaLayout'
 import { FilePreviewLink } from './filePreview'
 import { ConfirmDialog, FormDialog } from './dialog'
@@ -715,6 +715,7 @@ export function HerdrSendForm({
   const filePicker = useRef<HTMLInputElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const [isSending, setSending] = useState(false)
+  const [isInterrupting, setInterrupting] = useState(false)
   // Anything but a session that asks, which is answered first.
   const isSendable = session.herdrSessionState !== 'asking'
   const isSendReady = text.trim() !== '' || pending.length > 0
@@ -772,6 +773,22 @@ export function HerdrSendForm({
       toast.failure(caught, t('herdr.sendFailed'))
     } finally {
       setSending(false)
+    }
+  }
+
+  const interrupt = async () => {
+    setInterrupting(true)
+    try {
+      const response = await graphql<{ InterruptAgentHerdrSession: HerdrSession }>(
+        HERDR_DOCUMENTS.InterruptAgentHerdrSession,
+        { computer: session.computer, paneId: session.paneId },
+      )
+      forgetHerdrSessions()
+      onSent(response.InterruptAgentHerdrSession)
+    } catch (caught) {
+      toast.failure(caught, t('herdr.interruptFailed'))
+    } finally {
+      setInterrupting(false)
     }
   }
 
@@ -890,6 +907,15 @@ export function HerdrSendForm({
             onClick={dictation.toggle}
           />
         )}
+        {session.herdrSessionState === 'working' ? (
+          <IconButton
+            className="agent-send herdr-interrupt"
+            label={t('herdr.interrupt')}
+            icon={isInterrupting ? <span className="agent-spinner" aria-hidden="true" /> : <StopIcon />}
+            disabled={isInterrupting}
+            onClick={() => void interrupt()}
+          />
+        ) : null}
         <IconButton
           type="submit"
           className="agent-send"

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { graphql } from '../api'
 import { IconButton } from '../components/iconButton'
@@ -7,9 +7,9 @@ import { PageHeadingActions, useHeadingActionSlot } from '../components/breadcru
 import { Loading } from '../components/common'
 import { announceHerdrAsking } from '../components/herdrPresence'
 import { HerdrSubagentsView } from '../components/herdrSubagents'
+import { HerdrScreenKeys } from '../components/herdrScreenKeys'
 import { ConfirmDialog } from '../components/dialog'
 import { useVisiblePolling } from '../components/visiblePolling'
-import { CodingViews } from '../components/codingTeam'
 import {
   HERDR_DOCUMENTS,
   HERDR_SESSION_FILES_DOCUMENT,
@@ -474,10 +474,12 @@ export function CodingPage() {
     <div className="coding-frame">
       <div className={isReading ? 'coding-split reading' : 'coding-split'}>
         <div className="coding-list">
-          {/* The two views of this page, and on a phone, whose bar carries the
-              title, the page's one action beside them. */}
           <div className="coding-toolbar">
-            <CodingViews selectedView="sessions" />
+            <span className="coding-sessions-back">
+              <IconButton to="/coding" label={t('coding.viewTeam')} icon={<ChevronLeftIcon />} isTooltipShown={false} />
+              <Link to="/coding">{t('coding.viewTeam')}</Link>
+            </span>
+            <strong>{t('coding.viewSessions')}</strong>
             {computerNames.length > 0 && !headingActionSlot ? openButton : null}
           </div>
           {computerNames.length > 0 && headingActionSlot ? <PageHeadingActions>{openButton}</PageHeadingActions> : null}
@@ -568,6 +570,7 @@ function CodingSession({
   const { t } = useTranslation()
   const toast = useToast()
   const [latest, setLatest] = useState(session)
+  const [pressedScreen, setPressedScreen] = useState<string | null>(null)
   const [parameters, setParameters] = useSearchParams()
   const view = codingViewOf(parameters.get('view'))
   const setView = (next: CodingView) => {
@@ -669,6 +672,7 @@ function CodingSession({
     String(isToolDetailWanted),
   )
   const readSession = read.data?.herdrSession
+  useEffect(() => setPressedScreen(null), [read.data])
   useEffect(() => {
     if (readSession) setLatest(readSession)
   }, [readSession])
@@ -1054,7 +1058,12 @@ function CodingSession({
               <Loading />
             )
           ) : view === 'screen' ? (
-            <TerminalText className="herdr-screen" text={shown.screenText} />
+            <HerdrScreenKeys session={latest} onPressed={(screenText, after) => {
+              setPressedScreen(screenText)
+              setLatest(after)
+            }}>
+              <TerminalText className="herdr-screen" text={pressedScreen ?? shown.screenText} />
+            </HerdrScreenKeys>
           ) : view === 'agents' ? (
             shown.subagentsRead ? (
               <HerdrSubagentsView read={shown.subagentsRead} />

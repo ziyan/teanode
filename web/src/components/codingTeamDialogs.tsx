@@ -76,6 +76,8 @@ function SessionSelect({
 
 export interface AssignStart {
   isHandoff?: boolean
+  targetKey?: string
+  sourceKey?: string
   // Only the sessions of this account are offered to hand off from.
   account?: TeamAccount
 }
@@ -94,8 +96,8 @@ export function AssignWorkDialog({
   const { t } = useTranslation()
   const toast = useToast()
   const [isHandoff, setHandoff] = useState(start.isHandoff ?? false)
-  const [targetKey, setTargetKey] = useState('')
-  const [sourceKey, setSourceKey] = useState('')
+  const [targetKey, setTargetKey] = useState(start.targetKey ?? '')
+  const [sourceKey, setSourceKey] = useState(start.sourceKey ?? '')
   const [taskName, setTaskName] = useState('')
   const [goalText, setGoalText] = useState('')
   const [instructionText, setInstructionText] = useState('')
