@@ -146,6 +146,11 @@ server is deployed and looked at, since a move breaks what no test covers.
   - [ ] The other findings, a rule at a time. There were 4,470: `errorprefix` 1,926,
     `naming` 1,482, `deferunlock` 599, `abbreviation` 241, `recover` 111,
     `singleletter` 110, `receiver` 1.
+  - [x] (2026-12-29) The `receiver` finding is gone: `tokenKindAndCount` names its
+    receiver `self`. The other rules remain for separate pull requests. The
+    generated GraphQL schema is unchanged, `make lint-ci` reports 0 issues,
+    and all 6,282 declared Go tests remain in place. The merged tree's test
+    runs report 0 failures.
 - [ ] Milestone 3.
 - [ ] Milestone 4.
 - [ ] Milestone 5.
@@ -176,6 +181,14 @@ server is deployed and looked at, since a move breaks what no test covers.
   have stopped until the next restart. And a lock released without `defer` stays
   held, which makes `deferunlock` the next rule to clear.
 - `internal/util/periodic` ended the process when a run panicked.
+- On a small build box, the default temporary filesystem filled while the
+  pinned linter checked every package. An on-disk temporary directory lets the
+  check complete without changing the code or its checks. The test suite also
+  needs a short temporary path for Unix sockets and a PDF text extractor for
+  its document tests.
+- GraphQL introspection lists types in a variable order. Sort the lists before
+  comparing schema fingerprints; the receiver rename then yields the same
+  fingerprint on both sides.
 
 ## Decision Log
 
@@ -194,6 +207,8 @@ server is deployed and looked at, since a move breaks what no test covers.
   others do not name.
 - No limit on lines per file or function. Size shows where to look; the reason
   to split is a second job.
+- Rename the lone receiver through Go symbol resolution. It changes only the
+  method's local identifier and leaves every external name unchanged.
 
 ## Outcomes & Retrospective
 

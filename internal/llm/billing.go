@@ -254,10 +254,10 @@ func parseLineItem(lineItem string) parsedLineItem {
 // tokenKindAndCount says which kind of token a line item bills and how many
 // of those tokens the model used that day, or isPriced false for a line item with
 // no price slot or no matching usage.
-func (parsed parsedLineItem) tokenKindAndCount(counts billedTokenCounts) (kind string, tokens float64, isPriced bool) {
-	switch parsed.Kind {
+func (self parsedLineItem) tokenKindAndCount(counts billedTokenCounts) (kind string, tokens float64, isPriced bool) {
+	switch self.Kind {
 	case "input":
-		switch parsed.Medium {
+		switch self.Medium {
 		case "audio":
 			return BilledTokenKindAudioInput, counts.InputAudioTokens, true
 		case "text":
@@ -269,7 +269,7 @@ func (parsed parsedLineItem) tokenKindAndCount(counts billedTokenCounts) (kind s
 	case "cache writes":
 		return BilledTokenKindCacheWrite, counts.InputCacheWriteTokens, true
 	case "output":
-		switch parsed.Medium {
+		switch self.Medium {
 		case "audio":
 			return "", 0, false
 		case "text":
