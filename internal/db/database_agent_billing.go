@@ -62,11 +62,11 @@ func (self *transaction) PutAgentBillingCheck(check *models.AgentBillingCheck) e
 	if changed == nil {
 		changed = []models.AgentPriceChange{}
 	}
-	comparedJSON, err := json.Marshal(compared)
+	comparedJson, err := json.Marshal(compared)
 	if err != nil {
 		return err
 	}
-	changedJSON, err := json.Marshal(changed)
+	changedJson, err := json.Marshal(changed)
 	if err != nil {
 		return err
 	}
@@ -75,7 +75,7 @@ func (self *transaction) PutAgentBillingCheck(check *models.AgentBillingCheck) e
 		VALUES (?, ?, ?, ?::jsonb, ?::jsonb)
 		ON CONFLICT ("provider_name") DO UPDATE SET "checked_at" = EXCLUDED."checked_at",
 		"error_message" = EXCLUDED."error_message", "compared_json" = EXCLUDED."compared_json", "changed_json" = EXCLUDED."changed_json"`,
-		check.ProviderName, check.CheckedAt, check.ErrorMessage, string(comparedJSON), string(changedJSON)).Error
+		check.ProviderName, check.CheckedAt, check.ErrorMessage, string(comparedJson), string(changedJson)).Error
 }
 
 func (self *transaction) GetAgentBillingCheck(providerName string) (*models.AgentBillingCheck, error) {

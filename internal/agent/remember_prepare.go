@@ -144,7 +144,7 @@ func (self *Agent) whenSaid(ctx context.Context, agentId string, evidenceKind mo
 		created := document.CreatedAt
 		return &created
 	}
-	if made, isULID := security.TimeOfULID(itemId); isULID {
+	if made, isUlid := security.TimeOfULID(itemId); isUlid {
 		return &made
 	}
 	return nil

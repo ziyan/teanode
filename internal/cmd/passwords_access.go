@@ -25,24 +25,24 @@ import (
 // circleIDsOfRecipients are the circles the server lists each person as a
 // member of, by user id, read from the recipients of the item's circle shares.
 func circleIDsOfRecipients(shares []*client.PasswordShareView) map[string][]string {
-	circleIDs := map[string][]string{}
+	circleIds := map[string][]string{}
 	for _, share := range shares {
 		if share.GranteeCircleID == nil {
 			continue
 		}
 		for _, recipient := range share.Recipients {
-			circleIDs[recipient.UserID] = append(circleIDs[recipient.UserID], *share.GranteeCircleID)
+			circleIds[recipient.UserID] = append(circleIds[recipient.UserID], *share.GranteeCircleID)
 		}
 	}
-	return circleIDs
+	return circleIds
 }
 
 // isReachedBySealedAccess is whether the item's signed access record lets this
 // recipient have the item, directly or as a member of a circle the record names.
 // A record that is missing, not signed by the owner's devices, or an old one the
 // server showed again reaches nobody.
-func (self *passwordsItem) isReachedBySealedAccess(recipient *client.PasswordRecipientView, circleIDs map[string][]string) bool {
-	return passwords.IsReachedByAccess(self.VerifiedAccess, recipient.UserID, circleIDs[recipient.UserID])
+func (self *passwordsItem) isReachedBySealedAccess(recipient *client.PasswordRecipientView, circleIds map[string][]string) bool {
+	return passwords.IsReachedByAccess(self.VerifiedAccess, recipient.UserID, circleIds[recipient.UserID])
 }
 
 // accessGranteeOf is a grantee as the sealed record writes it.
@@ -287,20 +287,20 @@ func (self *passwordsSession) tellKnownKeysCannotBeUsed(err error) {
 // updateRemembered changes what is written down of an item, and tells the
 // person when it cannot be written. Failing to write it does not stop the
 // command.
-func (self *passwordsSession) updateRemembered(itemID string, change func(remembered *passwordsKnownItem)) {
+func (self *passwordsSession) updateRemembered(itemId string, change func(remembered *passwordsKnownItem)) {
 	known, err := self.knownKeys()
 	if err != nil {
 		return
 	}
-	if err := known.updateItem(itemID, change); err != nil {
-		fmt.Fprintf(os.Stderr, "note: could not write down what is known of %s: %s\n", forTerminal(itemID), forTerminal(err.Error()))
+	if err := known.updateItem(itemId, change); err != nil {
+		fmt.Fprintf(os.Stderr, "note: could not write down what is known of %s: %s\n", forTerminal(itemId), forTerminal(err.Error()))
 	}
 }
 
 // rememberRecord writes down the version and signature of a signed access
 // record, if it is newer than what is written down.
-func (self *passwordsSession) rememberRecord(itemID string, record *passwords.PasswordAccess) {
-	self.updateRemembered(itemID, func(remembered *passwordsKnownItem) {
+func (self *passwordsSession) rememberRecord(itemId string, record *passwords.PasswordAccess) {
+	self.updateRemembered(itemId, func(remembered *passwordsKnownItem) {
 		if record.RecordVersion > remembered.HighestRecordVersion || remembered.HighestRecordMac == "" && record.RecordVersion == remembered.HighestRecordVersion {
 			remembered.HighestRecordVersion = record.RecordVersion
 			remembered.HighestRecordMac = base64.StdEncoding.EncodeToString(record.RecordMac)
@@ -311,10 +311,10 @@ func (self *passwordsSession) rememberRecord(itemID string, record *passwords.Pa
 // rememberSealedFor writes down that this computer gave the item key to these
 // people, or shared the item with them at the person's command (see
 // passwordsKnownItem), and keeps the item in step.
-func (self *passwordsSession) rememberSealedFor(item *passwordsItem, userIDs []string) {
-	for _, userID := range userIDs {
-		if !slices.Contains(item.SealedForUserIDs, userID) {
-			item.SealedForUserIDs = append(slices.Clone(item.SealedForUserIDs), userID)
+func (self *passwordsSession) rememberSealedFor(item *passwordsItem, userIds []string) {
+	for _, userId := range userIds {
+		if !slices.Contains(item.SealedForUserIDs, userId) {
+			item.SealedForUserIDs = append(slices.Clone(item.SealedForUserIDs), userId)
 		}
 	}
 	self.setSealedFor(item, item.SealedForUserIDs)
@@ -322,12 +322,12 @@ func (self *passwordsSession) rememberSealedFor(item *passwordsItem, userIDs []s
 
 // setSealedFor writes down exactly these people as the ones this computer
 // sealed the item for.
-func (self *passwordsSession) setSealedFor(item *passwordsItem, userIDs []string) {
-	userIDs = slices.Clone(userIDs)
-	slices.Sort(userIDs)
-	userIDs = slices.Compact(userIDs)
-	item.SealedForUserIDs = userIDs
-	self.updateRemembered(item.View.ID, func(remembered *passwordsKnownItem) { remembered.SealedForUserIDs = userIDs })
+func (self *passwordsSession) setSealedFor(item *passwordsItem, userIds []string) {
+	userIds = slices.Clone(userIds)
+	slices.Sort(userIds)
+	userIds = slices.Compact(userIds)
+	item.SealedForUserIDs = userIds
+	self.updateRemembered(item.View.ID, func(remembered *passwordsKnownItem) { remembered.SealedForUserIDs = userIds })
 }
 
 // rememberAgentCopy writes down whether this computer itself made the agent's
@@ -366,8 +366,8 @@ var errPasswordsNeedsYou = errors.New("needs you")
 
 // needsYouWords is the line that tells the person which command finishes what
 // was left alone, and why.
-func needsYouWords(itemID, because string) string {
-	return "needs you: teanode passwords rekey " + itemID + " (" + because + ")"
+func needsYouWords(itemId, because string) string {
+	return "needs you: teanode passwords rekey " + itemId + " (" + because + ")"
 }
 
 // namesOf are the names to show for people, joined for a line.
@@ -399,21 +399,21 @@ func circleNamesOfShares(shares []*client.PasswordShareView) map[string]string {
 // circle for the first time: a recipient the record reaches only as a member of
 // a circle, whom this computer never sealed the item for. Who is in a circle is
 // the server's word, so the person is told.
-func (self *passwordsItem) circleMemberLines(record *passwords.PasswordAccess, recipients []*client.PasswordRecipientView, circleIDs map[string][]string, circleNames map[string]string) []string {
+func (self *passwordsItem) circleMemberLines(record *passwords.PasswordAccess, recipients []*client.PasswordRecipientView, circleIds map[string][]string, circleNames map[string]string) []string {
 	var lines []string
 	for _, recipient := range recipients {
 		if slices.Contains(self.SealedForUserIDs, recipient.UserID) || passwords.IsReachedByAccess(record, recipient.UserID, nil) {
 			continue
 		}
-		for _, circleID := range circleIDs[recipient.UserID] {
-			if !passwords.IsReachedByAccess(record, recipient.UserID, []string{circleID}) {
+		for _, circleId := range circleIds[recipient.UserID] {
+			if !passwords.IsReachedByAccess(record, recipient.UserID, []string{circleId}) {
 				continue
 			}
 			name := recipient.Name
 			if name == "" {
 				name = recipient.Username
 			}
-			lines = append(lines, fmt.Sprintf("%s got %s through %s", forTerminal(textFromServer(name)), forTerminal(self.Name()), forTerminal(textFromServer(circleNames[circleID]))))
+			lines = append(lines, fmt.Sprintf("%s got %s through %s", forTerminal(textFromServer(name)), forTerminal(self.Name()), forTerminal(textFromServer(circleNames[circleId]))))
 			break
 		}
 	}

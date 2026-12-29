@@ -169,19 +169,19 @@ func (self *Agent) runTaxMail(ctx context.Context, run *Run) error {
 // TaxMailSummary is what came of a message mailed to the tax document
 // address, in a sentence for the person: the files being read, or why
 // nothing is.
-func TaxMailSummary(copied []*models.AgentAttachment, canReadPDFs bool) string {
+func TaxMailSummary(copied []*models.AgentAttachment, canReadPdfs bool) string {
 	if len(copied) == 0 {
 		return "A message reached your tax document address, but it carries no PDF or picture to read a paystub, a W-2 or a 1099 out of."
 	}
 	names := make([]string, 0, len(copied))
-	hasPDF := false
+	hasPdf := false
 	for _, attachment := range copied {
 		names = append(names, attachment.Name)
-		hasPDF = hasPDF || IsPDFAttachment(attachment)
+		hasPdf = hasPdf || IsPDFAttachment(attachment)
 	}
 	summary := fmt.Sprintf("Received %s at your tax document address (%s) and reading %s as paystubs, W-2s, 1099s or 1098s; they show under Finance, Taxes once read.",
 		countOf(len(copied), "file", "files"), strings.Join(names, ", "), map[bool]string{true: "it", false: "them"}[len(copied) == 1])
-	if hasPDF && !canReadPDFs {
+	if hasPdf && !canReadPdfs {
 		summary += " This server cannot read PDFs, so send a photo or a screenshot of a PDF instead."
 	}
 	return summary

@@ -761,11 +761,11 @@ func (self *transaction) reconcileRetainedRecordingKnowledge(recordingId string)
 		if err := self.tx.Where("recording_id = ? AND agent_document_id > ?", recordingId, documentCursorId).Order("agent_document_id").Limit(250).Find(&references).Error; err != nil {
 			return err
 		}
-		documentIdsByAgentID := map[string][]string{}
+		documentIdsByAgentId := map[string][]string{}
 		for _, reference := range references {
-			documentIdsByAgentID[reference.AgentID] = append(documentIdsByAgentID[reference.AgentID], reference.AgentDocumentID)
+			documentIdsByAgentId[reference.AgentID] = append(documentIdsByAgentId[reference.AgentID], reference.AgentDocumentID)
 		}
-		for agentId, documentIds := range documentIdsByAgentID {
+		for agentId, documentIds := range documentIdsByAgentId {
 			if err := self.reconcileRecordingDocuments(agentId, documentIds); err != nil {
 				return err
 			}

@@ -149,11 +149,11 @@ func (self *Agent) checkProviderPrices(ctx context.Context, tx db.Transaction, n
 	}
 	since := now.Add(-priceCheckWindow)
 
-	baseURL := provider.BaseURL
-	if baseURL == "" {
-		baseURL = llm.OpenAIDefaultBaseURL
+	baseUrl := provider.BaseURL
+	if baseUrl == "" {
+		baseUrl = llm.OpenAIDefaultBaseURL
 	}
-	billing, err := llm.ReadBilling(ctx, &http.Client{Timeout: priceCheckClientTimeout}, baseURL, provider.BillingAPIKey, since)
+	billing, err := llm.ReadBilling(ctx, &http.Client{Timeout: priceCheckClientTimeout}, baseUrl, provider.BillingAPIKey, since)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

@@ -468,12 +468,12 @@ func checkpointThroughs(chunks [][]llm.ChatMessage) []string {
 // isReadOnAfter says the message at position of part index goes on in the
 // message after it, as the next of its parts (partsOfMessage).
 func isReadOnAfter(chunks [][]llm.ChatMessage, index, position int) bool {
-	sourceID := chunks[index][position].SourceID
+	sourceId := chunks[index][position].SourceID
 	if position+1 < len(chunks[index]) {
-		return chunks[index][position+1].SourceID == sourceID
+		return chunks[index][position+1].SourceID == sourceId
 	}
 	if index+1 < len(chunks) && len(chunks[index+1]) > 0 {
-		return chunks[index+1][0].SourceID == sourceID
+		return chunks[index+1][0].SourceID == sourceId
 	}
 	return false
 }
@@ -528,9 +528,9 @@ func (self *AskRun) keepCompaction(ctx context.Context, noteId *string, note, th
 }
 
 // positionOfSource is where in the history the stored message is, or -1.
-func positionOfSource(history []llm.ChatMessage, sourceID string) int {
+func positionOfSource(history []llm.ChatMessage, sourceId string) int {
 	for index, message := range history {
-		if message.SourceID == sourceID {
+		if message.SourceID == sourceId {
 			return index
 		}
 	}

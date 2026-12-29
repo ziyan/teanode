@@ -993,14 +993,14 @@ func foundPlaceLine(found *client.FoundPlace) string {
 	return mapName
 }
 
-func foundPlaceRows(found []*client.FoundPlace, isUSUnits bool) [][]string {
+func foundPlaceRows(found []*client.FoundPlace, isUsUnits bool) [][]string {
 	rows := make([][]string, 0, len(found))
 	for _, each := range found {
 		yours := ""
 		if each.PlaceID != nil {
 			yours = *each.PlaceID
 		}
-		rows = append(rows, []string{foundPlaceLine(each), each.OSMCategory, distanceWords(each.DistanceMeters, isUSUnits), yours})
+		rows = append(rows, []string{foundPlaceLine(each), each.OSMCategory, distanceWords(each.DistanceMeters, isUsUnits), yours})
 	}
 	return rows
 }
@@ -1074,12 +1074,12 @@ func runLocationSearch(ctx context.Context, command *cli.Command) error {
 	return nil
 }
 
-func addressRows(found []*client.FoundPlace, isUSUnits bool) [][]string {
+func addressRows(found []*client.FoundPlace, isUsUnits bool) [][]string {
 	rows := make([][]string, 0, len(found))
 	for _, each := range found {
 		distance := "-"
 		if each.DistanceMeters > 0 {
-			distance = distanceWords(each.DistanceMeters, isUSUnits)
+			distance = distanceWords(each.DistanceMeters, isUsUnits)
 		}
 		rows = append(rows, []string{each.AddressText, fmt.Sprintf("%.5f", each.LatitudeDegrees), fmt.Sprintf("%.5f", each.LongitudeDegrees), distance})
 	}
@@ -1477,10 +1477,10 @@ func tripSpanWords(trip *client.Trip) string {
 
 // tripLegWords is the legs of a trip as "walk 0.6 km, car 11.8 km", marking a
 // way that was corrected, as the dashboard does.
-func tripLegWords(trip *client.Trip, isUSUnits bool) string {
+func tripLegWords(trip *client.Trip, isUsUnits bool) string {
 	words := make([]string, 0, len(trip.Legs))
 	for _, leg := range trip.Legs {
-		each := leg.TravelMode + " " + distanceWords(leg.DistanceMeters, isUSUnits)
+		each := leg.TravelMode + " " + distanceWords(leg.DistanceMeters, isUsUnits)
 		if leg.IsTravelModeCorrected {
 			each += " (corrected)"
 		}
@@ -1575,7 +1575,7 @@ func runLocationTrips(ctx context.Context, command *cli.Command) error {
 		fmt.Println("no trips in that range")
 		return nil
 	}
-	isUSUnits := usesUSUnits(ctx, connection)
+	isUsUnits := usesUSUnits(ctx, connection)
 	rows := make([][]string, 0, len(page.Trips))
 	for _, trip := range page.Trips {
 		fromName, toName := "somewhere", "somewhere"
@@ -1586,8 +1586,8 @@ func runLocationTrips(ctx context.Context, command *cli.Command) error {
 			toName = placeLine(trip.ToPlace)
 		}
 		rows = append(rows, []string{
-			tripSpanWords(trip), fromName + " to " + toName, distanceWords(trip.DistanceMeters, isUSUnits),
-			timeWords(time.Duration(trip.DurationSeconds) * time.Second), tripLegWords(trip, isUSUnits), tripLegIDWords(trip),
+			tripSpanWords(trip), fromName + " to " + toName, distanceWords(trip.DistanceMeters, isUsUnits),
+			timeWords(time.Duration(trip.DurationSeconds) * time.Second), tripLegWords(trip, isUsUnits), tripLegIDWords(trip),
 		})
 	}
 	if err := printTable([]string{"time", "route", "distance", "duration", "legs", "leg ids"}, rows); err != nil {
@@ -1689,7 +1689,7 @@ func runLocationTravel(ctx context.Context, command *cli.Command) error {
 		fmt.Println("no travel in that range")
 		return nil
 	}
-	isUSUnits := usesUSUnits(ctx, connection)
+	isUsUnits := usesUSUnits(ctx, connection)
 	// One row per period, one column per way of travel that appears.
 	distances := map[string]map[string]float64{}
 	isModeUsed := map[string]bool{}
@@ -1730,7 +1730,7 @@ func runLocationTravel(ctx context.Context, command *cli.Command) error {
 		for _, mode := range modes {
 			cell := ""
 			if meters, isFound := distances[periodStartDay][mode]; isFound {
-				cell = distanceWords(meters, isUSUnits)
+				cell = distanceWords(meters, isUsUnits)
 			}
 			row = append(row, cell)
 		}
@@ -1746,11 +1746,11 @@ func runLocationTravel(ctx context.Context, command *cli.Command) error {
 		if isOtherUsed {
 			cell := ""
 			if isOtherFound {
-				cell = distanceWords(otherMeters, isUSUnits)
+				cell = distanceWords(otherMeters, isUsUnits)
 			}
 			row = append(row, cell)
 		}
-		rows = append(rows, append(row, distanceWords(totalMeters, isUSUnits)))
+		rows = append(rows, append(row, distanceWords(totalMeters, isUsUnits)))
 	}
 	return printTable(headers, rows)
 }

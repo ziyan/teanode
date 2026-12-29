@@ -70,9 +70,9 @@ func runServicesAssistant(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	variables := map[string]any{"kind": command.String("kind")}
-	baseURL := strings.TrimSpace(command.String("base-url"))
-	if baseURL != "" {
-		variables["baseUrl"] = baseURL
+	baseUrl := strings.TrimSpace(command.String("base-url"))
+	if baseUrl != "" {
+		variables["baseUrl"] = baseUrl
 	}
 	if model := strings.TrimSpace(command.String("model")); model != "" {
 		variables["model"] = model
@@ -84,7 +84,7 @@ func runServicesAssistant(ctx context.Context, command *cli.Command) error {
 			return fmt.Errorf("cannot read the API key: %w", err)
 		}
 		apiKey = strings.TrimSpace(string(contents))
-	} else if baseURL == "" {
+	} else if baseUrl == "" {
 		if apiKey, err = ReadSecret("API key: "); err != nil {
 			return err
 		}

@@ -84,8 +84,8 @@ func (recordingPartModel) TableName() string { return "recording_media_part" }
 func recordingFromModel(row *recordingModel) *models.Recording {
 	recordedAt := row.RecordedAt
 	if recordedAt != nil {
-		recordedAtUTC := recordedAt.UTC()
-		recordedAt = &recordedAtUTC
+		recordedAtUtc := recordedAt.UTC()
+		recordedAt = &recordedAtUtc
 	}
 	return &models.Recording{ID: row.ID, UserID: optionalString(row.UserID), CreatedAt: row.CreatedAt.UTC(), UpdatedAt: row.UpdatedAt.UTC(), RecordedAt: recordedAt, ClientRecordingID: row.ClientRecordingID, RecordingTitle: row.RecordingTitle, RecordingTitleSource: row.RecordingTitleSource, RecordingSummary: row.RecordingSummary, RecordingOrigin: row.RecordingOrigin, RecordingCaptureState: row.RecordingCaptureState, TimelineDurationMS: row.TimelineDurationMS, CaptureGaps: row.CaptureGaps, SourceGeneration: row.SourceGeneration, ChatCallID: optionalString(row.ChatCallID), DeletedAt: row.DeletedAt}
 }

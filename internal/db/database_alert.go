@@ -654,15 +654,15 @@ func (self *transaction) UpsertAgentFollowUp(followUp *models.AgentFollowUp) (*m
 			return kept, err == nil, err
 		}
 		existing := &found[0]
-		var knownIDs []string
-		if err := decodeJSON(existing.SourceItemIDs, &knownIDs); err != nil {
+		var knownIds []string
+		if err := decodeJSON(existing.SourceItemIDs, &knownIds); err != nil {
 			return nil, false, fmt.Errorf("db: cannot read the messages of follow-up %q: %w", existing.ID, err)
 		}
-		var newIDs []string
-		if err := decodeJSON(incoming.SourceItemIDs, &newIDs); err != nil {
+		var newIds []string
+		if err := decodeJSON(incoming.SourceItemIDs, &newIds); err != nil {
 			return nil, false, err
 		}
-		sourceItemIds, err := encodeStrings(uniqueStrings(append(knownIDs, newIDs...)))
+		sourceItemIds, err := encodeStrings(uniqueStrings(append(knownIds, newIds...)))
 		if err != nil {
 			return nil, false, err
 		}
