@@ -34,7 +34,7 @@ func (self *catalog) List(ctx context.Context) ([]mcp.Tool, error) {
 func (self *catalog) Call(ctx context.Context, name string, arguments json.RawMessage) (Answer, error) {
 	self.called, self.arguments = name, string(arguments)
 	if name == "broken" {
-		return Answer{}, errors.New("the roof fell in")
+		return Answer{}, errors.New("mcpserve: the roof fell in")
 	}
 	if name == "camera" {
 		return Answer{Text: "the picture follows", Images: []AnswerImage{{MediaType: "image/png", Data: []byte("not really a png")}}}, nil
@@ -52,14 +52,14 @@ type pipe struct {
 func (self *pipe) Call(ctx context.Context, request *mcp.Request) (*mcp.Response, error) {
 	response := self.server.Handle(ctx, request)
 	if response == nil {
-		return nil, errors.New("the server said nothing to a request that has an id")
+		return nil, errors.New("mcpserve: the server said nothing to a request that has an id")
 	}
 	return response, nil
 }
 
 func (self *pipe) Notify(ctx context.Context, notification *mcp.Request) error {
 	if response := self.server.Handle(ctx, notification); response != nil {
-		return errors.New("the server answered a notification")
+		return errors.New("mcpserve: the server answered a notification")
 	}
 	return nil
 }

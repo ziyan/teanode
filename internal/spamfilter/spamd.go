@@ -19,7 +19,7 @@ type spamd struct {
 func NewSpamd(host string, port uint16) (Filter, error) {
 	client, err := spamc.Open(&spamc.Settings{Host: host, Port: port})
 	if err != nil {
-		return nil, fmt.Errorf("cannot connect to spamd at %s:%d: %w", host, port, err)
+		return nil, fmt.Errorf("spamfilter: cannot connect to spamd at %s:%d: %w", host, port, err)
 	}
 	return &spamd{client: client}, nil
 }

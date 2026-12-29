@@ -106,7 +106,7 @@ func TestRateLimitIsNotAskedAgain(test *testing.T) {
 func TestSpentPlanStaysHeldBetweenQuestions(test *testing.T) {
 	now := time.Date(2031, 3, 4, 10, 0, 0, 0, time.UTC)
 	hold := &providerHold{}
-	limit := &LimitError{Provider: "plan", Until: now.Add(planRecheckInterval), ResetsAt: now.Add(5 * 24 * time.Hour), Err: errors.New("spent")}
+	limit := &LimitError{Provider: "plan", Until: now.Add(planRecheckInterval), ResetsAt: now.Add(5 * 24 * time.Hour), Err: errors.New("llm: spent")}
 	hold.extend(limit, limit)
 	held, isHeld := hold.limitAt("plan", "", now.Add(planRecheckInterval+time.Minute))
 	if !isHeld || !held.LimitError().BackAt().Equal(limit.ResetsAt) {

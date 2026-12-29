@@ -188,7 +188,7 @@ func pieceUploadClient(test *testing.T, failedRequestCount int, requestCount *in
 		defer mutex.Unlock()
 		*requestCount++
 		if *requestCount <= failedRequestCount {
-			return nil, fmt.Errorf("connection reset")
+			return nil, fmt.Errorf("client: connection reset")
 		}
 		var answered any
 		switch {

@@ -57,7 +57,7 @@ func TestStorageModeOutageAndCrossInstanceRead(test *testing.T) {
 	firstInstance := &filesystem{settings: &Settings{Mode: "shared"}, mirror: objectStore}
 	secondInstance := &filesystem{settings: &Settings{Mode: "shared"}, mirror: objectStore}
 	localInstance := &filesystem{settings: &Settings{Mode: "local", Directory: test.TempDir()}, mirror: objectStore}
-	objectStore.operationError = errors.New("object store unavailable")
+	objectStore.operationError = errors.New("storage: object store unavailable")
 	for _, operation := range []struct {
 		operationName string
 		put           func(Storage, string) error
@@ -76,7 +76,7 @@ func TestStorageModeOutageAndCrossInstanceRead(test *testing.T) {
 		}},
 	} {
 		test.Run(operation.operationName, func(test *testing.T) {
-			objectStore.operationError = errors.New("object store unavailable")
+			objectStore.operationError = errors.New("storage: object store unavailable")
 			if err := operation.put(firstInstance, "failed-write"); !errors.Is(err, objectStore.operationError) {
 				test.Fatalf("shared write did not return outage: %v", err)
 			}

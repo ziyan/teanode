@@ -299,11 +299,11 @@ func (unreadableSignInStore) WhileLocked(ctx context.Context, _ string, work fun
 	return work(ctx)
 }
 func (unreadableSignInStore) LoadRefreshToken(context.Context, string) (string, error) {
-	return "", errors.New("the database is down")
+	return "", errors.New("llm: the database is down")
 }
 func (unreadableSignInStore) LoadAccessToken(context.Context, string) (*SignInAccessToken, error) {
-	return nil, errors.New("the database is down")
+	return nil, errors.New("llm: the database is down")
 }
 func (unreadableSignInStore) Save(context.Context, string, string, *SignInAccessToken) error {
-	return errors.New("the database is down")
+	return errors.New("llm: the database is down")
 }

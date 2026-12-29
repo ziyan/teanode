@@ -20,7 +20,7 @@ type flakyStorage struct {
 func (self *flakyStorage) Put(context.Context, string, []string, []byte) error {
 	self.attempts++
 	if self.attempts <= self.failures {
-		return errors.New("the object store is not answering")
+		return errors.New("mx: the object store is not answering")
 	}
 	return nil
 }

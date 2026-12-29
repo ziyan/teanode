@@ -259,7 +259,7 @@ func TestConcurrentObservedReadsWriteOneAuditRow(test *testing.T) {
 	later := now.Add(time.Hour)
 	holding := make(chan struct{})
 	release := make(chan struct{})
-	errRolledBack := errors.New("rolled back")
+	errRolledBack := errors.New("db_test: rolled back")
 	waitGroup.Add(1)
 	go func() {
 		defer waitGroup.Done()

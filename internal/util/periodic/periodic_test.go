@@ -20,7 +20,7 @@ func TestARunThatPanicsIsFollowedByTheNext(t *testing.T) {
 		runCount++
 		switch runCount {
 		case 1:
-			panic("a bug")
+			panic("periodic_test: a bug")
 		case 2:
 			close(hasRunAgain)
 		}

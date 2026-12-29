@@ -12,7 +12,7 @@ import (
 
 func TestAnUploadTheServerHasNoRoomForIsAnsweredWithAWait(test *testing.T) {
 	recorder := httptest.NewRecorder()
-	full := fmt.Errorf("storage: cannot upload fixture: %w", &fs.PathError{Op: "write", Path: "blobs/fixture", Err: syscall.ENOSPC})
+	full := fmt.Errorf("photo: storage: cannot upload fixture: %w", &fs.PathError{Op: "write", Path: "blobs/fixture", Err: syscall.ENOSPC})
 	(&Store{}).writeProblem(recorder, full)
 	if recorder.Code != http.StatusInsufficientStorage {
 		test.Fatalf("status = %d, want %d", recorder.Code, http.StatusInsufficientStorage)

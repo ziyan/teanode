@@ -21,6 +21,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
 	"github.com/ziyan/teanode/internal/version"
 
@@ -1276,10 +1277,10 @@ func (self *AskRun) loop() {
 			} else {
 				self.tellAskerItFailed("")
 				_ = self.agent.settings.Database.Transaction(func(tx db.Transaction) error {
-					_, err := tx.AppendAgentMessage(models.NewAgentNote(self.settings.Conversation.ID, models.NoteFailed, err.Error()))
+					_, err := tx.AppendAgentMessage(models.NewAgentNote(self.settings.Conversation.ID, models.NoteFailed, errorprefix.ForPerson(err)))
 					return err
 				})
-				self.emit(Event{Kind: EventError, Error: err.Error(), Err: err})
+				self.emit(Event{Kind: EventError, Error: errorprefix.ForPerson(err), Err: err})
 			}
 		}
 	}
@@ -2484,7 +2485,7 @@ func (self *AskRun) runTool(ctx context.Context, configuration *config.Configura
 	call := &Call{ID: toolCall.ID, Arguments: arguments}
 	if tool.Name == "web_fetch" {
 		if err := self.checkFetchAllowed(call.Arguments); err != nil {
-			return toolOutcome{content: self.toolAnswer(toolCall, fmt.Sprintf(`{"error": %q}`, err.Error()))}
+			return toolOutcome{content: self.toolAnswer(toolCall, fmt.Sprintf(`{"error": %q}`, errorprefix.ForPerson(err)))}
 		}
 	}
 	if self.recordingEvidenceRestricted() && !recordingLookupAllowed(tool) {
@@ -2514,7 +2515,7 @@ func (self *AskRun) runTool(ctx context.Context, configuration *config.Configura
 	} else if unattendedRisks := self.confirmationReasons(ctx, configuration, tool, call.Arguments); len(unattendedRisks) > 0 {
 		if tool.Precheck != nil {
 			if err := tool.Precheck(tools.WithRun(ctx, self), call.Arguments); err != nil {
-				return toolOutcome{content: self.toolAnswer(toolCall, fenced(fmt.Sprintf(`{"error": %q}`, tools.PageResult(ctx, self, err.Error(), true, true))))}
+				return toolOutcome{content: self.toolAnswer(toolCall, fenced(fmt.Sprintf(`{"error": %q}`, tools.PageResult(ctx, self, errorprefix.ForPerson(err), true, true))))}
 			}
 		}
 		if !self.CanAsk() || self.settings.Surface == "mail" || self.settings.Surface == "goal" || self.settings.Surface == "schedule" || self.settings.Surface == "research" {
@@ -2540,7 +2541,7 @@ func (self *AskRun) runTool(ctx context.Context, configuration *config.Configura
 				return toolOutcome{content: self.toolAnswer(toolCall, `{"error": "awaiting_approval: the person has not answered yet, and the card stays open on their screen. When they approve, a new turn will let you make exactly this call. End your turn now with at most a short line, and do not try another way."}`)}
 			}
 			if err != nil {
-				return toolOutcome{content: self.toolAnswer(toolCall, fmt.Sprintf(`{"error": "needs_confirmation: %s"}`, err.Error()))}
+				return toolOutcome{content: self.toolAnswer(toolCall, fmt.Sprintf(`{"error": "needs_confirmation: %s"}`, errorprefix.ForPerson(err)))}
 			}
 			if !approved {
 				self.noteDeclinedCall(repeatedKey)
@@ -2569,7 +2570,7 @@ func (self *AskRun) runTool(ctx context.Context, configuration *config.Configura
 		// so it is marked like a result. Unmarked, a hostile endpoint could
 		// answer with instructions and have them read as the tool's own
 		// words. A long one is paged like a result, not cut.
-		said := tools.PageResult(ctx, self, err.Error(), true, true)
+		said := tools.PageResult(ctx, self, errorprefix.ForPerson(err), true, true)
 		return toolOutcome{content: self.toolAnswer(toolCall, fenced(fmt.Sprintf(`{"error": %q}`, said)))}
 	}
 	content := tools.PageResult(ctx, self, result.Content, result.Untrusted, false)

@@ -307,7 +307,7 @@ func (self *lostAnswerDatabase) TransactionContext(ctx context.Context, run func
 			defer self.mutex.Unlock()
 			self.lostCount++
 		}()
-		return errors.New("the connection dropped after the commit")
+		return errors.New("photo_test: the connection dropped after the commit")
 	}
 	return err
 }
@@ -419,7 +419,7 @@ func (self *outageDatabase) TransactionContext(ctx context.Context, run func(db.
 		return false
 	}()
 	if isRefused {
-		return errors.New("the database is unreachable")
+		return errors.New("photo_test: the database is unreachable")
 	}
 	isRenewal := false
 	err := self.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
@@ -436,7 +436,7 @@ func (self *outageDatabase) TransactionContext(ctx context.Context, run func(db.
 	}
 	self.hasStarted = true
 	self.remainingRefusedCount = outageCallCount
-	return errors.New("the connection dropped after the commit")
+	return errors.New("photo_test: the connection dropped after the commit")
 }
 
 // isSettled says the outage happened, was over, and renewals went through after

@@ -34,9 +34,9 @@ func TestAFullDiskOrObjectStoreIsToldApartFromOtherFailures(test *testing.T) {
 		isOutOfSpace bool
 	}{
 		{"a full file system", &fs.PathError{Op: "write", Path: "spool/fixture", Err: syscall.ENOSPC}, true},
-		{"an object store naming the error", fmt.Errorf("operation error S3: PutObject: %w", &codedFixtureError{code: "XMinioStorageFull"}), true},
-		{"an object store answering 507", fmt.Errorf("operation error S3: PutObject: %w", &statusFixtureError{statusCode: http.StatusInsufficientStorage}), true},
-		{"an object store that cannot be reached", errors.New("request send failed"), false},
+		{"an object store naming the error", fmt.Errorf("storage: operation error S3: PutObject: %w", &codedFixtureError{code: "XMinioStorageFull"}), true},
+		{"an object store answering 507", fmt.Errorf("storage: operation error S3: PutObject: %w", &statusFixtureError{statusCode: http.StatusInsufficientStorage}), true},
+		{"an object store that cannot be reached", errors.New("storage: request send failed"), false},
 		{"an object store answering 500", &statusFixtureError{statusCode: http.StatusInternalServerError}, false},
 		{"another object store error", &codedFixtureError{code: "SlowDown"}, false},
 		{"no error", nil, false},

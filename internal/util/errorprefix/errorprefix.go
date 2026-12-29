@@ -29,7 +29,9 @@ func ForPerson(err error) string {
 	case interface{ Unwrap() error }:
 		replaceCause(wrapped.Unwrap())
 	}
-	for _, prefix := range [...]string{"computer: "} {
+	for _, prefix := range [...]string{
+		"commands: ", "computer: ", "emoji: ", "health: ", "scheduling: ", "spamfilter: ",
+	} {
 		if withoutPrefix, hasPrefix := strings.CutPrefix(text, prefix); hasPrefix {
 			return withoutPrefix
 		}

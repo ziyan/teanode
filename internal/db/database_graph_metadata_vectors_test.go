@@ -264,7 +264,7 @@ func TestGraphGuardedVectorWriteAndPageEditSerialize(t *testing.T) {
 				return err
 			}
 			if count != 2 {
-				return errors.New("guarded vectors were not written")
+				return errors.New("db_test: guarded vectors were not written")
 			}
 			close(vectorWritten)
 			<-release
@@ -386,7 +386,7 @@ func TestGraphMetadataVectorInvalidationRollsBack(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	rollback := errors.New("rollback")
+	rollback := errors.New("db_test: rollback")
 	err := database.Transaction(func(tx db.Transaction) error {
 		changed := *node
 		changed.Name = "After"

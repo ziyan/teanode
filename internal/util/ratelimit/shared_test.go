@@ -96,7 +96,7 @@ func TestSharedBucketAcceptsAVeryLongKey(t *testing.T) {
 func TestSharedRegistryRefusesWhenTheDatabaseFails(t *testing.T) {
 	t.Parallel()
 	registry := ratelimit.NewSharedRegistry("sign-in", 1, 10, func(context.Context, func(ratelimit.TokenStore) error) error {
-		return errors.New("the database is down")
+		return errors.New("ratelimit_test: the database is down")
 	})
 
 	if registry.Allow("203.0.113.5") {

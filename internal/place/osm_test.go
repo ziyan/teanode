@@ -666,7 +666,7 @@ func TestTheLimiterGoesAheadWhenTheSharedLimitCannotBeAsked(t *testing.T) {
 	t.Parallel()
 
 	limit := &limiter{interval: time.Millisecond, takeClusterTurn: func(context.Context) (bool, error) {
-		return false, errors.New("the database is away")
+		return false, errors.New("place: the database is away")
 	}}
 	if err := limit.wait(context.Background()); err != nil {
 		t.Fatalf("wait: %s", err)

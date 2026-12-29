@@ -125,7 +125,7 @@ func (self *cutTheAnswer) RoundTrip(request *http.Request) (*http.Response, erro
 		if err == nil {
 			_ = response.Body.Close()
 		}
-		return nil, errors.New("the answer did not come in time")
+		return nil, errors.New("client: the answer did not come in time")
 	}
 	return self.base.RoundTrip(request)
 }
