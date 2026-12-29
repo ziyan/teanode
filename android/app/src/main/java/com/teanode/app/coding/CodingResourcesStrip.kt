@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -111,8 +112,10 @@ private fun CodingAccountRing(account: TeamAccount, modifier: Modifier = Modifie
             }
             if (timeText != null) {
                 val spokenTime = stringResource(R.string.coding_status_back_at, timeText)
-                Text(stringResource(R.string.coding_status_back), style = MaterialTheme.typography.labelSmall, color = warningColor)
-                Text(timeText, Modifier.semantics { contentDescription = spokenTime }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(stringResource(R.string.coding_status_back), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelSmall, color = warningColor)
+                Text(timeText, Modifier.fillMaxWidth().semantics { contentDescription = spokenTime }, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall, color = warningColor)
             }
         }
