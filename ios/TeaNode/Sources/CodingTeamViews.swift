@@ -382,6 +382,11 @@ struct CodingTeamSessionLink: View {
                 if let fraction = session.progressFraction {
                     CodingProgressBar(fraction: fraction, words: session.progressText ?? "")
                 }
+                if !session.retiringAssignmentId.isEmpty {
+                    Label("Closes once it is done", systemImage: "archivebox")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 if !unsaidChanges.isEmpty {
                     CodingChangeLinks(changes: unsaidChanges)
                 }

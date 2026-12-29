@@ -111,7 +111,7 @@ func (self *Agent) WatchCodingTeam(ctx context.Context, agentId string, ask *Cod
 			return err
 		}
 		for _, each := range all {
-			if !isWatchOf(each, watcher) || each.WatchKind == models.CodingWatchGoals {
+			if !isWatchOf(each, watcher) || each.WatchKind == models.CodingWatchGoals || each.WatchKind == models.CodingWatchNote {
 				continue
 			}
 			// The same one again starts from now.
@@ -362,7 +362,7 @@ func (self *Agent) tellWatchersOf(ctx context.Context, agentId string, view *tea
 		}
 		opening := "TeaNode, as you asked:"
 		isGoalNews := func(look *watchLook) bool { return look.watch.WatchKind == models.CodingWatchGoals }
-		if !slices.ContainsFunc(looksOf[watcher], func(look *watchLook) bool { return !isGoalNews(look) }) {
+		if !slices.ContainsFunc(looksOf[watcher], func(look *watchLook) bool { return !isGoalNews(look) && look.watch.WatchKind != models.CodingWatchNote }) {
 			opening = "TeaNode, to you as the lead:"
 		}
 		message := opening + " " + strings.Join(news, ". ") + "."
@@ -415,6 +415,9 @@ func (self *Agent) keepWatchLook(ctx context.Context, agentId string, look *watc
 func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamView, watcher *TeamSession, watch *models.CodingWatch, now time.Time) *watchLook {
 	look := &watchLook{watch: watch, seenStates: map[string]string{}}
 	switch watch.WatchKind {
+	case models.CodingWatchNote:
+		look.newsLines, look.isOver = []string{watch.TargetName}, true
+		return look
 	case models.CodingWatchChange:
 		repositoryUrl, changeNumber := repositoryOfChange(watch.ChangeURL)
 		work, err := self.repositoryWork(ctx, agentId, repositoryUrl, changeNumber, view.sessions, watch.CreatedAt)

@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -49,6 +50,7 @@ import com.teanode.app.ui.components.TeaNodeScreen
 import com.teanode.app.ui.components.TeaNodeSectionHeader
 import com.teanode.kit.coding.HerdrHooksSetup
 import com.teanode.kit.coding.codingContextPreview
+import com.teanode.kit.coding.openCodingSession
 import com.teanode.kit.coding.openHerdrSession
 import com.teanode.kit.coding.setUpHerdrHooks
 import kotlinx.coroutines.launch
@@ -213,7 +215,7 @@ fun CodingPreviewScreen(onBack: () -> Unit) {
 
 /** Starts Claude Code or Codex in a new herdr pane, in a directory on one of the person's computers. */
 @Composable
-fun CodingOpenScreen(onBack: () -> Unit, onOpened: (computer: String, paneId: String) -> Unit) {
+fun CodingOpenScreen(projectId: String = "", onBack: () -> Unit, onOpened: (computer: String, paneId: String) -> Unit) {
     val connection = LocalConnection.current
     val snackbar = LocalSnackbar.current
     val model = rememberCodingModel(connection)
@@ -225,16 +227,25 @@ fun CodingOpenScreen(onBack: () -> Unit, onOpened: (computer: String, paneId: St
     var agentName by remember { mutableStateOf("") }
     var shouldSkipPermissions by remember { mutableStateOf(false) }
     var isOpening by remember { mutableStateOf(false) }
-    val chosenComputer = computer.ifEmpty { computerNames.firstOrNull() ?: "" }
+    val folders = if (projectId.isEmpty()) emptyList() else rememberCodingTeamModel().team?.projects?.firstOrNull { each -> each.id == projectId }?.projectFolders.orEmpty()
+    // The place in folders, or their number for another one.
+    var folderIndex by remember { mutableStateOf(0) }
+    val chosenFolder = folders.getOrNull(folderIndex)
+    val chosenComputer = chosenFolder?.computerName ?: computer.ifEmpty { computerNames.firstOrNull() ?: "" }
+    val chosenDirectory = chosenFolder?.workingDirectory ?: directory.trim()
 
     fun open() {
         isOpening = true
         scope.launch {
             try {
-                val opened = connection.openHerdrSession(
-                    chosenComputer, directory = directory.trim(), codingAgentKind = codingAgentKind,
-                    agentName = agentName.trim().ifEmpty { null }, shouldSkipPermissions = shouldSkipPermissions,
-                )
+                val name = agentName.trim().ifEmpty { null }
+                val opened = if (projectId.isEmpty()) {
+                    connection.openHerdrSession(
+                        chosenComputer, directory = chosenDirectory, codingAgentKind = codingAgentKind, agentName = name, shouldSkipPermissions = shouldSkipPermissions,
+                    )
+                } else {
+                    connection.openCodingSession(projectId, chosenComputer, chosenDirectory, codingAgentKind, name, shouldSkipPermissions)
+                }
                 model.upsert(opened)
                 onOpened(opened.computer, opened.paneId)
             } catch (error: Throwable) {
@@ -249,11 +260,20 @@ fun CodingOpenScreen(onBack: () -> Unit, onOpened: (computer: String, paneId: St
         title = stringResource(R.string.coding_open_title), onBack = onBack,
         actions = {
             if (isOpening) CircularProgressIndicator(Modifier.padding(end = 16.dp).size(20.dp), strokeWidth = 2.dp)
-            else TextButton(onClick = { open() }, enabled = directory.trim().isNotEmpty() && chosenComputer.isNotEmpty()) { Text(stringResource(R.string.coding_open)) }
+            else TextButton(onClick = { open() }, enabled = chosenDirectory.isNotEmpty() && chosenComputer.isNotEmpty()) { Text(stringResource(R.string.coding_open)) }
         },
     ) { contentPadding ->
         Column(Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (computerNames.size > 1) {
+            if (folders.isNotEmpty()) {
+                val anotherText = stringResource(R.string.coding_another_folder)
+                ChoiceButton(stringResource(R.string.coding_folder), chosenFolder?.let { folder -> folder.computerName + ": " + folder.workingDirectory } ?: anotherText) { close ->
+                    folders.forEachIndexed { index, folder ->
+                        DropdownMenuItem(text = { Text(folder.computerName + ": " + folder.workingDirectory) }, onClick = { close(); folderIndex = index })
+                    }
+                    DropdownMenuItem(text = { Text(anotherText) }, onClick = { close(); folderIndex = folders.size })
+                }
+            }
+            if (chosenFolder == null && computerNames.size > 1) {
                 Text(stringResource(R.string.coding_computer), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     computerNames.forEach { name -> FilterChip(selected = chosenComputer == name, onClick = { computer = name }, label = { Text(name) }) }
@@ -265,11 +285,13 @@ fun CodingOpenScreen(onBack: () -> Unit, onOpened: (computer: String, paneId: St
                     SegmentedButton(selected = codingAgentKind == kind, onClick = { codingAgentKind = kind }, shape = SegmentedButtonDefaults.itemShape(index, 2)) { Text(name) }
                 }
             }
-            OutlinedTextField(
-                directory, { directory = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.coding_directory)) }, placeholder = { Text("~/src/example") },
-                singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-            )
+            if (chosenFolder == null) {
+                OutlinedTextField(
+                    directory, { directory = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.coding_directory)) }, placeholder = { Text("~/src/example") },
+                    singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+                )
+            }
             OutlinedTextField(
                 agentName, { agentName = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.coding_name_in_herdr)) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),

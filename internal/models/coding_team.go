@@ -147,6 +147,11 @@ const (
 	CodingAssignmentSent              CodingAssignmentStatus = "sent"
 	CodingAssignmentFailed            CodingAssignmentStatus = "failed"
 	CodingAssignmentCanceled          CodingAssignmentStatus = "canceled"
+	// CodingAssignmentWaitingToRetire is no work: the session is closed once
+	// it is done with what it has.
+	CodingAssignmentWaitingToRetire CodingAssignmentStatus = "waiting_to_retire"
+	CodingAssignmentRetired         CodingAssignmentStatus = "retired"
+	CodingAssignmentRetireFailed    CodingAssignmentStatus = "retire_failed"
 )
 
 // CodingAssignment is a task on its way into a session: its name, its goal and
@@ -203,11 +208,14 @@ const (
 	// CodingWatchGoals is the goals of a project's sessions, for its lead.
 	// Nobody asks for it: TeaNode keeps it for every lead.
 	CodingWatchGoals CodingWatchKind = "goals"
+	// CodingWatchNote is something a lead is told once, as soon as it can be:
+	// the note is its TargetName.
+	CodingWatchNote CodingWatchKind = "note"
 )
 
 // IsValid says whether it is one of them.
 func (self CodingWatchKind) IsValid() bool {
-	return self == CodingWatchSession || self == CodingWatchProject || self == CodingWatchChange || self == CodingWatchGoals
+	return self == CodingWatchSession || self == CodingWatchProject || self == CodingWatchChange || self == CodingWatchGoals || self == CodingWatchNote
 }
 
 // CodingWatch is what a session asked to be told of, so that it does not look

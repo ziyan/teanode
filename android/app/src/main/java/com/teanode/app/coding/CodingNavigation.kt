@@ -14,6 +14,7 @@ private const val AGENTS_ROUTE = "coding/agents/{computer}/{paneId}"
 private const val PROJECT_ROUTE = "coding/project/{projectId}"
 private const val ASSIGN_ROUTE = "coding/assign?handoff={handoff}&account={account}"
 private const val SETTINGS_ROUTE = "coding/project-settings?project={project}&suggested={suggested}"
+private const val OPEN_ROUTE = "coding/open?project={project}"
 private const val PROMPTS_ROUTE = "coding/prompts/{projectId}"
 internal const val CODING_PROJECTS_ROUTE = "coding/projects"
 internal const val CODING_QUESTIONS_ROUTE = "coding/questions"
@@ -30,6 +31,9 @@ internal fun codingAssignRoute(isHandoff: Boolean = false, accountKey: String = 
 /** The settings of a project, or of a new one when [projectId] is empty, made of the sessions of [suggestedRepository] if one is given. */
 internal fun codingProjectSettingsRoute(projectId: String, suggestedRepository: String = ""): String =
     "coding/project-settings?project=${Uri.encode(projectId)}&suggested=${Uri.encode(suggestedRepository)}"
+
+/** What opens a new session, of a project when [projectId] is given. */
+internal fun codingOpenRoute(projectId: String = ""): String = "coding/open?project=${Uri.encode(projectId)}"
 
 internal fun codingPromptsRoute(projectId: String): String = "coding/prompts/${Uri.encode(projectId)}"
 
@@ -70,8 +74,8 @@ fun NavGraphBuilder.codingRoutes(navigator: AppNavigator) {
     }
     composable(CODING_PROJECTS_ROUTE, deepLinks = Routes.deepLinks(CODING_PROJECTS_ROUTE)) { CodingProjectsScreen(onBack = { navigator.back() }) }
     composable(CODING_QUESTIONS_ROUTE, deepLinks = Routes.deepLinks(CODING_QUESTIONS_ROUTE)) { CodingOneByOneScreen(onBack = { navigator.back() }) }
-    composable("coding/open", deepLinks = Routes.deepLinks("coding/open")) {
-        CodingOpenScreen(onBack = { navigator.back() }, onOpened = { computer, paneId ->
+    composable(OPEN_ROUTE, deepLinks = Routes.deepLinks(OPEN_ROUTE)) { entry ->
+        CodingOpenScreen(projectId = entry.arguments?.getString("project").orEmpty(), onBack = { navigator.back() }, onOpened = { computer, paneId ->
             navigator.back()
             navigator.navigate(codingSessionRoute(computer, paneId))
         })

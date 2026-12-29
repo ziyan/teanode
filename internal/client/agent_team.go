@@ -104,6 +104,7 @@ type TeamSession struct {
 	ProgressFraction     *float64            `json:"progressFraction"`
 	ProgressText         string              `json:"progressText"`
 	ProgressReportedAt   *time.Time          `json:"progressReportedAt"`
+	RetiringAssignmentID string              `json:"retiringAssignmentId"`
 	Question             *AgentHerdrQuestion `json:"question"`
 }
 
@@ -115,13 +116,21 @@ type TeamChange struct {
 
 // TeamProject is a project with its sessions.
 type TeamProject struct {
-	Project             *CodingProject  `json:"project"`
-	Sessions            []*TeamSession  `json:"sessions"`
-	IsLeadMissing       bool            `json:"isLeadMissing"`
-	WorkingSessionCount int             `json:"workingSessionCount"`
-	AttentionCount      int             `json:"attentionCount"`
-	ShownQuestions      []*TeamQuestion `json:"shownQuestions"`
-	LaterQuestionCount  int             `json:"laterQuestionCount"`
+	Project             *CodingProject   `json:"project"`
+	Sessions            []*TeamSession   `json:"sessions"`
+	ProjectFolders      []*ProjectFolder `json:"projectFolders"`
+	IsLeadMissing       bool             `json:"isLeadMissing"`
+	WorkingSessionCount int              `json:"workingSessionCount"`
+	AttentionCount      int              `json:"attentionCount"`
+	ShownQuestions      []*TeamQuestion  `json:"shownQuestions"`
+	LaterQuestionCount  int              `json:"laterQuestionCount"`
+}
+
+// ProjectFolder is where sessions of a project work, on one computer.
+type ProjectFolder struct {
+	ComputerName     string `json:"computerName"`
+	WorkingDirectory string `json:"workingDirectory"`
+	SessionCount     int    `json:"sessionCount"`
 }
 
 // CodingProject is a project's settings.
@@ -263,13 +272,13 @@ const (
 
 	teamSessionFields = `{ computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey sessionName isLead
   goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }
-  runningCommandCount oldestCommandAt runningSubagentCount teamAttention leadAttention progressFraction progressText progressReportedAt
+  runningCommandCount oldestCommandAt runningSubagentCount teamAttention leadAttention progressFraction progressText progressReportedAt retiringAssignmentId
   question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } } }`
 
 	teamQuestionFields = `{ questionLabel projectName question { id questionText questionDetail suggestedAnswer answerOptions isUrgent askerName askerComputerName
   questionStatus answerText answeredAt answeredFrom deliveredAt deliveryError createdAt } }`
 
-	teamProjectFields = `{ project ` + codingProjectFields + ` sessions ` + teamSessionFields + ` isLeadMissing workingSessionCount attentionCount
+	teamProjectFields = `{ project ` + codingProjectFields + ` sessions ` + teamSessionFields + ` projectFolders { computerName workingDirectory sessionCount } isLeadMissing workingSessionCount attentionCount
   shownQuestions ` + teamQuestionFields + ` laterQuestionCount }`
 
 	codingAssignmentFields = `{ id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus failureText createdAt }`
@@ -324,6 +333,11 @@ const (
   AssignCodingWork(computer: $computer, pane: $pane, taskName: $taskName, goalText: $goalText, instructionText: $instructionText, isGoalCleared: $isGoalCleared,
     shouldReplaceGoal: $shouldReplaceGoal, fromComputer: $fromComputer, fromPane: $fromPane) ` + codingAssignmentFields + ` }`
 
+	DocumentOpenCodingSession = `mutation ($project: String!, $computer: String, $directory: String, $codingAgentKind: String, $agentName: String, $shouldSkipPermissions: Boolean, $fromPane: String) {
+  OpenCodingSession(project: $project, computer: $computer, directory: $directory, codingAgentKind: $codingAgentKind, agentName: $agentName, shouldSkipPermissions: $shouldSkipPermissions, fromPane: $fromPane) { computer paneId paneName codingAgentKind workingDirectory } }`
+
+	DocumentRetireCodingSession = `mutation ($computer: String, $pane: String!, $fromPane: String) { RetireCodingSession(computer: $computer, pane: $pane, fromPane: $fromPane) ` + codingAssignmentFields + ` }`
+
 	DocumentCancelCodingAssignment = `mutation ($assignmentId: String!) { CancelCodingAssignment(assignmentId: $assignmentId) ` + codingAssignmentFields + ` }`
 
 	DocumentReportCodingProgress = `mutation ($computer: String, $pane: String!, $progressFraction: Float, $progressText: String) {
@@ -350,6 +364,8 @@ var CodingTeamDocuments = map[string]string{
 	"PostponeCodingQuestion": DocumentPostponeCodingQuestion,
 	"WithdrawCodingQuestion": DocumentWithdrawCodingQuestion,
 	"AssignCodingWork":       DocumentAssignCodingWork,
+	"OpenCodingSession":      DocumentOpenCodingSession,
+	"RetireCodingSession":    DocumentRetireCodingSession,
 	"CancelCodingAssignment": DocumentCancelCodingAssignment,
 	"WatchCodingTeam":        DocumentWatchCodingTeam,
 	"ReportCodingProgress":   DocumentReportCodingProgress,
@@ -460,6 +476,37 @@ func AssignCodingWork(ctx context.Context, executor Executor, assign *CodingAssi
 	return executeTeam[*CodingAssignment](ctx, executor, "AssignCodingWork", map[string]any{
 		"computer": assign.Computer, "pane": assign.Pane, "taskName": assign.TaskName, "goalText": assign.GoalText, "instructionText": assign.InstructionText,
 		"isGoalCleared": assign.IsGoalCleared, "shouldReplaceGoal": assign.ShouldReplaceGoal, "fromComputer": assign.FromComputer, "fromPane": assign.FromPane})
+}
+
+// CodingOpen is a session to open for a project; where is the folder most of
+// its sessions work in when left out.
+type CodingOpen struct {
+	Project               string
+	Computer              string
+	Directory             string
+	CodingAgentKind       string
+	AgentName             string
+	ShouldSkipPermissions bool
+	FromPane              string
+}
+
+// OpenedCodingSession is where it is.
+type OpenedCodingSession struct {
+	ComputerName     string `json:"computer"`
+	PaneID           string `json:"paneId"`
+	PaneName         string `json:"paneName"`
+	CodingAgentKind  string `json:"codingAgentKind"`
+	WorkingDirectory string `json:"workingDirectory"`
+}
+
+func OpenCodingSession(ctx context.Context, executor Executor, open *CodingOpen) (*OpenedCodingSession, error) {
+	return executeTeam[*OpenedCodingSession](ctx, executor, "OpenCodingSession", map[string]any{"project": open.Project, "computer": open.Computer, "directory": open.Directory,
+		"codingAgentKind": open.CodingAgentKind, "agentName": open.AgentName, "shouldSkipPermissions": open.ShouldSkipPermissions, "fromPane": open.FromPane})
+}
+
+// RetireCodingSession has a session closed once it is done.
+func RetireCodingSession(ctx context.Context, executor Executor, computerName, pane, fromPane string) (*CodingAssignment, error) {
+	return executeTeam[*CodingAssignment](ctx, executor, "RetireCodingSession", map[string]any{"computer": computerName, "pane": pane, "fromPane": fromPane})
 }
 
 func CancelCodingAssignment(ctx context.Context, executor Executor, assignmentId string) (*CodingAssignment, error) {

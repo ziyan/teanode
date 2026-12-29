@@ -208,6 +208,8 @@ func TestClientDocumentsMatchTheSchema(test *testing.T) {
 		"PostponeCodingQuestion": client.DocumentPostponeCodingQuestion,
 		"WithdrawCodingQuestion": client.DocumentWithdrawCodingQuestion,
 		"AssignCodingWork":       client.DocumentAssignCodingWork,
+		"OpenCodingSession":      client.DocumentOpenCodingSession,
+		"RetireCodingSession":    client.DocumentRetireCodingSession,
 		"CancelCodingAssignment": client.DocumentCancelCodingAssignment,
 		"WatchCodingTeam":        client.DocumentWatchCodingTeam,
 		"ReportCodingProgress":   client.DocumentReportCodingProgress,

@@ -108,4 +108,6 @@
         <item quantity="one">%1$d agent</item>
         <item quantity="other">%1$d agents</item>
     </plurals>
+    <string name="coding_folder">Folder</string>
+    <string name="coding_another_folder">Another folder</string>
 </resources>

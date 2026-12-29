@@ -115,6 +115,8 @@ data class TeamSession(
     /** How far it says it is, 0 to 1; null when it reported none. */
     val progressFraction: Float? = null,
     val progressText: String = "",
+    /** Set while it retires: it is closed once it is done. */
+    val retiringAssignmentId: String = "",
     val progressReportedAt: String? = null,
     /** The form it waits on, on its screen. */
     val question: HerdrQuestion? = null,
@@ -199,6 +201,7 @@ data class TeamQuestion(
 data class TeamProject(
     val project: CodingProject = CodingProject(),
     val sessions: List<TeamSession> = emptyList(),
+    val projectFolders: List<ProjectFolder> = emptyList(),
     val isLeadMissing: Boolean = false,
     val workingSessionCount: Int = 0,
     val attentionCount: Int = 0,
@@ -213,6 +216,10 @@ data class TeamProject(
     val waitingCount: Int get() = shownQuestions.size + screenQuestionSessions.size
 }
 
+/** Where sessions of a project work, on one computer. */
+@Serializable
+data class ProjectFolder(val computerName: String = "", val workingDirectory: String = "", val sessionCount: Int = 0)
+
 /** Work on its way into a session. */
 @Serializable
 data class CodingAssignment(
@@ -224,16 +231,17 @@ data class CodingAssignment(
     val goalText: String = "",
     val instructionText: String = "",
     val sourcePaneName: String = "",
-    /** "waiting_for_handoff", "waiting_for_idle", "sent", "failed" or "canceled". */
+    /** "waiting_for_handoff", "waiting_for_idle", "sent", "failed", "canceled", "waiting_to_retire", "retired" or "retire_failed". */
     val assignmentStatus: String = "",
     val failureText: String = "",
     val createdAt: String = "",
 ) {
     val sessionKey: String get() = "$computerName/$paneId"
-    val title: String get() = taskName.ifEmpty { goalText.ifEmpty { instructionText } }
+    val title: String get() = taskName.ifEmpty { goalText.ifEmpty { instructionText.ifEmpty { paneName } } }
 
     /** Not typed in yet, or could not be. */
-    val isOpen: Boolean get() = assignmentStatus == "waiting_for_handoff" || assignmentStatus == "waiting_for_idle" || assignmentStatus == "failed"
+    val isOpen: Boolean get() = assignmentStatus == "waiting_for_handoff" || assignmentStatus == "waiting_for_idle" || isFailed
+    val isFailed: Boolean get() = assignmentStatus == "failed" || assignmentStatus == "retire_failed"
 }
 
 /** A repository several sessions of no project work on. */
@@ -459,13 +467,13 @@ object CodingTeamDocuments {
             "  questionsShownMost commonQuestions statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush\n" +
             "  factRows { factLabel factValue } factsPublishedAt lastLookedAt } sessions { computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey\n" +
             "  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }\n" +
-            "  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt\n" +
+            "  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt retiringAssignmentId\n" +
             "  question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript\n" +
-            "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } isLeadMissing workingSessionCount\n" +
+            "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } projectFolders { computerName workingDirectory sessionCount } isLeadMissing workingSessionCount\n" +
             "  attentionCount shownQuestions { questionLabel projectName question { id questionText questionDetail suggestedAnswer answerOptions isUrgent\n" +
             "  askerName askerComputerName createdAt } } laterQuestionCount } otherSessions { computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey\n" +
             "  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }\n" +
-            "  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt\n" +
+            "  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt retiringAssignmentId\n" +
             "  question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript\n" +
             "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } suggestedProjects { projectName repositoryMatch sessionCount } assignments { id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus\n" +
             "  failureText createdAt } } }"
@@ -475,9 +483,9 @@ object CodingTeamDocuments {
             "  questionsShownMost commonQuestions statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush\n" +
             "  factRows { factLabel factValue } factsPublishedAt lastLookedAt } sessions { computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey\n" +
             "  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }\n" +
-            "  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt\n" +
+            "  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt retiringAssignmentId\n" +
             "  question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript\n" +
-            "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } isLeadMissing workingSessionCount\n" +
+            "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } projectFolders { computerName workingDirectory sessionCount } isLeadMissing workingSessionCount\n" +
             "  attentionCount shownQuestions { questionLabel projectName question { id questionText questionDetail suggestedAnswer answerOptions isUrgent\n" +
             "  askerName askerComputerName createdAt } } laterQuestionCount } sinceAt workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict\n" +
             "      changeChecksState sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount } }"
@@ -519,6 +527,8 @@ object CodingTeamDocuments {
             "      isGoalCleared: \$isGoalCleared, shouldReplaceGoal: \$shouldReplaceGoal, fromComputer: \$fromComputer, fromPane: \$fromPane) {\n" +
             "      id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus\n" +
             "  failureText createdAt } }"
+    const val RETIRE_CODING_SESSION =
+        "mutation (\$computer: String, \$pane: String!) { RetireCodingSession(computer: \$computer, pane: \$pane) { id } }"
     const val CANCEL_CODING_ASSIGNMENT =
         "mutation (\$assignmentId: String!) { CancelCodingAssignment(assignmentId: \$assignmentId) { id } }"
     const val ASK_CODING_LEAD =
@@ -585,6 +595,11 @@ suspend fun Connection.clearCodingGoal(session: TeamSession): CodingAssignment =
     CodingTeamDocuments.ASSIGN_CODING_WORK, "AssignCodingWork", serializer(),
     mapOf("computer" to JsonPrimitive(session.computerName), "pane" to JsonPrimitive(session.paneId), "isGoalCleared" to JsonPrimitive(true)),
 )
+
+/** Closes a session once it is done with what it does. */
+suspend fun Connection.retireCodingSession(session: TeamSession) {
+    execute<JsonObject>(CodingTeamDocuments.RETIRE_CODING_SESSION, variablesOf("computer" to session.computerName, "pane" to session.paneId))
+}
 
 suspend fun Connection.cancelCodingAssignment(assignmentId: String) {
     execute<JsonObject>(CodingTeamDocuments.CANCEL_CODING_ASSIGNMENT, variablesOf("assignmentId" to assignmentId))

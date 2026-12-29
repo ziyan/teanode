@@ -125,7 +125,7 @@ private fun FieldHeading(text: String) {
 
 /** A button that opens a list to choose one thing from. */
 @Composable
-private fun ChoiceButton(label: String, chosenText: String, menu: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+internal fun ChoiceButton(label: String, chosenText: String, menu: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
     Column {
         FieldHeading(label)

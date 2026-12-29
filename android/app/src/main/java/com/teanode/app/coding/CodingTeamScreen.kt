@@ -193,7 +193,7 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
                             }
                         }
                     }
-                    if (isOpen) TeamSessionRows(team.otherSessions, team.observedAt, actions)
+                    if (isOpen) TeamSessionRows(team.otherSessions, team.observedAt, actions, canRetire = true)
                 }
             }
         }

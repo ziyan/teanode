@@ -45,6 +45,9 @@ The person sees it as a bar with the status under it. The status explains the nu
 
   It is typed in once the session is idle. A session still at a goal is refused; choose another, or `--replace-goal` when that is meant.
 - Move work between sessions, computers, or Claude and Codex, when a plan runs low or a computer is loaded: `teanode team hand-off "<from>" "<to>"`. The one that gives it away is asked for its note, which the other is given.
+- Need one more session: `teanode team open <project>` (`--agent codex`, `--computer <name>`). It opens in the folder most of the project's sessions work in; give it work with `assign`.
+- A session with nothing left to do: `teanode team retire "<session>"`. It is closed once its goal, commands, agents and questions are done. Have it commit and push first; `teanode team cancel <id>` keeps it open.
+- The person opens and retires sessions too. You are told in one line: give a new one work, and give a retiring one no more.
 - One session, one piece of work. Two sessions do not change the same files.
 - Run `teanode team watch` once, then act on each line you are told. Check what a session says it did before you pass it on.
 - A session whose goal is blocked, or that stopped short of it, is yours to put right: the person is not shown it. You are told of it without asking. Remove what is in the way, give another goal or instruction, or clear a goal that is done.

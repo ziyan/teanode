@@ -14,7 +14,7 @@ answered. This page is about what is built on that.
 | Where | What |
 | --- | --- |
 | `internal/computer/team*.go` | what a computer reports: load, disks, accounts, and for each session its task, goal, last words, background commands and pull requests |
-| `internal/agent/team*.go` | the overview, questions, assignments, watches, status updates and permission prompts |
+| `internal/agent/team*.go` | the overview, opening and retiring sessions, questions, assignments, watches, status updates and permission prompts |
 | `internal/db/database_coding_team.go` | projects, questions, assignments, answered prompts and watches |
 | `internal/api/v1api/apigraph/agent_team.go` | the operations every surface uses |
 | `internal/agent/tools/team`, `internal/cmd/team.go` | the `team` tool, also reached over the Model Context Protocol, and `teanode team` |
@@ -99,6 +99,23 @@ until its session is idle and is then typed line by line. A session still at a
 goal is not given another unless that was said. In a handoff the old session is
 asked for a note that begins with `Handoff:`, the new one is given it, and the
 old one's goal is cleared.
+
+## Opening and retiring a session
+
+A session is opened for a project without typing where: the folders its sessions
+work in are offered, the one with the most sessions first, and it opens beside
+them. It is an ordinary session, found in its project because of its folder.
+
+Retiring closes a session when it is done, not at once. It has to be idle for a
+minute, and have no goal it is at, no command or agent running, no work on its
+way to it, no question waiting for the person and no handoff note still owed.
+Until then it can be kept open, and it is given no new work. A lead is not
+retired: another session is made the lead first. It is an assignment like any
+other in the database (`waiting_to_retire`, `retired`, `retire_failed`), so a
+restart of the server forgets none of it.
+
+The lead is told of both in one line, typed in when it can take it, unless it is
+the lead that did it.
 
 ## Status updates and watches
 

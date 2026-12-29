@@ -1012,6 +1012,9 @@ button.conversation-tile:focus-visible {
   border: 1px solid var(--border);
   border-radius: var(--radius-2);
   box-shadow: var(--shadow-floating);
+  /* Opened from a table's cell it would take over that its words do not wrap. */
+  text-align: start;
+  white-space: normal;
 }
 
 .dialog h3 {

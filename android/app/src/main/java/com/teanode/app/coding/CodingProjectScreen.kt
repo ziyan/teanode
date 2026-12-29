@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddTask
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Settings
@@ -121,6 +122,9 @@ fun CodingProjectScreen(projectId: String, onBack: () -> Unit) {
         onBack = onBack,
         actions = {
             if (project != null) {
+                IconButton(onClick = { navigator.navigate(codingOpenRoute(projectId)) }) {
+                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.coding_open_title))
+                }
                 IconButton(onClick = { navigator.navigate(codingAssignRoute()) }) {
                     Icon(Icons.Outlined.AddTask, contentDescription = stringResource(R.string.coding_team_assign_work))
                 }
@@ -183,7 +187,7 @@ private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssi
         item(key = "lead") { AskLeadCard(project.id, project.commonQuestions, project.leadPaneId.isNotEmpty(), teamProject.lead, actions) }
         if (open.isNotEmpty()) item(key = "assignments") { AssignmentsCard(open, actions) }
         item(key = "sessions") {
-            TeamCard(stringResource(R.string.coding_team_sessions)) { TeamSessionRows(teamProject.sessions, observedAt, actions) }
+            TeamCard(stringResource(R.string.coding_team_sessions)) { TeamSessionRows(teamProject.sessions, observedAt, actions, canRetire = true) }
         }
     }
 }
@@ -340,9 +344,10 @@ private fun AssignmentsCard(assignments: List<CodingAssignment>, actions: TeamAc
                 val words = when (assignment.assignmentStatus) {
                     "waiting_for_handoff" -> stringResource(R.string.coding_team_assignment_waiting_for_handoff, assignment.sourcePaneName, assignment.paneName)
                     "waiting_for_idle" -> stringResource(R.string.coding_team_assignment_waiting_for_idle, assignment.paneName)
+                    "retire_failed" -> stringResource(R.string.coding_team_assignment_retire_failed, assignment.paneName)
                     else -> stringResource(R.string.coding_team_assignment_failed, assignment.paneName)
                 }
-                if (assignment.assignmentStatus == "failed") {
+                if (assignment.isFailed) {
                     WarningText(listOf(words, assignment.failureText).filter { part -> part.isNotEmpty() }.joinToString(" "))
                 } else {
                     MutedText(words)

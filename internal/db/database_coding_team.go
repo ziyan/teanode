@@ -621,7 +621,7 @@ func (self *transaction) UpdateCodingAssignment(agentId, assignmentId string, mo
 }
 
 // codingAssignmentsOpen is the statuses of an assignment still on its way.
-var codingAssignmentsOpen = []string{string(models.CodingAssignmentWaitingForHandoff), string(models.CodingAssignmentWaitingForIdle)}
+var codingAssignmentsOpen = []string{string(models.CodingAssignmentWaitingForHandoff), string(models.CodingAssignmentWaitingForIdle), string(models.CodingAssignmentWaitingToRetire)}
 
 func (self *transaction) ListCodingAssignments(agentId string, since time.Time) ([]*models.CodingAssignment, error) {
 	var found []codingAssignmentModel

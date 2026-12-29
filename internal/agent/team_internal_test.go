@@ -97,6 +97,13 @@ func (self *teamWorld) answer(action string, encoded json.RawMessage) (bool, str
 			HerdrSessionState: computer.HerdrSessionStateIdle, WorkingDirectory: arguments.Directory}
 		self.sessions = append(self.sessions, session)
 		result = session
+	case "herdr_close":
+		session := self.session(arguments.PaneID)
+		if session == nil || session.HerdrSessionState == computer.HerdrSessionStateWorking {
+			return false, "the session is working"
+		}
+		self.sessions = slices.DeleteFunc(self.sessions, func(each *computer.HerdrSession) bool { return each == session })
+		result = &computer.HerdrCloseResult{HerdrSession: session}
 	case "herdr_work":
 		result = self.work
 	default:
@@ -911,5 +918,150 @@ func TestSessionsKeepTheirPlaceWhateverTheyDo(t *testing.T) {
 	})
 	if names := order(); !slices.Equal(names, expected) {
 		t.Fatalf("the same when others work or ask: %v", names)
+	}
+}
+
+func TestASessionOpensWhereItsProjectWorksAndTheLeadIsTold(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	open := func(open *CodingOpen) error {
+		_, err := fixture.worker.OpenCodingSession(t.Context(), fixture.agent.ID, open)
+		return err
+	}
+	team, err := fixture.worker.CodingTeam(t.Context(), fixture.agent.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	folders := team.Projects[0].ProjectFolders
+	if len(folders) != 1 || folders[0].WorkingDirectory != "/srv/robin/kitchen" || folders[0].SessionCount != 3 {
+		t.Fatalf("one folder, of three sessions: %+v", folders)
+	}
+	if err := open(&CodingOpen{ProjectID: fixture.project.ID, CodingAgentKind: "abacus"}); !errors.Is(err, ErrTeamRefused) {
+		t.Fatalf("only what can be opened is: %v", err)
+	}
+	if err := open(&CodingOpen{ProjectID: fixture.project.ID, CodingAgentKind: computer.CodingAgentKindCodex}); err != nil {
+		t.Fatalf("OpenCodingSession: %s", err)
+	}
+	fixture.world.change(func() {
+		if len(fixture.world.opened) != 1 || fixture.world.opened[0].Directory != "/srv/robin/kitchen" || fixture.world.opened[0].CodingAgentKind != computer.CodingAgentKindCodex {
+			t.Errorf("opened in the project's folder: %+v", fixture.world.opened)
+		}
+		fixture.world.session("p1").HerdrSessionState = computer.HerdrSessionStateAsking
+	})
+	now := time.Now()
+	fixture.look(now)
+	if said := fixture.world.said(); len(said) != 0 {
+		t.Fatalf("a lead that waits for an answer is told later: %q", said)
+	}
+	fixture.world.change(func() { fixture.world.session("p1").HerdrSessionState = computer.HerdrSessionStateIdle })
+	fixture.look(now.Add(time.Minute))
+	said := fixture.world.said()
+	if len(said) != 1 || !strings.HasPrefix(said[0], "p1: TeaNode, to you as the lead: a new Codex session was opened for Kitchen") || !strings.Contains(said[0], "pane p9") {
+		t.Fatalf("the lead is told: %q", said)
+	}
+	fixture.look(now.Add(10 * time.Minute))
+	if said := fixture.world.said(); len(said) != 0 {
+		t.Fatalf("once: %q", said)
+	}
+	if err := open(&CodingOpen{ProjectID: fixture.project.ID, SenderPaneID: "p1"}); err != nil {
+		t.Fatal(err)
+	}
+	fixture.look(now.Add(20 * time.Minute))
+	if said := fixture.world.said(); len(said) != 0 {
+		t.Fatalf("a lead is not told of what it did itself: %q", said)
+	}
+}
+
+func TestASessionRetiresOnceItIsDone(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	retire := func(paneId string) (*models.CodingAssignment, error) {
+		assignment, err := fixture.worker.RetireCodingSession(t.Context(), fixture.agent.ID, "", paneId, "")
+		fixture.worker.waitGroup.Wait()
+		return assignment, err
+	}
+	isThere := func(paneId string) bool {
+		isThere := false
+		fixture.world.change(func() { isThere = fixture.world.session(paneId) != nil })
+		return isThere
+	}
+	if _, err := retire("p1"); !errors.Is(err, ErrTeamRefused) {
+		t.Fatalf("the lead does not retire: %v", err)
+	}
+	retiring, err := retire("p2")
+	if err != nil || retiring.AssignmentStatus != models.CodingAssignmentWaitingToRetire {
+		t.Fatalf("RetireCodingSession: %+v, %v", retiring, err)
+	}
+	if again, err := retire("p2"); err != nil || again.ID != retiring.ID {
+		t.Fatalf("asked twice it is the same: %+v, %v", again, err)
+	}
+	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "p2", TaskName: "Grill"}); !errors.Is(err, ErrTeamRefused) {
+		t.Fatalf("it is given no more work: %v", err)
+	}
+	now := time.Now()
+	fixture.look(now)
+	if said := fixture.world.said(); len(said) != 1 || !strings.Contains(said[0], "Oven (") || !strings.Contains(said[0], "Give it no more work") {
+		t.Fatalf("the lead is told that it retires: %q", said)
+	}
+	longAgo := now.Add(-time.Hour)
+	// Each of these keeps it open; the last change leaves nothing to do.
+	for index, change := range []func(session *computer.HerdrSession, report *computer.CodingSessionReport){
+		func(session *computer.HerdrSession, report *computer.CodingSessionReport) {},
+		func(session *computer.HerdrSession, report *computer.CodingSessionReport) {
+			session.HerdrSessionState, report.LastWrittenAt, report.CodingGoalState = computer.HerdrSessionStateIdle, &longAgo, computer.CodingGoalStateActive
+		},
+		func(_ *computer.HerdrSession, report *computer.CodingSessionReport) {
+			report.CodingGoalState, report.RunningCommandCount = computer.CodingGoalStateMet, 1
+		},
+		func(_ *computer.HerdrSession, report *computer.CodingSessionReport) {
+			report.RunningCommandCount, report.RunningSubagentCount = 0, 1
+		},
+		func(_ *computer.HerdrSession, report *computer.CodingSessionReport) {
+			report.RunningSubagentCount, report.LastWrittenAt = 0, &now
+		},
+	} {
+		fixture.world.change(func() { change(fixture.world.session("p2"), fixture.world.reports["p2"]) })
+		fixture.look(now)
+		if !isThere("p2") {
+			t.Fatalf("closed before it was done, at %d", index)
+		}
+	}
+	fixture.world.change(func() { fixture.world.reports["p2"].LastWrittenAt = &longAgo })
+	fixture.world.said()
+
+	// Work on its way to it, or a note it still owes, keeps it open too.
+	done := &TeamSession{ComputerName: "maple", PaneID: "p2", HerdrSessionState: computer.HerdrSessionStateIdle, LastWrittenAt: &longAgo, isReported: true}
+	for name, each := range map[string]*models.CodingAssignment{
+		"work": {AgentID: "a", AssignmentStatus: models.CodingAssignmentWaitingForHandoff, ComputerName: done.ComputerName, PaneID: "p2"},
+		"note": {AgentID: "a", AssignmentStatus: models.CodingAssignmentWaitingForHandoff, SourceComputerName: done.ComputerName, SourcePaneID: "p2"},
+	} {
+		if isSessionDone("a", done, []*models.CodingAssignment{each}, nil, now) || !isSessionDone("b", done, []*models.CodingAssignment{each}, nil, now) {
+			t.Errorf("%s keeps the session open, of the same agent only", name)
+		}
+	}
+	fixture.look(now.Add(20 * time.Minute))
+	if isThere("p2") {
+		t.Fatal("done, it is closed")
+	}
+	fixture.look(now.Add(40 * time.Minute))
+	if said := fixture.world.said(); len(said) != 1 || !strings.HasPrefix(said[0], "p1: ") || !strings.Contains(said[0], "is retired") {
+		t.Fatalf("the lead is told that it is closed: %q", said)
+	}
+
+	// Taken back, it stays.
+	fixture.world.change(func() { fixture.world.session("p3").HerdrSessionState = computer.HerdrSessionStateWorking })
+	fixture.worker.forgetTeamReports(fixture.agent.ID)
+	if retiring, err = retire("p3"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.worker.CancelCodingAssignment(t.Context(), fixture.agent.ID, retiring.ID); err != nil {
+		t.Fatal(err)
+	}
+	fixture.world.change(func() {
+		fixture.world.session("p3").HerdrSessionState, fixture.world.reports["p3"].LastWrittenAt = computer.HerdrSessionStateIdle, &longAgo
+	})
+	fixture.look(now.Add(time.Hour))
+	if !isThere("p3") {
+		t.Fatal("taken back, it is not closed")
 	}
 }

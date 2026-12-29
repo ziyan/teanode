@@ -207,6 +207,9 @@ func TeamSessionText(session *TeamSession, now time.Time) string {
 	} else if session.HerdrSessionState != "working" && session.LastWrittenAt != nil {
 		parts[0] += " for " + ago(session.LastWrittenAt, now)
 	}
+	if session.RetiringAssignmentID != "" {
+		parts = append(parts, "retires once it is done")
+	}
 	if count := len(session.Changes); count > 0 {
 		parts = append(parts, session.Changes[count-1].ChangeURL)
 	}
@@ -310,6 +313,9 @@ func CodingQuestionResultText(result *CodingQuestionResult, done string) string 
 
 // CodingAssignmentText is work on its way, and how far it is.
 func CodingAssignmentText(assignment *CodingAssignment) string {
+	if words := map[string]string{"waiting_to_retire": "retires: it is closed once it is done", "retired": "is retired", "retire_failed": "could not be retired: " + assignment.FailureText}[assignment.AssignmentStatus]; words != "" {
+		return fmt.Sprintf("%s on %s %s (id %s)", assignment.PaneName, assignment.ComputerName, words, assignment.ID)
+	}
 	what := assignment.TaskName
 	if what == "" {
 		what = oneLine(assignment.GoalText+" "+assignment.InstructionText, 80)
@@ -322,6 +328,11 @@ func CodingAssignmentText(assignment *CodingAssignment) string {
 		"sent": "typed in", "failed": "failed: " + assignment.FailureText, "canceled": "canceled",
 	}[assignment.AssignmentStatus]
 	return fmt.Sprintf("%s, for %s on %s: %s (id %s)", what, assignment.PaneName, assignment.ComputerName, status, assignment.ID)
+}
+
+// OpenedCodingSessionText is a session that was opened, and what to call it by.
+func OpenedCodingSessionText(opened *OpenedCodingSession) string {
+	return fmt.Sprintf("Opened %s on %s, pane %s, in %s.", opened.PaneName, opened.ComputerName, opened.PaneID, opened.WorkingDirectory)
 }
 
 var teamWorkHeadings = []struct{ state, heading string }{

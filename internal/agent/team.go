@@ -128,11 +128,14 @@ type TeamSession struct {
 	RepositoryURL     string `json:"repositoryUrl"`
 	AccountKey        string `json:"accountKey"`
 	// SessionName is what to call it: the name of its task, or its pane's.
-	SessionName     string `json:"sessionName"`
-	IsLead          bool   `json:"isLead"`
-	GoalText        string `json:"goalText"`
-	CodingGoalState string `json:"codingGoalState"`
-	GoalReason      string `json:"goalReason"`
+	SessionName string `json:"sessionName"`
+	IsLead      bool   `json:"isLead"`
+	// RetiringAssignmentID is set while it retires, which is that it is closed
+	// once it is done; canceling the assignment keeps it open.
+	RetiringAssignmentID string `json:"retiringAssignmentId"`
+	GoalText             string `json:"goalText"`
+	CodingGoalState      string `json:"codingGoalState"`
+	GoalReason           string `json:"goalReason"`
 	// LastAgentText is the last thing it said, in Markdown.
 	LastAgentText        string        `json:"lastAgentText"`
 	LastAgentTextAt      *time.Time    `json:"lastAgentTextAt"`
@@ -153,6 +156,8 @@ type TeamSession struct {
 	ProgressReportedAt *time.Time `json:"progressReportedAt"`
 	// Question is the form it waits on, on its screen.
 	Question *computer.HerdrQuestion `json:"question"`
+	// isReported says its computer reported what it does, goal and all.
+	isReported bool
 }
 
 // TeamChange is a pull or merge request a session worked on.
@@ -165,6 +170,9 @@ type TeamChange struct {
 type TeamProject struct {
 	Project  *models.CodingProject `json:"project"`
 	Sessions []*TeamSession        `json:"sessions"`
+	// ProjectFolders is where a new session may be opened: the folders its
+	// sessions work in, the most used first.
+	ProjectFolders []*ProjectFolder `json:"projectFolders"`
 	// IsLeadMissing says a lead was chosen and is not running, on a computer
 	// that answers.
 	IsLeadMissing       bool `json:"isLeadMissing"`
@@ -273,11 +281,15 @@ func (self *Agent) forgetTeamReports(agentId string) {
 func (self *Agent) viewTeam(ctx context.Context, agentId string) (*teamView, error) {
 	view := &teamView{observedAt: time.Now(), projectOf: map[*TeamSession]*models.CodingProject{}}
 	var progress []*models.CodingProgress
+	var open []*models.CodingAssignment
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if view.projects, err = tx.ListCodingProjects(agentId); err != nil {
 			return err
 		}
-		progress, err = tx.ListCodingProgress(agentId)
+		if progress, err = tx.ListCodingProgress(agentId); err != nil {
+			return err
+		}
+		open, err = tx.ListOpenCodingAssignments()
 		return err
 	}); err != nil {
 		return nil, err
@@ -299,6 +311,13 @@ func (self *Agent) viewTeam(ctx context.Context, agentId string) (*teamView, err
 		view.add(one.name, reports[index], isAnswering[index])
 	}
 	view.addProgress(progress)
+	for _, assignment := range open {
+		for _, session := range view.sessions {
+			if assignment.AssignmentStatus == models.CodingAssignmentWaitingToRetire && isAssignmentTo(assignment, agentId, session) {
+				session.RetiringAssignmentID = assignment.ID
+			}
+		}
+	}
 	view.sortIntoProjects()
 	return view, nil
 }
@@ -326,6 +345,7 @@ func (self *teamView) add(computerName string, kept *keptTeamReport, isAnswering
 		}
 		session.SessionName = session.PaneName
 		if report := reported[listed.PaneID]; report != nil {
+			session.isReported = true
 			if report.TaskName != "" {
 				session.SessionName = report.TaskName
 			}
@@ -457,6 +477,12 @@ func (self *teamView) session(computerName, paneId string) *TeamSession {
 func (self *teamView) isAnswering(computerName string) bool {
 	return slices.ContainsFunc(self.computers, func(one *TeamComputer) bool {
 		return strings.EqualFold(one.ComputerName, computerName) && one.IsAnswering && one.areSessionsKnown
+	})
+}
+
+func (self *teamView) isProgramTooOld(computerName string) bool {
+	return slices.ContainsFunc(self.computers, func(one *TeamComputer) bool {
+		return strings.EqualFold(one.ComputerName, computerName) && one.IsProgramTooOld
 	})
 }
 
@@ -650,6 +676,7 @@ func suggestedProjects(sessions []*TeamSession) []*SuggestedProject {
 // it.
 func (self *Agent) teamProjectOf(view *teamView, project *models.CodingProject, questions []*models.CodingQuestion) *TeamProject {
 	one := &TeamProject{Project: project, Sessions: view.sessionsOf(project), ShownQuestions: []*TeamQuestion{}}
+	one.ProjectFolders = projectFoldersOf(one.Sessions)
 	hasLead := false
 	for _, session := range one.Sessions {
 		hasLead = hasLead || session.IsLead

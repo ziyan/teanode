@@ -236,10 +236,13 @@ struct CodingScreen: View {
                     if !opened.questionId.isEmpty { path.append(CodingTeamRoute.questions(projectId: opened.projectId, firstId: opened.questionId)) }
                 }
                 .sheet(item: $sheet) { sheet in
-                    CodingTeamSheetView(sheet: sheet, model: teamModel, doneText: $doneText)
+                    CodingTeamSheetView(sheet: sheet, model: teamModel, doneText: $doneText) { session in
+                        model.upsert(session)
+                        path.append(CodingTarget(computer: session.computer, paneId: session.paneId))
+                    }
                 }
                 .sheet(isPresented: $isOpening) {
-                    CodingOpenSheet(model: model) { session in
+                    CodingOpenSheet(computerNames: model.list?.computerNames ?? [], connection: model.connection) { session in
                         model.upsert(session)
                         path.append(CodingTarget(computer: session.computer, paneId: session.paneId))
                     }
@@ -1885,28 +1888,55 @@ struct CodingComposer: View {
 }
 
 /// CodingOpenSheet starts Claude Code or Codex in a new herdr pane, in a
-/// directory on one of the person's computers.
+/// directory on one of the person's computers. For a project the folders its
+/// sessions work in are offered, so that none is typed.
 struct CodingOpenSheet: View {
-    let model: CodingModel
+    let computerNames: [String]
+    let connection: Connection
+    var teamProject: CodingTeamProject?
     let onOpened: (HerdrSession) -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var computer = ""
     @State private var codingAgentKind = "claude"
     @State private var directory = ""
+    /// The folder of the project, nil for the first, empty for another one.
+    @State private var folderId: String?
     @State private var agentName = ""
     @State private var shouldSkipPermissions = false
     @State private var isOpening = false
     @State private var doneText: String?
     @State private var problemText: String?
 
-    private var computerNames: [String] { model.list?.computerNames ?? [] }
-    private var chosenComputer: String { computer.isEmpty ? (computerNames.first ?? "") : computer }
+    private var folders: [CodingProjectFolder] { teamProject?.projectFolders ?? [] }
+    private var chosenFolder: CodingProjectFolder? { folderId == nil ? folders.first : folders.first { $0.id == folderId } }
+    private var chosenComputer: String { chosenFolder?.computerName ?? (computer.isEmpty ? (computerNames.first ?? "") : computer) }
+    private var chosenDirectory: String { chosenFolder?.workingDirectory ?? directory.trimmed }
 
     var body: some View {
         NavigationStack {
             Form {
-                if computerNames.count > 1 {
+                if !folders.isEmpty {
+                    Section {
+                        Picker("Folder", selection: Binding(get: { chosenFolder?.id ?? "" }, set: { folderId = $0 })) {
+                            ForEach(folders) { folder in
+                                VStack(alignment: .leading) {
+                                    Text(verbatim: folder.workingDirectory)
+                                    Text(verbatim: folder.computerName)
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .tag(folder.id)
+                            }
+                            Text("Another folder").tag("")
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                    } header: {
+                        Text("Folder")
+                    }
+                }
+                if chosenFolder == nil, computerNames.count > 1 {
                     Picker("Computer", selection: $computer) {
                         ForEach(computerNames, id: \.self) { name in
                             Text(verbatim: name).tag(name)
@@ -1919,10 +1949,12 @@ struct CodingOpenSheet: View {
                         Text(verbatim: "Codex").tag("codex")
                     }
                     .pickerStyle(.segmented)
-                    TextField("Directory", text: $directory, prompt: Text(verbatim: "~/src/example"))
-                        .monospaced()
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                    if chosenFolder == nil {
+                        TextField("Directory", text: $directory, prompt: Text(verbatim: "~/src/example"))
+                            .monospaced()
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
                     TextField("Name in herdr", text: $agentName)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -1948,7 +1980,7 @@ struct CodingOpenSheet: View {
                         ProgressView()
                     } else {
                         Button("Open") { Task { await open() } }
-                            .disabled(directory.trimmed.isEmpty || chosenComputer.isEmpty)
+                            .disabled(chosenDirectory.isEmpty || chosenComputer.isEmpty)
                     }
                 }
             }
@@ -1964,9 +1996,17 @@ struct CodingOpenSheet: View {
         isOpening = true
         defer { isOpening = false }
         do {
-            let opened = try await model.connection.openHerdrSession(
-                computer: chosenComputer, directory: directory.trimmed, codingAgentKind: codingAgentKind,
-                agentName: agentName.trimmed.isEmpty ? nil : agentName.trimmed, shouldSkipPermissions: shouldSkipPermissions)
+            let name = agentName.trimmed.isEmpty ? nil : agentName.trimmed
+            let opened: HerdrSession
+            if let teamProject {
+                opened = try await connection.openCodingSession(
+                    projectId: teamProject.id, computer: chosenComputer, directory: chosenDirectory, codingAgentKind: codingAgentKind, agentName: name,
+                    shouldSkipPermissions: shouldSkipPermissions)
+            } else {
+                opened = try await connection.openHerdrSession(
+                    computer: chosenComputer, directory: chosenDirectory, codingAgentKind: codingAgentKind, agentName: name,
+                    shouldSkipPermissions: shouldSkipPermissions)
+            }
             dismiss()
             onOpened(opened)
         } catch {

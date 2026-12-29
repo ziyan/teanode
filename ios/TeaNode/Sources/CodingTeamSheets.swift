@@ -11,6 +11,8 @@ struct CodingAssignStart: Hashable {
 /// CodingTeamSheet is a sheet over the projects.
 enum CodingTeamSheet: Identifiable, Hashable {
     case assign(CodingAssignStart)
+    /// A new session of a project.
+    case open(CodingTeamProject)
     /// A project's settings; nil makes a new one.
     case project(CodingProject?)
     /// A new project of the sessions that share a repository.
@@ -20,6 +22,7 @@ enum CodingTeamSheet: Identifiable, Hashable {
     var id: String {
         switch self {
         case .assign: "assign"
+        case .open(let teamProject): "open-\(teamProject.id)"
         case .project(let project): "project-\(project?.id ?? "")"
         case .suggested(let suggested): "suggested-\(suggested.id)"
         case .order: "order"
@@ -31,10 +34,14 @@ struct CodingTeamSheetView: View {
     let sheet: CodingTeamSheet
     let model: CodingTeamModel
     @Binding var doneText: String?
+    let onOpened: (HerdrSession) -> Void
 
     var body: some View {
         switch sheet {
         case .assign(let start): CodingAssignSheet(start: start, model: model, doneText: $doneText)
+        case .open(let teamProject):
+            CodingOpenSheet(
+                computerNames: model.team?.computers.map(\.computerName) ?? [], connection: model.connection, teamProject: teamProject, onOpened: onOpened)
         case .project(let project): CodingProjectSheet(project: project, model: model, doneText: $doneText)
         case .suggested(let suggested): CodingProjectSheet(project: nil, suggested: suggested, model: model, doneText: $doneText)
         case .order: CodingOrderSheet(model: model, doneText: $doneText)

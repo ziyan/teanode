@@ -403,6 +403,11 @@ extension Documents {
           OpenAgentHerdrSession(computer: $computer, directory: $directory, codingAgentKind: $codingAgentKind, agentName: $agentName, shouldSkipPermissions: $shouldSkipPermissions, paneId: $paneId) { \(herdrSessionFields) }
         }
         """
+    public static let openCodingSession = """
+        mutation ($project: String!, $computer: String, $directory: String, $codingAgentKind: String, $agentName: String, $shouldSkipPermissions: Boolean) {
+          OpenCodingSession(project: $project, computer: $computer, directory: $directory, codingAgentKind: $codingAgentKind, agentName: $agentName, shouldSkipPermissions: $shouldSkipPermissions) { \(herdrSessionFields) }
+        }
+        """
     public static let closeHerdrSession = """
         mutation ($computer: String, $paneId: String!) {
           CloseAgentHerdrSession(computer: $computer, paneId: $paneId) { \(herdrSessionFields) }
@@ -503,6 +508,20 @@ extension Connection {
         if let agentName { variables["agentName"] = .string(agentName) }
         if shouldSkipPermissions { variables["shouldSkipPermissions"] = .bool(true) }
         return try await execute(Documents.openHerdrSession, variables: variables, as: Answer.self).OpenAgentHerdrSession
+    }
+
+    /// Starts a coding agent for a project, beside its other sessions, and
+    /// tells the project's lead.
+    public func openCodingSession(
+        projectId: String, computer: String, directory: String, codingAgentKind: String, agentName: String?, shouldSkipPermissions: Bool
+    ) async throws -> HerdrSession {
+        struct Answer: Decodable, Sendable { let OpenCodingSession: HerdrSession }
+        var variables: [String: JSONValue] = [
+            "project": .string(projectId), "computer": .string(computer), "directory": .string(directory), "codingAgentKind": .string(codingAgentKind),
+            "shouldSkipPermissions": .bool(shouldSkipPermissions),
+        ]
+        if let agentName { variables["agentName"] = .string(agentName) }
+        return try await execute(Documents.openCodingSession, variables: variables, as: Answer.self).OpenCodingSession
     }
 
     /// Ends a session's coding agent and closes its pane; refused while it

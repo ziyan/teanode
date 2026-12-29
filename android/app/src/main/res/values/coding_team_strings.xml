@@ -193,4 +193,13 @@
         <item quantity="other">%1$d sessions</item>
     </plurals>
     <string name="coding_team_progress">Progress: %1$s</string>
+    <string name="coding_team_retire">Retire</string>
+    <string name="coding_team_closes_once_done">Closes once it is done</string>
+    <string name="coding_team_keep_open">Keep open</string>
+    <string name="coding_team_retire_title">Retire %1$s?</string>
+    <string name="coding_team_retire_message">It finishes what it is doing, then its session is closed. Its lead is told. Until then you can keep it open.</string>
+    <string name="coding_team_retiring">%1$s closes once it is done</string>
+    <string name="coding_team_kept_open">%1$s stays open</string>
+    <string name="coding_team_retire_failed">The session could not be retired.</string>
+    <string name="coding_team_assignment_retire_failed">%1$s could not be closed.</string>
 </resources>

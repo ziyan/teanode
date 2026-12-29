@@ -21,6 +21,7 @@ import {
 } from '../components/codingTeam'
 import { AssignWorkDialog, CodingProjectDialog, CodingPromptsDialog } from '../components/codingTeamDialogs'
 import { Loading, Tag } from '../components/common'
+import { codingPagePath, HerdrOpenDialog } from '../components/herdrSessions'
 import { Markdown } from '../components/markdown'
 import { PageToolbar } from '../components/pageToolbar'
 import { SettingsEmpty } from '../components/settingsList'
@@ -201,9 +202,14 @@ const ASSIGNMENT_KEYS: Record<string, Key> = {
   waiting_for_handoff: 'coding.assignment.waitingForHandoff',
   waiting_for_idle: 'coding.assignment.waitingForIdle',
   failed: 'coding.assignment.failed',
+  retire_failed: 'coding.assignment.retireFailed',
 }
 
 // AssignmentsCard is the work that is not typed in yet, or could not be.
+function isFailed(assignment: CodingAssignment): boolean {
+  return assignment.assignmentStatus === 'failed' || assignment.assignmentStatus === 'retire_failed'
+}
+
 function AssignmentsCard({ assignments, onChanged }: { assignments: CodingAssignment[]; onChanged: () => void }) {
   const { t } = useTranslation()
   const toast = useToast()
@@ -215,8 +221,10 @@ function AssignmentsCard({ assignments, onChanged }: { assignments: CodingAssign
       {open.map((assignment) => (
         <div key={assignment.id} className="coding-notice">
           <span>
-            <strong>{assignment.taskName || assignment.goalText || assignment.instructionText}</strong>
-            <span className={assignment.assignmentStatus === 'failed' ? 'warn coding-sub' : 'muted coding-sub'}>
+            <strong>
+              {assignment.taskName || assignment.goalText || assignment.instructionText || assignment.paneName}
+            </strong>
+            <span className={isFailed(assignment) ? 'warn coding-sub' : 'muted coding-sub'}>
               {t(ASSIGNMENT_KEYS[assignment.assignmentStatus], {
                 session: assignment.paneName,
                 source: assignment.sourcePaneName,
@@ -224,7 +232,7 @@ function AssignmentsCard({ assignments, onChanged }: { assignments: CodingAssign
               {assignment.failureText ? ` ${assignment.failureText}` : ''}
             </span>
           </span>
-          {assignment.assignmentStatus === 'failed' ? null : (
+          {isFailed(assignment) ? null : (
             <button
               type="button"
               onClick={() =>
@@ -249,6 +257,7 @@ export function CodingProjectPage() {
   const { projectId = '' } = useParams()
   const headingActionSlot = useHeadingActionSlot()
   const [isAssigning, setAssigning] = useState(false)
+  const [isOpening, setOpening] = useState(false)
   const [isEditing, setEditing] = useState(false)
   const [arePromptsShown, setPromptsShown] = useState(false)
   // The moment the person last looked before this visit. The first read says
@@ -298,6 +307,9 @@ export function CodingProjectPage() {
   ].filter(Boolean)
   const actions = (
     <>
+      <button type="button" onClick={() => setOpening(true)}>
+        {t('herdr.open')}
+      </button>
       <button type="button" onClick={() => setAssigning(true)}>
         {t('coding.assignWork')}
       </button>
@@ -384,6 +396,14 @@ export function CodingProjectPage() {
         <SessionsTable sessions={sessions} observedAt={team.observedAt} onChanged={reload} />
       </section>
 
+      {isOpening ? (
+        <HerdrOpenDialog
+          computerNames={team.computers.map((computer) => computer.computerName)}
+          project={{ projectId: project.id, folders: teamProject.projectFolders }}
+          onOpened={(session) => navigate(codingPagePath(session))}
+          onClose={() => setOpening(false)}
+        />
+      ) : null}
       {isAssigning ? (
         <AssignWorkDialog
           team={team}

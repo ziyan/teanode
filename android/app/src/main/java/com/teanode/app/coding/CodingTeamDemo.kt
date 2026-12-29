@@ -29,8 +29,9 @@ private fun teamSession(
     account: String = "claude-garden",
     progressFraction: Float? = null,
     progressText: String = "",
+    retiringId: String = "",
 ): String =
-    """{"computerName":"$computer","paneId":"$paneId","paneName":"$name","codingAgentKind":"$kind","herdrSessionState":"$state","workingDirectory":"/work/seedling","repositoryUrl":"$repository","accountKey":"$account","sessionName":"$name","isLead":$isLead,"goalText":"$goal","codingGoalState":"${if (goal.isEmpty()) "" else "active"}","goalReason":"","lastAgentText":"$said","lastAgentTextAt":"${secondsAgo(240)}","lastWrittenAt":"${secondsAgo(60)}","changes":$changes,"runningCommandCount":$commandCount,"oldestCommandAt":${if (commandCount > 0) "\"" + secondsAgo(420) + "\"" else "null"},"runningSubagentCount":$agentCount,"teamAttention":"$attention","progressFraction":$progressFraction,"progressText":"$progressText","progressReportedAt":${if (progressFraction == null) "null" else "\"" + secondsAgo(90) + "\""},"question":$question}"""
+    """{"computerName":"$computer","paneId":"$paneId","paneName":"$name","codingAgentKind":"$kind","herdrSessionState":"$state","workingDirectory":"/work/seedling","repositoryUrl":"$repository","retiringAssignmentId":"$retiringId","accountKey":"$account","sessionName":"$name","isLead":$isLead,"goalText":"$goal","codingGoalState":"${if (goal.isEmpty()) "" else "active"}","goalReason":"","lastAgentText":"$said","lastAgentTextAt":"${secondsAgo(240)}","lastWrittenAt":"${secondsAgo(60)}","changes":$changes,"runningCommandCount":$commandCount,"oldestCommandAt":${if (commandCount > 0) "\"" + secondsAgo(420) + "\"" else "null"},"runningSubagentCount":$agentCount,"teamAttention":"$attention","progressFraction":$progressFraction,"progressText":"$progressText","progressReportedAt":${if (progressFraction == null) "null" else "\"" + secondsAgo(90) + "\""},"question":$question}"""
 
 private fun leadSession() = teamSession(
     "laptop", "p1", "Garden lead", "working",
@@ -49,7 +50,7 @@ private fun gardenSessions() = listOf(
 )
 
 private fun otherSessions() = listOf(
-    teamSession("desk", "p4", "Seed notes", "idle", "Sorted the seed list by sowing month.", repository = "https://github.com/example/seed-notes"),
+    teamSession("desk", "p4", "Seed notes", "idle", "Sorted the seed list by sowing month.", repository = "https://github.com/example/seed-notes", retiringId = "assignment-2"),
     teamSession("desk", "p5", "Seed labels", "working", "Half of the labels are printed.", repository = "https://github.com/example/seed-notes"),
 )
 
@@ -70,7 +71,7 @@ private fun gardenQuestions() = listOf(
 )
 
 private fun gardenProject() =
-    """{"project":${project("seedling", "Seedling", "SEED", """[{"factLabel":"Build time","factValue":"2 min 10 s"},{"factLabel":"Plants listed","factValue":"148"}]""")},"sessions":[${gardenSessions().joinToString(",")}],"isLeadMissing":false,"workingSessionCount":1,"attentionCount":2,"shownQuestions":[${gardenQuestions().joinToString(",")}],"laterQuestionCount":2}"""
+    """{"project":${project("seedling", "Seedling", "SEED", """[{"factLabel":"Build time","factValue":"2 min 10 s"},{"factLabel":"Plants listed","factValue":"148"}]""")},"sessions":[${gardenSessions().joinToString(",")}],"projectFolders":[{"computerName":"laptop","workingDirectory":"~/work/seedling","sessionCount":3},{"computerName":"desk","workingDirectory":"~/work/seedling","sessionCount":1}],"isLeadMissing":false,"workingSessionCount":1,"attentionCount":2,"shownQuestions":[${gardenQuestions().joinToString(",")}],"laterQuestionCount":2}"""
 
 private fun pantryProject() =
     """{"project":${project("pantry", "Pantry", "PAN", "[]", lead = "")},"sessions":[],"isLeadMissing":false,"workingSessionCount":0,"attentionCount":0,"shownQuestions":[${question("question-3", "PAN-1", "Pantry", "Grams or cups for the soup recipes?", "", """["Grams","Cups"]""", "Grams")}],"laterQuestionCount":0}"""
@@ -127,6 +128,7 @@ val codingTeamDemoAnswerers: List<DemoAnswerer> = listOf(
     graphQLField("AnswerCodingQuestion") { _ -> """{"waitingCount":1,"deliveryText":"Typed into Garden lead"}""" },
     graphQLField("PostponeCodingQuestion") { _ -> """{"waitingCount":1,"deliveryText":""}""" },
     graphQLField("AssignCodingWork") { _ -> DEMO_ASSIGNMENT },
+    graphQLField("RetireCodingSession") { _ -> """{"id":"assignment-2"}""" },
     graphQLField("CancelCodingAssignment") { _ -> """{"id":"assignment-1"}""" },
     graphQLField("AskCodingLead") { _ -> """{"herdrSessionState":"working"}""" },
 )

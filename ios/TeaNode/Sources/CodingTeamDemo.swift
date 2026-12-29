@@ -26,6 +26,7 @@
             switch screen {
             case "coding-assign": .assign(CodingAssignStart())
             case "coding-handoff": .assign(CodingAssignStart(isHandoff: true, account: team.accounts.first))
+            case "coding-project-open": team.projects.first.map(CodingTeamSheet.open)
             case "coding-project-settings": .project(team.projects.first?.project)
             case "coding-project-suggested": team.suggestedProjects.first.map(CodingTeamSheet.suggested)
             case "coding-order": .order
@@ -51,7 +52,8 @@
                 "goalReason": reason, "lastAgentText": said, "lastAgentTextAt": ago(4),
                 "changes": changes.map { ["changeLabel": "#\($0)", "changeUrl": "https://github.com/example/website/pull/\($0)"] },
                 "runningCommandCount": commands, "oldestCommandAt": commands > 0 ? ago(12) as Any : NSNull(), "runningSubagentCount": agents,
-                "teamAttention": attention, "progressFraction": progress?.0 ?? NSNull(), "progressText": progress?.1 ?? "", "question": question ?? NSNull(),
+                "teamAttention": attention, "progressFraction": progress?.0 ?? NSNull(), "progressText": progress?.1 ?? "", "retiringAssignmentId": sessionName == "Tag the notes" ? "assignment-2" : "",
+                "question": question ?? NSNull(),
             ]
         }
 
@@ -105,6 +107,10 @@
                             "laptop", "p3", "Price table", paneName: "website, tab 3", kind: "codex", state: "idle",
                             goal: "The price table sorts by month", reason: "the sort needs a column that is not there", attention: "goal_failed"),
                     ],
+                    "projectFolders": [
+                        ["computerName": "laptop", "workingDirectory": "~/src/website", "sessionCount": 3] as [String: Any],
+                        ["computerName": "desk", "workingDirectory": "~/src/website", "sessionCount": 1],
+                    ],
                     "isLeadMissing": false, "workingSessionCount": 1, "attentionCount": 2,
                     "shownQuestions": isLeadShot ? [] : [
                         teamQuestion(
@@ -119,7 +125,7 @@
                 ],
                 [
                     "project": teamProjectRecord("recipes", "Recipes", key: "REC", lead: nil, asker: "session", shownMost: 0),
-                    "sessions": [], "isLeadMissing": false, "workingSessionCount": 0, "attentionCount": 0, "shownQuestions": [], "laterQuestionCount": 6,
+                    "sessions": [], "projectFolders": [], "isLeadMissing": false, "workingSessionCount": 0, "attentionCount": 0, "shownQuestions": [], "laterQuestionCount": 6,
                 ],
             ]
         }

@@ -94,6 +94,8 @@ public struct CodingTeamSession: Decodable, Hashable, Sendable, Identifiable {
     /// said. `progressText` is where that is, in a few words.
     public let progressFraction: Double?
     public let progressText: String?
+    /// Set while it retires: it is closed once it is done.
+    public let retiringAssignmentId: String
     public let question: HerdrQuestion?
 
     public var id: String { "\(computerName)/\(paneId)" }
@@ -160,9 +162,19 @@ public struct CodingProjectQuestion: Decodable, Hashable, Sendable, Identifiable
     }
 }
 
+/// CodingProjectFolder is where sessions of a project work, on one computer.
+public struct CodingProjectFolder: Decodable, Hashable, Sendable, Identifiable {
+    public let computerName: String
+    public let workingDirectory: String
+    public let sessionCount: Int
+
+    public var id: String { "\(computerName)/\(workingDirectory)" }
+}
+
 public struct CodingTeamProject: Decodable, Hashable, Sendable, Identifiable {
     public let project: CodingProject
     public let sessions: [CodingTeamSession]
+    public let projectFolders: [CodingProjectFolder]
     public let isLeadMissing: Bool
     public let workingSessionCount: Int
     public let attentionCount: Int
@@ -183,13 +195,15 @@ public struct CodingAssignment: Decodable, Hashable, Sendable, Identifiable {
     public let goalText: String
     public let instructionText: String
     public let sourcePaneName: String
-    /// "waiting_for_handoff", "waiting_for_idle", "sent", "failed" or "canceled".
+    /// "waiting_for_handoff", "waiting_for_idle", "sent", "failed", "canceled",
+    /// "waiting_to_retire", "retired" or "retire_failed".
     public let assignmentStatus: String
     public let failureText: String
 
     public var sessionId: String { "\(computerName)/\(paneId)" }
     /// Whether it is not typed in yet, or could not be.
-    public var isOpen: Bool { ["waiting_for_handoff", "waiting_for_idle", "failed"].contains(assignmentStatus) }
+    public var isOpen: Bool { ["waiting_for_handoff", "waiting_for_idle", "failed", "retire_failed"].contains(assignmentStatus) }
+    public var isFailed: Bool { ["failed", "retire_failed"].contains(assignmentStatus) }
     public var title: String { [taskName, goalText, instructionText].first { !$0.isEmpty } ?? paneName }
 }
 
@@ -341,14 +355,14 @@ extension Documents {
         """
     private static let codingTeamSessionFields = """
         computerName paneId paneName codingAgentKind herdrSessionState repositoryUrl accountKey sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt
-        changes { changeLabel changeUrl } runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText
+        changes { changeLabel changeUrl } runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText retiringAssignmentId
         question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }
         """
     private static let codingQuestionFields = """
         questionLabel projectName question { id questionText questionDetail suggestedAnswer answerOptions isUrgent askerName askerComputerName createdAt }
         """
     private static let codingTeamProjectFields = """
-        project { \(codingProjectFields) } sessions { \(codingTeamSessionFields) } isLeadMissing workingSessionCount attentionCount
+        project { \(codingProjectFields) } sessions { \(codingTeamSessionFields) } projectFolders { computerName workingDirectory sessionCount } isLeadMissing workingSessionCount attentionCount
         shownQuestions { \(codingQuestionFields) } laterQuestionCount
         """
     private static let codingAssignmentFields = """
@@ -397,6 +411,9 @@ extension Documents {
         mutation ($computer: String, $pane: String!, $taskName: String, $goalText: String, $instructionText: String, $isGoalCleared: Boolean, $shouldReplaceGoal: Boolean, $fromComputer: String, $fromPane: String) {
           AssignCodingWork(computer: $computer, pane: $pane, taskName: $taskName, goalText: $goalText, instructionText: $instructionText, isGoalCleared: $isGoalCleared, shouldReplaceGoal: $shouldReplaceGoal, fromComputer: $fromComputer, fromPane: $fromPane) { \(codingAssignmentFields) }
         }
+        """
+    public static let retireCodingSession = """
+        mutation ($computer: String, $pane: String!) { RetireCodingSession(computer: $computer, pane: $pane) { id } }
         """
     public static let cancelCodingAssignment = """
         mutation ($assignmentId: String!) { CancelCodingAssignment(assignmentId: $assignmentId) { id } }
@@ -474,6 +491,13 @@ extension Connection {
         return try await execute(
             Documents.assignCodingWork, variables: work.variables(computerName: computerName, paneId: paneId), as: Answer.self
         ).AssignCodingWork
+    }
+
+    /// Closes a session once it is done with what it does.
+    public func retireCodingSession(computerName: String, paneId: String) async throws {
+        struct Retiring: Decodable, Sendable { let id: String }
+        struct Answer: Decodable, Sendable { let RetireCodingSession: Retiring }
+        _ = try await execute(Documents.retireCodingSession, variables: ["computer": .string(computerName), "pane": .string(paneId)], as: Answer.self)
     }
 
     public func cancelCodingAssignment(id: String) async throws {

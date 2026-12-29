@@ -117,7 +117,7 @@ fun CodingSection(initialView: CodingView = CodingView.Team) {
     TeaNodeScreen(
         title = stringResource(R.string.coding_title),
         actions = {
-            IconButton(onClick = { navigator.navigate("coding/open") }, enabled = model.computerNames.isNotEmpty()) {
+            IconButton(onClick = { navigator.navigate(codingOpenRoute()) }, enabled = model.computerNames.isNotEmpty()) {
                 Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.coding_open_session))
             }
             CodingMenu(model.computerNames, onReadNewSessions = { computer, assistant, assistantName ->
