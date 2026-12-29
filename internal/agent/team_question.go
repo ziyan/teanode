@@ -468,3 +468,25 @@ func (self *Agent) deliverCodingAnswers(ctx context.Context, now time.Time) {
 		}
 	}
 }
+
+// ShownCodingQuestionCount is how many questions the person sees now, in all
+// projects.
+func (self *Agent) ShownCodingQuestionCount(ctx context.Context, agentId string) (int, error) {
+	count := 0
+	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+		projects, err := tx.ListCodingProjects(agentId)
+		if err != nil || len(projects) == 0 {
+			return err
+		}
+		waiting, err := tx.ListCodingQuestions(agentId, "", models.CodingQuestionWaiting, 0)
+		if err != nil {
+			return err
+		}
+		for _, project := range projects {
+			shown, _ := shownCodingQuestions(project, waiting)
+			count += len(shown)
+		}
+		return nil
+	})
+	return count, err
+}

@@ -126,7 +126,7 @@ function renderAt(address: string) {
         <MemoryRouter initialEntries={[address]}>
           <Where />
           <Routes>
-            <Route path="/coding" element={<CodingPage />} />
+            <Route path="/coding/sessions" element={<CodingPage />} />
           </Routes>
         </MemoryRouter>
       </ToastProvider>
@@ -187,7 +187,7 @@ it('groups sessions by computer, then workspace in number order, then tab in tab
 })
 
 it('lists the sessions under their computers and workspaces', async () => {
-  renderAt('/coding')
+  renderAt('/coding/sessions')
   const rows = await screen.findAllByRole('button', { name: /build|review|drafts|logs/ })
   expect(rows.map((row) => row.querySelector('strong')?.textContent)).toEqual(['logs', 'build', 'review', 'drafts'])
   const heads = screen.getAllByRole('heading', { level: 3 })
@@ -198,7 +198,7 @@ it('lists the sessions under their computers and workspaces', async () => {
 })
 
 it('puts the selected session in the address and reads it', async () => {
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
   await screen.findByText('hello w1:p1')
   expect(execute).toHaveBeenCalledWith(
     HERDR_DOCUMENTS.ReadAgentHerdrSession,
@@ -224,7 +224,7 @@ it('keeps paging earlier turns before the oldest displayed turn', async () => {
       },
     }
   })
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
   await screen.findByText('Another note')
   fireEvent.click(screen.getByRole('button', { name: 'Show earlier turns' }))
   await screen.findByText('A previous answer')
@@ -253,7 +253,7 @@ it('keeps older turns in view when the newest page moves past them', async () =>
       },
     }
   })
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
   await screen.findByText('Here is the first revision.')
   fireEvent.click(screen.getByRole('button', { name: 'Show earlier turns' }))
   await screen.findByText('Check the figures.')
@@ -285,7 +285,7 @@ it('requests conversation turns when tool calls are hidden', async () => {
       },
     }
   })
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
   await screen.findByText('Read inventory.txt')
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
   fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Show tool calls', checked: true }))
@@ -360,7 +360,7 @@ it('shows a hosted artifact and the newest reference to a file in the Files view
       },
     }
   })
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
   await screen.findByText('Show the results')
   fireEvent.click(screen.getByRole('button', { name: 'Show recent files' }))
   await screen.findByText('report.html')
@@ -407,7 +407,7 @@ it("reads the tool calls' detail only once one is opened", async () => {
       },
     }
   })
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
   const line = await screen.findByText('Read notes.txt')
   expect(execute).not.toHaveBeenCalledWith(
     HERDR_DOCUMENTS.ReadAgentHerdrSession,
@@ -424,7 +424,7 @@ it("reads the tool calls' detail only once one is opened", async () => {
 })
 
 it('switches tabs by changing the address and reading the other session', async () => {
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
   await screen.findByText('hello w1:p1')
   const strip = screen.getByRole('tablist')
   expect(
@@ -449,14 +449,14 @@ it('keeps the screen view in the address', async () => {
       ? { ListAgentHerdrSessions: list }
       : { ReadAgentHerdrScreen: { herdrSession: find('laptop', String(variables?.paneId)), screenText: 'prompt>' } },
   )
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1&view=screen')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1&view=screen')
   await screen.findByText('prompt>')
   fireEvent.click(screen.getByRole('tab', { name: /review/ }))
   expect(screen.getByTestId('where').textContent).toContain('view=screen')
 })
 
 it('opens a new tab beside the session with the agent chosen', async () => {
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
   await screen.findByText('hello w1:p1')
   fireEvent.click(screen.getByRole('button', { name: 'New tab' }))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Codex' }))
@@ -471,7 +471,7 @@ it('opens a new tab beside the session with the agent chosen', async () => {
 })
 
 it('shows the tab on the computer', async () => {
-  renderAt('/coding?computer=laptop&pane=w1%3Ap2')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap2')
   await screen.findByText('hello w1:p2')
   chooseAction('Show on computer')
   await waitFor(() =>
@@ -483,7 +483,7 @@ it('shows the tab on the computer', async () => {
 })
 
 it('asks before closing a tab, then closes it', async () => {
-  renderAt('/coding?computer=laptop&pane=w1%3Ap2')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap2')
   await screen.findByText('hello w1:p2')
   chooseAction('Close session')
   expect(execute).not.toHaveBeenCalledWith(HERDR_DOCUMENTS.CloseAgentHerdrSession, expect.anything())
@@ -499,18 +499,18 @@ it('asks before closing a tab, then closes it', async () => {
 })
 
 it('does not close a session that is working', async () => {
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
   await screen.findByText('hello w1:p1')
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
   expect((screen.getByRole('menuitem', { name: 'Close session' }) as HTMLButtonElement).disabled).toBe(true)
 })
 
 it('shows the thinking dots under the turns while the session works, and not while it is idle', async () => {
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
   await screen.findByText('hello w1:p1')
   expect(screen.getByRole('status', { name: 'Working…' })).toBeTruthy()
   cleanup()
-  renderAt('/coding?computer=laptop&pane=w1%3Ap2')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap2')
   await screen.findByText('hello w1:p2')
   expect(screen.queryByRole('status', { name: 'Working…' })).toBeNull()
 })
@@ -525,7 +525,7 @@ it('shows a session that has not said anything yet as empty, without asking for 
   })
   list.sessions.push(fresh)
   try {
-    renderAt('/coding?computer=laptop&pane=w9%3Ap1')
+    renderAt('/coding/sessions?computer=laptop&pane=w9%3Ap1')
     await screen.findByText('Nothing has been said in this session yet.')
     expect(execute).not.toHaveBeenCalledWith(
       HERDR_DOCUMENTS.ReadAgentHerdrSession,
@@ -537,7 +537,7 @@ it('shows a session that has not said anything yet as empty, without asking for 
 })
 
 it('keeps what was typed in each session while switching tabs and back', async () => {
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
   await screen.findByText('hello w1:p1')
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'half a thought' } })
   fireEvent.click(screen.getByRole('tab', { name: /review/ }))
@@ -553,7 +553,7 @@ it('keeps what was typed in each session while switching tabs and back', async (
 })
 
 it('keeps the open session while its computer does not answer', async () => {
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
   await screen.findByText('hello w1:p1')
   const base = execute.getMockImplementation()!
   execute.mockImplementation(async (document: string, variables?: Record<string, unknown>) =>
@@ -580,7 +580,7 @@ it('keeps the open session while its computer does not answer', async () => {
 })
 
 it('folds a computer away and keeps it folded in the address', async () => {
-  renderAt('/coding')
+  renderAt('/coding/sessions')
   const desk = await screen.findByRole('button', { name: /^desk/ })
   expect(desk.getAttribute('aria-expanded')).toBe('true')
   fireEvent.click(desk)
@@ -598,7 +598,7 @@ it('folds a computer away and keeps it folded in the address', async () => {
 })
 
 it('switches between the turns, the agents and the screen with one floating switch', async () => {
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1')
   await screen.findByText('hello w1:p1')
   const turnsButton = screen.getByRole('button', { name: 'Show the turns' })
   expect(turnsButton.getAttribute('aria-pressed')).toBe('true')
@@ -613,7 +613,7 @@ it('switches between the turns, the agents and the screen with one floating swit
 })
 
 it('opens on the agents when the address asks, and reads them for the selected session', async () => {
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1&view=agents')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1&view=agents')
   expect(await screen.findByText('2 agents · 1 running')).toBeTruthy()
   expect(execute).toHaveBeenCalledWith(HERDR_DOCUMENTS.ReadAgentHerdrSubagents, { computer: 'laptop', paneId: 'w1:p1' })
   expect(execute).not.toHaveBeenCalledWith(HERDR_DOCUMENTS.ReadAgentHerdrSession, expect.anything())
@@ -625,7 +625,7 @@ it('opens on the agents when the address asks, and reads them for the selected s
 })
 
 it('keeps the agents view in the address when another tab is chosen', async () => {
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1&view=agents')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1&view=agents')
   await screen.findByText('2 agents · 1 running')
   fireEvent.click(screen.getByRole('tab', { name: /review/ }))
   expect(screen.getByTestId('where').textContent).toBe('?computer=laptop&pane=w1%3Ap2&view=agents')
@@ -647,7 +647,7 @@ it('says Needs you on the session card of a session that asks', async () => {
   })
   list.sessions.push(asking)
   try {
-    renderAt('/coding?computer=laptop&pane=w8%3Ap1&view=agents')
+    renderAt('/coding/sessions?computer=laptop&pane=w8%3Ap1&view=agents')
     await screen.findByText('2 agents · 1 running')
     const sessionCard = document.querySelector('.agent-card-session') as HTMLElement
     expect(within(sessionCard).getByText('Needs you')).toBeTruthy()
@@ -670,7 +670,7 @@ it('says a session has started no agents', async () => {
           },
         },
   )
-  renderAt('/coding?computer=laptop&pane=w1%3Ap2&view=agents')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap2&view=agents')
   expect(await screen.findByText('This session has not started any agents for this request.')).toBeTruthy()
 })
 
@@ -679,7 +679,7 @@ it("says in a toast that the computer's program is too old to show agents", asyn
     if (document === HERDR_DOCUMENTS.ListAgentHerdrSessions) return { ListAgentHerdrSessions: list }
     throw new Error("the program on laptop is too old to show a session's agents; update teanode there and restart it")
   })
-  renderAt('/coding?computer=laptop&pane=w1%3Ap1&view=agents')
+  renderAt('/coding/sessions?computer=laptop&pane=w1%3Ap1&view=agents')
   expect(await screen.findByText(/too old to show a session's agents/)).toBeTruthy()
   expect(screen.queryByText(/agents ·/)).toBeNull()
 })
@@ -690,7 +690,7 @@ it("reads a computer's new sessions for each coding tool it has sessions of", as
     if (document === CAPTURE_CODING_SESSION) return { CaptureAgentCodingSession: true }
     throw new Error(`unexpected document ${document}`)
   })
-  renderAt('/coding')
+  renderAt('/coding/sessions')
   await screen.findByText('laptop')
   fireEvent.click(screen.getByRole('button', { name: 'Actions for laptop' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Read new sessions' }))
@@ -710,7 +710,7 @@ it('says so when no source reads the computer sessions', async () => {
     if (document === CAPTURE_CODING_SESSION) return { CaptureAgentCodingSession: false }
     throw new Error(`unexpected document ${document}`)
   })
-  renderAt('/coding')
+  renderAt('/coding/sessions')
   await screen.findByText('desk')
   fireEvent.click(screen.getByRole('button', { name: 'Actions for desk' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Read new sessions' }))
@@ -727,7 +727,7 @@ it('says both when one coding tool is read and another is refused', async () => 
     }
     throw new Error(`unexpected document ${document}`)
   })
-  renderAt('/coding')
+  renderAt('/coding/sessions')
   await screen.findByText('laptop')
   fireEvent.click(screen.getByRole('button', { name: 'Actions for laptop' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Read new sessions' }))

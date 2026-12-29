@@ -8,6 +8,8 @@ import { Loading } from '../components/common'
 import { announceHerdrAsking } from '../components/herdrPresence'
 import { HerdrSubagentsView } from '../components/herdrSubagents'
 import { ConfirmDialog } from '../components/dialog'
+import { useVisiblePolling } from '../components/visiblePolling'
+import { CodingViews } from '../components/codingTeam'
 import {
   HERDR_DOCUMENTS,
   HERDR_SESSION_FILES_DOCUMENT,
@@ -50,8 +52,8 @@ import { TerminalText } from '../components/terminalText'
 import { useToast } from '../components/toast'
 import { useTranslation } from '../i18n/i18n'
 
-// The Coding page: the Claude Code and Codex sessions in herdr on the
-// person's computers, a list down the left and the selected one beside it,
+// The Coding page's sessions (/coding/sessions): the Claude Code and Codex
+// sessions in herdr on the person's computers, a list down the left and the selected one beside it,
 // its transcript or screen above a box to type into. Which session is
 // selected is in the address, so a reload and Back land where the person was.
 //
@@ -142,72 +144,6 @@ function newestFiles(turns: HerdrTurn[]): HerdrTurnFile[] {
     }
   }
   return [...files.values()]
-}
-
-// useVisiblePolling runs load now and then every everyMS, only while the page
-// is in view, and stops when the page unmounts. The answer is kept per
-// resetKey: a new key shows nothing until its first answer. A new refreshKey
-// reads again at once and keeps what was read until then. The error is
-// cleared when the resetKey changes, and stays the same object until a
-// read succeeds, so a computer that stays unreachable is said once.
-function useVisiblePolling<Answer>(
-  load: () => Promise<Answer>,
-  everyMS: number,
-  resetKey: string,
-  refreshKey = '',
-): { data: Answer | null; error: unknown; reload: () => void } {
-  const [entry, setEntry] = useState<{ key: string; value: Answer } | null>(null)
-  const [error, setError] = useState<unknown>(null)
-  const [reloadCount, setReloadCount] = useState(0)
-  const loadRef = useRef(load)
-  loadRef.current = load
-  // What failed for the last key says nothing of this one; a reload or a
-  // refresh of the same key keeps it, so a failure is said once.
-  const errorKey = useRef(resetKey)
-  useEffect(() => {
-    if (errorKey.current !== resetKey) {
-      errorKey.current = resetKey
-      setError(null)
-    }
-    let isStopped = false
-    let isRunning = false
-    // The first read is made even in a tab in the background, so the page
-    // has something when it is looked at; only the repeats wait for it.
-    let isRead = false
-    const run = async () => {
-      if (isRunning || (isRead && document.visibilityState !== 'visible')) return
-      isRunning = true
-      try {
-        const value = await loadRef.current()
-        if (isStopped) return
-        setEntry((previous) =>
-          previous && previous.key === resetKey && JSON.stringify(previous.value) === JSON.stringify(value)
-            ? previous
-            : { key: resetKey, value },
-        )
-        setError(null)
-      } catch (caught) {
-        if (!isStopped) setError((previous: unknown) => previous ?? caught)
-      } finally {
-        isRunning = false
-        isRead = true
-      }
-    }
-    void run()
-    const timer = window.setInterval(() => void run(), everyMS)
-    const onVisible = () => void run()
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      isStopped = true
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisible)
-    }
-  }, [everyMS, resetKey, refreshKey, reloadCount])
-  return {
-    data: entry && entry.key === resetKey ? entry.value : null,
-    error,
-    reload: () => setReloadCount((count) => count + 1),
-  }
 }
 
 interface WorkspaceGroup {
@@ -342,7 +278,8 @@ export function CodingPage() {
   // The rail's Coding row counts the sessions that ask; this page reads them
   // more often, so it says the count as it reads it.
   const askingNow = listedNow
-    ? listedNow.sessions.filter((session) => session.herdrSessionState === 'asking').length
+    ? listedNow.sessions.filter((session) => session.herdrSessionState === 'asking').length +
+      (listedNow.shownQuestionCount ?? 0)
     : null
   useEffect(() => {
     if (askingNow !== null) announceHerdrAsking(askingNow)
@@ -537,15 +474,13 @@ export function CodingPage() {
     <div className="coding-frame">
       <div className={isReading ? 'coding-split reading' : 'coding-split'}>
         <div className="coding-list">
-          {/* The page's one action, level with its title; on a phone, whose
-              bar carries the title, at the top of the list it opens into. */}
-          {computerNames.length > 0 ? (
-            headingActionSlot ? (
-              <PageHeadingActions>{openButton}</PageHeadingActions>
-            ) : (
-              <div className="coding-toolbar">{openButton}</div>
-            )
-          ) : null}
+          {/* The two views of this page, and on a phone, whose bar carries the
+              title, the page's one action beside them. */}
+          <div className="coding-toolbar">
+            <CodingViews selectedView="sessions" />
+            {computerNames.length > 0 && !headingActionSlot ? openButton : null}
+          </div>
+          {computerNames.length > 0 && headingActionSlot ? <PageHeadingActions>{openButton}</PageHeadingActions> : null}
           <div className="coding-list-rows">{listColumn}</div>
         </div>
         <div className="coding-pane">

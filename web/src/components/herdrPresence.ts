@@ -5,7 +5,8 @@ import { useQuery } from './useQuery'
 
 // Whether any of the person's computers reports herdr, asked by the rail
 // to decide whether to show the Coding row, and how many of their coding
-// sessions ask something, which the row counts. On its own, apart from
+// sessions ask something or have a question in a project's list, which the
+// row counts. On its own, apart from
 // herdrSessions, because the rail is in the first download and must not bring
 // the Coding page into it. Asked again every half minute while the page is
 // in view, so a question shows on the row soon after it comes, and a
@@ -19,10 +20,14 @@ const RECHECK_MS = 30_000
 // answered there.
 const ASKING_EVENT = 'teanode:herdr-asking'
 
-const HERDR_PRESENCE = `query { ListAgentHerdrSessions { computerNames sessions { herdrSessionState } } }`
+const HERDR_PRESENCE = `query { ListAgentHerdrSessions { computerNames sessions { herdrSessionState } shownQuestionCount } }`
 
 interface HerdrPresenceData {
-  ListAgentHerdrSessions: { computerNames: string[]; sessions: { herdrSessionState: string }[] }
+  ListAgentHerdrSessions: {
+    computerNames: string[]
+    sessions: { herdrSessionState: string }[]
+    shownQuestionCount?: number
+  }
 }
 
 export interface HerdrPresence {
@@ -91,7 +96,9 @@ export function useHerdrPresence(isAsked: boolean): HerdrPresence {
     const list = data.ListAgentHerdrSessions
     return {
       isPresent: list.computerNames.length > 0,
-      askingCount: list.sessions.filter((session) => session.herdrSessionState === 'asking').length,
+      askingCount:
+        list.sessions.filter((session) => session.herdrSessionState === 'asking').length +
+        (list.shownQuestionCount ?? 0),
     }
   }, [data])
   if (!isAsked) return { isPresent: false, askingCount: 0 }

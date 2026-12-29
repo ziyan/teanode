@@ -1,0 +1,228 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+
+import { graphql } from '../api'
+import {
+  CODING_TEAM_DOCUMENTS,
+  type CodingProject,
+  type CodingTeam,
+  type TeamProject,
+  type TeamSession,
+} from '../components/codingTeam'
+import { ToastProvider } from '../components/toast'
+import { TranslationProvider } from '../i18n/i18n'
+import { CodingProjectPage } from './codingProject'
+import { CodingTeamPage } from './codingTeam'
+
+vi.mock('../api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api')>()),
+  graphql: vi.fn(),
+}))
+const execute = vi.mocked(graphql)
+
+const NOW = '2026-05-04T12:00:00Z'
+
+function sessionOf(fields: Partial<TeamSession>): TeamSession {
+  return {
+    computerName: 'maple',
+    paneId: 'w1:p1',
+    paneName: 'garden · 1',
+    codingAgentKind: 'claude',
+    herdrSessionState: 'working',
+    workingDirectory: '~/garden',
+    repositoryUrl: '',
+    accountKey: 'one',
+    sessionName: 'Garden lead',
+    isLead: false,
+    goalText: '',
+    codingGoalState: '',
+    goalReason: '',
+    lastAgentText: '',
+    changes: [],
+    runningCommandCount: 0,
+    runningSubagentCount: 0,
+    teamAttention: '',
+    ...fields,
+  }
+}
+
+const project: CodingProject = {
+  id: 'project-1',
+  projectName: 'Garden',
+  projectKey: 'GAR',
+  sessionMatches: ['example/garden'],
+  leadComputerName: 'maple',
+  leadPaneId: 'w1:p1',
+  isLeadKeptRunning: false,
+  questionAsker: 'lead',
+  questionsShownMost: 1,
+  commonQuestions: ["What's left?"],
+  statusUpdateMinutes: 0,
+  commandPromptPolicy: 'ask',
+  isAskingBeforeDelete: true,
+  isAskingBeforeSudoOrForcePush: true,
+  factRows: [{ factLabel: 'Beds planted', factValue: '7 of 9' }],
+}
+
+const teamProject: TeamProject = {
+  project,
+  sessions: [sessionOf({ isLead: true, lastAgentText: 'Two beds are left.' })],
+  isLeadMissing: false,
+  workingSessionCount: 1,
+  attentionCount: 0,
+  shownQuestions: [
+    {
+      questionLabel: 'GAR-4',
+      projectName: 'Garden',
+      question: {
+        id: 'question-4',
+        questionText: 'Water on rainy days?',
+        questionDetail: '',
+        suggestedAnswer: 'No',
+        answerOptions: ['Yes', 'No'],
+        isUrgent: false,
+        askerName: 'Garden lead',
+        askerComputerName: 'maple',
+        createdAt: NOW,
+      },
+    },
+  ],
+  laterQuestionCount: 2,
+}
+
+const team: CodingTeam = {
+  observedAt: NOW,
+  accounts: [
+    {
+      accountKey: 'one',
+      codingAgentKind: 'claude',
+      accountEmail: 'robin@example.com',
+      organizationName: '',
+      planName: 'max',
+      computerNames: ['maple'],
+      sessionCount: 1,
+      usageWindows: [{ windowMinutes: 10080, usedPercent: 94, resetsAt: NOW, hasReset: false }],
+      isUsageLow: true,
+    },
+  ],
+  computers: [
+    { computerName: 'maple', sessionCount: 1, workingSessionCount: 1, isProgramTooOld: false, isAnswering: true },
+  ],
+  projects: [teamProject],
+  otherSessions: [],
+  assignments: [],
+  waitingQuestionCount: 3,
+}
+
+const answered: { document: string; variables: Record<string, unknown> }[] = []
+let teamAnswered: CodingTeam
+
+beforeEach(() => {
+  answered.length = 0
+  teamAnswered = team
+  execute.mockReset()
+  execute.mockImplementation(async (document: string, variables: Record<string, unknown> = {}) => {
+    answered.push({ document, variables })
+    const operation = Object.entries(CODING_TEAM_DOCUMENTS).find((entry) => entry[1] === document)?.[0] ?? ''
+    const answers: Record<string, unknown> = {
+      GetCodingTeam: teamAnswered,
+      GetCodingProject: {
+        teamProject,
+        sinceAt: '2026-05-04T08:00:00Z',
+        workItems: [
+          {
+            teamWorkState: 'open',
+            itemLabel: '#12',
+            itemTitle: 'Plant the last beds',
+            itemUrl: 'https://git.example.com/garden/12',
+            isChange: true,
+            isDraft: true,
+            hasConflict: false,
+            changeChecksState: 'failed',
+            sessionName: '',
+            computerName: '',
+          },
+        ],
+        workFailures: [],
+        isWorkTruncated: false,
+        metGoalSessionNames: [],
+        answeredPromptCount: 0,
+      },
+      MarkCodingProjectLooked: true,
+      AnswerCodingQuestion: { question: null, nextQuestion: null, waitingCount: 2, deliveryText: 'Told the lead' },
+      AskCodingLead: { herdrSessionState: 'working' },
+    }
+    return { [operation]: answers[operation] } as never
+  })
+})
+afterEach(cleanup)
+
+function open(path: string) {
+  render(
+    <TranslationProvider>
+      <ToastProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/coding" element={<CodingTeamPage />} />
+            <Route path="/coding/projects/:projectId" element={<CodingProjectPage />} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
+    </TranslationProvider>,
+  )
+}
+
+const sent = (operation: keyof typeof CODING_TEAM_DOCUMENTS) =>
+  answered.filter((each) => each.document === CODING_TEAM_DOCUMENTS[operation]).map((each) => each.variables)
+
+it('answers a waiting question with one press and reads the team again', async () => {
+  open('/coding')
+  const question = await screen.findByRole('article', { name: 'GAR-4' })
+  expect(screen.getByText(/2 more later/)).toBeTruthy()
+  const readCount = sent('GetCodingTeam').length
+  fireEvent.click(within(question).getByRole('button', { name: 'No' }))
+  await waitFor(() => expect(sent('AnswerCodingQuestion')).toEqual([{ question: 'question-4', answerText: 'No' }]))
+  await waitFor(() => expect(sent('GetCodingTeam').length).toBeGreaterThan(readCount))
+})
+
+it('says which account runs out, with the plan as its tool names it', async () => {
+  open('/coding')
+  expect(await screen.findByText('Claude Code max')).toBeTruthy()
+  expect(screen.getByText('6% left')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Hand off' }))
+  expect(await screen.findByRole('dialog')).toBeTruthy()
+})
+
+it('leads to the project, to each session, and to all sessions one by one', async () => {
+  open('/coding')
+  const href = async (name: string) => (await screen.findByRole('link', { name })).getAttribute('href')
+  expect(await href('Garden')).toBe('/coding/projects/project-1')
+  expect(await href('Garden lead')).toContain('/coding/sessions?')
+  expect(await href('All sessions')).toBe('/coding/sessions')
+})
+
+it('offers a first project where there is none', async () => {
+  teamAnswered = { ...team, projects: [], otherSessions: teamProject.sessions }
+  open('/coding')
+  expect(await screen.findByRole('button', { name: 'New project' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Garden lead' })).toBeTruthy()
+})
+
+it('shows what is left and asks the lead', async () => {
+  open('/coding/projects/project-1')
+  expect((await screen.findByRole('link', { name: '#12' })).getAttribute('href')).toBe(
+    'https://git.example.com/garden/12',
+  )
+  expect(screen.getByText('checks failed')).toBeTruthy()
+  // The first read asks for what is new since the last visit, which then ends.
+  expect(sent('GetCodingProject')[0]).toEqual({ project: 'project-1', since: null })
+  await waitFor(() => expect(sent('MarkCodingProjectLooked')).toHaveLength(1))
+  fireEvent.click(screen.getByRole('button', { name: "What's left?" }))
+  await waitFor(() => expect(sent('AskCodingLead')).toEqual([{ project: 'project-1', text: "What's left?" }]))
+  // Read again after asking, for the same visit.
+  await waitFor(() =>
+    expect(sent('GetCodingProject')).toContainEqual({ project: 'project-1', since: '2026-05-04T08:00:00Z' }),
+  )
+  expect(sent('MarkCodingProjectLooked')).toHaveLength(1)
+})
