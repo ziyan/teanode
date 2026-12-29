@@ -110,7 +110,19 @@ class CodingProjectLoadingTest {
         assertEquals("2030-05-01T10:00:00Z", server.sinceValues.last())
         assertEquals(listOf("#4"), model.projectRead("garden")?.mergedItems?.map { item -> item.itemLabel })
         nowMS += 10 * 60_000L + 1
+        assertNull(model.projectRead("garden"))
         runBlocking { model.prefetchProjects(listOf("garden")) }
         assertNull(server.sinceValues.last())
+    }
+
+    @Test fun expiredReadStartsFreshVisit() {
+        val server = ProjectServer()
+        val connection = connection(server)
+        var nowMS = 1_900_000_000_000L
+        val model = CodingTeamModel(connection) { nowMS }
+        runBlocking { model.prefetchProjects(listOf("garden")) }
+        nowMS += 10 * 60_000L + 1
+        assertNull(model.projectRead("garden"))
+        assertNull(model.beginProjectVisit("garden"))
     }
 }

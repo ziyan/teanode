@@ -22,13 +22,15 @@ import com.teanode.kit.coding.codingProject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 private const val PROJECT_READ_FRESH_MS = 60_000L
 private const val PROJECT_VISIT_KEEP_MS = 10 * 60_000L
 
 /** The team of coding sessions, shared by the screens that show and change it. One lives for each connection. */
-class CodingTeamModel(private val connection: Connection, private val clock: () -> Long = System::currentTimeMillis) {
+class CodingTeamModel(connection: Connection, private val clock: () -> Long = System::currentTimeMillis) {
+    private val connectionReference = WeakReference(connection)
     var team: CodingTeam? by mutableStateOf(null)
         private set
 
@@ -45,6 +47,7 @@ class CodingTeamModel(private val connection: Connection, private val clock: () 
     private val projectVisits = mutableMapOf<String, ProjectVisit>()
 
     fun projectRead(projectId: String): CodingProjectRead? = projectReads[projectId]
+        ?.takeIf { clock() - (projectReadAtMS[projectId] ?: 0L) < PROJECT_VISIT_KEEP_MS }
 
     fun keepProjectRead(projectId: String, read: CodingProjectRead) {
         projectReads[projectId] = read
@@ -58,7 +61,7 @@ class CodingTeamModel(private val connection: Connection, private val clock: () 
             existing.lastOpenAtMS = nowMS
             return existing.sinceAt
         }
-        val sinceAt = projectReads[projectId]?.sinceAt?.ifEmpty { null }
+        val sinceAt = projectRead(projectId)?.sinceAt?.ifEmpty { null }
         projectVisits[projectId] = ProjectVisit(sinceAt, nowMS, false)
         return sinceAt
     }
@@ -77,6 +80,7 @@ class CodingTeamModel(private val connection: Connection, private val clock: () 
     }
 
     suspend fun prefetchProjects(projectIds: List<String>) {
+        val connection = connectionReference.get() ?: return
         for (projectId in projectIds) {
             if (projectId in deletedProjectIds) continue
             val nowMS = clock()
@@ -95,6 +99,7 @@ class CodingTeamModel(private val connection: Connection, private val clock: () 
     }
 
     suspend fun load() {
+        val connection = connectionReference.get() ?: return
         try {
             team = connection.codingTeam()
             loadFailure = null

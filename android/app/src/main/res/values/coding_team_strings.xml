@@ -22,6 +22,7 @@
     <string name="coding_status_more_sessions">%1$d more sessions, %2$d working</string>
     <string name="coding_status_offline">offline</string>
     <string name="coding_status_back_at">back %1$s</string>
+    <string name="coding_status_back">back</string>
     <string name="coding_team_ask_lead">Ask the lead</string>
     <string name="coding_team_view_team">Projects</string>
     <string name="coding_team_view_sessions">All sessions</string>
