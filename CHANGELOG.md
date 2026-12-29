@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.260.5] - 2026-12-29
+
+### Fixed
+
+- A search typed just as a list appears is no longer lost when the page in the address is past the end of the list. (#957)
+
 ## [0.260.4] - 2026-12-29
 
 ### Fixed
