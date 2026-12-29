@@ -367,7 +367,7 @@ extension Documents {
     public static let deleteCodingProject = "mutation ($project: String!) { DeleteCodingProject(project: $project) }"
     public static let orderCodingProjects = "mutation ($projects: [String!]!) { OrderCodingProjects(projects: $projects) { id } }"
     public static let markCodingProjectLooked = "mutation ($project: String!) { MarkCodingProjectLooked(project: $project) }"
-    public static let answerCodingQuestion = """
+    public static let answerCodingProjectQuestion = """
         mutation ($question: String!, $answerText: String!) { AnswerCodingQuestion(question: $question, answerText: $answerText) { deliveryText } }
         """
     public static let postponeCodingQuestion = """
@@ -434,11 +434,11 @@ extension Connection {
     }
 
     /// Answers a project's question, and says how the answer reached who asked.
-    public func answerCodingQuestion(id: String, answerText: String) async throws -> String {
+    public func answerCodingProjectQuestion(id: String, answerText: String) async throws -> String {
         struct Result: Decodable, Sendable { let deliveryText: String }
         struct Answer: Decodable, Sendable { let AnswerCodingQuestion: Result }
         return try await execute(
-            Documents.answerCodingQuestion, variables: ["question": .string(id), "answerText": .string(answerText)], as: Answer.self
+            Documents.answerCodingProjectQuestion, variables: ["question": .string(id), "answerText": .string(answerText)], as: Answer.self
         ).AnswerCodingQuestion.deliveryText
     }
 

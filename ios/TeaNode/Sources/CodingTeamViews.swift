@@ -636,7 +636,7 @@ struct CodingQuestionsScreen: View {
 
     private func answer(_ shown: CodingProjectQuestion, with answerText: String) async {
         await run(shown) {
-            let deliveryText = try await model.connection.answerCodingQuestion(id: shown.id, answerText: answerText)
+            let deliveryText = try await model.connection.answerCodingProjectQuestion(id: shown.id, answerText: answerText)
             if !deliveryText.isEmpty { doneText = deliveryText }
             replyText = ""
             answeredCount += 1
