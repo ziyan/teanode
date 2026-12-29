@@ -1,0 +1,150 @@
+# Pay the engineering debt
+
+This ExecPlan is a living document. `Progress`, `Surprises & Discoveries`,
+`Decision Log` and `Outcomes & Retrospective` are kept up to date as work goes
+on. It is self-contained: it assumes only this repository.
+
+## Purpose / Big Picture
+
+Nothing here changes what TeaNode does. It makes the next change cheaper: the
+server's tests answer in minutes, a package has one job and may only import
+what is below it, and the checks we keep are the ones that find something.
+
+Four rules hold for every step:
+
+- **One owner for each decision.** A package that got a second job is split,
+  and the old way is removed in the same pull request.
+- **A rule is a test.** A boundary that only a document states is crossed again.
+- **A check proves it can fail.** Each new check is first run on a deliberate
+  mistake. A skipped test is not a passed one.
+- **Less work before more machines.** Tests are made to do less, then shared
+  out. No test, assertion or check is dropped for speed.
+
+## Where things stand (2026-12-28)
+
+- `internal/agent` has 77,000 lines and one type with 759 methods.
+  `internal/api/v1api/apigraph` has 72,000, `internal/db` 70,000,
+  `internal/cmd` 48,000.
+- Imports that point the wrong way: `internal/db` imports `finance`,
+  `calendar`, `health` and `agent/privateturn`; `internal/config` imports
+  `internal/db`; the client program's `internal/cmd` imports `internal/db`,
+  `internal/llm`, `internal/api` and `internal/search`; 18 packages below
+  `internal/agent/tools` import `internal/client`.
+- The server job of CI takes about 25 minutes, most of it one `go test -race`
+  over everything on one runner. `apigraph`, `agent`, `db` and `cmd` take
+  almost all of it. About 5 percent of the tests in `agent` and `db` run in
+  parallel. 95 test files sleep.
+- The "Vector database" job runs all of `db` and `agent` a second time.
+- `.gogolint.yaml` has 159 lines, among them struct tags nothing uses, two
+  rules that are switched on with nothing to do or off, and a target that does
+  not exist. `packageLog` makes 23 packages declare a logger they do not use.
+- `.golangci.yml` configures two linters that do not run, and 12 `nolint`
+  comments name linters that do not run.
+- 17 functions are longer than 300 lines; the longest is a turn of the agent,
+  with 721.
+- 22 exported functions are never used, and 35 only by tests.
+
+## Milestones
+
+Each is one or a few pull requests, merged on its own. The order is by what
+makes the later ones cheaper.
+
+### 1. Tests that answer quickly
+
+1. Split the server job by package group onto several runners: `agent`, `db`,
+   `apigraph`, `cmd`, and the rest, with formatting and lint in a job of their
+   own. A test checks that every package is in exactly one group, so that a new
+   package cannot be left out.
+2. The vector job runs only the tests that need the vector extension.
+3. Turn off the durability of the test database (`fsync`,
+   `synchronous_commit`, `full_page_writes`) in CI and in `make test`, and
+   check that it is off.
+4. Take the slowest 30 tests from a recorded run and make each do less: smaller
+   fixtures, a cheap password hash, one shared setup.
+5. `t.Parallel()` in `agent`, `db` and `apigraph` where a test has a database
+   of its own, a package at a time.
+6. Replace sleeps with a clock that is handed in, `testing/synctest`, or the
+   event itself. A check holds the list of files that still sleep; it may only
+   get shorter.
+
+Acceptance: the same tests run, by count, as before; the server's checks are
+done in under 10 minutes.
+
+### 2. Checks that earn their place
+
+1. `.gogolint.yaml` holds only what differs from the defaults, each exception
+   with a reason that is still true. Fix code before adding one. Remove the
+   loggers nobody uses. `make check-naming` first runs on a file with one
+   mistake for each rule.
+2. `.golangci.yml` loses its dead blocks; `nolint` comments for linters that do
+   not run go; `nolintlint` keeps it so.
+3. Delete exports nobody uses, and those only tests use, with their tests. A
+   check fails on a new one.
+4. Compatibility code without a date of removal gets one, or goes.
+
+Acceptance: `make lint-ci` and `make lint` pass with no finding hidden by a
+limit.
+
+### 3. Imports that point one way
+
+A test, `internal/imports_test.go`, states the rules and lists today's
+exceptions; the list may only get shorter.
+
+1. `models` and the packages below `util` import nothing above them. `db`
+   imports only `models`, `util` and its migrations: the arithmetic it borrows
+   from `finance`, `calendar` and `health` moves to its callers or to a small
+   package both use.
+2. `config` no longer reads its own database: the store is handed in where the
+   server starts.
+3. The client program reaches the server only through `internal/client`; the
+   commands that open a database move to the server's program.
+4. Agent tools take the small interface they need instead of
+   `internal/client`'s types.
+
+### 4. Packages with one job
+
+Out of `internal/agent`, one at a time, each with its state and its tests, by
+script and with no change in behavior: the background memory runs, ingest,
+recordings, the coding team, finance, budget. The agent keeps the turn. A
+package takes exactly what it needs in its constructor, returns its own type,
+and never the whole agent. `apigraph` follows the same areas, and `db` after
+it. The turn itself is then cut into the steps it has: context, model call,
+tools, end.
+
+Before each move, the open pull requests that touch the same files are merged.
+
+### 5. Documentation
+
+`docs/reference/project-structure.md` names every package, and a test compares
+the two. The rules above go into `CONTRIBUTING.md` as one table: what you
+change, the rule, and what checks it.
+
+## Validation
+
+For every step: `make lint-ci`, the full test suite, and the number of tests
+before and after. For moves also the merged tree is built and tested, and the
+server is deployed and looked at, since a move breaks what no test covers.
+
+## Progress
+
+- [x] Studied and measured.
+- [ ] Milestone 1.
+- [ ] Milestone 2.
+- [ ] Milestone 3.
+- [ ] Milestone 4.
+- [ ] Milestone 5.
+
+## Surprises & Discoveries
+
+- Tests already copy a migrated template database, so the time is in the tests
+  and in running them on one machine, not in migrations.
+
+## Decision Log
+
+- Tests first: every later milestone runs them many times.
+- No limit on lines per file or function. Size shows where to look; the reason
+  to split is a second job.
+
+## Outcomes & Retrospective
+
+To be written.
