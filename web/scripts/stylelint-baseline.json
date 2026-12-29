@@ -9,7 +9,7 @@
     "declaration-property-value-disallowed-list": 74,
     "declaration-property-value-keyword-no-deprecated": 6,
     "function-disallowed-list": 39,
-    "media-feature-range-notation": 106,
+    "media-feature-range-notation": 102,
     "no-duplicate-selectors": 35,
     "selector-class-pattern": 4,
     "selector-not-notation": 11,
