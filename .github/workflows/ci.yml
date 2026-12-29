@@ -19,15 +19,69 @@ permissions:
   contents: read
 
 jobs:
-  server:
-    name: Server
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # ~/go/bin holds golangci-lint, which the Makefile installs on demand
+      # and whose version it checks.
+      - name: Cache what has already been compiled
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+            ~/go/bin
+          key: go-lint-${{ runner.os }}-${{ hashFiles('go.mod', 'vendor/modules.txt', 'Makefile') }}-${{ github.sha }}
+          restore-keys: |
+            go-lint-${{ runner.os }}-${{ hashFiles('go.mod', 'vendor/modules.txt', 'Makefile') }}-
+            go-lint-${{ runner.os }}-
+
+      - name: Check formatting
+        run: make check
+
+      - name: Build
+        run: make build
+
+      # The naming checks are deliberately absent: they are a local-only
+      # check, so a contributor without them installed is never blocked.
+      - name: Lint
+        run: make lint-ci
+
+  # The server's tests, the packages that take the longest each on a machine
+  # of its own. scripts/test-packages.bash says which packages a group is, and
+  # its last group is every package the others do not name.
+  server:
+    name: Server (${{ matrix.group }}${{ matrix.vector == 'on' && ', vector' || '' }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [agent, database, api, commands, rest]
+        image: ["postgres:17"]
+        vector: ["off"]
+        include:
+          # Searches take another path where PostgreSQL has the vector
+          # extension, so what searches is tested with it too.
+          - group: agent
+            image: pgvector/pgvector:pg17
+            vector: "on"
+          - group: database
+            image: pgvector/pgvector:pg17
+            vector: "on"
 
     services:
       # The database tests take their connection from this. Without it they
       # skip rather than fail, which would quietly hollow out CI.
       postgres:
-        image: postgres:17
+        image: ${{ matrix.image }}
         env:
           POSTGRES_DB: teanode
           POSTGRES_USER: teanode
@@ -47,12 +101,10 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           # From go.mod, so the version CI builds with is the version the
-          # module declares: they drifted, go.mod went to 1.26 with a
-          # dependency, and the pin here stayed at 1.25.
+          # module declares.
           go-version-file: go.mod
-          # The module cache is useless here -- the dependencies are vendored
-          # -- and the build cache is kept below, where the key says what it
-          # actually depends on.
+          # The dependencies are vendored, and the build cache is kept below,
+          # where the key says what it actually depends on.
           cache: false
 
       # The readers the computer uses on a PDF and on a scan, so the tests
@@ -61,94 +113,51 @@ jobs:
       - name: Install the PDF and OCR readers
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils tesseract-ocr
 
-      # What the compiler already did, kept. Every run used to rebuild the
-      # whole dependency graph twice -- once plainly and once instrumented
-      # for the race detector -- before a single test ran. The key changes
-      # with go.mod, which is where the Go version and the dependencies are
-      # declared, and with the Makefile, which is where the versions of the
-      # tools it installs are; the restore keys mean a commit that changes
-      # none of those starts from the last run's work and recompiles only
-      # what it touched.
-      #
-      # ~/go/bin is in it for the two tools the Makefile installs on demand,
-      # golangci-lint and gotestsum, which were downloaded and built again on
-      # every run. The Makefile checks the version it finds there, so a
-      # pinned version that moves is installed again rather than shadowed by
-      # whatever an older cache held.
-      - name: Cache what has already been compiled
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      # A test's database is thrown away, so nothing is gained by waiting for
+      # it to reach the disk.
+      - name: Let the test database skip the disk
+        run: |
+          for setting in fsync synchronous_commit full_page_writes; do
+            psql -h 127.0.0.1 -U teanode -qc "ALTER SYSTEM SET $setting = off"
+          done
+          psql -h 127.0.0.1 -U teanode -qc "SELECT pg_reload_conf()" > /dev/null
+          sleep 1
+          test "$(psql -h 127.0.0.1 -U teanode -Atc "SELECT count(*) FROM pg_settings WHERE name IN ('fsync', 'synchronous_commit', 'full_page_writes') AND setting = 'off'")" = 3
+
+      # What the compiler already did for the race detector. One group saves
+      # it for all of them: "rest" compiles nearly every package.
+      - name: Take what has already been compiled
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: |
-            ~/.cache/go-build
-            ~/go/bin
-          key: go-${{ runner.os }}-${{ hashFiles('go.mod', 'vendor/modules.txt', 'Makefile') }}-${{ github.sha }}
+          path: ~/.cache/go-build
+          key: go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'vendor/modules.txt') }}-${{ github.sha }}
           restore-keys: |
-            go-${{ runner.os }}-${{ hashFiles('go.mod', 'vendor/modules.txt', 'Makefile') }}-
-            go-${{ runner.os }}-
-
-      - name: Check formatting
-        run: make check
-
-      - name: Build
-        run: make build
-
-      # The naming checks are deliberately absent: they are a local-only
-      # check, so a contributor without them installed is never blocked.
-      - name: Lint
-        run: make lint-ci
+            go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'vendor/modules.txt') }}-
+            go-race-${{ runner.os }}-
 
       # -race stays: this server is goroutines around a mail stream, and the
-      # race detector has earned its place. Coverage does not — it was
+      # race detector has earned its place. Coverage does not: it was
       # measured and printed and nothing was ever decided on it.
       #
-      # -timeout is above Go's ten-minute default because two packages have
-      # grown past it on this hardware: every authenticated request in them
-      # costs a bcrypt at the cost a real password is stored under, and the
-      # race detector makes each one slower again. Raising the bound is the
-      # honest answer — the tests are not hanging, there are simply a lot of
-      # them, and a bound that fires on a healthy suite teaches people to
-      # rerun CI rather than to read it.
       # -count=1 turns off the result cache while keeping the build cache
       # above: what was compiled is reused, what was asserted is asserted
       # again. A suite that reports "(cached)" for a package nobody touched
-      # is right almost always, and the exception -- a test that passes
-      # intermittently -- is exactly the one worth running.
+      # is right almost always, and the exception, a test that passes
+      # intermittently, is exactly the one worth running.
       - name: Test
         env:
           TEANODE_TEST_DATABASE_HOST: 127.0.0.1
-          TEANODE_TEST_VECTOR: "off"
-        run: go test -mod=vendor -race -count=1 -timeout 45m ./cmd/... ./internal/...
+          TEANODE_TEST_VECTOR: ${{ matrix.vector }}
+        run: |
+          packages="$(scripts/test-packages.bash ${{ matrix.group }})"
+          go test -mod=vendor -race -count=1 -timeout 30m $packages
 
-  vector:
-    name: Vector database
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: pgvector/pgvector:pg17
-        env:
-          POSTGRES_DB: teanode
-          POSTGRES_USER: teanode
-          POSTGRES_PASSWORD: teanode
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      - name: Keep what was compiled
+        if: matrix.group == 'rest'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          go-version-file: go.mod
-      - name: Test vector persistence and knowledge processing
-        env:
-          TEANODE_TEST_DATABASE_HOST: 127.0.0.1
-          TEANODE_TEST_VECTOR: "on"
-        # The same bound as the server's tests, for the same reason: the agent
-        # package alone takes over twenty-five minutes under the race detector.
-        run: go test -mod=vendor -race -count=1 -timeout 45m ./internal/db ./internal/agent
+          path: ~/.cache/go-build
+          key: go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'vendor/modules.txt') }}-${{ github.sha }}
 
   dashboard:
     name: Dashboard

@@ -55,7 +55,8 @@ makes the later ones cheaper.
    `apigraph`, `cmd`, and the rest, with formatting and lint in a job of their
    own. A test checks that every package is in exactly one group, so that a new
    package cannot be left out.
-2. The vector job runs only the tests that need the vector extension.
+2. The runs of `agent` and `db` against a database with the vector extension
+   become two of those groups.
 3. Turn off the durability of the test database (`fsync`,
    `synchronous_commit`, `full_page_writes`) in CI and in `make test`, and
    check that it is off.
@@ -129,6 +130,8 @@ server is deployed and looked at, since a move breaks what no test covers.
 
 - [x] Studied and measured.
 - [ ] Milestone 1.
+  - [x] Steps 1 to 3: groups side by side, and a test database that skips the
+    disk.
 - [ ] Milestone 2.
 - [ ] Milestone 3.
 - [ ] Milestone 4.
@@ -142,6 +145,11 @@ server is deployed and looked at, since a move breaks what no test covers.
 ## Decision Log
 
 - Tests first: every later milestone runs them many times.
+- `agent` and `db` still run with and without the vector extension: a search
+  takes another path with it, and no list says which tests that touches. Side
+  by side the second run costs no waiting.
+- The groups need no test of their own: the last one is every package the
+  others do not name.
 - No limit on lines per file or function. Size shows where to look; the reason
   to split is a second job.
 
