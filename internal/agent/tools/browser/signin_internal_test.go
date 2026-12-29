@@ -217,9 +217,11 @@ type askedOfTab struct {
 
 func (self *fakeTab) Ask(_ context.Context, action string, arguments any) (json.RawMessage, error) {
 	encoded, _ := json.Marshal(arguments)
-	self.mutex.Lock()
-	self.asked = append(self.asked, askedOfTab{action: action, arguments: string(encoded)})
-	self.mutex.Unlock()
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.asked = append(self.asked, askedOfTab{action: action, arguments: string(encoded)})
+	}()
 	if self.failure != "" {
 		return nil, fmt.Errorf("the person's browser refused: %s", self.failure)
 	}
@@ -381,9 +383,12 @@ func (self *fakeChrome) fills(test *testing.T) []fillCall {
 
 // emit sends the page's event to the tool, as Chrome does.
 func (self *fakeChrome) emit(method, parameters string) {
-	self.mutex.Lock()
-	socket := self.socket
-	self.mutex.Unlock()
+	var socket *websocket.Conn
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		socket = self.socket
+	}()
 	self.writeMutex.Lock()
 	defer self.writeMutex.Unlock()
 	_ = socket.WriteJSON(map[string]any{"method": method, "sessionId": "session-1", "params": json.RawMessage(parameters)})
@@ -403,9 +408,11 @@ func (self *fakeChrome) pageOf(test *testing.T) *devtools.Context {
 		if err != nil {
 			return
 		}
-		self.mutex.Lock()
-		self.socket = socket
-		self.mutex.Unlock()
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			self.socket = socket
+		}()
 		defer func() { _ = socket.Close() }()
 		for {
 			var incoming struct {
@@ -417,14 +424,19 @@ func (self *fakeChrome) pageOf(test *testing.T) *devtools.Context {
 			if err := socket.ReadJSON(&incoming); err != nil {
 				return
 			}
-			self.mutex.Lock()
-			self.commands = append(self.commands, chromeCommand{method: incoming.Method, parameters: string(incoming.Parameters)})
-			address := self.address
-			loader, failFrameTree := self.loader, self.failFrameTree
-			if loader == "" {
-				loader = "loader-1"
-			}
-			self.mutex.Unlock()
+			var address string
+			var loader string
+			var failFrameTree bool
+			func() {
+				self.mutex.Lock()
+				defer self.mutex.Unlock()
+				self.commands = append(self.commands, chromeCommand{method: incoming.Method, parameters: string(incoming.Parameters)})
+				address = self.address
+				loader, failFrameTree = self.loader, self.failFrameTree
+				if loader == "" {
+					loader = "loader-1"
+				}
+			}()
 			var result any = map[string]any{}
 			switch incoming.Method {
 			case "Target.createBrowserContext":
@@ -437,9 +449,11 @@ func (self *fakeChrome) pageOf(test *testing.T) *devtools.Context {
 				result = map[string]any{"currentIndex": 1, "entries": []map[string]any{{"id": 1, "url": "about:blank"}, {"id": 2, "url": address}}}
 			case "Page.getFrameTree":
 				if failFrameTree {
-					self.writeMutex.Lock()
-					_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "error": map[string]any{"code": -32000, "message": "Not attached to an active page"}})
-					self.writeMutex.Unlock()
+					func() {
+						self.writeMutex.Lock()
+						defer self.writeMutex.Unlock()
+						_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "error": map[string]any{"code": -32000, "message": "Not attached to an active page"}})
+					}()
 					continue
 				}
 				result = map[string]any{"frameTree": map[string]any{"frame": map[string]any{"id": "main", "loaderId": loader, "url": address}}}
@@ -453,9 +467,11 @@ func (self *fakeChrome) pageOf(test *testing.T) *devtools.Context {
 				result = map[string]any{"authenticatorId": "authenticator-1"}
 			}
 			encoded, _ := json.Marshal(result)
-			self.writeMutex.Lock()
-			_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "result": json.RawMessage(encoded)})
-			self.writeMutex.Unlock()
+			func() {
+				self.writeMutex.Lock()
+				defer self.writeMutex.Unlock()
+				_ = socket.WriteJSON(map[string]any{"id": incoming.ID, "sessionId": incoming.SessionID, "result": json.RawMessage(encoded)})
+			}()
 		}
 	}))
 	test.Cleanup(server.Close)
@@ -1084,9 +1100,11 @@ func TestAFilledHeadlessPageRefusesScriptsUntilItNavigatesAndHidesValues(test *t
 	// The site the script ran on is not filled, in any document; a fresh
 	// browser is.
 	mustRefuse(test, run, fillLogin(found.grantedLogin), devtools.ScriptedSiteWords)
-	chrome.mutex.Lock()
-	chrome.loader = "loader-1b"
-	chrome.mutex.Unlock()
+	func() {
+		chrome.mutex.Lock()
+		defer chrome.mutex.Unlock()
+		chrome.loader = "loader-1b"
+	}()
 	mustRefuse(test, run, fillLogin(found.grantedLogin), devtools.ScriptedSiteWords)
 	if _, err := browse(run, `{"action":"reset"}`); err != nil {
 		test.Fatal(err)
@@ -1104,9 +1122,11 @@ func TestAFilledHeadlessPageRefusesScriptsUntilItNavigatesAndHidesValues(test *t
 	chrome.emit("Page.frameNavigated", `{"frame":{"id":"inner","parentId":"main","loaderId":"loader-frame"}}`)
 	time.Sleep(100 * time.Millisecond)
 	mustRefuse(test, run, evaluate, lockedWords)
-	chrome.mutex.Lock()
-	chrome.loader = "loader-2"
-	chrome.mutex.Unlock()
+	func() {
+		chrome.mutex.Lock()
+		defer chrome.mutex.Unlock()
+		chrome.loader = "loader-2"
+	}()
 	chrome.emit("Page.frameNavigated", `{"frame":{"id":"main","loaderId":"loader-2","url":"https://shop.example.test/account"}}`)
 	deadline := time.Now().Add(5 * time.Second)
 	for run.page.Filled().IsLocked("") && time.Now().Before(deadline) {

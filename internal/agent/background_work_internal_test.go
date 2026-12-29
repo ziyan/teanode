@@ -28,9 +28,11 @@ func answeringProvider(t *testing.T, answer string, started chan<- struct{}, hol
 	callCount := 0
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		_, _ = io.ReadAll(request.Body)
-		mutex.Lock()
-		callCount++
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			callCount++
+		}()
 		if hold != nil {
 			if started != nil {
 				select {

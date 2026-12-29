@@ -58,10 +58,13 @@ func (self *photoProvider) serve(test *testing.T) *httptest.Server {
 			if self.onEmbed != nil {
 				self.onEmbed()
 			}
-			self.mutex.Lock()
-			self.embedded = append(self.embedded, body.Input...)
-			status := self.embeddingStatus
-			self.mutex.Unlock()
+			var status int
+			func() {
+				self.mutex.Lock()
+				defer self.mutex.Unlock()
+				self.embedded = append(self.embedded, body.Input...)
+				status = self.embeddingStatus
+			}()
 			if status != 0 {
 				writer.WriteHeader(status)
 				_, _ = writer.Write([]byte(`{"error":{"message":"rate limit reached"}}`))
@@ -81,12 +84,15 @@ func (self *photoProvider) serve(test *testing.T) *httptest.Server {
 		if self.onChat != nil {
 			self.onChat()
 		}
-		self.mutex.Lock()
-		answer := self.answers[min(len(self.chatBodies), len(self.answers)-1)]
-		if body.Stream {
-			self.chatBodies = append(self.chatBodies, raw.String())
-		}
-		self.mutex.Unlock()
+		var answer string
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			answer = self.answers[min(len(self.chatBodies), len(self.answers)-1)]
+			if body.Stream {
+				self.chatBodies = append(self.chatBodies, raw.String())
+			}
+		}()
 		content, _ := json.Marshal(answer)
 		if !body.Stream {
 			writer.Header().Set("Content-Type", "application/json")

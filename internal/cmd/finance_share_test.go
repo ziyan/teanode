@@ -133,9 +133,11 @@ func financeSharingServer(test *testing.T) (*httptest.Server, func(string) map[s
 		for operation, answer := range answers {
 			if strings.Contains(document.Query, " "+operation+"(") || strings.Contains(document.Query, "{ "+operation+" ") || strings.Contains(document.Query, "\n  "+operation+"(") {
 				data[operation] = json.RawMessage(answer)
-				lock.Lock()
-				calls[operation] = document.Variables
-				lock.Unlock()
+				func() {
+					lock.Lock()
+					defer lock.Unlock()
+					calls[operation] = document.Variables
+				}()
 				if shareId, _ := document.Variables["shareId"].(string); operation == "UnshareFinanceAccount" && strings.HasPrefix(shareId, "w") {
 					_ = json.NewEncoder(response).Encode(map[string]any{"errors": []map[string]string{{"message": "api: not found"}}})
 					return

@@ -102,9 +102,11 @@ func attachmentProvider(open map[string]string, described string, failPictures b
 		answer := ""
 		switch {
 		case picture:
-			mutex.Lock()
-			calls.pictures = append(calls.pictures, said)
-			mutex.Unlock()
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				calls.pictures = append(calls.pictures, said)
+			}()
 			if failPictures {
 				writer.WriteHeader(http.StatusInternalServerError)
 				_, _ = writer.Write([]byte(`{"error":{"message":"the model is not answering tonight"}}`))
@@ -114,9 +116,11 @@ func attachmentProvider(open map[string]string, described string, failPictures b
 		case strings.Contains(said, "<files>"):
 			var wanted []map[string]string
 			for _, found := range attachmentItem.FindAllStringSubmatch(said, -1) {
-				mutex.Lock()
-				calls.offered = append(calls.offered, attachmentOffer{documentID: found[1], name: found[2]})
-				mutex.Unlock()
+				func() {
+					mutex.Lock()
+					defer mutex.Unlock()
+					calls.offered = append(calls.offered, attachmentOffer{documentID: found[1], name: found[2]})
+				}()
 				if reason, ok := open[found[2]]; ok {
 					wanted = append(wanted, map[string]string{"id": found[1], "reason": reason})
 				}
@@ -175,9 +179,11 @@ type watchedStore struct {
 }
 
 func (self *watchedStore) GetFile(ctx context.Context, id string) ([]byte, error) {
-	self.mutex.Lock()
-	self.fetched = append(self.fetched, id)
-	self.mutex.Unlock()
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.fetched = append(self.fetched, id)
+	}()
 	return self.Storage.GetFile(ctx, id)
 }
 

@@ -54,9 +54,11 @@ func TestAnAppointmentInTheWordsIsOfferedAndNotWritten(t *testing.T) {
 		if strings.Contains(asked, "belongs somewhere else") {
 			answer = found
 		}
-		mutex.Lock()
-		rounds++
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			rounds++
+		}()
 		if stream, _ := body["stream"].(bool); !stream {
 			writer.Header().Set("Content-Type", "application/json")
 			_, _ = writer.Write([]byte(`{"id":"c","model":"m","choices":[{"message":{"role":"assistant","content":"` + answer + `"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":5}}`))

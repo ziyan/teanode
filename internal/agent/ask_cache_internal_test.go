@@ -51,11 +51,14 @@ func TestTheRoundsOfATurnSendTheSamePrompt(t *testing.T) {
 			_, _ = writer.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"{}"},"finish_reason":"stop"}],"usage":{}}`))
 			return
 		}
-		mutex.Lock()
-		round := len(systems)
-		systems = append(systems, string(body.Messages[0]))
-		toolLists = append(toolLists, string(body.Tools))
-		mutex.Unlock()
+		var round int
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			round = len(systems)
+			systems = append(systems, string(body.Messages[0]))
+			toolLists = append(toolLists, string(body.Tools))
+		}()
 		// Between rounds, the older fact is used, which puts it first.
 		if round == 0 {
 			if err := worker.settings.Database.Transaction(func(tx db.Transaction) error {
@@ -147,10 +150,12 @@ func TestTheTurnsOfAConversationSendTheSamePrompt(t *testing.T) {
 			_, _ = writer.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"{}"},"finish_reason":"stop"}],"usage":{}}`))
 			return
 		}
-		mutex.Lock()
-		systems = append(systems, string(body.Messages[0]))
-		lastMessages = append(lastMessages, string(body.Messages[len(body.Messages)-1]))
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			systems = append(systems, string(body.Messages[0]))
+			lastMessages = append(lastMessages, string(body.Messages[len(body.Messages)-1]))
+		}()
 		writer.Header().Set("Content-Type", "text/event-stream")
 		_, _ = writer.Write([]byte("data: " + `{"id":"s1","model":"m","choices":[{"delta":{"content":"done"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":1}}` + "\n\ndata: [DONE]\n\n"))
 	}))

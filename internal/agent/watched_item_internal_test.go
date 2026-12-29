@@ -70,10 +70,13 @@ func (self *watchedWorld) answer(action string, arguments json.RawMessage) (bool
 	}
 	_ = json.Unmarshal(arguments, &call)
 	command := strings.ReplaceAll(call.Command, "'", "")
-	self.mutex.Lock()
-	self.commands = append(self.commands, command)
-	isLater := self.isLater
-	self.mutex.Unlock()
+	var isLater bool
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.commands = append(self.commands, command)
+		isLater = self.isLater
+	}()
 	at := func(ago time.Duration) string { return self.now.Add(-ago).UTC().Format(time.RFC3339) }
 	var printed string
 	switch {
@@ -160,11 +163,13 @@ func (self *judgingModel) serve(t *testing.T) *httptest.Server {
 			Stream bool `json:"stream"`
 		}
 		_ = json.Unmarshal(body, &parsed)
-		self.mutex.Lock()
-		if parsed.Stream {
-			self.prompts = append(self.prompts, prompt)
-		}
-		self.mutex.Unlock()
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			if parsed.Stream {
+				self.prompts = append(self.prompts, prompt)
+			}
+		}()
 		content, _ := json.Marshal(answer)
 		if !parsed.Stream {
 			writer.Header().Set("Content-Type", "application/json")
@@ -250,9 +255,11 @@ func TestSkillWatchesNoteFirstThenJudgeWhatIsNew(t *testing.T) {
 		}
 	})
 
-	world.mutex.Lock()
-	world.isLater = true
-	world.mutex.Unlock()
+	func() {
+		world.mutex.Lock()
+		defer world.mutex.Unlock()
+		world.isLater = true
+	}()
 	look()
 	if world.count("papers thread t1") != 1 || world.count("papers thread t2") != 1 || world.count("papers thread t3") != 1 || world.count("papers thread t4") != 0 || provider.callCount() != 4 {
 		t.Fatalf("the reply, the new thread, the garbled one and the new charge judged; the old one not: %q, %d calls", world.commands, provider.callCount())

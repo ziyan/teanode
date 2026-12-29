@@ -71,9 +71,11 @@ func nominatimServer(t *testing.T, requests *[]string) *httptest.Server {
 	t.Helper()
 	var mutex sync.Mutex
 	return httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		mutex.Lock()
-		*requests = append(*requests, request.URL.RequestURI())
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			*requests = append(*requests, request.URL.RequestURI())
+		}()
 		if request.Header.Get("User-Agent") != "TeaNode/test (+https://teanode.example)" {
 			t.Errorf("the User-Agent is %q", request.Header.Get("User-Agent"))
 		}
@@ -342,9 +344,11 @@ func photonServer(t *testing.T, requests *[]string) *httptest.Server {
 	t.Helper()
 	var mutex sync.Mutex
 	return httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		mutex.Lock()
-		*requests = append(*requests, request.URL.RequestURI())
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			*requests = append(*requests, request.URL.RequestURI())
+		}()
 		switch request.URL.Path {
 		case "/reverse":
 			if request.URL.Query().Get("lat") == "14.000000" {
@@ -472,9 +476,11 @@ func TestTheLimiterAllowsOneRequestAtATimeInTurn(t *testing.T) {
 			if err := limit.wait(context.Background()); err != nil {
 				t.Errorf("wait: %s", err)
 			}
-			mutex.Lock()
-			finished = append(finished, time.Since(started))
-			mutex.Unlock()
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				finished = append(finished, time.Since(started))
+			}()
 		}()
 	}
 	group.Wait()

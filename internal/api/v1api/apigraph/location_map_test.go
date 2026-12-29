@@ -23,9 +23,11 @@ func styleHost(t *testing.T) (*httptest.Server, func() []string) {
 	var seen []string
 	var server *httptest.Server
 	server = httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		lock.Lock()
-		seen = append(seen, request.URL.RequestURI()+" "+request.Header.Get("Cookie")+request.Header.Get("Authorization"))
-		lock.Unlock()
+		func() {
+			lock.Lock()
+			defer lock.Unlock()
+			seen = append(seen, request.URL.RequestURI()+" "+request.Header.Get("Cookie")+request.Header.Get("Authorization"))
+		}()
 		switch request.URL.Path {
 		case "/styles/liberty":
 			response.Header().Set("Content-Type", "application/json")

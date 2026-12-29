@@ -330,9 +330,12 @@ func liveServer(test *testing.T, endingEvent string) (*httptest.Server, chan int
 func waitForBrokenLiveStream(test *testing.T, live *recordingLiveStream) {
 	test.Helper()
 	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-		live.stateMutex.Lock()
-		isBroken := live.isBroken
-		live.stateMutex.Unlock()
+		var isBroken bool
+		func() {
+			live.stateMutex.Lock()
+			defer live.stateMutex.Unlock()
+			isBroken = live.isBroken
+		}()
 		if isBroken {
 			return
 		}

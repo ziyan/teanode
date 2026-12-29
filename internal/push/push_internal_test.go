@@ -47,11 +47,15 @@ type fakeApple struct {
 
 func (self *fakeApple) ServeHTTP(response http.ResponseWriter, request *http.Request) {
 	body, _ := io.ReadAll(request.Body)
-	self.mutex.Lock()
-	self.requests = append(self.requests, request)
-	self.bodies = append(self.bodies, body)
-	status, reason := self.status, self.reason
-	self.mutex.Unlock()
+	var status int
+	var reason string
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.requests = append(self.requests, request)
+		self.bodies = append(self.bodies, body)
+		status, reason = self.status, self.reason
+	}()
 	if status == 0 {
 		status = http.StatusOK
 	}

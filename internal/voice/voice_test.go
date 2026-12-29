@@ -29,10 +29,12 @@ func (self *fakeProvider) serve(t *testing.T) *httptest.Server {
 	t.Helper()
 	upgrader := websocket.Upgrader{}
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		self.mutex.Lock()
-		self.authorization = request.Header.Get("Authorization")
-		self.query = request.URL.Path + "?" + request.URL.RawQuery
-		self.mutex.Unlock()
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			self.authorization = request.Header.Get("Authorization")
+			self.query = request.URL.Path + "?" + request.URL.RawQuery
+		}()
 		connection, err := upgrader.Upgrade(writer, request, nil)
 		if err != nil {
 			return
@@ -42,9 +44,11 @@ func (self *fakeProvider) serve(t *testing.T) *httptest.Server {
 		if err := connection.ReadJSON(&configure); err != nil {
 			return
 		}
-		self.mutex.Lock()
-		self.configured = configure
-		self.mutex.Unlock()
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			self.configured = configure
+		}()
 		_ = connection.WriteJSON(map[string]any{"type": "session.updated"})
 		go func() {
 			for {
@@ -54,9 +58,11 @@ func (self *fakeProvider) serve(t *testing.T) *httptest.Server {
 				}
 				if message["type"] == "input_audio_buffer.append" {
 					decoded, _ := base64.StdEncoding.DecodeString(message["audio"].(string))
-					self.mutex.Lock()
-					self.audioBytes += len(decoded)
-					self.mutex.Unlock()
+					func() {
+						self.mutex.Lock()
+						defer self.mutex.Unlock()
+						self.audioBytes += len(decoded)
+					}()
 				}
 			}
 		}()
@@ -298,10 +304,13 @@ func TestATurnEndsByTheWordsOrAfterAPause(t *testing.T) {
 			if err != nil {
 				return
 			}
-			mutex.Lock()
-			configurations = append(configurations, string(message))
-			isRefusing := isRefusingWords
-			mutex.Unlock()
+			var isRefusing bool
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				configurations = append(configurations, string(message))
+				isRefusing = isRefusingWords
+			}()
 			if isRefusing && strings.Contains(string(message), `"semantic_vad"`) {
 				_ = connection.WriteJSON(map[string]any{"type": "error", "error": map[string]any{"message": "semantic_vad is not supported"}})
 				continue
@@ -320,9 +329,11 @@ func TestATurnEndsByTheWordsOrAfterAPause(t *testing.T) {
 		t.Fatalf("the provider was not asked to judge from the words: %q", sent)
 	}
 
-	mutex.Lock()
-	configurations, isRefusingWords = nil, true
-	mutex.Unlock()
+	func() {
+		mutex.Lock()
+		defer mutex.Unlock()
+		configurations, isRefusingWords = nil, true
+	}()
 	session, err = Open(context.Background(), &Settings{BaseURL: server.URL, APIKey: "k", TranscriptionModel: "gpt-4o-transcribe"})
 	if err != nil {
 		t.Fatalf("open with the fallback: %s", err)

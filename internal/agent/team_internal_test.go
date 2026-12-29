@@ -138,9 +138,11 @@ type teamFixture struct {
 // look is a tick's look at the world as it is now, as of a moment.
 func (self *teamFixture) look(now time.Time) {
 	self.worker.forgetTeamReports(self.agent.ID)
-	self.worker.teamMutex.Lock()
-	self.worker.teamWork = nil
-	self.worker.teamMutex.Unlock()
+	func() {
+		self.worker.teamMutex.Lock()
+		defer self.worker.teamMutex.Unlock()
+		self.worker.teamWork = nil
+	}()
 	self.worker.tendCodingTeams(self.worker.ctx, now)
 	self.worker.waitGroup.Wait()
 }
@@ -257,11 +259,13 @@ func TestTheTeamPutsEachSessionInItsProject(t *testing.T) {
 
 	// A computer that stopped answering keeps what it last said for a while.
 	fixture.world.change(func() { fixture.world.isAway = true })
-	fixture.worker.teamMutex.Lock()
-	for _, kept := range fixture.worker.teamReports {
-		kept.observedAt = kept.observedAt.Add(-time.Minute)
-	}
-	fixture.worker.teamMutex.Unlock()
+	func() {
+		fixture.worker.teamMutex.Lock()
+		defer fixture.worker.teamMutex.Unlock()
+		for _, kept := range fixture.worker.teamReports {
+			kept.observedAt = kept.observedAt.Add(-time.Minute)
+		}
+	}()
 	team, err = fixture.worker.CodingTeam(t.Context(), fixture.agent.ID)
 	if err != nil || team.Computers[0].IsAnswering || len(team.Projects[0].Sessions) != 3 {
 		t.Fatalf("the last report stands while the computer is away: %+v %v", team.Computers[0], err)

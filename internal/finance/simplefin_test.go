@@ -29,9 +29,11 @@ func newSimpleFINTestServer(t *testing.T, handler func(writer http.ResponseWrite
 	t.Helper()
 	testServer := &simpleFinTestServer{}
 	testServer.server = httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		testServer.mutex.Lock()
-		testServer.requests = append(testServer.requests, request.Clone(context.Background()))
-		testServer.mutex.Unlock()
+		func() {
+			testServer.mutex.Lock()
+			defer testServer.mutex.Unlock()
+			testServer.requests = append(testServer.requests, request.Clone(context.Background()))
+		}()
 		handler(writer, request)
 	}))
 	t.Cleanup(testServer.server.Close)

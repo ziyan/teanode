@@ -237,9 +237,11 @@ func TestConcurrentObservedReadsWriteOneAuditRow(test *testing.T) {
 			if err := database.Transaction(func(tx db.Transaction) error {
 				isRecorded, err := tx.RecordConversationObserved(conversation, readerID, ownerID, 10*time.Minute, now)
 				if isRecorded {
-					mutex.Lock()
-					recordedCount++
-					mutex.Unlock()
+					func() {
+						mutex.Lock()
+						defer mutex.Unlock()
+						recordedCount++
+					}()
 				}
 				return err
 			}); err != nil {

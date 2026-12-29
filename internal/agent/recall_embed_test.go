@@ -40,9 +40,11 @@ func TestATurnEmbedsItsQuestionOnce(t *testing.T) {
 				Input []string `json:"input"`
 			}
 			_ = json.NewDecoder(request.Body).Decode(&body)
-			mutex.Lock()
-			embedded = append(embedded, body.Input)
-			mutex.Unlock()
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				embedded = append(embedded, body.Input)
+			}()
 			data := make([]map[string]any, 0, len(body.Input))
 			for index := range body.Input {
 				data = append(data, map[string]any{"index": index, "embedding": []float32{0.1, 0.2, 0.3}})
@@ -111,9 +113,12 @@ func TestATurnEmbedsItsQuestionOnce(t *testing.T) {
 	}
 	collect(run)
 
-	mutex.Lock()
-	calls := append([][]string(nil), embedded...)
-	mutex.Unlock()
+	var calls [][]string
+	func() {
+		mutex.Lock()
+		defer mutex.Unlock()
+		calls = append([][]string(nil), embedded...)
+	}()
 	if len(calls) != 1 {
 		t.Fatalf("one embedding call for the turn's question, and got %d: %v", len(calls), calls)
 	}

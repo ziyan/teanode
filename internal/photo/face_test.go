@@ -240,9 +240,11 @@ func TestAFaceReaderThatFailsLeavesThePhotoReadyAndIsTriedAgainLater(test *testi
 	}
 
 	// The next passes leave the photo alone for a while.
-	reader.mutex.Lock()
-	reader.err = nil
-	reader.mutex.Unlock()
+	func() {
+		reader.mutex.Lock()
+		defer reader.mutex.Unlock()
+		reader.err = nil
+	}()
 	fixture.process()
 	fixture.process()
 	if reader.callCount() != 1 || fixture.facesFoundAt("broken") != "never" {

@@ -34,12 +34,15 @@ func (self *alertModel) serve(t *testing.T) *httptest.Server {
 			Stream bool `json:"stream"`
 		}
 		_ = json.Unmarshal(body, &parsed)
-		self.mutex.Lock()
-		answer := self.answers[min(len(self.prompts), len(self.answers)-1)]
-		if parsed.Stream {
-			self.prompts = append(self.prompts, string(body))
-		}
-		self.mutex.Unlock()
+		var answer string
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			answer = self.answers[min(len(self.prompts), len(self.answers)-1)]
+			if parsed.Stream {
+				self.prompts = append(self.prompts, string(body))
+			}
+		}()
 		content, _ := json.Marshal(answer)
 		if !parsed.Stream {
 			writer.Header().Set("Content-Type", "application/json")
@@ -411,10 +414,12 @@ func TestAlertJobWaitsForTheTurnInFlight(t *testing.T) {
 		}
 	})
 	running := &AskRun{ID: "turn-in-flight", settings: &AskSettings{Conversation: main}}
-	fixture.worker.runsMutex.Lock()
-	fixture.worker.runs = map[string]*AskRun{running.ID: running}
-	fixture.worker.latest = map[string]*AskRun{main.ID: running}
-	fixture.worker.runsMutex.Unlock()
+	func() {
+		fixture.worker.runsMutex.Lock()
+		defer fixture.worker.runsMutex.Unlock()
+		fixture.worker.runs = map[string]*AskRun{running.ID: running}
+		fixture.worker.latest = map[string]*AskRun{main.ID: running}
+	}()
 
 	fixture.decide(t)
 	if provider.callCount() != 0 || len(fixture.alerts(t)) != 0 || len(fixture.mainMessages(t)) != 0 {
@@ -438,9 +443,11 @@ func TestAlertJobWaitsForTheTurnInFlight(t *testing.T) {
 	}
 
 	// The turn over, the alert is said.
-	running.mutex.Lock()
-	running.finished = true
-	running.mutex.Unlock()
+	func() {
+		running.mutex.Lock()
+		defer running.mutex.Unlock()
+		running.finished = true
+	}()
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
 		if err := tx.AdvanceAgentJob(fixture.agent.ID, models.AgentJobAlert, fixture.agent.ID, time.Now().Add(-time.Second)); err != nil {
 			t.Fatalf("AdvanceAgentJob: %s", err)

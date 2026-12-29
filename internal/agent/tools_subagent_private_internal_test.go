@@ -26,9 +26,11 @@ func TestFollowSubagentSaysWhetherAPrivateToolWasCalled(t *testing.T) {
 			run.emit(event)
 		}
 		run.emit(Event{Kind: EventMessage, Text: "an invented answer"})
-		run.mutex.Lock()
-		run.finished = true
-		run.mutex.Unlock()
+		func() {
+			run.mutex.Lock()
+			defer run.mutex.Unlock()
+			run.finished = true
+		}()
 
 		answer, calls, hasPrivateCall, err := followSubagent(t.Context(), run, "run-conversation")
 		run.cancel()

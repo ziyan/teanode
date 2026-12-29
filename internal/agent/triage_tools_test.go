@@ -51,17 +51,22 @@ func newSortingWorld(t *testing.T, rounds []string, direct string) *sortingWorld
 		if stream, _ := body["stream"].(bool); !stream {
 			// Not a round of the loop: the description a conversation is
 			// given, and nothing else.
-			mutex.Lock()
-			calls++
-			mutex.Unlock()
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				calls++
+			}()
 			writer.Header().Set("Content-Type", "application/json")
 			_, _ = writer.Write([]byte(direct))
 			return
 		}
-		mutex.Lock()
-		requests = append(requests, body)
-		round := len(requests) - 1
-		mutex.Unlock()
+		var round int
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			requests = append(requests, body)
+			round = len(requests) - 1
+		}()
 		if round >= len(rounds) {
 			round = len(rounds) - 1
 		}

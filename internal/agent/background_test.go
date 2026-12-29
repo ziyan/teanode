@@ -35,15 +35,17 @@ func (self *backgroundComputer) Send(message []byte) error {
 		Arguments json.RawMessage `json:"args"`
 	}
 	_ = json.Unmarshal(message, &decoded)
-	self.mutex.Lock()
-	self.asked = append(self.asked, decoded.Action+" "+string(decoded.Arguments))
-	if decoded.Action == "background_acknowledge" {
-		self.acknowledgmentCount++
-		if self.acknowledgmentCount == 2 {
-			close(self.acknowledgedBoth)
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.asked = append(self.asked, decoded.Action+" "+string(decoded.Arguments))
+		if decoded.Action == "background_acknowledge" {
+			self.acknowledgmentCount++
+			if self.acknowledgmentCount == 2 {
+				close(self.acknowledgedBoth)
+			}
 		}
-	}
-	self.mutex.Unlock()
+	}()
 	go self.worker.ComputerAnswered(self.agentId, self, decoded.ID, true, json.RawMessage(`{"ok":true}`), "")
 	return nil
 }

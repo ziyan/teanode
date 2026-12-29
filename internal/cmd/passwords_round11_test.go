@@ -37,9 +37,12 @@ func (self *fakePasswordsServer) answerOperationWith(operation, requestedItemID,
 		_ = json.Unmarshal(body, &document)
 		isRequested := document.Variables.ID == requestedItemID || document.Variables.Input.ID == requestedItemID || document.Variables.Input.ItemID == requestedItemID
 		if bytes.Contains(body, []byte(operation)) && isRequested {
-			self.mutex.Lock()
-			view := self.itemView(self.items[shownItemID], self.users[testToken])
-			self.mutex.Unlock()
+			var view map[string]any
+			func() {
+				self.mutex.Lock()
+				defer self.mutex.Unlock()
+				view = self.itemView(self.items[shownItemID], self.users[testToken])
+			}()
 			answer, _ = json.Marshal(map[string]any{"data": map[string]any{operation: view}})
 		}
 		for key, values := range recorder.Header() {

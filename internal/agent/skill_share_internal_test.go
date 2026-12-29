@@ -1093,10 +1093,14 @@ func TestTheOutcomeOfACallMadeInAChatIsToldInTheMainConversation(t *testing.T) {
 	answer := &skillShareAnswer{call: call, ownerName: "Ada", skillName: "payments"}
 	fixture.worker.wakeForSkillShareCall(answer)
 
-	fixture.worker.backgroundMutex.Lock()
-	_, isWokenInChat := fixture.worker.backgroundWakes[chatConversation.ID]
-	_, isWokenInMain := fixture.worker.backgroundWakes[fixture.benConversation.ID]
-	fixture.worker.backgroundMutex.Unlock()
+	var isWokenInChat bool
+	var isWokenInMain bool
+	func() {
+		fixture.worker.backgroundMutex.Lock()
+		defer fixture.worker.backgroundMutex.Unlock()
+		_, isWokenInChat = fixture.worker.backgroundWakes[chatConversation.ID]
+		_, isWokenInMain = fixture.worker.backgroundWakes[fixture.benConversation.ID]
+	}()
 	if isWokenInChat || !isWokenInMain {
 		t.Fatalf("the chat is woken: %v; the main conversation is woken: %v", isWokenInChat, isWokenInMain)
 	}

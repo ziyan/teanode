@@ -54,7 +54,6 @@ func newSummaryModel(test *testing.T, answer string) *summaryModel {
 		if model.whileAnswering != nil {
 			model.whileAnswering()
 		}
-		model.mutex.Lock()
 		var contents []string
 		isPiece := false
 		for _, message := range body.Messages {
@@ -63,12 +62,16 @@ func newSummaryModel(test *testing.T, answer string) *summaryModel {
 				isPiece = true
 			}
 		}
-		model.requests = append(model.requests, strings.Join(contents, "\n---\n"))
-		answer := model.answer
-		if isPiece {
-			answer = model.notes
-		}
-		model.mutex.Unlock()
+		var answer string
+		func() {
+			model.mutex.Lock()
+			defer model.mutex.Unlock()
+			model.requests = append(model.requests, strings.Join(contents, "\n---\n"))
+			answer = model.answer
+			if isPiece {
+				answer = model.notes
+			}
+		}()
 		encoded, _ := json.Marshal(answer)
 		writer.Header().Set("Content-Type", "text/event-stream")
 		_, _ = writer.Write([]byte(`data: {"id":"s1","model":"m","choices":[{"delta":{"content":` + string(encoded) + `},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":5}}` + "\n\ndata: [DONE]\n\n"))
@@ -222,18 +225,22 @@ func TestRecordingSummaryJobNamesTheRecordingAndKeepsATypedTitle(test *testing.T
 			test.Fatal(err)
 		}
 	})
-	model.mutex.Lock()
-	model.answer = `{"recordingTitle":"Something else","recordingSummary":"A newer summary."}`
-	model.mutex.Unlock()
+	func() {
+		model.mutex.Lock()
+		defer model.mutex.Unlock()
+		model.answer = `{"recordingTitle":"Something else","recordingSummary":"A newer summary."}`
+	}()
 	run()
 	source = read()
 	if source.RecordingTitle != "Board meeting" || source.RecordingTitleSource != models.RecordingTitleSourceUser || source.RecordingSummary != "A newer summary." {
 		test.Fatalf("a typed title was replaced or the summary was not: %+v", source)
 	}
 	// An answer that cannot be read leaves the recording as it was.
-	model.mutex.Lock()
-	model.answer = "I cannot do that."
-	model.mutex.Unlock()
+	func() {
+		model.mutex.Lock()
+		defer model.mutex.Unlock()
+		model.answer = "I cannot do that."
+	}()
 	run()
 	if source = read(); source.RecordingSummary != "A newer summary." {
 		test.Fatalf("an unreadable answer changed the recording: %+v", source)

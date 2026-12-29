@@ -177,9 +177,11 @@ func TestACodexPaneKeepsItsSessionWhenItsNeighborCloses(t *testing.T) {
 		herdr := NewHerdr(home)
 		expectSessions(t, herdr, "session-one", "session-late")
 
-		fake.mutex.Lock()
-		fake.agents = fake.agents[:1]
-		fake.mutex.Unlock()
+		func() {
+			fake.mutex.Lock()
+			defer fake.mutex.Unlock()
+			fake.agents = fake.agents[:1]
+		}()
 		lookAgainForTest(herdr)
 		if got := sessionOfPaneForTest(t, herdr, "w1:p1"); got != "session-one" {
 			t.Errorf("named %v: the pane left has %q", isNamed, got)

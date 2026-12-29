@@ -155,12 +155,14 @@ func TestAFileSentDuringATurnIsPostedAfterIt(t *testing.T) {
 	main := fixture.main(t)
 	report := fixture.file(t, "report.pdf", "application/pdf", []byte("%PDF-1.4"))
 
-	fixture.worker.runsMutex.Lock()
-	if fixture.worker.latest == nil {
-		fixture.worker.latest = map[string]*AskRun{}
-	}
-	fixture.worker.latest[main.ID] = &AskRun{}
-	fixture.worker.runsMutex.Unlock()
+	func() {
+		fixture.worker.runsMutex.Lock()
+		defer fixture.worker.runsMutex.Unlock()
+		if fixture.worker.latest == nil {
+			fixture.worker.latest = map[string]*AskRun{}
+		}
+		fixture.worker.latest[main.ID] = &AskRun{}
+	}()
 	if err := fixture.worker.SendFileToMainChat(t.Context(), fixture.agent.ID, report.ID, "", "a reminder"); err != nil {
 		t.Fatalf("SendFileToMainChat: %s", err)
 	}
@@ -171,9 +173,11 @@ func TestAFileSentDuringATurnIsPostedAfterIt(t *testing.T) {
 		t.Fatal("the file is not waiting for the turn to end")
 	}
 
-	fixture.worker.runsMutex.Lock()
-	delete(fixture.worker.latest, main.ID)
-	fixture.worker.runsMutex.Unlock()
+	func() {
+		fixture.worker.runsMutex.Lock()
+		defer fixture.worker.runsMutex.Unlock()
+		delete(fixture.worker.latest, main.ID)
+	}()
 	fixture.worker.postWaitingFiles(t.Context())
 	messages := fixture.messages(t, main.ID)
 	if len(messages) != 4 || messages[3].Content != "report.pdf, from a reminder." {

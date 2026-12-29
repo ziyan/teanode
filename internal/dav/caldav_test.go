@@ -246,7 +246,7 @@ func TestAnEventHrefSurvivesBeingListedAndSentBack(t *testing.T) {
 	if !strings.Contains(body, "Weekly sync") {
 		t.Fatalf("the event the client named came back:\n%s", body)
 	}
-	if strings.Contains(body, "404") {
+	if strings.Contains(body, "HTTP/1.1 404") {
 		t.Fatalf("and was not reported missing:\n%s", body)
 	}
 }

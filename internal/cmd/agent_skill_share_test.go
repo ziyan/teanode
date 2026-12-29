@@ -133,9 +133,11 @@ func skillSharingServer(test *testing.T) (*httptest.Server, func(string) map[str
 		for operation, answer := range answers {
 			if strings.Contains(document.Query, operation+"(") || strings.Contains(document.Query, operation+" ") || strings.Contains(document.Query, operation+"\n") {
 				data[operation] = json.RawMessage(answer)
-				lock.Lock()
-				calls[operation] = document.Variables
-				lock.Unlock()
+				func() {
+					lock.Lock()
+					defer lock.Unlock()
+					calls[operation] = document.Variables
+				}()
 			}
 		}
 		response.Header().Set("Content-Type", "application/json")
@@ -316,9 +318,11 @@ func TestTheCallsOfAShareAreListedByState(test *testing.T) {
 		}
 		_ = json.NewDecoder(request.Body).Decode(&document)
 		callState, _ := document.Variables["callState"].(string)
-		lock.Lock()
-		asked = append(asked, callState)
-		lock.Unlock()
+		func() {
+			lock.Lock()
+			defer lock.Unlock()
+			asked = append(asked, callState)
+		}()
 		created := map[string]string{"ran": "2026-10-17T09:00:00Z", "declined": "2026-10-17T11:00:00Z"}[callState]
 		if created == "" {
 			created = "2026-10-17T10:00:00Z"
@@ -332,9 +336,12 @@ func TestTheCallsOfAShareAreListedByState(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	lock.Lock()
-	got := strings.Join(asked, ",")
-	lock.Unlock()
+	var got string
+	func() {
+		lock.Lock()
+		defer lock.Unlock()
+		got = strings.Join(asked, ",")
+	}()
 	if got != "ran,declined" {
 		test.Errorf("the states asked for were %q", got)
 	}
@@ -342,16 +349,20 @@ func TestTheCallsOfAShareAreListedByState(test *testing.T) {
 		test.Errorf("both, the newest first:\n%s", output)
 	}
 
-	lock.Lock()
-	asked = asked[:0]
-	lock.Unlock()
+	func() {
+		lock.Lock()
+		defer lock.Unlock()
+		asked = asked[:0]
+	}()
 	waitingOutput, err := runSkillCommand(test, server, "calls", "s1", "--state", "waiting")
 	if err != nil {
 		test.Fatal(err)
 	}
-	lock.Lock()
-	got = strings.Join(asked, ",")
-	lock.Unlock()
+	func() {
+		lock.Lock()
+		defer lock.Unlock()
+		got = strings.Join(asked, ",")
+	}()
 	if got != "waiting_for_approval" {
 		test.Errorf("waiting is waiting_for_approval to the operation: %q", got)
 	}
@@ -360,9 +371,11 @@ func TestTheCallsOfAShareAreListedByState(test *testing.T) {
 	if strings.Contains(waitingOutput, " waiting_for_approval ") || !strings.Contains(waitingOutput, " waiting ") {
 		test.Errorf("the table names the state as --state takes it:\n%s", waitingOutput)
 	}
-	lock.Lock()
-	asked = asked[:0]
-	lock.Unlock()
+	func() {
+		lock.Lock()
+		defer lock.Unlock()
+		asked = asked[:0]
+	}()
 	if _, err := runSkillCommand(test, server, "calls", "s1", "--state", "stuck"); err == nil || !strings.Contains(err.Error(), "--state") {
 		test.Errorf("a state there is not: %v", err)
 	}

@@ -114,9 +114,11 @@ func TestACommandTheAgentRunsIsMarkedForPasswords(t *testing.T) {
 		Environment: map[string]string{passwords.AgentCommandEnvironmentName: ""},
 	}, func(_, _, data string) {
 		decoded, _ := base64.StdEncoding.DecodeString(data)
-		mutex.Lock()
-		said.Write(decoded)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			said.Write(decoded)
+		}()
 	}, func(_ string, code int) { finished <- code }); err != nil {
 		t.Fatal(err)
 	}

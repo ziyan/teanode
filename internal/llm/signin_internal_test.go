@@ -199,9 +199,11 @@ func TestCallersAtOnceSignInOnce(test *testing.T) {
 	var mutex sync.Mutex
 	fetches := 0
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		mutex.Lock()
-		fetches++
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			fetches++
+		}()
 		time.Sleep(20 * time.Millisecond)
 		_, _ = io.WriteString(writer, `{"access_token":"an-access-token","expires_in":3600}`)
 	}))
@@ -272,9 +274,11 @@ func TestAGivenRefreshTokenIsAdopted(test *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		body, _ := io.ReadAll(request.Body)
 		form, _ := url.ParseQuery(string(body))
-		mutex.Lock()
-		askedWith = append(askedWith, form.Get("refresh_token"))
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			askedWith = append(askedWith, form.Get("refresh_token"))
+		}()
 		_, _ = io.WriteString(writer, `{"access_token":"an-access-token","expires_in":3600}`)
 	}))
 	defer server.Close()
