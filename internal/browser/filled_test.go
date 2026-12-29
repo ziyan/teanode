@@ -134,9 +134,12 @@ func TestFilledValuesKeepAtMostSoManyValues(test *testing.T) {
 	for index := 0; index < filledValuesMost+10; index++ {
 		filled.Remember("value-number-" + strings.Repeat("x", index%5) + string(rune('A'+index%26)) + hex.EncodeToString([]byte{byte(index >> 8), byte(index)}))
 	}
-	filled.mutex.Lock()
-	count := len(filled.values)
-	filled.mutex.Unlock()
+	var count int
+	func() {
+		filled.mutex.Lock()
+		defer filled.mutex.Unlock()
+		count = len(filled.values)
+	}()
 	if count != filledValuesMost {
 		test.Fatalf("%d values kept", count)
 	}

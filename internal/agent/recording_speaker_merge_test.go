@@ -175,14 +175,16 @@ func TestAnswersThatAreNotOneEarlierLabelDoNotMerge(test *testing.T) {
 			fixture := newLiveRecordingFixture(test)
 			unsent := fiveVoiceCapture(test, fixture)
 			// The capture may still be asking the provider.
-			fixture.provider.lock.Lock()
-			fixture.provider.checkStatus = scenario.status
-			if scenario.answer != nil {
-				fixture.provider.checkAnswer = func(request fakeTranscriptionRequest) []fakeTranscriptionSegment {
-					return scenario.answer(unsent, request)
+			func() {
+				fixture.provider.lock.Lock()
+				defer fixture.provider.lock.Unlock()
+				fixture.provider.checkStatus = scenario.status
+				if scenario.answer != nil {
+					fixture.provider.checkAnswer = func(request fakeTranscriptionRequest) []fakeTranscriptionSegment {
+						return scenario.answer(unsent, request)
+					}
 				}
-			}
-			fixture.provider.lock.Unlock()
+			}()
 			fixture.curate()
 			fixture.curate()
 			if len(fixture.provider.mergeCheckRequests()) != 1 {

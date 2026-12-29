@@ -40,9 +40,11 @@ func TestAThrottleIsTakenOncePerInterval(test *testing.T) {
 		go func() {
 			defer waitGroup.Done()
 			if take(now) {
-				mutex.Lock()
-				takenCount++
-				mutex.Unlock()
+				func() {
+					mutex.Lock()
+					defer mutex.Unlock()
+					takenCount++
+				}()
 			}
 		}()
 	}
@@ -101,9 +103,11 @@ func TestARateLimitBucketIsSharedByEveryTaker(test *testing.T) {
 		go func() {
 			defer waitGroup.Done()
 			if take(now) {
-				mutex.Lock()
-				takenCount++
-				mutex.Unlock()
+				func() {
+					mutex.Lock()
+					defer mutex.Unlock()
+					takenCount++
+				}()
 			}
 		}()
 	}

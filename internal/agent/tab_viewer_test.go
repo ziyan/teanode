@@ -17,9 +17,11 @@ type recordingBrowser struct {
 func (self *recordingBrowser) Send(message []byte) error {
 	var decoded map[string]any
 	_ = json.Unmarshal(message, &decoded)
-	self.mutex.Lock()
-	self.messages = append(self.messages, decoded)
-	self.mutex.Unlock()
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.messages = append(self.messages, decoded)
+	}()
 	return nil
 }
 
@@ -46,9 +48,11 @@ type recordingViewer struct {
 func (self *recordingViewer) Send(message []byte) error {
 	var state tabViewerState
 	_ = json.Unmarshal(message, &state)
-	self.mutex.Lock()
-	self.states = append(self.states, state)
-	self.mutex.Unlock()
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.states = append(self.states, state)
+	}()
 	return nil
 }
 
@@ -57,9 +61,11 @@ func (self *recordingViewer) SendState(message []byte) { _ = self.Send(message) 
 func (self *recordingViewer) SendFrame(message []byte) {
 	var frame tabFrameMessage
 	_ = json.Unmarshal(message, &frame)
-	self.mutex.Lock()
-	self.frames = append(self.frames, frame)
-	self.mutex.Unlock()
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.frames = append(self.frames, frame)
+	}()
 }
 
 func (self *recordingViewer) lastState() tabViewerState {

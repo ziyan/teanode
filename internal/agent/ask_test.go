@@ -35,9 +35,11 @@ type fakeOperations struct {
 func (self *fakeOperations) Permissions() *models.EffectivePermissions { return self.permissions }
 
 func (self *fakeOperations) Execute(ctx context.Context, document string, variables map[string]any, result any) error {
-	self.mutex.Lock()
-	self.documents = append(self.documents, document)
-	self.mutex.Unlock()
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.documents = append(self.documents, document)
+	}()
 	answer := `{}`
 	for operation, scripted := range self.answers {
 		if strings.Contains(document, operation) {
@@ -85,10 +87,13 @@ func fakeModel(t *testing.T, script []string) (*httptest.Server, *[]map[string]a
 			_, _ = writer.Write([]byte(`{"error":{"message":"every call streams"}}`))
 			return
 		}
-		mutex.Lock()
-		requests = append(requests, body)
-		round := len(requests) - 1
-		mutex.Unlock()
+		var round int
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			requests = append(requests, body)
+			round = len(requests) - 1
+		}()
 		if round >= len(script) {
 			round = len(script) - 1
 		}

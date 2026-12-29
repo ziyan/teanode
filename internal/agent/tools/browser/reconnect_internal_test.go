@@ -43,16 +43,18 @@ type fakeLink struct {
 }
 
 func (self *fakeLink) Ask(_ context.Context, action string, _ any) (json.RawMessage, error) {
-	self.mutex.Lock()
-	self.asked = append(self.asked, action)
 	var next string
-	if len(self.sequence) > 0 {
-		next = self.sequence[0]
-		if len(self.sequence) > 1 {
-			self.sequence = self.sequence[1:]
+	func() {
+		self.mutex.Lock()
+		defer self.mutex.Unlock()
+		self.asked = append(self.asked, action)
+		if len(self.sequence) > 0 {
+			next = self.sequence[0]
+			if len(self.sequence) > 1 {
+				self.sequence = self.sequence[1:]
+			}
 		}
-	}
-	self.mutex.Unlock()
+	}()
 	if self.isDropped {
 		return nil, fmt.Errorf("the person's browser: %w", tools.ErrDeviceDetached)
 	}

@@ -46,16 +46,21 @@ func newGateFaceReader() *gateFaceReader {
 }
 
 func (self *gateFaceReader) ReadFaces(ctx context.Context, picture image.Image) ([]*faces.FoundFace, error) {
-	self.mutex.Lock()
-	self.callCount++
-	callNumber := self.callCount
-	self.concurrent++
-	self.peak = max(self.peak, self.concurrent)
-	self.mutex.Unlock()
-	defer func() {
+	var callNumber int
+	func() {
 		self.mutex.Lock()
-		self.concurrent--
-		self.mutex.Unlock()
+		defer self.mutex.Unlock()
+		self.callCount++
+		callNumber = self.callCount
+		self.concurrent++
+		self.peak = max(self.peak, self.concurrent)
+	}()
+	defer func() {
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			self.concurrent--
+		}()
 	}()
 	self.entered <- callNumber
 	if self.panicWhen != nil && self.panicWhen(picture) {

@@ -32,11 +32,13 @@ func newPlaidTestServer(t *testing.T, answer func(path string, body map[string]a
 		if err := json.Unmarshal(encoded, &body); err != nil {
 			t.Errorf("request to %s was not JSON: %v", request.URL.Path, err)
 		}
-		testServer.mutex.Lock()
-		testServer.requestPaths = append(testServer.requestPaths, request.URL.Path)
-		testServer.requestBodies = append(testServer.requestBodies, body)
-		testServer.userAgents = append(testServer.userAgents, request.Header.Get("User-Agent"))
-		testServer.mutex.Unlock()
+		func() {
+			testServer.mutex.Lock()
+			defer testServer.mutex.Unlock()
+			testServer.requestPaths = append(testServer.requestPaths, request.URL.Path)
+			testServer.requestBodies = append(testServer.requestBodies, body)
+			testServer.userAgents = append(testServer.userAgents, request.Header.Get("User-Agent"))
+		}()
 		statusCode, answerText := answer(request.URL.Path, body)
 		if statusCode == http.StatusNotFound && request.URL.Path == "/item/get" {
 			statusCode, answerText = http.StatusOK, `{"item":{"item_id":"item-example","products":["transactions"]}}`

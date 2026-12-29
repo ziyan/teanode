@@ -69,17 +69,24 @@ func (self *sharedState) instance(t *testing.T, challenge string, orderCertifica
 			return nil
 		},
 		WhileOrdering: func(ctx context.Context, work func(context.Context) error) (bool, error) {
-			self.mutex.Lock()
-			if self.isOrderLockHeld {
-				self.mutex.Unlock()
+			isOrderLockHeld := func() bool {
+				self.mutex.Lock()
+				defer self.mutex.Unlock()
+				if self.isOrderLockHeld {
+					return true
+				}
+				self.isOrderLockHeld = true
+				return false
+			}()
+			if isOrderLockHeld {
 				return false, nil
 			}
-			self.isOrderLockHeld = true
-			self.mutex.Unlock()
 			defer func() {
-				self.mutex.Lock()
-				self.isOrderLockHeld = false
-				self.mutex.Unlock()
+				func() {
+					self.mutex.Lock()
+					defer self.mutex.Unlock()
+					self.isOrderLockHeld = false
+				}()
 			}()
 			return true, work(ctx)
 		},

@@ -131,9 +131,11 @@ func TestConcurrentCallsCannotEachSpendTheRemainder(t *testing.T) {
 			if !budget.reserve() {
 				return
 			}
-			mutex.Lock()
-			granted++
-			mutex.Unlock()
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				granted++
+			}()
 		}()
 	}
 	group.Wait()

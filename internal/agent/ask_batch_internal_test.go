@@ -352,9 +352,12 @@ func TestSubagentCardsInOneBatchAreAskedOneAtATime(t *testing.T) {
 			if event.Kind != EventConfirmation {
 				continue
 			}
-			parent.mutex.Lock()
-			openCount := len(parent.confirmations)
-			parent.mutex.Unlock()
+			var openCount int
+			func() {
+				parent.mutex.Lock()
+				defer parent.mutex.Unlock()
+				openCount = len(parent.confirmations)
+			}()
 			if openCount != 1 {
 				failures <- fmt.Sprintf("%d cards were open at once", openCount)
 			}
@@ -362,9 +365,11 @@ func TestSubagentCardsInOneBatchAreAskedOneAtATime(t *testing.T) {
 			// Long enough for a second card to have come up, were it
 			// going to.
 			time.Sleep(100 * time.Millisecond)
-			parent.mutex.Lock()
-			openCount = len(parent.confirmations)
-			parent.mutex.Unlock()
+			func() {
+				parent.mutex.Lock()
+				defer parent.mutex.Unlock()
+				openCount = len(parent.confirmations)
+			}()
 			if openCount != 1 {
 				failures <- fmt.Sprintf("%d cards were open while one waited", openCount)
 			}

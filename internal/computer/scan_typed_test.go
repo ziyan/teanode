@@ -221,9 +221,11 @@ records:
 	}
 	// The program started again, and what this one read is no longer
 	// held in memory.
-	recordsCache.mutex.Lock()
-	recordsCache.files = nil
-	recordsCache.mutex.Unlock()
+	func() {
+		recordsCache.mutex.Lock()
+		defer recordsCache.mutex.Unlock()
+		recordsCache.files = nil
+	}()
 	second := scan(first.Next, "pass-1")
 	if len(second.Entries) != 1 || counted() != 1 {
 		t.Fatalf("a later page answers from what was kept: %d entries, %d calls", len(second.Entries), counted())

@@ -40,10 +40,13 @@ func scriptedModel(t *testing.T, script []string) (*httptest.Server, func() []ma
 			_, _ = writer.Write([]byte("data: {\"id\":\"r1\",\"model\":\"m\",\"choices\":[{\"delta\":{\"content\":\"\U0001F440\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"))
 			return
 		}
-		mutex.Lock()
-		requests = append(requests, body)
-		round := min(len(requests)-1, len(script)-1)
-		mutex.Unlock()
+		var round int
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			requests = append(requests, body)
+			round = min(len(requests)-1, len(script)-1)
+		}()
 		for _, line := range strings.Split(script[round], "\n") {
 			_, _ = writer.Write([]byte("data: " + line + "\n\n"))
 		}

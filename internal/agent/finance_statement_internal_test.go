@@ -513,12 +513,14 @@ func TestStatementImportJobTellsItsOwnImportAfterAnUpload(t *testing.T) {
 	run.Job = &models.AgentJob{ID: "job-one", AgentID: fixture.agent.ID, Kind: models.AgentJobStatementImport, SubjectID: mail.ID}
 
 	// A turn is running in the conversation the notice goes to.
-	fixture.worker.runsMutex.Lock()
-	if fixture.worker.latest == nil {
-		fixture.worker.latest = map[string]*AskRun{}
-	}
-	fixture.worker.latest[conversation.ID] = &AskRun{}
-	fixture.worker.runsMutex.Unlock()
+	func() {
+		fixture.worker.runsMutex.Lock()
+		defer fixture.worker.runsMutex.Unlock()
+		if fixture.worker.latest == nil {
+			fixture.worker.latest = map[string]*AskRun{}
+		}
+		fixture.worker.latest[conversation.ID] = &AskRun{}
+	}()
 	var deferral *Deferral
 	if err := fixture.worker.runStatementImport(t.Context(), run); !errors.As(err, &deferral) {
 		t.Fatalf("the notice did not wait for the turn: %v", err)
@@ -531,9 +533,11 @@ func TestStatementImportJobTellsItsOwnImportAfterAnUpload(t *testing.T) {
 		t.Fatalf("upload %+v", upload)
 	}
 
-	fixture.worker.runsMutex.Lock()
-	delete(fixture.worker.latest, conversation.ID)
-	fixture.worker.runsMutex.Unlock()
+	func() {
+		fixture.worker.runsMutex.Lock()
+		defer fixture.worker.runsMutex.Unlock()
+		delete(fixture.worker.latest, conversation.ID)
+	}()
 	if err := fixture.worker.runStatementImport(t.Context(), run); err != nil {
 		t.Fatalf("runStatementImport: %s", err)
 	}

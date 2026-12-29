@@ -158,18 +158,24 @@ func TestAnInstanceTakesWhatAnotherStored(test *testing.T) {
 	if _, err := second.token(context.Background()); err != nil {
 		test.Fatal(err)
 	}
-	second.mutex.Lock()
-	second.expires = time.Now().Add(-time.Minute)
-	second.mutex.Unlock()
+	func() {
+		second.mutex.Lock()
+		defer second.mutex.Unlock()
+		second.expires = time.Now().Add(-time.Minute)
+	}()
 
 	// The first rotates, as it would when its own ran out later.
-	first.mutex.Lock()
-	first.refresh, first.held["refresh-token-n"] = "refresh-token-n", true
-	first.mutex.Unlock()
-	store.mutex.Lock()
-	store.refreshToken = "refresh-token-n"
-	store.accessToken = &SignInAccessToken{AccessToken: "an-access-token-from-the-first", ForRefreshToken: "refresh-token-n", ExpiresAt: time.Now().Add(time.Hour)}
-	store.mutex.Unlock()
+	func() {
+		first.mutex.Lock()
+		defer first.mutex.Unlock()
+		first.refresh, first.held["refresh-token-n"] = "refresh-token-n", true
+	}()
+	func() {
+		store.mutex.Lock()
+		defer store.mutex.Unlock()
+		store.refreshToken = "refresh-token-n"
+		store.accessToken = &SignInAccessToken{AccessToken: "an-access-token-from-the-first", ForRefreshToken: "refresh-token-n", ExpiresAt: time.Now().Add(time.Hour)}
+	}()
 
 	token, err := second.token(context.Background())
 	if err != nil {
@@ -209,9 +215,11 @@ func TestAdoptingAStoredRefreshTokenKeepsItsGoodAccessToken(test *testing.T) {
 
 	// An access token bought with another refresh token is not taken: after
 	// a new sign-in it may belong to another account.
-	store.mutex.Lock()
-	store.accessToken = &SignInAccessToken{AccessToken: "an-access-token-of-another-account", ForRefreshToken: "refresh-token-other", ExpiresAt: time.Now().Add(time.Hour)}
-	store.mutex.Unlock()
+	func() {
+		store.mutex.Lock()
+		defer store.mutex.Unlock()
+		store.accessToken = &SignInAccessToken{AccessToken: "an-access-token-of-another-account", ForRefreshToken: "refresh-token-other", ExpiresAt: time.Now().Add(time.Hour)}
+	}()
 	other, err := newSignIn(service.server.URL, "a-client", "refresh-token-0", service.server.Client())
 	if err != nil {
 		test.Fatal(err)

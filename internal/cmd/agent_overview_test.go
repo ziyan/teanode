@@ -30,9 +30,11 @@ func overviewServer(test *testing.T) (*httptest.Server, func() []string) {
 		response.Header().Set("Content-Type", "application/json")
 		switch {
 		case strings.Contains(document.Query, "RewriteAgentOverview"):
-			mutex.Lock()
-			rewritten = append(rewritten, document.Variables["path"].(string))
-			mutex.Unlock()
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				rewritten = append(rewritten, document.Variables["path"].(string))
+			}()
 			_, _ = response.Write([]byte(`{"data":{"RewriteAgentOverview":true}}`))
 		case strings.Contains(document.Query, "AgentGraphPage"):
 			if !strings.Contains(document.Query, "overview") {

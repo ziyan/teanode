@@ -136,10 +136,12 @@ func TestAFailingCertificateBacksOffAlone(t *testing.T) {
 	}
 
 	// A success clears it.
-	manager.certificateMutex.Lock()
-	failing.failures = 0
-	failing.nextAttempt = time.Time{}
-	manager.certificateMutex.Unlock()
+	func() {
+		manager.certificateMutex.Lock()
+		defer manager.certificateMutex.Unlock()
+		failing.failures = 0
+		failing.nextAttempt = time.Time{}
+	}()
 	if !manager.shouldRequestCertificate(failing) {
 		t.Error("a certificate that recovered was not requested again")
 	}

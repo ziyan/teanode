@@ -31,9 +31,11 @@ func promptedProvider(t *testing.T, answer func(prompt string) string) (*httptes
 		}
 		_ = json.Unmarshal(body, &asked)
 		prompt := string(body)
-		mutex.Lock()
-		prompts = append(prompts, prompt)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			prompts = append(prompts, prompt)
+		}()
 		content, err := json.Marshal(answer(prompt))
 		if err != nil {
 			t.Errorf("json.Marshal: %s", err)

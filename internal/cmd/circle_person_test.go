@@ -40,9 +40,11 @@ func personCardServerLocatedBy(test *testing.T, locationJSON string) (*httptest.
 			_, _ = response.Write([]byte(`{"data":{"ListCirclePeople":[{"userId":"user-sam","username":"sam","name":"Sam Example"}]}}`))
 			return
 		}
-		lock.Lock()
-		variables = document.Variables
-		lock.Unlock()
+		func() {
+			lock.Lock()
+			defer lock.Unlock()
+			variables = document.Variables
+		}()
 		_, _ = response.Write([]byte(`{"data":{"ReadPersonCard":{
 			"person":{"userId":"user-sam","username":"sam","name":"Sam Example","relationshipWord":"brother"},
 			"contact":{"id":"contact-1","name":"Sam Example","organization":"","emails":["sam@example.org"],"phones":[],"addresses":[],"note":""},

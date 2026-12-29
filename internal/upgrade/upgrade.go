@@ -558,6 +558,12 @@ func (self *manager) Start(expected string) (Status, error) {
 	if !self.applying.TryLock() {
 		return self.Status(), ErrAlreadyRunning
 	}
+	isApplyingHandedOff := false
+	defer func() {
+		if !isApplyingHandedOff {
+			self.applying.Unlock()
+		}
+	}()
 
 	// Marked here as well as in apply, so that the status says so before this
 	// request is answered rather than whenever the goroutine gets to run.
@@ -569,7 +575,6 @@ func (self *manager) Start(expected string) (Status, error) {
 	select {
 	case <-self.ctx.Done():
 		self.clearUpgrading()
-		self.applying.Unlock()
 		return self.Status(), fmt.Errorf("upgrade: this server is shutting down")
 	default:
 	}
@@ -578,6 +583,7 @@ func (self *manager) Start(expected string) (Status, error) {
 	// rename. Canceling the context stops the download; it does not stop a
 	// swap that has started.
 	self.waitGroup.Add(1)
+	isApplyingHandedOff = true
 	go func() {
 		defer self.waitGroup.Done()
 		defer self.applying.Unlock()
@@ -684,6 +690,12 @@ func (self *manager) CheckSoon() bool {
 		// not be the reason the next one is turned away.
 		return false
 	}
+	isCheckingHandedOff := false
+	defer func() {
+		if !isCheckingHandedOff {
+			self.checking.Unlock()
+		}
+	}()
 	self.recordCheckByHand()
 
 	// Not after Close has begun. Close cancels and then waits, and an Add
@@ -691,12 +703,12 @@ func (self *manager) CheckSoon() bool {
 	// is the misuse that panics.
 	select {
 	case <-self.ctx.Done():
-		self.checking.Unlock()
 		return false
 	default:
 	}
 
 	self.waitGroup.Add(1)
+	isCheckingHandedOff = true
 	go func() {
 		defer self.waitGroup.Done()
 		defer self.checking.Unlock()

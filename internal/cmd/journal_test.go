@@ -135,10 +135,12 @@ func journalServerFor(test *testing.T, measurementSystem string) (*httptest.Serv
 					answer = `{"headline":"","narrative":"","references":[],"corrections":[{"correctionText":"Already said."}],"isCorrectionAlreadyKept":true}`
 				}
 				data[operation] = json.RawMessage(answer)
-				lock.Lock()
-				calls[operation] = document.Variables
-				counts[operation]++
-				lock.Unlock()
+				func() {
+					lock.Lock()
+					defer lock.Unlock()
+					calls[operation] = document.Variables
+					counts[operation]++
+				}()
 			}
 		}
 		response.Header().Set("Content-Type", "application/json")

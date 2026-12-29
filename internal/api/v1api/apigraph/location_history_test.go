@@ -866,12 +866,15 @@ func (self *providerRequests) waitForNaming(t *testing.T) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		self.mutex.Lock()
-		isNamed := slices.ContainsFunc(self.paths, func(path string) bool { return strings.HasPrefix(path, "/reverse") })
-		if isNamed {
-			self.paths = nil
-		}
-		self.mutex.Unlock()
+		var isNamed bool
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			isNamed = slices.ContainsFunc(self.paths, func(path string) bool { return strings.HasPrefix(path, "/reverse") })
+			if isNamed {
+				self.paths = nil
+			}
+		}()
 		if isNamed {
 			return
 		}
@@ -889,9 +892,11 @@ func (self *locationWorld) addressProvider(t *testing.T) *providerRequests {
 	t.Helper()
 	requests := &providerRequests{}
 	provider := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		requests.mutex.Lock()
-		requests.paths = append(requests.paths, request.URL.Path+"?"+request.URL.RawQuery)
-		requests.mutex.Unlock()
+		func() {
+			requests.mutex.Lock()
+			defer requests.mutex.Unlock()
+			requests.paths = append(requests.paths, request.URL.Path+"?"+request.URL.RawQuery)
+		}()
 		response.Header().Set("Content-Type", "application/json")
 		if request.URL.Path != "/search" {
 			_, _ = response.Write([]byte(`{"osm_type":"node","osm_id":42,"lat":"40.5","lon":"-75.5","category":"amenity","type":"cafe","name":"Corner Cafe","display_name":"Corner Cafe, 1 Elm Street"}`))

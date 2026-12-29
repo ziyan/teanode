@@ -404,9 +404,11 @@ func TestAPlanThatMustReasonIsAskedForLittle(test *testing.T) {
 		if body.Reasoning != nil {
 			effort = body.Reasoning.Effort
 		}
-		mutex.Lock()
-		efforts = append(efforts, effort)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			efforts = append(efforts, effort)
+		}()
 		if effort == "none" {
 			writer.WriteHeader(http.StatusBadRequest)
 			_, _ = io.WriteString(writer, `{"error":{"message":"Unsupported value: 'none' is not supported with this model for reasoning.effort"}}`)
@@ -445,9 +447,11 @@ func TestAModelThatMustReasonSaysSoInTheStream(test *testing.T) {
 		if body.Reasoning != nil {
 			effort = body.Reasoning.Effort
 		}
-		mutex.Lock()
-		asked = append(asked, body.Model+":"+effort)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			asked = append(asked, body.Model+":"+effort)
+		}()
 		writer.Header().Set("Content-Type", "text/event-stream")
 		if effort == "none" && body.Model == "insists" {
 			_, _ = io.WriteString(writer, "event: error\ndata: "+`{"type":"error","error":{"message":"Unsupported value: 'none' is not supported with the 'insists' model.","param":"reasoning.effort","code":"unsupported_value"}}`+"\n\n")
@@ -472,9 +476,11 @@ func TestAModelThatMustReasonSaysSoInTheStream(test *testing.T) {
 	// asked again, and changes nothing for the model.
 	var otherAskedCount int
 	other, otherServer := signedIn(test, func(writer http.ResponseWriter, request *http.Request) {
-		mutex.Lock()
-		otherAskedCount++
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			otherAskedCount++
+		}()
 		writer.Header().Set("Content-Type", "text/event-stream")
 		_, _ = io.WriteString(writer, "data: "+`{"type":"error","error":{"message":"Item of type 'reasoning' was provided without its required following item.","param":"input"}}`+"\n\n")
 	})

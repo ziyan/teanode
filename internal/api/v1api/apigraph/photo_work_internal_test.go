@@ -61,9 +61,11 @@ func (self *watchedFiles) OpenFileRange(ctx context.Context, id string, offsetBy
 	// Reading one byte of a blob to see that it is stored is done inside the
 	// transaction that records the file, on purpose: it is not reading the file.
 	if sizeBytes != 1 {
-		self.mutex.Lock()
-		self.openDuringReads = append(self.openDuringReads, self.database.activeCount.Load())
-		self.mutex.Unlock()
+		func() {
+			self.mutex.Lock()
+			defer self.mutex.Unlock()
+			self.openDuringReads = append(self.openDuringReads, self.database.activeCount.Load())
+		}()
 	}
 	return self.files.OpenFileRange(ctx, id, offsetBytes, sizeBytes)
 }
@@ -399,12 +401,14 @@ func TestTheReadingOfASearchIsKeptForAFewSeconds(test *testing.T) {
 		test.Fatalf("a missing answer was asked for again: %d", calls)
 	}
 	// After the lifetime it is read again.
-	cache.mutex.Lock()
-	for key, entry := range cache.entries {
-		entry.expiresAt = time.Now().Add(-time.Second)
-		cache.entries[key] = entry
-	}
-	cache.mutex.Unlock()
+	func() {
+		cache.mutex.Lock()
+		defer cache.mutex.Unlock()
+		for key, entry := range cache.entries {
+			entry.expiresAt = time.Now().Add(-time.Second)
+			cache.entries[key] = entry
+		}
+	}()
 	cache.read("user-one", "harbor", embed)
 	if calls != 5 {
 		test.Fatalf("an old reading was kept: %d", calls)
@@ -413,9 +417,12 @@ func TestTheReadingOfASearchIsKeptForAFewSeconds(test *testing.T) {
 	for index := range 2 * photoSearchMeaningLimit {
 		cache.read("user-one", strings.Repeat("w", index+1), embed)
 	}
-	cache.mutex.Lock()
-	kept := len(cache.entries)
-	cache.mutex.Unlock()
+	var kept int
+	func() {
+		cache.mutex.Lock()
+		defer cache.mutex.Unlock()
+		kept = len(cache.entries)
+	}()
 	if kept > photoSearchMeaningLimit {
 		test.Fatalf("%d readings are kept", kept)
 	}

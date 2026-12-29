@@ -262,9 +262,12 @@ func TestGoalThatWaitsResumesOnThePersonsTurn(t *testing.T) {
 	if len(said) != 2 || !strings.HasPrefix(said[0].Content, models.GoalNeedsYouMarker) || !strings.Contains(said[1].Content, "two drafts are ready") {
 		t.Fatalf("the main conversation hears what the goal needs: %+v", said)
 	}
-	world.sender.mutex.Lock()
-	sent := len(world.sender.sent)
-	world.sender.mutex.Unlock()
+	var sent int
+	func() {
+		world.sender.mutex.Lock()
+		defer world.sender.mutex.Unlock()
+		sent = len(world.sender.sent)
+	}()
 	if sent != 0 {
 		t.Fatalf("a waiting goal mails nothing: %d", sent)
 	}
@@ -499,13 +502,17 @@ func TestGoalThatIsMetEndsTheTurns(t *testing.T) {
 	if after.Goal == "" || after.GoalNote != "all five are filed" {
 		t.Fatalf("the goal and its closing word stay: %+v", after)
 	}
-	world.sender.mutex.Lock()
-	sent := len(world.sender.sent)
-	subject := ""
-	if sent > 0 {
-		subject = world.sender.sent[0].Subject
-	}
-	world.sender.mutex.Unlock()
+	var sent int
+	var subject string
+	func() {
+		world.sender.mutex.Lock()
+		defer world.sender.mutex.Unlock()
+		sent = len(world.sender.sent)
+		subject = ""
+		if sent > 0 {
+			subject = world.sender.sent[0].Subject
+		}
+	}()
 	// Not mailed about: a goal that is met is read in the drawer when the
 	// person next looks, and the maintainer asked not to be written to.
 	if sent != 0 {

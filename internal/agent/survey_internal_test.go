@@ -186,19 +186,25 @@ func surveyProvider(t *testing.T, isNothing, isEmpty map[string]bool) (*httptest
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		read, _ := io.ReadAll(request.Body)
 		body := string(read)
-		mutex.Lock()
-		bodies = append(bodies, body)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			bodies = append(bodies, body)
+		}()
 		answer := "## Strengths\n\nEvery orchard is pruned (projects/orchard-1#1)."
 		if !strings.Contains(body, "Combine them into one report") {
-			mutex.Lock()
-			inFlight++
-			mostInFlight = max(mostInFlight, inFlight)
-			mutex.Unlock()
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				inFlight++
+				mostInFlight = max(mostInFlight, inFlight)
+			}()
 			time.Sleep(150 * time.Millisecond)
-			mutex.Lock()
-			inFlight--
-			mutex.Unlock()
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				inFlight--
+			}()
 			answer = ""
 			for number := 1; number <= 8; number++ {
 				name := fmt.Sprintf("orchard-%d", number)

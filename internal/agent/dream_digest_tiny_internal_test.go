@@ -40,9 +40,11 @@ func tinyProvider() (*httptest.Server, func() []string) {
 		for _, message := range body.Messages {
 			_, _ = fmt.Fprintf(&shown, "%v\n", message["content"])
 		}
-		mutex.Lock()
-		prompts = append(prompts, shown.String())
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			prompts = append(prompts, shown.String())
+		}()
 		answer, _ := json.Marshal(`{"facts": []}`)
 		if body.Stream {
 			writer.Header().Set("Content-Type", "text/event-stream")

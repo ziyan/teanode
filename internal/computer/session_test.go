@@ -34,9 +34,11 @@ func TestASessionRunsUntilItIsClosed(t *testing.T) {
 			t.Errorf("output is base64: %v", err)
 			return
 		}
-		mutex.Lock()
-		said.Write(decoded)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			said.Write(decoded)
+		}()
 	}
 	ended := func(_ string, code int) { finished <- code }
 
@@ -63,9 +65,12 @@ func TestASessionRunsUntilItIsClosed(t *testing.T) {
 	// What it says comes back without anybody asking for it.
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		mutex.Lock()
-		heard := said.String()
-		mutex.Unlock()
+		var heard string
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			heard = said.String()
+		}()
 		if strings.Contains(heard, "hello") {
 			break
 		}
@@ -246,13 +251,17 @@ func TestASessionTellsAllItsOutputBeforeItsEnd(t *testing.T) {
 			Session: "quick", Kind: "stdio", Command: "head", Arguments: []string{"-c", strconv.Itoa(outputByteCount), "/dev/zero"},
 		}, func(_, _, data string) {
 			decoded, _ := base64.StdEncoding.DecodeString(data)
-			mutex.Lock()
-			heardByteCount += len(decoded)
-			mutex.Unlock()
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				heardByteCount += len(decoded)
+			}()
 		}, func(_ string, code int) {
-			mutex.Lock()
-			finished <- heardByteCount
-			mutex.Unlock()
+			func() {
+				mutex.Lock()
+				defer mutex.Unlock()
+				finished <- heardByteCount
+			}()
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -286,9 +295,11 @@ func TestASessionEndsThoughABackgroundChildHoldsItsOutput(t *testing.T) {
 		Session: "parent", Kind: "stdio", Command: "sh", Arguments: []string{"-c", `(trap "" PIPE; while [ ! -f "$1" ] && [ -d "$3" ]; do sleep 0.01; done; printf "late\n" 2>/dev/null || touch "$2") & echo started`, "sh", release, pipeClosed, home},
 	}, func(_, _, data string) {
 		decoded, _ := base64.StdEncoding.DecodeString(data)
-		mutex.Lock()
-		said.Write(decoded)
-		mutex.Unlock()
+		func() {
+			mutex.Lock()
+			defer mutex.Unlock()
+			said.Write(decoded)
+		}()
 	}, func(_ string, code int) { finished <- code }); err != nil {
 		t.Fatal(err)
 	}

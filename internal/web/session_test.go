@@ -676,9 +676,11 @@ func expireNow(t *testing.T, store *memoryStore, userId, name string) {
 		if token.Name != name {
 			continue
 		}
-		store.mutex.Lock()
-		store.tokens[token.ID].token.ExpiresAt = time.Now().Add(-time.Hour)
-		store.mutex.Unlock()
+		func() {
+			store.mutex.Lock()
+			defer store.mutex.Unlock()
+			store.tokens[token.ID].token.ExpiresAt = time.Now().Add(-time.Hour)
+		}()
 		return
 	}
 	t.Fatalf("no token called %q", name)

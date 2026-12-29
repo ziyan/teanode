@@ -62,9 +62,11 @@ func startScriptedSiteWorld(test *testing.T, handlers func(world *scriptedSiteWo
 	world := &scriptedSiteWorld{test: test}
 	attacker := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		body, _ := io.ReadAll(request.Body)
-		world.mutex.Lock()
-		world.received = append(world.received, request.Method+" "+request.URL.String()+" body="+string(body))
-		world.mutex.Unlock()
+		func() {
+			world.mutex.Lock()
+			defer world.mutex.Unlock()
+			world.received = append(world.received, request.Method+" "+request.URL.String()+" body="+string(body))
+		}()
 		response.Header().Set("Content-Type", "text/html")
 		_, _ = fmt.Fprint(response, "ok")
 	}))

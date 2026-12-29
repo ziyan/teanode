@@ -229,9 +229,11 @@ func TestACommitWaitsForTheHistoryWhileThePageSwapsIn(test *testing.T) {
 	page.PrepareToFill(context.Background())
 
 	chrome.setHistory([]string{"about:blank", signIn, "https://shop.example.test/account"}, []int{1, 2, 3}, -1, "loader-2")
-	chrome.mutex.Lock()
-	chrome.historyFailures = 3
-	chrome.mutex.Unlock()
+	func() {
+		chrome.mutex.Lock()
+		defer chrome.mutex.Unlock()
+		chrome.historyFailures = 3
+	}()
 	chrome.emit("Page.frameNavigated", map[string]any{"frame": map[string]any{"id": "main", "loaderId": "loader-2", "url": "https://shop.example.test/account"}})
 	if !waitUntil(func() bool { return !page.Filled().IsLocked("") }) {
 		test.Fatal("a new page that was committed while the history was not readable did not unlock")
@@ -630,20 +632,22 @@ func TestBackWaitsForTheMoveAndLocksAgainWhenTheFilledDocumentComesBack(test *te
 
 	// history.back() takes a moment to reach the browser's history, and no
 	// event is sent for the move.
-	chrome.mutex.Lock()
-	chrome.evaluate = func(expression string) any {
-		if strings.Contains(expression, "history.back") {
-			go func() {
-				time.Sleep(150 * time.Millisecond)
-				chrome.setHistory([]string{"about:blank", signIn, account}, []int{1, 2, 3}, 1, "loader-1")
-			}()
+	func() {
+		chrome.mutex.Lock()
+		defer chrome.mutex.Unlock()
+		chrome.evaluate = func(expression string) any {
+			if strings.Contains(expression, "history.back") {
+				go func() {
+					time.Sleep(150 * time.Millisecond)
+					chrome.setHistory([]string{"about:blank", signIn, account}, []int{1, 2, 3}, 1, "loader-1")
+				}()
+			}
+			if strings.Contains(expression, "location.href") {
+				return map[string]any{"url": account, "title": ""}
+			}
+			return true
 		}
-		if strings.Contains(expression, "location.href") {
-			return map[string]any{"url": account, "title": ""}
-		}
-		return true
-	}
-	chrome.mutex.Unlock()
+	}()
 	started := time.Now()
 	if _, err := page.Back(context.Background()); err != nil {
 		test.Fatal(err)
@@ -692,12 +696,14 @@ func TestSnapshotAndNamesAreToldWhetherThePageIsLocked(test *testing.T) {
 	defer finish()
 	chrome.setHistory([]string{"about:blank", "https://shop.example.test/sign-in"}, []int{1, 2}, -1, "loader-1")
 	var expressions []string
-	chrome.mutex.Lock()
-	chrome.evaluate = func(expression string) any {
-		expressions = append(expressions, expression)
-		return map[string]any{"ok": true, "x": 1, "y": 1, "name": "input", "text": "", "title": "", "url": ""}
-	}
-	chrome.mutex.Unlock()
+	func() {
+		chrome.mutex.Lock()
+		defer chrome.mutex.Unlock()
+		chrome.evaluate = func(expression string) any {
+			expressions = append(expressions, expression)
+			return map[string]any{"ok": true, "x": 1, "y": 1, "name": "input", "text": "", "title": "", "url": ""}
+		}
+	}()
 	if _, err := page.Snapshot(context.Background(), "", 0); err != nil {
 		test.Fatal(err)
 	}

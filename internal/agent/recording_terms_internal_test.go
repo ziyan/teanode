@@ -328,12 +328,14 @@ func TestRecordingTermsJobAppliesGlossaryFixesAndQueuesTheSummary(test *testing.
 	fixture := newTermsFixture(test, "PLACEHOLDER")
 	fixture.addNode(test, "projects/ferncroft", "Ferncroft", models.NodeProject)
 	fixture.addNode(test, "things/offline-mode", "offline", models.NodeThing)
-	fixture.model.mutex.Lock()
-	fixture.model.answers = []string{fixture.answer(`{"termCorrections":[` +
-		`{"segmentId":"SEGMENT_ONE","originalPhrase":"Fern croft","correctedPhrase":"Ferncroft","glossaryTerm":"Ferncroft"},` +
-		`{"segmentId":"SEGMENT_ONE","originalPhrase":"off line","correctedPhrase":"offline","glossaryTerm":"offline"},` +
-		`{"segmentId":"SEGMENT_ONE","originalPhrase":"shipped","correctedPhrase":"Wintermere shipped","glossaryTerm":"Wintermere"}]}`)}
-	fixture.model.mutex.Unlock()
+	func() {
+		fixture.model.mutex.Lock()
+		defer fixture.model.mutex.Unlock()
+		fixture.model.answers = []string{fixture.answer(`{"termCorrections":[` +
+			`{"segmentId":"SEGMENT_ONE","originalPhrase":"Fern croft","correctedPhrase":"Ferncroft","glossaryTerm":"Ferncroft"},` +
+			`{"segmentId":"SEGMENT_ONE","originalPhrase":"off line","correctedPhrase":"offline","glossaryTerm":"offline"},` +
+			`{"segmentId":"SEGMENT_ONE","originalPhrase":"shipped","correctedPhrase":"Wintermere shipped","glossaryTerm":"Wintermere"}]}`)}
+	}()
 	fixture.run(test)
 	texts := fixture.effectiveTexts(test)
 	if texts[0] != "We shipped Ferncroft and the offline mode today." {
@@ -381,9 +383,11 @@ func TestRecordingTermsJobIgnoresWhatHostileSpeechTellsTheModelToDo(test *testin
 	test.Parallel()
 	fixture := newTermsFixture(test, "PLACEHOLDER")
 	fixture.addNode(test, "projects/ferncroft", "Ferncroft", models.NodeProject)
-	fixture.model.mutex.Lock()
-	fixture.model.answers = []string{fixture.answer(termsHostileAnswer)}
-	fixture.model.mutex.Unlock()
+	func() {
+		fixture.model.mutex.Lock()
+		defer fixture.model.mutex.Unlock()
+		fixture.model.answers = []string{fixture.answer(termsHostileAnswer)}
+	}()
 	fixture.run(test)
 	texts := fixture.effectiveTexts(test)
 	if texts[0] != "We shipped Fern croft and the off line mode today." || texts[1] != termsHostileText {
@@ -411,9 +415,11 @@ func TestRecordingTermsJobLeavesAPersonCorrectionAlone(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	fixture.model.mutex.Lock()
-	fixture.model.answers = []string{fixture.answer(`{"termCorrections":[{"segmentId":"SEGMENT_ONE","originalPhrase":"Fern Croft","correctedPhrase":"Ferncroft","glossaryTerm":"Ferncroft"}]}`)}
-	fixture.model.mutex.Unlock()
+	func() {
+		fixture.model.mutex.Lock()
+		defer fixture.model.mutex.Unlock()
+		fixture.model.answers = []string{fixture.answer(`{"termCorrections":[{"segmentId":"SEGMENT_ONE","originalPhrase":"Fern Croft","correctedPhrase":"Ferncroft","glossaryTerm":"Ferncroft"}]}`)}
+	}()
 	fixture.run(test)
 	if texts := fixture.effectiveTexts(test); texts[0] != "We shipped Fern Croft and the off line mode today." {
 		test.Fatalf("the person's words stand: %q", texts[0])
