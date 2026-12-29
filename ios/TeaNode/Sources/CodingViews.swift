@@ -257,7 +257,7 @@ struct CodingScreen: View {
                     // (`-TeaNodeScreen coding-session-working`), its agents, or its files.
                     .task {
                         guard DemoServer.isRequested, path.isEmpty else { return }
-                        if DemoServer.screen == "coding" { shownView = .sessions }
+                        shownView = DemoServer.screen == "coding" ? .sessions : .team
                         if let route = CodingTeamRoute.demo(DemoServer.screen) { path.append(route) }
                         if DemoServer.screen == "coding-session" {
                             path.append(CodingTarget(computer: "laptop", paneId: "p2"))
@@ -293,7 +293,7 @@ struct CodingScreen: View {
     /// Every coding session, by computer and workspace.
     private var sessionList: some View {
         List {
-            CodingViewPicker(shownView: $shownView)
+            CodingViewPicker(shownView: $shownView, rowInsets: EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 .listRowSeparator(.hidden)
             if let list = model.list {
                 // A section for each computer, and in it each workspace's

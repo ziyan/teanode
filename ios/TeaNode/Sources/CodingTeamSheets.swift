@@ -321,7 +321,6 @@ struct CodingProjectSheet: View {
                     }
                 }
             }
-            .startsAtEndInDemo()
             .navigationTitle(project == nil ? Text("New project") : Text("Project settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

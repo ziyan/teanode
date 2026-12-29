@@ -1,18 +1,5 @@
-import SwiftUI
-
-extension View {
-    /// Opens a long list at its end when `-TeaNodeDemoEnd` asks for it, for
-    /// a screenshot of the part below: nothing scrolls the simulator.
-    func startsAtEndInDemo() -> some View {
-        #if DEBUG
-            defaultScrollAnchor(ProcessInfo.processInfo.arguments.contains("-TeaNodeDemoEnd") ? .bottom : nil)
-        #else
-            self
-        #endif
-    }
-}
-
 #if DEBUG
+    import Foundation
     import TeaNodeKit
 
     // The invented team that the screenshots of the Coding tab photograph
@@ -23,7 +10,7 @@ extension View {
         /// The screen a screenshot asks for, nil when it is not one of these.
         static func demo(_ screen: String?) -> CodingTeamRoute? {
             switch screen {
-            case "coding-project": .project("website")
+            case "coding-project", "coding-project-lead": .project("website")
             case "coding-agents": .agents("website")
             case "coding-waiting": .waiting
             case "coding-question": .questions(projectId: nil, firstId: nil)
@@ -104,7 +91,7 @@ extension View {
                 [
                     "project": teamProjectRecord(
                         "website", "Website", key: "WEB", lead: ("laptop", "p1"), asker: "lead", shownMost: 3,
-                        facts: [("Last release", "Tuesday, 14:10"), ("Test run", "3 min 20 s")]),
+                        facts: isLeadShot ? [] : [("Last release", "Tuesday, 14:10"), ("Test run", "3 min 20 s")]),
                     "sessions": [
                         teamSession(
                             "laptop", "p1", "Releases and reviews", paneName: "website, tab 1", state: "working", isLead: true,
@@ -118,7 +105,7 @@ extension View {
                             goal: "The price table sorts by month", reason: "the sort needs a column that is not there", attention: "goal_failed"),
                     ],
                     "isLeadMissing": false, "workingSessionCount": 1, "attentionCount": 2,
-                    "shownQuestions": [
+                    "shownQuestions": isLeadShot ? [] : [
                         teamQuestion(
                             "question-1", label: "WEB-12", project: "Website", "Show prices with or without tax?",
                             detail: "The table has room for one of them. Most visitors buy for themselves.", suggested: "With tax",
@@ -127,7 +114,7 @@ extension View {
                             "question-2", label: "WEB-13", project: "Website", "Keep the old address of the blog working for a year?",
                             suggested: "Yes, for a year", asker: "Releases and reviews", minutesAgo: 140),
                     ],
-                    "laterQuestionCount": 4,
+                    "laterQuestionCount": isLeadShot ? 0 : 4,
                 ],
                 [
                     "project": teamProjectRecord("recipes", "Recipes", key: "REC", lead: nil, asker: "session", shownMost: 0),
@@ -192,17 +179,20 @@ extension View {
             ]
         }
 
+        /// A project with little above its lead, so a screenshot reaches it.
+        private static var isLeadShot: Bool { screen == "coding-project-lead" }
+
         private static var teamProjectAnswer: [String: Any] {
             [
                 "teamProject": teamProjects[0], "sinceAt": ago(190),
-                "workItems": [
+                "workItems": isLeadShot ? [] : [
                     workItem("merged", 211, "Show the opening hours in the visitor's own time zone"),
                     workItem("merging", 214, "Load the pictures of the shop page as they come into view", checks: "running", session: "Releases and reviews"),
                     workItem("open", 216, "Send a receipt by mail after a purchase", checks: "passed"),
                     workItem("open", 219, "Link the contact page from the footer", isDraft: true, hasConflict: true, checks: "failed", session: "Footer links"),
                     workItem("not_started", 205, "Let visitors filter the shop by color"),
                 ],
-                "workFailures": [], "isWorkTruncated": false, "metGoalSessionNames": ["Opening hours"], "answeredPromptCount": 7,
+                "workFailures": [], "isWorkTruncated": false, "metGoalSessionNames": ["Opening hours"], "answeredPromptCount": isLeadShot ? 0 : 7,
             ]
         }
 

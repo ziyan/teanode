@@ -33,7 +33,6 @@ struct CodingProjectScreen: View {
                 sessionsSection(teamProject)
             }
         }
-        .startsAtEndInDemo()
         .navigationTitle(Text(verbatim: teamProject?.project.projectName ?? ""))
         .refreshable {
             await model.load()

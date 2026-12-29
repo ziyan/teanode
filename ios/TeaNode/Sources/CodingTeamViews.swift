@@ -107,6 +107,8 @@ enum CodingWords {
 /// either list.
 struct CodingViewPicker: View {
     @Binding var shownView: CodingSectionView
+    /// A grouped list has margins of its own; a plain one has none.
+    var rowInsets = EdgeInsets()
 
     var body: some View {
         Picker("Show", selection: $shownView) {
@@ -117,7 +119,7 @@ struct CodingViewPicker: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+        .listRowInsets(rowInsets)
     }
 }
 
