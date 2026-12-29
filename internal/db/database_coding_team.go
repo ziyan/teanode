@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/lib/pq"
+	"gorm.io/gorm/clause"
 
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/security"
@@ -58,6 +59,13 @@ type CodingTeamOperation interface {
 	// ListCodingWatches is the agent's watches, or with agentId empty every
 	// one there is, the oldest first.
 	ListCodingWatches(agentId string) ([]*models.CodingWatch, error)
+
+	// SetCodingProgress keeps what a session says of its progress, in the
+	// place of what it said before.
+	SetCodingProgress(progress *models.CodingProgress) (*models.CodingProgress, error)
+	// DeleteCodingProgress forgets that of the session in a pane.
+	DeleteCodingProgress(agentId, computerName, paneId string) error
+	ListCodingProgress(agentId string) ([]*models.CodingProgress, error)
 
 	CreateCodingPrompt(prompt *models.CodingPrompt) (*models.CodingPrompt, error)
 	// ListCodingPrompts is a page of the prompts answered for a project, the
@@ -754,4 +762,58 @@ func (self *transaction) ListCodingWatches(agentId string) ([]*models.CodingWatc
 		return nil, err
 	}
 	return codingRows(found, (*codingWatchModel).toModel), nil
+}
+
+// codingProgressKept is how long the word of a session that is gone is kept.
+const codingProgressKept = 30 * 24 * time.Hour
+
+type codingProgressModel struct {
+	ID               string    `gorm:"column:id;primaryKey"`
+	AgentID          string    `gorm:"column:agent_id"`
+	ComputerName     string    `gorm:"column:computer_name"`
+	PaneID           string    `gorm:"column:pane_id"`
+	CodingSessionID  string    `gorm:"column:coding_session_id"`
+	SessionName      string    `gorm:"column:session_name"`
+	ProgressFraction float64   `gorm:"column:progress_fraction"`
+	ProgressText     string    `gorm:"column:progress_text"`
+	ReportedAt       time.Time `gorm:"column:reported_at"`
+}
+
+func (codingProgressModel) TableName() string { return "coding_progress" }
+
+func (self *codingProgressModel) toModel() *models.CodingProgress {
+	return &models.CodingProgress{ID: self.ID, AgentID: self.AgentID, ComputerName: self.ComputerName, PaneID: self.PaneID, CodingSessionID: self.CodingSessionID,
+		SessionName: self.SessionName, ProgressFraction: self.ProgressFraction, ProgressText: self.ProgressText, ReportedAt: self.ReportedAt}
+}
+
+func (self *transaction) SetCodingProgress(progress *models.CodingProgress) (*models.CodingProgress, error) {
+	if !(progress.ProgressFraction >= 0 && progress.ProgressFraction <= 1) {
+		return nil, fmt.Errorf("%w: progress is from 0 to 1", ErrInvalidArguments)
+	}
+	row := &codingProgressModel{ID: security.NewULID(), AgentID: progress.AgentID, ComputerName: progress.ComputerName, PaneID: progress.PaneID, CodingSessionID: progress.CodingSessionID,
+		SessionName: progress.SessionName, ProgressFraction: progress.ProgressFraction, ProgressText: progress.ProgressText, ReportedAt: time.Now()}
+	// The conversation may have been in another pane when it last said so.
+	if err := self.tx.Where(`"agent_id" = ? AND ("reported_at" < ? OR ("computer_name" = ? AND "pane_id" <> ? AND "coding_session_id" <> '' AND "coding_session_id" = ?))`,
+		row.AgentID, row.ReportedAt.Add(-codingProgressKept), row.ComputerName, row.PaneID, row.CodingSessionID).Delete(&codingProgressModel{}).Error; err != nil {
+		return nil, err
+	}
+	if err := self.tx.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "agent_id"}, {Name: "computer_name"}, {Name: "pane_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"coding_session_id", "session_name", "progress_fraction", "progress_text", "reported_at"}),
+	}).Create(row).Error; err != nil {
+		return nil, err
+	}
+	return row.toModel(), nil
+}
+
+func (self *transaction) DeleteCodingProgress(agentId, computerName, paneId string) error {
+	return self.tx.Where(`"agent_id" = ? AND "computer_name" = ? AND "pane_id" = ?`, agentId, computerName, paneId).Delete(&codingProgressModel{}).Error
+}
+
+func (self *transaction) ListCodingProgress(agentId string) ([]*models.CodingProgress, error) {
+	var found []codingProgressModel
+	if err := self.tx.Where(`"agent_id" = ?`, agentId).Order(`"reported_at" DESC, "id" ASC`).Find(&found).Error; err != nil {
+		return nil, err
+	}
+	return codingRows(found, (*codingProgressModel).toModel), nil
 }

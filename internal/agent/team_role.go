@@ -74,6 +74,7 @@ func teamRoleText(project *models.CodingProject, lead, session *TeamSession) str
 	default:
 		text.WriteString("A question for the person: `teanode team ask \"<question>\"`, then go on with what does not depend on it; the answer is typed in here. ")
 	}
+	text.WriteString("With each step finished, say how far you are, from 0 to 1: `teanode team progress 0.4 \"<where you are, in a few words>\"`. ")
 	text.WriteString("Waiting for another session or a pull request: `teanode team watch <session or its page>`, then end the turn. The teanode-team skill says the rest.")
 	return text.String()
 }

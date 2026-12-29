@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { graphql } from '../api'
 import {
   CODING_TEAM_DOCUMENTS,
+  SessionsTable,
   type CodingProject,
   type CodingTeam,
   type TeamProject,
@@ -67,7 +68,14 @@ const project: CodingProject = {
 
 const teamProject: TeamProject = {
   project,
-  sessions: [sessionOf({ isLead: true, lastAgentText: 'Two beds are left.' })],
+  sessions: [
+    sessionOf({
+      isLead: true,
+      lastAgentText: 'Two beds are left.',
+      progressFraction: 0.6,
+      progressText: 'Raking the third bed',
+    }),
+  ],
   isLeadMissing: false,
   workingSessionCount: 1,
   attentionCount: 0,
@@ -225,4 +233,27 @@ it('shows what is left and asks the lead', async () => {
     expect(sent('GetCodingProject')).toContainEqual({ project: 'project-1', since: '2026-05-04T08:00:00Z' }),
   )
   expect(sent('MarkCodingProjectLooked')).toHaveLength(1)
+})
+
+it('draws a bar for a session that says how far it is, and none for one that does not', async () => {
+  const drawn = render(
+    <TranslationProvider>
+      <MemoryRouter>
+        <ToastProvider>
+          <SessionsTable
+            sessions={[
+              sessionOf({ progressFraction: 0.6, progressText: 'Raking the third bed' }),
+              sessionOf({ paneId: 'w1:p2', sessionName: 'Hedges' }),
+            ]}
+            observedAt={NOW}
+            onChanged={() => undefined}
+          />
+        </ToastProvider>
+      </MemoryRouter>
+    </TranslationProvider>,
+  )
+  const bar = await drawn.findByRole('progressbar', { name: 'Progress: 60%' })
+  expect(bar.getAttribute('value')).toBe('60')
+  expect(drawn.getByText('Raking the third bed')).toBeTruthy()
+  expect(drawn.getAllByRole('progressbar')).toHaveLength(1)
 })

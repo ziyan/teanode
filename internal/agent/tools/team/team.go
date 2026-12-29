@@ -26,15 +26,15 @@ func init() {
 				"`project` is one project whole: what its lead last said, what is left (merging, open, in work, not started), what was merged, its questions, sessions and settings. " +
 				"`answer` gives the person's answer to a question, by its label such as KIT-7; it is typed into the session that asked, the first answer counts, and the next question comes back. `later` puts a question off, `withdraw` takes back one nobody needs. `questions` lists all that wait, held back ones too. " +
 				"`ask_lead` types a question or an instruction to the lead of a project; read the answer with `project` a little later. `assign` gives a session a name, a goal and an instruction, typed in once it is idle; `hand_off` has a session take over another's work, whose handoff note it is given. `cancel` takes back work not typed in yet. `watch` has a session told, by a line typed into it, when another session stops, a pull request's checks finish or it is merged, or, for a lead, when any of its sessions stops, so that nobody looks again and again. " +
-				"`ask` puts a question to the person. `publish` shows a project's own figures, a label and a value each. `save_project` makes a project or changes its settings, `order_projects` puts the important ones first, `delete_project` takes one away, `prompts` lists the permission prompts answered with yes by themselves. " +
+				"`ask` puts a question to the person. `progress` says how far a session is with its work, from 0 to 1. `publish` shows a project's own figures, a label and a value each. `save_project` makes a project or changes its settings, `order_projects` puts the important ones first, `delete_project` takes one away, `prompts` lists the permission prompts answered with yes by themselves. " +
 				"To read a session's turns or its screen, open or close one, or answer a form on its screen, use herdr with the computer and pane given in brackets.",
 			Parameters: tools.Object(map[string]any{
-				"action":              tools.EnumProperty("what to do", "overview", "project", "questions", "answer", "later", "withdraw", "ask", "ask_lead", "assign", "hand_off", "cancel", "watch", "publish", "save_project", "order_projects", "delete_project", "prompts"),
+				"action":              tools.EnumProperty("what to do", "overview", "project", "questions", "answer", "later", "withdraw", "ask", "ask_lead", "assign", "hand_off", "cancel", "watch", "progress", "publish", "save_project", "order_projects", "delete_project", "prompts"),
 				"project":             tools.StringProperty("a project's name or key; for save_project, leave it out to make a new one"),
 				"question":            tools.StringProperty("for answer, later and withdraw: the question's label, such as KIT-7"),
 				"text":                tools.StringProperty("answer: the person's answer, in their words. ask_lead: what to say to the lead. ask: the question. assign and hand_off: the instruction, beyond the goal"),
 				"computer":            tools.StringProperty("the session's computer; needed only when two sessions have one name"),
-				"session":             tools.StringProperty("assign and hand_off: the session that gets the work, by its name or its pane. ask: the session that asks, when it is one. watch: the session to tell"),
+				"session":             tools.StringProperty("assign and hand_off: the session that gets the work, by its name or its pane. ask: the session that asks, when it is one. watch: the session to tell. progress: the session it is about"),
 				"from_computer":       tools.StringProperty("hand_off: the computer of the session that gives its work away, when its name is not enough"),
 				"from_session":        tools.StringProperty("hand_off: the session that gives its work away"),
 				"task_name":           tools.StringProperty("assign and hand_off: what to call the session from now on; a few words"),
@@ -49,6 +49,8 @@ func init() {
 				"suggested_answer":    tools.StringProperty("ask: the answer you would give"),
 				"answer_options":      tools.ArrayProperty("ask: up to six short answers to choose from", tools.StringProperty("an answer")),
 				"urgent":              tools.BooleanProperty("ask: it cannot wait its turn; shown at once"),
+				"progress_fraction":   tools.NumberProperty("progress: how far the session is, from 0 to 1; leave it out to take away what was said"),
+				"progress_text":       tools.StringProperty("progress: where that is, in a few words"),
 				"facts":               tools.ArrayProperty("publish: up to eight figures, which replace those shown", tools.Object(map[string]any{"label": tools.StringProperty("what it is"), "value": tools.StringProperty("its value, with a unit")}, "label", "value")),
 				"projects":            tools.ArrayProperty("order_projects: the projects, the most important first", tools.StringProperty("a project's name or key")),
 				"project_name":        tools.StringProperty("save_project: its name"),
@@ -106,6 +108,8 @@ type arguments struct {
 	SuggestedAnswer   string    `json:"suggested_answer"`
 	AnswerOptions     []string  `json:"answer_options"`
 	Urgent            bool      `json:"urgent"`
+	ProgressFraction  *float64  `json:"progress_fraction"`
+	ProgressText      string    `json:"progress_text"`
 	Facts             []fact    `json:"facts"`
 	Projects          []string  `json:"projects"`
 	ProjectName       *string   `json:"project_name"`
@@ -158,6 +162,8 @@ func preview(asked arguments) string {
 			return "Stop telling " + asked.Session
 		}
 		return "Tell " + asked.Session + " when there is news"
+	case "progress":
+		return "Say how far " + asked.Session + " is"
 	case "publish":
 		return "Show figures on " + asked.Project
 	case "save_project":
@@ -194,7 +200,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	needed := map[string]map[string]string{
 		"project": {"project": asked.Project}, "answer": {"question": asked.Question, "text": asked.Text}, "later": {"question": asked.Question}, "withdraw": {"question": asked.Question},
 		"ask": {"text": asked.Text}, "ask_lead": {"project": asked.Project, "text": asked.Text}, "assign": {"session": asked.Session}, "hand_off": {"session": asked.Session, "from_session": asked.FromSession},
-		"cancel": {"assignment_id": asked.AssignmentID}, "watch": {"session": asked.Session}, "publish": {"project": asked.Project}, "delete_project": {"project": asked.Project}, "prompts": {"project": asked.Project},
+		"cancel": {"assignment_id": asked.AssignmentID}, "watch": {"session": asked.Session}, "progress": {"session": asked.Session}, "publish": {"project": asked.Project}, "delete_project": {"project": asked.Project}, "prompts": {"project": asked.Project},
 	}
 	for name, value := range needed[action] {
 		if strings.TrimSpace(value) == "" {
@@ -285,6 +291,12 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			return nil, err
 		}
 		return plain(client.CodingWatchesText(watches)), nil
+	case "progress":
+		session, err := client.ReportCodingProgress(ctx, operations, asked.Computer, asked.Session, asked.ProgressFraction, asked.ProgressText)
+		if err != nil {
+			return nil, err
+		}
+		return plain(session.SessionName + ": " + client.CodingProgressText(session, time.Now()) + "\n"), nil
 	case "publish":
 		rows := make([]*client.TeamFactRow, 0, len(asked.Facts))
 		for _, each := range asked.Facts {

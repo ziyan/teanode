@@ -1,3 +1,4 @@
+DROP TABLE IF EXISTS "coding_progress";
 DROP TABLE IF EXISTS "coding_watch";
 DROP TABLE IF EXISTS "coding_prompt";
 DROP TABLE IF EXISTS "coding_assignment";

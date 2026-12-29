@@ -94,6 +94,11 @@ type AgentTeamMutation interface {
 	// Needs agent:use.
 	WatchCodingTeam(ctx context.Context, arguments WatchCodingTeamArguments) ([]*models.CodingWatch, error)
 
+	// Say how far a coding session is with its work, by its own estimate from
+	// 0 to 1 and in a few words; without a fraction, take that away. New work
+	// begins it over. Needs agent:use.
+	ReportCodingProgress(ctx context.Context, arguments ReportCodingProgressArguments) (*agent.TeamSession, error)
+
 	// Type a question or an instruction into a project's lead. A lead at
 	// work reads it in its turn. Needs agent:use.
 	AskCodingLead(ctx context.Context, arguments AskCodingLeadArguments) (*agent.TeamSession, error)
@@ -224,6 +229,15 @@ type WatchCodingTeamArguments struct {
 	ChangeURL string `json:"changeUrl" graphapi:"nullable"`
 	// IsStopped takes the watch away; with nothing named, all of the session.
 	IsStopped bool `json:"isStopped" graphapi:"nullable"`
+}
+
+// ReportCodingProgressArguments are the session, by its computer and pane or
+// name, and how far it is.
+type ReportCodingProgressArguments struct {
+	Computer         string   `json:"computer" graphapi:"nullable"`
+	Pane             string   `json:"pane"`
+	ProgressFraction *float64 `json:"progressFraction" graphapi:"nullable"`
+	ProgressText     string   `json:"progressText" graphapi:"nullable"`
 }
 
 // AskCodingLeadArguments are what to say to a project's lead.
@@ -408,6 +422,12 @@ func (self *graph) WatchCodingTeam(ctx context.Context, arguments WatchCodingTea
 			ComputerName: arguments.Computer, PaneID: arguments.Pane, TargetComputerName: arguments.TargetComputer, TargetPaneID: arguments.TargetPane,
 			ChangeURL: arguments.ChangeURL, IsStopped: arguments.IsStopped,
 		})
+	})
+}
+
+func (self *graph) ReportCodingProgress(ctx context.Context, arguments ReportCodingProgressArguments) (*agent.TeamSession, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*agent.TeamSession, error) {
+		return worker.ReportCodingProgress(ctx, agentId, arguments.Computer, arguments.Pane, arguments.ProgressFraction, arguments.ProgressText)
 	})
 }
 

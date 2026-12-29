@@ -30,7 +30,7 @@ person's order, that it matches; the rest are under "Everything else". TeaNode
 knows nothing particular to a project: a session publishes the project's own
 figures, up to eight labels with a value each, and they are shown as given.
 
-Nothing a computer reports is stored. The overview is read from the computers
+Nothing a computer reports is stored, except what a session says of its progress. The overview is read from the computers
 when somebody looks and kept for a few seconds. What is left (pull and merge
 requests, tickets) is asked of `gh` or `glab` on a computer that has a session
 in the repository and is signed in, and kept for two minutes. Load and
@@ -56,6 +56,15 @@ session is gone, once it shows no form of its own. The first answer counts, from
 whichever surface; a second is refused and told who answered. A form a session
 shows on its screen comes before all questions, since that session stands still.
 
+## Progress
+
+`teanode team progress 0.6 "writing the tests"` is a session's own estimate, from
+0 to 1, and is drawn as a bar beside it. The skill asks for it at the start, after
+each step and at the end; nothing is guessed for a session that does not say. It
+is the only thing of a session's that is stored, by its conversation and its name:
+another conversation in the pane, a new name or newly assigned work begins it
+over.
+
 ## Permission prompts
 
 "Always say yes", a setting of a project, answers a session's prompt to run a
@@ -64,7 +73,9 @@ again", never answers a plan, a question about the work or a prompt for
 anything but a command, and leaves to the person what it cannot read for
 certain. Two more settings still ask before deleting outside the project and
 before `sudo` or a force push. Those read the command's text, so they are a
-help, not a guarantee.
+help, not a guarantee. Every session that matches the project gets the yes, so a
+session opened in, or moved to, one of its directories gets it as well. A lead or
+a handoff cannot be used to bring in a session from outside while it is on.
 
 It is off until the person turns it on, on the dashboard or in a phone app. An
 API token, the command line and the agent's tool are refused: a coding session

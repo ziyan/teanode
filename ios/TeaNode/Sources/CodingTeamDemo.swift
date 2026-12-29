@@ -41,7 +41,7 @@
         private static func teamSession(
             _ computerName: String, _ paneId: String, _ sessionName: String, paneName: String, kind: String = "claude", state: String,
             isLead: Bool = false, goal: String = "", reason: String = "", said: String = "", changes: [Int] = [], commands: Int = 0,
-            agents: Int = 0, attention: String = "", question: [String: Any]? = nil
+            agents: Int = 0, attention: String = "", progress: (Double, String)? = nil, question: [String: Any]? = nil
         ) -> [String: Any] {
             [
                 "computerName": computerName, "paneId": paneId, "paneName": paneName, "codingAgentKind": kind, "herdrSessionState": state,
@@ -50,7 +50,7 @@
                 "goalReason": reason, "lastAgentText": said, "lastAgentTextAt": ago(4),
                 "changes": changes.map { ["changeLabel": "#\($0)", "changeUrl": "https://github.com/example/website/pull/\($0)"] },
                 "runningCommandCount": commands, "oldestCommandAt": commands > 0 ? ago(12) as Any : NSNull(), "runningSubagentCount": agents,
-                "teamAttention": attention, "question": question ?? NSNull(),
+                "teamAttention": attention, "progressFraction": progress?.0 ?? NSNull(), "progressText": progress?.1 ?? "", "question": question ?? NSNull(),
             ]
         }
 
@@ -96,7 +96,7 @@
                         teamSession(
                             "laptop", "p1", "Releases and reviews", paneName: "website, tab 1", state: "working", isLead: true,
                             said: "The next release carries [#214](https://github.com/example/website/pull/214) and [#216](https://github.com/example/website/pull/216). It goes out once the checks pass.",
-                            changes: [214, 216], commands: 1, agents: 4),
+                            changes: [214, 216], commands: 1, agents: 4, progress: (0.6, "Waiting for the checks")),
                         teamSession(
                             "laptop", "p2", "Footer links", paneName: "website, tab 2", state: "asking", goal: "The footer lists the contact page",
                             changes: [219], attention: "asking", question: form),

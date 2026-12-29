@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -49,7 +50,7 @@ func NewTeamCommand() *cli.Command {
 		Description: "Without a command it prints everything at once: the questions that wait for you, what is left of\n" +
 			"each Claude and Codex plan, how loaded each computer is, and every project with its sessions.\n" +
 			"A session is named by its name or its pane, a question by its label, such as KIT-7.\n" +
-			"In a coding session itself, 'ask' puts a question to the person and 'publish' shows a figure.",
+			"In a coding session itself, 'ask' puts a question to the person and 'progress' says how far it is.",
 		Flags:                     []cli.Flag{JSONFlag()},
 		Action:                    runTeamOverview,
 		DisableSliceFlagSeparator: true,
@@ -90,6 +91,9 @@ func NewTeamCommand() *cli.Command {
 				},
 				Action: runTeamWatch,
 			},
+			{Name: "progress", Usage: "say how far this session is with its work, from 0 to 1, and where that is in a few words", ArgsUsage: "<0 to 1> [text]", Flags: []cli.Flag{
+				&cli.BoolFlag{Name: "clear", Usage: "take away what was said"},
+				&cli.StringFlag{Name: "session", Usage: "the session it is about; the one this runs in by default"}, JSONFlag()}, Action: runTeamProgress},
 			{Name: "publish", Usage: "show a project's own figures, each as label=value; they replace those shown", ArgsUsage: "<project> [label=value]...", Flags: []cli.Flag{JSONFlag()}, Action: runTeamPublish},
 			{Name: "save", Usage: "make a project, or change the settings given of one", ArgsUsage: "[project]", Flags: settingFlags, DisableSliceFlagSeparator: true, Action: runTeamSave},
 			{Name: "order", Usage: "put the projects in order, the most important first", ArgsUsage: "<project>...", Action: runTeamOrder},
@@ -278,6 +282,29 @@ func runTeamWatch(ctx context.Context, command *cli.Command) error {
 	return onTeam(ctx, command, func(connection *client.Client) ([]*client.CodingWatch, error) {
 		return client.WatchCodingTeam(ctx, connection, ask)
 	}, client.CodingWatchesText)
+}
+
+func runTeamProgress(ctx context.Context, command *cli.Command) error {
+	pane := command.String("session")
+	if pane == "" {
+		pane = os.Getenv(ownPaneVariable)
+	}
+	if pane == "" {
+		return fmt.Errorf("this is not a herdr pane; say the session with --session")
+	}
+	var fraction *float64
+	if !command.Bool("clear") {
+		said, err := strconv.ParseFloat(command.Args().First(), 64)
+		if err != nil {
+			return fmt.Errorf("say how far it is as a number from 0 to 1, such as 0.6")
+		}
+		fraction = &said
+	}
+	return onTeam(ctx, command, func(connection *client.Client) (*client.TeamSession, error) {
+		return client.ReportCodingProgress(ctx, connection, "", pane, fraction, strings.Join(command.Args().Tail(), " "))
+	}, func(session *client.TeamSession) string {
+		return session.SessionName + ": " + client.CodingProgressText(session, time.Now()) + "\n"
+	})
 }
 
 func runTeamPublish(ctx context.Context, command *cli.Command) error {

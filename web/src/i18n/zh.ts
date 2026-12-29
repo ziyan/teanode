@@ -1373,6 +1373,8 @@ export const zh: Catalog = {
   'coding.assignFailed': '无法把工作交给该会话。',
   'coding.lead': '负责会话',
   'coding.nothingSaid': '还没有说什么',
+  'coding.progress': '进度：{percent}',
+  'coding.progressSaid': '报告于 {when}',
   'coding.commandsOne': '1 个命令',
   'coding.commandsOther': '{count} 个命令',
   'coding.noSessions': '目前没有会话属于它。',

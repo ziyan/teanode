@@ -261,6 +261,32 @@ struct CodingCountsRow: View {
     }
 }
 
+/// CodingProgressBar is how far a session says it is with its work.
+struct CodingProgressBar: View {
+    let fraction: Double
+    var words = ""
+
+    private var percentText: String { fraction.formatted(.percent.precision(.fractionLength(0))) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                ProgressView(value: min(1, max(0, fraction)))
+                Text(verbatim: percentText)
+                    .monospacedDigit()
+            }
+            if !words.isEmpty {
+                Text(verbatim: words)
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Progress: \(percentText)"))
+        .accessibilityValue(Text(verbatim: words))
+    }
+}
+
 /// CodingTeamSessionLink is a session in a project: its task, what it said
 /// last or why it needs a look, its changes as links, and where it runs. A
 /// press opens the session itself.
@@ -319,6 +345,9 @@ struct CodingTeamSessionLink: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(isShort ? 2 : 3)
+                }
+                if let fraction = session.progressFraction {
+                    CodingProgressBar(fraction: fraction, words: isShort ? "" : session.progressText ?? "")
                 }
                 if !unsaidChanges.isEmpty {
                     CodingChangeLinks(changes: unsaidChanges)

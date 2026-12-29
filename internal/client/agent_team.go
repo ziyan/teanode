@@ -92,6 +92,9 @@ type TeamSession struct {
 	OldestCommandAt      *time.Time          `json:"oldestCommandAt"`
 	RunningSubagentCount int                 `json:"runningSubagentCount"`
 	TeamAttention        string              `json:"teamAttention"`
+	ProgressFraction     *float64            `json:"progressFraction"`
+	ProgressText         string              `json:"progressText"`
+	ProgressReportedAt   *time.Time          `json:"progressReportedAt"`
 	Question             *AgentHerdrQuestion `json:"question"`
 }
 
@@ -251,7 +254,7 @@ const (
 
 	teamSessionFields = `{ computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey sessionName isLead
   goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }
-  runningCommandCount oldestCommandAt runningSubagentCount teamAttention
+  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt
   question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } } }`
 
 	teamQuestionFields = `{ questionLabel projectName question { id questionText questionDetail suggestedAnswer answerOptions isUrgent askerName askerComputerName
@@ -314,6 +317,8 @@ const (
 
 	DocumentCancelCodingAssignment = `mutation ($assignmentId: String!) { CancelCodingAssignment(assignmentId: $assignmentId) ` + codingAssignmentFields + ` }`
 
+	DocumentReportCodingProgress = `mutation ($computer: String, $pane: String!, $progressFraction: Float, $progressText: String) {
+  ReportCodingProgress(computer: $computer, pane: $pane, progressFraction: $progressFraction, progressText: $progressText) ` + teamSessionFields + ` }`
 	DocumentWatchCodingTeam = `mutation ($computer: String, $pane: String!, $targetComputer: String, $targetPane: String, $changeUrl: String, $isStopped: Boolean) {
   WatchCodingTeam(computer: $computer, pane: $pane, targetComputer: $targetComputer, targetPane: $targetPane, changeUrl: $changeUrl, isStopped: $isStopped) {
     id watcherComputerName watcherName watchKind targetComputerName targetName changeUrl lastToldAt createdAt } }`
@@ -338,6 +343,7 @@ var CodingTeamDocuments = map[string]string{
 	"AssignCodingWork":       DocumentAssignCodingWork,
 	"CancelCodingAssignment": DocumentCancelCodingAssignment,
 	"WatchCodingTeam":        DocumentWatchCodingTeam,
+	"ReportCodingProgress":   DocumentReportCodingProgress,
 	"AskCodingLead":          DocumentAskCodingLead,
 }
 
@@ -469,4 +475,10 @@ func WatchCodingTeam(ctx context.Context, executor Executor, ask *CodingWatchAsk
 
 func AskCodingLead(ctx context.Context, executor Executor, project, text string) (*TeamSession, error) {
 	return executeTeam[*TeamSession](ctx, executor, "AskCodingLead", map[string]any{"project": project, "text": text})
+}
+
+// ReportCodingProgress says how far a session is, from 0 to 1; nil takes that
+// away.
+func ReportCodingProgress(ctx context.Context, executor Executor, computerName, pane string, progressFraction *float64, progressText string) (*TeamSession, error) {
+	return executeTeam[*TeamSession](ctx, executor, "ReportCodingProgress", map[string]any{"computer": computerName, "pane": pane, "progressFraction": progressFraction, "progressText": progressText})
 }

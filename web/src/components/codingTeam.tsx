@@ -86,6 +86,10 @@ export interface TeamSession {
   oldestCommandAt?: string | null
   runningSubagentCount: number
   teamAttention: string
+  // How far it says it is with its work, from 0 to 1, and where that is.
+  progressFraction?: number | null
+  progressText?: string
+  progressReportedAt?: string | null
   question?: HerdrQuestion | null
 }
 
@@ -201,7 +205,7 @@ const PROJECT_FIELDS = `id projectName projectKey sessionMatches leadComputerNam
 
 const TEAM_SESSION_FIELDS = `computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey
   sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }
-  runningCommandCount oldestCommandAt runningSubagentCount teamAttention
+  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt
   question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript
     options { optionNumber optionLabel optionDescription herdrOptionKind } }`
 
@@ -676,6 +680,27 @@ function SessionAgents({ session }: { session: TeamSession }) {
   return read.error ? <p className="muted">{t('herdr.readFailed')}</p> : <Loading isInline />
 }
 
+// SessionProgress is how far a session says it is with its work.
+function SessionProgress({ session }: { session: TeamSession }) {
+  const { t, language } = useTranslation()
+  if (session.progressFraction === null || session.progressFraction === undefined) return null
+  const percentText = session.progressFraction.toLocaleString(language, { style: 'percent', maximumFractionDigits: 0 })
+  return (
+    <div
+      className="coding-progress"
+      title={
+        session.progressReportedAt
+          ? t('coding.progressSaid', { when: new Date(session.progressReportedAt).toLocaleString(language) })
+          : undefined
+      }
+    >
+      <UsageMeter percent={session.progressFraction * 100} label={t('coding.progress', { percent: percentText })} />
+      <span>{percentText}</span>
+      {session.progressText ? <span className="muted coding-progress-words">{session.progressText}</span> : null}
+    </div>
+  )
+}
+
 function SessionRow({
   session,
   observedAt,
@@ -728,6 +753,7 @@ function SessionRow({
               ))}
             </span>
           ) : null}
+          <SessionProgress session={session} />
         </td>
         <td className="coding-now">
           {session.lastAgentText ? (

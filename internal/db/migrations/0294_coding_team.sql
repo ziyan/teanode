@@ -138,3 +138,18 @@ CREATE TABLE "coding_watch" (
     "modified_at"                timestamp with time zone NOT NULL
 );
 CREATE INDEX "coding_watch_agent" ON "coding_watch" ("agent_id", "created_at");
+
+-- How far a session says it is with its work: its own estimate, the last one.
+CREATE TABLE "coding_progress" (
+    "id"                 character varying(32)    NOT NULL PRIMARY KEY,
+    "agent_id"           character varying(32)    NOT NULL REFERENCES "agent" ("id") ON DELETE CASCADE,
+    "computer_name"      text                     NOT NULL,
+    "pane_id"            character varying(128)   NOT NULL,
+    "coding_session_id"  character varying(128)   NOT NULL DEFAULT '',
+    -- What the session was called then: under another name it does other work.
+    "session_name"       text                     NOT NULL DEFAULT '',
+    "progress_fraction"  double precision         NOT NULL CHECK ("progress_fraction" >= 0 AND "progress_fraction" <= 1),
+    "progress_text"      text                     NOT NULL DEFAULT '',
+    "reported_at"        timestamp with time zone NOT NULL
+);
+CREATE UNIQUE INDEX "coding_progress_pane" ON "coding_progress" ("agent_id", "computer_name", "pane_id");

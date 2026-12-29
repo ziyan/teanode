@@ -103218,6 +103218,22 @@
           }
         }
       }
+    },
+    "Progress: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進捗: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进度：%@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -229,3 +229,18 @@ type CodingWatch struct {
 	CreatedAt  time.Time         `json:"createdAt"`
 	ModifiedAt time.Time         `json:"modifiedAt"`
 }
+
+// CodingProgress is how far a session says it is with its work.
+type CodingProgress struct {
+	ID              string `json:"id"`
+	AgentID         string `json:"agentId"`
+	ComputerName    string `json:"computerName"`
+	PaneID          string `json:"paneId"`
+	CodingSessionID string `json:"codingSessionId"`
+	// SessionName is what it was called when it said so.
+	SessionName string `json:"sessionName"`
+	// ProgressFraction is from 0 to 1.
+	ProgressFraction float64   `json:"progressFraction"`
+	ProgressText     string    `json:"progressText"`
+	ReportedAt       time.Time `json:"reportedAt"`
+}

@@ -217,6 +217,9 @@ func TeamSessionText(session *TeamSession, now time.Time) string {
 		parts = append(parts, commands)
 	}
 	text := strings.Join(parts, "; ")
+	if session.ProgressFraction != nil {
+		text += "\n" + CodingProgressText(session, now)
+	}
 	switch {
 	case session.Question != nil:
 		text += "\nasks: " + oneLine(session.Question.QuestionText, 2*teamLineCharacters)
@@ -224,6 +227,23 @@ func TeamSessionText(session *TeamSession, now time.Time) string {
 		text += "\nwhy: " + oneLine(session.GoalReason, 2*teamLineCharacters)
 	case session.LastAgentText != "":
 		text += "\n" + oneLine(session.LastAgentText, teamLineCharacters)
+	}
+	return text
+}
+
+// CodingProgressText is how far a session says it is.
+func CodingProgressText(session *TeamSession, now time.Time) string {
+	if session.ProgressFraction == nil {
+		return "no progress reported"
+	}
+	const width = 20
+	filled := int(*session.ProgressFraction*width + 0.5)
+	text := fmt.Sprintf("[%s%s] %.0f%%", strings.Repeat("#", filled), strings.Repeat("-", width-filled), *session.ProgressFraction*100)
+	if session.ProgressText != "" {
+		text += " " + session.ProgressText
+	}
+	if session.ProgressReportedAt != nil && now.Sub(*session.ProgressReportedAt) > time.Hour {
+		text += ", said " + ago(session.ProgressReportedAt, now) + " ago"
 	}
 	return text
 }

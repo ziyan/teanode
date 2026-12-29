@@ -25,7 +25,7 @@ final class CodingTeamTests: XCTestCase {
         {"computerName":"laptop","paneId":"\(paneId)","paneName":"website","codingAgentKind":"claude","herdrSessionState":"idle",
          "repositoryUrl":"","accountKey":"a","sessionName":"Footer","isLead":\(isLead),"goalText":"","codingGoalState":"","goalReason":"",
          "lastAgentText":"","lastAgentTextAt":null,"changes":[],"runningCommandCount":0,"oldestCommandAt":null,"runningSubagentCount":0,
-         "teamAttention":"","question":\(question)}
+         "teamAttention":"","progressFraction":\(isLead ? "0.6" : "null"),"progressText":"","question":\(question)}
         """
     }
 
@@ -44,6 +44,8 @@ final class CodingTeamTests: XCTestCase {
         XCTAssertEqual(team.waitingCount, 2)
         XCTAssertEqual(team.laterQuestionCount, 3)
         XCTAssertEqual(team.projects.first?.lead?.paneId, "p1")
+        XCTAssertEqual(team.projects.first?.lead?.progressFraction, 0.6)
+        XCTAssertNil(team.otherSessions.first?.progressFraction)
         // With no options of its own, a question offers what it suggests.
         XCTAssertEqual(team.shownQuestions.first?.answers, ["Yes"])
     }

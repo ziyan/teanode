@@ -129,6 +129,11 @@ type TeamSession struct {
 	RunningSubagentCount int           `json:"runningSubagentCount"`
 	// TeamAttention is why it needs a look, empty when it does not.
 	TeamAttention string `json:"teamAttention"`
+	// ProgressFraction is how far it says it is with its work, from 0 to 1, nil
+	// when it has not said; ProgressText is where that is, in a few words.
+	ProgressFraction   *float64   `json:"progressFraction"`
+	ProgressText       string     `json:"progressText"`
+	ProgressReportedAt *time.Time `json:"progressReportedAt"`
 	// Question is the form it waits on, on its screen.
 	Question *computer.HerdrQuestion `json:"question"`
 }
@@ -244,8 +249,12 @@ func (self *Agent) forgetTeamReports(agentId string) {
 // viewTeam asks every computer at once and puts each session in its project.
 func (self *Agent) viewTeam(ctx context.Context, agentId string) (*teamView, error) {
 	view := &teamView{observedAt: time.Now(), projectOf: map[*TeamSession]*models.CodingProject{}}
+	var progress []*models.CodingProgress
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		view.projects, err = tx.ListCodingProjects(agentId)
+		if view.projects, err = tx.ListCodingProjects(agentId); err != nil {
+			return err
+		}
+		progress, err = tx.ListCodingProgress(agentId)
 		return err
 	}); err != nil {
 		return nil, err
@@ -265,6 +274,7 @@ func (self *Agent) viewTeam(ctx context.Context, agentId string) (*teamView, err
 	for index, one := range attached {
 		view.add(one.name, reports[index], isAnswering[index])
 	}
+	view.addProgress(progress)
 	view.sortIntoProjects()
 	return view, nil
 }

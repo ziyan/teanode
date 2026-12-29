@@ -73,7 +73,8 @@ func isReachingOutside(text, workingDirectory string) bool {
 		if !isPlace {
 			continue
 		}
-		if strings.Contains(word, "..") || (!isPathUnder(homeAsTilde(word), directory) && !(strings.HasPrefix(word, "/tmp/") && len(word) > len("/tmp/"))) {
+		isTemporary := strings.HasPrefix(word, "/tmp/") && len(word) > len("/tmp/")
+		if strings.Contains(word, "..") || (!isTemporary && !isPathUnder(homeAsTilde(word), directory)) {
 			return true
 		}
 	}

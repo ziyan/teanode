@@ -224,7 +224,11 @@ func statusFeedItem(one *TeamProject, lead *TeamSession, said, language string) 
 				break
 			}
 			if session.HerdrSessionState == computer.HerdrSessionStateWorking || session.TeamAttention != "" {
-				fmt.Fprintf(&written, "\n- **%s**: %s", session.SessionName, cutMarked(strings.Join(strings.Fields(models.PlainText(session.LastAgentText)), " "), 140))
+				progress := ""
+				if session.ProgressFraction != nil {
+					progress = fmt.Sprintf(" (%.0f%%)", *session.ProgressFraction*100)
+				}
+				fmt.Fprintf(&written, "\n- **%s**%s: %s", session.SessionName, progress, cutMarked(strings.Join(strings.Fields(models.PlainText(session.LastAgentText)), " "), 140))
 			}
 		}
 		body = written.String()

@@ -1423,6 +1423,8 @@ export const ja: Catalog = {
   'coding.assignFailed': 'セッションに作業を渡せませんでした。',
   'coding.lead': 'リード',
   'coding.nothingSaid': 'まだ発言はありません',
+  'coding.progress': '進捗: {percent}',
+  'coding.progressSaid': '{when} の報告',
   'coding.commandsOne': '1 件のコマンド',
   'coding.commandsOther': '{count} 件のコマンド',
   'coding.noSessions': '今はどのセッションも属していません。',

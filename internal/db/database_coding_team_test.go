@@ -150,3 +150,36 @@ func TestCodingAssignmentsPromptsAndWatchesAreKept(t *testing.T) {
 		}
 	})
 }
+
+func TestTheLastProgressOfASessionIsKept(t *testing.T) {
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		agent := newCodingAgent(t, tx, "alice")
+		for _, each := range []models.CodingProgress{
+			{PaneID: "p1", CodingSessionID: "one", ProgressFraction: 0.2},
+			{PaneID: "p1", CodingSessionID: "one", ProgressFraction: 0.4, ProgressText: "Sanding"},
+			{PaneID: "p2", CodingSessionID: "two", ProgressFraction: 1},
+			// The first conversation went on in another pane.
+			{PaneID: "p3", CodingSessionID: "one", ProgressFraction: 0.5},
+		} {
+			each.AgentID, each.ComputerName = agent.ID, "laptop"
+			if _, err := tx.SetCodingProgress(&each); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := tx.SetCodingProgress(&models.CodingProgress{AgentID: agent.ID, ComputerName: "laptop", PaneID: "p4", ProgressFraction: 1.5}); !errors.Is(err, db.ErrInvalidArguments) {
+			t.Fatalf("more than all: %v", err)
+		}
+		kept, err := tx.ListCodingProgress(agent.ID)
+		if err != nil || len(kept) != 2 || kept[0].PaneID != "p3" || kept[1].PaneID != "p2" {
+			t.Fatalf("one for each conversation: %+v %v", kept, err)
+		}
+		if err := tx.DeleteCodingProgress(agent.ID, "laptop", "p2"); err != nil {
+			t.Fatal(err)
+		}
+		if kept, err := tx.ListCodingProgress(agent.ID); err != nil || len(kept) != 1 {
+			t.Fatalf("forgotten: %+v %v", kept, err)
+		}
+	})
+}

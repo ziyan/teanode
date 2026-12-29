@@ -3,6 +3,7 @@ package agent
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -707,5 +708,67 @@ func TestAReusedPaneIsNotTheLead(t *testing.T) {
 	team, err := fixture.worker.CodingTeam(t.Context(), fixture.agent.ID)
 	if err != nil || !team.Projects[0].IsLeadMissing {
 		t.Fatalf("another conversation elsewhere in its pane: %+v %v", team, err)
+	}
+}
+
+func TestASessionSaysHowFarItIs(t *testing.T) {
+	fixture := newTeamFixture(t)
+	progress := func() *TeamSession {
+		t.Helper()
+		fixture.worker.forgetTeamReports(fixture.agent.ID)
+		team, err := fixture.worker.CodingTeam(t.Context(), fixture.agent.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, project := range team.Projects {
+			for _, session := range project.Sessions {
+				if session.PaneID == "p3" {
+					return session
+				}
+			}
+		}
+		t.Fatal("no such session")
+		return nil
+	}
+	report := func(fraction float64) error {
+		_, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "p3", &fraction, " Half the\ntiles ")
+		return err
+	}
+	if session := progress(); session.ProgressFraction != nil {
+		t.Fatalf("nothing said yet: %v", *session.ProgressFraction)
+	}
+	for _, fraction := range []float64{-0.1, 1.2, 60, math.NaN()} {
+		if err := report(fraction); !errors.Is(err, ErrTeamRefused) {
+			t.Fatalf("%v is not from 0 to 1: %v", fraction, err)
+		}
+	}
+	for _, fraction := range []float64{0.6, 0.5} {
+		if err := report(fraction); err != nil {
+			t.Fatal(err)
+		}
+		if session := progress(); session.ProgressFraction == nil || *session.ProgressFraction != fraction || session.ProgressText != "Half the tiles" {
+			t.Fatalf("the last word counts, also when it goes down: %+v", session)
+		}
+	}
+	// Another conversation in the pane does other work.
+	kept := *fixture.world.session("p3")
+	fixture.world.change(func() { fixture.world.session("p3").CodingSessionID = "another" })
+	if session := progress(); session.ProgressFraction != nil {
+		t.Fatalf("said by the conversation before: %+v", session)
+	}
+	fixture.world.change(func() { *fixture.world.session("p3") = kept })
+	// New work begins it over.
+	if _, err := fixture.worker.AssignCodingWork(t.Context(), fixture.agent.ID, &CodingAssign{PaneID: "p3", InstructionText: "Paint the door."}); err != nil {
+		t.Fatal(err)
+	}
+	fixture.worker.waitGroup.Wait()
+	if session := progress(); session.ProgressFraction != nil {
+		t.Fatalf("new work begins at nothing: %+v", session)
+	}
+	if err := report(1); err != nil {
+		t.Fatal(err)
+	}
+	if session, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "p3", nil, ""); err != nil || session.ProgressFraction != nil || progress().ProgressFraction != nil {
+		t.Fatalf("taken away: %+v %v", session, err)
 	}
 }

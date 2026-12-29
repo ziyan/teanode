@@ -210,6 +210,7 @@ func TestClientDocumentsMatchTheSchema(test *testing.T) {
 		"AssignCodingWork":       client.DocumentAssignCodingWork,
 		"CancelCodingAssignment": client.DocumentCancelCodingAssignment,
 		"WatchCodingTeam":        client.DocumentWatchCodingTeam,
+		"ReportCodingProgress":   client.DocumentReportCodingProgress,
 		"AskCodingLead":          client.DocumentAskCodingLead,
 		// The agent and its settings, alerts' switch and night among them.
 		"ReadAgent":         client.DocumentReadAgent,

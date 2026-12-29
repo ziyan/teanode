@@ -372,6 +372,9 @@ func (self *Agent) typeAssignment(ctx context.Context, view *teamView, assignmen
 			log.Debugf("cannot type the work for %s yet: %s", assignment.PaneName, err)
 			return
 		}
+		if assignment.GoalText != "" || assignment.InstructionText != "" {
+			self.forgetProgress(ctx, assignment.AgentID, target.ComputerName, target.PaneID)
+		}
 		sentCount := assignment.SentStepCount + 1
 		if assignment = self.updateAssignment(ctx, assignment, func(assignment *models.CodingAssignment) {
 			assignment.SentStepCount = sentCount

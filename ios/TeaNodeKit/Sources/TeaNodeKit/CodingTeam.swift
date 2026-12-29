@@ -90,6 +90,10 @@ public struct CodingTeamSession: Decodable, Hashable, Sendable, Identifiable {
     public let runningSubagentCount: Int
     /// Why the session needs a look; empty when it does not.
     public let teamAttention: String
+    /// How far it says it is with its work, from 0 to 1; nil when it has not
+    /// said. `progressText` is where that is, in a few words.
+    public let progressFraction: Double?
+    public let progressText: String?
     public let question: HerdrQuestion?
 
     public var id: String { "\(computerName)/\(paneId)" }
@@ -326,7 +330,7 @@ extension Documents {
         """
     private static let codingTeamSessionFields = """
         computerName paneId paneName codingAgentKind herdrSessionState repositoryUrl accountKey sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt
-        changes { changeLabel changeUrl } runningCommandCount oldestCommandAt runningSubagentCount teamAttention
+        changes { changeLabel changeUrl } runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText
         question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }
         """
     private static let codingQuestionFields = """

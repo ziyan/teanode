@@ -31,6 +31,12 @@ Then end your turn, or go on with other work. TeaNode types one line into this s
 - A refusal says what to do instead: ask the lead, or decide yourself.
 - `teanode team withdraw <label>` when it no longer matters.
 
+## Saying how far you are
+
+    teanode team progress 0.4 "<where you are, in a few words>"
+
+The person sees it as a bar. Say it when you begin a piece of work (0), after each step that finishes, and when all of it is done (1). It is your own honest estimate of the whole goal, checks and merge included: let it go down when you find more to do. Not more often than the work moves, and never a turn only for this.
+
 ## Leading a project
 
 - Give work with a name, a goal and an instruction. The goal says what is true when it is done, so that the session goes on by itself until then:

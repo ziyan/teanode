@@ -1427,6 +1427,8 @@ export const en = {
   'coding.assignFailed': 'The work could not be given to the session.',
   'coding.lead': 'Lead',
   'coding.nothingSaid': 'Nothing said yet',
+  'coding.progress': 'Progress: {percent}',
+  'coding.progressSaid': 'Said on {when}',
   'coding.commandsOne': '1 command',
   'coding.commandsOther': '{count} commands',
   'coding.noSessions': 'No session belongs to it now.',
