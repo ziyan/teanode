@@ -428,8 +428,8 @@ extension Documents {
         }
         """
     public static let getCodingProject = """
-        query ($project: String!, $since: DateTime) {
-          GetCodingProject(project: $project, since: $since) {
+        query ($project: String!, $since: DateTime, $isKeptWorkEnough: Boolean) {
+          GetCodingProject(project: $project, since: $since, isKeptWorkEnough: $isKeptWorkEnough) {
             teamProject { \(codingTeamProjectFields) } sinceAt
             workItems { teamWorkState itemLabel itemTitle itemUrl isDraft hasConflict changeChecksState sessionName }
             workFailures isWorkTruncated metGoalSessionNames answeredPromptCount
@@ -439,6 +439,8 @@ extension Documents {
         """
     private static func withoutProjectStatusFields(_ document: String) -> String {
         document
+            .replacingOccurrences(of: ", $isKeptWorkEnough: Boolean", with: "")
+            .replacingOccurrences(of: ", isKeptWorkEnough: $isKeptWorkEnough", with: "")
             .replacingOccurrences(of: " lastAgentOpeningText", with: "")
             .replacingOccurrences(of: "progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt", with: "")
             .replacingOccurrences(of: "progressFraction progressChange changeSinceAt isPaused pausedUntil changeCounts { mergedTodayCount openCount failingCount } pictureUrl", with: "")
@@ -495,13 +497,15 @@ extension Connection {
 
     /// A project with what happened since the moment given, or without one
     /// since the person last looked.
-    public func codingProject(id: String, since: String?) async throws -> CodingProjectRead {
+    public func codingProject(id: String, since: String?, isKeptWorkEnough: Bool = false) async throws -> CodingProjectRead {
         struct Answer: Decodable, Sendable { let GetCodingProject: CodingProjectRead }
         var variables: [String: JSONValue] = ["project": .string(id)]
         if let since { variables["since"] = .string(since) }
+        variables["isKeptWorkEnough"] = .bool(isKeptWorkEnough)
         do {
             return try await execute(Documents.getCodingProject, variables: variables, as: Answer.self).GetCodingProject
-        } catch TeaNodeError.refused(let errorMessage) where errorMessage.contains("Cannot query field") {
+        } catch TeaNodeError.refused(let errorMessage) where errorMessage.contains("Cannot query field") || errorMessage.contains("Unknown argument") {
+            variables.removeValue(forKey: "isKeptWorkEnough")
             return try await execute(Documents.getCodingProjectBeforeStatus, variables: variables, as: Answer.self).GetCodingProject
         }
     }

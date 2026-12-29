@@ -102,7 +102,7 @@ struct CodingProjectScreen: View {
     /// before this visit; the later ones ask for the same moment.
     private func readProject() async {
         do {
-            let read = try await model.connection.codingProject(id: projectId, since: sinceAt)
+            let read = try await model.connection.codingProject(id: projectId, since: sinceAt, isKeptWorkEnough: true)
             model.keepProjectRead(read, for: projectId)
             if sinceAt == nil {
                 sinceAt = read.sinceAt

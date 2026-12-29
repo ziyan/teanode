@@ -62,7 +62,7 @@ final class CodingTeamModel {
     func readAheadProject(id: String) async {
         if let lastRead = projectReadAts[id], Date.now.timeIntervalSince(lastRead) < 60 { return }
         do {
-            let read = try await connection.codingProject(id: id, since: nil)
+            let read = try await connection.codingProject(id: id, since: nil, isKeptWorkEnough: true)
             keepProjectRead(read, for: id)
         } catch is CancellationError {
         } catch {
