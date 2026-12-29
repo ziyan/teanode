@@ -374,6 +374,7 @@ private val demoBadLayoutCard = AgentFeedItemView(
 /** The feed's entries, newest first: a stack is its top card with the count of the pile under it. */
 val demoFeedCards: List<AgentFeedItemView> = buildList {
     for (card in demoPlainCards) {
+        if (card.feedItemId == FeedDemoIDs.PROJECT_STATUS) continue
         when (card.feedItemId) {
             FeedDemoIDs.PENDING -> {
                 add(withStack(demoBriefCards.first(), 7, 7, FeedDemoIDs.BRIEF_STACK_KEY, "Morning brief, Wed Nov 19"))
@@ -384,6 +385,7 @@ val demoFeedCards: List<AgentFeedItemView> = buildList {
             else -> add(card)
         }
     }
+    add(demoPlainCards.first { card -> card.feedItemId == FeedDemoIDs.PROJECT_STATUS })
     add(demoBadLayoutCard)
 }
 
