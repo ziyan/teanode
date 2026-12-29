@@ -27077,7 +27077,7 @@ a.feed-file-row:hover {
 .project-status-steps .is-waiting-for-person .step-circle { fill: var(--warn); stroke: var(--warn); }
 .project-status-steps .is-waiting-for-person .step-dot { fill: var(--surface); }
 .project-status-steps .is-in-progress, .project-status-steps .is-waiting-for-person { color: var(--text); font-weight: 700; }
-.project-status-step-label { display: -webkit-box; padding: 0 var(--space-1); overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.project-status-step-label { display: -webkit-box; padding: 0 2px; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 @media (width <= 300px) { .project-status-steps li { min-width: 60px; } }
 .project-status-question { margin: var(--space-3) 0; padding: var(--space-3); border-radius: var(--radius-2); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); }
 .project-status-question-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-2); }
