@@ -313,14 +313,16 @@ var recordingCurationInFlight sync.Map
 // WakeRecordingSpeakerCuration coalesces bounded local work after a committed confirmation.
 // Persistent generation markers let the periodic worker recover missed wakeups.
 func (self *Agent) WakeRecordingSpeakerCuration(userId, recordingId string) {
-	if self.ctx == nil {
+	if self.ctx == nil || self.ctx.Err() != nil {
 		return
 	}
 	curationKey := recordingCurationKey{Worker: self, RecordingID: recordingId}
 	if _, isRunning := recordingCurationInFlight.LoadOrStore(curationKey, true); isRunning {
 		return
 	}
+	self.waitGroup.Add(1)
 	go func() {
+		defer self.waitGroup.Done()
 		defer deferutil.Recover()
 		defer recordingCurationInFlight.Delete(curationKey)
 		ctx, cancel := context.WithTimeout(self.ctx, 2*time.Minute)
