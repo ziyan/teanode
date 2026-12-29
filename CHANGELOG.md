@@ -6,6 +6,26 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.259.0] - 2026-12-29
+
+### Added
+
+- The Coding page shows your coding sessions as a team: projects with their lead, what is left, the agents each session started, how much of each Claude and Codex plan is left, and each computer's load, memory, temperature and disks. The plain list of sessions stays under "All sessions". It is on the dashboard, in the iPhone and Android apps, in `teanode team` and in the assistant's `team` tool. (#934)
+- Coding sessions put their questions to you in one list by project, a few at a time, and your answer is typed into the session that asked. Per project you choose who may ask. (#934)
+- Give a session a name, a goal and an instruction, or have another session take over its work with a handoff note, also between computers and between Claude Code and Codex. (#934)
+- A project's lead can be asked for a status update every 15 minutes to 8 hours. It arrives as a card in the feed with a notification. (#934)
+- A project can have its sessions' permission prompts for commands answered with yes. It is off until you turn it on, and every command allowed this way is listed. (#934)
+- A coding session can say how far it is with its work (`teanode team progress 0.6 "writing the tests"`), which is drawn as a bar beside it. (#934)
+- `teanode team watch` tells a coding session when another session stops or a pull request changes, so that it need not look again and again. `teanode hook install` also installs a skill that explains this to Claude Code and Codex. (#934)
+
+### Changed
+
+- Pull request and ticket numbers in what a coding session says are links. (#934)
+
+### Fixed
+
+- The task of an agent Codex started no longer shows as encrypted text. (#934)
+
 ## [0.258.12] - 2026-12-29
 
 ### Fixed
