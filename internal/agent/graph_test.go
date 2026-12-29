@@ -148,10 +148,11 @@ func TestAPageOverTheBudgetIsPassedOver(t *testing.T) {
 	world := newRecallWorld(t)
 
 	// Two facts of nearly a thousand characters and an opening of six
-	// hundred: over half the recall budget a page. The first fits, the
-	// second does not fit after it, the short one behind it does.
+	// hundred, much of it digits: over half the recall budget a page. The
+	// first fits, the second does not fit after it, the short one behind it
+	// does.
 	long := strings.Repeat("what this project decided and why, at length. ", 21)
-	opening := strings.Repeat("an opening at length. ", 40)
+	opening := strings.Repeat("opened 07:30, 08:15. ", 40)
 	first := world.page(t, "projects/first-one", "First One", opening, long, long)
 	big := world.page(t, "projects/big-one", "Big One", opening, long, long)
 	small := world.page(t, "projects/small-one", "Small One", "A short one.", "Ships on Fridays.")

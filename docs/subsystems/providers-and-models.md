@@ -111,8 +111,9 @@ answer that is not JSON after repair is an error with an excerpt.
 
 ## Estimating tokens
 
-Not a tokenizer, and not meant to be one: four Latin characters to a token, one
-and a half tokens per CJK character, plus fixed amounts per message, per tool
+Not a tokenizer, and not meant to be one: five plain letters or spaces to a
+token, three quarters of a token for each digit, mark or line break, half for
+another alphabet's letter, one and a half per CJK character, plus fixed amounts per message, per tool
 call and per tool schema, and a flat thousand for an image. It exists to decide
 when to compact and when to shorten the catalog.
 

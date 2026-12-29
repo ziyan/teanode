@@ -1,24 +1,31 @@
 package llm
 
+import "unicode"
+
 // EstimateTokens guesses how many tokens a text costs, for budgeting a
-// prompt against a context window before sending it. It is not a
-// tokenizer: four characters per token for Latin text and one and a half
-// per CJK character is close enough to keep a request under a window with
-// the margin the callers leave, and costs nothing.
+// prompt against a context window before sending it. It is not a tokenizer,
+// and costs nothing: five plain letters or spaces to a token, three quarters
+// of a token for a digit, a mark or a line break, half for a letter with an
+// accent or of another alphabet, and one and a half for a CJK character.
+//
+// Letters and marks are counted apart because most of what an agent reads is
+// the answers of tools. Four characters a token, right for prose, made them a
+// quarter smaller than the provider counted.
 func EstimateTokens(text string) int {
-	if text == "" {
-		return 0
-	}
-	latin := 0
-	wide := 0
+	letters, foreign, marks, wide := 0, 0, 0, 0
 	for _, character := range text {
-		if character >= 0x2E80 {
+		switch {
+		case character >= 0x2E80:
 			wide++
-		} else {
-			latin++
+		case character == ' ', 'a' <= character && character <= 'z', 'A' <= character && character <= 'Z':
+			letters++
+		case character >= 0x80 && unicode.IsLetter(character):
+			foreign++
+		default:
+			marks++
 		}
 	}
-	return (latin+3)/4 + (wide*3+1)/2
+	return (letters*4 + marks*15 + foreign*10 + wide*30 + 19) / 20
 }
 
 // EstimateMessagesTokens sums the estimate over a conversation, charging a

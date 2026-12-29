@@ -446,6 +446,16 @@ func TestEstimateTokensIsRoughButMonotonic(t *testing.T) {
 	if EstimateTokens("日本語のテキスト") < 8 {
 		t.Fatal("wide characters cost more than a quarter token each")
 	}
+	// Records cost more than prose of the same length: about three
+	// characters to a token against four and a half.
+	prose := strings.Repeat("The garden is watered in the morning, before it gets warm. ", 20)
+	records := strings.Repeat(`{"id":"a1b2","size":48,"isWatered":true,"at":"07:30"},`, 20)
+	if perToken := float64(len(prose)) / float64(EstimateTokens(prose)); perToken < 4 || perToken > 5 {
+		t.Errorf("prose is %.1f characters to a token", perToken)
+	}
+	if perToken := float64(len(records)) / float64(EstimateTokens(records)); perToken > 3 {
+		t.Errorf("records are %.1f characters to a token", perToken)
+	}
 }
 
 // A newer model refuses function tools while it reasons on chat
