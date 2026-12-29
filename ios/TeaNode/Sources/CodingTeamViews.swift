@@ -315,7 +315,7 @@ struct CodingTeamSessionLink: View {
                 .background(Color(.tertiarySystemFill), in: .capsule)
                 .fixedSize()
         }
-        Spacer(minLength: 8)
+        if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
         CodingStateLabel(session: session)
     }
 
