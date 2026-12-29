@@ -109,6 +109,7 @@ import com.teanode.kit.chats.beginsRun
 import com.teanode.kit.chats.reportPresence
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** The switches' keys for the lines a conversation hides unless asked, as the iPhone app keeps them. */
@@ -127,21 +128,21 @@ sealed interface ConversationItem {
         override val key: String get() = line.id
     }
 
-    data class Day(val epochDay: Long, val startMS: Long) : ConversationItem {
+    data class Day(val epochDay: Long, val startMS: Long, val daysAgo: Long) : ConversationItem {
         override val key: String get() = "day-$epochDay"
     }
 
     companion object {
-        fun itemsOf(lines: List<TranscriptLine>, zone: ZoneId = ZoneId.systemDefault()): List<ConversationItem> {
+        fun itemsOf(lines: List<TranscriptLine>, zone: ZoneId, today: LocalDate): List<ConversationItem> {
             val items = mutableListOf<ConversationItem>()
-            var lastDay: Long? = null
+            // An open question can follow messages from a later day.
+            val shownDays = mutableSetOf<LocalDate>()
             for (line in lines) {
                 val moment = ServerTime.instant(line.at)
                 if (moment != null) {
                     val day = moment.atZone(zone).toLocalDate()
-                    if (day.toEpochDay() != lastDay) {
-                        items.add(Day(day.toEpochDay(), day.atStartOfDay(zone).toInstant().toEpochMilli()))
-                        lastDay = day.toEpochDay()
+                    if (shownDays.add(day)) {
+                        items.add(Day(day.toEpochDay(), day.atStartOfDay(zone).toInstant().toEpochMilli(), today.toEpochDay() - day.toEpochDay()))
                     }
                 }
                 items.add(Line(line))
@@ -330,7 +331,10 @@ fun ConversationScreen(conversationId: String?, onBack: () -> Unit, onOpenConver
             }
         }
     }
-    val items = remember(shownLines) { ConversationItem.itemsOf(shownLines) }
+    // A new line after midnight must change yesterday's label even if that row was already on screen.
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val items = remember(shownLines, zone, today) { ConversationItem.itemsOf(shownLines, zone, today) }
     val chat = model.chat
     val readers = remember(model.lines, chat?.members) { chat?.let { summary -> readersFromLines(model.lines, summary.members, model.ownUserId) } ?: emptyMap() }
 
@@ -610,7 +614,7 @@ private fun ConversationItemView(
 ) {
     when (item) {
         is ConversationItem.Day -> Text(
-            dayText(item.startMS, stringResource(R.string.chats_today), stringResource(R.string.chats_yesterday)), Modifier.fillMaxWidth().padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            dayText(item, stringResource(R.string.chats_today), stringResource(R.string.chats_yesterday)), Modifier.fillMaxWidth().padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         is ConversationItem.Line -> {
@@ -669,15 +673,11 @@ private fun ConversationItemView(
     }
 }
 
-private fun dayText(startMS: Long, today: String, yesterday: String): String {
-    val now = System.currentTimeMillis()
-    val dayMS = 24 * 60 * 60 * 1000L
-    val zone = java.util.TimeZone.getDefault()
-    fun dayNumber(ms: Long) = (ms + zone.getOffset(ms)) / dayMS
-    return when (dayNumber(now) - dayNumber(startMS)) {
+private fun dayText(day: ConversationItem.Day, today: String, yesterday: String): String {
+    return when (day.daysAgo) {
         0L -> today
         1L -> yesterday
-        else -> android.text.format.DateUtils.formatDateTime(null, startMS, android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or android.text.format.DateUtils.FORMAT_ABBREV_ALL or android.text.format.DateUtils.FORMAT_SHOW_DATE)
+        else -> android.text.format.DateUtils.formatDateTime(null, day.startMS, android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or android.text.format.DateUtils.FORMAT_ABBREV_ALL or android.text.format.DateUtils.FORMAT_SHOW_DATE)
     }
 }
 
