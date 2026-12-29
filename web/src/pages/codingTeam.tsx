@@ -92,7 +92,9 @@ export function CodingTeamPage() {
           const projectId = project.project.id
           if (isCodingProjectFresh(projectId)) continue
           try {
-            const projectRead = await runOnTeam<CodingProjectRead>('GetCodingProject', { project: projectId, since: null })
+            const projectRead = await runOnTeam<CodingProjectRead>('GetCodingProject', {
+              project: projectId, since: null, isKeptWorkEnough: true,
+            })
             if (!isStopped && document.visibilityState === 'visible') rememberCodingProject(projectId, projectRead, team)
           } catch {
             // The page itself will show a read error if this project is opened.

@@ -211,7 +211,7 @@ it('answers a waiting question with one press and reads the team again', async (
 it('says which account runs out, with the plan as its tool names it', async () => {
   open('/coding')
   expect(await screen.findByText('Claude Code')).toBeTruthy()
-  expect(screen.getByText('!')).toBeTruthy()
+  expect(screen.getByRole('img', { name: 'Runs out soon. Hand off a session' })).toBeTruthy()
   expect(screen.getByRole('link', { name: /Accounts/ }).getAttribute('href')).toBe('/coding/resources')
 })
 
@@ -273,13 +273,13 @@ it('shows what is left and asks the lead', async () => {
   )
   expect(screen.getByText('checks failed')).toBeTruthy()
   // The first read asks for what is new since the last visit, which then ends.
-  expect(sent('GetCodingProject')[0]).toEqual({ project: 'project-1', since: null })
+  expect(sent('GetCodingProject')[0]).toEqual({ project: 'project-1', since: null, isKeptWorkEnough: true })
   await waitFor(() => expect(sent('MarkCodingProjectLooked')).toHaveLength(1))
   fireEvent.click(screen.getByRole('button', { name: "What's left?" }))
   await waitFor(() => expect(sent('AskCodingLead')).toEqual([{ project: 'project-1', text: "What's left?" }]))
   // Read again after asking, for the same visit.
   await waitFor(() =>
-    expect(sent('GetCodingProject')).toContainEqual({ project: 'project-1', since: '2026-05-04T08:00:00Z' }),
+    expect(sent('GetCodingProject')).toContainEqual({ project: 'project-1', since: '2026-05-04T08:00:00Z', isKeptWorkEnough: true }),
   )
   expect(sent('MarkCodingProjectLooked')).toHaveLength(1)
 })

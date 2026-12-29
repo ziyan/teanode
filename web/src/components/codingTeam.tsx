@@ -277,7 +277,8 @@ export const CODING_TEAM_DOCUMENTS = {
       computerSamples { sampledAt cpuUsedPercent } }
     projects { ${TEAM_PROJECT_FIELDS} } otherSessions { ${TEAM_SESSION_FIELDS} }
     suggestedProjects { projectName repositoryMatch sessionCount } assignments { ${ASSIGNMENT_FIELDS} } } }`,
-  GetCodingProject: `query ($project: String!, $since: DateTime) { GetCodingProject(project: $project, since: $since) {
+  GetCodingProject: `query ($project: String!, $since: DateTime, $isKeptWorkEnough: Boolean!) {
+    GetCodingProject(project: $project, since: $since, isKeptWorkEnough: $isKeptWorkEnough) {
     teamProject { ${TEAM_PROJECT_FIELDS} } sinceAt workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict
       changeChecksState sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount
       activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts } } }`,

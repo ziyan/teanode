@@ -280,6 +280,7 @@ export function CodingProjectPage() {
         runOnTeam<CodingProjectRead>('GetCodingProject', {
           project: projectId,
           since: isKnown ? since.current?.sinceAt : null,
+          isKeptWorkEnough: true,
         }),
         runOnTeam<CodingTeam>('GetCodingTeam'),
       ])
