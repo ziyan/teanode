@@ -163,7 +163,20 @@ struct CodingTeamSummary: View {
         let workingCount = team.sessions.filter { $0.herdrSessionState == "working" }.count
         let pausedCount = team.projects.filter { $0.isPaused == true }.count
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { parts(workingCount: workingCount, pausedCount: pausedCount) }
+            HStack(spacing: 8) {
+                if workingCount > 0 {
+                    CodingCountText.make(String(localized: "\(workingCount) working"), count: workingCount, font: .footnote, isAccent: true)
+                }
+                if workingCount > 0 && (waitingCount > 0 || pausedCount > 0) { Text("·").foregroundStyle(.tertiary) }
+                if waitingCount > 0 {
+                    CodingCountText.make(String(localized: "\(waitingCount) questions for you"), count: waitingCount, font: .footnote)
+                }
+                if waitingCount > 0 && pausedCount > 0 { Text("·").foregroundStyle(.tertiary) }
+                if pausedCount > 0 {
+                    CodingCountText.make(String(localized: "\(pausedCount) paused"), count: pausedCount, font: .footnote)
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
             VStack(alignment: .leading, spacing: 3) { parts(workingCount: workingCount, pausedCount: pausedCount) }
         }
         .accessibilityAddTraits(.isHeader)
@@ -171,13 +184,13 @@ struct CodingTeamSummary: View {
 
     @ViewBuilder private func parts(workingCount: Int, pausedCount: Int) -> some View {
         if workingCount > 0 {
-            CodingCountText.make(String(localized: "\(workingCount) working"), count: workingCount, font: .subheadline, isAccent: true)
+            CodingCountText.make(String(localized: "\(workingCount) working"), count: workingCount, font: .footnote, isAccent: true)
         }
         if waitingCount > 0 {
-            CodingCountText.make(String(localized: "\(waitingCount) questions for you"), count: waitingCount, font: .subheadline)
+            CodingCountText.make(String(localized: "\(waitingCount) questions for you"), count: waitingCount, font: .footnote)
         }
         if pausedCount > 0 {
-            CodingCountText.make(String(localized: "\(pausedCount) paused"), count: pausedCount, font: .subheadline)
+            CodingCountText.make(String(localized: "\(pausedCount) paused"), count: pausedCount, font: .footnote)
         }
     }
 }
