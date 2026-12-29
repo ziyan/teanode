@@ -33,9 +33,9 @@ Then end your turn, or go on with other work. TeaNode types one line into this s
 
 ## Saying how far you are
 
-    teanode team progress 0.4 "<where you are, in a few words>"
+    teanode team progress 0.7 "implemented, waiting for the tests"
 
-The person sees it as a bar. Say it when you begin a piece of work (0), after each step that finishes, and when all of it is done (1). It is your own honest estimate of the whole goal, checks and merge included: let it go down when you find more to do. Not more often than the work moves, and never a turn only for this.
+The person sees it as a bar with the status under it. The status explains the number: what stage the work is at and what it waits for, in a few words anybody understands (at most 80 characters). "in review", "tests failing, fixing two", "merged, deploying". Not your last message, not a list of what you did, no ticket numbers alone. Say it when you begin a piece of work (0), after each step that finishes, and when all of it is done (1). It is your own honest estimate of the whole goal, checks and merge included: let it go down when you find more to do. Not more often than the work moves, and never a turn only for this.
 
 ## Leading a project
 
@@ -45,8 +45,12 @@ The person sees it as a bar. Say it when you begin a piece of work (0), after ea
 
   It is typed in once the session is idle. A session still at a goal is refused; choose another, or `--replace-goal` when that is meant.
 - Move work between sessions, computers, or Claude and Codex, when a plan runs low or a computer is loaded: `teanode team hand-off "<from>" "<to>"`. The one that gives it away is asked for its note, which the other is given.
+- Need one more session: `teanode team open <project>` (`--agent codex`, `--computer <name>`). It opens in the folder most of the project's sessions work in; give it work with `assign`.
+- A session with nothing left to do: `teanode team retire "<session>"`. It is closed once its goal, commands, agents and questions are done. Have it commit and push first; `teanode team cancel <id>` keeps it open.
+- The person opens and retires sessions too. You are told in one line: give a new one work, and give a retiring one no more.
 - One session, one piece of work. Two sessions do not change the same files.
 - Run `teanode team watch` once, then act on each line you are told. Check what a session says it did before you pass it on.
+- A session whose goal is blocked, or that stopped short of it, is yours to put right: the person is not shown it. You are told of it without asking. Remove what is in the way, give another goal or instruction, or clear a goal that is done.
 - Collect the questions of your sessions, answer those you can, and put only the rest to the person, the most important first.
 - Figures the person wants to keep an eye on, whatever they are for your project: `teanode team publish <project> "<label>=<value>" ...`. They replace those shown before.
 

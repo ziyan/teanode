@@ -78,7 +78,15 @@ func NewTeamCommand() *cli.Command {
 			{Name: "ask-lead", Usage: "say something to the lead of a project", ArgsUsage: "<project> <text>", Flags: []cli.Flag{JSONFlag()}, Action: runTeamAskLead},
 			{Name: "assign", Usage: "give a session work, typed in once it is idle", ArgsUsage: "<session>", Flags: append([]cli.Flag{&cli.BoolFlag{Name: "clear-goal", Usage: "take the session's goal away"}}, workFlags...), Action: runTeamAssign},
 			{Name: "hand-off", Usage: "have a session take over another's work, with its handoff note", ArgsUsage: "<from-session> <to-session>", Flags: append([]cli.Flag{&cli.StringFlag{Name: "from-computer", Usage: "the computer of the session that gives its work away"}}, workFlags...), Action: runTeamHandOff},
-			{Name: "cancel", Usage: "take back work not typed in yet", ArgsUsage: "<id>", Flags: []cli.Flag{JSONFlag()}, Action: runTeamCancel},
+			{Name: "open", Usage: "open a session for a project, in the folder most of its sessions work in; its lead is told", ArgsUsage: "<project>", Flags: []cli.Flag{
+				&cli.StringFlag{Name: "agent", Value: "claude", Usage: "claude or codex"},
+				&cli.StringFlag{Name: "computer", Usage: "the computer to open it on"},
+				&cli.StringFlag{Name: "directory", Usage: "another folder"},
+				&cli.StringFlag{Name: "name", Usage: "what to call it in herdr"},
+				&cli.BoolFlag{Name: "skip-permissions", Usage: "start it without asking before it acts"}, JSONFlag()}, Action: runTeamOpen},
+			{Name: "retire", Usage: "close a session once it is done with what it does; its lead is told", ArgsUsage: "<session>", Flags: []cli.Flag{
+				&cli.StringFlag{Name: "computer", Usage: "the session's computer, when its name is not enough"}, JSONFlag()}, Action: runTeamRetire},
+			{Name: "cancel", Usage: "take back work not typed in yet, or a session's retiring", ArgsUsage: "<id>", Flags: []cli.Flag{JSONFlag()}, Action: runTeamCancel},
 			{
 				Name: "watch", Usage: "be told in this session when what you wait for happens, instead of looking again and again", ArgsUsage: "[session or page of a pull request]",
 				Description: "TeaNode looks, and types one line into the session when there is news: another session stops, asks or is\n" +
@@ -91,7 +99,7 @@ func NewTeamCommand() *cli.Command {
 				},
 				Action: runTeamWatch,
 			},
-			{Name: "progress", Usage: "say how far this session is with its work, from 0 to 1, and where that is in a few words", ArgsUsage: "<0 to 1> [text]", Flags: []cli.Flag{
+			{Name: "progress", Usage: "say how far this session is with its work, from 0 to 1, with a short status such as \"implemented, waiting for the tests\"", ArgsUsage: "<0 to 1> <status>", Flags: []cli.Flag{
 				&cli.BoolFlag{Name: "clear", Usage: "take away what was said"},
 				&cli.StringFlag{Name: "session", Usage: "the session it is about; the one this runs in by default"}, JSONFlag()}, Action: runTeamProgress},
 			{Name: "publish", Usage: "show a project's own figures, each as label=value; they replace those shown", ArgsUsage: "<project> [label=value]...", Flags: []cli.Flag{JSONFlag()}, Action: runTeamPublish},
@@ -252,6 +260,29 @@ func runTeamHandOff(ctx context.Context, command *cli.Command) error {
 	assign := assignFrom(command, command.Args().Get(1))
 	assign.FromPane, assign.FromComputer = command.Args().Get(0), command.String("from-computer")
 	return runAssign(ctx, command, assign)
+}
+
+func runTeamOpen(ctx context.Context, command *cli.Command) error {
+	given, err := teamArguments(command, "project")
+	if err != nil {
+		return err
+	}
+	return onTeam(ctx, command, func(connection *client.Client) (*client.OpenedCodingSession, error) {
+		return client.OpenCodingSession(ctx, connection, &client.CodingOpen{Project: given[0], Computer: command.String("computer"), Directory: command.String("directory"),
+			CodingAgentKind: command.String("agent"), AgentName: command.String("name"), ShouldSkipPermissions: command.Bool("skip-permissions"), FromPane: os.Getenv(ownPaneVariable)})
+	}, func(opened *client.OpenedCodingSession) string { return client.OpenedCodingSessionText(opened) + "\n" })
+}
+
+func runTeamRetire(ctx context.Context, command *cli.Command) error {
+	given, err := teamArguments(command, "session")
+	if err != nil {
+		return err
+	}
+	return onTeam(ctx, command, func(connection *client.Client) (*client.CodingAssignment, error) {
+		return client.RetireCodingSession(ctx, connection, command.String("computer"), given[0], os.Getenv(ownPaneVariable))
+	}, func(assignment *client.CodingAssignment) string {
+		return client.CodingAssignmentText(assignment) + "\n"
+	})
 }
 
 func runTeamCancel(ctx context.Context, command *cli.Command) error {

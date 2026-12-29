@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"strings"
@@ -91,6 +92,9 @@ func CodingTeamText(team *CodingTeam) string {
 	if len(team.OtherSessions) > 0 {
 		fmt.Fprintf(&text, "\nIN NO PROJECT: %s\n", counted(len(team.OtherSessions), "session"))
 		writeSessions(&text, team.OtherSessions, now)
+		for _, suggested := range team.SuggestedProjects {
+			fmt.Fprintf(&text, "  %s work on %s and are in no project: save a project, say %s, that it belongs to\n", counted(suggested.SessionCount, "session"), suggested.RepositoryMatch, suggested.ProjectName)
+		}
 	}
 	isFirst := true
 	for _, assignment := range team.Assignments {
@@ -198,10 +202,13 @@ func TeamSessionText(session *TeamSession, now time.Time) string {
 		name += " (lead)"
 	}
 	parts := []string{fmt.Sprintf("%s [%s %s] %s", name, session.ComputerName, session.PaneID, session.HerdrSessionState)}
-	if attention := teamAttentionTexts[session.TeamAttention]; attention != "" {
+	if attention := teamAttentionTexts[cmp.Or(session.TeamAttention, session.LeadAttention)]; attention != "" {
 		parts = append(parts, attention)
 	} else if session.HerdrSessionState != "working" && session.LastWrittenAt != nil {
 		parts[0] += " for " + ago(session.LastWrittenAt, now)
+	}
+	if session.RetiringAssignmentID != "" {
+		parts = append(parts, "retires once it is done")
 	}
 	if count := len(session.Changes); count > 0 {
 		parts = append(parts, session.Changes[count-1].ChangeURL)
@@ -223,7 +230,7 @@ func TeamSessionText(session *TeamSession, now time.Time) string {
 	switch {
 	case session.Question != nil:
 		text += "\nasks: " + oneLine(session.Question.QuestionText, 2*teamLineCharacters)
-	case session.TeamAttention == "goal_failed" && session.GoalReason != "":
+	case cmp.Or(session.TeamAttention, session.LeadAttention) == "goal_failed" && session.GoalReason != "":
 		text += "\nwhy: " + oneLine(session.GoalReason, 2*teamLineCharacters)
 	case session.LastAgentText != "":
 		text += "\n" + oneLine(session.LastAgentText, teamLineCharacters)
@@ -306,6 +313,9 @@ func CodingQuestionResultText(result *CodingQuestionResult, done string) string 
 
 // CodingAssignmentText is work on its way, and how far it is.
 func CodingAssignmentText(assignment *CodingAssignment) string {
+	if words := map[string]string{"waiting_to_retire": "retires: it is closed once it is done", "retired": "is retired", "retire_failed": "could not be retired: " + assignment.FailureText}[assignment.AssignmentStatus]; words != "" {
+		return fmt.Sprintf("%s on %s %s (id %s)", assignment.PaneName, assignment.ComputerName, words, assignment.ID)
+	}
 	what := assignment.TaskName
 	if what == "" {
 		what = oneLine(assignment.GoalText+" "+assignment.InstructionText, 80)
@@ -318,6 +328,11 @@ func CodingAssignmentText(assignment *CodingAssignment) string {
 		"sent": "typed in", "failed": "failed: " + assignment.FailureText, "canceled": "canceled",
 	}[assignment.AssignmentStatus]
 	return fmt.Sprintf("%s, for %s on %s: %s (id %s)", what, assignment.PaneName, assignment.ComputerName, status, assignment.ID)
+}
+
+// OpenedCodingSessionText is a session that was opened, and what to call it by.
+func OpenedCodingSessionText(opened *OpenedCodingSession) string {
+	return fmt.Sprintf("Opened %s on %s, pane %s, in %s.", opened.PaneName, opened.ComputerName, opened.PaneID, opened.WorkingDirectory)
 }
 
 var teamWorkHeadings = []struct{ state, heading string }{

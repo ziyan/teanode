@@ -122,6 +122,7 @@
     <string name="coding_team_lead_missing">リードが動いていません。</string>
     <string name="coding_team_show">表示</string>
     <string name="coding_team_hide">隠す</string>
+    <string name="coding_team_make_project">%1$s をプロジェクトにする</string>
     <string name="coding_team_everything_else">そのほか</string>
     <string name="coding_team_work_merging">マージ中</string>
     <string name="coding_team_work_open">オープンなプルリクエスト</string>
@@ -169,6 +170,9 @@
     <plurals name="coding_team_need_look">
         <item quantity="other">%1$d 件は確認が必要</item>
     </plurals>
+    <plurals name="coding_team_suggested">
+        <item quantity="other">%1$d 件のセッションが %2$s で作業しています。</item>
+    </plurals>
     <plurals name="coding_team_later">
         <item quantity="other">あと %1$d 件は後で表示します。1 つ答えると次が出ます。</item>
     </plurals>
@@ -182,4 +186,13 @@
         <item quantity="other">%1$d セッション</item>
     </plurals>
     <string name="coding_team_progress">進捗: %1$s</string>
+    <string name="coding_team_retire">引退</string>
+    <string name="coding_team_closes_once_done">終わり次第閉じます</string>
+    <string name="coding_team_keep_open">開いたままにする</string>
+    <string name="coding_team_retire_title">%1$s を引退させますか？</string>
+    <string name="coding_team_retire_message">作業中のことを終えてからセッションを閉じ、リードに知らせます。それまでは開いたままに戻せます。</string>
+    <string name="coding_team_retiring">%1$s は終わり次第閉じます</string>
+    <string name="coding_team_kept_open">%1$s は開いたままです</string>
+    <string name="coding_team_retire_failed">セッションを引退させられませんでした。</string>
+    <string name="coding_team_assignment_retire_failed">%1$s を閉じられませんでした。</string>
 </resources>

@@ -25,7 +25,7 @@ final class CodingTeamTests: XCTestCase {
         {"computerName":"laptop","paneId":"\(paneId)","paneName":"website","codingAgentKind":"claude","herdrSessionState":"idle",
          "repositoryUrl":"","accountKey":"a","sessionName":"Footer","isLead":\(isLead),"goalText":"","codingGoalState":"","goalReason":"",
          "lastAgentText":"","lastAgentTextAt":null,"changes":[],"runningCommandCount":0,"oldestCommandAt":null,"runningSubagentCount":0,
-         "teamAttention":"","progressFraction":\(isLead ? "0.6" : "null"),"progressText":"","question":\(question)}
+         "teamAttention":"","progressFraction":\(isLead ? "0.6" : "null"),"progressText":"","retiringAssignmentId":"","question":\(question)}
         """
     }
 
@@ -36,16 +36,19 @@ final class CodingTeamTests: XCTestCase {
         let (connection, _) = try connection(
             answering: """
                 {"data":{"GetCodingTeam":{"observedAt":"2033-03-04T15:30:00Z","accounts":[],"computers":[],
-                 "projects":[{"project":\(project),"sessions":[\(sessionJSON(paneId: "p1", isLead: true))],"isLeadMissing":false,
+                 "projects":[{"project":\(project),"sessions":[\(sessionJSON(paneId: "p1", isLead: true))],"projectFolders":[{"computerName":"laptop","workingDirectory":"~/website","sessionCount":1}],"isLeadMissing":false,
                    "workingSessionCount":0,"attentionCount":0,"shownQuestions":[\(asked)],"laterQuestionCount":3}],
-                 "otherSessions":[\(sessionJSON(paneId: "p2", isLead: false, question: form))],"assignments":[]}}}
+                 "otherSessions":[\(sessionJSON(paneId: "p2", isLead: false, question: form))],
+                 "suggestedProjects":[{"projectName":"pantry","repositoryMatch":"github.com/example/pantry","sessionCount":2}],"assignments":[]}}}
                 """)
         let team = try await connection.codingTeam()
         XCTAssertEqual(team.waitingCount, 2)
         XCTAssertEqual(team.laterQuestionCount, 3)
         XCTAssertEqual(team.projects.first?.lead?.paneId, "p1")
+        XCTAssertEqual(team.projects.first?.projectFolders.first?.workingDirectory, "~/website")
         XCTAssertEqual(team.projects.first?.lead?.progressFraction, 0.6)
         XCTAssertNil(team.otherSessions.first?.progressFraction)
+        XCTAssertEqual(team.suggestedProjects.first?.repositoryMatch, "github.com/example/pantry")
         // With no options of its own, a question offers what it suggests.
         XCTAssertEqual(team.shownQuestions.first?.answers, ["Yes"])
     }

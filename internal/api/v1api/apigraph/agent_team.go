@@ -83,6 +83,16 @@ type AgentTeamMutation interface {
 	// goal, unless that may be replaced. Needs agent:use.
 	AssignCodingWork(ctx context.Context, arguments AssignCodingWorkArguments) (*models.CodingAssignment, error)
 
+	// Open Claude Code or Codex for a project, beside its sessions and in the
+	// folder most of them work in unless another is given, and tell its lead.
+	// Needs agent:use.
+	OpenCodingSession(ctx context.Context, arguments OpenCodingSessionArguments) (*AgentHerdrSessionView, error)
+
+	// Close a session once it is done: idle, its goal met or cleared, nothing
+	// it started still running and no answer awaited. Its project's lead is
+	// told. CancelCodingAssignment takes it back until then. Needs agent:use.
+	RetireCodingSession(ctx context.Context, arguments RetireCodingSessionArguments) (*models.CodingAssignment, error)
+
 	// Take back work that is not typed in yet. Needs agent:use.
 	CancelCodingAssignment(ctx context.Context, arguments CancelCodingAssignmentArguments) (*models.CodingAssignment, error)
 
@@ -211,6 +221,30 @@ type AssignCodingWorkArguments struct {
 	// The session whose work it takes over.
 	FromComputer string `json:"fromComputer" graphapi:"nullable"`
 	FromPane     string `json:"fromPane" graphapi:"nullable"`
+}
+
+// OpenCodingSessionArguments say for which project, and where when that is not
+// the folder most of its sessions work in.
+type OpenCodingSessionArguments struct {
+	Project   string `json:"project"`
+	Computer  string `json:"computer" graphapi:"nullable"`
+	Directory string `json:"directory" graphapi:"nullable"`
+	// CodingAgentKind is claude, the default, or codex.
+	CodingAgentKind string `json:"codingAgentKind" graphapi:"nullable"`
+	AgentName       string `json:"agentName" graphapi:"nullable"`
+	// ShouldSkipPermissions starts it without asking before it acts.
+	ShouldSkipPermissions bool `json:"shouldSkipPermissions" graphapi:"nullable"`
+	// FromPane is the session that asks for it, if one does.
+	FromPane string `json:"fromPane" graphapi:"nullable"`
+}
+
+// RetireCodingSessionArguments are the session, by its computer and pane or
+// name.
+type RetireCodingSessionArguments struct {
+	Computer string `json:"computer" graphapi:"nullable"`
+	Pane     string `json:"pane"`
+	// FromPane is the session that asks for it, if one does.
+	FromPane string `json:"fromPane" graphapi:"nullable"`
 }
 
 // CancelCodingAssignmentArguments name the work.
@@ -407,6 +441,23 @@ func (self *graph) AssignCodingWork(ctx context.Context, arguments AssignCodingW
 			InstructionText: arguments.InstructionText, IsGoalCleared: arguments.IsGoalCleared, ShouldReplaceGoal: arguments.ShouldReplaceGoal,
 			FromComputerName: arguments.FromComputer, FromPaneID: arguments.FromPane,
 		})
+	})
+}
+
+func (self *graph) OpenCodingSession(ctx context.Context, arguments OpenCodingSessionArguments) (*AgentHerdrSessionView, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*AgentHerdrSessionView, error) {
+		opened, err := worker.OpenCodingSession(ctx, agentId, &agent.CodingOpen{ProjectID: arguments.Project, ComputerName: arguments.Computer, Directory: arguments.Directory,
+			CodingAgentKind: arguments.CodingAgentKind, AgentName: arguments.AgentName, ShouldSkipPermissions: arguments.ShouldSkipPermissions, SenderPaneID: arguments.FromPane})
+		if err != nil {
+			return nil, err
+		}
+		return herdrSessionView(opened.ComputerName, opened.HerdrSession), nil
+	})
+}
+
+func (self *graph) RetireCodingSession(ctx context.Context, arguments RetireCodingSessionArguments) (*models.CodingAssignment, error) {
+	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*models.CodingAssignment, error) {
+		return worker.RetireCodingSession(ctx, agentId, arguments.Computer, arguments.Pane, arguments.FromPane)
 	})
 }
 

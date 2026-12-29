@@ -11,6 +11,7 @@ import {
   type TeamProject,
   type TeamSession,
 } from '../components/codingTeam'
+import { OPEN_CODING_SESSION_DOCUMENT } from '../components/herdrSessions'
 import { ToastProvider } from '../components/toast'
 import { TranslationProvider } from '../i18n/i18n'
 import { CodingProjectPage } from './codingProject'
@@ -76,6 +77,10 @@ const teamProject: TeamProject = {
       progressText: 'Raking the third bed',
     }),
   ],
+  projectFolders: [
+    { computerName: 'maple', workingDirectory: '~/garden', sessionCount: 2 },
+    { computerName: 'birch', workingDirectory: '~/garden', sessionCount: 1 },
+  ],
   isLeadMissing: false,
   workingSessionCount: 1,
   attentionCount: 0,
@@ -119,6 +124,7 @@ const team: CodingTeam = {
   ],
   projects: [teamProject],
   otherSessions: [],
+  suggestedProjects: [],
   assignments: [],
   waitingQuestionCount: 3,
 }
@@ -132,6 +138,9 @@ beforeEach(() => {
   execute.mockReset()
   execute.mockImplementation(async (document: string, variables: Record<string, unknown> = {}) => {
     answered.push({ document, variables })
+    if (document === OPEN_CODING_SESSION_DOCUMENT) {
+      return { OpenCodingSession: { computer: 'maple', paneId: 'w1:p9', paneName: 'garden, tab 9' } } as never
+    }
     const operation = Object.entries(CODING_TEAM_DOCUMENTS).find((entry) => entry[1] === document)?.[0] ?? ''
     const answers: Record<string, unknown> = {
       GetCodingTeam: teamAnswered,
@@ -160,6 +169,8 @@ beforeEach(() => {
       MarkCodingProjectLooked: true,
       AnswerCodingQuestion: { question: null, nextQuestion: null, waitingCount: 2, deliveryText: 'Told the lead' },
       AskCodingLead: { herdrSessionState: 'working' },
+      RetireCodingSession: { id: 'assignment-1', assignmentStatus: 'waiting_to_retire' },
+      CancelCodingAssignment: { id: 'assignment-1' },
     }
     return { [operation]: answers[operation] } as never
   })
@@ -217,6 +228,23 @@ it('offers a first project where there is none', async () => {
   expect(screen.getByRole('link', { name: 'Garden lead' })).toBeTruthy()
 })
 
+it('makes a project of the sessions that share a repository', async () => {
+  teamAnswered = {
+    ...team,
+    otherSessions: teamProject.sessions,
+    suggestedProjects: [{ projectName: 'pantry', repositoryMatch: 'github.com/example/pantry', sessionCount: 2 }],
+  }
+  open('/coding')
+  expect(await screen.findByText('2 sessions work on github.com/example/pantry.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Make pantry a project' }))
+  const dialog = await screen.findByRole('dialog')
+  const written = [...dialog.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')].map(
+    (field) => field.value,
+  )
+  expect(written).toContain('pantry')
+  expect(written).toContain('github.com/example/pantry')
+})
+
 it('shows what is left and asks the lead', async () => {
   open('/coding/projects/project-1')
   expect((await screen.findByRole('link', { name: '#12' })).getAttribute('href')).toBe(
@@ -256,4 +284,60 @@ it('draws a bar for a session that says how far it is, and none for one that doe
   expect(bar.getAttribute('value')).toBe('60')
   expect(drawn.getByText('Raking the third bed')).toBeTruthy()
   expect(drawn.getAllByRole('progressbar')).toHaveLength(1)
+})
+
+it('opens a session for a project without typing its folder', async () => {
+  open('/coding/projects/project-1')
+  fireEvent.click(await screen.findByRole('button', { name: 'Open a session' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).queryByLabelText('Directory')).toBeNull()
+  fireEvent.change(within(dialog).getByLabelText('Coding agent'), { target: { value: 'codex' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Open a session' }))
+  await waitFor(() =>
+    expect(answered.filter((each) => each.document === OPEN_CODING_SESSION_DOCUMENT)).toEqual([
+      {
+        document: OPEN_CODING_SESSION_DOCUMENT,
+        variables: {
+          project: 'project-1',
+          computer: 'maple',
+          directory: '~/garden',
+          codingAgentKind: 'codex',
+          agentName: null,
+          shouldSkipPermissions: false,
+        },
+      },
+    ]),
+  )
+})
+
+it('asks for a folder only when it is another one', async () => {
+  open('/coding/projects/project-1')
+  fireEvent.click(await screen.findByRole('button', { name: 'Open a session' }))
+  const dialog = await screen.findByRole('dialog')
+  fireEvent.change(within(dialog).getByLabelText('Folder'), { target: { value: '2' } })
+  expect(within(dialog).getByLabelText('Directory')).toBeTruthy()
+  expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Open a session' }).disabled).toBe(true)
+})
+
+it('retires a session once asked twice, and keeps it open on second thoughts', async () => {
+  const table = (session: TeamSession) => (
+    <TranslationProvider>
+      <MemoryRouter>
+        <ToastProvider>
+          <SessionsTable sessions={[session]} observedAt={NOW} onChanged={() => undefined} />
+        </ToastProvider>
+      </MemoryRouter>
+    </TranslationProvider>
+  )
+  const drawn = render(table(sessionOf({ sessionName: 'Hedges' })))
+  fireEvent.click(await drawn.findByRole('button', { name: 'Retire' }))
+  const dialog = await screen.findByRole('alertdialog')
+  expect(sent('RetireCodingSession')).toEqual([])
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Retire' }))
+  await waitFor(() => expect(sent('RetireCodingSession')).toHaveLength(1))
+  drawn.rerender(table(sessionOf({ sessionName: 'Hedges', retiringAssignmentId: 'assignment-1' })))
+  fireEvent.click(await drawn.findByRole('button', { name: 'Keep open' }))
+  await waitFor(() => expect(sent('CancelCodingAssignment')).toEqual([{ assignmentId: 'assignment-1' }]))
+  drawn.rerender(table(sessionOf({ isLead: true })))
+  expect(drawn.queryByRole('button', { name: 'Retire' })).toBeNull()
 })

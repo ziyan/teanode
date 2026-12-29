@@ -394,6 +394,9 @@ object HerdrDocuments {
     const val OPEN_HERDR_SESSION =
         "mutation (\$computer: String, \$directory: String, \$codingAgentKind: String, \$agentName: String, \$shouldSkipPermissions: Boolean, \$paneId: String) {\n" +
             "  OpenAgentHerdrSession(computer: \$computer, directory: \$directory, codingAgentKind: \$codingAgentKind, agentName: \$agentName, shouldSkipPermissions: \$shouldSkipPermissions, paneId: \$paneId) { $SESSION_FIELDS }\n}"
+    const val OPEN_CODING_SESSION =
+        "mutation (\$project: String!, \$computer: String, \$directory: String, \$codingAgentKind: String, \$agentName: String, \$shouldSkipPermissions: Boolean) {\n" +
+            "  OpenCodingSession(project: \$project, computer: \$computer, directory: \$directory, codingAgentKind: \$codingAgentKind, agentName: \$agentName, shouldSkipPermissions: \$shouldSkipPermissions) { $SESSION_FIELDS }\n}"
     const val CLOSE_HERDR_SESSION =
         "mutation (\$computer: String, \$paneId: String!) {\n  CloseAgentHerdrSession(computer: \$computer, paneId: \$paneId) { $SESSION_FIELDS }\n}"
 }
@@ -489,6 +492,23 @@ suspend fun Connection.openHerdrSession(
     agentName?.let { value -> variables["agentName"] = JsonPrimitive(value) }
     if (shouldSkipPermissions) variables["shouldSkipPermissions"] = JsonPrimitive(true)
     return field(HerdrDocuments.OPEN_HERDR_SESSION, "OpenAgentHerdrSession", serializer(), variables)
+}
+
+/** Starts a coding agent for a project, beside its other sessions, and tells the project's lead. */
+suspend fun Connection.openCodingSession(
+    projectId: String,
+    computer: String,
+    directory: String,
+    codingAgentKind: String,
+    agentName: String?,
+    shouldSkipPermissions: Boolean,
+): HerdrSession {
+    val variables = mutableMapOf<String, JsonElement>(
+        "project" to JsonPrimitive(projectId), "computer" to JsonPrimitive(computer), "directory" to JsonPrimitive(directory),
+        "codingAgentKind" to JsonPrimitive(codingAgentKind), "shouldSkipPermissions" to JsonPrimitive(shouldSkipPermissions),
+    )
+    agentName?.let { value -> variables["agentName"] = JsonPrimitive(value) }
+    return field(HerdrDocuments.OPEN_CODING_SESSION, "OpenCodingSession", serializer(), variables)
 }
 
 /** Ends a session's coding agent and closes its pane; refused while it works. */

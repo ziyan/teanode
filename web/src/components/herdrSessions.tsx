@@ -214,6 +214,11 @@ export const HERDR_DOCUMENTS = {
   }`,
 } as const
 
+/** Opens a session for a project: one of the team's operations, answered with a session as herdr's are. */
+export const OPEN_CODING_SESSION_DOCUMENT = `mutation ($project: String!, $computer: String, $directory: String, $codingAgentKind: String, $agentName: String, $shouldSkipPermissions: Boolean) {
+    OpenCodingSession(project: $project, computer: $computer, directory: $directory, codingAgentKind: $codingAgentKind, agentName: $agentName, shouldSkipPermissions: $shouldSkipPermissions) { ${SESSION_FIELDS} }
+  }`
+
 // SHARED_LIST_MS is how long one list of the sessions answers every card
 // that asks: a conversation with many questions in it asks once, not once
 // a question.
@@ -956,10 +961,14 @@ function HerdrHooksDialog({ computerNames, onClose }: { computerNames: string[];
 // directory on one of the person's computers.
 export function HerdrOpenDialog({
   computerNames,
+  project,
   onOpened,
   onClose,
 }: {
   computerNames: string[]
+  // A session of a project is opened in one of the folders its sessions work
+  // in, without typing it, and its lead is told.
+  project?: { projectId: string; folders: { computerName: string; workingDirectory: string; sessionCount: number }[] }
   onOpened: (session: HerdrSession) => void
   onClose: () => void
 }) {
@@ -968,6 +977,11 @@ export function HerdrOpenDialog({
   const [computer, setComputer] = useState(computerNames[0] ?? '')
   const [codingAgentKind, setCodingAgentKind] = useState<'claude' | 'codex'>('claude')
   const [directory, setDirectory] = useState('')
+  const folders = project?.folders ?? []
+  // The place in folders, or that many for another one.
+  const [folderIndex, setFolderIndex] = useState(0)
+  const chosenFolder = folders[folderIndex]
+  const isFolderTyped = chosenFolder === undefined
   const [agentName, setAgentName] = useState('')
   const [shouldSkipPermissions, setShouldSkipPermissions] = useState(false)
   const [isBusy, setBusy] = useState(false)
@@ -976,16 +990,25 @@ export function HerdrOpenDialog({
     setBusy(true)
     setError(null)
     try {
-      const response = await graphql<{ OpenAgentHerdrSession: HerdrSession }>(HERDR_DOCUMENTS.OpenAgentHerdrSession, {
-        computer,
-        directory: directory.trim(),
+      const variables = {
+        computer: chosenFolder?.computerName ?? computer,
+        directory: chosenFolder?.workingDirectory ?? directory.trim(),
         codingAgentKind,
         agentName: agentName.trim() || null,
         shouldSkipPermissions,
-      })
+      }
+      const opened = project
+        ? (
+            await graphql<{ OpenCodingSession: HerdrSession }>(OPEN_CODING_SESSION_DOCUMENT, {
+              ...variables,
+              project: project.projectId,
+            })
+          ).OpenCodingSession
+        : (await graphql<{ OpenAgentHerdrSession: HerdrSession }>(HERDR_DOCUMENTS.OpenAgentHerdrSession, variables))
+            .OpenAgentHerdrSession
       sharedList = null
-      toast.done(t('herdr.opened', { pane: paneNameOf(response.OpenAgentHerdrSession) }))
-      onOpened(response.OpenAgentHerdrSession)
+      toast.done(t('herdr.opened', { pane: paneNameOf(opened) }))
+      onOpened(opened)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught))
     } finally {
@@ -998,11 +1021,24 @@ export function HerdrOpenDialog({
       submitLabel={t('herdr.open')}
       busy={isBusy}
       error={error}
-      canSubmit={directory.trim() !== '' && computer !== ''}
+      canSubmit={!isFolderTyped || (directory.trim() !== '' && computer !== '')}
       onSubmit={() => void open()}
       onClose={onClose}
     >
-      {computerNames.length > 1 ? (
+      {folders.length > 0 ? (
+        <label>
+          <span>{t('herdr.folder')}</span>
+          <select value={folderIndex} onChange={(event) => setFolderIndex(Number(event.target.value))}>
+            {folders.map((folder, index) => (
+              <option key={`${folder.computerName}/${folder.workingDirectory}`} value={index}>
+                {`${folder.computerName}: ${folder.workingDirectory}`}
+              </option>
+            ))}
+            <option value={folders.length}>{t('herdr.anotherFolder')}</option>
+          </select>
+        </label>
+      ) : null}
+      {isFolderTyped && computerNames.length > 1 ? (
         <label>
           <span>{t('herdr.computer')}</span>
           <select value={computer} onChange={(event) => setComputer(event.target.value)}>
@@ -1024,16 +1060,18 @@ export function HerdrOpenDialog({
           <option value="codex">Codex</option>
         </select>
       </label>
-      <label>
-        <span>{t('herdr.directory')}</span>
-        <input
-          type="text"
-          value={directory}
-          placeholder="~/src/example"
-          autoFocus
-          onChange={(event) => setDirectory(event.target.value)}
-        />
-      </label>
+      {isFolderTyped ? (
+        <label>
+          <span>{t('herdr.directory')}</span>
+          <input
+            type="text"
+            value={directory}
+            placeholder="~/src/example"
+            autoFocus
+            onChange={(event) => setDirectory(event.target.value)}
+          />
+        </label>
+      ) : null}
       <label>
         <span>{t('herdr.agentNameField')}</span>
         <input

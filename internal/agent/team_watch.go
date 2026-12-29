@@ -111,7 +111,7 @@ func (self *Agent) WatchCodingTeam(ctx context.Context, agentId string, ask *Cod
 			return err
 		}
 		for _, each := range all {
-			if !isWatchOf(each, watcher) {
+			if !isWatchOf(each, watcher) || each.WatchKind == models.CodingWatchGoals || each.WatchKind == models.CodingWatchNote {
 				continue
 			}
 			// The same one again starts from now.
@@ -197,8 +197,12 @@ func watchNewsOf(session *TeamSession) string {
 	case computer.CodingGoalStateActive:
 		what = " stopped with its goal unmet"
 	}
-	if session.LastAgentText != "" {
-		what += ": " + watchedText(session.LastAgentText)
+	said := session.LastAgentText
+	if session.CodingGoalState == computer.CodingGoalStateFailed && session.GoalReason != "" {
+		said = session.GoalReason
+	}
+	if said != "" {
+		what += ": " + watchedText(said)
 	}
 	return where + what
 }
@@ -244,8 +248,12 @@ func changeNewsOf(changeUrl, state string) string {
 // tellCodingWatchers looks once at what is watched and tells who watches it.
 func (self *Agent) tellCodingWatchers(ctx context.Context, now time.Time) {
 	var watches []*models.CodingWatch
+	var ledProjects []*models.CodingProject
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		watches, err = tx.ListCodingWatches("")
+		if watches, err = tx.ListCodingWatches(""); err != nil {
+			return err
+		}
+		ledProjects, err = tx.ListLedCodingProjects()
 		return err
 	}); err != nil {
 		log.Warningf("cannot read what coding sessions wait for: %s", err)
@@ -254,10 +262,15 @@ func (self *Agent) tellCodingWatchers(ctx context.Context, now time.Time) {
 	byAgent := map[string][]*models.CodingWatch{}
 	var agentIds []string
 	for _, watch := range watches {
-		if byAgent[watch.AgentID] == nil {
+		if !slices.Contains(agentIds, watch.AgentID) {
 			agentIds = append(agentIds, watch.AgentID)
 		}
 		byAgent[watch.AgentID] = append(byAgent[watch.AgentID], watch)
+	}
+	for _, project := range ledProjects {
+		if !slices.Contains(agentIds, project.AgentID) {
+			agentIds = append(agentIds, project.AgentID)
+		}
 	}
 	for _, agentId := range agentIds {
 		if len(self.herdrComputers(agentId)) == 0 {
@@ -268,8 +281,27 @@ func (self *Agent) tellCodingWatchers(ctx context.Context, now time.Time) {
 			log.Warningf("cannot look at the coding sessions of agent %q: %s", agentId, err)
 			continue
 		}
-		self.tellWatchersOf(ctx, agentId, view, byAgent[agentId], now)
+		self.tellWatchersOf(ctx, agentId, view, withGoalWatches(agentId, view, byAgent[agentId]), now)
 	}
+}
+
+// withGoalWatches is the watches and, for each lead that has none yet, one of
+// the goals of its project's sessions. It is kept once there is something to
+// note.
+func withGoalWatches(agentId string, view *teamView, watches []*models.CodingWatch) []*models.CodingWatch {
+	for _, project := range view.projects {
+		lead := leadOf(project, view.sessions)
+		if lead == nil || !lead.IsLead || view.projectOf[lead] != project {
+			continue
+		}
+		if !slices.ContainsFunc(watches, func(watch *models.CodingWatch) bool {
+			return watch.WatchKind == models.CodingWatchGoals && watch.ProjectID == project.ID && isWatchOf(watch, lead)
+		}) {
+			watches = append(watches, &models.CodingWatch{AgentID: agentId, WatcherComputerName: lead.ComputerName, WatcherPaneID: lead.PaneID, WatcherCodingSessionID: lead.CodingSessionID,
+				WatcherName: lead.SessionName, WatchKind: models.CodingWatchGoals, ProjectID: project.ID, TargetName: project.ProjectName, SeenStates: map[string]string{}})
+		}
+	}
+	return watches
 }
 
 // watchLook is one look at a watch: how things stand, what there is to tell,
@@ -328,9 +360,17 @@ func (self *Agent) tellWatchersOf(ctx context.Context, agentId string, view *tea
 				}
 			}
 		}
-		message := "TeaNode, as you asked: " + strings.Join(news, ". ") + "."
+		opening := "TeaNode, as you asked:"
+		isGoalNews := func(look *watchLook) bool { return look.watch.WatchKind == models.CodingWatchGoals }
+		if !slices.ContainsFunc(looksOf[watcher], func(look *watchLook) bool { return !isGoalNews(look) && look.watch.WatchKind != models.CodingWatchNote }) {
+			opening = "TeaNode, to you as the lead:"
+		}
+		message := opening + " " + strings.Join(news, ". ") + "."
 		if len(news) > 1 {
-			message = "TeaNode, as you asked:\n- " + strings.Join(news, "\n- ")
+			message = opening + "\n- " + strings.Join(news, "\n- ")
+		}
+		if slices.ContainsFunc(looksOf[watcher], isGoalNews) {
+			message += "\n" + goalAdvice
 		}
 		// Typed first and noted after: told twice after a crash is better than
 		// never.
@@ -349,6 +389,14 @@ func (self *Agent) tellWatchersOf(ctx context.Context, agentId string, view *tea
 // keepWatchLook notes how things stood, or takes a watch away that is over.
 func (self *Agent) keepWatchLook(ctx context.Context, agentId string, look *watchLook, now time.Time) {
 	if err := self.settings.Database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
+		if look.watch.ID == "" {
+			if look.isOver {
+				return nil
+			}
+			look.watch.SeenStates = look.seenStates
+			_, err := tx.CreateCodingWatch(look.watch)
+			return err
+		}
 		if look.isOver {
 			return tx.DeleteCodingWatch(agentId, look.watch.ID)
 		}
@@ -367,6 +415,9 @@ func (self *Agent) keepWatchLook(ctx context.Context, agentId string, look *watc
 func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamView, watcher *TeamSession, watch *models.CodingWatch, now time.Time) *watchLook {
 	look := &watchLook{watch: watch, seenStates: map[string]string{}}
 	switch watch.WatchKind {
+	case models.CodingWatchNote:
+		look.newsLines, look.isOver = []string{watch.TargetName}, true
+		return look
 	case models.CodingWatchChange:
 		repositoryUrl, changeNumber := repositoryOfChange(watch.ChangeURL)
 		work, err := self.repositoryWork(ctx, agentId, repositoryUrl, changeNumber, view.sessions, watch.CreatedAt)
@@ -409,9 +460,16 @@ func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamVi
 		return look
 	}
 	for _, session := range view.sessionsOf(project) {
-		if session != watcher {
+		switch {
+		case session == watcher:
+		case watch.WatchKind == models.CodingWatchGoals:
+			lookAtGoal(look, session)
+		default:
 			self.lookAtSession(look, session)
 		}
+	}
+	if watch.WatchKind == models.CodingWatchGoals {
+		return look
 	}
 	// One that was closed is not news to its lead, unless it was at work.
 	for key, state := range watch.SeenStates {
@@ -440,6 +498,28 @@ func (self *Agent) lookAtSession(look *watchLook, session *TeamSession) {
 	if state != watchStateWorking && isSeen && state != seen {
 		look.newsLines = append(look.newsLines, watchNewsOf(session))
 	}
+}
+
+// goalAdvice ends what a lead is told of goals: the person is not asked to put
+// them right.
+const goalAdvice = "The person is not shown this: put it right yourself. Remove what is in the way, or give the session another goal or instruction with teanode team assign, or clear a goal that is done. Ask the person only what is theirs to decide."
+
+// lookAtGoal tells once of a goal that is blocked or was left, and again when
+// that comes after more was said.
+func lookAtGoal(look *watchLook, session *TeamSession) {
+	if session.LeadAttention == "" {
+		return
+	}
+	state := session.LeadAttention
+	if session.LastAgentTextAt != nil {
+		state += " " + session.LastAgentTextAt.UTC().Format(time.RFC3339)
+	}
+	key := watchKeyOf(session)
+	look.seenStates[key] = state
+	if look.watch.SeenStates[key] == state {
+		return
+	}
+	look.newsLines = append(look.newsLines, watchNewsOf(session))
 }
 
 // lookAtGone tells that a session is gone once it has been for a while: herdr

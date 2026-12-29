@@ -122,6 +122,7 @@
     <string name="coding_team_lead_missing">The lead is not running.</string>
     <string name="coding_team_show">Show</string>
     <string name="coding_team_hide">Hide</string>
+    <string name="coding_team_make_project">Make %1$s a project</string>
     <string name="coding_team_everything_else">Everything else</string>
     <string name="coding_team_work_merging">Merging now</string>
     <string name="coding_team_work_open">Open pull requests</string>
@@ -171,6 +172,10 @@
         <item quantity="one">1 needs a look</item>
         <item quantity="other">%1$d need a look</item>
     </plurals>
+    <plurals name="coding_team_suggested">
+        <item quantity="one">%1$d session works on %2$s.</item>
+        <item quantity="other">%1$d sessions work on %2$s.</item>
+    </plurals>
     <plurals name="coding_team_later">
         <item quantity="one">1 more later. It appears when you answer one of these.</item>
         <item quantity="other">%1$d more later. The next appears when you answer one of these.</item>
@@ -188,4 +193,13 @@
         <item quantity="other">%1$d sessions</item>
     </plurals>
     <string name="coding_team_progress">Progress: %1$s</string>
+    <string name="coding_team_retire">Retire</string>
+    <string name="coding_team_closes_once_done">Closes once it is done</string>
+    <string name="coding_team_keep_open">Keep open</string>
+    <string name="coding_team_retire_title">Retire %1$s?</string>
+    <string name="coding_team_retire_message">It finishes what it is doing, then its session is closed. Its lead is told. Until then you can keep it open.</string>
+    <string name="coding_team_retiring">%1$s closes once it is done</string>
+    <string name="coding_team_kept_open">%1$s stays open</string>
+    <string name="coding_team_retire_failed">The session could not be retired.</string>
+    <string name="coding_team_assignment_retire_failed">%1$s could not be closed.</string>
 </resources>

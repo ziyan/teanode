@@ -160,6 +160,23 @@ struct CodingTeamList: View {
                                 title: team.projects.isEmpty ? String(localized: "Sessions") : String(localized: "Everything else"),
                                 sessions: team.otherSessions)
                         }
+                        ForEach(team.suggestedProjects) { suggested in
+                            Button {
+                                sheet = .suggested(suggested)
+                            } label: {
+                                Label {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Make \(suggested.projectName) a project")
+                                        Text("\(suggested.sessionCount) sessions work on \(suggested.repositoryMatch)")
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                } icon: {
+                                    Image(systemName: "folder.badge.plus")
+                                }
+                            }
+                            .actionColor()
+                        }
                     }
                 }
             }
@@ -363,17 +380,23 @@ struct CodingTeamSessionLink: View {
                         .lineLimit(isShort ? 2 : 3)
                 }
                 if let fraction = session.progressFraction {
-                    CodingProgressBar(fraction: fraction, words: isShort ? "" : session.progressText ?? "")
+                    CodingProgressBar(fraction: fraction, words: session.progressText ?? "")
+                }
+                if !session.retiringAssignmentId.isEmpty {
+                    Label("Closes once it is done", systemImage: "archivebox")
+                        .labelStyle(.pageRow)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
                 if !unsaidChanges.isEmpty {
                     CodingChangeLinks(changes: unsaidChanges)
                 }
+                if !runningText.isEmpty {
+                    Text(verbatim: runningText)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 if !isShort {
-                    if !runningText.isEmpty {
-                        Text(verbatim: runningText)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
                     Text(verbatim: placeText)
                         .font(.footnote)
                         .foregroundStyle(.secondary)

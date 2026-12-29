@@ -1,12 +1,13 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net/url"
+	"path"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -65,10 +66,22 @@ type CodingTeam struct {
 	Computers  []*TeamComputer `json:"computers"`
 	Projects   []*TeamProject  `json:"projects"`
 	// OtherSessions belong to no project.
-	OtherSessions []*TeamSession             `json:"otherSessions"`
-	Assignments   []*models.CodingAssignment `json:"assignments"`
+	OtherSessions []*TeamSession `json:"otherSessions"`
+	// SuggestedProjects are repositories several of them work on.
+	SuggestedProjects []*SuggestedProject        `json:"suggestedProjects"`
+	Assignments       []*models.CodingAssignment `json:"assignments"`
 	// WaitingQuestionCount is every question that waits, shown or held back.
 	WaitingQuestionCount int `json:"waitingQuestionCount"`
+}
+
+// SuggestedProject is a repository that several sessions of no project work
+// on, and what a project of them would be called.
+type SuggestedProject struct {
+	ProjectName string `json:"projectName"`
+	// RepositoryMatch is what puts its sessions in the project: one of its
+	// SessionMatches.
+	RepositoryMatch string `json:"repositoryMatch"`
+	SessionCount    int    `json:"sessionCount"`
 }
 
 // TeamAccount is a sign-in to Claude or Codex, wherever it is signed in.
@@ -115,11 +128,14 @@ type TeamSession struct {
 	RepositoryURL     string `json:"repositoryUrl"`
 	AccountKey        string `json:"accountKey"`
 	// SessionName is what to call it: the name of its task, or its pane's.
-	SessionName     string `json:"sessionName"`
-	IsLead          bool   `json:"isLead"`
-	GoalText        string `json:"goalText"`
-	CodingGoalState string `json:"codingGoalState"`
-	GoalReason      string `json:"goalReason"`
+	SessionName string `json:"sessionName"`
+	IsLead      bool   `json:"isLead"`
+	// RetiringAssignmentID is set while it retires, which is that it is closed
+	// once it is done; canceling the assignment keeps it open.
+	RetiringAssignmentID string `json:"retiringAssignmentId"`
+	GoalText             string `json:"goalText"`
+	CodingGoalState      string `json:"codingGoalState"`
+	GoalReason           string `json:"goalReason"`
 	// LastAgentText is the last thing it said, in Markdown.
 	LastAgentText        string        `json:"lastAgentText"`
 	LastAgentTextAt      *time.Time    `json:"lastAgentTextAt"`
@@ -130,6 +146,9 @@ type TeamSession struct {
 	RunningSubagentCount int           `json:"runningSubagentCount"`
 	// TeamAttention is why it needs a look, empty when it does not.
 	TeamAttention string `json:"teamAttention"`
+	// LeadAttention is the same for what its lead is told and puts right, so
+	// that the person need not look.
+	LeadAttention string `json:"leadAttention"`
 	// ProgressFraction is how far it says it is with its work, from 0 to 1, nil
 	// when it has not said; ProgressText is where that is, in a few words.
 	ProgressFraction   *float64   `json:"progressFraction"`
@@ -137,6 +156,8 @@ type TeamSession struct {
 	ProgressReportedAt *time.Time `json:"progressReportedAt"`
 	// Question is the form it waits on, on its screen.
 	Question *computer.HerdrQuestion `json:"question"`
+	// isReported says its computer reported what it does, goal and all.
+	isReported bool
 }
 
 // TeamChange is a pull or merge request a session worked on.
@@ -149,6 +170,9 @@ type TeamChange struct {
 type TeamProject struct {
 	Project  *models.CodingProject `json:"project"`
 	Sessions []*TeamSession        `json:"sessions"`
+	// ProjectFolders is where a new session may be opened: the folders its
+	// sessions work in, the most used first.
+	ProjectFolders []*ProjectFolder `json:"projectFolders"`
 	// IsLeadMissing says a lead was chosen and is not running, on a computer
 	// that answers.
 	IsLeadMissing       bool `json:"isLeadMissing"`
@@ -257,11 +281,15 @@ func (self *Agent) forgetTeamReports(agentId string) {
 func (self *Agent) viewTeam(ctx context.Context, agentId string) (*teamView, error) {
 	view := &teamView{observedAt: time.Now(), projectOf: map[*TeamSession]*models.CodingProject{}}
 	var progress []*models.CodingProgress
+	var open []*models.CodingAssignment
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if view.projects, err = tx.ListCodingProjects(agentId); err != nil {
 			return err
 		}
-		progress, err = tx.ListCodingProgress(agentId)
+		if progress, err = tx.ListCodingProgress(agentId); err != nil {
+			return err
+		}
+		open, err = tx.ListOpenCodingAssignments()
 		return err
 	}); err != nil {
 		return nil, err
@@ -283,6 +311,13 @@ func (self *Agent) viewTeam(ctx context.Context, agentId string) (*teamView, err
 		view.add(one.name, reports[index], isAnswering[index])
 	}
 	view.addProgress(progress)
+	for _, assignment := range open {
+		for _, session := range view.sessions {
+			if assignment.AssignmentStatus == models.CodingAssignmentWaitingToRetire && isAssignmentTo(assignment, agentId, session) {
+				session.RetiringAssignmentID = assignment.ID
+			}
+		}
+	}
 	view.sortIntoProjects()
 	return view, nil
 }
@@ -310,6 +345,7 @@ func (self *teamView) add(computerName string, kept *keptTeamReport, isAnswering
 		}
 		session.SessionName = session.PaneName
 		if report := reported[listed.PaneID]; report != nil {
+			session.isReported = true
 			if report.TaskName != "" {
 				session.SessionName = report.TaskName
 			}
@@ -390,25 +426,27 @@ func (self *teamView) sortIntoProjects() {
 			}
 		}
 	}
-	// The lead first, then those that need a look, then those at work, each
-	// by name.
-	rank := func(session *TeamSession) int {
-		switch {
-		case session.IsLead:
-			return 0
-		case session.TeamAttention != "":
-			return 1
-		case session.HerdrSessionState == computer.HerdrSessionStateWorking:
-			return 2
+	for _, project := range self.projects {
+		if leadOf(project, self.sessions) == nil {
+			continue
 		}
-		return 3
+		for _, session := range self.sessions {
+			if self.projectOf[session] == project && !session.IsLead && isGoalAttention(session.TeamAttention) {
+				session.TeamAttention, session.LeadAttention = "", session.TeamAttention
+			}
+		}
 	}
-	sort.SliceStable(self.sessions, func(left, right int) bool {
-		first, second := self.sessions[left], self.sessions[right]
-		if rank(first) != rank(second) {
-			return rank(first) < rank(second)
+	// The lead first, then by name: an order that followed what each does moved
+	// a session away while it was looked at.
+	slices.SortStableFunc(self.sessions, func(left, right *TeamSession) int {
+		if left.IsLead != right.IsLead {
+			if left.IsLead {
+				return -1
+			}
+			return 1
 		}
-		return strings.ToLower(first.SessionName) < strings.ToLower(second.SessionName)
+		return cmp.Or(strings.Compare(strings.ToLower(left.SessionName), strings.ToLower(right.SessionName)),
+			strings.Compare(left.ComputerName, right.ComputerName), strings.Compare(left.PaneID, right.PaneID))
 	})
 }
 
@@ -439,6 +477,12 @@ func (self *teamView) session(computerName, paneId string) *TeamSession {
 func (self *teamView) isAnswering(computerName string) bool {
 	return slices.ContainsFunc(self.computers, func(one *TeamComputer) bool {
 		return strings.EqualFold(one.ComputerName, computerName) && one.IsAnswering && one.areSessionsKnown
+	})
+}
+
+func (self *teamView) isProgramTooOld(computerName string) bool {
+	return slices.ContainsFunc(self.computers, func(one *TeamComputer) bool {
+		return strings.EqualFold(one.ComputerName, computerName) && one.IsProgramTooOld
 	})
 }
 
@@ -551,6 +595,12 @@ func teamAttentionOf(session *TeamSession, now time.Time) string {
 	return ""
 }
 
+// isGoalAttention says a session needs a look for its goal: one that is blocked
+// or was left. That is its lead's to put right.
+func isGoalAttention(attention string) bool {
+	return attention == TeamAttentionGoalFailed || attention == TeamAttentionIdleWithGoal || attention == TeamAttentionChangesMerged
+}
+
 // changeLabelOf is a pull or merge request's number as its service writes it,
 // from the address of its page; empty for another address.
 func changeLabelOf(changeUrl string) string {
@@ -588,16 +638,45 @@ func (self *Agent) CodingTeam(ctx context.Context, agentId string) (*CodingTeam,
 	}
 	team := &CodingTeam{ObservedAt: view.observedAt, Accounts: append([]*TeamAccount{}, view.accounts...), Computers: append([]*TeamComputer{}, view.computers...),
 		Projects: []*TeamProject{}, OtherSessions: view.sessionsOf(nil), Assignments: assignments, WaitingQuestionCount: len(questions)}
+	team.SuggestedProjects = suggestedProjects(team.OtherSessions)
 	for _, project := range view.projects {
 		team.Projects = append(team.Projects, self.teamProjectOf(view, project, questions))
 	}
 	return team, nil
 }
 
+// suggestedProjectsMost is how many projects are suggested at once.
+const suggestedProjectsMost = 3
+
+// suggestedProjects are the repositories that more than one of the sessions
+// work on, those with the most sessions first.
+func suggestedProjects(sessions []*TeamSession) []*SuggestedProject {
+	suggested := []*SuggestedProject{}
+	byRepository := map[string]*SuggestedProject{}
+	for _, session := range sessions {
+		repository := strings.TrimPrefix(session.RepositoryURL, "https://")
+		if !isRepositoryMatch(repository) {
+			continue
+		}
+		key := strings.ToLower(repository)
+		if byRepository[key] == nil {
+			byRepository[key] = &SuggestedProject{ProjectName: path.Base(repository), RepositoryMatch: repository}
+			suggested = append(suggested, byRepository[key])
+		}
+		byRepository[key].SessionCount++
+	}
+	suggested = slices.DeleteFunc(suggested, func(each *SuggestedProject) bool { return each.SessionCount < 2 })
+	slices.SortFunc(suggested, func(left, right *SuggestedProject) int {
+		return cmp.Or(right.SessionCount-left.SessionCount, strings.Compare(left.RepositoryMatch, right.RepositoryMatch))
+	})
+	return suggested[:min(len(suggested), suggestedProjectsMost)]
+}
+
 // teamProjectOf is one project of the view, with the questions that wait in
 // it.
 func (self *Agent) teamProjectOf(view *teamView, project *models.CodingProject, questions []*models.CodingQuestion) *TeamProject {
 	one := &TeamProject{Project: project, Sessions: view.sessionsOf(project), ShownQuestions: []*TeamQuestion{}}
+	one.ProjectFolders = projectFoldersOf(one.Sessions)
 	hasLead := false
 	for _, session := range one.Sessions {
 		hasLead = hasLead || session.IsLead
@@ -607,8 +686,10 @@ func (self *Agent) teamProjectOf(view *teamView, project *models.CodingProject, 
 		if session.TeamAttention != "" {
 			one.AttentionCount++
 		}
-		if len(session.Changes) > 0 && session.TeamAttention == TeamAttentionIdleWithGoal && self.areChangesMerged(project.AgentID, session) {
-			session.TeamAttention = TeamAttentionChangesMerged
+		for _, attention := range []*string{&session.TeamAttention, &session.LeadAttention} {
+			if len(session.Changes) > 0 && *attention == TeamAttentionIdleWithGoal && self.areChangesMerged(project.AgentID, session) {
+				*attention = TeamAttentionChangesMerged
+			}
 		}
 	}
 	one.IsLeadMissing = project.LeadComputerName != "" && !hasLead && view.isAnswering(project.LeadComputerName)

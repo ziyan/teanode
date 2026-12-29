@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { graphql } from '../api'
 import { useTranslation, type Key, type Translation } from '../i18n/i18n'
 import { Loading, Tag } from './common'
+import { ConfirmDialog } from './dialog'
 import {
   codingAgentName,
   codingPagePath,
@@ -90,6 +91,8 @@ export interface TeamSession {
   progressFraction?: number | null
   progressText?: string
   progressReportedAt?: string | null
+  // Set while it retires: it is closed once it is done.
+  retiringAssignmentId?: string
   question?: HerdrQuestion | null
 }
 
@@ -134,9 +137,17 @@ export interface TeamQuestion {
   }
 }
 
+// Where sessions of a project work, on one computer.
+export interface ProjectFolder {
+  computerName: string
+  workingDirectory: string
+  sessionCount: number
+}
+
 export interface TeamProject {
   project: CodingProject
   sessions: TeamSession[]
+  projectFolders: ProjectFolder[]
   isLeadMissing: boolean
   workingSessionCount: number
   attentionCount: number
@@ -153,9 +164,24 @@ export interface CodingAssignment {
   goalText: string
   instructionText: string
   sourcePaneName: string
-  assignmentStatus: 'waiting_for_handoff' | 'waiting_for_idle' | 'sent' | 'failed' | 'canceled'
+  assignmentStatus:
+    | 'waiting_for_handoff'
+    | 'waiting_for_idle'
+    | 'sent'
+    | 'failed'
+    | 'canceled'
+    | 'waiting_to_retire'
+    | 'retired'
+    | 'retire_failed'
   failureText: string
   createdAt: string
+}
+
+// A repository several sessions of no project work on.
+export interface SuggestedProject {
+  projectName: string
+  repositoryMatch: string
+  sessionCount: number
 }
 
 export interface CodingTeam {
@@ -164,6 +190,7 @@ export interface CodingTeam {
   computers: TeamComputer[]
   projects: TeamProject[]
   otherSessions: TeamSession[]
+  suggestedProjects: SuggestedProject[]
   assignments: CodingAssignment[]
   waitingQuestionCount: number
 }
@@ -205,14 +232,15 @@ const PROJECT_FIELDS = `id projectName projectKey sessionMatches leadComputerNam
 
 const TEAM_SESSION_FIELDS = `computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey
   sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }
-  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt
+  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt retiringAssignmentId
   question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript
     options { optionNumber optionLabel optionDescription herdrOptionKind } }`
 
 const QUESTION_FIELDS = `questionLabel projectName question { id questionText questionDetail suggestedAnswer answerOptions isUrgent
   askerName askerComputerName createdAt }`
 
-const TEAM_PROJECT_FIELDS = `project { ${PROJECT_FIELDS} } sessions { ${TEAM_SESSION_FIELDS} } isLeadMissing workingSessionCount
+const TEAM_PROJECT_FIELDS = `project { ${PROJECT_FIELDS} } sessions { ${TEAM_SESSION_FIELDS} }
+  projectFolders { computerName workingDirectory sessionCount } isLeadMissing workingSessionCount
   attentionCount shownQuestions { ${QUESTION_FIELDS} } laterQuestionCount`
 
 const ASSIGNMENT_FIELDS = `id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus
@@ -226,7 +254,8 @@ export const CODING_TEAM_DOCUMENTS = {
       usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow }
     computers { computerName sessionCount workingSessionCount isProgramTooOld isAnswering computerHealth { loadAverage coreCount
       cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } }
-    projects { ${TEAM_PROJECT_FIELDS} } otherSessions { ${TEAM_SESSION_FIELDS} } assignments { ${ASSIGNMENT_FIELDS} } } }`,
+    projects { ${TEAM_PROJECT_FIELDS} } otherSessions { ${TEAM_SESSION_FIELDS} }
+    suggestedProjects { projectName repositoryMatch sessionCount } assignments { ${ASSIGNMENT_FIELDS} } } }`,
   GetCodingProject: `query ($project: String!, $since: DateTime) { GetCodingProject(project: $project, since: $since) {
     teamProject { ${TEAM_PROJECT_FIELDS} } sinceAt workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict
       changeChecksState sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount } }`,
@@ -253,6 +282,8 @@ export const CODING_TEAM_DOCUMENTS = {
     AssignCodingWork(computer: $computer, pane: $pane, taskName: $taskName, goalText: $goalText, instructionText: $instructionText,
       isGoalCleared: $isGoalCleared, shouldReplaceGoal: $shouldReplaceGoal, fromComputer: $fromComputer, fromPane: $fromPane) {
       ${ASSIGNMENT_FIELDS} } }`,
+  RetireCodingSession: `mutation ($computer: String, $pane: String!) {
+    RetireCodingSession(computer: $computer, pane: $pane) { ${ASSIGNMENT_FIELDS} } }`,
   CancelCodingAssignment: `mutation ($assignmentId: String!) { CancelCodingAssignment(assignmentId: $assignmentId) { id } }`,
   AskCodingLead: `mutation ($project: String!, $text: String!) { AskCodingLead(project: $project, text: $text) { herdrSessionState } }`,
 }
@@ -713,6 +744,7 @@ function SessionRow({
   const { t, plural } = useTranslation()
   const toast = useToast()
   const [areAgentsShown, setAgentsShown] = useState(false)
+  const [isRetireAsked, setRetireAsked] = useState(false)
   const attentionKey = ATTENTION_KEYS[session.teamAttention]
   const isGoalToClear = ['goal_failed', 'changes_merged'].includes(session.teamAttention)
   const now = new Date(observedAt).getTime()
@@ -726,6 +758,25 @@ function SessionRow({
       toast.done(t('coding.goalCleared', { session: session.sessionName }))
     } catch (caught) {
       toast.failure(caught, t('coding.assignFailed'))
+    }
+    onChanged()
+  }
+  const retire = async () => {
+    setRetireAsked(false)
+    try {
+      await runOnTeam('RetireCodingSession', { computer: session.computerName, pane: session.paneId })
+      toast.done(t('coding.retiring', { session: session.sessionName }))
+    } catch (caught) {
+      toast.failure(caught, t('coding.retireFailed'))
+    }
+    onChanged()
+  }
+  const keepOpen = async () => {
+    try {
+      await runOnTeam('CancelCodingAssignment', { assignmentId: session.retiringAssignmentId })
+      toast.done(t('coding.keptOpen', { session: session.sessionName }))
+    } catch (caught) {
+      toast.failure(caught, t('coding.cancelFailed'))
     }
     onChanged()
   }
@@ -779,6 +830,30 @@ function SessionRow({
         </td>
         <td>
           <Tag value={t(`herdr.state.${session.herdrSessionState}` as 'herdr.state.idle')} tone={tone} />
+          {session.retiringAssignmentId ? (
+            <div className="coding-attention">
+              <span className="muted">{t('coding.closesOnceDone')}</span>
+              <button type="button" className="compact" onClick={() => void keepOpen()}>
+                {t('coding.keepOpen')}
+              </button>
+            </div>
+          ) : session.isLead ? null : (
+            <div className="coding-attention">
+              <button type="button" className="compact" onClick={() => setRetireAsked(true)}>
+                {t('coding.retire')}
+              </button>
+            </div>
+          )}
+          {isRetireAsked ? (
+            <ConfirmDialog
+              title={t('coding.retireTitle', { session: session.sessionName })}
+              body={t('coding.retireBody')}
+              confirmLabel={t('coding.retire')}
+              destructive={false}
+              onConfirm={() => void retire()}
+              onClose={() => setRetireAsked(false)}
+            />
+          ) : null}
         </td>
         <td>
           {session.runningCommandCount > 0 ? (

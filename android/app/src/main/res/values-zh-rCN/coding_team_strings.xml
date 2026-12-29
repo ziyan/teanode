@@ -122,6 +122,7 @@
     <string name="coding_team_lead_missing">负责会话没有运行。</string>
     <string name="coding_team_show">显示</string>
     <string name="coding_team_hide">隐藏</string>
+    <string name="coding_team_make_project">将 %1$s 设为项目</string>
     <string name="coding_team_everything_else">其他</string>
     <string name="coding_team_work_merging">正在合并</string>
     <string name="coding_team_work_open">打开的拉取请求</string>
@@ -169,6 +170,9 @@
     <plurals name="coding_team_need_look">
         <item quantity="other">%1$d 个需要看一下</item>
     </plurals>
+    <plurals name="coding_team_suggested">
+        <item quantity="other">%1$d 个会话在 %2$s 上工作。</item>
+    </plurals>
     <plurals name="coding_team_later">
         <item quantity="other">还有 %1$d 个稍后显示，回答其中一个后就会出现下一个。</item>
     </plurals>
@@ -182,4 +186,13 @@
         <item quantity="other">%1$d 个会话</item>
     </plurals>
     <string name="coding_team_progress">进度：%1$s</string>
+    <string name="coding_team_retire">退役</string>
+    <string name="coding_team_closes_once_done">完成后关闭</string>
+    <string name="coding_team_keep_open">保持打开</string>
+    <string name="coding_team_retire_title">让 %1$s 退役？</string>
+    <string name="coding_team_retire_message">它会完成手头的工作，然后关闭会话，并通知负责人。在此之前可以让它保持打开。</string>
+    <string name="coding_team_retiring">%1$s 完成后关闭</string>
+    <string name="coding_team_kept_open">%1$s 保持打开</string>
+    <string name="coding_team_retire_failed">无法让会话退役。</string>
+    <string name="coding_team_assignment_retire_failed">无法关闭 %1$s。</string>
 </resources>

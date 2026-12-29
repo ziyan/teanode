@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,14 +51,17 @@ import com.teanode.app.R
 import com.teanode.app.feed.feedEpochMS
 import com.teanode.app.session.LocalConnection
 import com.teanode.app.shell.LocalAppNavigator
+import com.teanode.app.ui.components.ConfirmationDialog
 import com.teanode.app.ui.components.openWebPage
 import com.teanode.kit.coding.TeamFactRow
 import com.teanode.kit.coding.TeamQuestion
 import com.teanode.kit.coding.TeamSession
 import com.teanode.kit.coding.answerCodingQuestion
 import com.teanode.kit.coding.answerProjectQuestion
+import com.teanode.kit.coding.cancelCodingAssignment
 import com.teanode.kit.coding.clearCodingGoal
 import com.teanode.kit.coding.postponeProjectQuestion
+import com.teanode.kit.coding.retireCodingSession
 import kotlin.math.roundToInt
 
 // The pieces the team's screen and a project's screen are drawn from.
@@ -163,7 +167,8 @@ private fun SessionProgress(fraction: Float, progressText: String) {
 /** One session of the team: its task, what it says, why it needs a look, and what it runs. It opens the session. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TeamSessionRow(session: TeamSession, observedAt: String, actions: TeamActions) {
+internal fun TeamSessionRow(session: TeamSession, observedAt: String, actions: TeamActions, canRetire: Boolean = false) {
+    var isRetireAsked by remember { mutableStateOf(false) }
     val navigator = LocalAppNavigator.current
     val connection = LocalConnection.current
     val context = LocalContext.current
@@ -204,7 +209,10 @@ internal fun TeamSessionRow(session: TeamSession, observedAt: String, actions: T
         }
         val clearedText = stringResource(R.string.coding_team_goal_cleared, session.sessionName)
         val failedText = stringResource(R.string.coding_team_assign_failed)
-        if (session.canClearGoal || session.runningSubagentCount > 0 || session.changes.isNotEmpty()) {
+        val isRetiring = session.retiringAssignmentId.isNotEmpty()
+        if (isRetiring) MutedText(stringResource(R.string.coding_team_closes_once_done))
+        val hasRetireButton = canRetire && !session.isLead
+        if (hasRetireButton || session.canClearGoal || session.runningSubagentCount > 0 || session.changes.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (session.canClearGoal) {
                     OutlinedButton(onClick = { actions.run(failedText) { connection.clearCodingGoal(session); clearedText } }) {
@@ -218,6 +226,15 @@ internal fun TeamSessionRow(session: TeamSession, observedAt: String, actions: T
                         leadingIcon = { Icon(Icons.Outlined.AccountTree, null, Modifier.size(16.dp)) },
                     )
                 }
+                if (hasRetireButton && isRetiring) {
+                    val keptText = stringResource(R.string.coding_team_kept_open, session.sessionName)
+                    val cancelFailedText = stringResource(R.string.coding_team_cancel_failed)
+                    OutlinedButton(onClick = { actions.run(cancelFailedText) { connection.cancelCodingAssignment(session.retiringAssignmentId); keptText } }) {
+                        Text(stringResource(R.string.coding_team_keep_open))
+                    }
+                } else if (hasRetireButton) {
+                    OutlinedButton(onClick = { isRetireAsked = true }) { Text(stringResource(R.string.coding_team_retire)) }
+                }
                 session.changes.forEach { change ->
                     AssistChip(
                         onClick = { openWebPage(context, change.changeUrl) },
@@ -228,17 +245,27 @@ internal fun TeamSessionRow(session: TeamSession, observedAt: String, actions: T
             }
         }
     }
+    if (isRetireAsked) {
+        val retiringText = stringResource(R.string.coding_team_retiring, session.sessionName)
+        val retireFailedText = stringResource(R.string.coding_team_retire_failed)
+        ConfirmationDialog(
+            title = stringResource(R.string.coding_team_retire_title, session.sessionName), text = stringResource(R.string.coding_team_retire_message),
+            confirmLabel = stringResource(R.string.coding_team_retire),
+            onConfirm = { isRetireAsked = false; actions.run(retireFailedText) { connection.retireCodingSession(session); retiringText } },
+            onDismiss = { isRetireAsked = false },
+        )
+    }
 }
 
 /** The sessions of a card, a line between each. */
 @Composable
-internal fun TeamSessionRows(sessions: List<TeamSession>, observedAt: String, actions: TeamActions) {
+internal fun TeamSessionRows(sessions: List<TeamSession>, observedAt: String, actions: TeamActions, canRetire: Boolean = false) {
     if (sessions.isEmpty()) {
         MutedText(stringResource(R.string.coding_team_no_sessions), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     }
     sessions.forEachIndexed { index, session ->
         if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-        TeamSessionRow(session, observedAt, actions)
+        androidx.compose.runtime.key(session.sessionKey) { TeamSessionRow(session, observedAt, actions, canRetire) }
     }
 }
 

@@ -14,7 +14,7 @@ answered. This page is about what is built on that.
 | Where | What |
 | --- | --- |
 | `internal/computer/team*.go` | what a computer reports: load, disks, accounts, and for each session its task, goal, last words, background commands and pull requests |
-| `internal/agent/team*.go` | the overview, questions, assignments, watches, status updates and permission prompts |
+| `internal/agent/team*.go` | the overview, opening and retiring sessions, questions, assignments, watches, status updates and permission prompts |
 | `internal/db/database_coding_team.go` | projects, questions, assignments, answered prompts and watches |
 | `internal/api/v1api/apigraph/agent_team.go` | the operations every surface uses |
 | `internal/agent/tools/team`, `internal/cmd/team.go` | the `team` tool, also reached over the Model Context Protocol, and `teanode team` |
@@ -58,12 +58,23 @@ shows on its screen comes before all questions, since that session stands still.
 
 ## Progress
 
-`teanode team progress 0.6 "writing the tests"` is a session's own estimate, from
-0 to 1, and is drawn as a bar beside it. The skill asks for it at the start, after
+`teanode team progress 0.6 "implemented, waiting for the tests"` is a session's own
+estimate, from 0 to 1, and is drawn as a bar beside it. The status explains the
+number: the stage the work is at and what it waits for, in at most 80 characters.
+A number without one is refused. The skill asks for it at the start, after
 each step and at the end; nothing is guessed for a session that does not say. It
 is the only thing of a session's that is stored, by its conversation and its name:
 another conversation in the pane, a new name or newly assigned work begins it
 over.
+
+## Goals that are blocked
+
+A goal that a session says cannot be met, or that it stopped short of, is its
+lead's to put right, not the person's. TeaNode types one line into the lead with
+the reason, whether or not the lead watches its project, and again only when the
+session stops after saying more. The session is then left out of what needs the
+person's look (`leadAttention` in place of `teamAttention`). Without a running
+lead it stays with the person, and so does a session that waits for an answer.
 
 ## Permission prompts
 
@@ -88,6 +99,23 @@ until its session is idle and is then typed line by line. A session still at a
 goal is not given another unless that was said. In a handoff the old session is
 asked for a note that begins with `Handoff:`, the new one is given it, and the
 old one's goal is cleared.
+
+## Opening and retiring a session
+
+A session is opened for a project without typing where: the folders its sessions
+work in are offered, the one with the most sessions first, and it opens beside
+them. It is an ordinary session, found in its project because of its folder.
+
+Retiring closes a session when it is done, not at once. It has to be idle for a
+minute, and have no goal it is at, no command or agent running, no work on its
+way to it, no question waiting for the person and no handoff note still owed.
+Until then it can be kept open, and it is given no new work. A lead is not
+retired: another session is made the lead first. It is an assignment like any
+other in the database (`waiting_to_retire`, `retired`, `retire_failed`), so a
+restart of the server forgets none of it.
+
+The lead is told of both in one line, typed in when it can take it, unless it is
+the lead that did it.
 
 ## Status updates and watches
 

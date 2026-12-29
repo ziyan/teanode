@@ -1049,9 +1049,11 @@ one they run in, or `--session`. Every command that prints takes `--json`.
 | `teanode team ask-lead <project> <text>` | say something to the lead of a project |
 | `teanode team assign <session> [--name NAME] [--goal GOAL] [--text TEXT] [--replace-goal] [--clear-goal]` | give a session work, typed in once it is idle |
 | `teanode team hand-off <from-session> <to-session> [--from-computer NAME] [--name NAME] [--goal GOAL] [--text TEXT]` | have a session take over another's work, with its handoff note |
-| `teanode team cancel <id>` | take back work not typed in yet |
+| `teanode team open <project> [--agent claude or codex] [--computer NAME] [--directory DIRECTORY] [--name NAME] [--skip-permissions]` | open a session for a project, in the folder most of its sessions work in; its lead is told |
+| `teanode team retire <session> [--computer NAME]` | close a session once it is done with what it does; its lead is told |
+| `teanode team cancel <id>` | take back work not typed in yet, or a session's retiring |
 | `teanode team watch [session or page of a pull request] [--stop]` | be told in this session when what you wait for happens; without an argument, of every session of the project it leads |
-| `teanode team progress <0 to 1> [text] [--session SESSION] [--clear]` | say how far the session this runs in is with its work, shown as a bar |
+| `teanode team progress <0 to 1> <status> [--session SESSION] [--clear]` | say how far the session this runs in is with its work, shown as a bar with the status under it, such as "implemented, waiting for the tests" |
 | `teanode team publish <project> [label=value]...` | show a project's own figures, which replace those shown |
 | `teanode team save [project] [...]` | make a project, or change the settings given; `--help` lists them. "Always say yes" to permission prompts can only be turned off here |
 | `teanode team order <project>...`, `teanode team delete <project>` | put the most important first; delete a project and its questions, while its sessions run on |

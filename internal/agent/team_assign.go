@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -64,6 +65,9 @@ func (self *Agent) AssignCodingWork(ctx context.Context, agentId string, assign 
 	target, err := view.find(assign.ComputerName, assign.PaneID)
 	if err != nil {
 		return nil, err
+	}
+	if target.RetiringAssignmentID != "" {
+		return nil, teamRefusal("%s retires: it is closed once it is done. Give the work to another session, or take the retiring back first", target.SessionName)
 	}
 	oneLine := func(text string) string { return strings.Join(strings.Fields(text), " ") }
 	assignment := &models.CodingAssignment{AgentID: agentId, ComputerName: target.ComputerName, PaneID: target.PaneID, PaneName: target.SessionName,
@@ -145,7 +149,8 @@ func (self *Agent) CancelCodingAssignment(ctx context.Context, agentId, assignme
 }
 
 func isAssignmentOpen(assignment *models.CodingAssignment) bool {
-	return assignment.AssignmentStatus == models.CodingAssignmentWaitingForHandoff || assignment.AssignmentStatus == models.CodingAssignmentWaitingForIdle
+	return assignment.AssignmentStatus == models.CodingAssignmentWaitingForHandoff || assignment.AssignmentStatus == models.CodingAssignmentWaitingForIdle ||
+		assignment.AssignmentStatus == models.CodingAssignmentWaitingToRetire
 }
 
 // assignmentSteps are the lines to type, in order. The goal comes before the
@@ -182,6 +187,13 @@ func (self *Agent) advanceAssignments(ctx context.Context, now time.Time) {
 		return
 	}
 	views := map[string]*teamView{}
+	// What is typed goes by how a session is now. One that retires may do so
+	// for hours, and the reports kept are new enough to wait by.
+	isTyping := func(agentId string) bool {
+		return slices.ContainsFunc(open, func(each *models.CodingAssignment) bool {
+			return each.AgentID == agentId && each.AssignmentStatus != models.CodingAssignmentWaitingToRetire
+		})
+	}
 	// One piece of work at a time for a session, the oldest first.
 	isBusy := map[string]bool{}
 	for _, assignment := range open {
@@ -191,7 +203,9 @@ func (self *Agent) advanceAssignments(ctx context.Context, now time.Time) {
 		view := views[assignment.AgentID]
 		if view == nil {
 			var err error
-			self.forgetTeamReports(assignment.AgentID)
+			if isTyping(assignment.AgentID) {
+				self.forgetTeamReports(assignment.AgentID)
+			}
 			if view, err = self.viewTeam(ctx, assignment.AgentID); err != nil {
 				log.Warningf("cannot look at the coding sessions of agent %q: %s", assignment.AgentID, err)
 				continue
@@ -203,6 +217,10 @@ func (self *Agent) advanceAssignments(ctx context.Context, now time.Time) {
 			continue
 		}
 		isBusy[target] = true
+		if assignment.AssignmentStatus == models.CodingAssignmentWaitingToRetire {
+			self.retireSession(ctx, view, assignment, open, now)
+			continue
+		}
 		if assignment.AssignmentStatus == models.CodingAssignmentWaitingForHandoff {
 			assignment = self.advanceHandoff(ctx, view, assignment, now)
 		}

@@ -56,6 +56,8 @@ type CodingTeamOperation interface {
 	// it was taken away meanwhile.
 	UpdateCodingWatch(agentId, watchId string, modify func(*models.CodingWatch) error) (*models.CodingWatch, error)
 	DeleteCodingWatch(agentId, watchId string) error
+	// ListLedCodingProjects is every project, of any agent, that has a lead.
+	ListLedCodingProjects() ([]*models.CodingProject, error)
 	// ListCodingWatches is the agent's watches, or with agentId empty every
 	// one there is, the oldest first.
 	ListCodingWatches(agentId string) ([]*models.CodingWatch, error)
@@ -431,6 +433,14 @@ func (self *transaction) ListCodingProjectsToTend() ([]*models.CodingProject, er
 	return codingRows(found, (*codingProjectModel).toModel), nil
 }
 
+func (self *transaction) ListLedCodingProjects() ([]*models.CodingProject, error) {
+	var found []codingProjectModel
+	if err := self.tx.Where(`"lead_pane_id" <> ''`).Order(`"id" ASC`).Find(&found).Error; err != nil {
+		return nil, err
+	}
+	return codingRows(found, (*codingProjectModel).toModel), nil
+}
+
 // codingRows is rows as the models the rest of the program uses.
 func codingRows[Row, Model any](rows []Row, toModel func(*Row) *Model) []*Model {
 	converted := make([]*Model, 0, len(rows))
@@ -611,7 +621,7 @@ func (self *transaction) UpdateCodingAssignment(agentId, assignmentId string, mo
 }
 
 // codingAssignmentsOpen is the statuses of an assignment still on its way.
-var codingAssignmentsOpen = []string{string(models.CodingAssignmentWaitingForHandoff), string(models.CodingAssignmentWaitingForIdle)}
+var codingAssignmentsOpen = []string{string(models.CodingAssignmentWaitingForHandoff), string(models.CodingAssignmentWaitingForIdle), string(models.CodingAssignmentWaitingToRetire)}
 
 func (self *transaction) ListCodingAssignments(agentId string, since time.Time) ([]*models.CodingAssignment, error) {
 	var found []codingAssignmentModel

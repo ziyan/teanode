@@ -108,4 +108,6 @@
         <item quantity="one">%1$d 个代理</item>
         <item quantity="other">%1$d 个代理</item>
     </plurals>
+    <string name="coding_folder">文件夹</string>
+    <string name="coding_another_folder">其他文件夹</string>
 </resources>

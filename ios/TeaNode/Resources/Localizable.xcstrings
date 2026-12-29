@@ -100859,6 +100859,38 @@
         }
       }
     },
+    "Make %@ a project": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ をプロジェクトにする"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将 %@ 设为项目"
+          }
+        }
+      }
+    },
+    "%lld sessions work on %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 件のセッションが %2$@ で作業しています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 个会话在 %2$@ 上工作"
+          }
+        }
+      }
+    },
     "Make a project to see its sessions together, with a lead, its questions and what is left.": {
       "localizations": {
         "ja": {
@@ -103231,6 +103263,150 @@
           "stringUnit": {
             "state": "translated",
             "value": "进度：%@"
+          }
+        }
+      }
+    },
+    "%@ closes once it is done": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ は終わり次第閉じます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 完成后关闭"
+          }
+        }
+      }
+    },
+    "%@ could not be closed.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ を閉じられませんでした。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法关闭 %@。"
+          }
+        }
+      }
+    },
+    "%@ stays open": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ は開いたままです"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 保持打开"
+          }
+        }
+      }
+    },
+    "Another folder": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのフォルダ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他文件夹"
+          }
+        }
+      }
+    },
+    "Closes once it is done": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "終わり次第閉じます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成后关闭"
+          }
+        }
+      }
+    },
+    "It finishes what it is doing, then its session is closed. Its lead is told. Until then you can keep it open.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作業中のことを終えてからセッションを閉じ、リードに知らせます。それまでは開いたままに戻せます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它会完成手头的工作，然后关闭会话，并通知负责人。在此之前可以让它保持打开。"
+          }
+        }
+      }
+    },
+    "Keep open": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開いたままにする"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持打开"
+          }
+        }
+      }
+    },
+    "Retire": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引退"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退役"
+          }
+        }
+      }
+    },
+    "Retire %@?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ を引退させますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 %@ 退役？"
           }
         }
       }

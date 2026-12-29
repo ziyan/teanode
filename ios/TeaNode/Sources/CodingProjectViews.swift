@@ -15,6 +15,7 @@ struct CodingProjectScreen: View {
     @State private var askText = ""
     @State private var isAsking = false
     @State private var askedCount = 0
+    @State private var retired: CodingTeamSession?
 
     /// This many items of a kind are listed; the rest have a screen.
     private static let itemsShown = 5
@@ -41,6 +42,9 @@ struct CodingProjectScreen: View {
         .toolbar {
             if let teamProject {
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button("Open a session", systemImage: "plus") { sheet = .open(teamProject) }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
                         Button("Project settings", systemImage: "gearshape") { sheet = .project(teamProject.project) }
@@ -56,6 +60,7 @@ struct CodingProjectScreen: View {
             }
         }
         .sensoryFeedback(.success, trigger: askedCount)
+        .retiresCodingSession($retired, model: model, doneText: $doneText, problemText: $problemText)
         // What a project's repositories hold is read with the team, each
         // time a new one is.
         .task(id: model.team?.observedAt) {
@@ -271,9 +276,9 @@ struct CodingProjectScreen: View {
                         Text(verbatim: assignment.title).font(.headline).lineLimit(2)
                         Text(verbatim: Self.words(of: assignment))
                             .font(.subheadline)
-                            .foregroundStyle(assignment.assignmentStatus == "failed" ? .orange : .secondary)
+                            .foregroundStyle(assignment.isFailed ? .orange : .secondary)
                     }
-                    if assignment.assignmentStatus != "failed" {
+                    if !assignment.isFailed {
                         Button("Take it back", systemImage: "arrow.uturn.backward", role: .destructive) {
                             Task { await cancel(assignment) }
                         }
@@ -290,6 +295,8 @@ struct CodingProjectScreen: View {
         switch assignment.assignmentStatus {
         case "waiting_for_handoff":
             String(localized: "Waits for a note from \(assignment.sourcePaneName), then goes to \(assignment.paneName).")
+        case "retire_failed":
+            [String(localized: "\(assignment.paneName) could not be closed."), assignment.failureText].filter { !$0.isEmpty }.joined(separator: " ")
         case "waiting_for_idle": String(localized: "Goes to \(assignment.paneName) once it is idle.")
         default:
             [String(localized: "Could not be given to \(assignment.paneName)."), assignment.failureText].filter { !$0.isEmpty }
@@ -311,7 +318,7 @@ struct CodingProjectScreen: View {
             if teamProject.sessions.isEmpty {
                 Text("No session belongs to it now.").foregroundStyle(.secondary)
             } else {
-                CodingSessionLinks(sessions: teamProject.sessions, model: model, doneText: $doneText, problemText: $problemText)
+                CodingSessionLinks(sessions: teamProject.sessions, model: model, retired: $retired, doneText: $doneText, problemText: $problemText)
                 NavigationLink(value: CodingTeamRoute.agents(projectId)) {
                     Text("Sessions and their agents")
                 }
@@ -423,6 +430,8 @@ struct CodingWorkScreen: View {
 struct CodingSessionLinks: View {
     let sessions: [CodingTeamSession]
     let model: CodingTeamModel
+    /// The one to retire, asked about by the list these are in.
+    @Binding var retired: CodingTeamSession?
     @Binding var doneText: String?
     @Binding var problemText: String?
     @Environment(AppModel.self) private var app
@@ -435,8 +444,10 @@ struct CodingSessionLinks: View {
                         Button("Clear goal", systemImage: "flag.slash") { Task { await clearGoal(session) } }
                             .tint(.orange)
                     }
+                    retireButton(session)
                 }
                 .contextMenu {
+                    retireButton(session)
                     if !session.goalText.isEmpty {
                         Button("Clear goal", systemImage: "flag.slash") { Task { await clearGoal(session) } }
                     }
@@ -455,6 +466,25 @@ struct CodingSessionLinks: View {
         }
     }
 
+    @ViewBuilder
+    private func retireButton(_ session: CodingTeamSession) -> some View {
+        if !session.retiringAssignmentId.isEmpty {
+            Button("Keep open", systemImage: "arrow.uturn.backward") { Task { await keepOpen(session) } }
+        } else if !session.isLead {
+            Button("Retire", systemImage: "archivebox") { retired = session }
+        }
+    }
+
+    private func keepOpen(_ session: CodingTeamSession) async {
+        do {
+            try await model.connection.cancelCodingAssignment(id: session.retiringAssignmentId)
+            doneText = String(localized: "\(session.sessionName) stays open")
+        } catch {
+            problemText = app.describe(error)
+        }
+        await model.load()
+    }
+
     private func clearGoal(_ session: CodingTeamSession) async {
         do {
             var work = CodingWork()
@@ -468,20 +498,61 @@ struct CodingSessionLinks: View {
     }
 }
 
+/// Asks before a session retires. It sits on the list: on a row it would close
+/// as the row is drawn again.
+private struct CodingRetireAlert: ViewModifier {
+    @Binding var retired: CodingTeamSession?
+    let model: CodingTeamModel
+    @Binding var doneText: String?
+    @Binding var problemText: String?
+    @Environment(AppModel.self) private var app
+
+    func body(content: Content) -> some View {
+        content.alert(
+            Text("Retire \(retired?.sessionName ?? "")?"), isPresented: Binding(get: { retired != nil }, set: { if !$0 { retired = nil } }), presenting: retired
+        ) { session in
+            Button("Retire") { Task { await retire(session) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("It finishes what it is doing, then its session is closed. Its lead is told. Until then you can keep it open.")
+        }
+    }
+
+    private func retire(_ session: CodingTeamSession) async {
+        do {
+            try await model.connection.retireCodingSession(computerName: session.computerName, paneId: session.paneId)
+            doneText = String(localized: "\(session.sessionName) closes once it is done")
+        } catch {
+            problemText = app.describe(error)
+        }
+        await model.load()
+    }
+}
+
+extension View {
+    fileprivate func retiresCodingSession(
+        _ retired: Binding<CodingTeamSession?>, model: CodingTeamModel, doneText: Binding<String?>, problemText: Binding<String?>
+    ) -> some View {
+        modifier(CodingRetireAlert(retired: retired, model: model, doneText: doneText, problemText: problemText))
+    }
+}
+
 /// CodingOtherSessionsScreen is the sessions no project has.
 struct CodingOtherSessionsScreen: View {
     let model: CodingTeamModel
     @Binding var doneText: String?
     @Binding var problemText: String?
+    @State private var retired: CodingTeamSession?
 
     var body: some View {
         List {
             if let team = model.team {
-                CodingSessionLinks(sessions: team.otherSessions, model: model, doneText: $doneText, problemText: $problemText)
+                CodingSessionLinks(sessions: team.otherSessions, model: model, retired: $retired, doneText: $doneText, problemText: $problemText)
             }
         }
         .navigationTitle(model.team?.projects.isEmpty == true ? Text("Sessions") : Text("Everything else"))
         .refreshable { await model.load() }
+        .retiresCodingSession($retired, model: model, doneText: $doneText, problemText: $problemText)
     }
 }
 
@@ -490,7 +561,7 @@ struct CodingOtherSessionsScreen: View {
 struct CodingProjectAgentsScreen: View {
     let projectId: String
     let model: CodingTeamModel
-    /// The agents of each session that runs some, by the session's id.
+    /// The agents of each session for its current request, by the session's id.
     @State private var reads: [String: HerdrSubagents] = [:]
 
     private var sessions: [CodingTeamSession] { model.project(id: projectId)?.sessions ?? [] }
@@ -511,7 +582,8 @@ struct CodingProjectAgentsScreen: View {
         }
         .navigationTitle("Sessions and their agents")
         .task(id: model.team?.observedAt) {
-            for session in sessions where session.runningSubagentCount > 0 {
+            // Those that ended are read once: they do not change.
+            for session in sessions where session.runningSubagentCount > 0 || reads[session.id] == nil {
                 guard !Task.isCancelled else { return }
                 // A session that cannot be read keeps what was read before.
                 if let read = try? await model.connection.readHerdrSubagents(computer: session.computerName, paneId: session.paneId) {
