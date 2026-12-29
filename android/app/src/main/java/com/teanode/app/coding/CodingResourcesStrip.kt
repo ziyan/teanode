@@ -32,6 +32,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.teanode.app.R
 import com.teanode.app.feed.feedEpochMS
@@ -42,15 +44,16 @@ import kotlin.math.roundToInt
 /** A compact look at the limits and machines; pressing it opens their detail page. */
 @Composable
 internal fun CodingResourcesStrip(accounts: List<TeamAccount>, computers: List<TeamComputer>, onOpen: () -> Unit) {
-    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clickable(onClick = onOpen)) {
+    val hasLargeText = LocalDensity.current.fontScale > 1.3f
+    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clickable(role = Role.Button, onClick = onOpen)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (accounts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.coding_team_accounts), style = MaterialTheme.typography.titleSmall)
                     Text(stringResource(R.string.coding_status_ring_hint), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    accounts.forEach { account -> CodingAccountRing(account, Modifier.weight(1f)) }
+                Row(Modifier.fillMaxWidth().then(if (hasLargeText) Modifier.horizontalScroll(rememberScrollState()) else Modifier), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    accounts.forEach { account -> CodingAccountRing(account, if (hasLargeText) Modifier.width(130.dp) else Modifier.weight(1f)) }
                 }
             }
             if (computers.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -58,8 +61,8 @@ internal fun CodingResourcesStrip(accounts: List<TeamAccount>, computers: List<T
                     Text(stringResource(R.string.coding_team_computers), style = MaterialTheme.typography.titleSmall)
                     Text(stringResource(R.string.coding_status_computer_hint), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    computers.forEach { computer -> CodingComputerSample(computer, Modifier.weight(1f)) }
+                Row(Modifier.fillMaxWidth().then(if (hasLargeText) Modifier.horizontalScroll(rememberScrollState()) else Modifier), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    computers.forEach { computer -> CodingComputerSample(computer, if (hasLargeText) Modifier.width(130.dp) else Modifier.weight(1f)) }
                 }
             }
         }
