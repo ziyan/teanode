@@ -41,11 +41,12 @@ const (
 )
 
 const (
-	watchStateWorking = "working"
-	watchStateGone    = "gone"
-	watchStateOpen    = "open"
-	watchStateMerged  = "merged"
-	watchStateClosed  = "closed"
+	watchStateWorking          = "working"
+	watchStateGone             = "gone"
+	watchStateOpen             = "open"
+	watchStateMerged           = "merged"
+	watchStateClosed           = "closed"
+	watchStateChecksPassedOnce = "checks passed once at "
 )
 
 // CodingWatchAsk says who wants to be told of what: a session, a change by its
@@ -429,8 +430,22 @@ func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamVi
 		if state == "" {
 			return nil
 		}
+		seenState := watch.SeenStates[watch.ChangeURL]
+		if state == "checks "+computer.ChangeChecksPassed && seenState != "" && seenState != state {
+			// A cached read cannot confirm the first passed report.
+			if firstReadAtText, isPending := strings.CutPrefix(seenState, watchStateChecksPassedOnce); isPending {
+				firstReadAt, err := time.Parse(time.RFC3339Nano, firstReadAtText)
+				if err != nil || !work.ReadAt.After(firstReadAt) {
+					look.seenStates[watch.ChangeURL] = seenState
+					return look
+				}
+			} else {
+				look.seenStates[watch.ChangeURL] = watchStateChecksPassedOnce + work.ReadAt.UTC().Format(time.RFC3339Nano)
+				return look
+			}
+		}
 		look.seenStates[watch.ChangeURL] = state
-		if state != watch.SeenStates[watch.ChangeURL] {
+		if state != seenState {
 			if news := changeNewsOf(watch.ChangeURL, state); news != "" {
 				look.newsLines = append(look.newsLines, news)
 			}
