@@ -12,25 +12,20 @@ const quickKeys = [
   ['backspace', 'Backspace'],
 ]
 
-const browserKeys = new Set(['a', 'r', 'w', 't', 'n', 'p', 's', 'f', 'l', 'd', 'k', 'x', 'v', 'tab'])
-
 export function screenKeyName(event: React.KeyboardEvent): string | null {
-  if (event.metaKey) return null
-  const selectedText = window.getSelection()?.toString() ?? ''
-  const key = event.key.toLowerCase()
-  if (event.ctrlKey && (browserKeys.has(key) || (key === 'c' && selectedText))) return null
-  if (event.altKey && ['arrowleft', 'arrowright', 'f4'].includes(key)) return null
+  if (event.metaKey || event.altKey || event.nativeEvent?.isComposing) return null
+  if (event.ctrlKey) {
+    return !event.shiftKey && event.key.toLowerCase() === 'c' && !window.getSelection()?.toString() ? 'ctrl+c' : null
+  }
+  if (event.key === 'Tab') return event.shiftKey ? 'shift+tab' : 'tab'
+  if (event.key === ' ') return 'space'
+  if (Array.from(event.key).length === 1) return event.key
+  if (event.shiftKey) return null
   const named: Record<string, string> = {
-    escape: 'esc', enter: 'enter', tab: 'tab', arrowup: 'up', arrowdown: 'down',
-    arrowleft: 'left', arrowright: 'right', backspace: 'backspace', ' ': 'space',
+    Escape: 'esc', Enter: 'enter', ArrowUp: 'up', ArrowDown: 'down',
+    ArrowLeft: 'left', ArrowRight: 'right', Backspace: 'backspace',
   }
-  const base = named[key] ?? (/^f(?:[1-9]|1[0-2])$/.test(key) ? key : event.key.length === 1 ? key : '')
-  if (!base) return null
-  if (event.ctrlKey && base === 'c') return 'ctrl+c'
-  if (event.ctrlKey || event.altKey || (event.shiftKey && base !== 'tab' && base.length === 1)) {
-    return [event.ctrlKey ? 'ctrl' : '', event.altKey ? 'alt' : '', event.shiftKey ? 'shift' : '', base].filter(Boolean).join('+')
-  }
-  return event.shiftKey && base === 'tab' ? 'shift+tab' : base
+  return named[event.key] ?? null
 }
 
 export function HerdrScreenKeys({ session, onPressed, children }: {

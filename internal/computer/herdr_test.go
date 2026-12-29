@@ -1116,7 +1116,7 @@ func TestASessionIsOpenedInItsDirectoryAndClosedWhenIdle(t *testing.T) {
 func TestASessionAtWorkIsInterruptedOnce(t *testing.T) {
 	home := t.TempDir()
 	fake := startFakeHerdr(t, home)
-	fake.agents = []map[string]any{{"pane_id": "w1:p1", "agent": "claude", "agent_status": "idle", "terminal_title_stripped": "Oven", "agent_session": map[string]any{"value": "session-1"}}}
+	fake.agents = []map[string]any{{"pane_id": "w1:p1", "agent": "claude", "agent_status": "idle", "terminal_title_stripped": "Oven", "state_change_seq": 1, "agent_session": map[string]any{"value": "session-1"}}}
 	fake.screens["w1:p1"] = "Baking (12s, esc to interrupt)\n> "
 	events := filepath.Join(home, hookEventsPath)
 	if err := os.MkdirAll(filepath.Dir(events), 0o700); err != nil {
@@ -1127,7 +1127,11 @@ func TestASessionAtWorkIsInterruptedOnce(t *testing.T) {
 	}
 	herdr := NewHerdr(home)
 	fake.afterKeys = func(paneId string, _ []string) { fake.screens[paneId] = "Interrupted. What next?\n> " }
-	stopped, err := RunHerdr(t.Context(), herdr, "herdr_interrupt", &HerdrArguments{PaneID: "w1:p1"})
+	seen, err := herdr.session(t.Context(), "w1:p1")
+	if err != nil || seen.CurrentTurnID == "" {
+		t.Fatalf("missing turn: %+v, %v", seen, err)
+	}
+	stopped, err := RunHerdr(t.Context(), herdr, "herdr_interrupt", &HerdrArguments{PaneID: "w1:p1", ExpectedTurnID: seen.CurrentTurnID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1880,4 +1884,26 @@ func TestOpenPrefersFolderThenWorkspaceNameThenAnotherClone(t *testing.T) {
 	fake.mutex.Unlock()
 	check(agents[:1], "clone")
 	check(nil, "")
+}
+
+func TestInterruptRefusesTheNextTurn(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.setAgent("w1:p1", "claude", "working", "session-1", "Baking (esc to interrupt)")
+	herdr := NewHerdr(home)
+	before, err := herdr.session(t.Context(), "w1:p1")
+	if err != nil || before.CurrentTurnID == "" {
+		t.Fatalf("missing turn: %+v, %v", before, err)
+	}
+	fake.setAgent("w1:p1", "claude", "idle", "session-1", "> ")
+	fake.setAgent("w1:p1", "claude", "working", "session-1", "Mixing (esc to interrupt)")
+	arguments := HerdrArguments{PaneID: before.PaneID, ExpectedTurnID: before.CurrentTurnID}
+	if _, err := RunHerdr(t.Context(), herdr, "herdr_interrupt", &arguments); err == nil {
+		t.Error("interrupted a later turn")
+	}
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if len(fake.pressed) != 0 {
+		t.Fatalf("pressed %q", fake.pressed)
+	}
 }

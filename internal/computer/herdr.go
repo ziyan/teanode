@@ -152,6 +152,7 @@ type HerdrSession struct {
 	// screen now: its tab is the active one of the focused workspace.
 	IsTabFocused      bool   `json:"isTabFocused"`
 	CodingAgentKind   string `json:"codingAgentKind"`
+	CurrentTurnID     string `json:"currentTurnId,omitempty"`
 	CodingSessionID   string `json:"codingSessionId"`
 	HerdrSessionState string `json:"herdrSessionState"`
 	// HerdrAgentStatus is what herdr itself said, for when the two
@@ -175,9 +176,10 @@ type HerdrSession struct {
 
 // HerdrArguments are what every herdr action may be given.
 type HerdrArguments struct {
-	PaneID    string `json:"paneId,omitempty"`
-	TurnCount int    `json:"turnCount,omitempty"`
-	LineCount int    `json:"lineCount,omitempty"`
+	PaneID         string `json:"paneId,omitempty"`
+	ExpectedTurnID string `json:"expectedTurnId,omitempty"`
+	TurnCount      int    `json:"turnCount,omitempty"`
+	LineCount      int    `json:"lineCount,omitempty"`
 	// Offset is how many of the newest turns (read) or agents (subagents)
 	// to skip, so that the older ones can be read.
 	Offset int `json:"offset,omitempty"`
@@ -828,6 +830,23 @@ func (self *Herdr) observe(ctx context.Context, agent *herdrAgent, reports map[s
 	case agent.AgentStatus == "idle" || agent.AgentStatus == "done":
 		session.HerdrSessionState = HerdrSessionStateIdle
 	}
+	if session.HerdrSessionState == HerdrSessionStateWorking {
+		// A conversation spans many turns. Use the request when known, otherwise herdr's state change.
+		turnId := ""
+		if lifecycle != nil {
+			turnId = lifecycle.turnId
+		} else if agent.Agent == CodingAgentKindClaude && session.TranscriptPath != "" {
+			if _, startedAt, err := readSessionRequest(session.TranscriptPath); err == nil && startedAt != nil {
+				turnId = startedAt.UTC().Format(time.RFC3339Nano)
+			}
+		}
+		if turnId == "" && agent.StateChangeSequence != 0 {
+			turnId = strconv.FormatInt(agent.StateChangeSequence, 10)
+		}
+		if turnId != "" {
+			session.CurrentTurnID = session.CodingSessionID + "/" + turnId
+		}
+	}
 	if err == nil && session.HerdrSessionState == HerdrSessionStateIdle {
 		session.SuggestedText = self.suggestion(ctx, agent)
 	}
@@ -1112,6 +1131,8 @@ func RunHerdr(ctx context.Context, herdr *Herdr, action string, arguments *Herdr
 		return herdr.open(ctx, arguments)
 	case "herdr_close":
 		return herdr.close(ctx, arguments)
+	case "herdr_turn":
+		return herdr.session(ctx, arguments.PaneID)
 	case "herdr_interrupt":
 		return herdr.interrupt(ctx, arguments)
 	case "herdr_press":
@@ -1792,6 +1813,11 @@ func (self *Herdr) interrupt(ctx context.Context, arguments *HerdrArguments) (*H
 	if session.HerdrSessionState != HerdrSessionStateWorking {
 		return nil, fmt.Errorf("%s is not working, so there is nothing to interrupt", session.named())
 	}
+	if arguments.ExpectedTurnID != "" {
+		if err := self.checkInterrupt(ctx, session, arguments.ExpectedTurnID); err != nil {
+			return nil, err
+		}
+	}
 	if err := self.client.sendKeys(ctx, session.PaneID, []string{"esc"}); err != nil {
 		return nil, fmt.Errorf("cannot interrupt %s: %w", session.named(), err)
 	}
@@ -1810,6 +1836,31 @@ func (self *Herdr) interrupt(ctx context.Context, arguments *HerdrArguments) (*H
 	}
 	self.noteInterrupted(session.PaneID)
 	return self.session(ctx, session.PaneID)
+}
+
+// A full refresh may have spent time reading other panes after this one.
+func (self *Herdr) checkInterrupt(ctx context.Context, session *HerdrSession, expectedTurnId string) error {
+	if session.CurrentTurnID != expectedTurnId {
+		return errors.New("the turn changed, so nothing was interrupted")
+	}
+	self.refreshes.Lock()
+	defer self.refreshes.Unlock()
+	agents, err := self.client.listAgents(ctx)
+	if err != nil {
+		return err
+	}
+	self.findCodexSessions(ctx, agents)
+	for _, agent := range agents {
+		if agent.PaneID == session.PaneID {
+			delete(self.screens, agent.PaneID)
+			current := self.observe(ctx, agent, readHookReports(self.home))
+			if !current.isScreenUnread && current.CurrentTurnID == expectedTurnId && current.HerdrSessionState == HerdrSessionStateWorking && isWorkingOnScreen(self.screens[agent.PaneID].screen) {
+				return nil
+			}
+			break
+		}
+	}
+	return errors.New("cannot confirm the same turn is working, so nothing was interrupted")
 }
 
 // noteInterrupted remembers that a pane's turn was interrupted. No hook says

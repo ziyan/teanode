@@ -91,6 +91,7 @@ func init() {
 					"offset":                     tools.IntegerProperty("list: how many to skip, for the next page; read: how many of the newest turns to skip; subagents: how many of the newest agents to skip; each answer's nextOffset is the next page"),
 					"turn_count":                 tools.IntegerProperty("read: how many turns, 10 by default; the answer gives fewer when they would not fit one answer, and says where to read on"),
 					"herdr_turn_filter":          tools.EnumProperty("read: conversation shows messages, files shows turns with files; omit for all turns", "conversation", "files"),
+					"expected_turn_id":           tools.StringProperty("interrupt: currentTurnId from list or read, so a later turn is left alone"),
 					"before_turn_id":             tools.StringProperty("read: read older turns before the oldest turnId shown, even as new turns arrive"),
 					"should_include_tool_detail": tools.BooleanProperty("read: give each tool call its whole input and what the tool answered, when the one-line summary is not enough"),
 					"file_reference":             tools.StringProperty("file: the herdrFileReference of one of a turn's turnFiles, as read gave it"),
@@ -187,6 +188,7 @@ type herdrArguments struct {
 	Pane                    string   `json:"pane"`
 	TurnCount               int      `json:"turn_count"`
 	HerdrTurnFilter         string   `json:"herdr_turn_filter"`
+	ExpectedTurnID          string   `json:"expected_turn_id"`
 	BeforeTurnID            string   `json:"before_turn_id"`
 	ShouldIncludeToolDetail bool     `json:"should_include_tool_detail"`
 	FileReference           string   `json:"file_reference"`
@@ -345,6 +347,9 @@ func runHerdr(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	case "focus":
 		note = "showed " + asked.PaneID + " on the computer"
 	case "interrupt":
+		if err := PrepareHerdrInterrupt(ctx, attached, asked, arguments.ExpectedTurnID); err != nil {
+			return nil, err
+		}
 		note = "interrupted " + asked.PaneID
 	case "press":
 		asked.KeyNames = arguments.KeyNames
@@ -358,6 +363,24 @@ func runHerdr(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return nil, fmt.Errorf("%q is not one of %s", arguments.Action, strings.Join(herdrToolActions(), ", "))
 	}
 	return carry(ctx, attached, "herdr_"+action, asked, wait, note)
+}
+
+// PrepareHerdrInterrupt pins the turn for both the tool and the API. Older
+// computers cannot answer herdr_turn and would ignore expectedTurnId.
+func PrepareHerdrInterrupt(ctx context.Context, attached tools.Computer, asked *deviceComputer.HerdrArguments, expectedTurnId string) error {
+	answer, err := attached.Ask(ctx, "herdr_turn", asked, herdrWait)
+	if err != nil {
+		return err
+	}
+	var session deviceComputer.HerdrSession
+	if err := json.Unmarshal(answer, &session); err != nil {
+		return err
+	}
+	if session.HerdrSessionState != deviceComputer.HerdrSessionStateWorking || session.CurrentTurnID == "" || (expectedTurnId != "" && expectedTurnId != session.CurrentTurnID) {
+		return errors.New("cannot confirm the same turn is working, so nothing was interrupted")
+	}
+	asked.PaneID, asked.ExpectedTurnID = session.PaneID, session.CurrentTurnID
+	return nil
 }
 
 // herdrFileWait is how long reading one file of a session waits.
@@ -467,6 +490,7 @@ const (
 // to name it, judge it and answer it. Its history file and herdr's own
 // status are left out; read and screen go further.
 type herdrListedSession struct {
+	CurrentTurnID     string                        `json:"currentTurnId,omitempty"`
 	Computer          string                        `json:"computer"`
 	PaneID            string                        `json:"paneId"`
 	PaneName          string                        `json:"paneName"`
@@ -527,7 +551,7 @@ func listHerdr(ctx context.Context, run tools.Run, name string, limit, offset in
 		}
 		for _, session := range listed {
 			sessions = append(sessions, herdrListedSession{
-				Computer: one.Name(), PaneID: session.PaneID, PaneName: session.PaneName,
+				CurrentTurnID: session.CurrentTurnID, Computer: one.Name(), PaneID: session.PaneID, PaneName: session.PaneName,
 				WorkspaceLabel: session.WorkspaceLabel, TabLabel: session.TabLabel, IsTabFocused: session.IsTabFocused,
 				CodingAgentKind: session.CodingAgentKind, HerdrSessionState: session.HerdrSessionState,
 				PaneTitle: session.PaneTitle, WorkingDirectory: session.WorkingDirectory,
