@@ -4,6 +4,8 @@ import TeaNodeKit
 /// CodingAssignStart is what the sheet of giving work opens with.
 struct CodingAssignStart: Hashable {
     var isHandoff = false
+    var sourceSessionId = ""
+    var targetSessionId = ""
     /// The account running low, whose sessions hand off.
     var account: CodingAccount?
 }
@@ -142,6 +144,8 @@ struct CodingAssignSheet: View {
         self.model = model
         _doneText = doneText
         _isHandoff = State(initialValue: start.isHandoff)
+        _sourceId = State(initialValue: start.sourceSessionId)
+        _targetId = State(initialValue: start.targetSessionId)
     }
 
     private var sessions: [CodingTeamSession] { model.team?.sessions ?? [] }

@@ -33,6 +33,26 @@ public struct CodingAccount: Decodable, Hashable, Sendable, Identifiable {
 
     public var id: String { accountKey }
     public var name: String { [CodingTeam.agentName(codingAgentKind), planName].filter { !$0.isEmpty }.joined(separator: " ") }
+
+    public var recoveryAt: String? {
+        let week = usageWindows.first(where: \.isLong)
+        let short = usageWindows.first(where: { !$0.isLong })
+        if isUsedUp == true, let usedUpUntil { return usedUpUntil }
+        if let week, let short, !week.hasReset, !short.hasReset,
+           week.usedPercent >= 100, short.usedPercent >= 100
+        {
+            guard let weekResetAt = week.resetsAt, let shortResetAt = short.resetsAt else {
+                return week.resetsAt ?? short.resetsAt
+            }
+            return (ServerTime.date(weekResetAt) ?? .distantPast) >= (ServerTime.date(shortResetAt) ?? .distantPast)
+                ? weekResetAt : shortResetAt
+        }
+        let isWeekLow = week.map { !$0.hasReset && $0.usedPercent >= 80 } ?? false
+        let isShortLow = short.map { !$0.hasReset && $0.usedPercent >= 80 } ?? false
+        if isWeekLow, !isShortLow || (week?.usedPercent ?? 0) > (short?.usedPercent ?? 0) { return week?.resetsAt }
+        if isShortLow { return short?.resetsAt }
+        return usedUpUntil ?? short?.resetsAt ?? week?.resetsAt
+    }
 }
 
 public struct CodingDisk: Decodable, Hashable, Sendable {
@@ -198,6 +218,36 @@ public struct CodingProjectQuestion: Decodable, Hashable, Sendable, Identifiable
         guard !question.suggestedAnswer.isEmpty else { return question.answerOptions }
         if question.answerOptions.contains(question.suggestedAnswer) { return question.answerOptions }
         return [question.suggestedAnswer] + question.answerOptions
+    }
+}
+
+public struct CodingQuestionReplyDraft: Sendable {
+    private var questionId: String?
+    private var answerText = ""
+
+    public init() {}
+
+    public func answerText(for questionId: String) -> String {
+        self.questionId == questionId ? answerText : ""
+    }
+
+    public mutating func setAnswerText(_ answerText: String, for questionId: String) {
+        self.questionId = questionId
+        self.answerText = answerText
+    }
+}
+
+public struct CodingQuestionPostponement: Sendable {
+    private var deadlines: [String: Date] = [:]
+
+    public init() {}
+
+    public mutating func postpone(id: String, now: Date = .now) {
+        deadlines[id] = now.addingTimeInterval(4 * 60 * 60)
+    }
+
+    public func isPostponed(id: String, now: Date = .now) -> Bool {
+        (deadlines[id] ?? .distantPast) > now
     }
 }
 

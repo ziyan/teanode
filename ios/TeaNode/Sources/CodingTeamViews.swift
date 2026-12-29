@@ -43,6 +43,7 @@ final class CodingTeamModel {
     private var projectVisits: [String: ProjectVisit] = [:]
     /// The questions answered here, which the next read may still have.
     var doneQuestionIds: Set<String> = []
+    var questionPostponement = CodingQuestionPostponement()
     var isWritingAnswer = false
 
     init(connection: Connection) { self.connection = connection }
@@ -124,7 +125,13 @@ final class CodingTeamModel {
     /// those just answered.
     func shownQuestions(projectId: String?) -> [CodingProjectQuestion] {
         let projects = (team?.projects ?? []).filter { projectId == nil || $0.id == projectId }
-        return projects.flatMap(\.shownQuestions).filter { !doneQuestionIds.contains($0.id) }
+        return projects.flatMap(\.shownQuestions).filter {
+            !doneQuestionIds.contains($0.id) && !questionPostponement.isPostponed(id: $0.id)
+        }
+    }
+
+    func postponeQuestion(id: String) {
+        questionPostponement.postpone(id: id)
     }
 }
 
@@ -783,18 +790,17 @@ struct CodingQuestionsScreen: View {
     }
 
     private func postpone(_ shown: CodingProjectQuestion) async {
-        await run(shown) { try await model.connection.postponeCodingQuestion(id: shown.id) }
-        // Not answered: the server shows it again after a while.
-        model.doneQuestionIds.remove(shown.id)
+        await run(shown, isPostponed: true) { try await model.connection.postponeCodingQuestion(id: shown.id) }
     }
 
     /// Runs what deals with the question, then shows the next one.
-    private func run(_ shown: CodingProjectQuestion, _ operation: () async throws -> Void) async {
+    private func run(_ shown: CodingProjectQuestion, isPostponed: Bool = false, _ operation: () async throws -> Void) async {
         isBusy = true
         defer { isBusy = false }
         do {
             try await operation()
-            model.doneQuestionIds.insert(shown.id)
+            if isPostponed { model.postponeQuestion(id: shown.id) }
+            else { model.doneQuestionIds.insert(shown.id) }
             shownId = nil
             await model.load()
             if questions.isEmpty { dismiss() }

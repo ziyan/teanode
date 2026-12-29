@@ -136,6 +136,45 @@ final class HerdrTests: XCTestCase {
         XCTAssertEqual(try sentVariables(fake)["attachmentIds"], .array([.string("a1"), .string("a2")]))
     }
 
+    func testStopSendsTheTurnShownWhenTapped() async throws {
+        let (connection, fake) = try connection(answering: #"{"data":{"InterruptAgentHerdrSession":\#(sessionJSON)}}"#)
+        try await connection.interruptHerdrSession(computer: "laptop", paneId: "w1-2", expectedTurnId: "turn-a")
+        XCTAssertEqual(try sentVariables(fake)["expectedTurnId"], .string("turn-a"))
+        let requestBody = try JSONDecoder().decode([String: JSONValue].self, from: fake.sent[0].httpBody ?? Data())
+        XCTAssertTrue(requestBody["query"]?.stringValue?.contains("expectedTurnId: $expectedTurnId") == true)
+        XCTAssertTrue(requestBody["query"]?.stringValue?.contains("currentTurnId") == true)
+    }
+
+    func testOlderServerCanReadSessionsAndStopWithoutTurnFields() async throws {
+        let sessionJSON = self.sessionJSON
+        let fake = FakeServer { request in
+            let body = (try? JSONDecoder().decode([String: JSONValue].self, from: request.httpBody ?? Data())) ?? [:]
+            let document = body["query"]?.stringValue ?? ""
+            if document.contains("expectedTurnId") {
+                return (200, #"{"errors":[{"message":"Unknown argument expectedTurnId"}]}"#)
+            }
+            if document.contains("currentTurnId") {
+                return (200, #"{"errors":[{"message":"Cannot query field currentTurnId"}]}"#)
+            }
+            if document.contains("ListAgentHerdrSessions") {
+                return (200, #"{"data":{"ListAgentHerdrSessions":{"computerNames":["laptop"],"failedComputerNames":[],"shownQuestionCount":0,"sessions":[]}}}"#)
+            }
+            return (200, #"{"data":{"InterruptAgentHerdrSession":\#(sessionJSON)}}"#)
+        }
+        let account = Account(
+            server: try ServerAddress(parsing: "assistant.example.com"), clientId: "test-client", accessToken: "tnt_test", refreshToken: "",
+            expiresAt: Date().addingTimeInterval(3600), username: "robin")
+        let connection = Connection(account: account, transport: fake)
+        let list = try await connection.herdrSessions()
+        XCTAssertTrue(list.sessions.isEmpty)
+        try await connection.interruptHerdrSession(computer: "laptop", paneId: "w1-2", expectedTurnId: "turn-a")
+        XCTAssertEqual(fake.sent.count, 4)
+        let lastBody = try JSONDecoder().decode([String: JSONValue].self, from: fake.sent[3].httpBody ?? Data())
+        XCTAssertFalse(lastBody["query"]?.stringValue?.contains("currentTurnId") == true)
+        XCTAssertFalse(lastBody["query"]?.stringValue?.contains("expectedTurnId") == true)
+        XCTAssertNil(try sentVariables(fake)["expectedTurnId"])
+    }
+
     func testFocusWatchAndCloseNameTheSession() async throws {
         let expected: [String: JSONValue] = ["computer": .string("laptop"), "paneId": .string("w1-2")]
         let (focusing, focusFake) = try connection(answering: #"{"data":{"FocusAgentHerdrSession":\#(sessionJSON)}}"#)
