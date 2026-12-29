@@ -1,7 +1,9 @@
 # Working in this repository
 
 Entry point for anyone — human or coding agent — making a change here. Read
-`CONTRIBUTING.md` for the conventions; this file is about orientation.
+`CONTRIBUTING.md` for the conventions: its first table says where each rule is and
+what checks it. `docs/team/agent-team.md` says how several sessions work together.
+This file is about orientation.
 
 ## What this program is
 
