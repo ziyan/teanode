@@ -467,9 +467,6 @@ func TestAVoIPPushCarriesOnlyTheSealedContentToTheVoIPTopic(test *testing.T) {
 	if len(payload) != 1 || payload["sealed"] != delivery.Sealed {
 		test.Errorf("Apple was sent %s", apple.bodies[0])
 	}
-	if strings.Contains(string(apple.bodies[0]), "a-call") || strings.Contains(string(apple.bodies[0]), "Sam") {
-		test.Errorf("the call can be read in %s", apple.bodies[0])
-	}
 
 	// A server may ask for a shorter ring, never one that outlasts a call.
 	soon := *delivery

@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ziyan/teanode/internal/agent/privateturn"
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/models/privateturn"
 )
 
 // Handing a piece of work to a run of its own.

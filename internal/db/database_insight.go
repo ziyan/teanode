@@ -11,8 +11,8 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/ziyan/teanode/internal/agent/privateturn"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/models/privateturn"
 )
 
 // InsightOperation is what the agent worked out about messages, and the
