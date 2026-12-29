@@ -83,6 +83,18 @@ type fakeTranscriptionProvider struct {
 	maxInFlight int
 }
 
+func (self *fakeTranscriptionProvider) setDiarizedAnswer(answer func(int, fakeTranscriptionRequest) []fakeTranscriptionSegment) {
+	self.lock.Lock()
+	defer self.lock.Unlock()
+	self.answer = answer
+}
+
+func (self *fakeTranscriptionProvider) setMergeCheckAnswer(answer func(fakeTranscriptionRequest) []fakeTranscriptionSegment) {
+	self.lock.Lock()
+	defer self.lock.Unlock()
+	self.checkAnswer = answer
+}
+
 func newFakeTranscriptionProvider(test *testing.T) *fakeTranscriptionProvider {
 	test.Helper()
 	provider := &fakeTranscriptionProvider{}
