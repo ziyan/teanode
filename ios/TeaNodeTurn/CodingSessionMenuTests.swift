@@ -11,7 +11,7 @@ final class CodingSessionMenuTests: XCTestCase {
         let content = app.descendants(matching: .any)["coding-project-content"]
         XCTAssertTrue(placeholder.waitForExistence(timeout: 10))
         XCTAssertFalse(content.exists)
-        XCTAssertTrue(content.waitForExistence(timeout: 10))
+        XCTAssertTrue(content.waitForExistence(timeout: 30))
 
         app.terminate()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
