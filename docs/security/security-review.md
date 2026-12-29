@@ -1394,8 +1394,8 @@ keeps starting, and `docs/reference/deployment.md` says how to rotate it.
 ## Still open
 
 One, and it is the one that needs a decision rather than a commit: releases
-are verified by checksum and not by signature (SEC-31 above). Everything else
-this pass found is fixed.
+were verified by checksum and not by signature. They are signed since (SEC-31
+above). Everything else this pass found is fixed.
 
 ## What this review did not do
 
