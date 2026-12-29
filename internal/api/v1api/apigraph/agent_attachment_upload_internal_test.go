@@ -2,6 +2,8 @@ package apigraph
 
 import (
 	"bytes"
+	"image"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -179,8 +181,13 @@ func TestAProjectsPictureIsShownOnceItArrives(test *testing.T) {
 	person := world.giveAgent(world.person("lead", models.PermissionAgentUse), true)
 	worker := world.graph.settings.Agent.(*agent.Agent)
 	var project *models.CodingProject
-	names := map[string]string{"notes.png": "<p>not a picture</p>", "beds.png": "\x89PNG\r\n\x1a\n a picture"}
-	for _, name := range []string{"notes.png", "beds.png"} {
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		test.Fatal(err)
+	}
+	shown := ""
+	names := map[string]string{"broken.png": "not a picture", "notes.png": "<p>not a picture</p>", "beds.png": encoded.String(), "short.png": encoded.String()[:encoded.Len()-8]}
+	for _, name := range []string{"beds.png", "notes.png", "broken.png", "short.png"} {
 		var waiting *models.AgentAttachment
 		dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
 			var err error
@@ -209,7 +216,7 @@ func TestAProjectsPictureIsShownOnceItArrives(test *testing.T) {
 			test.Fatal(err)
 		}
 		_ = response.Body.Close()
-		want, shown := http.StatusUnsupportedMediaType, ""
+		want := http.StatusUnsupportedMediaType
 		if name == "beds.png" {
 			want, shown = http.StatusOK, waiting.ID
 		}

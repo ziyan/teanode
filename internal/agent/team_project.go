@@ -133,7 +133,13 @@ func (self *Agent) CodingProjectPage(ctx context.Context, agentId, projectId str
 		}
 	}
 	sessions := view.sessionsOf(project)
-	page.WorkItems, page.WorkFailures, page.IsWorkTruncated = self.projectWork(ctx, agentId, project, sessions, page.SinceAt, isKeptWorkEnough)
+	// The graph always covers a day, even on a second visit today.
+	activityStart := view.observedAt.Add(-changeSinceMost)
+	workSince := page.SinceAt
+	if activityStart.Before(workSince) {
+		workSince = activityStart
+	}
+	page.WorkItems, page.WorkFailures, page.IsWorkTruncated = self.projectWork(ctx, agentId, project, sessions, workSince, isKeptWorkEnough)
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		questions, err := tx.ListCodingQuestions(agentId, project.ID, models.CodingQuestionWaiting, 0)
 		if err != nil {
@@ -146,7 +152,7 @@ func (self *Agent) CodingProjectPage(ctx context.Context, agentId, projectId str
 		if err != nil {
 			return err
 		}
-		samples, err := tx.ListCodingProjectSamples(project.ID, view.observedAt.Add(-changeSinceMost))
+		samples, err := tx.ListCodingProjectSamples(project.ID, activityStart)
 		if err != nil {
 			return err
 		}
@@ -156,6 +162,9 @@ func (self *Agent) CodingProjectPage(ctx context.Context, agentId, projectId str
 	}); err != nil {
 		return nil, err
 	}
+	page.WorkItems = slices.DeleteFunc(page.WorkItems, func(item *TeamWorkItem) bool {
+		return item.TeamWorkState == TeamWorkMerged && !item.MergedAt.After(page.SinceAt)
+	})
 	for _, session := range sessions {
 		if session.CodingGoalState == computer.CodingGoalStateMet && session.LastWrittenAt != nil && session.LastWrittenAt.After(page.SinceAt) {
 			page.MetGoalSessionNames = append(page.MetGoalSessionNames, session.SessionName)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/ziyan/teanode/internal/config"
 	"io"
 	"mime"
 	"net/http"
@@ -16,8 +15,10 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	photopicture "github.com/ziyan/teanode/internal/picture"
 )
 
 // A program sending the person a file for their main chat uploads its bytes
@@ -73,9 +74,13 @@ func (self *graph) agentAttachmentUploadView(response http.ResponseWriter, reque
 		declared = request.Header.Get("Content-Type")
 	}
 	contentType := contentTypeOf(attachment.Name, declared, content)
-	if isForCodingProject && !isShownPicture(contentType) {
-		writeJSON(response, http.StatusUnsupportedMediaType, map[string]string{"error": "the picture of a project is a PNG, JPEG, WebP or GIF"})
-		return
+	if isForCodingProject {
+		// A report gives only a filename. Verify the bytes before replacing the previous picture.
+		contentType = http.DetectContentType(content)
+		if _, err := photopicture.Decode(content); err != nil || !isShownPicture(contentType) {
+			writeJSON(response, http.StatusUnsupportedMediaType, map[string]string{"error": "the picture of a project is a PNG, JPEG, WebP or GIF"})
+			return
+		}
 	}
 	ctx := request.Context()
 	// The bytes go before the row says they are there: a row that says so

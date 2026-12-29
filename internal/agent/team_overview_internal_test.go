@@ -141,6 +141,44 @@ func TestAProjectSaysWhatIsNewSinceThePersonLooked(t *testing.T) {
 	}
 }
 
+func TestProjectActivityWithoutALeadOrWatch(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	fixture.change(t, &CodingProjectChange{LeadPaneID: pointerTo("")})
+	fixture.look(time.Now().Add(-time.Minute))
+	page, err := fixture.worker.CodingProjectPage(t.Context(), fixture.agent.ID, "KIT", nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(page.Activity.WorkingSessionCounts, func(count *float64) bool { return count != nil && *count == 1 }) {
+		t.Fatal("the session working in the repository is missing from the graph")
+	}
+}
+
+func TestProjectActivityIncludesMergesBeforeTheLastVisit(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	now := time.Now().Truncate(time.Second)
+	earlier, later := now.Add(-2*time.Hour), now.Add(-time.Minute)
+	fixture.world.change(func() {
+		fixture.world.work = computer.RepositoryWork{RepositoryURL: kitchenRepository,
+			MergedChanges: []*computer.RepositoryChange{
+				{ChangeURL: kitchenRepository + "/pull/1", MergedAt: &earlier},
+				{ChangeURL: kitchenRepository + "/pull/2", MergedAt: &later},
+			}}
+	})
+	page, err := fixture.worker.CodingProjectPage(t.Context(), fixture.agent.ID, "KIT", pointerTo(now.Add(-time.Hour)), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.WorkItems) != 1 || !page.WorkItems[0].MergedAt.Equal(later) {
+		t.Fatalf("only the later merge belongs in the list: %+v", page.WorkItems)
+	}
+	if !slices.EqualFunc(page.Activity.MergedAts, []time.Time{earlier, later}, time.Time.Equal) {
+		t.Fatalf("both merges belong on the graph: %v", page.Activity.MergedAts)
+	}
+}
+
 func TestAProjectIsPausedWhileItsPlanIsUsedUp(t *testing.T) {
 	t.Parallel()
 	fixture := newTeamFixture(t)
@@ -206,7 +244,7 @@ func TestTheStatusCardShowsWhatTheLeadReported(t *testing.T) {
 	fixture := newTeamFixture(t)
 	fixture.useFeed(t)
 	fixture.change(t, &CodingProjectChange{StatusUpdateMinutes: pointerTo(15)})
-	asked, err := fixture.worker.AskCodingQuestion(t.Context(), fixture.agent.ID, &CodingQuestionAsk{ProjectSaid: "KIT", PaneID: "Planner", QuestionText: "Which tap?", AnswerOptions: []string{"Brass", "Steel"}})
+	asked, err := fixture.worker.AskCodingQuestion(t.Context(), fixture.agent.ID, &CodingQuestionAsk{ProjectSaid: "KIT", PaneID: "Planner", QuestionText: "Which tap?", IsUrgent: true, AnswerOptions: []string{"Brass", "Steel"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,6 +279,23 @@ func TestTheStatusCardShowsWhatTheLeadReported(t *testing.T) {
 	layout := content()
 	if *layout.ProgressFraction != 0.6 || layout.HeadlineText != "The oven is in." || len(layout.ProjectSteps) != 2 || layout.Question == nil || layout.Question.QuestionLabel != "KIT-1" || len(layout.Question.AnswerOptions) != 2 {
 		t.Fatalf("drawn from %+v", layout)
+	}
+	if _, err := fixture.worker.PostponeCodingQuestion(t.Context(), fixture.agent.ID, asked.Question.QuestionLabel); err != nil {
+		t.Fatal(err)
+	}
+	if layout := content(); layout.Question != nil || layout.HeadlineText == "" {
+		t.Fatal("a postponed question should be off the card")
+	}
+	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
+		if _, err := tx.UpdateCodingQuestion(fixture.agent.ID, asked.Question.Question.ID, func(question *models.CodingQuestion) error {
+			question.PostponedAt = pointerTo(time.Now().Add(-codingQuestionPutOff))
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if layout := content(); layout.Question == nil || layout.Question.IsUrgent {
+		t.Fatal("the question should return without urgency")
 	}
 	if _, err := fixture.worker.AnswerCodingQuestion(t.Context(), fixture.agent.ID, asked.Question.QuestionLabel, "Brass", "a test"); err != nil {
 		t.Fatal(err)

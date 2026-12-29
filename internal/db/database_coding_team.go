@@ -66,8 +66,7 @@ type CodingTeamOperation interface {
 	// it was taken away meanwhile.
 	UpdateCodingWatch(agentId, watchId string, modify func(*models.CodingWatch) error) (*models.CodingWatch, error)
 	DeleteCodingWatch(agentId, watchId string) error
-	// ListLedCodingProjects is every project, of any agent, that has a lead.
-	ListLedCodingProjects() ([]*models.CodingProject, error)
+	ListCodingProjectOwners() ([]CodingProjectOwner, error)
 	// ListCodingWatches is the agent's watches, or with agentId empty every
 	// one there is, the oldest first.
 	ListCodingWatches(agentId string) ([]*models.CodingWatch, error)
@@ -478,12 +477,18 @@ func (self *transaction) ListCodingProjectsToTend() ([]*models.CodingProject, er
 	return codingRows(found, (*codingProjectModel).toModel), nil
 }
 
-func (self *transaction) ListLedCodingProjects() ([]*models.CodingProject, error) {
-	var found []codingProjectModel
-	if err := self.tx.Where(`"lead_pane_id" <> ''`).Order(`"id" ASC`).Find(&found).Error; err != nil {
-		return nil, err
-	}
-	return codingRows(found, (*codingProjectModel).toModel), nil
+// CodingProjectOwner is an agent whose projects are sampled, and whether a
+// lead needs to hear about changes between samples.
+type CodingProjectOwner struct {
+	AgentID string
+	HasLead bool
+}
+
+func (self *transaction) ListCodingProjectOwners() ([]CodingProjectOwner, error) {
+	var owners []CodingProjectOwner
+	err := self.tx.Model(&codingProjectModel{}).Select(`"agent_id", BOOL_OR("lead_pane_id" <> '') AS "has_lead"`).
+		Group("agent_id").Order("agent_id").Scan(&owners).Error
+	return owners, err
 }
 
 // codingRows is rows as the models the rest of the program uses.

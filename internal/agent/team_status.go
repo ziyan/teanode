@@ -112,8 +112,8 @@ func (self *feedProjectLayout) bodyIn(language string) string {
 	return strings.TrimSpace(strings.Join(lines, "\n\n"))
 }
 
-// CurrentProjectLayout is a status card's content without its question when
-// nobody waits for the answer any more.
+// CurrentProjectLayout is a status card's content without an answered, withdrawn
+// or postponed question.
 func CurrentProjectLayout(tx db.Transaction, item *models.AgentFeedItem) (string, error) {
 	if item.FeedCardLayout != models.FeedLayoutProject {
 		return item.LayoutContent, nil
@@ -126,10 +126,13 @@ func CurrentProjectLayout(tx db.Transaction, item *models.AgentFeedItem) (string
 	if err != nil {
 		return "", err
 	}
-	if question != nil && question.QuestionStatus == models.CodingQuestionWaiting {
+	if question == nil || question.QuestionStatus != models.CodingQuestionWaiting || isCodingQuestionPostponed(question, time.Now()) {
+		layout.Question = nil
+	} else if layout.Question.IsUrgent != question.IsUrgent {
+		layout.Question.IsUrgent = question.IsUrgent
+	} else {
 		return item.LayoutContent, nil
 	}
-	layout.Question = nil
 	encoded, err := json.Marshal(&layout)
 	return string(encoded), err
 }

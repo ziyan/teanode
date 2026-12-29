@@ -762,6 +762,10 @@ func (self *Agent) teamProjectOf(view *teamView, project *models.CodingProject, 
 	return one
 }
 
+func isCodingQuestionPostponed(question *models.CodingQuestion, now time.Time) bool {
+	return question.PostponedAt != nil && now.Sub(*question.PostponedAt) < codingQuestionPutOff
+}
+
 // shownCodingQuestions are the project's questions to answer now, out of the
 // waiting ones in their order, and how many are held back: every urgent one,
 // and the first of the rest up to the project's number. One the person put off
@@ -774,7 +778,7 @@ func shownCodingQuestions(project *models.CodingProject, waiting []*models.Codin
 		case question.ProjectID != project.ID:
 		case question.IsUrgent:
 			shown = append(shown, question)
-		case question.PostponedAt != nil && now.Sub(*question.PostponedAt) < codingQuestionPutOff:
+		case isCodingQuestionPostponed(question, now):
 			laterCount++
 		case shownCount < project.QuestionsShownMost:
 			shown = append(shown, question)
