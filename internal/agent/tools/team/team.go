@@ -50,7 +50,7 @@ func init() {
 				"answer_options":      tools.ArrayProperty("ask: up to six short answers to choose from", tools.StringProperty("an answer")),
 				"urgent":              tools.BooleanProperty("ask: it cannot wait its turn; shown at once"),
 				"progress_fraction":   tools.NumberProperty("progress: how far the session is, from 0 to 1; leave it out to take away what was said"),
-				"progress_text":       tools.StringProperty("progress: where that is, in a few words"),
+				"progress_text":       tools.StringProperty("progress: the status shown beside it, at most 80 characters: what stage the work is at and what it waits for, such as \"implemented, waiting for the tests\"; needed with progress_fraction"),
 				"facts":               tools.ArrayProperty("publish: up to eight figures, which replace those shown", tools.Object(map[string]any{"label": tools.StringProperty("what it is"), "value": tools.StringProperty("its value, with a unit")}, "label", "value")),
 				"projects":            tools.ArrayProperty("order_projects: the projects, the most important first", tools.StringProperty("a project's name or key")),
 				"project_name":        tools.StringProperty("save_project: its name"),

@@ -33,9 +33,9 @@ Then end your turn, or go on with other work. TeaNode types one line into this s
 
 ## Saying how far you are
 
-    teanode team progress 0.4 "<where you are, in a few words>"
+    teanode team progress 0.7 "implemented, waiting for the tests"
 
-The person sees it as a bar. Say it when you begin a piece of work (0), after each step that finishes, and when all of it is done (1). It is your own honest estimate of the whole goal, checks and merge included: let it go down when you find more to do. Not more often than the work moves, and never a turn only for this.
+The person sees it as a bar with the status under it. The status explains the number: what stage the work is at and what it waits for, in a few words anybody understands (at most 80 characters). "in review", "tests failing, fixing two", "merged, deploying". Not your last message, not a list of what you did, no ticket numbers alone. Say it when you begin a piece of work (0), after each step that finishes, and when all of it is done (1). It is your own honest estimate of the whole goal, checks and merge included: let it go down when you find more to do. Not more often than the work moves, and never a turn only for this.
 
 ## Leading a project
 

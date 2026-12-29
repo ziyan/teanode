@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"path"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -417,25 +416,17 @@ func (self *teamView) sortIntoProjects() {
 			}
 		}
 	}
-	// The lead first, then those that need a look, then those at work, each
-	// by name.
-	rank := func(session *TeamSession) int {
-		switch {
-		case session.IsLead:
-			return 0
-		case session.TeamAttention != "":
+	// The lead first, then by name: an order that followed what each does moved
+	// a session away while it was looked at.
+	slices.SortStableFunc(self.sessions, func(left, right *TeamSession) int {
+		if left.IsLead != right.IsLead {
+			if left.IsLead {
+				return -1
+			}
 			return 1
-		case session.HerdrSessionState == computer.HerdrSessionStateWorking:
-			return 2
 		}
-		return 3
-	}
-	sort.SliceStable(self.sessions, func(left, right int) bool {
-		first, second := self.sessions[left], self.sessions[right]
-		if rank(first) != rank(second) {
-			return rank(first) < rank(second)
-		}
-		return strings.ToLower(first.SessionName) < strings.ToLower(second.SessionName)
+		return cmp.Or(strings.Compare(strings.ToLower(left.SessionName), strings.ToLower(right.SessionName)),
+			strings.Compare(left.ComputerName, right.ComputerName), strings.Compare(left.PaneID, right.PaneID))
 	})
 }
 

@@ -58,8 +58,10 @@ shows on its screen comes before all questions, since that session stands still.
 
 ## Progress
 
-`teanode team progress 0.6 "writing the tests"` is a session's own estimate, from
-0 to 1, and is drawn as a bar beside it. The skill asks for it at the start, after
+`teanode team progress 0.6 "implemented, waiting for the tests"` is a session's own
+estimate, from 0 to 1, and is drawn as a bar beside it. The status explains the
+number: the stage the work is at and what it waits for, in at most 80 characters.
+A number without one is refused. The skill asks for it at the start, after
 each step and at the end; nothing is guessed for a session that does not say. It
 is the only thing of a session's that is stored, by its conversation and its name:
 another conversation in the pane, a new name or newly assigned work begins it

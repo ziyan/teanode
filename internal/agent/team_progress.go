@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
@@ -13,7 +14,9 @@ import (
 // How far a session is with its work, by its own estimate. Nobody else can
 // tell, so there is none until the session says so.
 
-const progressCharacters = 120
+// progressCharacters is as long as the status beside the bar may be: it is read
+// at a glance, on a phone.
+const progressCharacters = 80
 
 // addProgress gives each session what it said last, unless that was another
 // conversation in its pane, or was said of other work, under another name.
@@ -37,6 +40,14 @@ func (self *Agent) ReportCodingProgress(ctx context.Context, agentId, computerNa
 	if progressFraction != nil && (math.IsNaN(*progressFraction) || *progressFraction < 0 || *progressFraction > 1) {
 		return nil, teamRefusal("progress is a number from 0 to 1: 0.6 when a little over half is done, 1 when all of it is")
 	}
+	progressText = strings.Join(strings.Fields(typableText(progressText)), " ")
+	switch count := utf8.RuneCountInString(progressText); {
+	case progressFraction == nil:
+	case count == 0:
+		return nil, teamRefusal("say with it, in a few words, what stage the work is at and what it waits for: \"implemented, waiting for the tests\"")
+	case count > progressCharacters:
+		return nil, teamRefusal("the status is %d characters and may have %d: only what stage the work is at and what it waits for, such as \"implemented, waiting for the tests\"", count, progressCharacters)
+	}
 	view, err := self.viewTeam(ctx, agentId)
 	if err != nil {
 		return nil, err
@@ -51,7 +62,7 @@ func (self *Agent) ReportCodingProgress(ctx context.Context, agentId, computerNa
 			return tx.DeleteCodingProgress(agentId, session.ComputerName, session.PaneID)
 		}
 		progress, err := tx.SetCodingProgress(&models.CodingProgress{AgentID: agentId, ComputerName: session.ComputerName, PaneID: session.PaneID, CodingSessionID: session.CodingSessionID,
-			SessionName: session.SessionName, ProgressFraction: *progressFraction, ProgressText: cutMarked(strings.Join(strings.Fields(typableText(progressText)), " "), progressCharacters)})
+			SessionName: session.SessionName, ProgressFraction: *progressFraction, ProgressText: progressText})
 		if err != nil {
 			return err
 		}

@@ -380,7 +380,7 @@ struct CodingTeamSessionLink: View {
                         .lineLimit(isShort ? 2 : 3)
                 }
                 if let fraction = session.progressFraction {
-                    CodingProgressBar(fraction: fraction, words: isShort ? "" : session.progressText ?? "")
+                    CodingProgressBar(fraction: fraction, words: session.progressText ?? "")
                 }
                 if !unsaidChanges.isEmpty {
                     CodingChangeLinks(changes: unsaidChanges)

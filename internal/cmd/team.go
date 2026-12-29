@@ -91,7 +91,7 @@ func NewTeamCommand() *cli.Command {
 				},
 				Action: runTeamWatch,
 			},
-			{Name: "progress", Usage: "say how far this session is with its work, from 0 to 1, and where that is in a few words", ArgsUsage: "<0 to 1> [text]", Flags: []cli.Flag{
+			{Name: "progress", Usage: "say how far this session is with its work, from 0 to 1, with a short status such as \"implemented, waiting for the tests\"", ArgsUsage: "<0 to 1> <status>", Flags: []cli.Flag{
 				&cli.BoolFlag{Name: "clear", Usage: "take away what was said"},
 				&cli.StringFlag{Name: "session", Usage: "the session it is about; the one this runs in by default"}, JSONFlag()}, Action: runTeamProgress},
 			{Name: "publish", Usage: "show a project's own figures, each as label=value; they replace those shown", ArgsUsage: "<project> [label=value]...", Flags: []cli.Flag{JSONFlag()}, Action: runTeamPublish},

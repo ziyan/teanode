@@ -791,6 +791,12 @@ func TestASessionSaysHowFarItIs(t *testing.T) {
 			t.Fatalf("%v is not from 0 to 1: %v", fraction, err)
 		}
 	}
+	fraction := 0.5
+	for _, status := range []string{"", " \n", strings.Repeat("tile ", 40)} {
+		if _, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "p3", &fraction, status); !errors.Is(err, ErrTeamRefused) {
+			t.Fatalf("a short status goes with it, not %q: %v", status, err)
+		}
+	}
 	for _, fraction := range []float64{0.6, 0.5} {
 		if err := report(fraction); err != nil {
 			t.Fatal(err)
@@ -876,5 +882,34 @@ func TestABlockedGoalIsItsLeadsToPutRight(t *testing.T) {
 		if session.PaneID == "p2" && session.TeamAttention != TeamAttentionGoalFailed {
 			t.Fatalf("nobody else would look: %+v", session)
 		}
+	}
+}
+
+func TestSessionsKeepTheirPlaceWhateverTheyDo(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	order := func() []string {
+		t.Helper()
+		fixture.worker.forgetTeamReports(fixture.agent.ID)
+		team, err := fixture.worker.CodingTeam(t.Context(), fixture.agent.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, session := range team.Projects[0].Sessions {
+			names = append(names, session.SessionName)
+		}
+		return names
+	}
+	expected := []string{"Planner", "Oven", "Sink"}
+	if names := order(); !slices.Equal(names, expected) {
+		t.Fatalf("the lead, then by name: %v", names)
+	}
+	fixture.world.change(func() {
+		fixture.world.session("p2").HerdrSessionState = computer.HerdrSessionStateIdle
+		fixture.world.session("p3").HerdrSessionState = computer.HerdrSessionStateAsking
+	})
+	if names := order(); !slices.Equal(names, expected) {
+		t.Fatalf("the same when others work or ask: %v", names)
 	}
 }
