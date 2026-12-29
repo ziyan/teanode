@@ -414,10 +414,8 @@ func TestTheToolReadsOnlyThePersonsOwnHealth(t *testing.T) {
 	}
 }
 
-// Health is read only in the person's own conversations in the app and on the
-// dashboard: over Telegram or Discord, and in a chat room with other members,
-// every action but set_up answers in one sentence and reads nothing, however
-// the switch is set.
+// In a chat room with other members every action but set_up answers
+// in one sentence and reads nothing, however the switch is set.
 func TestHealthIsNotReadWhereOthersCouldReadTheAnswer(t *testing.T) {
 	operations := &routing{answers: map[string]string{
 		"ReadHealthSettings": switchOn,
@@ -425,16 +423,14 @@ func TestHealthIsNotReadWhereOthersCouldReadTheAnswer(t *testing.T) {
 		"ListHealthTypes":    `[]`,
 		"ListHealthSamples":  heartRateSamples("null"),
 	}}
-	runs := map[string]tools.Run{"Telegram": &fakeRun{operations: operations, surface: "telegram"}, "Discord": &fakeRun{operations: operations, surface: "discord"}, "a chat room": chattingRun{&fakeRun{operations: operations, surface: "chat"}}}
-	for name, run := range runs {
-		for action, arguments := range map[string]string{"types": `{}`, "summary": `{"health_type":"stepCount"}`, "samples": `{"health_type":"heartRate"}`} {
-			content, _, err := act(t, run, action, arguments)
-			if err != nil {
-				t.Fatalf("%s %s: %s", name, action, err)
-			}
-			if content != elsewhereWords {
-				t.Errorf("%s %s answered %q", name, action, content)
-			}
+	run := chattingRun{&fakeRun{operations: operations, surface: "chat"}}
+	for action, arguments := range map[string]string{"types": `{}`, "summary": `{"health_type":"stepCount"}`, "samples": `{"health_type":"heartRate"}`} {
+		content, _, err := act(t, run, action, arguments)
+		if err != nil {
+			t.Fatalf("%s: %s", action, err)
+		}
+		if content != elsewhereWords {
+			t.Errorf("%s answered %q", action, content)
 		}
 	}
 	for _, operation := range []string{"ReadHealthSummary", "ListHealthTypes", "ListHealthSamples"} {
@@ -443,11 +439,9 @@ func TestHealthIsNotReadWhereOthersCouldReadTheAnswer(t *testing.T) {
 		}
 	}
 	// Setting up is not reading, so it still answers where to go.
-	for name, run := range runs {
-		content, _, err := act(t, run, "set_up", `{}`)
-		if err != nil || content == elsewhereWords {
-			t.Errorf("%s set_up: %q, %v", name, content, err)
-		}
+	content, _, err := act(t, run, "set_up", `{}`)
+	if err != nil || content == elsewhereWords {
+		t.Errorf("set_up: %q, %v", content, err)
 	}
 	// The app and the dashboard still read.
 	for _, surface := range []string{"", "drawer", "ios"} {

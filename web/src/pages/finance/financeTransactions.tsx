@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { graphql } from '../../api'
 import { ErrorMessage, Tag } from '../../components/common'
 import { usePageInAddress } from '../../components/pager'
@@ -184,7 +184,7 @@ export function FinanceTransactionsSection() {
   const words = useFinanceWords()
   const isDesktop = useIsDesktop()
   const categoryName = useSpendingCategoryDisplayName()
-  const [search, setSearch] = useSearchParams()
+  const [search, setSearch] = useAddressParameters()
   const filters = useMemo(() => transactionFiltersFromSearch(search), [search])
   const setFilters = (change: (previous: TransactionFilters) => TransactionFilters) =>
     setSearch(

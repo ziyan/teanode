@@ -6,7 +6,7 @@ import (
 )
 
 // Locating is a run that can ask the browser the person is writing in
-// where it is. A run anywhere else -- a terminal, a chat app, a mail, a
+// where it is. A run anywhere else -- a terminal, a mail, a
 // run with nobody present -- says so instead of guessing.
 type Locating interface {
 	// CanLocate says whether there is a browser or an app to ask at all in

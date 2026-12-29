@@ -3,7 +3,7 @@ package agent
 import "strings"
 
 // A surface is where a turn's words reach the person: the dashboard, a
-// phone, a terminal, a mail, a chat app. Everything the prompt says because
+// phone, a terminal, or a mail. Everything the prompt says because
 // of it is here, in one entry: the situation's line on where the turn is
 // happening, the block after the history on how to write for it, and
 // whether it draws suggested replies. A new surface is one entry.
@@ -37,7 +37,7 @@ type surface struct {
 	// hasReactions says the surface draws the emoji the agent puts on the
 	// person's message, live: the dashboard's drawer and the iPhone app.
 	// Not a call or Siri, which show no message to draw one on, and not a
-	// terminal, a mail or a chat app, which have no live event for one.
+	// terminal or a mail, which have no live event for one.
 	hasReactions bool
 }
 
@@ -144,18 +144,6 @@ var surfaces = map[string]surface{
 	"mail": {
 		situationLine: talkingThrough("mail"),
 		overlay:       "<surface>\nThe answer goes out as a mail message: plain paragraphs, and the first line is its subject.\n</surface>",
-	},
-	// A chat app is sent through its own Markdown: Telegram's older one,
-	// which the bot converts to, and Discord's, which is the common one. A
-	// mail: or memory: link is made an address of the dashboard there, or
-	// its words alone when the server has no name.
-	"telegram": {
-		situationLine: "You are talking through Telegram.",
-		overlay:       "<surface>\nTelegram on a phone: short, plain paragraphs, no tables, no headings; a list is one item per line. Bold, italics, `code` and web links show. A mail: or memory: link opens in the dashboard, so name what it is as well. Something you make (a page, a chart) reaches them as a file.\n</surface>",
-	},
-	"discord": {
-		situationLine: "You are talking through Discord.",
-		overlay:       "<surface>\nDiscord: short paragraphs, no tables; a list is one item per line. Bold, italics, `code`, code blocks and web links show. A mail: or memory: link opens in the dashboard, so name what it is as well. Something you make (a page, a chart) reaches them as a file.\n</surface>",
 	},
 	"mcp": {
 		situationLine: "You are answering a program that reached you through the Model Context Protocol, for the person.",

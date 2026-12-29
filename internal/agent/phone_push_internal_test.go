@@ -289,7 +289,6 @@ func TestThePhoneIsToldOfAnswersNobodyIsThereToRead(t *testing.T) {
 		{"asked in the main chat over the API", run("api", main, "Summarize the week."), false},
 		{"asked in a side chat on the dashboard", run("drawer", side, "Draft the reply."), false},
 		{"asked on a call", run("voice", main, "What is on today?"), false},
-		{"asked from a linked chat", run("telegram", main, "What is on today?"), false},
 		{"the agent's own turn", run("drawer", main, models.ScheduleMarker+" the morning brief"), false},
 	}
 	for _, testCase := range cases {

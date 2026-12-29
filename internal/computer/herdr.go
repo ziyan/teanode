@@ -1,6 +1,7 @@
 package computer
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -136,6 +137,8 @@ type HerdrSession struct {
 	// The id says nothing to a person; this is what is shown, and either
 	// names a pane to every action.
 	PaneName string `json:"paneName"`
+	// OpenPlacement explains why open chose this workspace.
+	OpenPlacement string `json:"openPlacement,omitempty"`
 	// The workspace and tab the pane is in, as herdr numbers and labels
 	// them; empty when herdr's lists could not be read.
 	WorkspaceID     string `json:"workspaceId"`
@@ -159,6 +162,9 @@ type HerdrSession struct {
 	// IsWatched says somebody asked to be told when it next finishes.
 	IsWatched bool           `json:"isWatched,omitempty"`
 	Question  *HerdrQuestion `json:"question,omitempty"`
+	// SuggestedText is what the coding agent suggests to say next, while it
+	// is idle.
+	SuggestedText string `json:"suggestedText,omitempty"`
 
 	// isScreenUnread says the screen could not be read this time, so what
 	// was seen of the pane before stands.
@@ -182,8 +188,11 @@ type HerdrArguments struct {
 	ShouldIncludeToolDetail bool `json:"shouldIncludeToolDetail,omitempty"`
 	// ShouldKeepColor asks for the screen with its colors, as the codes
 	// that select them and nothing else a terminal would act on.
-	ShouldKeepColor     bool   `json:"shouldKeepColor,omitempty"`
-	Text                string `json:"text,omitempty"`
+	ShouldKeepColor bool   `json:"shouldKeepColor,omitempty"`
+	Text            string `json:"text,omitempty"`
+	// ShouldKeepDraft has a send refused while the input holds a message that
+	// somebody has not finished: the text and enter would send it with theirs.
+	ShouldKeepDraft     bool   `json:"shouldKeepDraft,omitempty"`
 	WaitSeconds         int    `json:"waitSeconds,omitempty"`
 	QuestionFingerprint string `json:"questionFingerprint,omitempty"`
 	OptionNumbers       []int  `json:"optionNumbers,omitempty"`
@@ -320,6 +329,8 @@ type Herdr struct {
 	// to one question are not both pressed: the second finds the question
 	// gone.
 	answering map[string]*sync.Mutex
+	// unsent are the words last found in the panes' inputs, by pane.
+	unsent map[string]unsentWords
 	// screens are the panes' screens as last read by a look, by pane, held
 	// with refreshes.
 	screens map[string]*herdrKeptScreen
@@ -429,7 +440,7 @@ func (self *Herdr) saveWatchesLocked() {
 func NewHerdr(home string) *Herdr {
 	return &Herdr{client: newHerdrClient(home), home: home, sessions: map[string]*HerdrSession{},
 		appearances: loadAppearances(home), watches: loadWatches(home), answers: map[string]string{},
-		answering: map[string]*sync.Mutex{}, screens: map[string]*herdrKeptScreen{},
+		answering: map[string]*sync.Mutex{}, unsent: map[string]unsentWords{}, screens: map[string]*herdrKeptScreen{},
 		foundSessions: map[string]*herdrFoundSession{}, checkedSessions: map[string]*herdrCheckedSession{}, sentPrompts: map[string][]*herdrSentPrompt{}, team: newTeamReader()}
 }
 
@@ -808,6 +819,9 @@ func (self *Herdr) observe(ctx context.Context, agent *herdrAgent, reports map[s
 	case agent.AgentStatus == "idle" || agent.AgentStatus == "done":
 		session.HerdrSessionState = HerdrSessionStateIdle
 	}
+	if err == nil && session.HerdrSessionState == HerdrSessionStateIdle {
+		session.SuggestedText = self.suggestion(ctx, agent)
+	}
 	return session
 }
 
@@ -818,6 +832,32 @@ type herdrKeptScreen struct {
 	err     error
 	readAt  time.Time
 	stateOf string
+
+	// suggestedText is what the agent suggests on this screen, once looked for.
+	suggestedText         string
+	isSuggestionLookedFor bool
+}
+
+// suggestion is what the agent suggests on the screen last read of it. Only its
+// color tells it from typed words, so a screen with words in the input is read
+// once more, with colors. Called with refreshes held.
+func (self *Herdr) suggestion(ctx context.Context, agent *herdrAgent) string {
+	kept := self.screens[agent.PaneID]
+	if kept == nil {
+		return ""
+	}
+	if kept.isSuggestionLookedFor {
+		return kept.suggestedText
+	}
+	kept.isSuggestionLookedFor = true
+	input, isPrompt := promptInput(agent.Agent, kept.screen)
+	if !isPrompt || !slices.ContainsFunc(input, func(line screenLine) bool { return inputWords(line.shown) != "" }) {
+		return ""
+	}
+	if colored, err := self.client.readAgentColored(ctx, agent.PaneID, "visible"); err == nil {
+		kept.suggestedText = suggestedText(agent.Agent, colored)
+	}
+	return kept.suggestedText
 }
 
 // visibleScreen is what the pane shows, read again only when something
@@ -1279,6 +1319,15 @@ func (self *Herdr) send(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 			return nil, fmt.Errorf("%s is asking a question; answer it first", session.named())
 		}
 	}
+	if arguments.ShouldKeepDraft {
+		screen, err := self.client.readAgentColored(ctx, session.PaneID, "visible")
+		if err != nil {
+			return nil, fmt.Errorf("cannot check whether somebody is writing in %s: %w", session.named(), err)
+		}
+		if self.isBeingWrittenIn(session.PaneID, session.CodingAgentKind, screen, time.Now()) {
+			return nil, fmt.Errorf("%s has an unfinished message or a menu open; it has to be sent, cleared or answered first", session.named())
+		}
+	}
 	text := strings.TrimSpace(arguments.Text)
 	var filePaths []string
 	isEnterPressedAgain := false
@@ -1513,15 +1562,37 @@ func herdrAgentNameOf(label string) string {
 	return strings.Trim(herdrAgentNamePattern.ReplaceAllString(strings.ToLower(strings.TrimSpace(label)), "-"), "-")
 }
 
-// open starts a coding agent in a pane of its own, in a directory of the
-// person's: a new tab of the workspace named after the directory when there
-// is one, a new workspace otherwise, so it is found where the person would
-// look. A coding agent that stops at a question as it starts (whether to
-// trust the folder) is open, and asking it.
-//
-// Given a pane, it opens beside that pane instead: a new tab in the pane's
-// workspace, in its directory and with its coding agent unless the
-// arguments say otherwise.
+func (self *Herdr) workspaceForOpen(ctx context.Context, directory string, agents []*herdrAgent) (string, string, error) {
+	for _, agent := range agents {
+		if agent.WorkspaceID != "" && filepath.Clean(cmp.Or(agent.ForegroundCwd, agent.Cwd)) == filepath.Clean(directory) {
+			return agent.WorkspaceID, "new tab in the same folder", nil
+		}
+	}
+	workspaces, err := self.client.listWorkspaces(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	for _, workspace := range workspaces {
+		if strings.EqualFold(strings.TrimSpace(workspace.Label), filepath.Base(directory)) {
+			return workspace.WorkspaceID, "new tab in the workspace named after the folder", nil
+		}
+	}
+	self.team.mutex.Lock()
+	defer self.team.mutex.Unlock()
+	now := time.Now()
+	if repository := self.team.repositoryOf(ctx, directory, now); repository != "" {
+		for _, agent := range agents {
+			if agent.WorkspaceID != "" && self.team.repositoryOf(ctx, cmp.Or(agent.ForegroundCwd, agent.Cwd), now) == repository {
+				return agent.WorkspaceID, "new tab in the same repository", nil
+			}
+		}
+	}
+	return "", "new workspace", nil
+}
+
+// open uses the named pane's defaults only for arguments left out.
+// A coding agent that stops at a question as it starts (whether to trust
+// the folder) is open, and asking it.
 func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrSession, error) {
 	kind := strings.ToLower(strings.TrimSpace(arguments.CodingAgentKind))
 	directory := strings.TrimSpace(arguments.Directory)
@@ -1552,18 +1623,15 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	if info, err := os.Stat(directory); err != nil || !info.IsDir() {
 		return nil, fmt.Errorf("%s is not a directory on this computer", directory)
 	}
-	workspaces, err := self.client.listWorkspaces(ctx)
+	agents, err := self.client.listAgents(ctx)
 	if err != nil {
 		return nil, err
 	}
-	workspaceId := besideWorkspaceId
-	for _, workspace := range workspaces {
-		if workspaceId != "" {
-			break
-		}
-		if strings.EqualFold(strings.TrimSpace(workspace.Label), filepath.Base(directory)) {
-			workspaceId = workspace.WorkspaceID
-			break
+	workspaceId, placement := besideWorkspaceId, "new tab beside the selected pane"
+	if workspaceId == "" {
+		workspaceId, placement, err = self.workspaceForOpen(ctx, directory, agents)
+		if err != nil {
+			return nil, err
 		}
 	}
 	// A name of herdr's kind, not taken by another agent: the one asked
@@ -1575,10 +1643,6 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 		label = filepath.Base(directory)
 	} else if label == "" {
 		label = herdrAgentNames[kind]
-	}
-	agents, err := self.client.listAgents(ctx)
-	if err != nil {
-		return nil, err
 	}
 	isTaken := map[string]bool{}
 	for _, agent := range agents {
@@ -1659,6 +1723,11 @@ func (self *Herdr) open(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 	deadline := time.Now().Add(herdrOpenSettle)
 	for {
 		session, err := self.session(ctx, paneId)
+		if session != nil {
+			opened := *session
+			opened.OpenPlacement = placement
+			session = &opened
+		}
 		if (err == nil && session.CodingAgentKind != "") || time.Now().After(deadline) {
 			return session, err
 		}

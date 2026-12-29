@@ -1,6 +1,6 @@
 import { ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
 
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { useTranslation } from '../../i18n/i18n'
 import { ShoppingItem } from './shoppingApi'
 import { ShoppingItemName, ShoppingPicture } from './shoppingParts'
@@ -29,7 +29,7 @@ function storedShoppingView(): ShoppingView {
 }
 
 export function useShoppingView(): [ShoppingView, (shoppingView: ShoppingView) => void] {
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const asked = parameters.get('view')
   const shoppingView = isShoppingView(asked) ? asked : storedShoppingView()
   function chooseShoppingView(chosen: ShoppingView) {

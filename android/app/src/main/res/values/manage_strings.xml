@@ -60,7 +60,6 @@
     <string name="manage_feature_ask">Talking to the agent</string>
     <string name="manage_feature_auto_reply">Answering mail on a person\'s behalf</string>
     <string name="manage_feature_browser">The browser</string>
-    <string name="manage_feature_chat_apps">Chat apps: a person\'s own Telegram or Discord bot</string>
     <string name="manage_feature_computer">The person\'s own computer, attached with `teanode computer`</string>
     <string name="manage_feature_connected_servers">Connected servers</string>
     <string name="manage_feature_draft_replies">Draft replies on request</string>

@@ -7,6 +7,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.teanode.app.chats.Dictation
 import org.robolectric.RuntimeEnvironment
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -84,6 +86,14 @@ class CodingScreenshotTest {
     @Test fun `session working dark`() { draw(Look.Dark) { CodingSessionScreen("laptop/p1", {}) }; composeRule.photograph("coding-session-working-dark") }
 
     @Test fun `session idle light`() { draw(Look.Light) { CodingSessionScreen("desk/p4", {}) }; composeRule.photograph("coding-session-idle-light") }
+
+    @Test fun `what a session suggests goes into the box`() {
+        draw(Look.Dark) { CodingSessionScreen("desk/p4", {}) }
+        composeRule.onNodeWithText("Open a pull request for the new notes page").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNode(hasSetTextAction()).assertTextContains("Open a pull request for the new notes page")
+        composeRule.photograph("coding-session-suggestion-taken-dark")
+    }
 
     @Test fun `session actions menu`() {
         draw(Look.Light) { CodingSessionScreen("laptop/p1", {}) }

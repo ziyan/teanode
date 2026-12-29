@@ -1,0 +1,28 @@
+{
+  "src/style.css": {
+    "alpha-value-notation": 18,
+    "color-function-alias-notation": 17,
+    "color-function-notation": 17,
+    "color-no-hex": 105,
+    "declaration-block-no-redundant-longhand-properties": 9,
+    "declaration-no-important": 1,
+    "declaration-property-value-disallowed-list": 74,
+    "declaration-property-value-keyword-no-deprecated": 6,
+    "function-disallowed-list": 39,
+    "media-feature-range-notation": 102,
+    "no-duplicate-selectors": 35,
+    "selector-class-pattern": 4,
+    "selector-not-notation": 11,
+    "value-keyword-case": 21
+  },
+  "src/tokens.css": {
+    "no-duplicate-selectors": 1
+  },
+  "src/artifact/artifact.css": {
+    "declaration-no-important": 1
+  },
+  "extension/src/options.css": {},
+  "extension/src/passwords/passwords.css": {
+    "no-duplicate-selectors": 1
+  }
+}

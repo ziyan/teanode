@@ -24,6 +24,7 @@ import (
 // ones it leaves alone.
 
 type resumeWorld struct {
+	registry *llm.Registry
 	// conversations are the ones made in this world, each recorded as having
 	// a turn cut in it at the next look.
 	conversations []*models.AgentConversation
@@ -73,7 +74,7 @@ func newConfiguredResumeWorldOn(t *testing.T, database db.Database, model *httpt
 	worker := agent.New(&agent.Settings{Database: database, Storage: store, Registry: registry, Configuration: func() *config.Configuration { return configuration }, Instance: "test", Tick: time.Hour})
 	operations := &fakeOperations{permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
 	worker.SetOperationsFactory(func(context.Context, *models.User) (agent.Operations, error) { return operations, nil })
-	world := &resumeWorld{database: database, worker: worker, requests: requests, model: model}
+	world := &resumeWorld{registry: registry, database: database, worker: worker, requests: requests, model: model}
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		var err error
 		if world.owner, err = tx.CreateUser(&models.User{Username: "robin", Timezone: "UTC", TimezoneMode: "fixed"}); err != nil {
@@ -170,7 +171,7 @@ func TestARestartCarriesOnTheTurnItCut(t *testing.T) {
 		t.Fatalf("the carried-on turn answered: %+v", messages[4])
 	}
 	if !models.IsOwnTurn(messages[3].Content) {
-		t.Fatal("the marker is one the transcript and the relays know as the agent's own turn")
+		t.Fatal("the marker is one the clients know as the agent's own turn")
 	}
 	if got := world.messages(t, answered.ID); len(got) != 2 {
 		t.Fatalf("the answered conversation was left alone: %+v", got)

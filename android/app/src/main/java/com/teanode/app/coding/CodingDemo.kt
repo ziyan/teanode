@@ -28,9 +28,10 @@ private fun demoSession(
     isTabFocused: Boolean = false,
     question: String = "null",
     paneTitle: String = "",
+    suggestedText: String = "",
     transcriptPath: String = "/work/transcripts/$paneId.jsonl",
 ): String =
-    """{"computer":"$computer","paneId":"$paneId","paneName":"$workspaceLabel $tabNumber $kind","codingAgentKind":"$kind","codingSessionId":"session-$paneId","herdrSessionState":"$state","herdrAgentStatus":"$state","paneTitle":"$paneTitle","workingDirectory":"$directory","transcriptPath":"$transcriptPath","isWatched":false,"workspaceId":"$workspaceId","workspaceLabel":"$workspaceLabel","workspaceNumber":$workspaceNumber,"tabId":"$workspaceId:$tabNumber","tabLabel":"$tabLabel","tabNumber":$tabNumber,"isTabFocused":$isTabFocused,"question":$question}"""
+    """{"computer":"$computer","paneId":"$paneId","paneName":"$workspaceLabel $tabNumber $kind","codingAgentKind":"$kind","codingSessionId":"session-$paneId","herdrSessionState":"$state","herdrAgentStatus":"$state","paneTitle":"$paneTitle","workingDirectory":"$directory","transcriptPath":"$transcriptPath","isWatched":false,"workspaceId":"$workspaceId","workspaceLabel":"$workspaceLabel","workspaceNumber":$workspaceNumber,"tabId":"$workspaceId:$tabNumber","tabLabel":"$tabLabel","tabNumber":$tabNumber,"isTabFocused":$isTabFocused,"suggestedText":"$suggestedText","question":$question}"""
 
 internal const val DEMO_QUESTION =
     """{"questionFingerprint":"fingerprint-1","herdrQuestionKind":"question","questionText":"Link style\nHow should the new Contact link look?","isMultipleChoice":false,"isFromTranscript":false,"options":[{"optionNumber":1,"optionLabel":"Plain text link","optionDescription":"Matches About and Privacy.","herdrOptionKind":"choice"},{"optionNumber":2,"optionLabel":"Button","optionDescription":"Stands out in the footer.","herdrOptionKind":"choice"},{"optionNumber":3,"optionLabel":"Type something","optionDescription":"","herdrOptionKind":"freeText"}]}"""
@@ -39,7 +40,7 @@ private val demoSessions: List<String> = listOf(
     demoSession("laptop", "p1", "working", "/work/website", "w1", "website", 1, "working", 1, paneTitle = "Add a Contact link to the footer"),
     demoSession("laptop", "p2", "asking", "/work/website", "w1", "website", 1, "asking", 2, isTabFocused = true, question = DEMO_QUESTION),
     demoSession("laptop", "p3", "idle", "/work/website", "w1", "website", 1, "idle", 3, kind = "codex"),
-    demoSession("desk", "p4", "idle", "/work/notes", "w2", "notes", 1, "notes", 1, isTabFocused = true),
+    demoSession("desk", "p4", "idle", "/work/notes", "w2", "notes", 1, "notes", 1, isTabFocused = true, suggestedText = "Open a pull request for the new notes page"),
 )
 
 private fun demoSubagent(

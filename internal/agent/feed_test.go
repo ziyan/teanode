@@ -74,7 +74,7 @@ func TestConversationFeedCarriesEveryTurnAcrossInstances(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 
 	// A turn that stops at a card.
-	run, err := here.Ask(&agent.AskSettings{Agent: found, Owner: owner, Operations: operations, Conversation: conversation, Message: "delete it for good", Surface: "telegram"})
+	run, err := here.Ask(&agent.AskSettings{Agent: found, Owner: owner, Operations: operations, Conversation: conversation, Message: "delete it for good", Surface: "ios"})
 	if err != nil {
 		t.Fatalf("Ask: %s", err)
 	}
@@ -102,7 +102,7 @@ func TestConversationFeedCarriesEveryTurnAcrossInstances(t *testing.T) {
 	late, unsubscribeLate := here.SubscribeConversation(conversation.ID)
 	defer unsubscribeLate()
 	asked := waitFor(late, agent.EventAsked, "a late subscriber")
-	if asked.Text != "delete it for good" || asked.Note != "telegram" || asked.RunID != run.ID || asked.Sequence != 0 {
+	if asked.Text != "delete it for good" || asked.Note != "ios" || asked.RunID != run.ID || asked.Sequence != 0 {
 		t.Fatalf("the turn begins with what was said and where from: %+v", asked)
 	}
 	if replayed := waitFor(late, agent.EventConfirmation, "a late subscriber"); replayed.CallID != card.CallID {
@@ -126,7 +126,7 @@ func TestConversationFeedCarriesEveryTurnAcrossInstances(t *testing.T) {
 	waitFor(elsewhere, agent.EventDone, "the other instance")
 
 	// A second turn's card, decided from the other instance.
-	second, err := here.Ask(&agent.AskSettings{Agent: found, Owner: owner, Operations: operations, Conversation: conversation, Message: "delete it, really", Surface: "telegram"})
+	second, err := here.Ask(&agent.AskSettings{Agent: found, Owner: owner, Operations: operations, Conversation: conversation, Message: "delete it, really", Surface: "ios"})
 	if err != nil {
 		t.Fatalf("Ask: %s", err)
 	}

@@ -655,18 +655,8 @@ func TestSignInActionsAreWritingActions(test *testing.T) {
 	}
 }
 
-// Over Telegram or Discord and in a chat with other people nothing is filled;
-// a schedule the person wrote is allowed.
 func TestSignInIsRefusedWhereOthersReadAndAllowedOnASchedule(test *testing.T) {
 	found := newWorld(test)
-	for _, surface := range []string{"telegram", "discord"} {
-		run := found.tabRun(shopAddress)
-		run.surface = surface
-		mustRefuse(test, run, fillLogin(found.grantedLogin), "never in a chat with other people")
-		if asked := run.tab.actions(); len(asked) != 0 {
-			test.Fatalf("%s: the tab was asked %v", surface, asked)
-		}
-	}
 	chatRun := found.tabRun(shopAddress)
 	chatRun.isChat = true
 	mustRefuse(test, chatRun, fillLogin(found.grantedLogin), "never in a chat with other people")

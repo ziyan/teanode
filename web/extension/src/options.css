@@ -1,7 +1,7 @@
 /* The options page in the dashboard's look: the same tokens, the same
    card, field and button as the sign-in page. Bundled by webpack with the
    tokens inlined, since the page is not served by the server. */
-@import '../../src/tokens.css';
+@import url('../../src/tokens.css');
 
 * {
   box-sizing: border-box;
@@ -12,7 +12,7 @@ body {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 40px 16px;
+  padding: 40px var(--space-4);
   background: var(--background);
   color: var(--text);
   font:
@@ -121,7 +121,7 @@ button[hidden] {
 .status.bad {
   color: var(--bad);
 }
-#who {
+.who {
   font-weight: 550;
 }
 hr {

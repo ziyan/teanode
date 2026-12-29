@@ -123,9 +123,9 @@ type AgentSubscription interface {
 	// Needs agent:use.
 	AgentRunEvents(ctx context.Context, arguments ReadAgentRunArguments) (<-chan *agent.Event, error)
 
-	// Every event of every turn of a conversation, wherever the turn was
-	// started — this drawer, a phone, a terminal, a chat app, another
-	// instance: the turns in flight are replayed, then it is live until
+	// Every event of every turn of a conversation, whether it was
+	// started in the drawer, on a phone, in a terminal or on another
+	// instance. The turns in flight are replayed, then it is live until
 	// the subscription ends. A turn begins with an "asked" event carrying
 	// what was said. A chat's feed carries what the people do in it: said,
 	// edited, deleted, reacted, read and typing. Needs agent:use, or

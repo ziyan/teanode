@@ -39,6 +39,15 @@ func lockTimeoutOf(test *testing.T, tx *gorm.DB) string {
 	return setting
 }
 
+// Move the transaction's deadline back without waiting on the database clock.
+func advancePasswordWait(test *testing.T, tx *gorm.DB, elapsed time.Duration) {
+	test.Helper()
+	if err := tx.Exec(`SELECT set_config(?, (current_setting(?)::timestamptz - ? * interval '1 millisecond')::text, true)`,
+		passwordsDeadlineSetting, passwordsDeadlineSetting, elapsed.Milliseconds()).Error; err != nil {
+		test.Fatal(err)
+	}
+}
+
 // A change of Passwords sets the time it may wait for locks and puts the
 // setting back, whether it succeeded or was refused, so that the rest of the
 // transaction (a circle change that ended shares) does not wait under whatever
@@ -50,7 +59,7 @@ func TestAChangeOfPasswordsPutsBackTheLockTimeout(test *testing.T) {
 
 	inside := ""
 	if err := runPasswordsChange(tx, func() error {
-		time.Sleep(50 * time.Millisecond)
+		advancePasswordWait(test, tx, 50*time.Millisecond)
 		if err := limitPasswordsLockWait(tx); err != nil {
 			return err
 		}
@@ -101,7 +110,7 @@ func TestTheLockWaitsOfOneChangeShareOneDeadline(test *testing.T) {
 	}
 	if err := runPasswordsChange(tx, func() error {
 		first := waitOf()
-		time.Sleep(300 * time.Millisecond)
+		advancePasswordWait(test, tx, 300*time.Millisecond)
 		// A change inside this one shares the outer deadline.
 		return runPasswordsChange(tx, func() error {
 			second := waitOf()
@@ -111,7 +120,7 @@ func TestTheLockWaitsOfOneChangeShareOneDeadline(test *testing.T) {
 			if second > first-250*time.Millisecond {
 				test.Errorf("the second wait was limited to %s, expected at least 250 ms less than the first (%s)", second, first)
 			}
-			time.Sleep(passwordsLockTimeout)
+			advancePasswordWait(test, tx, passwordsLockTimeout)
 			if third := waitOf(); third != time.Millisecond {
 				test.Errorf("a wait after the deadline was limited to %s, expected 1ms", third)
 			}

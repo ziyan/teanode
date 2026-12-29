@@ -69,9 +69,9 @@ if [[ -n "${UNSIGNED_APK_COMMAND}" ]]; then
     APK_FILE="${WORK_DIRECTORY}/teanode.apk"
     # Not quoted: the command may carry arguments of its own.
     ${UNSIGNED_APK_COMMAND} "${VERSION_CODE}" "${UNSIGNED_APK_FILE}"
-    ${APKSIGNER} sign --ks "${SECRETS_DIRECTORY}/teanode-release.jks" --ks-key-alias teanode \
+    "${APKSIGNER}" sign --ks "${SECRETS_DIRECTORY}/teanode-release.jks" --ks-key-alias teanode \
         --ks-pass "file:${SECRETS_DIRECTORY}/store-password.txt" --out "${APK_FILE}" "${UNSIGNED_APK_FILE}"
-    ${APKSIGNER} verify "${APK_FILE}"
+    "${APKSIGNER}" verify "${APK_FILE}"
 else
     # The configuration is copied in for the build and taken out again, so it is
     # never committed by accident.

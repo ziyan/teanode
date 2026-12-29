@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
+import { useAddressParameters } from '../hooks/useAddressParameters'
 import { graphql, openAgentConversation, startAgentConversation } from '../api'
 import { ChatAvatars, UnreadCount, chatTitleOf } from '../components/agentChat'
 import { CONVERSATIONS, untitledConversationName, type Conversation } from '../components/agentDrawer'
@@ -58,7 +59,7 @@ export function AgentConversationsPage() {
 
   // Which kind is shown is kept in the address ("?kind=chats"), so a reload
   // or a link comes back to it.
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   // Typed words narrow the tiles at once, by what each conversation is
   // called and by the summary the agent wrote of it. They can arrive in the
   // address ("?search="), from the search across everything.

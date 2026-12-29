@@ -5,7 +5,7 @@ than one process.
 
 `internal/agent/ask.go` (events), `feed.go` (the conversation feed),
 `command.go` (words back to a run), `internal/api/v1api/apigraph/agent_ask.go`
-and `websocket.go`, `web/src/api.ts`, `internal/channel`, `internal/cmd`; for
+and `websocket.go`, `web/src/api.ts`, `internal/cmd`; for
 chats `internal/chat` (the hub).
 
 ## Events
@@ -51,7 +51,7 @@ waits up to twenty-five seconds, and returns as soon as anything arrives.
 
 **A conversation.** `AgentConversationEvents(conversationId)` follows every
 turn of a conversation, whoever started it and wherever it runs. This is what
-the drawer uses, which is why a turn typed into Telegram appears in the browser
+the drawer uses, which is why a turn typed on a phone appears in the browser
 as it happens. On subscribing, the unfinished runs of that conversation on this
 instance are replayed; after that it is live. The subscription never completes
 on its own.
@@ -147,8 +147,7 @@ last said it was still running it (every thirty seconds). From that record:
   the same instance.
 - **Is a turn running** (speak first, goals, alerts and statements writing
   into a conversation) is asked of every instance.
-- **Stopping every run of a conversation** (deleting it, a chat app's
-  `/stop`) stops the ones on other instances too, over `agent_command`.
+- **Stopping every run when deleting a conversation** stops the ones on other instances too, over `agent_command`.
 - **A cut turn is carried on once.** An instance that stops with a turn in
   flight marks it cut; a turn whose instance has not been heard of for ninety
   seconds is lost with it. Whichever instance claims the record first carries
@@ -182,8 +181,7 @@ other's jobs back in the queue. Migrations are applied by one instance at a
 time.
 
 The job queue claims rows with `FOR UPDATE SKIP LOCKED`, and a claim that goes
-stale after fifteen minutes returns to the queue. A chat app's bot is claimed
-the same way on its own row, renewed every thirty seconds for ninety.
+stale after fifteen minutes returns to the queue.
 
 ## What does not cross instances
 
@@ -212,11 +210,6 @@ the person's turns run.
 **The drawer** subscribes to the conversation while it is open, and redraws a
 turn from its `asked` event on, so a turn that started elsewhere appears
 complete. Its own in-flight send is recognised and not drawn twice.
-
-**A chat app** subscribes to the run it started. It types while it works,
-streams the answer into one message it keeps editing, deletes that message when
-a tool call interrupts, sends cards as questions to reply to, and sends what the
-agent made when the turn is done.
 
 **The command line** never opens a websocket. It polls the run, prints whole
 answers rather than streamed text, and answers cards on the terminal.

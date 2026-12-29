@@ -209,7 +209,7 @@ it('says which account runs out, with the plan as its tool names it', async () =
   open('/coding')
   expect(await screen.findByText('Claude Code max')).toBeTruthy()
   expect(screen.getByText('6% left')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Hand off' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Claude Code max: Runs out soon. Hand off a session' }))
   expect(await screen.findByRole('dialog')).toBeTruthy()
 })
 

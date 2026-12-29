@@ -1,0 +1,16 @@
+.palette {
+  color: #123456;
+  background: black;
+  border-color: rgb(1 2 3);
+  display: block !important;
+  font-size: 14px;
+  border-radius: 8px;
+  gap: 6px;
+  padding: 12px;
+  margin: 16px;
+  z-index: 4;
+}
+
+#fixture {
+  display: block;
+}

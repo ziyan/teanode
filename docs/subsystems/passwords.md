@@ -237,8 +237,8 @@ What stands between an item and a page:
   grant of an app other than the TeaNode app, the extension's token, a program that speaks MCP and any operator acting as the
   person start no such run, whatever surface they name: a token that says
   `drawer` still cannot list or read anything, and the refusal says "Ask in the
-  TeaNode app or on the dashboard". A run that content started is refused too: an inbound mail (research), a chat
-  app, a webhook, a goal, a dream, a command left running, a restart resumed, a
+  TeaNode app or on the dashboard". A run that content started is refused too: an inbound mail (research),
+  a webhook, a goal, a dream, a command left running, a restart resumed, a
   program that speaks MCP (another program, not the person), a goal the agent
   wrote for itself, a goal that keeps its own pace or waits for mail, one of the
   built-in goals (the daily brief, the look around and the asset estimates, recorded as written by
@@ -259,11 +259,11 @@ What stands between an item and a page:
   Three more edges are closed. A turn that carries on an answer given to a card
   after the turn that raised it had ended is the person's only if the turn that
   raised it was: the card keeps that in `agent_interaction.is_started_by_person`
-  (a card from before it was recorded is not the person's), so a question a chat
-  app or an MCP program raised and the person answered later does not become
+  (a card from before it was recorded is not the person's), so a question
+  an MCP program raised and the person answered later does not become
   theirs. A message written while the person's turn runs is handed to that turn
   only when it is itself one the person wrote (`AskRun.IsStartedByPerson`); a
-  message from MCP or a chat app that names the same conversation waits for its
+  message from MCP that names the same conversation waits for its
   own turn. And a goal started, reworded, retimed or paused from the command line
   is recorded as the agent's, since the agent's shell holds the same token: only
   a tap on the dashboard or in the phone app (`Principal.IsPersonsTap`) writes
@@ -273,8 +273,7 @@ What stands between an item and a page:
   a write for the approval setting. In a run with nobody present, the person's
   tab refuses them as it refuses a click, unless the person lets the agent act
   for them there; the headless browser accepts them in a goal the person
-  wrote on times they chose. They are refused in a chat with other people and over Telegram or
-  Discord.
+  wrote on times they chose. They are refused in a chat with other people.
 - **The use is recorded** on the item, with the host, before any value is put
   anywhere (the same `last_used_by_agent_at` and `password_item` "used by the
   agent" event as for a note).
@@ -498,7 +497,7 @@ would; it does not give it the password.
   actions do (see "How the agent signs in"), by the item's id, only on a page
   whose host matches one of the item's sites.
 - **Only where the person alone reads the answer.** In a chat with other people
-  and over Telegram or Discord every action answers in one sentence that
+  every action answers in one sentence that
   Passwords is not used there, because what was read would reach the room. Unlike
   Health, a run nobody is watching is allowed when the person started it: a
   goal they wrote themselves on times they chose, since signing in at a set time
@@ -536,7 +535,7 @@ would; it does not give it the password.
   Passwords into notes, memory or messages.
 
   The same filter applies wherever else the conversation is read. A run the
-  person did not start (a chat app, a mail, a goal the agent wrote,
+  person did not start (a mail, a goal the agent wrote,
   a command left running, a program speaking MCP, a card answered after one of
   those, the agent speaking first) is given the marker where a private turn was
   when its history is loaded (`historyForRun`), and the person's own runs get the
@@ -546,7 +545,7 @@ would; it does not give it the password.
   judge a turn by the whole conversation, not only by the part after their mark.
   The conversation tool's `search` and `search_everything`, and the command
   line's search, leave every message of a private turn out
-  (`SearchAgentConversations`, flag `isPrivateIncluded`, `internal/agent/privateturn`);
+  (`SearchAgentConversations`, flag `isPrivateIncluded`, `internal/models/privateturn`);
   only a tap on the dashboard or the phone app searches them, and a turn whose
   subagent read a note counts as private there too. The lock-screen
   notification for the answer of a private turn says "Your answer is ready".

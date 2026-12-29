@@ -95,7 +95,7 @@ type ResultBudgeting interface {
 
 // PersonStarting is a run that can say whether the person started it: they
 // typed or spoke the turn, or a schedule they wrote themselves woke it. A run
-// that something else started (an inbound mail, a chat app, a webhook, a goal,
+// that something else started (an inbound mail, a webhook, a goal,
 // a dream, a command left running, a schedule the agent wrote) is not theirs,
 // since what such a run does is steered by content the person did not write.
 type PersonStarting interface {

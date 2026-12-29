@@ -265,8 +265,8 @@ func portOf(address string) string {
 	return address
 }
 
-// DashboardBase is where the dashboard is opened from outside it -- a chat
-// app, a link in an answer, an address an authorization comes back to: the
+// DashboardBase gives links and authorization callbacks the dashboard
+// address to use outside the server. It returns the
 // scheme and the host, with no trailing slash, or "" when this server has no
 // name to give. The host is the name passkeys are bound to when the operator
 // set one, since that is the name the dashboard is signed in to, and the

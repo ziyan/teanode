@@ -310,7 +310,7 @@ final class ManageServerTests: XCTestCase {
            "reply":"","ask":"","schedule":"","compact":"","scan":"","synthesize":"","decide":"decider:judge","categorize":"","embeddingDimensions":0,
            "choices":["main:model-large"]},
          "features":{"triage":true,"summaries":true,"draftReplies":true,"search":true,"research":true,"autoReply":false,"ask":true,"schedules":true,
-           "browser":false,"connectedServers":true,"computer":true,"chatApps":true,"skills":true,"subagents":true,"remember":true,"knowledge":true,"dreaming":true},
+           "browser":false,"connectedServers":true,"computer":true,"skills":true,"subagents":true,"remember":true,"knowledge":true,"dreaming":true},
          "limits":{"dailyTokensPerAgent":1000000,"monthlyTokensPerServer":0,"dailyCostPerAgent":2.5,"monthlyCostPerServer":0,
            "requestTimeout":"2m","concurrency":4,"maxBodyCharacters":20000},
          "currency":"USD","search":{"kind":"brave","hasApiKey":true},

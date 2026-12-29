@@ -220,10 +220,8 @@ func (self *Agent) dueSpeakFirstReason(ctx context.Context, tx db.Transaction, a
 	return "", nil
 }
 
-// canReachAway says what the agent writes reaches the person while they have
-// no app or dashboard in front of them: a phone that takes notifications, or a
-// chat app. Somebody with neither reads it when they next come, so it waits
-// for that, and an account nobody uses costs no model turns.
+// canReachAway says whether a phone takes message notifications while
+// the person is away.
 func canReachAway(tx db.Transaction, agentId string) (bool, error) {
 	phones, err := tx.ListAgentPhones(agentId)
 	if err != nil {
@@ -231,15 +229,6 @@ func canReachAway(tx db.Transaction, agentId string) (bool, error) {
 	}
 	for _, phone := range phones {
 		if phone.CanBeNotified() && phone.Wants(models.NotificationMessage) {
-			return true, nil
-		}
-	}
-	channels, err := tx.ListAgentChannels(agentId)
-	if err != nil {
-		return false, err
-	}
-	for _, channel := range channels {
-		if channel.Enabled {
 			return true, nil
 		}
 	}

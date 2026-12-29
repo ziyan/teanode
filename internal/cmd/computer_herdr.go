@@ -363,6 +363,9 @@ func runComputerHerdrRead(ctx context.Context, command *cli.Command) error {
 	session := read.HerdrSession
 	_, _ = fmt.Fprintf(command.Writer, "%s: %s\n", herdrPaneWords(session), herdrStateWords(session))
 	printHerdrQuestion(command, session.Question, "")
+	if read.HerdrSession != nil && read.HerdrSession.SuggestedText != "" {
+		_, _ = fmt.Fprintf(command.Writer, "it suggests to say: %s\n", forTerminal(read.HerdrSession.SuggestedText))
+	}
 	return nil
 }
 
@@ -765,7 +768,11 @@ func runComputerHerdrOpen(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(session)
 	}
-	_, _ = fmt.Fprintf(command.Writer, "opened %s; it is %s\n", herdrPaneWords(session), herdrStateWords(session))
+	placement := session.OpenPlacement
+	if placement != "" {
+		placement = " (" + placement + ")"
+	}
+	_, _ = fmt.Fprintf(command.Writer, "opened %s%s; it is %s\n", herdrPaneWords(session), placement, herdrStateWords(session))
 	printHerdrQuestion(command, session.Question, "")
 	return nil
 }

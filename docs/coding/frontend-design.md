@@ -10,6 +10,34 @@ reach for the shared component before writing markup — when a page hand-rolls
 what a component already does, the two drift apart within a release, and then
 one of them gets the fix.
 
+## One component for one thing
+
+The same thing on screen is never built twice: one table, one tab bar, one dialog,
+one menu, one empty state, used by every page.
+
+- Look in the table below first. If the component is there but misses something, give it
+  an option; do not copy it.
+- The second place that needs a thing is the moment to move it into
+  `web/src/components`, before the second copy is written.
+- An option says what is wanted (`density="compact"`), not how it looks on one page. A
+  component that needs many options for one page is two things.
+
+## Less on screen
+
+Think about who uses the screen and what they came to do before putting anything on
+it.
+
+- **Little text, in plain words.** A heading, short labels, at most one short line of
+  help.
+- **Show it, do not write it.** A bar, a small chart or a picture before a paragraph.
+- **No clutter.** No control nobody will use, no caption that repeats, no box inside a
+  box, no explaining what people can see.
+- **What is used now is a button; what is used once in a while is in a "..." menu** at
+  the end of its row, card or heading. The same rare button is never repeated on every
+  row.
+- **Prominent means the person can act on it.** What they can only wait out is a small
+  mark with the words behind it.
+
 ## Where the pieces are
 
 | What | Where |

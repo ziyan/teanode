@@ -6,6 +6,71 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.262.2] - 2026-12-29
+
+### Fixed
+
+- Concurrent recording updates no longer fail with a database deadlock. (#977)
+
+## [0.262.1] - 2026-12-29
+
+### Fixed
+
+- The feed no longer invites you to link a chat app after the integration has been removed. (#975)
+
+## [0.262.0] - 2026-12-29
+
+### Removed
+
+- Telegram and Discord integrations. Use the iPhone and Android apps to chat with your agent and receive notifications. (#953)
+
+## [0.261.1] - 2026-12-29
+
+### Fixed
+
+- The dashboard keeps typed search text and filters when a list moves back to an earlier page. (#974)
+
+## [0.261.0] - 2026-12-29
+
+### Added
+
+- What a coding session suggests to say next is a button above its message box. Press it to put the words in the box. (#946)
+
+### Changed
+
+- Handing off work from an account that runs out soon is an icon beside the account. (#946)
+
+### Fixed
+
+- TeaNode no longer types into a coding session while you are writing a message there, which sent it half written. (#946)
+- The accounts on the Coding page are no longer cut off beside the computers. (#946)
+- "Later" on a coding question puts it away for four hours, also when it is the only one. (#946)
+- The Coding page no longer jumps when it has loaded, and "loading" is in the middle of every page. (#946)
+
+## [0.260.7] - 2026-12-29
+
+### Fixed
+
+- Android chats can stay open across midnight with an unanswered question without repeating a day divider. (#964)
+
+## [0.260.6] - 2026-12-29
+
+### Fixed
+
+- Conversations can reuse more of the model's prompt cache when a message gets a reaction. (#959)
+
+## [0.260.5] - 2026-12-29
+
+### Fixed
+
+- A search typed just as a list appears is no longer lost when the page in the address is past the end of the list. (#957)
+
+## [0.260.4] - 2026-12-29
+
+### Fixed
+
+- Coding sessions open as tabs when a matching workspace exists. (#954)
+
 ## [0.260.3] - 2026-12-29
 
 ### Fixed

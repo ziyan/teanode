@@ -58,6 +58,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -565,7 +566,7 @@ internal fun CodingSessionScreen(initialId: String, onBack: () -> Unit, initialP
                     pendingFiles = pendingFilesBySession[sessionId] ?: emptyList(),
                     onFilesAdded = { added -> pendingFilesBySession[sessionId] = (pendingFilesBySession[sessionId] ?: emptyList()) + added },
                     onFileRemoved = { id -> pendingFilesBySession[sessionId] = (pendingFilesBySession[sessionId] ?: emptyList()).filter { file -> file.id != id } },
-                    isSending = isSending, isDisabled = session.isAsking, onSend = { send(session) },
+                    isSending = isSending, isDisabled = session.isAsking, onSend = { send(session) }, suggestedText = session.suggestedText,
                 )
             }
         }
@@ -1111,6 +1112,7 @@ internal fun CodingComposer(
     isDisabled: Boolean,
     onSend: () -> Unit,
     dictation: Dictation? = null,
+    suggestedText: String = "",
 ) {
     val context = LocalContext.current
     val connection = LocalConnection.current
@@ -1165,6 +1167,10 @@ internal fun CodingComposer(
                     )
                 }
             }
+        }
+        // What the coding agent suggests to say next; tapped, it stands in the field, to be changed or sent.
+        if (suggestedText.isNotEmpty() && draft.isEmpty() && !isDisabled && !isSending) {
+            SuggestionChip(onClick = { onDraftChange(suggestedText) }, label = { Text(suggestedText, Modifier.padding(vertical = 8.dp)) })
         }
         // The words being heard, until they are final and join the field.
         if (dictationInUse.captionText.isNotEmpty()) {

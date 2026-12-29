@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FilePreviewLink } from '../components/filePreview'
 import { createPortal } from 'react-dom'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { askAgentAbout, graphql } from '../api'
 import { ErrorMessage, Loading, Tag } from '../components/common'
 import { ConfirmDialog, FormDialog } from '../components/dialog'
@@ -14,6 +14,7 @@ import { useToast } from '../components/toast'
 import { useQuery } from '../components/useQuery'
 import { IconButton } from '../components/iconButton'
 import { SearchField } from '../components/searchField'
+import { useAddressParameters } from '../hooks/useAddressParameters'
 import { useTranslation } from '../i18n/i18n'
 import { useSession } from '../session'
 import { RecordingProcessingPanel } from '../recording/processingPanel'
@@ -72,13 +73,14 @@ function AccountRecordingsPage() {
     setSpeakerCount(0)
     return () => playback.stop()
   }, [recordingId])
-  const [pageParameters, setPageParameters] = useSearchParams()
+  const [pageParameters, setPageParameters] = useAddressParameters()
   const pageCursors = ['', ...(pageParameters.get('before')?.split(',').filter(Boolean) ?? [])]
   const setPageCursors = (nextCursors: string[]) => {
-    const nextParameters = new URLSearchParams(pageParameters)
-    if (nextCursors.length > 1) nextParameters.set('before', nextCursors.slice(1).join(','))
-    else nextParameters.delete('before')
-    setPageParameters(nextParameters)
+    setPageParameters((nextParameters) => {
+      if (nextCursors.length > 1) nextParameters.set('before', nextCursors.slice(1).join(','))
+      else nextParameters.delete('before')
+      return nextParameters
+    })
   }
   const beforeRecordingId = pageCursors[pageCursors.length - 1]
   // The search lives in the address, as the page does, and is sent once
@@ -88,14 +90,18 @@ function AccountRecordingsPage() {
   useEffect(() => {
     if (searchInput.trim() === searchText) return
     const timer = window.setTimeout(() => {
-      const nextParameters = new URLSearchParams(pageParameters)
-      if (searchInput.trim()) nextParameters.set('search', searchInput.trim())
-      else nextParameters.delete('search')
-      nextParameters.delete('before')
-      setPageParameters(nextParameters, { replace: true })
+      setPageParameters(
+        (nextParameters) => {
+          if (searchInput.trim()) nextParameters.set('search', searchInput.trim())
+          else nextParameters.delete('search')
+          nextParameters.delete('before')
+          return nextParameters
+        },
+        { replace: true },
+      )
     }, 300)
     return () => window.clearTimeout(timer)
-  }, [searchInput, searchText, pageParameters, setPageParameters])
+  }, [searchInput, searchText, setPageParameters])
   const library = useQuery(
     () =>
       graphql<{ ListRecordings: Recording[] }>(RECORDING_DOCUMENTS.ListRecordings, {
