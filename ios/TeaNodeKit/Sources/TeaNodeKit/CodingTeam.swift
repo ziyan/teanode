@@ -21,6 +21,7 @@ public struct CodingAccount: Decodable, Hashable, Sendable, Identifiable {
     public let accountKey: String
     public let codingAgentKind: String
     public let accountEmail: String
+    public let organizationName: String?
     /// The plan exactly as its tool names it.
     public let planName: String
     public let computerNames: [String]
@@ -420,7 +421,7 @@ extension Documents {
         query {
           GetCodingTeam {
             observedAt
-            accounts { accountKey codingAgentKind accountEmail planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow isUsedUp usedUpUntil }
+            accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow isUsedUp usedUpUntil }
             computers { computerName sessionCount isProgramTooOld isAnswering computerHealth { loadAverage coreCount cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } computerSamples { sampledAt cpuUsedPercent } }
             projects { \(codingTeamProjectFields) } otherSessions { \(codingTeamSessionFields) }
             suggestedProjects { projectName repositoryMatch sessionCount } assignments { \(codingAssignmentFields) }
@@ -445,6 +446,7 @@ extension Documents {
             .replacingOccurrences(of: "progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt", with: "")
             .replacingOccurrences(of: "progressFraction progressChange changeSinceAt isPaused pausedUntil changeCounts { mergedTodayCount openCount failingCount } pictureUrl", with: "")
             .replacingOccurrences(of: " isUsedUp usedUpUntil", with: "")
+            .replacingOccurrences(of: " organizationName", with: "")
             .replacingOccurrences(of: " computerSamples { sampledAt cpuUsedPercent }", with: "")
             .replacingOccurrences(of: "activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts }", with: "")
     }

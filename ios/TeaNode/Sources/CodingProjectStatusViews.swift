@@ -12,7 +12,7 @@ struct CodingTeamStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 4) {
                     ForEach(team.accounts) { account in
-                        CodingAccountMiniView(account: account)
+                        CodingAccountMiniView(account: account, accountLabelText: accountLabelText(for: account))
                     }
                 }
             }
@@ -38,11 +38,20 @@ struct CodingTeamStrip: View {
             Text(explanation).font(.caption2).foregroundStyle(.secondary)
         }
     }
+
+    private func accountLabelText(for account: CodingAccount) -> String {
+        let sameToolAccounts = team.accounts.filter { $0.accountKey != account.accountKey && $0.codingAgentKind == account.codingAgentKind }
+        if !account.planName.isEmpty, sameToolAccounts.allSatisfy({ $0.planName != account.planName }) { return account.planName }
+        let organizationName = account.organizationName ?? ""
+        if !organizationName.isEmpty, sameToolAccounts.allSatisfy({ $0.organizationName != organizationName }) { return organizationName }
+        return !account.accountEmail.isEmpty ? account.accountEmail : !organizationName.isEmpty ? organizationName : account.planName
+    }
 }
 
 private struct CodingAccountMiniView: View {
     let account: CodingAccount
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 54
+    let accountLabelText: String
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 52
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var week: CodingUsageWindow? { account.usageWindows.first(where: \.isLong) }
@@ -84,7 +93,7 @@ private struct CodingAccountMiniView: View {
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(verbatim: account.planName.isEmpty ? account.accountEmail : account.planName)
+            Text(verbatim: accountLabelText)
                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             if account.isUsageLow || account.isUsedUp == true {
                 let reset = account.usedUpUntil ?? short?.resetsAt ?? week?.resetsAt
@@ -94,7 +103,7 @@ private struct CodingAccountMiniView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(width: dynamicTypeSize.isAccessibilitySize ? 240 : 60)
+        .frame(width: dynamicTypeSize.isAccessibilitySize ? 240 : 56)
         .accessibilityElement(children: .combine)
     }
 }
