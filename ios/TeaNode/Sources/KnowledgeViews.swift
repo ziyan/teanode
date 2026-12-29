@@ -466,7 +466,7 @@ struct KnowledgePageView: View {
                         guard DemoServer.isRequested, DemoServer.screen == "knowledge-records-recording",
                             let recordingLink = model.recordLinks.first(where: { $0.recordKind == "recording_passage" })
                         else { return }
-                        try? await Task.sleep(for: .seconds(1))
+                        await DemoScreenshot.pause(for: .seconds(1))
                         scroller.scrollTo(recordingLink.id, anchor: .center)
                     }
             }

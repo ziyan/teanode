@@ -146,7 +146,7 @@ struct CalendarListSheet: View {
                 }
                 .task {
                     guard DemoServer.isRequested, DemoServer.screen == "calendar-share-sheet" else { return }
-                    try? await Task.sleep(for: .seconds(1))
+                    await DemoScreenshot.pause(for: .seconds(1))
                     isShowingDemoShare = true
                 }
                 // `-TeaNodeScreen calendar-find-time`: Find a time, open with its answer.
@@ -155,7 +155,7 @@ struct CalendarListSheet: View {
                 }
                 .task {
                     guard DemoServer.isRequested, DemoServer.screen == "calendar-find-time" else { return }
-                    try? await Task.sleep(for: .seconds(1))
+                    await DemoScreenshot.pause(for: .seconds(1))
                     isShowingDemoFindTime = true
                 }
             #endif

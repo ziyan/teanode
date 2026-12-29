@@ -6,6 +6,39 @@
         import FoundationNetworking
     #endif
 
+    /// A demo may pause between opening a screen and scrolling or presenting a sheet.
+    /// Two matching frames in that interval would show the wrong screen.
+    @MainActor
+    enum DemoScreenshot {
+        private static var isActive = false
+        private static var pendingCount = 0
+        private static var revision = 0
+
+        static func becameActive() {
+            isActive = true
+            reportReadiness()
+        }
+
+        static func pause(for duration: Duration) async {
+            pendingCount += 1
+            reportReadiness()
+            try? await Task.sleep(for: duration)
+            pendingCount -= 1
+            reportReadiness()
+        }
+
+        private static func reportReadiness() {
+            #if targetEnvironment(simulator)
+                guard let launch = ProcessInfo.processInfo.environment["TEANODE_SCREENSHOT"] else { return }
+                // A new revision also invalidates a capture that spanned a whole pause.
+                revision += 1
+                let marker = isActive && pendingCount == 0 ? "\(launch):\(revision)" : ""
+                let ready = FileManager.default.temporaryDirectory.appendingPathComponent("screenshot-ready")
+                try? marker.write(to: ready, atomically: true, encoding: .utf8)
+            #endif
+        }
+    }
+
     /// DemoServer stands in for a server in debug builds started with
     /// `-TeaNodeDemo`, so CI can photograph a conversation without one. It
     /// answers the app's GraphQL with an invented conversation; its live feed

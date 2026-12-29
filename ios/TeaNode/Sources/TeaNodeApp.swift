@@ -82,6 +82,9 @@ struct TeaNodeApp: App {
                 if phase == .active {
                     heldAppearance = nil
                     appearance.apply()
+                    #if DEBUG
+                        DemoScreenshot.becameActive()
+                    #endif
                     // Photos taken since are backed up when the app comes back.
                     PhotoBackupEngine.shared.sceneBecameActive()
                 }
@@ -772,7 +775,7 @@ struct SettingsForm: View {
                     if DemoServer.screen == "app-update", !hasShownDemoScreen {
                         hasShownDemoScreen = true
                         Task {
-                            try? await Task.sleep(for: .seconds(2))
+                            await DemoScreenshot.pause(for: .seconds(2))
                             withAnimation { scroller.scrollTo(Self.versionRowId, anchor: .center) }
                         }
                         return
@@ -780,7 +783,7 @@ struct SettingsForm: View {
                     if DemoServer.screen == "settings-photo-backup-other-account", !hasShownDemoScreen {
                         hasShownDemoScreen = true
                         Task {
-                            try? await Task.sleep(for: .seconds(1))
+                            await DemoScreenshot.pause(for: .seconds(1))
                             withAnimation { scroller.scrollTo(Self.photoBackupRowId, anchor: .center) }
                         }
                         return
@@ -788,9 +791,9 @@ struct SettingsForm: View {
                     if DemoServer.screen == "settings-sign-out", !hasShownDemoScreen {
                         hasShownDemoScreen = true
                         Task {
-                            try? await Task.sleep(for: .seconds(1))
+                            await DemoScreenshot.pause(for: .seconds(1))
                             withAnimation { scroller.scrollTo(Self.signOutRowId, anchor: .center) }
-                            try? await Task.sleep(for: .seconds(1))
+                            await DemoScreenshot.pause(for: .seconds(1))
                             isConfirmingSignOut = true
                         }
                         return

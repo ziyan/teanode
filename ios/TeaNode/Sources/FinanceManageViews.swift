@@ -171,7 +171,7 @@ struct FinanceManageDemoScreens: ViewModifier {
             .task(id: accounts.count) {
                 #if DEBUG
                     guard !accounts.isEmpty, let screen = DemoServer.screen else { return }
-                    try? await Task.sleep(for: .milliseconds(700))
+                    await DemoScreenshot.pause(for: .milliseconds(700))
                     if screen == "finance-trades" {
                         demoTradesAccount = accounts.first { $0.accountKind == "investment" }
                     } else if screen == "finance-import-preview" {

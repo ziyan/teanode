@@ -1105,13 +1105,13 @@ struct PhotoInfoView: View {
                 // `-TeaNodeScreen photos-change-date` opens the date over Info.
                 .task {
                     guard DemoServer.isRequested, DemoServer.screen == "photos-change-date" else { return }
-                    try? await Task.sleep(for: .seconds(1))
+                    await DemoScreenshot.pause(for: .seconds(1))
                     isChangingDate = true
                 }
                 // `-TeaNodeScreen photos-location` opens the places over Info.
                 .task {
                     guard DemoServer.isRequested, DemoServer.screen == "photos-location" else { return }
-                    try? await Task.sleep(for: .seconds(1))
+                    await DemoScreenshot.pause(for: .seconds(1))
                     isChangingLocation = true
                 }
             #endif
