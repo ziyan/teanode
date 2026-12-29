@@ -15,6 +15,11 @@ export interface ProjectStep {
   stepState: string
 }
 
+const STEP_CLASSES: Record<string, string> = {
+  done: 'is-done', in_progress: 'is-in-progress', waiting_for_person: 'is-waiting-for-person',
+  not_started: 'is-not-started', unknown: 'is-unknown',
+}
+
 export interface ProjectActivity {
   activityStartsAt: string
   activityStepMinutes: number
@@ -149,7 +154,7 @@ export function ProjectSteps({ steps }: { steps?: ProjectStep[] | null }) {
         const isKnown = ['done', 'in_progress', 'waiting_for_person', 'not_started'].includes(step.stepState)
         const state = isKnown ? step.stepState : 'unknown'
         return (
-          <li key={index} className={`is-${state} ${index < lastDoneIndex ? 'has-finished-line' : ''}`}>
+          <li key={index} className={`${STEP_CLASSES[state]} ${index < lastDoneIndex ? 'has-finished-line' : ''}`}>
             <span className="project-status-step-mark" aria-hidden="true">
               <svg viewBox="0 0 24 24" focusable="false">
                 <circle cx="12" cy="12" r="9" className="step-circle" />

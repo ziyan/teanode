@@ -16715,7 +16715,7 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   font-weight: 400;
 }
 
-@media (max-width: 400px) {
+@media (width <= 400px) {
   .coding-computer-head {
     flex-wrap: wrap;
   }
@@ -26972,7 +26972,7 @@ a.feed-file-row:hover {
 .coding-status-computer-chart svg { width: 100%; height: 100%; }
 .coding-status-computer-chart .muted { color: var(--muted); font-size: var(--text-label); text-align: center; }
 
-@media (max-width: 600px) {
+@media (width <= 600px) {
   .coding-status-strip { display: grid; gap: var(--space-3); overflow: visible; }
   .coding-status-strip-group { min-width: 0; }
   .coding-status-strip-items { display: grid; gap: var(--space-1); grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -27070,12 +27070,12 @@ a.feed-file-row:hover {
 .project-status-step-mark .step-check, .project-status-step-mark .step-question { fill: none; stroke: var(--surface); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .project-status-step-mark .step-dot { fill: var(--leaf); }
 .project-status-steps .is-done .step-circle { fill: var(--leaf); stroke: var(--leaf); }
-.project-status-steps .is-in_progress .step-circle { stroke: var(--leaf); }
-.project-status-steps .is-waiting_for_person .step-circle { fill: var(--warn); stroke: var(--warn); }
-.project-status-steps .is-waiting_for_person .step-dot { fill: var(--surface); }
-.project-status-steps .is-in_progress, .project-status-steps .is-waiting_for_person { color: var(--text); font-weight: 700; }
+.project-status-steps .is-in-progress .step-circle { stroke: var(--leaf); }
+.project-status-steps .is-waiting-for-person .step-circle { fill: var(--warn); stroke: var(--warn); }
+.project-status-steps .is-waiting-for-person .step-dot { fill: var(--surface); }
+.project-status-steps .is-in-progress, .project-status-steps .is-waiting-for-person { color: var(--text); font-weight: 700; }
 .project-status-step-label { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-@media (max-width: 300px) { .project-status-steps li { min-width: 60px; } }
+@media (width <= 300px) { .project-status-steps li { min-width: 60px; } }
 .project-status-question { margin: var(--space-3) 0; padding: var(--space-3); border-radius: var(--radius-2); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); }
 .project-status-question-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-2); }
 .project-status-question form, .coding-project-ask { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
@@ -27116,7 +27116,7 @@ a.feed-file-row:hover {
 .coding-sessions-back { display: inline-flex; align-items: center; gap: var(--space-1); }
 .coding-sessions-back > a:last-child { color: var(--text); text-decoration: underline; }
 
-@media (max-width: 760px) {
+@media (width <= 760px) {
   .coding-project-grid { columns: 1; }
 }
 
