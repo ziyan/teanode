@@ -406,7 +406,7 @@ func (self *Agent) refreshProjectWork(agentId string, view *teamView) {
 		ctx, cancel := context.WithTimeout(self.ctx, 3*time.Minute)
 		defer cancel()
 		for _, project := range view.projects {
-			self.projectWork(ctx, agentId, project, view.sessionsOf(project), view.observedAt.Add(-changeSinceMost))
+			self.projectWork(ctx, agentId, project, view.sessionsOf(project), view.observedAt.Add(-changeSinceMost), false)
 		}
 	}()
 }

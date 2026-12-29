@@ -123,7 +123,7 @@ func TestAProjectSaysWhatIsNewSinceThePersonLooked(t *testing.T) {
 	if got := change(); got != 10 {
 		t.Fatalf("since the person looked: %v", got)
 	}
-	page, err := fixture.worker.CodingProjectPage(t.Context(), fixture.agent.ID, "KIT", nil)
+	page, err := fixture.worker.CodingProjectPage(t.Context(), fixture.agent.ID, "KIT", nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}

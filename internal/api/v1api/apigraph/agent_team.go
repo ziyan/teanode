@@ -131,6 +131,10 @@ type CodingProjectArguments struct {
 type GetCodingProjectArguments struct {
 	Project string     `json:"project"`
 	Since   *time.Time `json:"since" graphapi:"nullable"`
+	// IsKeptWorkEnough answers at once with the pull requests and tickets as
+	// they were read last, up to an hour ago, and reads them again for the
+	// next time. A screen that asks again by itself says so.
+	IsKeptWorkEnough bool `json:"isKeptWorkEnough" graphapi:"nullable"`
 }
 
 // ListCodingQuestionsArguments narrow the listing.
@@ -352,7 +356,7 @@ func (self *graph) GetCodingTeam(ctx context.Context) (*agent.CodingTeam, error)
 
 func (self *graph) GetCodingProject(ctx context.Context, arguments GetCodingProjectArguments) (*agent.CodingProjectPage, error) {
 	return onTeam(self.requireCodingPerson(ctx), func(worker *agent.Agent, _ *api.Principal, agentId string) (*agent.CodingProjectPage, error) {
-		return worker.CodingProjectPage(ctx, agentId, arguments.Project, arguments.Since)
+		return worker.CodingProjectPage(ctx, agentId, arguments.Project, arguments.Since, arguments.IsKeptWorkEnough)
 	})
 }
 
