@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A finance source's sync. It rides on the source machinery -- the row's
@@ -116,11 +117,11 @@ func (self *Agent) runFinanceSync(ctx context.Context, run *Run, source *models.
 
 	credential, err := self.financeCredential(ctx, source)
 	if err != nil {
-		return mark(err.Error())
+		return mark(errorprefix.ForPerson(err))
 	}
 	provider, err := newFinanceProvider(configuration, providerKind, Location(run.Owner))
 	if err != nil {
-		return mark(err.Error())
+		return mark(errorprefix.ForPerson(err))
 	}
 	if err := self.checkSourceRead(ctx, source); err != nil {
 		if errors.Is(err, errIngestSourceChanged) {
@@ -138,7 +139,7 @@ func (self *Agent) runFinanceSync(ctx context.Context, run *Run, source *models.
 		cursor[models.FinanceCursorIsCredentialRefused] = true
 		return mark(financeCredentialRefusedError)
 	case err != nil:
-		return mark(err.Error())
+		return mark(errorprefix.ForPerson(err))
 	}
 
 	// A provider's warnings (SimpleFIN's "errors" list: a capped date
@@ -164,7 +165,7 @@ func (self *Agent) runFinanceSync(ctx context.Context, run *Run, source *models.
 		if errors.Is(err, errIngestSourceChanged) {
 			return nil
 		}
-		return mark(err.Error())
+		return mark(errorprefix.ForPerson(err))
 	}
 	cursor[models.FinanceCursorProviderCursor] = syncResult.NextCursor
 	delete(cursor, models.FinanceCursorIsSignInRequired)

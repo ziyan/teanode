@@ -49,6 +49,59 @@ func (self *financeFixture) taxDocumentJobRun(subjectId string) *Run {
 	return run
 }
 
+func TestTaxDocumentRefusalsKeepTheirOldTitlesAndFeedText(t *testing.T) {
+	for _, testCase := range []struct {
+		name, answer, title, body string
+	}{
+		{
+			name:   "paystub",
+			answer: strings.Replace(inventedPaystubAnswer, `"grossAmount": 4000.00`, `"grossAmount": ""`, 1),
+			title:  "Read paystub.txt, and recorded nothing: the tax document was not recorded: give the gross pay the paystub prints for this period",
+			body:   "The tax document was not recorded: give the gross pay the paystub prints for this period.",
+		},
+		{
+			name:   "w2",
+			answer: strings.Replace(inventedW2Answer, `"taxYear": 2025`, `"taxYear": 1066`, 1),
+			title:  "Read w2.txt, and recorded nothing: the tax document was not recorded: the tax year 1066 is not a year",
+			body:   "The tax document was not recorded: the tax year 1066 is not a year.",
+		},
+		{
+			name:   "1099",
+			answer: `{"documentKind":"1099","taxForms":[{"taxFormKind":"1099-INT","taxYear":1066}]}`,
+			title:  "not a 1099-INT: the tax document was not recorded: the tax year 1066 is not a year",
+			body:   "Not a 1099-INT: the tax document was not recorded: the tax year 1066 is not a year.",
+		},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			fixture, _ := receiptJobFixture(t, testCase.answer)
+			content := []byte("an invented tax document")
+			name := testCase.name + ".txt"
+			upload := fixture.taxDocumentUpload(t, name, "text/plain", content)
+			if err := fixture.worker.runReadTaxDocument(t.Context(), fixture.taxDocumentJobRun(upload.ID)); err != nil {
+				t.Fatal(err)
+			}
+			if titles := fixture.taxDocumentRunTitles(t); len(titles) != 1 || titles[0] != testCase.title {
+				t.Fatalf("tax document title = %q, want %q", titles, testCase.title)
+			}
+			dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
+				items, _, err := tx.ListAgentFeedItems(fixture.owner.ID, nil, 20, false, time.Now().Add(time.Minute))
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, item := range items {
+					if item.CoalesceKey == "tax_document:"+upload.ID {
+						if item.Title != "Nothing was recorded from "+name || item.Body != testCase.body {
+							t.Fatalf("feed card = %q, %q", item.Title, item.Body)
+						}
+						return
+					}
+				}
+				t.Fatal("missing tax document feed card")
+			})
+		})
+	}
+}
+
 // A paystub PDF is read as text with every number shaped like a taxpayer
 // number masked, recorded as a paystub that adds up, and read again it
 // replaces what it read before. The run says what it read.

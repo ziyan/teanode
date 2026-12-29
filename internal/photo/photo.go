@@ -17,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 var log = logging.MustGetLogger("photo")
@@ -118,7 +119,7 @@ func (self *Store) workDirectory() string {
 func (self *Store) prepareWorkDirectory() (string, error) {
 	directory := self.workDirectory()
 	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return "", fmt.Errorf("the work directory could not be made: %w", err)
+		return "", errorprefix.Errorf("photo: the work directory could not be made: %w", err)
 	}
 	return directory, nil
 }
@@ -135,11 +136,11 @@ func (self *Store) PrepareWorkDirectory() error {
 	}
 	entries, err := os.ReadDir(directory)
 	if err != nil {
-		return fmt.Errorf("the work directory could not be read: %w", err)
+		return errorprefix.Errorf("photo: the work directory could not be read: %w", err)
 	}
 	for _, entry := range entries {
 		if err := os.RemoveAll(filepath.Join(directory, entry.Name())); err != nil {
-			return fmt.Errorf("the work directory could not be emptied: %w", err)
+			return errorprefix.Errorf("photo: the work directory could not be emptied: %w", err)
 		}
 	}
 	return nil
@@ -157,14 +158,14 @@ func (self *Store) ForgetStoppedInstances(isRunning func(instanceName string) bo
 	shared := filepath.Dir(self.workDirectory())
 	entries, err := os.ReadDir(shared)
 	if err != nil {
-		return fmt.Errorf("the work directory could not be read: %w", err)
+		return errorprefix.Errorf("photo: the work directory could not be read: %w", err)
 	}
 	for _, entry := range entries {
 		if entry.Name() == filepath.Base(self.instanceName) || entry.IsDir() && isRunning(entry.Name()) {
 			continue
 		}
 		if err := os.RemoveAll(filepath.Join(shared, entry.Name())); err != nil {
-			return fmt.Errorf("the work directory of a stopped instance could not be removed: %w", err)
+			return errorprefix.Errorf("photo: the work directory of a stopped instance could not be removed: %w", err)
 		}
 	}
 	return nil

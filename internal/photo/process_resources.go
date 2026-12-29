@@ -1,11 +1,11 @@
 package photo
 
 import (
-	"fmt"
 	"sync"
 	"time"
 
 	"github.com/ziyan/teanode/internal/picture"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const (
@@ -40,7 +40,7 @@ func (self *workSpace) promise(freeBytesOf func(string) (int64, bool), directory
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	if freeBytes, isKnown := freeBytesOf(directory); isKnown && freeBytes-self.promisedBytes < neededBytes+workDirectoryReserveBytes {
-		return nil, fmt.Errorf("the file is %d bytes and the work directory has %d bytes free, of which %d are promised to files being worked on and %d are kept free",
+		return nil, errorprefix.Errorf("photo: the file is %d bytes and the work directory has %d bytes free, of which %d are promised to files being worked on and %d are kept free",
 			sizeBytes, freeBytes, self.promisedBytes, int64(workDirectoryReserveBytes))
 	}
 	self.promisedBytes += neededBytes

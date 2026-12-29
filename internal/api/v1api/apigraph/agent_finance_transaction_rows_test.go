@@ -150,6 +150,17 @@ func TestImportTransactionsFromTheAPI(test *testing.T) {
 	})
 }
 
+func TestImportTransactionsKeepsTheOldRefusalText(test *testing.T) {
+	fixture, _, _ := newStatementFixture(test)
+	arguments := inventedBankRowArguments()
+	arguments.TransactionRows[0].Amount = "1,000"
+	_, err := fixture.importRows(test, arguments)
+	want := `api: invalid arguments: the transactions were not imported: row 1 (2026-09-30, デンキダイ): the amount "1,000" cannot be read: write it without thousands separators`
+	if err == nil || err.Error() != want {
+		test.Fatalf("API refusal = %v, want %q", err, want)
+	}
+}
+
 // An imported account is renamed, its asset with it, and keeps the name
 // through the next import; it is deleted with its transactions and its
 // asset, and the transfer one of its transactions was paired in is let go

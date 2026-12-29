@@ -1,7 +1,6 @@
 package finance
 
 import (
-	"errors"
 	"fmt"
 	"math/big"
 	"sort"
@@ -12,6 +11,7 @@ import (
 	normalization "golang.org/x/text/unicode/norm"
 
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Receipts: one merchant's record of one purchase, read line by line off
@@ -22,7 +22,7 @@ import (
 // asking.
 
 // ErrReceiptRefused begins every refusal of a receipt.
-var ErrReceiptRefused = errors.New("the receipt was not recorded")
+var ErrReceiptRefused = errorprefix.New("finance: the receipt was not recorded")
 
 func refuseReceipt(format string, arguments ...any) error {
 	return fmt.Errorf("%w: "+format, append([]any{ErrReceiptRefused}, arguments...)...)

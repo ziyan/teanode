@@ -1,7 +1,6 @@
 package photo
 
 import (
-	"fmt"
 	"image"
 	"image/draw"
 	"math"
@@ -9,6 +8,7 @@ import (
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/picture"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const (
@@ -54,7 +54,7 @@ func ContactPicture(preview image.Image, face *models.PhotoFace) ([]byte, error)
 func cutFacePicture(preview image.Image, face *models.PhotoFace, marginFraction float64, sidePixels int) ([]byte, error) {
 	bounds := preview.Bounds()
 	if bounds.Dx() < 1 || bounds.Dy() < 1 {
-		return nil, fmt.Errorf("the preview is empty")
+		return nil, errorprefix.Errorf("photo: the preview is empty")
 	}
 	width, height := float64(bounds.Dx()), float64(bounds.Dy())
 	centerColumn := (face.BoxLeftFraction + face.BoxWidthFraction/2) * width
@@ -68,7 +68,7 @@ func cutFacePicture(preview image.Image, face *models.PhotoFace, marginFraction 
 		bounds.Min.X+int(math.Round(left+side)), bounds.Min.Y+int(math.Round(top+side)),
 	).Intersect(bounds)
 	if square.Empty() {
-		return nil, fmt.Errorf("the face is outside the picture")
+		return nil, errorprefix.Errorf("photo: the face is outside the picture")
 	}
 	var cut image.Image
 	if subImager, isCuttable := preview.(interface {

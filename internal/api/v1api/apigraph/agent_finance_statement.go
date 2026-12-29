@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/finance/ofx"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Imported statements: the finance source that holds the accounts of OFX
@@ -434,7 +435,7 @@ func transactionRowsPreviewView(check *finance.TransactionRowsCheck, plan *finan
 // it.
 func transactionRowsError(err error) error {
 	if errors.Is(err, finance.ErrTransactionRowsRefused) {
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return err
 }

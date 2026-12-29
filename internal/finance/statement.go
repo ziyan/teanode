@@ -6,13 +6,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/ziyan/teanode/internal/finance/ofx"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // ProviderKindStatement is the finance source that holds the accounts of
@@ -136,12 +136,12 @@ func NormalizePersonAccountMask(accountMask string) (string, error) {
 	}
 	for _, character := range accountMask {
 		if character < '0' || character > '9' {
-			return "", fmt.Errorf("the account number is its last digits only, %d to %d of them, such as 1234",
+			return "", errorprefix.Errorf("finance: the account number is its last digits only, %d to %d of them, such as 1234",
 				minimumPersonAccountMaskLength, maximumPersonAccountMaskLength)
 		}
 	}
 	if digitCount := len(accountMask); digitCount < minimumPersonAccountMaskLength || digitCount > maximumPersonAccountMaskLength {
-		return "", fmt.Errorf("the account number is its last %d to %d digits, and %s has %d",
+		return "", errorprefix.Errorf("finance: the account number is its last %d to %d digits, and %s has %d",
 			minimumPersonAccountMaskLength, maximumPersonAccountMaskLength, accountMask, digitCount)
 	}
 	return accountMask, nil

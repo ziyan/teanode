@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/client"
 	financecore "github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // record_receipt is how the agent records a receipt it read: an order
@@ -49,11 +50,11 @@ func checkReceiptLineFields(call map[string]any) error {
 	for index, element := range list {
 		object, isObject := element.(map[string]any)
 		if !isObject {
-			return fmt.Errorf("receipt_lines %d is not an object with %s", index+1, strings.Join(receiptLineFields, ", "))
+			return errorprefix.Errorf("finance: receipt_lines %d is not an object with %s", index+1, strings.Join(receiptLineFields, ", "))
 		}
 		for field := range object {
 			if !isField[field] {
-				return fmt.Errorf("receipt_lines %d has %s, which it does not take; it takes %s", index+1, field, strings.Join(receiptLineFields, ", "))
+				return errorprefix.Errorf("finance: receipt_lines %d has %s, which it does not take; it takes %s", index+1, field, strings.Join(receiptLineFields, ", "))
 			}
 		}
 	}
@@ -206,9 +207,10 @@ func recordReceiptPreview(lookup *previewLookup, call map[string]any) string {
 // receiptRefusalText is a refusal of a receipt without the words every
 // refusal begins with.
 func receiptRefusalText(err error) string {
-	said := err.Error()
-	if index := strings.Index(said, financecore.ErrReceiptRefused.Error()+": "); index >= 0 {
-		said = said[index+len(financecore.ErrReceiptRefused.Error()+": "):]
+	said := errorprefix.ForPerson(err)
+	refusal := errorprefix.ForPerson(financecore.ErrReceiptRefused) + ": "
+	if index := strings.Index(said, refusal); index >= 0 {
+		said = said[index+len(refusal):]
 	}
 	return said
 }
