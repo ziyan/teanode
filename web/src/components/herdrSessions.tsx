@@ -203,9 +203,6 @@ export const HERDR_DOCUMENTS = {
   OpenAgentHerdrSession: `mutation ($computer: String, $directory: String, $codingAgentKind: String, $agentName: String, $shouldSkipPermissions: Boolean, $paneId: String) {
     OpenAgentHerdrSession(computer: $computer, directory: $directory, codingAgentKind: $codingAgentKind, agentName: $agentName, shouldSkipPermissions: $shouldSkipPermissions, paneId: $paneId) { ${SESSION_FIELDS} }
   }`,
-  OpenCodingSession: `mutation ($project: String!, $computer: String, $directory: String, $codingAgentKind: String, $agentName: String, $shouldSkipPermissions: Boolean) {
-    OpenCodingSession(project: $project, computer: $computer, directory: $directory, codingAgentKind: $codingAgentKind, agentName: $agentName, shouldSkipPermissions: $shouldSkipPermissions) { ${SESSION_FIELDS} }
-  }`,
   FocusAgentHerdrSession: `mutation ($computer: String, $paneId: String!) {
     FocusAgentHerdrSession(computer: $computer, paneId: $paneId) { ${SESSION_FIELDS} }
   }`,
@@ -216,6 +213,11 @@ export const HERDR_DOCUMENTS = {
     SetUpAgentHerdrHooks(computer: $computer, isRemoval: $isRemoval) { computer isInstalled settingsPath scriptPath backupPath hookEventNames }
   }`,
 } as const
+
+/** Opens a session for a project: one of the team's operations, answered with a session as herdr's are. */
+export const OPEN_CODING_SESSION_DOCUMENT = `mutation ($project: String!, $computer: String, $directory: String, $codingAgentKind: String, $agentName: String, $shouldSkipPermissions: Boolean) {
+    OpenCodingSession(project: $project, computer: $computer, directory: $directory, codingAgentKind: $codingAgentKind, agentName: $agentName, shouldSkipPermissions: $shouldSkipPermissions) { ${SESSION_FIELDS} }
+  }`
 
 // SHARED_LIST_MS is how long one list of the sessions answers every card
 // that asks: a conversation with many questions in it asks once, not once
@@ -997,7 +999,7 @@ export function HerdrOpenDialog({
       }
       const opened = project
         ? (
-            await graphql<{ OpenCodingSession: HerdrSession }>(HERDR_DOCUMENTS.OpenCodingSession, {
+            await graphql<{ OpenCodingSession: HerdrSession }>(OPEN_CODING_SESSION_DOCUMENT, {
               ...variables,
               project: project.projectId,
             })

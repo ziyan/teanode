@@ -11,7 +11,7 @@ import {
   type TeamProject,
   type TeamSession,
 } from '../components/codingTeam'
-import { HERDR_DOCUMENTS } from '../components/herdrSessions'
+import { OPEN_CODING_SESSION_DOCUMENT } from '../components/herdrSessions'
 import { ToastProvider } from '../components/toast'
 import { TranslationProvider } from '../i18n/i18n'
 import { CodingProjectPage } from './codingProject'
@@ -138,7 +138,7 @@ beforeEach(() => {
   execute.mockReset()
   execute.mockImplementation(async (document: string, variables: Record<string, unknown> = {}) => {
     answered.push({ document, variables })
-    if (document === HERDR_DOCUMENTS.OpenCodingSession) {
+    if (document === OPEN_CODING_SESSION_DOCUMENT) {
       return { OpenCodingSession: { computer: 'maple', paneId: 'w1:p9', paneName: 'garden, tab 9' } } as never
     }
     const operation = Object.entries(CODING_TEAM_DOCUMENTS).find((entry) => entry[1] === document)?.[0] ?? ''
@@ -294,9 +294,9 @@ it('opens a session for a project without typing its folder', async () => {
   fireEvent.change(within(dialog).getByLabelText('Coding agent'), { target: { value: 'codex' } })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Open a session' }))
   await waitFor(() =>
-    expect(answered.filter((each) => each.document === HERDR_DOCUMENTS.OpenCodingSession)).toEqual([
+    expect(answered.filter((each) => each.document === OPEN_CODING_SESSION_DOCUMENT)).toEqual([
       {
-        document: HERDR_DOCUMENTS.OpenCodingSession,
+        document: OPEN_CODING_SESSION_DOCUMENT,
         variables: {
           project: 'project-1',
           computer: 'maple',
