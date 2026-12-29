@@ -52,9 +52,14 @@ The person sees it as a bar with the status under it. The status explains the nu
 - Run `teanode team watch` once, then act on each line you are told. Check what a session says it did before you pass it on.
 - A session whose goal is blocked, or that stopped short of it, is yours to put right: the person is not shown it. You are told of it without asking. Remove what is in the way, give another goal or instruction, or clear a goal that is done.
 - Collect the questions of your sessions, answer those you can, and put only the rest to the person, the most important first.
+- The person sees your project at a glance, without opening it, from what you report. Report when it moves: a step begins or ends, or it waits for the person. What you leave out stays as it was:
+
+      teanode team report "<how it stands, in one sentence>" --progress 0.4 --step done=Beds --step in_progress=Fence --step not_started=Planting --next "the gate, about 2 h"
+
+  The sentence is for somebody who has not followed the work: what is true now and what it leads to, no ticket numbers, at most 160 characters. Three to eight steps name the main parts of the whole project, in order, a word or two each; use `waiting_for_person` only for one with a question asked. `--progress` is the whole project, checks and merges included. When there is something to see, `--picture <file>` shows a screenshot of it.
 - Figures the person wants to keep an eye on, whatever they are for your project: `teanode team publish <project> "<label>=<value>" ...`. They replace those shown before.
 
 ## When you are asked for your status or a handoff note
 
-- **Status.** Answer at once with one message that begins with `Status:`, at most six short lines: what was finished since the last one, what is being worked on, what is next, what needs the person. Links, not bare numbers. Then go on.
+- **Status.** Run `teanode team report` at once, with the sentence, the steps, the progress and what is next all as they are now, and a picture when there is something new to see. It becomes the person's status card. Then go on.
 - **Handoff.** Finish the step you are at, save the work where another computer can reach it (commit and push), and answer with one message that begins with `Handoff:`: the goal, what is done, what is not, the branch and links, what you learned the hard way, and the next step. Do nothing more on it after that.

@@ -83,6 +83,8 @@ type CodingProjectPage struct {
 	// MetGoalSessionNames are the sessions that met their goal since SinceAt.
 	MetGoalSessionNames []string `json:"metGoalSessionNames"`
 	AnsweredPromptCount int      `json:"answeredPromptCount"`
+	// Activity is its past day.
+	Activity *ProjectActivity `json:"activity"`
 }
 
 type keptTeamWork struct {
@@ -118,19 +120,30 @@ func (self *Agent) CodingProjectPage(ctx context.Context, agentId, projectId str
 			page.SinceAt = oldest
 		}
 	}
-	var questions []*models.CodingQuestion
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		if questions, err = tx.ListCodingQuestions(agentId, project.ID, models.CodingQuestionWaiting, 0); err != nil {
+	sessions := view.sessionsOf(project)
+	page.WorkItems, page.WorkFailures, page.IsWorkTruncated = self.projectWork(ctx, agentId, project, sessions, page.SinceAt)
+	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+		questions, err := tx.ListCodingQuestions(agentId, project.ID, models.CodingQuestionWaiting, 0)
+		if err != nil {
 			return err
 		}
-		_, page.AnsweredPromptCount, err = tx.ListCodingPrompts(agentId, project.ID, 1, 0)
-		return err
+		if _, page.AnsweredPromptCount, err = tx.ListCodingPrompts(agentId, project.ID, 1, 0); err != nil {
+			return err
+		}
+		owner, err := ownerOf(tx, agentId)
+		if err != nil {
+			return err
+		}
+		samples, err := tx.ListCodingProjectSamples(project.ID, view.observedAt.Add(-changeSinceMost))
+		if err != nil {
+			return err
+		}
+		page.Activity = activityOf(samples, page.WorkItems, view.observedAt)
+		page.TeamProject = self.teamProjectOf(view, project, questions, midnightOf(owner, view.observedAt))
+		return fillProgressChange(tx, page.TeamProject, page.SinceAt)
 	}); err != nil {
 		return nil, err
 	}
-	sessions := view.sessionsOf(project)
-	page.WorkItems, page.WorkFailures, page.IsWorkTruncated = self.projectWork(ctx, agentId, project, sessions, page.SinceAt)
-	page.TeamProject = self.teamProjectOf(view, project, questions)
 	for _, session := range sessions {
 		if session.CodingGoalState == computer.CodingGoalStateMet && session.LastWrittenAt != nil && session.LastWrittenAt.After(page.SinceAt) {
 			page.MetGoalSessionNames = append(page.MetGoalSessionNames, session.SessionName)

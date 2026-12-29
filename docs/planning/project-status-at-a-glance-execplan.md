@@ -1,0 +1,119 @@
+# Projects at a glance
+
+The Coding page says how each project stands without opening it, the accounts
+and computers take a strip instead of rows of warnings, and the status card in
+the feed shows the same at a longer look. Web, iPhone and Android show the same
+things in the same order; the command line and the `team` tool read and write
+all of it.
+
+## Progress
+
+- [x] Server: migration 0295, `ReportCodingProject`, samples, counts, the `project` feed layout
+- [x] Command line (`teanode team report`), the `team` tool, the skill text
+- [ ] Web: strip, project cards, status card, project page
+- [ ] iPhone: the same
+- [ ] Android: the same
+- [ ] Docs, screenshots looked at, deployed, testers
+
+## What the server answers
+
+`GetCodingTeam` (and `GetCodingProject` in `teamProject`) has these new fields:
+
+- `accounts[]`: `isUsedUp`, `usedUpUntil` (nullable) beside `isUsageLow`.
+- `computers[]`: `computerSamples[] { sampledAt cpuUsedPercent }`, the last hour,
+  one for every two minutes, the oldest first. Empty after a restart; it fills by itself.
+- `projects[]`:
+  - `progressFraction` (nullable, 0 to 1), `progressChange` (nullable, may be
+    negative), `changeSinceAt` (nullable)
+  - `isPaused`, `pausedUntil` (nullable)
+  - `changeCounts` (nullable: not read yet) `{ mergedTodayCount openCount failingCount }`
+  - `pictureUrl`, empty without one; loaded like any file of the agent
+  - `project { headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt }`;
+    `stepState` is `done`, `in_progress`, `waiting_for_person` or `not_started`
+
+`GetCodingProject` also has `activity { activityStartsAt activityStepMinutes
+workingSessionCounts mergedAts }`: a day in steps of 30 minutes, `null` where
+nobody looked.
+
+A feed card with `feedCardLayout` `project` has this JSON in `layoutContent`:
+`projectId projectName progressFraction? progressChange? changeSinceAt?
+headlineText? projectSteps[] nextText? workingSessionCount sessionCount
+isPaused? pausedUntil? finishedItems[] { itemLabel itemTitle itemUrl }
+finishedCount activity? question? { questionId questionLabel questionText
+questionDetail? suggestedAnswer? answerOptions[] isUrgent? }`. The picture is
+the card's `feedMedia` entry of kind `file`. A field with `?` is left out when
+there is nothing to say. The card's `body` says the same in Markdown.
+
+## The Coding page, from the top
+
+1. **Accounts and computers strip.** It replaces the "runs out soon" lines and
+   the "Hand off a session" buttons on this page. It scrolls sideways when it
+   does not fit; the whole strip opens the accounts and computers page that
+   exists already, where handing off stays.
+   - An account is a double ring of what is LEFT: the week (10080 minutes) outside,
+     the short window (300 minutes) inside, the smaller remainder as the number in the
+     middle, and under it "Claude Max" or "Codex Pro". A window that `hasReset`
+     is full again. When `isUsageLow` the ring is in the warning color with a
+     warning icon in the middle, and "back 12:00" (the reset of the window that
+     is low) stands in place of the plan's name.
+   - A computer is a small line graph of `computerSamples` with 0 to 100 fixed, a thin
+     bar of memory, its name, and "34% · 58°". No samples: an empty graph, no
+     message. Not answering: dimmed, with "offline".
+2. **One line in words**: "10 working, 1 question for you, 1 paused". Parts that are
+   zero are left out.
+3. **Project cards**, one column on a phone and a grid of two on a wide
+   window. In a card, each part is left out when there is nothing to say:
+   - the name, a chip "Paused until 12:00" when paused, the percent large, and
+     "+18" beside it (the change in whole points; "-5" in a muted color when it
+     went down; nothing for 0)
+   - a bar: what was there before dimmer, what is new brighter
+   - `headlineText`; without one, the lead's last message on two lines as today
+   - the steps as a row that wraps: a filled check for done, a half circle for in
+     progress, a hand or question mark in the warning color for waiting for you, an
+     empty circle for not started. Each state also differs by shape, never only by
+     color, and has a spoken label
+   - the first shown question, with its answer options as buttons, "Later", and a way
+     to write another answer; the page's existing answer and postpone
+     operations
+   - up to three sessions at work (not the lead), in the order the server gives,
+     with status and percent, then "8 more sessions, 5 working"
+   - the foot: "4 merged today, 2 open, 1 failing" and a button "Ask the lead"
+   - a tap anywhere else opens the project, as today
+4. Everything else on the page stays: suggested projects, work on its way,
+   sessions in no project, "All sessions".
+
+The project page gets the same head (percent, bar, sentence, steps, next, picture)
+above what it has, and the day's graph.
+
+## The status card in the feed
+
+Large percent and "+18 since 10:00"; the bar; the sentence; the steps; the picture;
+"Finished since 10:00" with the finished items as links (and "3 more" when
+`finishedCount` is larger); the day's graph of sessions at work with a dot for each
+merge; the question, answerable in place; "Next: the lights, about 2 h"; and
+"Ask the lead" beside the card's own "Open project". Without a
+`headlineText` the card's `body` stands in its place. The fact rows stay. An
+app that does not know the layout shows the body.
+
+## Rules
+
+- Nothing here knows of any particular project. Steps, sentence, next and
+  picture are the lead's words, shown as given.
+- Without a report the card shows what TeaNode sees by itself; it never says
+  "no report".
+- Times are in the person's zone and format; every text is in English, Chinese
+  and Japanese.
+- The order of projects and sessions is the server's. Nothing moves by itself
+  while it is looked at, and nothing reloads under an open answer.
+- Works in dark and light, at the largest text, and at 390 pixels.
+
+## Decisions
+
+- The percent of a project is what its lead says (`teanode team report
+  --progress`, or the lead's own `teanode team progress`), never an average of
+  its sessions, which would mean nothing.
+- "New" is told from when the person last opened the project, a day ago at most.
+- Counts of pull requests are read behind the page, so that it never waits
+  for them; until then they are left out.
+- The hour of a computer's load is kept in memory: a restart begins it over,
+  and no computer needs an update for it.

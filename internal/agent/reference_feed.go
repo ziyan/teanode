@@ -125,7 +125,7 @@ func feedReferenceFiles(ctx context.Context, tx db.Transaction, store storage.St
 	}
 	files := make([]*models.AgentAttachment, 0, len(found))
 	for _, attachment := range found {
-		if attachment.AgentID != agentId || attachment.MessageID == models.AttachmentMessageUpload || attachment.MessageID == models.AttachmentMessageUploadFeed {
+		if attachment.AgentID != agentId || models.IsAttachmentWaitingForUpload(attachment.MessageID) {
 			continue
 		}
 		if store == nil {

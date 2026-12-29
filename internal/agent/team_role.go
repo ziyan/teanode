@@ -60,6 +60,7 @@ func teamRoleText(project *models.CodingProject, lead, session *TeamSession) str
 		fmt.Fprintf(&text, "You lead the project %s (%s) for the person: TeaNode shows its sessions on all computers with `teanode team project %s`, gives them work with `teanode team assign`, and hands work over with `teanode team hand-off`. ",
 			project.ProjectName, project.ProjectKey, project.ProjectKey)
 		text.WriteString("Run `teanode team watch` once: TeaNode then types a line here whenever one of them stops or asks, so never look again and again. ")
+		text.WriteString("The person sees the project at a glance from what you report whenever it moves: `teanode team report \"<how it stands, in one sentence>\" --progress 0.4 --step done=<step> --step in_progress=<step> --next \"<what is next>\"`. ")
 	} else {
 		fmt.Fprintf(&text, "You work on the project %s (%s). ", project.ProjectName, project.ProjectKey)
 		if lead != nil {

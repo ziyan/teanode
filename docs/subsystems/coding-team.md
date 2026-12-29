@@ -30,7 +30,7 @@ person's order, that it matches; the rest are under "Everything else". TeaNode
 knows nothing particular to a project: a session publishes the project's own
 figures, up to eight labels with a value each, and they are shown as given.
 
-Nothing a computer reports is stored, except what a session says of its progress. The overview is read from the computers
+Nothing a computer reports is stored, except what a session says of its progress and how many of a project's sessions were at work. The overview is read from the computers
 when somebody looks and kept for a few seconds. What is left (pull and merge
 requests, tickets) is asked of `gh` or `glab` on a computer that has a session
 in the repository and is signed in, and kept for two minutes. Load and
@@ -43,6 +43,32 @@ tells its usage only to its status line, so the one `teanode hook install` adds
 saves it to a file; without that the usage is "not known". Codex writes it in
 its history. Nothing moves between accounts by itself: a plan that runs low is
 a warning with a button to hand a session off.
+
+## A project at a glance
+
+A lead reports how the whole project stands with `teanode team report`: one
+sentence, how far it is from 0 to 1, three to eight main steps with the state of
+each, what is next, and a picture. What it leaves out stays as it was. The words
+are the lead's own; TeaNode shows them and adds only what it sees itself:
+
+- what is new since the person last opened the project, a day ago at most, from a
+  sample of each project that is kept every ten minutes for eight days
+  (`coding_project_sample`), which also draws the past day
+- how many changes were merged today, are open or fail, read behind the page
+- that a project is paused, when none of its sessions works and the plan of its lead
+  or of one with a goal is used up
+
+The picture is uploaded to a signed address the report answers with, takes the
+place of the last one once its bytes are there, and is deleted when neither the
+project nor a card shows it. The last hour of each computer's processor is kept in
+memory from the looks that happen anyway.
+
+A project with status updates on gets a card in the feed with the layout
+`project`. TeaNode asks the lead to report, or uses a report of the last ten
+minutes, and posts the card with what was finished since the last one and the
+first question that waits. An answered question leaves the card the next time it
+is read. A lead that answers with a message beginning `Status:` still gets its words
+on the card.
 
 ## Questions
 

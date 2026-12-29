@@ -281,6 +281,7 @@ func (self *Agent) tellCodingWatchers(ctx context.Context, now time.Time) {
 			log.Warningf("cannot look at the coding sessions of agent %q: %s", agentId, err)
 			continue
 		}
+		self.sampleProjects(ctx, agentId, view, now)
 		self.tellWatchersOf(ctx, agentId, view, withGoalWatches(agentId, view, byAgent[agentId]), now)
 	}
 }

@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -39,6 +40,8 @@ type TeamAccount struct {
 	UsageObservedAt  *time.Time           `json:"usageObservedAt"`
 	UsageWindows     []*CodingUsageWindow `json:"usageWindows"`
 	IsUsageLow       bool                 `json:"isUsageLow"`
+	IsUsedUp         bool                 `json:"isUsedUp"`
+	UsedUpUntil      *time.Time           `json:"usedUpUntil"`
 }
 
 // CodingUsageWindow is one limit of a plan.
@@ -57,6 +60,14 @@ type TeamComputer struct {
 	IsProgramTooOld     bool            `json:"isProgramTooOld"`
 	IsAnswering         bool            `json:"isAnswering"`
 	ComputerHealth      *ComputerHealth `json:"computerHealth"`
+	// ComputerSamples are its processor's last hour, the oldest first.
+	ComputerSamples []*ComputerSample `json:"computerSamples"`
+}
+
+// ComputerSample is how busy a computer was for two minutes.
+type ComputerSample struct {
+	SampledAt      time.Time `json:"sampledAt"`
+	CPUUsedPercent float64   `json:"cpuUsedPercent"`
 }
 
 // ComputerHealth is how loaded a computer is; a nil figure is not known.
@@ -124,6 +135,28 @@ type TeamProject struct {
 	AttentionCount      int              `json:"attentionCount"`
 	ShownQuestions      []*TeamQuestion  `json:"shownQuestions"`
 	LaterQuestionCount  int              `json:"laterQuestionCount"`
+	// ProgressChange is how much further it is than at ChangeSinceAt.
+	ProgressFraction *float64          `json:"progressFraction"`
+	ProgressChange   *float64          `json:"progressChange"`
+	ChangeSinceAt    *time.Time        `json:"changeSinceAt"`
+	IsPaused         bool              `json:"isPaused"`
+	PausedUntil      *time.Time        `json:"pausedUntil"`
+	ChangeCounts     *TeamChangeCounts `json:"changeCounts"`
+	PictureURL       string            `json:"pictureUrl"`
+}
+
+// TeamChangeCounts are how a project's pull and merge requests stand.
+type TeamChangeCounts struct {
+	MergedTodayCount int `json:"mergedTodayCount"`
+	OpenCount        int `json:"openCount"`
+	FailingCount     int `json:"failingCount"`
+}
+
+// CodingProjectStep is a main step of a project: done, in_progress,
+// waiting_for_person or not_started.
+type CodingProjectStep struct {
+	StepLabel string `json:"stepLabel"`
+	StepState string `json:"stepState"`
 }
 
 // ProjectFolder is where sessions of a project work, on one computer.
@@ -152,6 +185,12 @@ type CodingProject struct {
 	FactRows                      []*TeamFactRow `json:"factRows"`
 	FactsPublishedAt              *time.Time     `json:"factsPublishedAt"`
 	LastLookedAt                  *time.Time     `json:"lastLookedAt"`
+
+	HeadlineText        string               `json:"headlineText"`
+	ProjectSteps        []*CodingProjectStep `json:"projectSteps"`
+	NextText            string               `json:"nextText"`
+	PictureAttachmentID string               `json:"pictureAttachmentId"`
+	ReportedAt          *time.Time           `json:"reportedAt"`
 }
 
 // TeamFactRow is a figure a project's sessions published.
@@ -268,7 +307,8 @@ type CodingWatch struct {
 const (
 	codingProjectFields = `{ id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker questionsShownMost
   commonQuestions statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush
-  factRows { factLabel factValue } factsPublishedAt lastLookedAt }`
+  factRows { factLabel factValue } factsPublishedAt lastLookedAt
+  headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt }`
 
 	teamSessionFields = `{ computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey sessionName isLead
   goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }
@@ -279,7 +319,8 @@ const (
   questionStatus answerText answeredAt answeredFrom deliveredAt deliveryError createdAt } }`
 
 	teamProjectFields = `{ project ` + codingProjectFields + ` sessions ` + teamSessionFields + ` projectFolders { computerName workingDirectory sessionCount } isLeadMissing workingSessionCount attentionCount
-  shownQuestions ` + teamQuestionFields + ` laterQuestionCount }`
+  shownQuestions ` + teamQuestionFields + ` laterQuestionCount
+  progressFraction progressChange changeSinceAt isPaused pausedUntil changeCounts { mergedTodayCount openCount failingCount } pictureUrl }`
 
 	codingAssignmentFields = `{ id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus failureText createdAt }`
 
@@ -287,9 +328,9 @@ const (
 
 	DocumentGetCodingTeam = `query { GetCodingTeam { observedAt
   accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageObservedAt
-    usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow }
+    usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow isUsedUp usedUpUntil }
   computers { computerName sessionCount workingSessionCount isProgramTooOld isAnswering
-    computerHealth { loadAverage coreCount cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } }
+    computerHealth { loadAverage coreCount cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } computerSamples { sampledAt cpuUsedPercent } }
   projects ` + teamProjectFields + ` otherSessions ` + teamSessionFields + ` suggestedProjects { projectName repositoryMatch sessionCount } assignments ` + codingAssignmentFields + ` waitingQuestionCount } }`
 
 	DocumentGetCodingProject = `query ($project: String!, $since: DateTime) { GetCodingProject(project: $project, since: $since) {
@@ -314,6 +355,10 @@ const (
 	DocumentDeleteCodingProject = `mutation ($project: String!) { DeleteCodingProject(project: $project) }`
 
 	DocumentOrderCodingProjects = `mutation ($projects: [String!]!) { OrderCodingProjects(projects: $projects) ` + codingProjectFields + ` }`
+
+	DocumentReportCodingProject = `mutation ($project: String, $computer: String, $pane: String, $progressFraction: Float, $headlineText: String, $projectSteps: [CodingProjectStepInput!], $nextText: String, $pictureName: String) {
+  ReportCodingProject(project: $project, computer: $computer, pane: $pane, progressFraction: $progressFraction, headlineText: $headlineText, projectSteps: $projectSteps, nextText: $nextText, pictureName: $pictureName) {
+    project ` + codingProjectFields + ` pictureUpload { attachmentId name uploadUrl maxBytes } } }`
 
 	DocumentPublishCodingFacts = `mutation ($project: String!, $factRows: [FeedFactRowInput!]!) { PublishCodingFacts(project: $project, factRows: $factRows) ` + codingProjectFields + ` }`
 
@@ -359,6 +404,7 @@ var CodingTeamDocuments = map[string]string{
 	"DeleteCodingProject":    DocumentDeleteCodingProject,
 	"OrderCodingProjects":    DocumentOrderCodingProjects,
 	"PublishCodingFacts":     DocumentPublishCodingFacts,
+	"ReportCodingProject":    DocumentReportCodingProject,
 	"AskCodingQuestion":      DocumentAskCodingQuestion,
 	"AnswerCodingQuestion":   DocumentAnswerCodingQuestion,
 	"PostponeCodingQuestion": DocumentPostponeCodingQuestion,
@@ -425,6 +471,55 @@ func PublishCodingFacts(ctx context.Context, executor Executor, project string, 
 		rows = append(rows, map[string]any{"factLabel": row.FactLabel, "factValue": row.FactValue})
 	}
 	return executeTeam[*CodingProject](ctx, executor, "PublishCodingFacts", map[string]any{"project": project, "factRows": rows})
+}
+
+// CodingProjectReport is what a lead says of its project; what is nil stays as
+// it was. Without a project it is the one the session in Pane leads.
+type CodingProjectReport struct {
+	Project          string
+	Computer         string
+	Pane             string
+	ProgressFraction *float64
+	HeadlineText     *string
+	ProjectSteps     []*CodingProjectStep
+	NextText         *string
+	// PictureName is the name of the picture's file; an empty one takes the
+	// picture away.
+	PictureName *string
+}
+
+// CodingProjectReported is the project now, and where the picture's bytes go.
+type CodingProjectReported struct {
+	Project       *CodingProject   `json:"project"`
+	PictureUpload *AgentFileUpload `json:"pictureUpload"`
+}
+
+func ReportCodingProject(ctx context.Context, executor Executor, report *CodingProjectReport) (*CodingProjectReported, error) {
+	variables := map[string]any{"project": report.Project, "computer": report.Computer, "pane": report.Pane}
+	if report.ProgressFraction != nil {
+		variables["progressFraction"] = *report.ProgressFraction
+	}
+	for name, value := range map[string]*string{"headlineText": report.HeadlineText, "nextText": report.NextText, "pictureName": report.PictureName} {
+		if value != nil {
+			variables[name] = *value
+		}
+	}
+	if report.ProjectSteps != nil {
+		steps := make([]map[string]any, 0, len(report.ProjectSteps))
+		for _, step := range report.ProjectSteps {
+			steps = append(steps, map[string]any{"stepLabel": step.StepLabel, "stepState": step.StepState})
+		}
+		variables["projectSteps"] = steps
+	}
+	return executeTeam[*CodingProjectReported](ctx, executor, "ReportCodingProject", variables)
+}
+
+// SendCodingProjectPicture sends the picture a report named.
+func SendCodingProjectPicture(ctx context.Context, connection *Client, reported *CodingProjectReported, name string, content []byte) error {
+	if reported.PictureUpload == nil {
+		return errors.New("the server answered no address for the picture")
+	}
+	return sendUpload(ctx, connection, reported.PictureUpload, name, "", content)
 }
 
 // CodingQuestionAsk is a question to put to the person: from a session, named
