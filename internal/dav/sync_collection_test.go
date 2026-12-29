@@ -20,7 +20,7 @@ func (self *world) syncToken(t *testing.T) string {
 	if answer.StatusCode != http.StatusMultiStatus {
 		t.Fatalf("asking for the sync-token: %d %s", answer.StatusCode, body)
 	}
-	if strings.Contains(body, "404") || !strings.Contains(body, "sync-collection") {
+	if strings.Contains(body, "HTTP/1.1 404") || !strings.Contains(body, "sync-collection") {
 		t.Fatalf("a calendar answers its sync-token and its reports, and nothing is missing:\n%s", body)
 	}
 	found := syncTokenElement.FindStringSubmatch(body)
