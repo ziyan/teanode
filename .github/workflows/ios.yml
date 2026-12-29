@@ -148,7 +148,7 @@ jobs:
           echo "LARGEST_PHONE=$largest" >> "$GITHUB_ENV"
           echo "IPAD=$ipad" >> "$GITHUB_ENV"
           mkdir -p build
-          for check in recording device-setup knowledge conversation; do
+          for check in recording device-setup knowledge conversation search-page; do
             swiftc "scripts/assert-$check-screenshot.swift" -o "build/assert-$check-screenshot" &
           done
           wait
@@ -206,7 +206,8 @@ jobs:
             xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
             xcodebuild test-without-building -project TeaNode.xcodeproj -scheme TeaNodeTurn \
               -destination "id=$device" -derivedDataPath build -parallel-testing-enabled NO \
-              -only-testing:TeaNodeTurn/CodingSessionMenuTests CODE_SIGNING_ALLOWED=NO -quiet
+              -only-testing:TeaNodeTurn/CodingSessionMenuTests \
+              -only-testing:TeaNodeTurn/SearchPlaceNavigationTests CODE_SIGNING_ALLOWED=NO -quiet
           fi
           mkdir -p screenshots
           # A screen is taken once it has stopped changing: two looks a
@@ -251,13 +252,14 @@ jobs:
             xcrun simctl launch "$device" "$bundle" "$@"
             settle "screenshots/$name.png"
             case "$name" in
-              recordings-*|recording-*|device-setup-*|knowledge-records-*|conversation-long-message-*)
+              recordings-*|recording-*|device-setup-*|knowledge-records-*|conversation-long-message-*|search-open-*)
                 # The screen may still be loading its demo answers: look
                 # again a few times before calling it wrong.
                 case "$name" in
                   device-setup-*) assertion=build/assert-device-setup-screenshot ;;
                   knowledge-records-*) assertion=build/assert-knowledge-screenshot ;;
                   conversation-long-message-*) assertion=build/assert-conversation-screenshot ;;
+                  search-open-*) assertion=build/assert-search-page-screenshot ;;
                   *) assertion=build/assert-recording-screenshot ;;
                 esac
                 is_setup_ready=false
