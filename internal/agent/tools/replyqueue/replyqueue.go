@@ -83,7 +83,7 @@ func runReplyQueue(ctx context.Context, call *tools.Call) (*tools.Result, error)
 		return tools.JSONResult(map[string]any{"held": rows})
 	case "cancel":
 		if arguments.ReplyID == "" {
-			return nil, fmt.Errorf("which reply? give reply_id")
+			return nil, fmt.Errorf("replyqueue: which reply? give reply_id")
 		}
 		var cancelled *models.AgentReply
 		if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
@@ -92,10 +92,10 @@ func runReplyQueue(ctx context.Context, call *tools.Call) (*tools.Result, error)
 				return err
 			}
 			if reply == nil || reply.AgentID != run.Agent().ID {
-				return fmt.Errorf("there is no held reply %q", arguments.ReplyID)
+				return fmt.Errorf("replyqueue: there is no held reply %q", arguments.ReplyID)
 			}
 			if reply.Status != models.AgentReplyHeld {
-				return fmt.Errorf("the reply is %s, not held", reply.Status)
+				return fmt.Errorf("replyqueue: the reply is %s, not held", reply.Status)
 			}
 			if err := run.DiscardDraft(ctx, tx, reply.DraftItemID); err != nil {
 				return err
@@ -117,7 +117,7 @@ func runReplyQueue(ctx context.Context, call *tools.Call) (*tools.Result, error)
 		}
 		return tools.TextResult("cancelled the reply to %s about %q; nothing will be sent", cancelled.To, cancelled.Subject), nil
 	}
-	return nil, fmt.Errorf("%q is not an action of reply_queue", arguments.Action)
+	return nil, fmt.Errorf("replyqueue: %q is not an action of reply_queue", arguments.Action)
 }
 
 // pendingOverlay says what is about to go out, so "anything going out?" is

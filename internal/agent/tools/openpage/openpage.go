@@ -61,7 +61,7 @@ func runOpenPage(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	showing, ok := tools.MustRun(ctx).(tools.Showing)
 	if !ok || !showing.CanShowPages() {
-		return nil, fmt.Errorf("this conversation is not in the dashboard; give the person a link instead")
+		return nil, fmt.Errorf("openpage: this conversation is not in the dashboard; give the person a link instead")
 	}
 	showing.ShowPage(path)
 	note := "Opened " + path
@@ -81,7 +81,7 @@ func PagePath(written string) (string, error) {
 		if target, ok := strings.CutPrefix(written, scheme+":"); ok {
 			path := models.DashboardPath(scheme, target)
 			if path == "" {
-				return "", fmt.Errorf("%q is not a %s: link to anything", written, scheme)
+				return "", fmt.Errorf("openpage: %q is not a %s: link to anything", written, scheme)
 			}
 			// A page another person shared opens with its owner, the one
 			// query a link of ours carries (models.DashboardPath checked it).
@@ -94,21 +94,21 @@ func PagePath(written string) (string, error) {
 		}
 	}
 	if written == "" {
-		return "", fmt.Errorf("say which page: a path such as /knowledge/people/some-person")
+		return "", fmt.Errorf("openpage: say which page: a path such as /knowledge/people/some-person")
 	}
 	if len(written) > PathLength {
-		return "", fmt.Errorf("the path is longer than %d characters", PathLength)
+		return "", fmt.Errorf("openpage: the path is longer than %d characters", PathLength)
 	}
 	if !strings.HasPrefix(written, "/") {
-		return "", fmt.Errorf("%q is not a path of the dashboard; it starts with one of %s", written, strings.Join(pagePrefixes, ", "))
+		return "", fmt.Errorf("openpage: %q is not a path of the dashboard; it starts with one of %s", written, strings.Join(pagePrefixes, ", "))
 	}
 	for _, segment := range strings.Split(strings.TrimSuffix(written[1:], "/"), "/") {
 		if segment == "" || segment == "." || segment == ".." {
-			return "", fmt.Errorf("%q has an empty or relative part", written)
+			return "", fmt.Errorf("openpage: %q has an empty or relative part", written)
 		}
 		for _, character := range segment {
 			if !unicode.IsLetter(character) && !unicode.IsDigit(character) && !strings.ContainsRune("-._~", character) {
-				return "", fmt.Errorf("%q has %q in it; a dashboard path is letters, digits and -._~ between slashes, with no query", written, character)
+				return "", fmt.Errorf("openpage: %q has %q in it; a dashboard path is letters, digits and -._~ between slashes, with no query", written, character)
 			}
 		}
 	}
@@ -116,12 +116,12 @@ func PagePath(written string) (string, error) {
 	// Plaid's page runs only when loaded on its own, under its own policy;
 	// shown within the dashboard it would be a page that cannot work.
 	if path == client.FinanceLinkPagePath {
-		return "", fmt.Errorf("%q is Plaid's linking page, which opens in a window of its own; link an institution from the finance tool or the Finance page instead", written)
+		return "", fmt.Errorf("openpage: %q is Plaid's linking page, which opens in a window of its own; link an institution from the finance tool or the Finance page instead", written)
 	}
 	for _, prefix := range pagePrefixes {
 		if path == prefix || strings.HasPrefix(path, prefix+"/") {
 			return path, nil
 		}
 	}
-	return "", fmt.Errorf("%q is not a page the agent may show; it starts with one of %s", written, strings.Join(pagePrefixes, ", "))
+	return "", fmt.Errorf("openpage: %q is not a page the agent may show; it starts with one of %s", written, strings.Join(pagePrefixes, ", "))
 }

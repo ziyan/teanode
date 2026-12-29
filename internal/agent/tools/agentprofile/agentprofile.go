@@ -176,7 +176,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	agent := current.Agent()
 	if agent == nil {
-		return nil, fmt.Errorf("there is no agent")
+		return nil, fmt.Errorf("agentprofile: there is no agent")
 	}
 	now := time.Now()
 	switch action := strings.ToLower(strings.TrimSpace(asked.Action)); action {
@@ -208,7 +208,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		// allow the agent alone -- one kind allowed must not become the
 		// means to allow the rest.
 		if !current.CanAsk() || call.IsConfirmedUnattended {
-			return nil, fmt.Errorf("only the person changes what you may do when they are not there; ask them, or they set it under When you are not there on their agent's settings")
+			return nil, fmt.Errorf("agentprofile: only the person changes what you may do when they are not there; ask them, or they set it under When you are not there on their agent's settings")
 		}
 		variables := map[string]any{"unattendedAllowedRisks": asked.UnattendedAllowedRisks}
 		if asked.UnattendedAllowedRisks == nil {
@@ -249,7 +249,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	case "stop_follow_up":
 		return stopFollowUp(ctx, asked)
 	default:
-		return nil, fmt.Errorf("%q is not set, onboarding_done, not_now, no_more_suggestions, suggestions_on, no_alerts, alerts_on, mute_alert, unmute_alert, list_follow_ups, add_follow_up or stop_follow_up", action)
+		return nil, fmt.Errorf("agentprofile: %q is not set, onboarding_done, not_now, no_more_suggestions, suggestions_on, no_alerts, alerts_on, mute_alert, unmute_alert, list_follow_ups, add_follow_up or stop_follow_up", action)
 	}
 }
 
@@ -277,7 +277,7 @@ func muteAlert(ctx context.Context, asked arguments) (*tools.Result, error) {
 				return nil, err
 			}
 			if len(listed.ListAgentAlerts) == 0 {
-				return nil, fmt.Errorf("you have told them nothing unasked yet; give mute_scope and mute_target to name what to mute")
+				return nil, fmt.Errorf("agentprofile: you have told them nothing unasked yet; give mute_scope and mute_target to name what to mute")
 			}
 			alertId = listed.ListAgentAlerts[0].ID
 		}
@@ -321,9 +321,9 @@ func unmuteAlert(ctx context.Context, asked arguments) (*tools.Result, error) {
 		names = append(names, fmt.Sprintf("%s %q", mute.MuteScope, mute.MuteTarget))
 	}
 	if len(names) == 0 {
-		return nil, fmt.Errorf("nothing is muted")
+		return nil, fmt.Errorf("agentprofile: nothing is muted")
 	}
-	return nil, fmt.Errorf("no mute matches %q; muted are: %s", muteTarget, strings.Join(names, ", "))
+	return nil, fmt.Errorf("agentprofile: no mute matches %q; muted are: %s", muteTarget, strings.Join(names, ", "))
 }
 
 // followUp is a follow-up as the operations return it.
@@ -432,7 +432,7 @@ func stopFollowUp(ctx context.Context, asked arguments) (*tools.Result, error) {
 	if followUpId == "" {
 		words := strings.ToLower(strings.TrimSpace(asked.FollowUpTitle))
 		if words == "" {
-			return nil, fmt.Errorf("say which: give follow_up_id from list_follow_ups, or words of its follow_up_title")
+			return nil, fmt.Errorf("agentprofile: say which: give follow_up_id from list_follow_ups, or words of its follow_up_title")
 		}
 		listed, err := listedFollowUps(ctx, true)
 		if err != nil {
@@ -446,7 +446,7 @@ func stopFollowUp(ctx context.Context, asked arguments) (*tools.Result, error) {
 		}
 		switch len(matches) {
 		case 0:
-			return nil, fmt.Errorf("nothing you are following has %q in its title; list_follow_ups shows what is open", words)
+			return nil, fmt.Errorf("agentprofile: nothing you are following has %q in its title; list_follow_ups shows what is open", words)
 		case 1:
 			followUpId = matches[0].ID
 		default:
@@ -454,7 +454,7 @@ func stopFollowUp(ctx context.Context, asked arguments) (*tools.Result, error) {
 			for _, each := range matches {
 				lines = append(lines, each.line())
 			}
-			return nil, fmt.Errorf("more than one matches %q; ask which, or give follow_up_id: %s", words, strings.Join(lines, "; "))
+			return nil, fmt.Errorf("agentprofile: more than one matches %q; ask which, or give follow_up_id: %s", words, strings.Join(lines, "; "))
 		}
 	}
 	// An id with words beside it is held to them: a model that carried an
@@ -467,7 +467,7 @@ func stopFollowUp(ctx context.Context, asked arguments) (*tools.Result, error) {
 		}
 		for _, each := range listed {
 			if each.ID == followUpId && !isTitleNamed(each.FollowUpTitle, words) {
-				return nil, fmt.Errorf("follow_up_id %s is %q, not %q; nothing was stopped. list_follow_ups shows each one's id", followUpId, each.FollowUpTitle, words)
+				return nil, fmt.Errorf("agentprofile: follow_up_id %s is %q, not %q; nothing was stopped. list_follow_ups shows each one's id", followUpId, each.FollowUpTitle, words)
 			}
 		}
 	}
@@ -542,7 +542,7 @@ func set(ctx context.Context, current tools.Run, agent *models.Agent, asked argu
 		// words, so a run nobody is watching, which may have read a
 		// stranger's mail or page, does not write them.
 		if !current.CanAsk() {
-			return nil, fmt.Errorf("only a conversation with the person adds to your standing instructions; say what you would have added, and they can add it when they are there")
+			return nil, fmt.Errorf("agentprofile: only a conversation with the person adds to your standing instructions; say what you would have added, and they can add it when they are there")
 		}
 		// Added under what is there, never in its place: the instructions
 		// are the person's own words, and a line from one conversation is
@@ -558,7 +558,7 @@ func set(ctx context.Context, current tools.Run, agent *models.Agent, asked argu
 		said = append(said, "the line is in your instructions")
 	}
 	if len(variables) == 0 {
-		return nil, fmt.Errorf("nothing to set: give agent_name, language, speech_voice or add_instruction")
+		return nil, fmt.Errorf("agentprofile: nothing to set: give agent_name, language, speech_voice or add_instruction")
 	}
 	if _, err := operator.Execute(ctx, `mutation ($name: String, $language: String, $speechVoice: String, $instructions: String) { UpdateAgent(name: $name, language: $language, speechVoice: $speechVoice, instructions: $instructions) { agent { id } } }`, variables); err != nil {
 		return nil, err

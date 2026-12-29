@@ -102,7 +102,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	words := strings.TrimSpace(asked.Words)
 	if words == "" {
-		return nil, fmt.Errorf("say what to look for")
+		return nil, fmt.Errorf("searcheverything: say what to look for")
 	}
 	variables := map[string]any{"words": words}
 	if asked.PerAreaLimit > 0 {

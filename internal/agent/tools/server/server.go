@@ -86,7 +86,7 @@ func init() {
 					if section := strings.TrimSpace(arguments.Section); section != "" {
 						value, ok := settings[section]
 						if !ok {
-							return nil, fmt.Errorf("there is no settings section %q", section)
+							return nil, fmt.Errorf("server: there is no settings section %q", section)
 						}
 						return tools.JSONResult(map[string]any{section: value})
 					}
@@ -136,7 +136,7 @@ func init() {
 					inputs := map[string]string{"s3": "S3ParametersInput", "route53": "Route53ParametersInput", "antivirus": "ServiceParametersInput", "antispam": "AntispamParametersInput", "relay": "RelayParametersInput", "submission": "SubmissionParametersInput", "imap": "IMAPParametersInput", "sso": "SSOParametersInput", "proxy": "ProxyParametersInput", "upgrade": "UpgradeParametersInput", "certificates": "CertificateParametersInput", "smtp": "SMTPParametersInput", "resolver": "ResolverParametersInput", "session": "SessionParametersInput", "passkey": "PasskeyParametersInput", "listen": "ListenParametersInput", "identity": "IdentityParametersInput", "storage": "StorageParametersInput", "geoip": "GeoIPParametersInput", "photos": "PhotosParametersInput", "places": "PlacesParametersInput", "agent": "AgentParametersInput"}
 					input, ok := inputs[section]
 					if !ok {
-						return nil, fmt.Errorf("there is no settings section %q", section)
+						return nil, fmt.Errorf("server: there is no settings section %q", section)
 					}
 					document := fmt.Sprintf(`mutation ($values: %s!) { UpdateSettings(%s: $values) { agent { enabled } } }`, input, section)
 					if _, err := operator.Execute(ctx, document, map[string]any{"values": arguments.Values}); err != nil {
@@ -219,7 +219,7 @@ func init() {
 						}
 						return tools.TextResult("restarting"), nil
 					}
-					return nil, fmt.Errorf("%q is not an action of server_upgrade", arguments.Action)
+					return nil, fmt.Errorf("server: %q is not an action of server_upgrade", arguments.Action)
 				},
 			},
 		},

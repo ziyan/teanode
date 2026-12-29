@@ -99,7 +99,7 @@ func settingsSectionType(sectionPath string) (reflect.Type, string, error) {
 			sectionType = sectionType.Elem()
 		}
 		if sectionType.Kind() != reflect.Struct {
-			return nil, "", fmt.Errorf("there is no settings subsection %q", sectionPath)
+			return nil, "", fmt.Errorf("server: there is no settings subsection %q", sectionPath)
 		}
 		hasFoundField := false
 		for fieldIndex := 0; fieldIndex < sectionType.NumField(); fieldIndex++ {
@@ -114,14 +114,14 @@ func settingsSectionType(sectionPath string) (reflect.Type, string, error) {
 			break
 		}
 		if !hasFoundField {
-			return nil, "", fmt.Errorf("there is no settings section %q", sectionPath)
+			return nil, "", fmt.Errorf("server: there is no settings section %q", sectionPath)
 		}
 	}
 	for sectionType.Kind() == reflect.Pointer || sectionType.Kind() == reflect.Slice {
 		sectionType = sectionType.Elem()
 	}
 	if sectionType.Kind() != reflect.Struct {
-		return nil, "", fmt.Errorf("settings subsection %q does not contain fields", sectionPath)
+		return nil, "", fmt.Errorf("server: settings subsection %q does not contain fields", sectionPath)
 	}
 	return sectionType, strings.Join(canonicalNames, "."), nil
 }
@@ -154,7 +154,7 @@ func describeSection(sectionType reflect.Type, sectionPath string) (map[string]a
 			return described, nil
 		}
 	}
-	return nil, fmt.Errorf("settings section %q is too large; give a subsection path", sectionPath)
+	return nil, fmt.Errorf("server: settings section %q is too large; give a subsection path", sectionPath)
 }
 
 // describeType is a struct as a map of field name to what it is, or the name

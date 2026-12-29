@@ -230,7 +230,7 @@ func ruleFromArguments(view *mailbox.MailboxView, arguments *ruleArguments, base
 			case "sender-known", "needs-reply", "any":
 				operator = ""
 			case "":
-				return nil, fmt.Errorf("a condition needs a field")
+				return nil, fmt.Errorf("rule: a condition needs a field")
 			default:
 				if operator == "" {
 					operator = "contains"
@@ -254,7 +254,7 @@ func ruleFromArguments(view *mailbox.MailboxView, arguments *ruleArguments, base
 		}
 	}
 	if rule.Name == "" {
-		return nil, fmt.Errorf("a rule needs a name")
+		return nil, fmt.Errorf("rule: a rule needs a name")
 	}
 	return &rule, nil
 }
@@ -271,9 +271,9 @@ func findRule(rules []ruleInput, nameOrPosition string) (int, error) {
 		names = append(names, strconv.Quote(rule.Name))
 	}
 	if len(names) == 0 {
-		return -1, fmt.Errorf("there is no rule %q; the mailbox has none", nameOrPosition)
+		return -1, fmt.Errorf("rule: there is no rule %q; the mailbox has none", nameOrPosition)
 	}
-	return -1, fmt.Errorf("there is no rule %q; the rules are %s", nameOrPosition, strings.Join(names, ", "))
+	return -1, fmt.Errorf("rule: there is no rule %q; the rules are %s", nameOrPosition, strings.Join(names, ", "))
 }
 
 func saveRules(ctx context.Context, operations tools.Operations, view *mailbox.MailboxView, rules []ruleInput) error {
@@ -627,7 +627,7 @@ func runRuleApply(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 		}
 		if err := operations.Execute(ctx, `mutation ($mailboxId: String!, $folderId: String, $first: Int, $offset: Int) { ApplyMailboxRules(mailboxId: $mailboxId, folderId: $folderId, first: $first, offset: $offset) { listed considered matched moved marked flagged deleted skipped failed remaining } }`, variables, &result); err != nil {
 			if offset > 0 || len(total) > 0 {
-				return nil, fmt.Errorf("the rules were applied to part of the folder (%v) and then failed: %w", total, err)
+				return nil, fmt.Errorf("rule: the rules were applied to part of the folder (%v) and then failed: %w", total, err)
 			}
 			return nil, err
 		}

@@ -110,7 +110,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	agent := current.Agent()
 	if agent == nil {
-		return nil, fmt.Errorf("there is no agent")
+		return nil, fmt.Errorf("memorycheck: there is no agent")
 	}
 	var result *tools.Result
 	err = current.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -128,7 +128,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		case "list":
 			result, err = list(tx, agent)
 		default:
-			err = fmt.Errorf("%q is not draft, ask, record, add, filed or list", action)
+			err = fmt.Errorf("memorycheck: %q is not draft, ask, record, add, filed or list", action)
 		}
 		return err
 	})
@@ -237,7 +237,7 @@ func questionKind(name string) (models.EvaluationQuestionKind, error) {
 		return models.EvaluationQuestionDirect, nil
 	}
 	if !slices.Contains(models.EvaluationQuestionKinds, kind) {
-		return "", fmt.Errorf("%q is not one of %s", name, strings.Join(kindNames(), ", "))
+		return "", fmt.Errorf("memorycheck: %q is not one of %s", name, strings.Join(kindNames(), ", "))
 	}
 	return kind, nil
 }
@@ -269,13 +269,13 @@ func record(tx db.Transaction, agent *models.Agent, asked arguments) (*tools.Res
 	switch state {
 	case models.EvaluationQuestionConfirmed, models.EvaluationQuestionCorrected, models.EvaluationQuestionDropped, models.EvaluationQuestionUnsure:
 	default:
-		return nil, fmt.Errorf("reply is confirmed, corrected, dropped or unsure, not %q", asked.Reply)
+		return nil, fmt.Errorf("memorycheck: reply is confirmed, corrected, dropped or unsure, not %q", asked.Reply)
 	}
 	now := time.Now()
 	question, err := tx.UpdateAgentEvaluationQuestion(agent.ID, strings.TrimSpace(asked.QuestionID), func(question *models.AgentEvaluationQuestion) error {
 		if state == models.EvaluationQuestionCorrected {
 			if strings.TrimSpace(asked.Answer) == "" {
-				return fmt.Errorf("a correction needs the answer they gave")
+				return fmt.Errorf("memorycheck: a correction needs the answer they gave")
 			}
 			question.ExpectedAnswer = asked.Answer
 		}

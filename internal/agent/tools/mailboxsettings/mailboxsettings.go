@@ -81,7 +81,7 @@ func runMailboxSettings(ctx context.Context, call *tools.Call) (*tools.Result, e
 		variables["signatureText"] = arguments.SignatureText
 	}
 	if len(variables) == 1 {
-		return nil, fmt.Errorf("nothing to change: give name or signature_text")
+		return nil, fmt.Errorf("mailboxsettings: nothing to change: give name or signature_text")
 	}
 	var discard map[string]any
 	if err := operations.Execute(ctx, `mutation ($mailboxId: String!, $name: String, $signatureText: String) { UpdateMailbox(mailboxId: $mailboxId, name: $name, signatureText: $signatureText) { mailbox { id } } }`, variables, &discard); err != nil {

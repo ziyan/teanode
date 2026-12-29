@@ -42,7 +42,7 @@ func (self *numberText) UnmarshalJSON(encoded []byte) error {
 	}
 	var number json.Number
 	if err := json.Unmarshal(encoded, &number); err != nil {
-		return errors.New("a count or a price is a number such as 2, 1.5 or \"3.49\"")
+		return errors.New("shopping: a count or a price is a number such as 2, 1.5 or \"3.49\"")
 	}
 	*self = numberText(number.String())
 	return nil
@@ -258,7 +258,7 @@ func pageBounds(asked *arguments) (offset, pageSize int, err error) {
 		pageSize = defaultPageSize
 	}
 	if asked.Offset < 0 || pageSize < 1 || pageSize > maximumPageSize {
-		return 0, 0, fmt.Errorf("offset is 0 or more and page_size is 1 to %d", maximumPageSize)
+		return 0, 0, fmt.Errorf("shopping: offset is 0 or more and page_size is 1 to %d", maximumPageSize)
 	}
 	return asked.Offset, pageSize, nil
 }
@@ -313,10 +313,10 @@ func itemIDsOf(asked *arguments, action string) ([]string, error) {
 		}
 	}
 	if len(itemIds) == 0 {
-		return nil, fmt.Errorf("%s needs item_id or item_ids; list and store give them", action)
+		return nil, fmt.Errorf("shopping: %s needs item_id or item_ids; list and store give them", action)
 	}
 	if len(itemIds) > maximumItemsNamed {
-		return nil, fmt.Errorf("%s takes at most %d items at a time", action, maximumItemsNamed)
+		return nil, fmt.Errorf("shopping: %s takes at most %d items at a time", action, maximumItemsNamed)
 	}
 	return itemIds, nil
 }
@@ -324,7 +324,7 @@ func itemIDsOf(asked *arguments, action string) ([]string, error) {
 func requiredText(value, name, action, where string) (string, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
-		return "", fmt.Errorf("%s needs %s; %s", action, name, where)
+		return "", fmt.Errorf("shopping: %s needs %s; %s", action, name, where)
 	}
 	return value, nil
 }
@@ -636,7 +636,7 @@ func slicePage(rows []map[string]any, offset, pageSize int) []map[string]any {
 
 func runImportPreview(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
 	if strings.TrimSpace(asked.ImportText) == "" && len(asked.AttachmentIDs) == 0 {
-		return nil, errors.New("import_preview needs import_text or attachment_ids; you can also read a list yourself and call add_items")
+		return nil, errors.New("shopping: import_preview needs import_text or attachment_ids; you can also read a list yourself and call add_items")
 	}
 	preview, err := client.PreviewShoppingImport(ctx, here.operations, client.ShoppingImportQuery{
 		ShoppingListID: strings.TrimSpace(asked.ListID), ImportText: asked.ImportText, AgentAttachmentIDs: asked.AttachmentIDs,
@@ -771,12 +771,12 @@ func runAddItems(ctx context.Context, here *scope, asked *arguments) (*tools.Res
 		return nil, err
 	}
 	if len(asked.Items) == 0 || len(asked.Items) > maximumItemsAdded {
-		return nil, fmt.Errorf("add_items takes 1 to %d items; add the rest in another call", maximumItemsAdded)
+		return nil, fmt.Errorf("shopping: add_items takes 1 to %d items; add the rest in another call", maximumItemsAdded)
 	}
 	entries := make([]client.ShoppingItemEntry, 0, len(asked.Items))
 	for index, item := range asked.Items {
 		if strings.TrimSpace(item.ItemDescription) == "" {
-			return nil, fmt.Errorf("item %d of items has no item_description", index+1)
+			return nil, fmt.Errorf("shopping: item %d of items has no item_description", index+1)
 		}
 		entries = append(entries, client.ShoppingItemEntry{
 			ItemDescription: strings.TrimSpace(item.ItemDescription), ItemDetails: strings.TrimSpace(item.ItemDetails), StoreName: strings.TrimSpace(item.StoreName),
@@ -821,7 +821,7 @@ func runUpdateItem(ctx context.Context, here *scope, asked *arguments) (*tools.R
 		change.NeededQuantity = &quantity
 	}
 	if change == (models.ShoppingItemChange{}) {
-		return nil, errors.New("update_item needs at least one of item_description, item_details, store_name, is_store_brand, aisle_name, needed_quantity and quantity_unit")
+		return nil, errors.New("shopping: update_item needs at least one of item_description, item_details, store_name, is_store_brand, aisle_name, needed_quantity and quantity_unit")
 	}
 	item, err := client.UpdateShoppingItem(ctx, here.operations, itemId, change)
 	if err != nil {
@@ -865,7 +865,7 @@ func changeEach(ctx context.Context, here *scope, asked *arguments, action strin
 		item, err := change(itemId)
 		if err != nil {
 			if len(items) > 0 {
-				return nil, fmt.Errorf("%w (already done: %s)", err, strings.Join(itemIdsOfItems(items), ", "))
+				return nil, fmt.Errorf("shopping: %w (already done: %s)", err, strings.Join(itemIdsOfItems(items), ", "))
 			}
 			return nil, err
 		}
@@ -975,7 +975,7 @@ func runStartShopping(ctx context.Context, here *scope, asked *arguments) (*tool
 		}
 	}
 	if len(listIds) == 0 {
-		return nil, errors.New("start_shopping needs list_ids; lists gives them")
+		return nil, errors.New("shopping: start_shopping needs list_ids; lists gives them")
 	}
 	trip, err := client.StartShopping(ctx, here.operations, asked.storeNameText(), listIds)
 	if err != nil {
@@ -996,7 +996,7 @@ func runFinishShopping(ctx context.Context, here *scope, asked *arguments) (*too
 func runResumeShopping(ctx context.Context, here *scope, asked *arguments) (*tools.Result, error) {
 	tripId := strings.TrimSpace(asked.TripID)
 	if tripId == "" {
-		return nil, errors.New("resume_shopping needs trip_id; resumable_trip gives it")
+		return nil, errors.New("shopping: resume_shopping needs trip_id; resumable_trip gives it")
 	}
 	trip, err := client.ResumeShopping(ctx, here.operations, tripId)
 	if err != nil {
@@ -1024,7 +1024,7 @@ func runDecideMatch(ctx context.Context, here *scope, asked *arguments) (*tools.
 		return nil, err
 	}
 	if asked.IsApplied == nil {
-		return nil, errors.New("decide_match needs is_applied: true applies the match, false dismisses it")
+		return nil, errors.New("shopping: decide_match needs is_applied: true applies the match, false dismisses it")
 	}
 	match, err := client.DecideShoppingReceiptMatch(ctx, here.operations, matchId, *asked.IsApplied)
 	if err != nil {

@@ -45,13 +45,13 @@ func unquote(command string) ([]string, error) {
 			continue
 		}
 		if command[index] != '\'' {
-			return nil, fmt.Errorf("a word starts outside quotes at %d", index)
+			return nil, fmt.Errorf("coding: a word starts outside quotes at %d", index)
 		}
 		index++
 		var word strings.Builder
 		for {
 			if index >= len(command) {
-				return nil, fmt.Errorf("the quoting never closes")
+				return nil, fmt.Errorf("coding: the quoting never closes")
 			}
 			if command[index] == '\'' {
 				if strings.HasPrefix(command[index:], `'\''`) {

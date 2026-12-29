@@ -15,6 +15,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/agent/tools/computer"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 )
 
@@ -92,7 +93,7 @@ func runWebFetch(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 		target, err = url.Parse(strings.TrimSpace(arguments.URL))
 		if err != nil || target.Host == "" || (target.Scheme != "http" && target.Scheme != "https") {
-			return nil, fmt.Errorf("%q is not an http or https address", arguments.URL)
+			return nil, fmt.Errorf("webfetch: %q is not an http or https address", arguments.URL)
 		}
 		client = computer.HTTPClient(device)
 		through = " through " + device.Name()
@@ -111,7 +112,7 @@ func runWebFetch(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	request.Header.Set("Accept", "text/html, text/plain, application/json;q=0.9, */*;q=0.5")
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("cannot fetch %s%s: %w", target, through, err)
+		return nil, fmt.Errorf("webfetch: cannot fetch %s%s: %w", target, through, err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	// One byte more than the bound, to know whether the page went on.
@@ -142,7 +143,7 @@ func runWebFetch(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			default:
 				rendered, finalAddress, isRenderedCut, err := renderPage(ctx, target.String())
 				if err != nil {
-					result["render_note"] = "the page's scripts could not be run: " + err.Error()
+					result["render_note"] = "the page's scripts could not be run: " + errorprefix.ForPerson(err)
 				} else {
 					if parsed, err := url.Parse(finalAddress); err == nil && parsed.Host != "" {
 						base = parsed

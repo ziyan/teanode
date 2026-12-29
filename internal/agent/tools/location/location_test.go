@@ -154,7 +154,7 @@ func TestNowAsksWhereItCanAndFallsBack(t *testing.T) {
 	}
 
 	failing := locatingRun{&fakeRun{operations: operations, locate: func() (*tools.BrowserLocation, error) {
-		return nil, fmt.Errorf("location_unavailable: the person did not allow it")
+		return nil, fmt.Errorf("location: location_unavailable: the person did not allow it")
 	}}}
 	answer, _, err = act(t, failing, "now", `{}`, false)
 	if err != nil {
