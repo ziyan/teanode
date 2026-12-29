@@ -1407,7 +1407,7 @@ export const en = {
   'coding.sessionsAtWorkOnly': 'Sessions at work',
   'coding.accountRingsHelp': 'left: week outside, 5 hours inside',
   'coding.computerGraphHelp': 'processor, last hour; memory below',
-  'coding.noComputerReadings': 'No readings yet',
+  'coding.noComputerReadings': 'No data',
   'coding.finishedSince': 'Finished since {time}',
   'coding.finished': 'Finished',
   'coding.moreFinished': '{count} more',

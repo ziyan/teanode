@@ -59,6 +59,9 @@ export function CodingOverviewStrip({ accounts, computers }: { accounts: TeamAcc
         const hasSharedPlan = accounts.some((other) => other !== account && other.codingAgentKind === account.codingAgentKind && other.planName === account.planName)
         const accountLabel = (hasSharedPlan ? account.organizationName || account.accountEmail : account.planName)
           || account.organizationName || account.accountEmail
+        const backAt = low && until ? new Date(until) : null
+        const backText = backAt ? t('coding.backAt', { time: backAt.toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' }) }) : ''
+        const backShortText = backAt ? t('coding.backAt', { time: backAt.toLocaleTimeString(language, { hour: 'numeric' }) }) : ''
         return <div key={account.accountKey} className="coding-status-account">
           <div className="coding-status-rings" role="img"
             aria-label={low ? t('coding.runsOut') : t('coding.percentLeft', { percent: remainder ?? 0 })}>
@@ -70,9 +73,9 @@ export function CodingOverviewStrip({ accounts, computers }: { accounts: TeamAcc
             </svg>
             <strong>{low ? <svg className="coding-status-warning" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 23 22H1Z" /><path d="M12 8v7m0 3v.5" /></svg> : remainder}</strong>
           </div>
-          <b>{codingAgentName(account.codingAgentKind)}</b>
-          <span className={low && until ? 'warn' : 'muted'} title={accountLabel}>{low && until
-            ? t('coding.backAt', { time: new Date(until).toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' }) })
+          <b>{account.codingAgentKind === 'claude' ? 'Claude' : codingAgentName(account.codingAgentKind)}</b>
+          <span className={backAt ? 'warn' : 'muted'} title={backAt ? backText : accountLabel}>{backAt
+            ? backShortText
             : accountLabel}</span>
         </div>
       })}</div>
