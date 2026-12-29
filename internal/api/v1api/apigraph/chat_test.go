@@ -899,6 +899,9 @@ func TestAPersonIsLimitedToSixtyMessagesAMinute(t *testing.T) {
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	conversationId := world.openDirect(t, world.alice, world.bob)
+	// The allowance does not come back while the test runs, however slow the
+	// machine is.
+	world.graph.chatLimitsOnce.Do(func() { world.graph.chatLimitsValue = newChatRateLimits(1.0 / (24 * 60 * 60)) })
 	refusals := 0
 	for count := 0; count < models.ChatMessagesPerMinute+5; count++ {
 		_, errors := world.ask(t, world.alice, fmt.Sprintf(`mutation { AskAgent(conversationId: %q, message: "message %d") { runId } }`, conversationId, count))
@@ -909,7 +912,7 @@ func TestAPersonIsLimitedToSixtyMessagesAMinute(t *testing.T) {
 			refusals++
 		}
 	}
-	if refusals < 4 || refusals > 5 {
+	if refusals != 5 {
 		t.Errorf("%d of %d messages in a burst were refused; want the ones past sixty", refusals, models.ChatMessagesPerMinute+5)
 	}
 	// Bob has his own allowance.
