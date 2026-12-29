@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.260.3] - 2026-12-29
+
+### Fixed
+
+- The check for a newer release no longer fails when GitHub is slow with a long list. (#951)
+
 ## [0.260.2] - 2026-12-29
 
 ### Fixed
