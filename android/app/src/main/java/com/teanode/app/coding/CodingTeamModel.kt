@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -15,11 +16,15 @@ import com.teanode.app.session.LocalConnection
 import com.teanode.app.ui.components.LocalSnackbar
 import com.teanode.kit.Connection
 import com.teanode.kit.coding.CodingTeam
+import com.teanode.kit.coding.CodingProjectRead
 import com.teanode.kit.coding.codingTeam
+import com.teanode.kit.coding.codingProject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.WeakHashMap
+
+private const val PROJECT_READ_FRESH_MS = 60_000L
 
 /** The team of coding sessions, shared by the screens that show and change it. One lives for each connection. */
 class CodingTeamModel(private val connection: Connection) {
@@ -32,6 +37,32 @@ class CodingTeamModel(private val connection: Connection) {
 
     /** Projects deleted from the phone, so the screen under the settings leaves too. */
     val deletedProjectIds = mutableSetOf<String>()
+
+    private val projectReads = mutableStateMapOf<String, CodingProjectRead>()
+    private val projectReadAtMS = mutableMapOf<String, Long>()
+
+    fun projectRead(projectId: String): CodingProjectRead? = projectReads[projectId]
+
+    fun keepProjectRead(projectId: String, read: CodingProjectRead) {
+        projectReads[projectId] = read
+        projectReadAtMS[projectId] = System.currentTimeMillis()
+    }
+
+    suspend fun prefetchProjects(projectIds: List<String>) {
+        for (projectId in projectIds) {
+            if (projectId in deletedProjectIds) continue
+            val nowMS = System.currentTimeMillis()
+            if (nowMS - (projectReadAtMS[projectId] ?: 0L) < PROJECT_READ_FRESH_MS) continue
+            projectReadAtMS[projectId] = nowMS
+            try {
+                keepProjectRead(projectId, connection.codingProject(projectId, null, isKeptWorkEnough = true))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A project still opens on its own read if looking ahead could not reach it.
+            }
+        }
+    }
 
     suspend fun load() {
         try {

@@ -515,7 +515,7 @@ object CodingTeamDocuments {
             "    options { optionNumber optionLabel optionDescription herdrOptionKind } } } suggestedProjects { projectName repositoryMatch sessionCount } assignments { id computerName paneId paneName taskName goalText instructionText sourcePaneName assignmentStatus\n" +
             "  failureText createdAt } } }"
     const val GET_CODING_PROJECT =
-        "query (\$project: String!, \$since: DateTime) { GetCodingProject(project: \$project, since: \$since) {\n" +
+        "query (\$project: String!, \$since: DateTime, \$isKeptWorkEnough: Boolean) { GetCodingProject(project: \$project, since: \$since, isKeptWorkEnough: \$isKeptWorkEnough) {\n" +
             "    teamProject { project { id projectName projectKey sessionMatches leadComputerName leadPaneId isLeadKeptRunning questionAsker\n" +
             "  questionsShownMost commonQuestions statusUpdateMinutes commandPromptPolicy isAskingBeforeDelete isAskingBeforeSudoOrForcePush\n" +
             "  factRows { factLabel factValue } factsPublishedAt lastLookedAt progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt }\n" +
@@ -590,6 +590,8 @@ private suspend fun <Answer> Connection.teamField(document: String, field: Strin
 private fun variablesOf(vararg pairs: Pair<String, String>): Map<String, JsonElement> = pairs.associate { (name, value) -> name to JsonPrimitive(value) }
 
 private fun legacyCodingDocument(document: String): String = document
+    .replace(", \$isKeptWorkEnough: Boolean", "")
+    .replace(", isKeptWorkEnough: \$isKeptWorkEnough", "")
     .replace(" isUsedUp usedUpUntil", "")
     .replace(" computerSamples { sampledAt cpuUsedPercent }", "")
     .replace(" progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt", "")
@@ -597,7 +599,8 @@ private fun legacyCodingDocument(document: String): String = document
     .replace(" lastAgentOpeningText", "")
     .replace(" activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts }", "")
 
-private fun Throwable.isMissingCodingField(): Boolean = this is TeaNodeError.Refused && reason.contains("field", ignoreCase = true)
+private fun Throwable.isMissingCodingField(): Boolean = this is TeaNodeError.Refused &&
+    (reason.contains("field", ignoreCase = true) || reason.contains("argument", ignoreCase = true))
 
 suspend fun Connection.codingTeam(): CodingTeam = try {
     teamField(CodingTeamDocuments.GET_CODING_TEAM, "GetCodingTeam", serializer())
@@ -607,16 +610,17 @@ suspend fun Connection.codingTeam(): CodingTeam = try {
 }
 
 /** One project whole. [since] is null on the first read of a visit, then that answer's sinceAt. */
-suspend fun Connection.codingProject(projectId: String, since: String?): CodingProjectRead {
+suspend fun Connection.codingProject(projectId: String, since: String?, isKeptWorkEnough: Boolean = false): CodingProjectRead {
     val variables = buildMap<String, JsonElement> {
         put("project", JsonPrimitive(projectId))
         since?.let { moment -> put("since", JsonPrimitive(moment)) }
+        if (isKeptWorkEnough) put("isKeptWorkEnough", JsonPrimitive(true))
     }
     return try {
         teamField(CodingTeamDocuments.GET_CODING_PROJECT, "GetCodingProject", serializer(), variables)
     } catch (error: Throwable) {
         if (!error.isMissingCodingField()) throw error
-        teamField(legacyCodingDocument(CodingTeamDocuments.GET_CODING_PROJECT), "GetCodingProject", serializer(), variables)
+        teamField(legacyCodingDocument(CodingTeamDocuments.GET_CODING_PROJECT), "GetCodingProject", serializer(), variables - "isKeptWorkEnough")
     }
 }
 

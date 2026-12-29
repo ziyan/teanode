@@ -104,6 +104,7 @@ internal fun CodingTeamView() {
         val read = model.team ?: return@PollWhileVisible
         if (read.computers.isNotEmpty()) session.noteCodingComputers()
         session.setBadgeCount(com.teanode.kit.AppSection.Coding, read.waitingCount)
+        model.prefetchProjects(read.projects.map { project -> project.id })
     }
     val failureText = failure?.let { error -> session.describe(error) }
     LaunchedEffect(failureText) {

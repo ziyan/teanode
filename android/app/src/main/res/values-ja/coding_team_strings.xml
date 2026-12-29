@@ -129,6 +129,7 @@
     <string name="coding_team_prompts_title">%1$s で許可したコマンド</string>
     <string name="coding_team_no_prompts">自動で許可したものはまだありません。</string>
     <string name="coding_team_projects">プロジェクト</string>
+    <string name="coding_team_project_placeholder_title">プロジェクト</string>
     <string name="coding_team_edit_projects">プロジェクトを編集</string>
     <string name="coding_team_projects_hint">先頭のプロジェクトの質問から表示します。</string>
     <string name="coding_team_held_back">保留中</string>

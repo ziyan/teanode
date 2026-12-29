@@ -129,6 +129,7 @@
     <string name="coding_team_prompts_title">Commands allowed in %1$s</string>
     <string name="coding_team_no_prompts">Nothing was allowed by itself yet.</string>
     <string name="coding_team_projects">Projects</string>
+    <string name="coding_team_project_placeholder_title">Project</string>
     <string name="coding_team_edit_projects">Edit projects</string>
     <string name="coding_team_projects_hint">The first project\'s questions come first.</string>
     <string name="coding_team_held_back">Held back</string>

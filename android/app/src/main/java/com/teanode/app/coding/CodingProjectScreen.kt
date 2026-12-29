@@ -1,14 +1,17 @@
 package com.teanode.app.coding
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -47,6 +51,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.teanode.app.R
 import com.teanode.app.session.LocalAppSession
 import com.teanode.app.session.LocalConnection
@@ -80,7 +86,7 @@ fun CodingProjectScreen(projectId: String, onBack: () -> Unit) {
     val navigator = LocalAppNavigator.current
     val scope = rememberCoroutineScope()
     val model = remember(connection) { CodingTeamModel.of(connection) }
-    var read by remember(projectId, connection) { mutableStateOf<CodingProjectRead?>(null) }
+    var read by remember(projectId, connection) { mutableStateOf<CodingProjectRead?>(model.projectRead(projectId)) }
     var failureText by remember(projectId, connection) { mutableStateOf<String?>(null) }
     var isMenuOpen by remember { mutableStateOf(false) }
     // The moment the person last looked before this visit: the first read says it, the later ones ask for the same, so
@@ -91,8 +97,9 @@ fun CodingProjectScreen(projectId: String, onBack: () -> Unit) {
     suspend fun load() {
         if (projectId in model.deletedProjectIds) return
         try {
-            val answer = connection.codingProject(projectId, since)
+            val answer = connection.codingProject(projectId, since, isKeptWorkEnough = true)
             read = answer
+            model.keepProjectRead(projectId, answer)
             failureText = null
             if (since == null) {
                 since = answer.sinceAt
@@ -118,11 +125,12 @@ fun CodingProjectScreen(projectId: String, onBack: () -> Unit) {
     PollWhileVisible(projectId) { load() }
     LaunchedEffect(projectId) { if (projectId in model.deletedProjectIds) onBack() }
     val actions = rememberTeamActions { load() }
-    val projectRead = read
+    val projectRead = read ?: model.projectRead(projectId)
     val project = projectRead?.teamProject?.project
+    val projectTitle = project?.projectName ?: model.team?.project(projectId)?.project?.projectName ?: stringResource(R.string.coding_team_project_placeholder_title)
 
     TeaNodeScreen(
-        title = project?.projectName ?: "",
+        title = projectTitle,
         onBack = onBack,
         actions = {
             if (project != null) {
@@ -149,9 +157,17 @@ fun CodingProjectScreen(projectId: String, onBack: () -> Unit) {
                     stringResource(R.string.coding_team_project_gone) + " " + failureText,
                     onRetry = { scope.launch { load() } },
                 )
-                else -> LoadingState()
+                else -> CodingProjectPlaceholder()
             }
         }
+    }
+}
+
+@Composable
+internal fun CodingProjectPlaceholder() {
+    Column(Modifier.fillMaxSize().testTag("coding-project-placeholder").padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.fillMaxWidth().height(170.dp).background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(16.dp)))
+        LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 }
 
