@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -34,10 +36,11 @@ func failingTool(name string, runCount *atomic.Int32) *Tool {
 
 // stuckRequest is what a round of a scripted model was sent.
 type stuckRequest struct {
-	Model      string `json:"model"`
-	Stream     bool   `json:"stream"`
-	ToolChoice any    `json:"tool_choice"`
-	Messages   []struct {
+	rawMessages []json.RawMessage
+	Model       string `json:"model"`
+	Stream      bool   `json:"stream"`
+	ToolChoice  any    `json:"tool_choice"`
+	Messages    []struct {
 		Content any `json:"content"`
 	} `json:"messages"`
 }
@@ -66,6 +69,13 @@ func stuckWorld(t *testing.T, database db.Database, answer func(request *stuckRe
 			return
 		}
 		mutex.Lock()
+		var wire struct {
+			Messages []json.RawMessage `json:"messages"`
+		}
+		if err := json.Unmarshal(raw, &wire); err != nil {
+			t.Error(err)
+		}
+		body.rawMessages = wire.Messages
 		asked = append(asked, body)
 		said := answer(body)
 		mutex.Unlock()
@@ -231,4 +241,186 @@ func TestAPersonIsAskedOnceAndOnlyAboutWhatCanWork(t *testing.T) {
 	if len(answers) != 3 || !strings.Contains(answers[0], "there is no such shed") || !strings.Contains(answers[1], `"declined": true`) || answers[2] != "call_b="+declinedCallRefusal {
 		t.Errorf("the answers were %v", answers)
 	}
+}
+
+func TestHandoffPrefixSurvivesAReactionAndRestart(t *testing.T) {
+	t.Parallel()
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+	worker, run, conversation, asked := stuckWorld(t, database, func(request *stuckRequest) string {
+		if request.Model == "quick" {
+			return callsRound([2]string{"call_plan", "think_harder"})
+		}
+		return saidByModel("Take the early train.")
+	})
+	ask := func(question, surface string) {
+		turn, err := worker.Ask(&AskSettings{Agent: run.Agent, Owner: run.Owner, Operations: &digestSplitOperations{}, Conversation: conversation, Message: question, Surface: surface})
+		if err != nil {
+			t.Fatal(err)
+		}
+		collectEvents(turn)
+	}
+	ask("Plan the trip.", "drawer")
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		rows, err := tx.ListAgentMessages(conversation.ID, nil)
+		if err != nil || len(rows) < 4 {
+			t.Fatalf("handoff rows %d: %v", len(rows), err)
+		}
+		if _, err := tx.SetAgentMessageReaction(run.Agent.ID, conversation.ID, rows[len(rows)-1].ID, models.ReactorPerson, "👍"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	worker = New(worker.settings)
+	ask("What time?", "cli")
+	requests := asked()
+	if len(requests) != 3 || requests[1].Model != "thinker" || requests[2].Model != "thinker" {
+		t.Fatalf("expected a handoff then a follow-up, got %d rounds", len(requests))
+	}
+	before, after := requests[1].rawMessages, requests[2].rawMessages
+	if len(before) < 5 || len(after) <= len(before) || !strings.Contains(string(after[len(after)-1]), "👍") {
+		t.Fatalf("missing handoff or reaction, message counts %d and %d", len(before), len(after))
+	}
+	for index, raw := range before[:len(before)-1] {
+		if string(raw) != string(after[index]) {
+			t.Errorf("message %d changed after restart", index)
+		}
+	}
+}
+
+func TestTurnFilesStayInThePrefixUntilTheTurnEnds(t *testing.T) {
+	t.Parallel()
+	for _, steering := range []bool{false, true} {
+		t.Run(fmt.Sprintf("steering=%t", steering), func(t *testing.T) {
+			database, closeDatabase := dbtest.AcquireDatabase(t)
+			defer closeDatabase()
+			firstRound := make(chan struct{})
+			proceed := make(chan struct{})
+			release := sync.OnceFunc(func() { close(proceed) })
+			round := 0
+			names := []string{"first_check", "share_file", "second_check", "third_check"}
+			worker, run, conversation, asked := stuckWorld(t, database, func(request *stuckRequest) string {
+				if round == 0 {
+					close(firstRound)
+					<-proceed
+				}
+				if round < len(names) {
+					name := names[round]
+					round++
+					return callsRound([2]string{"call_" + name, name})
+				}
+				return saidByModel("Done.")
+			})
+			defer release()
+			worker.catalog = tools.NewCatalog()
+			picture := llm.ContentPart{Type: "image", MediaType: "image/png", Data: []byte("picture")}
+			for _, name := range names {
+				worker.catalog.Register(&Tool{Name: name, Family: FamilyGeneral, Core: true, Risk: RiskRead, Description: "read", Parameters: tools.Object(map[string]any{}), Run: func(context.Context, *Call) (*Result, error) {
+					answer := tools.TextResult("found")
+					if name == "share_file" {
+						answer.Images = []llm.ContentPart{picture}
+					}
+					return answer, nil
+				}})
+			}
+			settings := func(text string) *AskSettings {
+				return &AskSettings{Agent: run.Agent, Owner: run.Owner, Operations: &digestSplitOperations{}, Conversation: conversation, Message: text, Surface: "cli"}
+			}
+			document := settings("Read the file.")
+			document.Attachments = []*models.AgentAttachment{{ID: "document", Name: "notes.txt", ContentType: "text/plain", Text: "Two green cups."}}
+			document.Pictures = []llm.ContentPart{picture}
+			opening := document
+			if steering {
+				opening = settings("Look at the picture.")
+			}
+			turn, err := worker.Ask(opening)
+			if err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-firstRound:
+			case <-time.After(10 * time.Second):
+				t.Fatal("no first request")
+			}
+			if steering && !turn.steer(&AskRun{ctx: t.Context(), settings: document}) {
+				t.Fatal("steering refused")
+			}
+			release()
+			collectEvents(turn)
+			next, err := worker.Ask(settings("Thanks."))
+			if err != nil {
+				t.Fatal(err)
+			}
+			collectEvents(next)
+			requests := asked()
+			if len(requests) != 6 {
+				t.Fatalf("got %d requests", len(requests))
+			}
+			for index := 0; index < 4; index++ {
+				before, after := requests[index].rawMessages, requests[index+1].rawMessages
+				if len(after) <= len(before) {
+					t.Fatalf("round %d did not grow", index)
+				}
+				for position, raw := range before[:len(before)-1] {
+					if string(raw) != string(after[position]) {
+						t.Fatalf("round %d changed message %d", index, position)
+					}
+				}
+			}
+			last := requests[4].rawMessages
+			following := requests[5].rawMessages
+			fileIndex, toolPictureIndex := -1, -1
+			for index, raw := range last {
+				if strings.Contains(string(raw), "Two green cups.") && strings.Contains(string(raw), "image_url") {
+					fileIndex = index
+				}
+				if strings.Contains(string(raw), "share_file fetched") && strings.Contains(string(raw), "image_url") {
+					toolPictureIndex = index
+				}
+			}
+			if fileIndex < 1 || toolPictureIndex < 1 || !strings.Contains(string(last[fileIndex-1]), "Read the file.") || !strings.Contains(string(last[toolPictureIndex-1]), "call_share_file") {
+				t.Fatalf("file at %d, fetched picture at %d", fileIndex, toolPictureIndex)
+			}
+			if requests[5].says("Two green cups.") || requests[5].says("image_url") {
+				t.Fatal("turn files repeated on the next turn")
+			}
+			if fileIndex >= toolPictureIndex || len(following) < fileIndex {
+				t.Fatal("the file moved away from the first user message that carried it")
+			}
+			for index, raw := range last[:fileIndex] {
+				if string(raw) != string(following[index]) {
+					t.Fatalf("follow-up changed message %d", index)
+				}
+			}
+		})
+	}
+}
+
+func TestIdleCompactionReadsFileNamesOnly(t *testing.T) {
+	t.Parallel()
+	database, closeDatabase := dbtest.AcquireDatabase(t)
+	defer closeDatabase()
+	worker, run, conversation, asked := stuckWorld(t, database, func(*stuckRequest) string { return saidByModel("Done.") })
+	defer worker.cancel()
+	file := &models.AgentAttachment{ID: "document", Name: "inventory.txt", ContentType: "text/plain", Text: strings.Repeat("12345", 10000)}
+	turn, err := worker.Ask(&AskSettings{Agent: run.Agent, Owner: run.Owner, Operations: &digestSplitOperations{}, Conversation: conversation, Message: "Check the file.", Surface: "cli", Attachments: []*models.AgentAttachment{file}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	collectEvents(turn)
+	if !turn.isIdleCompactionDue() || len(asked()) != 1 || !asked()[0].says(file.Text) {
+		t.Fatal("the active turn did not count and read the whole file")
+	}
+	if compacted, err := turn.compactQuietly(); err != nil || compacted || len(asked()) != 1 {
+		t.Fatalf("the file alone caused an idle summary: %v, %v", compacted, err)
+	}
+	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
+		history, err := turn.loadHistory(tx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rendered := renderHistory(turn.withTurnFiles(history))
+		if !strings.Contains(rendered, file.Name) || strings.Contains(rendered, file.Text) {
+			t.Fatal("the finished turn should keep only the file name")
+		}
+	})
 }

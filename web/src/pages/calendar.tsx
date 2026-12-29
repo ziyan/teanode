@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 
+import { useAddressParameters } from '../hooks/useAddressParameters'
 import { graphql } from '../api'
 import { useSession } from '../session'
 import { useCalendarMutation } from '../hooks/useCalendarMutation'
@@ -463,7 +464,7 @@ function CalendarPageForAccount({ ownerId }: { ownerId: string }) {
   const submission = useCalendarMutation(ownerId)
   const { t } = useTranslation()
   const toast = useToast()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
 
   // The view and the day are in the address, so that a link to a week is a
   // link to that week and the back button goes where it looks like it goes.

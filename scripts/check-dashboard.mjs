@@ -30,7 +30,8 @@ await new Promise((resolve) => chrome.on('close', resolve))
 clearTimeout(timer)
 server.close()
 await rm(profile, { recursive: true, force: true, maxRetries: 5 }).catch(() => {})
-const drawn = page.split('<div id="teanode">')[1] ?? ''
+const root = page.match(/<div\b[^>]*\sid="teanode"[^>]*>/)
+const drawn = root ? page.slice(root.index + root[0].length) : ''
 const isDrawn = drawn !== '' && !drawn.startsWith('</div>')
 console.log(isDrawn ? 'the built dashboard draws its page' : 'the built dashboard opens as a BLANK page')
 process.exit(isDrawn ? 0 : 1)

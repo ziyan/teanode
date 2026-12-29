@@ -1,7 +1,9 @@
 # Working in this repository
 
 Entry point for anyone — human or coding agent — making a change here. Read
-`CONTRIBUTING.md` for the conventions; this file is about orientation.
+`CONTRIBUTING.md` for the conventions: its first table says where each rule is and
+what checks it. `docs/team/agent-team.md` says how several sessions work together.
+This file is about orientation.
 
 ## What this program is
 
@@ -79,8 +81,6 @@ and a person turns it on. See `docs/subsystems/` for how it works.
                             Protocol): HTTP and stdio transports, OAuth 2.1
       browser/              the DevTools client behind the agent's browser tool
       computer/             the program `teanode computer` runs on a person's machine, and the rule over commands
-      channel/              a person's own Telegram or Discord bot, carrying
-                            their primary conversation
       sso/                  signing in through an external identity provider
       frontend/             the built dashboard, embedded in the binary
       upgrade/              moving a deployment from one version to the next

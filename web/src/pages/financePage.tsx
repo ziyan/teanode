@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
+import { useAddressParameters } from '../hooks/useAddressParameters'
 import { graphql } from '../api'
 import { ErrorMessage, Loading } from '../components/common'
 import { Select } from '../components/select'
@@ -51,7 +52,7 @@ export function FinancePage() {
   const location = useLocation()
   const { t } = useTranslation()
   const toast = useToast()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const presence = useAgentFinancePresence()
   // The sections' default days and months are the person's, in the zone
   // their agent keeps, so the zone is read before any section is drawn.

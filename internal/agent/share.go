@@ -10,19 +10,8 @@ import (
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
-// A shared file: an address for one file of a conversation that needs no
-// sign-in, because whoever opens it has no session here. A chat app is
-// one such reader -- Telegram and Discord show an attached page as a file
-// to download and never run its script, so a chart in it would be blank,
-// while a link opens it in the browser, drawn. The drawer framed into
-// another site is the other: it cannot put a header on a picture or a
-// framed page. The address names one file, is signed with the server's
-// secret, and expires; it grants nothing else, which is what makes it a
-// better answer than putting the person's own token in an address.
-
-// ShareFor is how long a shared artifact's address stays good: long
-// enough to find in a chat's history, not forever.
-const ShareFor = 30 * 24 * time.Hour
+// The drawer framed into another site cannot put a header on a picture
+// or a framed page. A signed address opens just that file until it expires.
 
 // ShareToOpenFor is how long an address made to open a file now stays good:
 // one the drawer draws, or one handed to a program over MCP to fetch. Short,

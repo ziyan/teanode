@@ -32,25 +32,20 @@ import com.teanode.app.ui.components.LocalSnackbar
 import com.teanode.app.ui.components.TeaNodeRow
 import com.teanode.app.ui.components.TeaNodeSectionHeader
 import com.teanode.app.ui.components.rememberLoad
-import com.teanode.kit.agent.AgentChatChannel
 import com.teanode.kit.agent.AgentConnectedServer
 import com.teanode.kit.agent.AgentReach
 import com.teanode.kit.agent.AgentSkillSecret
 import com.teanode.kit.agent.ServerCondition
 import com.teanode.kit.agent.agentReaches
 import com.teanode.kit.agent.canConnectWithCredential
-import com.teanode.kit.agent.chatChannels
 import com.teanode.kit.agent.clearSkillSecret
 import com.teanode.kit.agent.condition
 import com.teanode.kit.agent.connectServer
 import com.teanode.kit.agent.connectedServers
 import com.teanode.kit.agent.disconnectServer
-import com.teanode.kit.agent.removeChatChannel
 import com.teanode.kit.agent.setAgentReach
-import com.teanode.kit.agent.setChatChannel
 import com.teanode.kit.agent.setSkillSecret
 import com.teanode.kit.agent.skillSecrets
-import com.teanode.kit.agent.unlinkChatChannel
 import com.teanode.kit.chats.AgentBackgroundCommand
 import com.teanode.kit.chats.AgentStatus
 import com.teanode.kit.chats.backgroundCommands
@@ -72,12 +67,6 @@ fun UpkeepTag(text: String, tone: TagTone = TagTone.Plain) {
     }
 }
 
-@Composable
-private fun chatAppName(kind: String): String = stringResource(if (kind == "discord") R.string.settings_connections_chat_discord else R.string.settings_connections_chat_telegram)
-
-@Composable
-private fun chatAppHow(kind: String): String = stringResource(if (kind == "discord") R.string.settings_connections_chat_how_discord else R.string.settings_connections_chat_how_telegram)
-
 /** Everything Connections reads at once; a part that fails to read stays empty, as on the iPhone. */
 private class ConnectionsRead(
     val servers: List<AgentConnectedServer>,
@@ -85,7 +74,6 @@ private class ConnectionsRead(
     val reaches: List<AgentReach>,
     val computers: List<AgentStatus.Computer>,
     val commands: List<AgentBackgroundCommand>,
-    val chatChannels: List<AgentChatChannel>,
 )
 
 /** A row's overflow menu, shown for the actions the iPhone puts on a swipe and a long press. */
@@ -101,7 +89,7 @@ internal fun RowMenu(actions: List<Pair<String, () -> Unit>>) {
     }
 }
 
-/** The servers the agent is connected to, the keys of its skills, where each reaches through, and its chat app bots. */
+/** The servers the agent is connected to, the keys of its skills, and where each reaches through. */
 @Composable
 fun ConnectionsScreen(onBack: () -> Unit, onOpenSkillSharing: () -> Unit = {}) {
     val connection = LocalConnection.current
@@ -115,18 +103,13 @@ fun ConnectionsScreen(onBack: () -> Unit, onOpenSkillSharing: () -> Unit = {}) {
             reaches = reaches?.reaches.orEmpty(),
             computers = reaches?.computers.orEmpty(),
             commands = runCatching { connection.backgroundCommands(null) }.getOrDefault(emptyList()),
-            chatChannels = connection.chatChannels(),
         )
     }
     var connecting by remember { mutableStateOf<AgentConnectedServer?>(null) }
     var disconnecting by remember { mutableStateOf<AgentConnectedServer?>(null) }
     var fillingSecret by remember { mutableStateOf<AgentSkillSecret?>(null) }
     var forgettingSecret by remember { mutableStateOf<AgentSkillSecret?>(null) }
-    var editingChatKind by remember { mutableStateOf<String?>(null) }
-    var unlinking by remember { mutableStateOf<AgentChatChannel?>(null) }
-    var removingChannel by remember { mutableStateOf<AgentChatChannel?>(null) }
     var openCommand by remember { mutableStateOf<AgentBackgroundCommand?>(null) }
-    val clipboardText = stringResource(R.string.settings_connections_chat_copied)
     val context = androidx.compose.ui.platform.LocalContext.current
 
     openCommand?.let { command ->
@@ -227,40 +210,6 @@ fun ConnectionsScreen(onBack: () -> Unit, onOpenSkillSharing: () -> Unit = {}) {
             }
             item { FooterText(stringResource(R.string.settings_connections_commands_footer)) }
         }
-        item { TeaNodeSectionHeader(stringResource(R.string.settings_connections_chat_header)) }
-        items(AgentChatChannel.kinds.size) { index ->
-            val kind = AgentChatChannel.kinds[index]
-            val channel = read.chatChannels.firstOrNull { candidate -> candidate.kind == kind }
-            val savedBotText = stringResource(R.string.settings_connections_chat_saved, chatAppName(kind))
-            val channelActions = buildList {
-                add(stringResource(if (channel == null) R.string.settings_connections_chat_set_token else R.string.settings_connections_chat_replace_token) to { editingChatKind = kind })
-                if (channel != null) {
-                    add(stringResource(if (channel.enabled) R.string.settings_connections_chat_turn_off else R.string.settings_connections_chat_turn_on) to {
-                        actions.run(savedBotText, onSuccess = { loaded.refresh() }) { connection.setChatChannel(kind, isEnabled = !channel.enabled) }
-                    })
-                    channel.linkCommand?.let { command ->
-                        add(stringResource(R.string.settings_connections_chat_copy) to {
-                            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                            clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(command, command))
-                            snackbar.show(clipboardText)
-                        })
-                    }
-                    if (channel.linked) add(stringResource(R.string.settings_connections_chat_unlink) to { unlinking = channel })
-                    add(stringResource(R.string.settings_connections_chat_remove) to { removingChannel = channel })
-                }
-            }
-            TeaNodeRow(
-                headline = chatAppName(kind), supporting = chatDetails(channel, kind), supportingMaxLines = 6,
-                onClick = { editingChatKind = kind },
-                trailing = {
-                    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        ChatTag(channel)
-                        RowMenu(channelActions)
-                    }
-                },
-            )
-        }
-        item { FooterText(stringResource(R.string.settings_connections_chat_footer)) }
     }
 
     connecting?.let { server ->
@@ -303,38 +252,14 @@ fun ConnectionsScreen(onBack: () -> Unit, onOpenSkillSharing: () -> Unit = {}) {
             onDismiss = { forgettingSecret = null },
         )
     }
-    unlinking?.let { channel ->
-        ConfirmationDialog(
-            title = stringResource(R.string.settings_connections_chat_unlink), text = stringResource(R.string.settings_connections_chat_linked, channel.linkedName.orEmpty()), confirmLabel = stringResource(R.string.settings_connections_chat_unlink), isDestructive = true,
-            onConfirm = { unlinking = null; actions.run(onSuccess = { loaded.refresh() }) { connection.unlinkChatChannel(channel.kind) } }, onDismiss = { unlinking = null },
-        )
-    }
-    removingChannel?.let { channel ->
-        ConfirmationDialog(
-            title = stringResource(R.string.settings_connections_chat_remove), text = chatAppName(channel.kind), confirmLabel = stringResource(R.string.settings_connections_chat_remove), isDestructive = true,
-            onConfirm = { removingChannel = null; actions.run(onSuccess = { loaded.refresh() }) { connection.removeChatChannel(channel.kind) } }, onDismiss = { removingChannel = null },
-        )
-    }
-    editingChatKind?.let { kind ->
-        val savedBotText = stringResource(R.string.settings_connections_chat_saved, chatAppName(kind))
-        SecretValueDialog(
-            title = stringResource(R.string.settings_connections_chat_editor_title, chatAppName(kind)), hint = stringResource(R.string.settings_connections_chat_token_hint), explanation = chatAppHow(kind),
-            confirmLabel = stringResource(R.string.settings_connections_save),
-            onConfirm = { given ->
-                editingChatKind = null
-                actions.run(savedBotText, onSuccess = { loaded.refresh() }) { connection.setChatChannel(kind, token = given) }
-            },
-            onDismiss = { editingChatKind = null },
-        )
-    }
 }
 
 /** A dialog that takes one sealed value, which is never shown again. */
 @Composable
-private fun SecretValueDialog(title: String, hint: String, confirmLabel: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit, explanation: String? = null) {
+private fun SecretValueDialog(title: String, hint: String, confirmLabel: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
     FormDialog(title = title, confirmLabel = confirmLabel, isConfirmEnabled = text.isNotBlank(), onConfirm = { onConfirm(text.trim()) }, onDismiss = onDismiss) {
-        FormField(text, { text = it }, hint, isPassword = true, supporting = explanation)
+        FormField(text, { text = it }, hint, isPassword = true)
     }
 }
 
@@ -351,20 +276,6 @@ private fun ServerTag(server: AgentConnectedServer) {
 }
 
 @Composable
-private fun ChatTag(channel: AgentChatChannel?) {
-    if (channel == null) {
-        UpkeepTag(stringResource(R.string.settings_connections_chat_not_set_up))
-        return
-    }
-    when (channel.condition) {
-        AgentChatChannel.Condition.Off -> UpkeepTag(stringResource(R.string.settings_connections_tag_off))
-        AgentChatChannel.Condition.NotAnswering -> UpkeepTag(stringResource(R.string.settings_connections_tag_not_answering), TagTone.Bad)
-        AgentChatChannel.Condition.Running -> UpkeepTag(stringResource(R.string.settings_connections_chat_running), TagTone.Good)
-        AgentChatChannel.Condition.Starting -> UpkeepTag(stringResource(R.string.settings_connections_chat_starting), TagTone.Warning)
-    }
-}
-
-@Composable
 private fun serverDetails(server: AgentConnectedServer): String {
     val details = mutableListOf(server.transport)
     if (!server.isPersonal) details += stringResource(R.string.settings_connections_detail_shared)
@@ -373,17 +284,6 @@ private fun serverDetails(server: AgentConnectedServer): String {
     if (server.doesAuthorizeInBrowser && !server.isConnected) details += stringResource(R.string.settings_connections_detail_authorize)
     if (server.status == "error" && !server.lastError.isNullOrEmpty()) details += server.lastError.orEmpty()
     return details.filter { text -> text.isNotEmpty() }.joinToString(" · ")
-}
-
-@Composable
-private fun chatDetails(channel: AgentChatChannel?, kind: String): String {
-    if (channel == null) return chatAppHow(kind)
-    val details = mutableListOf<String>()
-    channel.botName?.takeIf { name -> name.isNotEmpty() }?.let { name -> details += name }
-    if (channel.linked) details += stringResource(R.string.settings_connections_chat_linked, channel.linkedName.orEmpty())
-    else channel.linkCode?.takeIf { code -> code.isNotEmpty() }?.let { code -> details += stringResource(R.string.settings_connections_chat_send_bot, code) }
-    channel.lastError?.takeIf { text -> text.isNotEmpty() }?.let { text -> details += text }
-    return if (details.isEmpty()) chatAppHow(kind) else details.joinToString(" · ")
 }
 
 @Composable

@@ -52,7 +52,7 @@ const (
 //
 // Queued from the sweep rather than at the end of a turn so that a burst
 // of messages coalesces into one run, and so that a turn started from a
-// chat app, a terminal or the drawer is treated the same way.
+// terminal or the drawer is treated the same way.
 func (self *Agent) queueRemembering(ctx context.Context, now time.Time) {
 	if now.Sub(self.lastRemember) < rememberEvery || self.settings.Registry == nil {
 		return

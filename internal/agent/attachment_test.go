@@ -147,3 +147,17 @@ func (self *fakeFiles) DeleteFile(_ context.Context, id string) error {
 	return nil
 }
 func (self *fakeFiles) Close() error { return nil }
+
+func TestSavedTurnKeepsFileContentsBesideTheMessage(t *testing.T) {
+	t.Parallel()
+	file := models.AgentAttachment{Name: "notes.txt", Text: "Bring two cups."}
+	saved := &models.AgentMessage{ID: "first", Role: "user", Content: "How many?", Attachments: []models.AgentAttachment{{Name: file.Name}}}
+	turn := &AskRun{agent: &Agent{settings: &Settings{}}}
+	first := turn.savedUserTurn(t.Context(), &AskSettings{Message: saved.Content, Attachments: []*models.AgentAttachment{&file}}, saved)
+	if first.Content != historyOf([]*models.AgentMessage{saved}, "")[0].Content || !strings.Contains(first.Content, file.Name) || strings.Contains(first.Content, file.Text) {
+		t.Fatalf("unstable first message %q", first.Content)
+	}
+	if len(turn.turnContext) != 0 || !strings.Contains(turn.filesAfter[saved.ID].Content, file.Text) {
+		t.Fatal("the file contents did not stay with the message")
+	}
+}

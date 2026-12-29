@@ -47,3 +47,25 @@ func TestTheCutKeepsTheTurnsOwnMessage(t *testing.T) {
 		t.Fatalf("a finished turn is cut at %d, not before its last call at 5", cut)
 	}
 }
+
+func TestALargeFileStaysThroughCompactionOnlyWhileTheTurnRuns(t *testing.T) {
+	t.Parallel()
+	history := []llm.ChatMessage{
+		{Role: llm.RoleUser, SourceID: "old", Content: "Previous turn."},
+		{Role: llm.RoleAssistant, SourceID: "reply", Content: "Done."},
+		{Role: llm.RoleUser, SourceID: "start", Content: "Read the attachment."},
+		{Role: llm.RoleUser, SourceID: "steered", Content: "Check it twice."},
+	}
+	turn := &AskRun{turnStartID: "start"}
+	turn.keepTurnFiles("start", llm.ChatMessage{Role: llm.RoleUser, Content: strings.Repeat("red box ", askSoftHistoryTokens)})
+	if llm.EstimateTokens(renderHistory(turn.withTurnFiles(history))) <= softHistoryLimit(0) {
+		t.Fatal("fixture below the soft limit")
+	}
+	cut := turn.turnCut(history, 1)
+	if cut != 2 || !strings.Contains(renderHistory(turn.withTurnFiles(history[cut:])), "red box") {
+		t.Fatal("compaction lost the active file")
+	}
+	if llm.EstimateTokens(renderHistory(history)) >= softHistoryLimit(0) || strings.Contains(renderHistory(history), "red box") {
+		t.Fatal("idle compaction saw file contents")
+	}
+}

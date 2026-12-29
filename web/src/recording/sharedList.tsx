@@ -1,10 +1,11 @@
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
 import { graphql } from '../api'
 import { Tag } from '../components/common'
 import { Pager } from '../components/pager'
 import { SettingsRow, SettingsSection } from '../components/settingsList'
 import { useQuery } from '../components/useQuery'
+import { useAddressParameters } from '../hooks/useAddressParameters'
 import { useTranslation } from '../i18n/i18n'
 import { formatRecordingLength } from './library'
 import { RecordedAtText } from './libraryList'
@@ -19,14 +20,15 @@ const PAGE_SIZE = 25
 // before), under its own name so the two lists page apart.
 export function SharedRecordingsSection({ userId }: { userId: string }) {
   const { t } = useTranslation()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const cursors = ['', ...(parameters.get('sharedBefore')?.split(',').filter(Boolean) ?? [])]
   const beforeRecordingId = cursors[cursors.length - 1]
   const setCursors = (next: string[]) => {
-    const written = new URLSearchParams(parameters)
-    if (next.length > 1) written.set('sharedBefore', next.slice(1).join(','))
-    else written.delete('sharedBefore')
-    setParameters(written)
+    setParameters((written) => {
+      if (next.length > 1) written.set('sharedBefore', next.slice(1).join(','))
+      else written.delete('sharedBefore')
+      return written
+    })
   }
   const shared = useQuery(
     () =>

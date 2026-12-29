@@ -2061,7 +2061,6 @@ private enum AgentWords {
         case "browser": "The browser"
         case "connectedServers": "Connected servers"
         case "computer": "The person's own computer, attached with `teanode computer`"
-        case "chatApps": "Chat apps: a person's own Telegram or Discord bot"
         case "skills": "Skills: the tools an operator installs from the skill registry"
         case "subagents": "Subagents: a turn may hand a piece of work to a run of its own"
         case "remember": "Remember: file what a conversation taught once it goes quiet"

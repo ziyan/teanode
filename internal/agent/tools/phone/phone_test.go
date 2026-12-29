@@ -35,7 +35,7 @@ func run(t *testing.T, run tools.Run, toolName string) *tools.Result {
 	return nil
 }
 
-// In the dashboard the page opens; anywhere else (a chat app, the command
+// In the dashboard the page opens; anywhere else (the command
 // line, Siri, a turn the agent started) the person is told where to go,
 // and nothing claims a page was opened.
 func TestThePagesOpenOnlyWhereTheDashboardIs(t *testing.T) {

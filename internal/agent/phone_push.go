@@ -21,7 +21,7 @@ import (
 //   - The agent saying something on its own in the main conversation: an
 //     alert, a coding session's question, a goal that needs the person, the
 //     agent starting a conversation. These are read back from the
-//     conversation with a cursor per phone, like a chat app's relay, so one
+//     conversation with a cursor per phone, so one
 //     is never lost to a restart or sent twice by two instances.
 //   - A card waiting for the person, approval or question, raised while
 //     nobody is looking at the dashboard or the app.
@@ -337,7 +337,7 @@ func (self *AskRun) lastWroteTime() time.Time {
 // answer otherwise waits unread. The command line and the API wait for the
 // answer and show it, the agent's own turns in the main conversation reach
 // the phone through pushOwnTurns, an answer on a call is heard, and one
-// asked from a linked chat or by mail is sent there.
+// asked by mail is sent there.
 func (self *AskRun) isAnswerForPhone() bool {
 	if self.settings.isUnattended || self.settings.subagentDepth > 0 {
 		return false

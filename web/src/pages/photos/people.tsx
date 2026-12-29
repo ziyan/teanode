@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { ErrorMessage, Loading, Tag } from '../../components/common'
 import { ConfirmDialog } from '../../components/dialog'
 import { PageToolbar } from '../../components/pageToolbar'
@@ -38,7 +39,7 @@ function AccountPeoplePage() {
   const displayedName = useDisplayedPersonName()
   // Whether hidden people are shown is in the address (?hidden=1), so that a
   // reload, Back and a copied link all keep it.
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const isHiddenShown = parameters.get('hidden') === '1'
   const setIsHiddenShown = (isShown: boolean) =>
     setParameters((previous) => {

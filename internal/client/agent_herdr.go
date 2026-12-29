@@ -13,6 +13,7 @@ type AgentHerdrSession struct {
 	Computer          string              `json:"computer"`
 	PaneID            string              `json:"paneId"`
 	PaneName          string              `json:"paneName"`
+	OpenPlacement     string              `json:"openPlacement,omitempty"`
 	WorkspaceID       string              `json:"workspaceId"`
 	WorkspaceLabel    string              `json:"workspaceLabel"`
 	WorkspaceNumber   int                 `json:"workspaceNumber"`
@@ -25,6 +26,7 @@ type AgentHerdrSession struct {
 	HerdrSessionState string              `json:"herdrSessionState"`
 	HerdrAgentStatus  string              `json:"herdrAgentStatus"`
 	PaneTitle         string              `json:"paneTitle"`
+	SuggestedText     string              `json:"suggestedText"`
 	WorkingDirectory  string              `json:"workingDirectory"`
 	TranscriptPath    string              `json:"transcriptPath"`
 	IsWatched         bool                `json:"isWatched"`
@@ -155,7 +157,7 @@ type AgentHerdrSetup struct {
 
 // HerdrSessionFields are a session's fields, with its question, for every
 // document that answers with one; the dashboard asks for the same.
-const HerdrSessionFields = `computer paneId paneName workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched
+const HerdrSessionFields = `computer paneId paneName workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText
 	question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }`
 
 // The documents the command line sends, exported so a test can check them
@@ -202,7 +204,7 @@ const (
 		WatchAgentHerdrSession(computer: $computer, paneId: $paneId, conversationId: $conversationId) { ` + HerdrSessionFields + ` }
 	}`
 	DocumentOpenAgentHerdrSession = `mutation ($computer: String, $directory: String, $codingAgentKind: String, $agentName: String, $shouldSkipPermissions: Boolean, $paneId: String) {
-		OpenAgentHerdrSession(computer: $computer, directory: $directory, codingAgentKind: $codingAgentKind, agentName: $agentName, shouldSkipPermissions: $shouldSkipPermissions, paneId: $paneId) { ` + HerdrSessionFields + ` }
+		OpenAgentHerdrSession(computer: $computer, directory: $directory, codingAgentKind: $codingAgentKind, agentName: $agentName, shouldSkipPermissions: $shouldSkipPermissions, paneId: $paneId) { openPlacement ` + HerdrSessionFields + ` }
 	}`
 	DocumentFocusAgentHerdrSession = `mutation ($computer: String, $paneId: String!) {
 		FocusAgentHerdrSession(computer: $computer, paneId: $paneId) { ` + HerdrSessionFields + ` }

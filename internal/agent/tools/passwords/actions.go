@@ -30,13 +30,12 @@ const notUsableWords = "This item is not one you may use. " + turnOnWords
 const noItemsWords = "The person has not let you use any item in Passwords. " + turnOnWords
 
 // elsewhereWords is the whole answer of an action that reads an item in a run
-// whose answer would leave the person's own conversation: over Telegram or
-// Discord, or into a chat room with other members.
+// whose answer other people in a chat could read.
 const elsewhereWords = "Passwords is used only in the TeaNode app and on the dashboard, and in the person's own scheduled runs, never in a chat with other people."
 
 // notTheirsWords is the whole answer of an action that reads or uses an item
 // in a run the person did not start with their own tap: one an inbound mail,
-// a chat app, a webhook, a goal, a dream, a command left running, the command
+// a webhook, a goal, a dream, a command left running, the command
 // line, an app password, OAuth or an MCP program began, or a schedule the
 // agent wrote for itself. What such a run does is steered by content the
 // person did not write or by a program that holds a token, and a login is the
@@ -82,21 +81,6 @@ const listInSubagentWords = "The items in Passwords are listed only in a convers
 // other. A note read there would be filed.
 const subagentSurface = "subagent"
 
-// isOutsideOwnConversation says the run's answer would be sent where somebody
-// else can read it: out through a chat app's bot (Telegram, Discord), or into
-// a chat room with other members.
-func isOutsideOwnConversation(run tools.Run) bool {
-	if tools.IsAnsweringInChat(run) {
-		return true
-	}
-	for _, kind := range models.AgentChannelKinds {
-		if run.Surface() == string(kind) {
-			return true
-		}
-	}
-	return false
-}
-
 // withGate runs an action only in a run whose answer the person alone reads
 // and which the person started (a conversation with them, or a schedule they
 // wrote). It does not ask whether anybody is watching, as Health does: a
@@ -107,7 +91,7 @@ func withGate(run func(ctx context.Context, call *tools.Call, current tools.Run)
 		if err != nil {
 			return nil, err
 		}
-		if isOutsideOwnConversation(current) {
+		if tools.IsAnsweringInChat(current) {
 			return tools.TextResult("%s", elsewhereWords), nil
 		}
 		if !tools.IsStartedByPerson(current) {
@@ -374,7 +358,7 @@ func runGenerate(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	if isOutsideOwnConversation(run) {
+	if tools.IsAnsweringInChat(run) {
 		return tools.TextResult("%s", elsewhereWords), nil
 	}
 	if run.Surface() == subagentSurface {

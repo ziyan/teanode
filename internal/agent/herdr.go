@@ -317,11 +317,14 @@ func (self *Agent) ReadHerdrScreen(ctx context.Context, agentId, computerName, p
 // SendHerdrSession types text into a session, followed by enter; a session
 // at work takes it as a message in its turn.
 func (self *Agent) SendHerdrSession(ctx context.Context, agentId, computerName, paneId, text string, attachmentIds []string) (*HerdrSent, error) {
+	return self.sendHerdrSession(ctx, agentId, computerName, &computer.HerdrArguments{PaneID: paneId, Text: text}, attachmentIds)
+}
+
+func (self *Agent) sendHerdrSession(ctx context.Context, agentId, computerName string, asked *computer.HerdrArguments, attachmentIds []string) (*HerdrSent, error) {
 	attached, err := self.herdrComputer(agentId, computerName)
 	if err != nil {
 		return nil, err
 	}
-	asked := &computer.HerdrArguments{PaneID: paneId, Text: text}
 	wait := herdrActionWait
 	if len(attachmentIds) > 0 {
 		if !attached.HasFeature(computer.FeatureHerdrFiles) {
@@ -553,8 +556,7 @@ func herdrToldKey(computerName string, event *computer.HerdrEvent) string {
 // tellHerdrQuestion tells the person's phones that a session asks, and
 // nothing more: the question is shown where the session is, on the Coding
 // page and the iPhone's Coding screen, and the notification opens it there.
-// Nothing is written into a conversation, so neither the main conversation
-// nor the chat apps that follow it hear of it. A question said again after a
+// Nothing is written into a conversation. A question repeated after a
 // reconnect is told once.
 func (self *Agent) tellHerdrQuestion(agentId string, attached *attachedComputer, event *computer.HerdrEvent) {
 	session := event.HerdrSession

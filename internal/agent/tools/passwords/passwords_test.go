@@ -433,19 +433,14 @@ func TestNothingIsReadWhereOthersWouldSeeIt(test *testing.T) {
 	found := newWorld(test)
 	asNote := fmt.Sprintf(`{"item_id":%q}`, found.grantedNote)
 
-	for name, run := range map[string]tools.Run{
-		"a chat with other people": chattingRun{found.runOf()},
-		"telegram":                 &fakeRun{database: found.database, owner: found.ada, secret: serverSecret, surface: string(models.AgentChannelTelegram)},
-		"discord":                  &fakeRun{database: found.database, owner: found.ada, secret: serverSecret, surface: string(models.AgentChannelDiscord)},
-	} {
-		for _, action := range []string{"list", "read_note", "generate"} {
-			content, _ := mustAct(test, run, action, asNote)
-			if !strings.Contains(content, "never in a chat with other people") {
-				test.Errorf("%s, %s: %s", name, action, content)
-			}
-			if strings.Contains(content, "Shed") || strings.Contains(content, "padlock") {
-				test.Errorf("%s, %s: %s", name, action, content)
-			}
+	run := chattingRun{found.runOf()}
+	for _, action := range []string{"list", "read_note", "generate"} {
+		content, _ := mustAct(test, run, action, asNote)
+		if !strings.Contains(content, "never in a chat with other people") {
+			test.Errorf("%s: %s", action, content)
+		}
+		if strings.Contains(content, "Shed") || strings.Contains(content, "padlock") {
+			test.Errorf("%s: %s", action, content)
 		}
 	}
 
@@ -483,7 +478,7 @@ func TestAScheduleThePersonWroteMayReadAGrantedNote(test *testing.T) {
 	}
 }
 
-// A run that content started (an inbound mail, a webhook, a chat app, a goal, a
+// A run that content started (an inbound mail, a webhook, a goal, a
 // dream, a schedule the agent wrote for itself) reads no note, lists no item
 // and signs in to nothing, and records no use.
 func TestARunThatContentStartedUsesNothing(test *testing.T) {

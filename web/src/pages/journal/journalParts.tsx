@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
-import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigationType } from 'react-router-dom'
 
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { IconButton } from '../../components/iconButton'
 import { ChevronLeftIcon, ChevronRightIcon, MoodIcon } from '../../components/icons'
 import { PageToolbar } from '../../components/pageToolbar'
@@ -102,7 +103,7 @@ export function JournalCard({
 // useAddressValue is one value kept in the address, so a reload and a copied
 // link land where the reader was. Setting it to null takes it out.
 export function useAddressValue(name: string): [string | null, (value: string | null) => void] {
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const value = parameters.get(name)
   const set = (next: string | null) =>
     setParameters(

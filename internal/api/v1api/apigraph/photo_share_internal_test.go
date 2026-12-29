@@ -74,7 +74,7 @@ func TestASharedAlbumIsReadWithoutPlacesUntilTheShareIncludesThem(test *testing.
 	original, large, small := []byte("the original, with its place in it"), []byte("the large preview"), []byte("the small preview")
 	photo := world.storePhoto(adaId, "harbor", "IMG_0001.HEIC", original, map[models.PhotoPreviewSize][]byte{models.PhotoPreviewLarge: large, models.PhotoPreviewSmall: small})
 	world.givePlace(photo.ID, "Harbor Quay")
-	var albumId, shareId string
+	var albumId, shareId, coverVersion string
 	world.ask(adaId, photosAllowed, func(ctx context.Context) {
 		album, err := world.graph.CreatePhotoAlbum(ctx, CreatePhotoAlbumArguments{AlbumTitle: "Trip", PhotoIDs: []string{photo.ID}})
 		if err != nil {
@@ -91,6 +91,8 @@ func TestASharedAlbumIsReadWithoutPlacesUntilTheShareIncludesThem(test *testing.
 		if err != nil || view.Photo.PlaceName != "Harbor Quay" || view.Photo.Latitude == nil || !view.Photo.IsOwnedByCaller || len(view.PhotoFiles) != 1 || view.PhotoFiles[0].BlobSHA256 == "" {
 			test.Fatalf("%+v %v", view, err)
 		}
+		// Adding the place may have changed the preview version.
+		coverVersion = strconv.FormatInt(view.Photo.UpdatedAt.Unix(), 10)
 	})
 
 	world.ask(benId, photosAllowed, func(ctx context.Context) {
@@ -102,7 +104,7 @@ func TestASharedAlbumIsReadWithoutPlacesUntilTheShareIncludesThem(test *testing.
 		if albums[0].OwnerAvatarColorIndex != 0 && albums[0].OwnerAvatarURL != nil {
 			test.Fatalf("a person with no picture has an address: %+v", albums[0])
 		}
-		if wantCover := api.PhotoPreviewPath(photo.ID, "small") + "?v=" + strconv.FormatInt(photo.UpdatedAt.Unix(), 10); albums[0].CoverPreviewURL != wantCover {
+		if wantCover := api.PhotoPreviewPath(photo.ID, "small") + "?v=" + coverVersion; albums[0].CoverPreviewURL != wantCover {
 			test.Fatalf("the cover is %q, want %q", albums[0].CoverPreviewURL, wantCover)
 		}
 		listed, err := world.graph.ListPhotos(ctx, ListPhotosArguments{AlbumID: albumId})

@@ -43,9 +43,6 @@ class SettingsAgentScreenshotTest {
     @Test fun `connections dark`() = shoot("agent-connections-dark", AppearanceChoice.Dark) { ConnectionsScreen(onBack = {}) }
     @Test fun `connections largest text`() = shoot("agent-connections-largest-text", fontScale = 2f) { ConnectionsScreen(onBack = {}) }
     @Test fun `connections skills and reach light`() = shoot("agent-connections-reach-light", before = { scrollTo("Reach") }) { ConnectionsScreen(onBack = {}) }
-    @Test fun `connections chat apps light`() = shoot("agent-connections-chat-light", before = { scrollTo("Chat apps") }) { ConnectionsScreen(onBack = {}) }
-    @Test fun `connections chat apps dark`() = shoot("agent-connections-chat-dark", AppearanceChoice.Dark, before = { scrollTo("Chat apps") }) { ConnectionsScreen(onBack = {}) }
-    @Test fun `connections bot token dialog light`() = shoot("agent-connections-token-light", before = { scrollTo("Chat apps"); composeRule.onNodeWithText("Telegram").performClick() }) { ConnectionsScreen(onBack = {}) }
     @Test fun `connections secret dialog light`() = shoot("agent-connections-secret-light", before = { scrollTo("Your keys for skills"); composeRule.onNodeWithText("TRACKER_TOKEN").performClick() }) { ConnectionsScreen(onBack = {}) }
 
     @Test fun `alerts light`() = shoot("agent-alerts-light") { MutedAlertsScreen(onBack = {}) }

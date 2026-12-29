@@ -18,7 +18,7 @@ import (
 // A file sent to the person's main chat: by a program over MCP, by the agent
 // from another conversation, or by a run nobody is present for. It is posted
 // the way a file the agent hands over in a turn is shown, so the dashboard,
-// the phone, its notifications and a linked chat app read it with no new
+// the phone and its notifications read it with no new
 // shape: a line saying who sent it (models.FileSentMarker), the agent's call
 // of share_file, the file as that call's answer, and the caption.
 

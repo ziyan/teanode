@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useAddressParameters } from '../../hooks/useAddressParameters'
 import { askAgentAbout } from '../../api'
 import { useBreadcrumbDetail, useBreadcrumbNote } from '../../components/breadcrumb'
 import { personName } from '../../components/personLabel'
@@ -147,7 +148,7 @@ function AccountPhotosPage() {
   // The person being looked into, when the address is a person's: the photos
   // with a face in that group, in the same grid and viewer.
   const { photoId, photoAlbumId, photoFaceGroupId } = useParams()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const fileInput = useRef<HTMLInputElement>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)

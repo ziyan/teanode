@@ -67,3 +67,9 @@ func SetEmbedPage(count int) int {
 func (self *Agent) ForgetLastVoiceMessageSweep() {
 	self.lastVoiceMessageSweep = time.Time{}
 }
+
+// SteeredInto is the running turn this message was handed to, or nil when
+// it is a turn of its own.
+func (self *AskRun) SteeredInto() *AskRun {
+	return self.steeredInto
+}

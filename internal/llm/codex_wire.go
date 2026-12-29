@@ -16,14 +16,10 @@ import (
 // The two protocols disagree about shape more than about meaning. Chat
 // completions is a list of messages each with a role; responses is a list
 // of items, where a message is one kind of item, a call the model made is
-// another, and what a tool answered is a third. The system prompt is not a
-// message at all but a field beside the list.
+// another, and what a tool answered is a third.
 
-// planInstructions stands in the instructions field of a request to the
-// plan. Larger models there are given that field after the conversation, so
-// what is in it is never read from the cache: a prompt of ten thousand
-// tokens was read anew in every round of every turn. The prompt goes first
-// in the conversation instead, where the cache holds it.
+// Both endpoints can place instructions after the conversation, outside
+// the cached prefix. Keep the long prompt in the first developer message.
 const planInstructions = "Follow the developer message at the beginning of the conversation."
 
 // codexRequest is the body the responses protocol takes.
@@ -99,7 +95,23 @@ const codexBodyBytes = 800 << 10
 // encode turns a request into the protocol's body, its pictures shrunk
 // when the body would be too large for the plan to take.
 func (self *codex) encode(request *ChatRequest) ([]byte, error) {
-	body, err := self.encodeMessages(request, request.Messages)
+	if request.ReasoningEffort == "" && !self.doesTakeOutputLimit {
+		// The plan's endpoint reasons unless told not to, where a keyed
+		// request that says nothing is sent "none". Left unsaid, every
+		// call of a night reasoned first: three times the output, two to
+		// three times as long, and the allowance spent on thinking nobody
+		// asked for.
+		prepared := *request
+		prepared.ReasoningEffort = self.unaskedEffort(request.Model)
+		request = &prepared
+	}
+	return EncodeResponses(request, self.doesTakeOutputLimit)
+}
+
+// EncodeResponses builds the wire body for a resolved request on either
+// endpoint. Only the keyed API accepts a limit on the answer.
+func EncodeResponses(request *ChatRequest, doesTakeOutputLimit bool) ([]byte, error) {
+	body, err := encodeMessages(request, request.Messages, doesTakeOutputLimit)
 	if err != nil || len(body) <= codexBodyBytes {
 		return body, err
 	}
@@ -111,12 +123,12 @@ func (self *codex) encode(request *ChatRequest) ([]byte, error) {
 	// four bytes for every three.
 	wordBytes := len(body) - base64.StdEncoding.EncodedLen(pictureBytes)
 	budgetBytes := (codexBodyBytes - wordBytes) * 3 / 4
-	return self.encodeMessages(request, fitPictures(request.Messages, budgetBytes))
+	return encodeMessages(request, fitPictures(request.Messages, budgetBytes), doesTakeOutputLimit)
 }
 
 // encodeMessages turns a request with these messages into the protocol's
 // body.
-func (self *codex) encodeMessages(request *ChatRequest, messages []ChatMessage) ([]byte, error) {
+func encodeMessages(request *ChatRequest, messages []ChatMessage, doesTakeOutputLimit bool) ([]byte, error) {
 	model := strings.TrimSpace(request.Model)
 	if model == "" {
 		return nil, errors.New("llm: a request to the plan names no model")
@@ -130,19 +142,10 @@ func (self *codex) encodeMessages(request *ChatRequest, messages []ChatMessage) 
 		Stream:      true,
 		Temperature: request.Temperature,
 	}
-	if self.doesTakeOutputLimit {
+	if doesTakeOutputLimit {
 		body.MaxTokens = request.MaxTokens
 	}
-	effort := request.ReasoningEffort
-	if effort == "" && !self.doesTakeOutputLimit {
-		// The plan's endpoint reasons unless told not to, where a keyed
-		// request that says nothing is sent "none". Left unsaid, every
-		// call of a night reasoned first: three times the output, two to
-		// three times as long, and the allowance spent on thinking nobody
-		// asked for.
-		effort = self.unaskedEffort(request.Model)
-	}
-	if effort != "" {
+	if effort := request.ReasoningEffort; effort != "" {
 		body.Reasoning = &codexReasoning{Effort: effort}
 		// A model that reasons takes no temperature.
 		body.Temperature = nil
@@ -171,13 +174,7 @@ func (self *codex) encodeMessages(request *ChatRequest, messages []ChatMessage) 
 	for _, message := range messages {
 		switch message.Role {
 		case RoleSystem:
-			// The system messages before anything else was said are not
-			// messages here but the instructions field, joined rather than
-			// the last winning. One after the conversation -- what is true
-			// this round, the time among it -- stays where it was put, as
-			// the developer's message: joined into the instructions, which
-			// come first, it changed the start of every request each round,
-			// and nothing after it was ever read from the cache.
+			// Join leading instructions. The changing context stays last.
 			if len(body.Input) > 0 {
 				body.Input = append(body.Input, codexItem{
 					Type: "message", Role: "developer",
@@ -229,7 +226,7 @@ func (self *codex) encodeMessages(request *ChatRequest, messages []ChatMessage) 
 	if len(body.Input) == 0 {
 		return nil, fmt.Errorf("llm: nothing to send")
 	}
-	if !self.doesTakeOutputLimit && body.Instructions != "" {
+	if body.Instructions != "" {
 		body.Input = append([]codexItem{{
 			Type: "message", Role: "developer",
 			Content: []codexContent{{Type: "input_text", Text: body.Instructions}},

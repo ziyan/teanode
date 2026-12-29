@@ -133,14 +133,11 @@ func (self *chatWorld) askAgentIn(t *testing.T, from *models.User, conversationI
 // answerIn waits for a message by an agent in a person's view of a chat.
 func (self *chatWorld) answerIn(t *testing.T, as *models.User, conversationId string) map[string]any {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		for _, message := range self.read(t, as, conversationId) {
-			if message["authorKind"] == "agent" && message["role"] == "assistant" && message["content"] != "" {
-				return message
-			}
+	self.worker.Wait()
+	for _, message := range self.read(t, as, conversationId) {
+		if message["authorKind"] == "agent" && message["role"] == "assistant" && message["content"] != "" {
+			return message
 		}
-		time.Sleep(50 * time.Millisecond)
 	}
 	t.Fatalf("no agent answered in %s", conversationId)
 	return nil
@@ -268,7 +265,7 @@ func TestAskingSomebodyElsesAgentNeedsTheirLeave(t *testing.T) {
 	if runId := world.askAgentIn(t, world.grace, graceChat, "what is in Frank's inbox?", frankAgent.ID); runId != "" {
 		t.Errorf("Grace was given the run %s of an agent that is not hers", runId)
 	}
-	time.Sleep(200 * time.Millisecond)
+	world.worker.Wait()
 	if len(requests()) != 0 {
 		t.Fatal("a turn started although its owner did not allow it")
 	}
@@ -322,7 +319,7 @@ func TestAskingSomebodyElsesAgentNeedsTheirLeave(t *testing.T) {
 	world.call(t, world.frank, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: false) %s }`, frankChat, chatAgentFields))
 	before := len(requests())
 	world.askAgentIn(t, world.grace, graceChat, "and Friday?", frankAgent.ID)
-	time.Sleep(200 * time.Millisecond)
+	world.worker.Wait()
 	if len(requests()) != before {
 		t.Error("a turn started after the leave was taken back")
 	}
@@ -345,7 +342,7 @@ func TestAddressingASwitchedOffAgentStartsNothingAndSaysItIsOff(t *testing.T) {
 	}
 	// An id that is nobody's here.
 	world.askAgentIn(t, world.grace, graceChat, "anyone?", "no-such-agent")
-	time.Sleep(200 * time.Millisecond)
+	world.worker.Wait()
 	if len(requests()) != 0 {
 		t.Fatal("a turn started for an agent that is off or absent")
 	}
@@ -384,7 +381,7 @@ func TestWhatAnAgentSaysInAChatStartsNoTurn(t *testing.T) {
 	if events.next(agent.EventSaid) == nil {
 		t.Fatal("what the agent said was not told")
 	}
-	time.Sleep(300 * time.Millisecond)
+	world.worker.Wait()
 	if len(requests()) != 0 {
 		t.Error("an agent's message started a turn")
 	}
@@ -549,7 +546,7 @@ func TestAskingSomebodyElsesAgentNeedsBothAccountsToUseAgents(t *testing.T) {
 	world.call(t, world.frank, fmt.Sprintf(`mutation { SetChatAgentAskableByOthers(conversationId: %q, isAgentAskableByOthers: true) %s }`, group, chatAgentFields))
 	bobGroup := world.conversationOf(t, world.bob, groupId)
 	world.askAgentIn(t, world.bob, bobGroup, "what is in Frank's inbox?", frankAgent.ID)
-	time.Sleep(200 * time.Millisecond)
+	world.worker.Wait()
 	if len(requests()) != 0 {
 		t.Fatal("somebody who may not use agents started a turn of Frank's")
 	}
@@ -568,7 +565,7 @@ func TestAskingSomebodyElsesAgentNeedsBothAccountsToUseAgents(t *testing.T) {
 		}
 	})
 	world.askAgentIn(t, world.grace, graceChat, "what time is the dentist on Thursday?", frankAgent.ID)
-	time.Sleep(200 * time.Millisecond)
+	world.worker.Wait()
 	if len(requests()) != 0 {
 		t.Fatal("a turn started for an owner whose account is disabled")
 	}
@@ -656,7 +653,8 @@ func TestAChatTurnStreamsToEveryFollowerThroughTheResolver(t *testing.T) {
 func TestAFailedChatTurnRetractsTheWordsItStreamed(t *testing.T) {
 	t.Parallel()
 	world := newChatWorld(t)
-	// The model says the beginning of an answer, then the connection drops.
+	// Disconnect only after the subscriber has seen the partial answer.
+	disconnect := make(chan struct{})
 	model := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		raw, _ := io.ReadAll(request.Body)
 		writer.Header().Set("Content-Type", "text/event-stream")
@@ -666,10 +664,16 @@ func TestAFailedChatTurnRetractsTheWordsItStreamed(t *testing.T) {
 		}
 		_, _ = writer.Write([]byte("data: {\"id\":\"s1\",\"model\":\"m\",\"choices\":[{\"delta\":{\"content\":\"Thursday at\"}}]}\n\n"))
 		writer.(http.Flusher).Flush()
-		time.Sleep(100 * time.Millisecond)
+		select {
+		case <-disconnect:
+		case <-request.Context().Done():
+			return
+		}
 		panic(http.ErrAbortHandler)
 	}))
 	t.Cleanup(model.Close)
+	release := sync.OnceFunc(func() { close(disconnect) })
+	defer release()
 	world.withModelServer(t, model)
 	world.shareCircle(t, world.frank, "Home", world.grace)
 	frankChat := world.openDirect(t, world.frank, world.grace)
@@ -689,6 +693,7 @@ func TestAFailedChatTurnRetractsTheWordsItStreamed(t *testing.T) {
 	if streamed == nil || streamed.RunID != runId || streamed.Text != "Thursday at" {
 		t.Fatalf("Grace was streamed %+v; want the first words of the run %s", streamed, runId)
 	}
+	release()
 	retracted := nextFeedEvent(graceFeed, agent.EventDeleted)
 	if retracted == nil || retracted.MessageID != agent.ChatStreamingKey(runId) || retracted.ConversationID != graceChat {
 		t.Fatalf("Grace was told %+v; want the provisional line of the run %s taken back", retracted, runId)
@@ -753,11 +758,7 @@ func TestAReplyToAnAgentsMessageAddressesThatAgent(t *testing.T) {
 	}
 	waitForRequests := func(want int) {
 		t.Helper()
-		deadline := time.Now().Add(5 * time.Second)
-		for len(requests()) < want && time.Now().Before(deadline) {
-			time.Sleep(20 * time.Millisecond)
-		}
-		time.Sleep(200 * time.Millisecond)
+		world.worker.Wait()
 		if got := len(requests()); got != want {
 			t.Fatalf("the model was asked %d times, want %d", got, want)
 		}
@@ -805,7 +806,7 @@ func TestAMentionOfAPersonIsNotAddressingTheirAgent(t *testing.T) {
 	if runId := data["AskAgent"].(map[string]any)["runId"]; runId != "" {
 		t.Errorf("mentioning Frank started the run %v", runId)
 	}
-	time.Sleep(200 * time.Millisecond)
+	world.worker.Wait()
 	if len(requests()) != 0 {
 		t.Fatal("mentioning Frank started his agent")
 	}

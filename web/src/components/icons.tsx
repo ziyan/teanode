@@ -81,6 +81,18 @@ export function MoveIcon(props: IconProps) {
   )
 }
 
+// Hand off: work goes from one to the other.
+export function HandOffIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M8 3 4 7l4 4" />
+      <path d="M4 7h16" />
+      <path d="m16 21 4-4-4-4" />
+      <path d="M20 17H4" />
+    </Icon>
+  )
+}
+
 export function SentIcon(props: IconProps) {
   return (
     <Icon {...props}>

@@ -466,7 +466,6 @@ type AgentFeatures struct {
 	Browser          *bool `yaml:"browser,omitempty"`
 	ConnectedServers *bool `yaml:"connectedServers,omitempty"`
 	Computer         *bool `yaml:"computer,omitempty"`
-	ChatApps         *bool `yaml:"chatApps,omitempty"`
 	Skills           *bool `yaml:"skills,omitempty"`
 
 	// Remember is the run after a conversation that files what it taught.
@@ -1217,8 +1216,6 @@ func (self *Agent) FeatureOn(feature string) bool {
 		return featureOn(self.Features.ConnectedServers)
 	case "computer":
 		return featureOn(self.Features.Computer)
-	case "chatApps":
-		return featureOn(self.Features.ChatApps)
 	case "skills":
 		return featureOn(self.Features.Skills)
 	case "subagents":

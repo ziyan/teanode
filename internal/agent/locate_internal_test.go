@@ -69,7 +69,7 @@ func TestLocateAsksTheBrowserTheTurnWasWrittenIn(t *testing.T) {
 // ask, and the turn is told so rather than kept waiting.
 func TestLocateSaysThereIsNoBrowserOffTheDashboard(t *testing.T) {
 	t.Parallel()
-	for _, surface := range []string{"cli", "telegram", "mail", "extension", ""} {
+	for _, surface := range []string{"cli", "mail", "extension", ""} {
 		run := batchRun()
 		run.settings.Surface = surface
 		_, err := run.Locate(context.Background(), "call-1")

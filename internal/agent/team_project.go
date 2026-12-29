@@ -668,7 +668,7 @@ func (self *Agent) AskCodingLead(ctx context.Context, agentId, projectId, text s
 	if lead == nil {
 		return nil, teamRefusal("the lead of %s is not running on %s now", project.ProjectName, project.LeadComputerName)
 	}
-	if _, err := self.typeIntoSession(ctx, agentId, lead.ComputerName, lead.PaneID, text); err != nil {
+	if _, err := self.SendHerdrSession(ctx, agentId, lead.ComputerName, lead.PaneID, typableText(text), nil); err != nil {
 		return nil, teamRefusal("%s", err)
 	}
 	self.forgetTeamReports(agentId)

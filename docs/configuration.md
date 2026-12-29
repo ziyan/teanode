@@ -1415,7 +1415,7 @@ agent is enabled.
 compaction — unless one of them is overridden. Empty means `default`.
 
 **`quick`**: The model a person's typed turn starts on, in the dashboard,
-the browser extension, the iPhone app and the chat apps. It answers quick
+the browser extension and the phone apps. It answers quick
 things itself (a greeting, a fact, a lookup, a simple action) and, for
 anything that needs reasoning, calls `think_harder`, which hands the rest of
 the turn to the `ask` model with the same conversation and tools. A large
@@ -1527,9 +1527,6 @@ one declared.
 
 **`computer`** — A person's own computer, attached with `teanode computer`,
 reached by the `shell` and `filesystem` tools while they are present.
-
-**`chatApps`** — A person's own Telegram or Discord bot, through which they
-talk to their agent's primary conversation.
 
 **`skills`** — Tools installed from the skill registry. Off here, nothing
 installed is offered and nothing can be installed.

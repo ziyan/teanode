@@ -1,6 +1,6 @@
-import { useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLayoutEffect } from 'react'
 
+import { useAddressParameters } from '../hooks/useAddressParameters'
 import { useTranslation } from '../i18n/i18n'
 import { ChevronRightIcon } from './icons'
 import { Select } from './select'
@@ -25,13 +25,15 @@ export function usePageInAddress({
   pageSizeParameter = 'rows',
   defaultPageSize = 50,
 }: { pageParameter?: string; pageSizeParameter?: string; defaultPageSize?: number } = {}) {
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters] = useAddressParameters()
   const askedPageSize = Number(parameters.get(pageSizeParameter))
   const pageSize = PAGE_SIZES.includes(askedPageSize) ? askedPageSize : defaultPageSize
   const pageIndex = Math.max(0, (Number(parameters.get(pageParameter)) || 1) - 1)
   const setPageIndex = (nextPageIndex: number, options: { replace?: boolean } = {}) =>
     setParameters(
       (previous) => {
+        // A filter may already have reset the page since these rows were counted.
+        if (options.replace && previous.get(pageParameter) !== parameters.get(pageParameter)) return previous
         const written = new URLSearchParams(previous)
         if (nextPageIndex <= 0) {
           written.delete(pageParameter)
@@ -58,6 +60,7 @@ export function usePageInAddress({
 // address is past the end: a link to page nine of a list that has since
 // shrunk, or the last row of the last page acted on. Replacing rather
 // than adding a step, since nobody chose the page being left.
+// Correct the page before the browser paints an empty list.
 export function useKeepPageInRange(
   pageIndex: number,
   pageSize: number,
@@ -65,7 +68,7 @@ export function useKeepPageInRange(
   setPageIndex: (pageIndex: number, options?: { replace?: boolean }) => void,
 ) {
   const lastPageIndex = totalCount === null ? null : Math.max(0, Math.ceil(totalCount / pageSize) - 1)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (lastPageIndex !== null && pageIndex > lastPageIndex) {
       setPageIndex(lastPageIndex, { replace: true })
     }

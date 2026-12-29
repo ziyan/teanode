@@ -255,9 +255,9 @@
         /// One invented coding session, as the server lists it.
         private static func herdrSession(
             computer: String, paneId: String, state: String, directory: String, kind: String = "claude", workspaceId: String,
-            workspaceLabel: String, workspaceNumber: Int, tabLabel: String, tabNumber: Int, isTabFocused: Bool = false, question: String = "null"
+            workspaceLabel: String, workspaceNumber: Int, tabLabel: String, tabNumber: Int, isTabFocused: Bool = false, question: String = "null", suggestedText: String = ""
         ) -> String {
-            #"{"computer":"\#(computer)","paneId":"\#(paneId)","paneName":"\#(workspaceLabel) \#(tabLabel)","codingAgentKind":"\#(kind)","codingSessionId":"session-\#(paneId)","herdrSessionState":"\#(state)","herdrAgentStatus":"\#(state)","paneTitle":"","workingDirectory":"\#(directory)","transcriptPath":"~/.claude/projects/website/session-\#(paneId).jsonl","isWatched":false,"workspaceId":"\#(workspaceId)","workspaceLabel":"\#(workspaceLabel)","workspaceNumber":\#(workspaceNumber),"tabId":"\#(workspaceId):\#(tabNumber)","tabLabel":"\#(tabLabel)","tabNumber":\#(tabNumber),"isTabFocused":\#(isTabFocused),"question":\#(question)}"#
+            #"{"computer":"\#(computer)","paneId":"\#(paneId)","paneName":"\#(workspaceLabel) \#(tabLabel)","codingAgentKind":"\#(kind)","codingSessionId":"session-\#(paneId)","herdrSessionState":"\#(state)","herdrAgentStatus":"\#(state)","paneTitle":"","workingDirectory":"\#(directory)","transcriptPath":"~/.claude/projects/website/session-\#(paneId).jsonl","isWatched":false,"workspaceId":"\#(workspaceId)","workspaceLabel":"\#(workspaceLabel)","workspaceNumber":\#(workspaceNumber),"tabId":"\#(workspaceId):\#(tabNumber)","tabLabel":"\#(tabLabel)","tabNumber":\#(tabNumber),"isTabFocused":\#(isTabFocused),"suggestedText":"\#(suggestedText)","question":\#(question)}"#
         }
 
         private static let herdrQuestion = #"{"questionFingerprint":"fingerprint-style","herdrQuestionKind":"question","questionText":"Which style should the new footer link use?","isMultipleChoice":false,"isFromTranscript":false,"options":[{"optionNumber":1,"optionLabel":"Plain text link","optionDescription":"Matches the other footer links","herdrOptionKind":"choice"},{"optionNumber":2,"optionLabel":"Underlined link","optionDescription":"Easier to see on the small screen","herdrOptionKind":"choice"}]}"#
@@ -278,7 +278,7 @@
                     workspaceLabel: "website", workspaceNumber: 1, tabLabel: "idle", tabNumber: 3),
                 herdrSession(
                     computer: "desk", paneId: "p4", state: "idle", directory: "/work/notes", workspaceId: "w2", workspaceLabel: "notes",
-                    workspaceNumber: 1, tabLabel: "notes", tabNumber: 1, isTabFocused: true),
+                    workspaceNumber: 1, tabLabel: "notes", tabNumber: 1, isTabFocused: true, suggestedText: "Open a pull request for the new notes page"),
             ]
         }
 

@@ -174,7 +174,7 @@
         <item quantity="other">%1$d 个会话在 %2$s 上工作。</item>
     </plurals>
     <plurals name="coding_team_later">
-        <item quantity="other">还有 %1$d 个稍后显示，回答其中一个后就会出现下一个。</item>
+        <item quantity="other">还有 %1$d 个稍后显示</item>
     </plurals>
     <plurals name="coding_team_merged">
         <item quantity="other">合并了 %1$d 个</item>

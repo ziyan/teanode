@@ -919,16 +919,12 @@ Forty findings, of which thirty-nine are fixed here. The ones that mattered:
 - **The fence around untrusted text was string concatenation** (SEC-50). A
   message containing the closing tag ended it, and the rest was read as the
   loop's own words.
-- **A linked group chat spoke with the owner's voice** (SEC-51). The chat was
-  the whole of the check; both bots already knew who had spoken and nothing
-  read it, so any member could drive the agent and answer its confirmations.
 - **Three unauthenticated ways to spend the server's memory or CPU from one
   message** (SEC-52 to SEC-54), all measured: 16.4 seconds of a core from
   repeated headers, 200,000 virus-scanner connections from a megabyte of
   boundaries, 273 MB of heap from sixteen compressed report parts.
-- **A bot token, submission passwords and skill secrets written to places
-  that keep them** (SEC-55 to SEC-57) — a log, a database column that the
-  API returns, and a model provider's transcript.
+- **Submission passwords and skill secrets written to logs and model transcripts**
+  (SEC-56 and SEC-57).
 
 The last of them to be closed were the two the second review had left open
 and the one the reviewers of this pass ranked highest: the compose file's
@@ -987,20 +983,6 @@ removes the closing tag. A message carrying it ended the fence; everything
 after read as the loop's own words. `fenced` now replaces the closing tag
 inside the content; `TestContentCannotCloseTheFenceItIsIn` asserts the fence
 closes once and closes last.
-
-### SEC-51 — A linked chat is a room, not a person (High, fixed)
-
-The only check on an incoming chat message was `incoming.ChatID ==
-channel.LinkedID`. `Incoming.SenderID` was filled in by both bots and read
-nowhere in the tree. In a linked group, any member — and anybody they invited
-— could address the bot and start a turn with the owner's permissions, and
-could answer a confirmation card, because the pending question belonged to the
-chat rather than to a person.
-
-The link now records who sent the code (migration 0059), and the bot answers
-that person alone. A bot linked before the column existed is refused with a
-message saying to link again, rather than trusted: a check that turns itself
-off for the rows that predate it is not a check.
 
 ### SEC-52 — Quadratic header gathering in the spam rules (High, fixed)
 
@@ -1253,16 +1235,6 @@ over IMAP, and onward through any forward. The comparison is now against the
 configured name, the declared mail servers and the mail host of every served
 domain. `TestAChosenServerNameDoesNotSaveAForgedHeader` fails against the old
 code with the forgery still in the list.
-
-### SEC-55 — A bot token in the log, the database and the API (High, fixed)
-
-Telegram carries the bot token in the path of every request, and Go puts the
-whole URL in the error it makes when a request fails. After twenty-one
-consecutive failures the channel manager logs that error at `WARNING` **and**
-writes it to `agent_channel.last_error`, which the API returns and the command
-line prints. The token is sealed in that same table, which is the control this
-defeated. Nobody has to attack anything: a name that will not resolve is
-enough. The client now takes its own token out of any error it returns.
 
 ### SEC-56 — `AUTH PLAIN <base64>` written to the debug log (Medium, fixed)
 

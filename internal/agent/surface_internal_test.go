@@ -26,8 +26,6 @@ func TestSurfaces(t *testing.T) {
 		{"cli", true, "A terminal", false},
 		{"api", true, "A terminal", false},
 		{"mail", true, "first line is its subject", false},
-		{"telegram", true, "Telegram", false},
-		{"discord", true, "Discord", false},
 		{speakFirstSurfacePrefix + "morning", true, "Markdown renders", true},
 		{backgroundSurface, true, "", false},
 		{"schedule", true, "", false},
@@ -44,13 +42,6 @@ func TestSurfaces(t *testing.T) {
 			t.Errorf("%q: suggested replies %v", testCase.name, found.hasSuggestedReplies)
 		}
 	}
-	// A chat app cannot draw a table, and its links to a message or a page
-	// open in the dashboard.
-	for _, name := range []string{"telegram", "discord"} {
-		if overlay := surfaceOf(name).overlay; !strings.Contains(overlay, "no tables") || !strings.Contains(overlay, "opens in the dashboard") {
-			t.Errorf("%s: %q", name, overlay)
-		}
-	}
 	// Spoken turns are answered for the ear, and their transcription is not
 	// taken on trust.
 	voice := surfaceOf("voice")
@@ -65,7 +56,7 @@ func TestSurfaces(t *testing.T) {
 			t.Errorf("%s cannot show a page", name)
 		}
 	}
-	for _, name := range []string{"extension", "telegram", "discord", "cli", "api", "mail", "mcp", "schedule", backgroundSurface, speakFirstSurfacePrefix + "morning", ""} {
+	for _, name := range []string{"extension", "cli", "api", "mail", "mcp", "schedule", backgroundSurface, speakFirstSurfacePrefix + "morning", ""} {
 		if surfaceOf(name).canShowPages {
 			t.Errorf("%q can show a page", name)
 		}
