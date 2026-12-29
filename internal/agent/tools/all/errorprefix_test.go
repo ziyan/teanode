@@ -1,4 +1,4 @@
-package tools_test
+package all_test
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
-	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/mcp"
 	"github.com/ziyan/teanode/internal/mcpserve"
