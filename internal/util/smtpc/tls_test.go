@@ -119,22 +119,22 @@ func TestImplicitTLS(t *testing.T) {
 	waitGroup.Add(1)
 	go func() {
 		defer waitGroup.Done()
-		conn, err := listener.Accept()
+		connection, err := listener.Accept()
 		if err != nil {
 			return
 		}
-		defer func() { _ = conn.Close() }()
-		speak(conn, nil)
+		defer func() { _ = connection.Close() }()
+		speak(connection, nil)
 	}()
 
 	func() {
-		conn, err := net.Dial("tcp", listener.Addr().String())
+		connection, err := net.Dial("tcp", listener.Addr().String())
 		if err != nil {
 			t.Fatalf("dial: %s", err)
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = connection.Close() }()
 
-		if err := smtpc.Send(context.TODO(), conn, "", "", "sender@localhost", []string{"recipient@localhost"},
+		if err := smtpc.Send(context.TODO(), connection, "", "", "sender@localhost", []string{"recipient@localhost"},
 			[]byte("Subject: hello\r\n\r\nbody\r\n"), &smtpc.Settings{
 				Hello:      "localhost",
 				Timeout:    3 * time.Second,
@@ -177,25 +177,25 @@ func converse(t *testing.T, offerTLS bool, mode smtpc.TLSMode, serverName string
 
 	encrypted := make(chan bool, 1)
 	go func() {
-		conn, err := listener.Accept()
+		connection, err := listener.Accept()
 		if err != nil {
 			encrypted <- false
 			return
 		}
-		defer func() { _ = conn.Close() }()
-		encrypted <- speak(conn, serverTLS)
+		defer func() { _ = connection.Close() }()
+		encrypted <- speak(connection, serverTLS)
 	}()
 
 	// Closed as soon as the exchange is over: the server reads until the
 	// connection goes away, so waiting for its verdict first would deadlock.
 	sendError := func() error {
-		conn, err := net.Dial("tcp", listener.Addr().String())
+		connection, err := net.Dial("tcp", listener.Addr().String())
 		if err != nil {
 			t.Fatalf("dial: %s", err)
 		}
-		defer func() { _ = conn.Close() }()
+		defer func() { _ = connection.Close() }()
 
-		return smtpc.Send(context.TODO(), conn, "", "", "sender@localhost", []string{"recipient@localhost"},
+		return smtpc.Send(context.TODO(), connection, "", "", "sender@localhost", []string{"recipient@localhost"},
 			[]byte("Subject: hello\r\n\r\nbody\r\n"), settings)
 	}()
 
@@ -210,11 +210,11 @@ func converse(t *testing.T, offerTLS bool, mode smtpc.TLSMode, serverName string
 // speak is the smallest SMTP server that can complete a transaction. A nil
 // configuration means it will not offer STARTTLS, which is the case the
 // required mode has to refuse.
-func speak(conn net.Conn, serverTLS *tls.Config) bool {
+func speak(connection net.Conn, serverTLS *tls.Config) bool {
 	offerTLS := serverTLS != nil
 	var upgraded bool
-	reader := bufio.NewReader(conn)
-	write := func(line string) { _, _ = conn.Write([]byte(line + "\r\n")) }
+	reader := bufio.NewReader(connection)
+	write := func(line string) { _, _ = connection.Write([]byte(line + "\r\n")) }
 
 	write("220 localhost ready")
 	for {
@@ -234,13 +234,13 @@ func speak(conn net.Conn, serverTLS *tls.Config) bool {
 			}
 		case command == "STARTTLS":
 			write("220 go ahead")
-			tlsConn := tls.Server(conn, serverTLS)
-			if err := tlsConn.Handshake(); err != nil {
+			tlsConnection := tls.Server(connection, serverTLS)
+			if err := tlsConnection.Handshake(); err != nil {
 				return upgraded
 			}
-			conn = tlsConn
-			reader = bufio.NewReader(tlsConn)
-			write = func(line string) { _, _ = tlsConn.Write([]byte(line + "\r\n")) }
+			connection = tlsConnection
+			reader = bufio.NewReader(tlsConnection)
+			write = func(line string) { _, _ = tlsConnection.Write([]byte(line + "\r\n")) }
 			upgraded = true
 		case strings.HasPrefix(command, "MAIL"), strings.HasPrefix(command, "RCPT"):
 			write("250 ok")

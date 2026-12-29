@@ -167,21 +167,21 @@ func (self *Herdr) runJSON(ctx context.Context, result any, name string, argumen
 }
 
 type gitHubPullRequest struct {
-	Number           int              `json:"number"`
-	Title            string           `json:"title"`
-	URL              string           `json:"url"`
-	State            string           `json:"state"`
-	HeadRefName      string           `json:"headRefName"`
-	IsDraft          bool             `json:"isDraft"`
-	Mergeable        string           `json:"mergeable"`
-	AutoMergeRequest *json.RawMessage `json:"autoMergeRequest"`
-	UpdatedAt        *time.Time       `json:"updatedAt"`
-	MergedAt         *time.Time       `json:"mergedAt"`
-	Checks           []gitHubCheck    `json:"statusCheckRollup"`
+	Number            int              `json:"number"`
+	Title             string           `json:"title"`
+	URL               string           `json:"url"`
+	State             string           `json:"state"`
+	HeadReferenceName string           `json:"headRefName"`
+	IsDraft           bool             `json:"isDraft"`
+	Mergeable         string           `json:"mergeable"`
+	AutoMergeRequest  *json.RawMessage `json:"autoMergeRequest"`
+	UpdatedAt         *time.Time       `json:"updatedAt"`
+	MergedAt          *time.Time       `json:"mergedAt"`
+	Checks            []gitHubCheck    `json:"statusCheckRollup"`
 }
 
 func (self *gitHubPullRequest) describe() *RepositoryChange {
-	return &RepositoryChange{ChangeNumber: self.Number, ChangeTitle: self.Title, ChangeURL: self.URL, BranchName: self.HeadRefName,
+	return &RepositoryChange{ChangeNumber: self.Number, ChangeTitle: self.Title, ChangeURL: self.URL, BranchName: self.HeadReferenceName,
 		IsDraft: self.IsDraft, HasConflict: self.Mergeable == "CONFLICTING", IsMergingItself: self.AutoMergeRequest != nil && string(*self.AutoMergeRequest) != "null",
 		ChangeChecksState: gitHubChecksState(self.Checks), UpdatedAt: self.UpdatedAt, MergedAt: self.MergedAt}
 }

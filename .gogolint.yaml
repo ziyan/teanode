@@ -28,6 +28,8 @@ abbreviation:
     # Methods of *net.Resolver, which the resolver interfaces are made for.
     - LookupAddr
     - LookupIPAddr
+    # External TLS and IMAP connection wrappers expose this exact method.
+    - NetConn
 
 errorPrefix:
   exempt:

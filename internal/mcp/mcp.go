@@ -36,10 +36,10 @@ type Transport interface {
 
 // Request is a JSON-RPC request or notification.
 type Request struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      *int64          `json:"id,omitempty"`
-	Method  string          `json:"method"`
-	Params  json.RawMessage `json:"params,omitempty"`
+	JSONRPC    string          `json:"jsonrpc"`
+	ID         *int64          `json:"id,omitempty"`
+	Method     string          `json:"method"`
+	Parameters json.RawMessage `json:"params,omitempty"`
 }
 
 // Response is a JSON-RPC response.
@@ -169,12 +169,12 @@ func NewClient(transport Transport) *Client {
 
 // Initialize begins the session and learns the server's name.
 func (self *Client) Initialize(ctx context.Context, clientName, clientVersion string) (*ServerInformation, error) {
-	params, _ := json.Marshal(map[string]any{
+	parameters, _ := json.Marshal(map[string]any{
 		"protocolVersion": ProtocolVersion,
 		"capabilities":    map[string]any{},
 		"clientInfo":      map[string]any{"name": clientName, "version": clientVersion},
 	})
-	response, err := self.call(ctx, "initialize", params)
+	response, err := self.call(ctx, "initialize", parameters)
 	if err != nil {
 		return nil, err
 	}
@@ -210,11 +210,11 @@ func (self *Client) ListTools(ctx context.Context) ([]Tool, error) {
 	var tools []Tool
 	cursor := ""
 	for page := 0; page < 100; page++ {
-		params := map[string]any{}
+		parameters := map[string]any{}
 		if cursor != "" {
-			params["cursor"] = cursor
+			parameters["cursor"] = cursor
 		}
-		encoded, _ := json.Marshal(params)
+		encoded, _ := json.Marshal(parameters)
 		response, err := self.call(ctx, "tools/list", encoded)
 		if err != nil {
 			return nil, err
@@ -240,8 +240,8 @@ func (self *Client) CallTool(ctx context.Context, name string, arguments json.Ra
 	if len(arguments) == 0 {
 		arguments = json.RawMessage(`{}`)
 	}
-	params, _ := json.Marshal(map[string]any{"name": name, "arguments": arguments})
-	response, err := self.call(ctx, "tools/call", params)
+	parameters, _ := json.Marshal(map[string]any{"name": name, "arguments": arguments})
+	response, err := self.call(ctx, "tools/call", parameters)
 	if err != nil {
 		return nil, err
 	}
@@ -263,7 +263,7 @@ func (self *Client) Close() error {
 // ErrNoSession is what every call answers when there is no session behind it.
 var ErrNoSession = errors.New("mcp: there is no session with this server")
 
-func (self *Client) call(ctx context.Context, method string, params json.RawMessage) (*Response, error) {
+func (self *Client) call(ctx context.Context, method string, parameters json.RawMessage) (*Response, error) {
 	// A session that was never made, or one discovery closed when the server
 	// stopped answering. A caller holding the client from a moment ago finds
 	// nothing here, and a nil dereference inside a goroutine is a crash of
@@ -272,7 +272,7 @@ func (self *Client) call(ctx context.Context, method string, params json.RawMess
 		return nil, ErrNoSession
 	}
 	id := self.next.Add(1)
-	response, err := self.transport.Call(ctx, &Request{JSONRPC: "2.0", ID: &id, Method: method, Params: params})
+	response, err := self.transport.Call(ctx, &Request{JSONRPC: "2.0", ID: &id, Method: method, Parameters: parameters})
 	if err != nil {
 		return nil, err
 	}

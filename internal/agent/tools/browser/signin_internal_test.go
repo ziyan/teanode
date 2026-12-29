@@ -339,12 +339,12 @@ func (self *fakeChrome) sent(method string) []string {
 
 // fillCall is one fill the page was sent: the script's arguments.
 type fillCall struct {
-	Host     string
-	Port     int
-	Ref      int
-	Kind     string
-	Text     string
-	IsSecret bool
+	Host      string
+	Port      int
+	Reference int
+	Kind      string
+	Text      string
+	IsSecret  bool
 }
 
 // fills are the fills the page was sent so far, in order. A fill is a single
@@ -372,7 +372,7 @@ func (self *fakeChrome) fills(test *testing.T) []fillCall {
 			test.Fatalf("the arguments of a fill: %v %v", arguments, err)
 		}
 		calls = append(calls, fillCall{
-			Host: arguments[0].(string), Port: int(arguments[1].(float64)), Ref: int(arguments[2].(float64)),
+			Host: arguments[0].(string), Port: int(arguments[1].(float64)), Reference: int(arguments[2].(float64)),
 			Kind: arguments[3].(string), Text: arguments[4].(string), IsSecret: arguments[5].(bool),
 		})
 	}
@@ -409,16 +409,16 @@ func (self *fakeChrome) pageOf(test *testing.T) *devtools.Context {
 		defer func() { _ = socket.Close() }()
 		for {
 			var incoming struct {
-				ID        int64           `json:"id"`
-				SessionID string          `json:"sessionId"`
-				Method    string          `json:"method"`
-				Params    json.RawMessage `json:"params"`
+				ID         int64           `json:"id"`
+				SessionID  string          `json:"sessionId"`
+				Method     string          `json:"method"`
+				Parameters json.RawMessage `json:"params"`
 			}
 			if err := socket.ReadJSON(&incoming); err != nil {
 				return
 			}
 			self.mutex.Lock()
-			self.commands = append(self.commands, chromeCommand{method: incoming.Method, parameters: string(incoming.Params)})
+			self.commands = append(self.commands, chromeCommand{method: incoming.Method, parameters: string(incoming.Parameters)})
 			address := self.address
 			loader, failFrameTree := self.loader, self.failFrameTree
 			if loader == "" {
@@ -445,7 +445,7 @@ func (self *fakeChrome) pageOf(test *testing.T) *devtools.Context {
 				result = map[string]any{"frameTree": map[string]any{"frame": map[string]any{"id": "main", "loaderId": loader, "url": address}}}
 			case "Runtime.evaluate":
 				value := any(map[string]any{"isFilled": true, "problem": ""})
-				if self.evaluated != nil && !strings.Contains(string(incoming.Params), "isFilled") {
+				if self.evaluated != nil && !strings.Contains(string(incoming.Parameters), "isFilled") {
 					value = self.evaluated
 				}
 				result = map[string]any{"result": map[string]any{"type": "object", "value": value}}
@@ -734,15 +734,15 @@ func TestSignInWithAOneTimeCodeInTheTab(test *testing.T) {
 		test.Fatalf("the tab was asked %v", asked)
 	}
 	var sent struct {
-		Host string `json:"host"`
-		Port int    `json:"port"`
-		Ref  int    `json:"ref"`
-		Code string `json:"code"`
+		Host      string `json:"host"`
+		Port      int    `json:"port"`
+		Reference int    `json:"ref"`
+		Code      string `json:"code"`
 	}
 	if err := json.Unmarshal([]byte(asked[0].arguments), &sent); err != nil {
 		test.Fatal(err)
 	}
-	if sent.Host != "shop.example.test" || sent.Port != 443 || sent.Ref != 6 || (sent.Code != before && sent.Code != after) {
+	if sent.Host != "shop.example.test" || sent.Port != 443 || sent.Reference != 6 || (sent.Code != before && sent.Code != after) {
 		test.Fatalf("the extension was sent %+v, wanted the code %s or %s", sent, before, after)
 	}
 	if strings.Contains(result.Content, sent.Code) {
@@ -799,8 +799,8 @@ func TestSignInInTheHeadlessBrowserFillsTheFields(test *testing.T) {
 	assertNoSecret(test, result.Content)
 	fills := chrome.fills(test)
 	wanted := []fillCall{
-		{Host: "shop.example.test", Port: 443, Ref: 3, Kind: "userName", Text: inventedUserName, IsSecret: false},
-		{Host: "shop.example.test", Port: 443, Ref: 4, Kind: "password", Text: inventedPassword, IsSecret: true},
+		{Host: "shop.example.test", Port: 443, Reference: 3, Kind: "userName", Text: inventedUserName, IsSecret: false},
+		{Host: "shop.example.test", Port: 443, Reference: 4, Kind: "password", Text: inventedPassword, IsSecret: true},
 	}
 	if fmt.Sprint(fills) != fmt.Sprint(wanted) {
 		test.Fatalf("filled %v, wanted %v", fills, wanted)
@@ -820,7 +820,7 @@ func TestSignInInTheHeadlessBrowserFillsTheFields(test *testing.T) {
 		test.Fatalf("a code: %v %v", result, err)
 	}
 	fills = chrome.fills(test)
-	if code := fills[len(fills)-1]; code.Kind != "oneTimeCode" || !code.IsSecret || code.Ref != 6 || (code.Text != before && code.Text != after) {
+	if code := fills[len(fills)-1]; code.Kind != "oneTimeCode" || !code.IsSecret || code.Reference != 6 || (code.Text != before && code.Text != after) {
 		test.Fatalf("filled %+v", code)
 	}
 	assertNoSecret(test, result.Content)

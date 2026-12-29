@@ -71,11 +71,11 @@ func TestFillSecretRefusesWhatItCannotFillAndNeverEchoesTheText(test *testing.T)
 	defer finish()
 	const secret = "an-invented-secret-value"
 	for name, request := range map[string]FillRequest{
-		"no ref":                 {Ref: 0, Host: "example.test", Kind: FieldKindPassword, Text: secret},
-		"no host":                {Ref: 1, Host: "", Kind: FieldKindPassword, Text: secret},
-		"no text":                {Ref: 1, Host: "example.test", Kind: FieldKindPassword, Text: ""},
-		"no kind":                {Ref: 1, Host: "example.test", Text: secret},
-		"a kind that is not one": {Ref: 1, Host: "example.test", Kind: "everything", Text: secret},
+		"no ref":                 {Reference: 0, Host: "example.test", Kind: FieldKindPassword, Text: secret},
+		"no host":                {Reference: 1, Host: "", Kind: FieldKindPassword, Text: secret},
+		"no text":                {Reference: 1, Host: "example.test", Kind: FieldKindPassword, Text: ""},
+		"no kind":                {Reference: 1, Host: "example.test", Text: secret},
+		"a kind that is not one": {Reference: 1, Host: "example.test", Kind: "everything", Text: secret},
 	} {
 		if err := page.FillSecret(context.Background(), request); err == nil {
 			test.Errorf("%s: filled", name)
@@ -89,7 +89,7 @@ func TestFillSecretRefusesWhatItCannotFillAndNeverEchoesTheText(test *testing.T)
 	chrome.evaluate = func(string) any {
 		return map[string]any{"isFilled": false, "problem": "no field has that ref; take a snapshot first"}
 	}
-	err := page.FillSecret(context.Background(), FillRequest{Ref: 4, Host: "example.test", Port: 443, Kind: FieldKindPassword, Text: secret})
+	err := page.FillSecret(context.Background(), FillRequest{Reference: 4, Host: "example.test", Port: 443, Kind: FieldKindPassword, Text: secret})
 	if err == nil || !strings.Contains(err.Error(), "no field has that ref") || strings.Contains(err.Error(), secret) {
 		test.Fatalf("a missing field: %v", err)
 	}
@@ -107,7 +107,7 @@ func TestFillSecretIsOneScriptThatChecksAndFills(test *testing.T) {
 		script = expression
 		return map[string]any{"isFilled": true, "problem": ""}
 	}
-	if err := page.FillSecret(context.Background(), FillRequest{Ref: 4, Host: "example.test", Port: 8443, Kind: FieldKindPassword, Text: secret}); err != nil {
+	if err := page.FillSecret(context.Background(), FillRequest{Reference: 4, Host: "example.test", Port: 8443, Kind: FieldKindPassword, Text: secret}); err != nil {
 		test.Fatal(err)
 	}
 	if chrome.sent("Runtime.evaluate") != 1 || chrome.sent("Input.insertText") != 0 || chrome.sent("Input.dispatchKeyEvent") != 0 {
@@ -119,7 +119,7 @@ func TestFillSecretIsOneScriptThatChecksAndFills(test *testing.T) {
 		}
 	}
 	// A user name is not noted as a secret.
-	if err := page.FillSecret(context.Background(), FillRequest{Ref: 3, Host: "example.test", Kind: FieldKindUserName, Text: "ada"}); err != nil {
+	if err := page.FillSecret(context.Background(), FillRequest{Reference: 3, Host: "example.test", Kind: FieldKindUserName, Text: "ada"}); err != nil {
 		test.Fatal(err)
 	}
 	if !strings.HasSuffix(strings.TrimSpace(script), `"userName", "ada", false)`) {
@@ -128,7 +128,7 @@ func TestFillSecretIsOneScriptThatChecksAndFills(test *testing.T) {
 	// An error out of the page is not passed on: it could quote the script.
 	chrome.evaluate = func(string) any { return nil }
 	chrome.failEvaluate = "TypeError: " + secret
-	err := page.FillSecret(context.Background(), FillRequest{Ref: 4, Host: "example.test", Kind: FieldKindPassword, Text: secret})
+	err := page.FillSecret(context.Background(), FillRequest{Reference: 4, Host: "example.test", Kind: FieldKindPassword, Text: secret})
 	if err == nil || strings.Contains(err.Error(), secret) {
 		test.Fatalf("the page threw: %v", err)
 	}
@@ -282,7 +282,7 @@ func TestAddPasskeyIsRemovedByNavigationTimeOrClose(test *testing.T) {
 		test.Fatalf("a second passkey: removed %d, added %d", chrome.sent("WebAuthn.removeVirtualAuthenticator"), chrome.sent("WebAuthn.addCredential"))
 	}
 	// A credential in the protocol is base64.
-	if sent := chrome.paramsOf("WebAuthn.addCredential"); !strings.Contains(sent, base64.StdEncoding.EncodeToString(passkey.PrivateKey)) || !strings.Contains(sent, `"isResidentCredential":true`) {
+	if sent := chrome.parametersOf("WebAuthn.addCredential"); !strings.Contains(sent, base64.StdEncoding.EncodeToString(passkey.PrivateKey)) || !strings.Contains(sent, `"isResidentCredential":true`) {
 		test.Fatalf("the credential: %s", sent)
 	}
 
@@ -369,36 +369,36 @@ func TestARealChromeFillsASecretAndSignsWithAPasskey(test *testing.T) {
 	if got, err := page.PageURL(ctx); err != nil || !strings.HasPrefix(got, address) {
 		test.Fatalf("PageURL = %q, %v", got, err)
 	}
-	refOf := func(description string) int {
+	referenceOf := func(description string) int {
 		snapshot, err := page.Snapshot(ctx, "interactive", 0)
 		if err != nil {
 			test.Fatal(err)
 		}
 		for _, line := range strings.Split(snapshot.Text, "\n") {
-			var ref int
+			var reference int
 			if strings.Contains(line, description) {
-				if _, err := fmt.Sscanf(strings.TrimSpace(line), "[ref=%d]", &ref); err == nil {
-					return ref
+				if _, err := fmt.Sscanf(strings.TrimSpace(line), "[ref=%d]", &reference); err == nil {
+					return reference
 				}
 			}
 		}
 		test.Fatalf("no %s in %s", description, snapshot.Text)
 		return 0
 	}
-	passwordRef := refOf(`input(password) "secret"`)
+	passwordReference := referenceOf(`input(password) "secret"`)
 
-	fill := func(ref int, host string, kind FieldKind, text string) error {
-		return page.FillSecret(ctx, FillRequest{Ref: ref, Host: host, Kind: kind, Text: text})
+	fill := func(reference int, host string, kind FieldKind, text string) error {
+		return page.FillSecret(ctx, FillRequest{Reference: reference, Host: host, Kind: kind, Text: text})
 	}
 	valueOf := func(id string) string {
 		value, _ := read(ctx, `document.getElementById('`+id+`').value`, 200)
 		return value
 	}
 	// The wrong site, and the wrong port, fill nothing.
-	if err := fill(passwordRef, "evil.test", FieldKindPassword, secret); err == nil {
+	if err := fill(passwordReference, "evil.test", FieldKindPassword, secret); err == nil {
 		test.Fatal("a page that is not the site was filled")
 	}
-	if err := page.FillSecret(ctx, FillRequest{Ref: passwordRef, Host: "localhost", Port: 1, Kind: FieldKindPassword, Text: secret}); err == nil {
+	if err := page.FillSecret(ctx, FillRequest{Reference: passwordReference, Host: "localhost", Port: 1, Kind: FieldKindPassword, Text: secret}); err == nil {
 		test.Fatal("a page on another port was filled")
 	}
 	if value := valueOf("secret"); value != `""` {
@@ -407,13 +407,13 @@ func TestARealChromeFillsASecretAndSignsWithAPasskey(test *testing.T) {
 	// Only a field of the kind takes the value: not a textarea, an editable
 	// region, a select, a checkbox, nor an input that is another kind.
 	for kind, refs := range map[FieldKind][]int{
-		FieldKindPassword:    {refOf(`textarea "area"`), refOf(`"editable"`), refOf(`select "choice"`), refOf(`input(checkbox) "agree"`), refOf(`input(text) "plain"`), refOf(`"user"`)},
-		FieldKindUserName:    {refOf(`textarea "area"`), refOf(`"editable"`), refOf(`select "choice"`), refOf(`input(checkbox) "agree"`), passwordRef},
-		FieldKindOneTimeCode: {refOf(`textarea "area"`), refOf(`"editable"`), refOf(`select "choice"`), refOf(`input(checkbox) "agree"`), passwordRef},
+		FieldKindPassword:    {referenceOf(`textarea "area"`), referenceOf(`"editable"`), referenceOf(`select "choice"`), referenceOf(`input(checkbox) "agree"`), referenceOf(`input(text) "plain"`), referenceOf(`"user"`)},
+		FieldKindUserName:    {referenceOf(`textarea "area"`), referenceOf(`"editable"`), referenceOf(`select "choice"`), referenceOf(`input(checkbox) "agree"`), passwordReference},
+		FieldKindOneTimeCode: {referenceOf(`textarea "area"`), referenceOf(`"editable"`), referenceOf(`select "choice"`), referenceOf(`input(checkbox) "agree"`), passwordReference},
 	} {
-		for _, ref := range refs {
-			if err := fill(ref, "localhost", kind, secret); err == nil {
-				test.Fatalf("a %s went into ref %d", kind, ref)
+		for _, reference := range refs {
+			if err := fill(reference, "localhost", kind, secret); err == nil {
+				test.Fatalf("a %s went into ref %d", kind, reference)
 			}
 		}
 	}
@@ -424,18 +424,18 @@ func TestARealChromeFillsASecretAndSignsWithAPasskey(test *testing.T) {
 	}
 	// A user name goes into the field that says it takes one, and a code into
 	// a field that says it takes one.
-	if err := fill(refOf(`"user"`), "localhost", FieldKindUserName, "ada"); err != nil {
+	if err := fill(referenceOf(`"user"`), "localhost", FieldKindUserName, "ada"); err != nil {
 		test.Fatal(err)
 	}
 
-	if err := fill(passwordRef, "localhost", FieldKindPassword, secret); err != nil {
+	if err := fill(passwordReference, "localhost", FieldKindPassword, secret); err != nil {
 		test.Fatal(err)
 	}
 	if value := valueOf("secret"); value != `"`+secret+`"` {
 		test.Fatalf("the field holds %s", value)
 	}
 	// Filled again, the field is replaced, not added to.
-	if err := fill(passwordRef, "localhost", FieldKindPassword, secret); err != nil {
+	if err := fill(passwordReference, "localhost", FieldKindPassword, secret); err != nil {
 		test.Fatal(err)
 	}
 	if value := valueOf("secret"); value != `"`+secret+`"` {
@@ -446,7 +446,7 @@ func TestARealChromeFillsASecretAndSignsWithAPasskey(test *testing.T) {
 	if value, _ := read(ctx, `(function () { let seen = 0; const node = document.getElementById('secret'); node.addEventListener('input', () => seen++); return seen; })()`, 20); value != "0" {
 		test.Fatalf("listener: %s", value)
 	}
-	if err := fill(refOf(`"code"`), "localhost", FieldKindOneTimeCode, "123456"); err != nil {
+	if err := fill(referenceOf(`"code"`), "localhost", FieldKindOneTimeCode, "123456"); err != nil {
 		test.Fatal(err)
 	}
 	for _, mode := range []string{"interactive", "text"} {
@@ -465,13 +465,13 @@ func TestARealChromeFillsASecretAndSignsWithAPasskey(test *testing.T) {
 			test.Fatalf("a user name is shown on a page a password was filled into: %s", snapshot.Text)
 		}
 	}
-	name, _, err := page.Click(ctx, Target{Ref: passwordRef})
+	name, _, err := page.Click(ctx, Target{Reference: passwordReference})
 	if err != nil || strings.Contains(name, secret) {
 		test.Fatalf("a click named the field %q (%v)", name, err)
 	}
 	// A show-password button makes the field a text input: it is still not
 	// shown, because the agent filled it.
-	if _, _, err := page.Click(ctx, Target{Ref: refOf(`"Show"`)}); err != nil {
+	if _, _, err := page.Click(ctx, Target{Reference: referenceOf(`"Show"`)}); err != nil {
 		test.Fatal(err)
 	}
 	if value, _ := read(ctx, `document.getElementById('secret').type`, 20); value != `"text"` {
@@ -481,7 +481,7 @@ func TestARealChromeFillsASecretAndSignsWithAPasskey(test *testing.T) {
 	if err != nil || strings.Contains(snapshot.Text, secret) || !strings.Contains(snapshot.Text, "(filled, value not shown)") {
 		test.Fatalf("after the field became text: %v %s", err, snapshot.Text)
 	}
-	name, _, err = page.Click(ctx, Target{Ref: passwordRef})
+	name, _, err = page.Click(ctx, Target{Reference: passwordReference})
 	if err != nil || strings.Contains(name, secret) {
 		test.Fatalf("a click named the revealed field %q (%v)", name, err)
 	}
@@ -523,7 +523,7 @@ func TestARealChromeFillsASecretAndSignsWithAPasskey(test *testing.T) {
 			test.Fatalf("a click named %s %q (%v)", id, name, err)
 		}
 	}
-	if _, _, err := page.Click(ctx, Target{Ref: refOf(`"Push"`)}); err != nil {
+	if _, _, err := page.Click(ctx, Target{Reference: referenceOf(`"Push"`)}); err != nil {
 		test.Fatal(err)
 	}
 	if _, err := read(ctx, `location.hash = '#next'; true`, 20); err != nil {
@@ -701,7 +701,7 @@ func TestSnapshotAndNamesAreToldWhetherThePageIsLocked(test *testing.T) {
 	if _, err := page.Snapshot(context.Background(), "", 0); err != nil {
 		test.Fatal(err)
 	}
-	if _, _, err := page.Click(context.Background(), Target{Ref: 1}); err != nil {
+	if _, _, err := page.Click(context.Background(), Target{Reference: 1}); err != nil {
 		test.Fatal(err)
 	}
 	if !strings.HasSuffix(expressions[0], `"interactive", 20000, false)`) || !strings.Contains(expressions[1], "const isLocked = false ||") {
@@ -713,7 +713,7 @@ func TestSnapshotAndNamesAreToldWhetherThePageIsLocked(test *testing.T) {
 	if _, err := page.Snapshot(context.Background(), "text", 0); err != nil {
 		test.Fatal(err)
 	}
-	if _, err := page.Hover(context.Background(), Target{Ref: 1}); err != nil {
+	if _, err := page.Hover(context.Background(), Target{Reference: 1}); err != nil {
 		test.Fatal(err)
 	}
 	if !strings.HasSuffix(expressions[0], `"text", 20000, true)`) || !strings.Contains(expressions[1], "const isLocked = true ||") {

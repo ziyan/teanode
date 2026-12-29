@@ -19,10 +19,10 @@ func TestACodingQuestionIsToldToThePhoneAndNotWrittenIntoTheMainConversation(t *
 	fixture := newPhoneFixture(t)
 	var mutex sync.Mutex
 	var acknowledged []string
-	laptop := &fakeComputer{agent: fixture.worker, agentId: fixture.agent.ID, answers: func(action string, args json.RawMessage) (bool, string) {
+	laptop := &fakeComputer{agent: fixture.worker, agentId: fixture.agent.ID, answers: func(action string, arguments json.RawMessage) (bool, string) {
 		if action == "herdr_acknowledge" {
 			var asked computer.HerdrArguments
-			_ = json.Unmarshal(args, &asked)
+			_ = json.Unmarshal(arguments, &asked)
 			mutex.Lock()
 			acknowledged = append(acknowledged, asked.HerdrEventIDs...)
 			mutex.Unlock()

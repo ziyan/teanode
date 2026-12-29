@@ -103,7 +103,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 	}
 	defer func() { _ = connection.Close() }()
 	connection.SetReadLimit(voice.MaximumFrameBytes + 1024)
-	socket := &voiceSocket{conn: connection}
+	socket := &voiceSocket{connection: connection}
 	refuse := func(refusalReason string) {
 		_ = socket.say(&voice.Event{VoiceEvent: voice.EventRefused, ErrorMessage: refusalReason})
 	}

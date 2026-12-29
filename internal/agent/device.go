@@ -26,18 +26,18 @@ type DeviceConnection interface {
 
 // deviceMessage is what goes over the relay, either way.
 type deviceMessage struct {
-	Type   string          `json:"type"`
-	ID     int64           `json:"id,omitempty"`
-	Action string          `json:"action,omitempty"`
-	Args   json.RawMessage `json:"args,omitempty"`
-	Title  string          `json:"title,omitempty"`
-	URL    string          `json:"url,omitempty"`
-	Name   string          `json:"name,omitempty"`
-	System string          `json:"system,omitempty"`
-	Home   string          `json:"home,omitempty"`
-	OK     bool            `json:"ok,omitempty"`
-	Data   json.RawMessage `json:"data,omitempty"`
-	Error  string          `json:"error,omitempty"`
+	Type      string          `json:"type"`
+	ID        int64           `json:"id,omitempty"`
+	Action    string          `json:"action,omitempty"`
+	Arguments json.RawMessage `json:"args,omitempty"`
+	Title     string          `json:"title,omitempty"`
+	URL       string          `json:"url,omitempty"`
+	Name      string          `json:"name,omitempty"`
+	System    string          `json:"system,omitempty"`
+	Home      string          `json:"home,omitempty"`
+	OK        bool            `json:"ok,omitempty"`
+	Data      json.RawMessage `json:"data,omitempty"`
+	Error     string          `json:"error,omitempty"`
 }
 
 type deviceAnswer struct {
@@ -84,18 +84,18 @@ var ErrDeviceDetached = tools.ErrDeviceDetached
 var deviceRequestCount atomic.Int64
 
 // Ask sends an action to the device and waits a minute for its answer.
-func (self *deviceLink) Ask(ctx context.Context, action string, args any) (json.RawMessage, error) {
-	return self.AskFor(ctx, action, args, deviceAnswerWait)
+func (self *deviceLink) Ask(ctx context.Context, action string, arguments any) (json.RawMessage, error) {
+	return self.AskFor(ctx, action, arguments, deviceAnswerWait)
 }
 
 // AskFor sends an action to the device and waits up to wait for its
 // answer: as long as the request itself may take, plus a margin, so that
 // a slow command is not given up on while it still runs.
-func (self *deviceLink) AskFor(ctx context.Context, action string, args any, wait time.Duration) (json.RawMessage, error) {
+func (self *deviceLink) AskFor(ctx context.Context, action string, arguments any, wait time.Duration) (json.RawMessage, error) {
 	if wait < deviceAnswerWait {
 		wait = deviceAnswerWait
 	}
-	encoded, err := json.Marshal(args)
+	encoded, err := json.Marshal(arguments)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +106,7 @@ func (self *deviceLink) AskFor(ctx context.Context, action string, args any, wai
 		defer self.mutex.Unlock()
 		delete(self.pending, id)
 	}
-	message, _ := json.Marshal(deviceMessage{Type: "act", ID: id, Action: action, Args: encoded})
+	message, _ := json.Marshal(deviceMessage{Type: "act", ID: id, Action: action, Arguments: encoded})
 	if err := self.connection.Send(message); err != nil {
 		forget()
 		return nil, fmt.Errorf("%s is gone: %w: %w", self.what, ErrDeviceDetached, err)

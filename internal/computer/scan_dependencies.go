@@ -84,7 +84,7 @@ func repositoryDependencies(directory string, tracked []string) ([]RepositoryDep
 		{"package.json", EcosystemNpm, packageDependencies},
 		{"pyproject.toml", EcosystemPython, pyprojectDependencies},
 		{"setup.py", EcosystemPython, setupPyRequirements},
-		{"setup.cfg", EcosystemPython, setupCfgRequirements},
+		{"setup.cfg", EcosystemPython, setupConfigurationRequirements},
 		{"Cargo.toml", EcosystemCargo, cargoDependencies},
 		{"CMakeLists.txt", EcosystemCMake, cmakePackages},
 	} {
@@ -413,9 +413,9 @@ func setupPyRequirements(content []byte) []string {
 	return names
 }
 
-// setupCfgRequirements is the install_requires of a setup.cfg's [options]:
+// setupConfigurationRequirements is the install_requires of a setup.cfg's [options]:
 // a value on its own line and the indented lines that continue it.
-func setupCfgRequirements(content []byte) []string {
+func setupConfigurationRequirements(content []byte) []string {
 	var names []string
 	section := ""
 	isInValue := false

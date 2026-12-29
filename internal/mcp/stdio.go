@@ -37,10 +37,10 @@ type StdioTransport struct {
 
 // StdioSettings are what a subprocess needs.
 type StdioSettings struct {
-	Command    string
-	Args       []string
-	Env        map[string]string
-	WorkingDir string
+	Command          string
+	Arguments        []string
+	Env              map[string]string
+	WorkingDirectory string
 }
 
 // NewStdioTransport starts the subprocess.
@@ -48,8 +48,8 @@ func NewStdioTransport(settings *StdioSettings) (*StdioTransport, error) {
 	if strings.TrimSpace(settings.Command) == "" {
 		return nil, fmt.Errorf("mcp: no command")
 	}
-	command := exec.Command(settings.Command, settings.Args...)
-	command.Dir = settings.WorkingDir
+	command := exec.Command(settings.Command, settings.Arguments...)
+	command.Dir = settings.WorkingDirectory
 	command.Env = os.Environ()
 	for key, value := range settings.Env {
 		command.Env = append(command.Env, key+"="+value)

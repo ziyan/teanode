@@ -1008,9 +1008,9 @@ type AgentMCPServer struct {
 	// stdio when a command is set and no URL, otherwise http.
 	Transport string `yaml:"transport,omitempty"`
 
-	URL     string   `yaml:"url,omitempty"`
-	Command string   `yaml:"command,omitempty"`
-	Args    []string `yaml:"args,omitempty"`
+	URL       string   `yaml:"url,omitempty"`
+	Command   string   `yaml:"command,omitempty"`
+	Arguments []string `yaml:"args,omitempty"`
 
 	// Location is where a command-spoken server runs: "server", the default,
 	// is this server's own host, as this process; "computer" is the
@@ -1026,7 +1026,7 @@ type AgentMCPServer struct {
 	// it is how a stdio server is given its secrets.
 	Env []AgentMCPEnvironment `yaml:"env,omitempty"`
 
-	WorkingDir string `yaml:"workingDir,omitempty"`
+	WorkingDirectory string `yaml:"workingDir,omitempty"`
 
 	// Auth is none, static, user or oauth. Empty is inferred: static when an
 	// authorization is set, otherwise none.

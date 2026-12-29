@@ -302,15 +302,15 @@ func voiceSampleText(found *models.Agent) string {
 
 // voiceSocket is the drawer's websocket as both directions write to it.
 type voiceSocket struct {
-	conn  *websocket.Conn
-	mutex sync.Mutex
+	connection *websocket.Conn
+	mutex      sync.Mutex
 }
 
 func (self *voiceSocket) say(event *voice.Event) error {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
-	_ = self.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	return self.conn.WriteJSON(event)
+	_ = self.connection.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	return self.connection.WriteJSON(event)
 }
 
 // voiceView is the drawer's voice websocket.
@@ -327,19 +327,19 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 	isFromThisServer := request.Header.Get("Origin") != "" && api.FromThisServer(request)
 	sessionUsername := api.UsernameFromRequest(request)
 	upgrader := websocket.Upgrader{CheckOrigin: api.FromThisServer}
-	conn, err := upgrader.Upgrade(response, request, nil)
+	connection, err := upgrader.Upgrade(response, request, nil)
 	if err != nil {
 		return
 	}
-	defer func() { _ = conn.Close() }()
-	conn.SetReadLimit(voice.MaximumFrameBytes + 1024)
-	socket := &voiceSocket{conn: conn}
+	defer func() { _ = connection.Close() }()
+	connection.SetReadLimit(voice.MaximumFrameBytes + 1024)
+	socket := &voiceSocket{connection: connection}
 	refuse := func(reason string) {
 		_ = socket.say(&voice.Event{VoiceEvent: voice.EventRefused, ErrorMessage: reason})
 	}
 
 	// Who this is comes with the first message.
-	_ = conn.SetReadDeadline(time.Now().Add(helloWait))
+	_ = connection.SetReadDeadline(time.Now().Add(helloWait))
 	var hello struct {
 		VoiceEvent    string `json:"voiceEvent"`
 		Authorization string `json:"authorization"`
@@ -362,7 +362,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 			SampleRate       any `json:"sampleRate"`
 		} `json:"captureSettings"`
 	}
-	if messageType, helloBytes, err := conn.ReadMessage(); err != nil || messageType != websocket.TextMessage || json.Unmarshal(helloBytes, &hello) != nil || hello.VoiceEvent != "hello" {
+	if messageType, helloBytes, err := connection.ReadMessage(); err != nil || messageType != websocket.TextMessage || json.Unmarshal(helloBytes, &hello) != nil || hello.VoiceEvent != "hello" {
 		refuse("the first message says hello")
 		return
 	}
@@ -461,7 +461,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 		}
 		// Either way the drawer's socket ends with it, which ends the loop
 		// below.
-		_ = conn.Close()
+		_ = connection.Close()
 	}()
 
 	// The answers are spoken here too, a piece at a time as the drawer asks,
@@ -571,8 +571,8 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 
 	budgetCheckedAt := time.Now()
 	for {
-		_ = conn.SetReadDeadline(time.Now().Add(voiceSilenceLongest))
-		messageType, messageBytes, err := conn.ReadMessage()
+		_ = connection.SetReadDeadline(time.Now().Add(voiceSilenceLongest))
+		messageType, messageBytes, err := connection.ReadMessage()
 		if err != nil {
 			return
 		}

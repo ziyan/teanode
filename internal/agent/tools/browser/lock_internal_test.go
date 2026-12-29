@@ -581,7 +581,7 @@ func TestALockedTabRefusesCopyPasteAndDragCommands(test *testing.T) {
 // can match the start of a field's value that the page mirrors into its
 // markup), so a locked page, in either browser and also inside steps, is acted
 // on by ref alone, and waiting for a selector is refused.
-func TestALockedPageIsActedOnByRefAndNeverBySelector(test *testing.T) {
+func TestALockedPageIsActedOnByReferenceAndNeverBySelector(test *testing.T) {
 	found := newWorld(test)
 	tabRun := found.filledTab(test)
 	headlessRun, chrome := found.headlessRun(test, shopAddress)

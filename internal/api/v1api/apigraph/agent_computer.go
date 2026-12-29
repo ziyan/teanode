@@ -83,16 +83,16 @@ func (self *graph) computerView(response http.ResponseWriter, request *http.Requ
 		return
 	}
 	upgrader := websocket.Upgrader{CheckOrigin: func(request *http.Request) bool { return true }}
-	conn, err := upgrader.Upgrade(response, request, nil)
+	connection, err := upgrader.Upgrade(response, request, nil)
 	if err != nil {
 		return
 	}
 	// The small limit until the hello is accepted: until then the sender is
 	// a stranger, and a page of a scan is something only an attached
 	// computer sends.
-	conn.SetReadLimit(maximumRequestSize)
-	defer func() { _ = conn.Close() }()
-	socket := &tabSocket{conn: conn}
+	connection.SetReadLimit(maximumRequestSize)
+	defer func() { _ = connection.Close() }()
+	socket := &tabSocket{connection: connection}
 	refuse := func(reason string) {
 		refused, _ := json.Marshal(map[string]any{"type": "refused", "reason": reason})
 		_ = socket.Send(refused)
@@ -109,11 +109,11 @@ func (self *graph) computerView(response http.ResponseWriter, request *http.Requ
 	}()
 	for {
 		if attached {
-			_ = conn.SetReadDeadline(time.Now().Add(5 * time.Minute))
+			_ = connection.SetReadDeadline(time.Now().Add(5 * time.Minute))
 		} else {
-			_ = conn.SetReadDeadline(time.Now().Add(helloWait))
+			_ = connection.SetReadDeadline(time.Now().Add(helloWait))
 		}
-		_, data, err := conn.ReadMessage()
+		_, data, err := connection.ReadMessage()
 		if err != nil {
 			// Why matters: a computer that leaves every hundred seconds
 			// is a program that crashed, a socket a proxy cut, or a
@@ -177,7 +177,7 @@ func (self *graph) computerView(response http.ResponseWriter, request *http.Requ
 			})
 			attached = true
 			credential = self.newSocketCredential(request, message.Token, username)
-			conn.SetReadLimit(computerAnswerSize)
+			connection.SetReadLimit(computerAnswerSize)
 			welcome, _ := json.Marshal(map[string]any{"type": "welcome", "protocol": computerProtocol, "username": username})
 			_ = socket.Send(welcome)
 			log.Noticef("%s attached their computer %q (%s)", username, message.Name, message.System)

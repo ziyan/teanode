@@ -183,6 +183,13 @@ func (self *transaction) GetRecording(userId, recordingId string) (*models.Recor
 	return self.recordingOwned(userId, recordingId, false)
 }
 func (self *transaction) LockRecording(userId, recordingId string) (*models.Recording, error) {
+	if userId != "" {
+		// A recording update can check its owner FK after locking the recording row.
+		var lockedUserId string
+		if err := self.tx.Raw(`SELECT id FROM "user" WHERE id = ? FOR KEY SHARE`, userId).Scan(&lockedUserId).Error; err != nil {
+			return nil, err
+		}
+	}
 	return self.recordingOwned(userId, recordingId, true)
 }
 

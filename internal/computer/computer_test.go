@@ -77,9 +77,9 @@ func TestServeAnswersTheAgentInsideWhatWasAllowed(t *testing.T) {
 	}
 	connection.incoming <- message{Type: "welcome", Protocol: Protocol}
 
-	ask := func(id int64, action string, args any) message {
-		encoded, _ := json.Marshal(args)
-		connection.incoming <- message{Type: "act", ID: id, Action: action, Args: encoded}
+	ask := func(id int64, action string, arguments any) message {
+		encoded, _ := json.Marshal(arguments)
+		connection.incoming <- message{Type: "act", ID: id, Action: action, Arguments: encoded}
 		for {
 			answer := connection.next(t, "result")
 			if answer.ID == id {

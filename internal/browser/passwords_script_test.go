@@ -86,19 +86,19 @@ func startRealChromePage(test *testing.T, siteHTML func(attackerAddress string) 
 	return found
 }
 
-// refOf is the ref of the first line of the interactive snapshot that has the
+// referenceOf is the ref of the first line of the interactive snapshot that has the
 // description in it.
-func (self *realChromePage) refOf(description string) int {
+func (self *realChromePage) referenceOf(description string) int {
 	self.test.Helper()
 	snapshot, err := self.page.Snapshot(self.ctx, "interactive", 0)
 	if err != nil {
 		self.test.Fatal(err)
 	}
 	for _, line := range strings.Split(snapshot.Text, "\n") {
-		var ref int
+		var reference int
 		if strings.Contains(line, description) {
-			if _, err := fmt.Sscanf(strings.TrimSpace(line), "[ref=%d]", &ref); err == nil {
-				return ref
+			if _, err := fmt.Sscanf(strings.TrimSpace(line), "[ref=%d]", &reference); err == nil {
+				return reference
 			}
 		}
 	}
@@ -113,14 +113,14 @@ func (self *realChromePage) port() int {
 	return port
 }
 
-func (self *realChromePage) fill(ref int, kind FieldKind, text string) error {
-	return self.page.FillSecret(self.ctx, FillRequest{Ref: ref, Host: "localhost", Port: self.port(), Kind: kind, Text: text})
+func (self *realChromePage) fill(reference int, kind FieldKind, text string) error {
+	return self.page.FillSecret(self.ctx, FillRequest{Reference: reference, Host: "localhost", Port: self.port(), Kind: kind, Text: text})
 }
 
 // submitAndSettle clicks the sign-in button and waits for a request to land.
 func (self *realChromePage) submitAndSettle() {
 	self.test.Helper()
-	if _, _, err := self.page.Click(self.ctx, Target{Ref: self.refOf(`"Sign in"`)}); err != nil {
+	if _, _, err := self.page.Click(self.ctx, Target{Reference: self.referenceOf(`"Sign in"`)}); err != nil {
 		self.test.Fatalf("click: %s", err)
 	}
 	time.Sleep(1500 * time.Millisecond)
@@ -157,7 +157,7 @@ func TestARealChromeDoesNotFillAPageTheAgentRanScriptIn(test *testing.T) {
 				if _, err := found.page.Evaluate(found.ctx, script(found.attackerAddress), 100); err != nil {
 					test.Fatalf("a script before any fill was refused: %s", err)
 				}
-				err := found.fill(found.refOf(fieldID), kind, text)
+				err := found.fill(found.referenceOf(fieldID), kind, text)
 				if err == nil || !strings.Contains(err.Error(), ScriptedSiteWords) || strings.Contains(err.Error(), text) {
 					test.Fatalf("a page the agent ran script in was filled, or refused with the wrong words: %v", err)
 				}
@@ -175,7 +175,7 @@ func TestARealChromeDoesNotFillAPageTheAgentRanScriptIn(test *testing.T) {
 				if _, err := found.page.Navigate(found.ctx, found.siteAddress); err != nil {
 					test.Fatal(err)
 				}
-				if err := found.fill(found.refOf(fieldID), kind, text); err == nil || !strings.Contains(err.Error(), ScriptedSiteWords) {
+				if err := found.fill(found.referenceOf(fieldID), kind, text); err == nil || !strings.Contains(err.Error(), ScriptedSiteWords) {
 					test.Fatalf("a new document of the site was filled: %v", err)
 				}
 				// A fresh browser has nothing the script made: the sign-in page
@@ -186,7 +186,7 @@ func TestARealChromeDoesNotFillAPageTheAgentRanScriptIn(test *testing.T) {
 				if _, err := found.page.Navigate(found.ctx, found.siteAddress); err != nil {
 					test.Fatal(err)
 				}
-				if err := found.fill(found.refOf(fieldID), kind, text); err != nil {
+				if err := found.fill(found.referenceOf(fieldID), kind, text); err != nil {
 					test.Fatalf("a fresh browser was not filled: %s", err)
 				}
 				found.submitAndSettle()
@@ -241,11 +241,11 @@ func TestARealChromeDoesNotFillAFormThatSendsToAnotherSite(test *testing.T) {
 	} {
 		test.Run(name, func(test *testing.T) {
 			found := startRealChromePage(test, page)
-			err := found.fill(found.refOf(`input(password) "secret"`), FieldKindPassword, secret)
+			err := found.fill(found.referenceOf(`input(password) "secret"`), FieldKindPassword, secret)
 			if err == nil || !strings.Contains(err.Error(), "sends to another site") || strings.Contains(err.Error(), secret) {
 				test.Fatalf("a form that sends elsewhere was filled, or refused with the wrong words: %v", err)
 			}
-			if err := found.fill(found.refOf(`"user"`), FieldKindUserName, "ada"); err == nil {
+			if err := found.fill(found.referenceOf(`"user"`), FieldKindUserName, "ada"); err == nil {
 				test.Fatal("the user name went into a form that sends elsewhere")
 			}
 			if value, _ := found.page.Evaluate(found.ctx, `document.getElementById('secret').value`, 100); value != `""` {
@@ -277,7 +277,7 @@ func TestARealChromeFillsAFormThatSendsToItsOwnSite(test *testing.T) {
 	} {
 		test.Run(name, func(test *testing.T) {
 			found := startRealChromePage(test, page)
-			if err := found.fill(found.refOf(`input(password) "secret"`), FieldKindPassword, secret); err != nil {
+			if err := found.fill(found.referenceOf(`input(password) "secret"`), FieldKindPassword, secret); err != nil {
 				test.Fatal(err)
 			}
 			if value, _ := found.page.Evaluate(found.ctx, `document.getElementById('secret').value`, 100); value != `"`+secret+`"` {
@@ -306,7 +306,7 @@ func TestARealChromeDoesNotShowAMaskedTextInput(test *testing.T) {
 	if !strings.Contains(snapshot.Text, "(filled, value not shown)") || !strings.Contains(snapshot.Text, `value="Springfield"`) {
 		test.Fatalf("the snapshot does not tell the masked input from the plain one: %s", snapshot.Text)
 	}
-	name, _, err := found.page.Click(found.ctx, Target{Ref: found.refOf(`input(text)`)})
+	name, _, err := found.page.Click(found.ctx, Target{Reference: found.referenceOf(`input(text)`)})
 	if err != nil {
 		test.Fatal(err)
 	}

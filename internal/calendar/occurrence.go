@@ -113,7 +113,7 @@ func ExcludeOccurrence(stored *Parsed, recurrenceID *ical.Prop) ([]byte, error) 
 	excluded.Name = ical.PropExceptionDates
 	// RANGE says "this one and every one after it", which is a different
 	// request and not one carried by an exception date.
-	excluded.Params = cloneParams(recurrenceID.Params)
+	excluded.Params = cloneParameters(recurrenceID.Params)
 	excluded.Params.Del("RANGE")
 	for _, already := range series.Props[ical.PropExceptionDates] {
 		if occurrenceKey(&already) == wanted {
@@ -218,9 +218,9 @@ func namesZone(components []*ical.Component, name string) bool {
 	return false
 }
 
-func cloneParams(params ical.Params) ical.Params {
+func cloneParameters(parameters ical.Params) ical.Params {
 	copied := ical.Params{}
-	for name, values := range params {
+	for name, values := range parameters {
 		copied[name] = append([]string(nil), values...)
 	}
 	return copied

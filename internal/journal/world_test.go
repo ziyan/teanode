@@ -355,8 +355,8 @@ func newWorld(t *testing.T) (*world, func()) {
 			{HealthSampleID: "run", HealthType: "workout", StartedAt: local(7, 0), EndedAt: local(7, 40), WorkoutActivityType: "running", SampleMetadataJSON: `{"totalDistanceMeters":5200}`},
 			{HealthSampleID: "mood-one", HealthType: "stateOfMind", StartedAt: local(12, 0), EndedAt: local(12, 0), SampleMetadataJSON: `{"stateOfMindValence":0.4}`},
 			{HealthSampleID: "mood-two", HealthType: "stateOfMind", StartedAt: local(20, 0), EndedAt: local(20, 0), SampleMetadataJSON: `{"stateOfMindValence":0.6}`},
-			{HealthSampleID: "steps-one", HealthType: "stepCount", StartedAt: local(8, 10), EndedAt: local(8, 40), QuantityValue: ptrOf(1200.0), QuantityUnit: "count"},
-			{HealthSampleID: "steps-two", HealthType: "stepCount", StartedAt: local(18, 5), EndedAt: local(18, 30), QuantityValue: ptrOf(900.0), QuantityUnit: "count"},
+			{HealthSampleID: "steps-one", HealthType: "stepCount", StartedAt: local(8, 10), EndedAt: local(8, 40), QuantityValue: pointerOf(1200.0), QuantityUnit: "count"},
+			{HealthSampleID: "steps-two", HealthType: "stepCount", StartedAt: local(18, 5), EndedAt: local(18, 30), QuantityValue: pointerOf(900.0), QuantityUnit: "count"},
 		})
 		check(err)
 
@@ -390,4 +390,4 @@ func newWorld(t *testing.T) (*world, func()) {
 	return self, release
 }
 
-func ptrOf[Value any](value Value) *Value { return &value }
+func pointerOf[Value any](value Value) *Value { return &value }

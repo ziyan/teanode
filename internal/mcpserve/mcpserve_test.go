@@ -163,9 +163,9 @@ func TestACallWithoutANameIsRefused(t *testing.T) {
 	id := int64(1)
 	response := server.Handle(context.Background(), &mcp.Request{
 		JSONRPC: "2.0", ID: &id, Method: "tools/call",
-		Params: json.RawMessage(`{"arguments":{}}`),
+		Parameters: json.RawMessage(`{"arguments":{}}`),
 	})
-	if response == nil || response.Error == nil || response.Error.Code != codeInvalidParams {
+	if response == nil || response.Error == nil || response.Error.Code != codeInvalidParameters {
 		t.Fatalf("a nameless call was answered with %+v", response)
 	}
 }
@@ -178,7 +178,7 @@ func TestTheHandshakeSaysWhichVersionIsSpoken(t *testing.T) {
 	id := int64(1)
 	response := server.Handle(context.Background(), &mcp.Request{
 		JSONRPC: "2.0", ID: &id, Method: "initialize",
-		Params: json.RawMessage(`{"protocolVersion":"2099-01-01","capabilities":{},"clientInfo":{"name":"later","version":"9"}}`),
+		Parameters: json.RawMessage(`{"protocolVersion":"2099-01-01","capabilities":{},"clientInfo":{"name":"later","version":"9"}}`),
 	})
 	if response == nil || response.Error != nil {
 		t.Fatalf("the handshake failed: %+v", response)

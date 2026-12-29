@@ -27,9 +27,9 @@ type APIError struct {
 	Status  int
 	Message string
 
-	// Param is the field of the request the provider says it refused,
+	// Parameter is the field of the request the provider says it refused,
 	// such as reasoning.effort, when it says.
-	Param string
+	Parameter string
 
 	// Type is the kind of error the provider names, such as
 	// usage_limit_reached, when it says.

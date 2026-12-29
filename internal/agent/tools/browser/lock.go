@@ -286,23 +286,23 @@ func refuseWhileLocked(filled *devtools.FilledValues, tab string, arguments *bro
 		if !isProtocolMethodAllowedWhileLocked(arguments.Method) {
 			return refusal(scriptsLockedWords)
 		}
-		if !isLockedNavigationAllowed(arguments.Method, arguments.Params) {
+		if !isLockedNavigationAllowed(arguments.Method, arguments.Parameters) {
 			return refusal(addressLockedWords)
 		}
 		switch strings.TrimSpace(arguments.Method) {
 		case "Input.dispatchKeyEvent":
-			if !isKeyEventAllowedWhileLocked(arguments.Params) {
+			if !isKeyEventAllowedWhileLocked(arguments.Parameters) {
 				return refusal(clipboardLockedWords)
 			}
 		case "Input.dispatchMouseEvent":
-			if !isMouseEventAllowedWhileLocked(arguments.Params) {
+			if !isMouseEventAllowedWhileLocked(arguments.Parameters) {
 				return refusal(clipboardLockedWords)
 			}
 		}
 		// What is typed with the keyboard is the page's to receive; any other
 		// parameter holding a javascript: or data: address is a way to run
 		// script in the page.
-		if !strings.HasPrefix(strings.TrimSpace(arguments.Method), "Input.") && hasScriptAddress(arguments.Params) {
+		if !strings.HasPrefix(strings.TrimSpace(arguments.Method), "Input.") && hasScriptAddress(arguments.Parameters) {
 			return refusal(addressLockedWords)
 		}
 	case "navigate":

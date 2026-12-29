@@ -124,8 +124,8 @@ func mcpLoop(message *mcp.Request) *mcp.Response {
 			Name string `json:"name"`
 		} `json:"clientInfo"`
 	}
-	if len(message.Params) > 0 {
-		_ = json.Unmarshal(message.Params, &parameters)
+	if len(message.Parameters) > 0 {
+		_ = json.Unmarshal(message.Parameters, &parameters)
 	}
 	if !strings.EqualFold(strings.TrimSpace(parameters.ClientInfo.Name), "teanode") {
 		return nil

@@ -183,7 +183,7 @@ func scriptRunOf(arguments *browserArguments) (isScript, isOnEveryPage bool) {
 			return false, false
 		case !isProtocolMethodReadOnly(arguments.Method):
 			return true, false
-		case !strings.HasPrefix(strings.TrimSpace(arguments.Method), "Input.") && hasScriptAddress(arguments.Params):
+		case !strings.HasPrefix(strings.TrimSpace(arguments.Method), "Input.") && hasScriptAddress(arguments.Parameters):
 			return true, false
 		}
 	}

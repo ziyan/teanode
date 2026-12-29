@@ -87,7 +87,7 @@ func TestEvaluateMarksTheDocumentAndAFillIsRefusedOnIt(test *testing.T) {
 	signIn := "https://shop.example.test/sign-in"
 	chrome.setHistory([]string{"about:blank", signIn}, nil, -1, "loader-1")
 	chrome.evaluate = func(string) any { return map[string]any{"isFilled": true, "problem": ""} }
-	request := FillRequest{Ref: 4, Host: "shop.example.test", Port: 443, Kind: FieldKindPassword, Text: "an-invented-secret-value"}
+	request := FillRequest{Reference: 4, Host: "shop.example.test", Port: 443, Kind: FieldKindPassword, Text: "an-invented-secret-value"}
 	ctx := context.Background()
 
 	// The snapshot and the fill are the tool's own scripts, not the agent's.
@@ -162,7 +162,7 @@ func TestAScriptThatCannotBePlacedMarksThePageForGood(test *testing.T) {
 		test.Fatal(err)
 	}
 	chrome.setHistory([]string{"about:blank", "https://shop.example.test/sign-in"}, nil, -1, "loader-2")
-	err := page.FillSecret(ctx, FillRequest{Ref: 4, Host: "shop.example.test", Port: 443, Kind: FieldKindPassword, Text: "an-invented-secret-value"})
+	err := page.FillSecret(ctx, FillRequest{Reference: 4, Host: "shop.example.test", Port: 443, Kind: FieldKindPassword, Text: "an-invented-secret-value"})
 	if err == nil || err.Error() != ScriptOnEveryPageWords {
 		test.Fatalf("a page a script could not be placed in: %v", err)
 	}
@@ -177,7 +177,7 @@ func TestTheFillScriptChecksWhereTheFormSends(test *testing.T) {
 		script = expression
 		return map[string]any{"isFilled": true, "problem": ""}
 	}
-	if err := page.FillSecret(context.Background(), FillRequest{Ref: 4, Host: "example.test", Kind: FieldKindPassword, Text: "an-invented-secret-value"}); err != nil {
+	if err := page.FillSecret(context.Background(), FillRequest{Reference: 4, Host: "example.test", Kind: FieldKindPassword, Text: "an-invented-secret-value"}); err != nil {
 		test.Fatal(err)
 	}
 	for _, wanted := range []string{"isFormSendingElsewhere(node)", "'[formaction]'", "getAttribute.call(form, 'action')", "HTMLButtonElement.prototype, 'form'", "HTMLInputElement.prototype, 'form'", "target.host !== location.host", "location.protocol === 'https:' && target.protocol === 'http:'", "document.baseURI"} {

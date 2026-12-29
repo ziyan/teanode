@@ -73,8 +73,8 @@ type Attendee struct {
 	AnsweredAt time.Time `json:"answeredAt,omitempty"`
 }
 
-// AnsweredParam is where the moment an answer was written is kept.
-const AnsweredParam = "X-TEANODE-ANSWERED"
+// AnsweredParameter is where the moment an answer was written is kept.
+const AnsweredParameter = "X-TEANODE-ANSWERED"
 
 // Parsed is what is kept beside the file, pulled out of it once when it is
 // written so that nothing later has to read iCalendar to list or search.
@@ -328,7 +328,7 @@ func Parse(data []byte) (*Parsed, error) {
 			Participation: strings.ToUpper(strings.TrimSpace(property.Params.Get(ical.ParamParticipationStatus))),
 			Role:          strings.ToUpper(strings.TrimSpace(property.Params.Get(ical.ParamRole))),
 		}
-		if written := strings.TrimSpace(property.Params.Get(AnsweredParam)); written != "" {
+		if written := strings.TrimSpace(property.Params.Get(AnsweredParameter)); written != "" {
 			if at, err := time.Parse("20060102T150405Z", written); err == nil {
 				attendee.AnsweredAt = at.UTC()
 			}

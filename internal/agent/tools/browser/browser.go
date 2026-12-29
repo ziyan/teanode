@@ -140,31 +140,31 @@ var browserReadingActions = map[string]bool{"snapshot": true, "screenshot": true
 var browserWritingActions = map[string]bool{"reset": true, "click": true, "select": true, "type": true, "press": true, "scroll": true, "evaluate": true, "hover": true, "fetch": true, "storage": true, "close": true, "cdp": true, "cdp_stop": true, "fill_login": true, "fill_one_time_code": true, "passkey_sign_in": true}
 
 type browserArguments struct {
-	Action        string            `json:"action"`
-	Target        string            `json:"target"`
-	URL           string            `json:"url"`
-	Mode          string            `json:"mode"`
-	MaxCharacters int               `json:"max_characters"`
-	Offset        int               `json:"offset"`
-	FullPage      bool              `json:"full_page"`
-	Show          bool              `json:"show"`
-	Ref           int               `json:"ref"`
-	ItemID        string            `json:"item_id"`
-	UserNameRef   int               `json:"user_name_ref"`
-	PasswordRef   int               `json:"password_ref"`
-	Selector      string            `json:"selector"`
-	Value         string            `json:"value"`
-	Index         *int              `json:"index"`
-	Text          string            `json:"text"`
-	ClearFirst    bool              `json:"clear_first"`
-	Submit        bool              `json:"submit"`
-	Key           string            `json:"key"`
-	Direction     string            `json:"direction"`
-	Amount        int               `json:"amount"`
-	For           string            `json:"for"`
-	TimeoutMs     int               `json:"timeout_ms"`
-	Expression    string            `json:"expression"`
-	Steps         []json.RawMessage `json:"steps"`
+	Action            string            `json:"action"`
+	Target            string            `json:"target"`
+	URL               string            `json:"url"`
+	Mode              string            `json:"mode"`
+	MaxCharacters     int               `json:"max_characters"`
+	Offset            int               `json:"offset"`
+	FullPage          bool              `json:"full_page"`
+	Show              bool              `json:"show"`
+	Reference         int               `json:"ref"`
+	ItemID            string            `json:"item_id"`
+	UserNameReference int               `json:"user_name_ref"`
+	PasswordReference int               `json:"password_ref"`
+	Selector          string            `json:"selector"`
+	Value             string            `json:"value"`
+	Index             *int              `json:"index"`
+	Text              string            `json:"text"`
+	ClearFirst        bool              `json:"clear_first"`
+	Submit            bool              `json:"submit"`
+	Key               string            `json:"key"`
+	Direction         string            `json:"direction"`
+	Amount            int               `json:"amount"`
+	For               string            `json:"for"`
+	TimeoutMs         int               `json:"timeout_ms"`
+	Expression        string            `json:"expression"`
+	Steps             []json.RawMessage `json:"steps"`
 
 	// For switch and close: the tab, by the number tabs gave.
 	Tab *int64 `json:"tab,omitempty"`
@@ -172,10 +172,10 @@ type browserArguments struct {
 	// For the DevTools protocol, on the person's own tab: the method to
 	// send and what to send with it, and, for reading back what the page
 	// did, which events and how many.
-	Method string         `json:"method"`
-	Params map[string]any `json:"params"`
-	Limit  int            `json:"limit"`
-	Forget bool           `json:"forget"`
+	Method     string         `json:"method"`
+	Parameters map[string]any `json:"params"`
+	Limit      int            `json:"limit"`
+	Forget     bool           `json:"forget"`
 
 	// ExpectedTab is the tab this call means, set by the server when it is
 	// sent to the person's browser and never by the model: the extension
@@ -294,7 +294,7 @@ func runBrowser(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 
 // runBrowserOnPage carries a browser action to the headless page.
 func runBrowserOnPage(ctx context.Context, run tools.Run, page *devtools.Context, arguments *browserArguments) (*tools.Result, error) {
-	where := browserTarget(arguments.Ref, arguments.Selector)
+	where := browserTarget(arguments.Reference, arguments.Selector)
 	untrusted := func(value any, note string) (*tools.Result, error) {
 		result, err := tools.JSONResult(value)
 		if err != nil {
@@ -409,8 +409,8 @@ func runBrowserOnPage(ctx context.Context, run tools.Run, page *devtools.Context
 	return nil, fmt.Errorf("%q is not an action of browser", arguments.Action)
 }
 
-func browserTarget(ref int, selector string) devtools.Target {
-	return devtools.Target{Ref: ref, Selector: selector}
+func browserTarget(reference int, selector string) devtools.Target {
+	return devtools.Target{Reference: reference, Selector: selector}
 }
 
 // browserOverlay says the person's browser is there to use: a tab attached,

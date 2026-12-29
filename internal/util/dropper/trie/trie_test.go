@@ -268,8 +268,8 @@ func TestRemove(t *testing.T) {
 				if err != nil {
 					t.Fatalf("error: %s", err)
 				}
-				if str := tc.expectedRemoves[i]; str != "" {
-					_, ipnet, _ := net.ParseCIDR(str)
+				if string := tc.expectedRemoves[i]; string != "" {
+					_, ipnet, _ := net.ParseCIDR(string)
 					expected := trie.NewEntry(*ipnet)
 					if !reflect.DeepEqual(expected, removed) {
 						t.Fatalf("not equal")

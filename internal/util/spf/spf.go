@@ -689,31 +689,31 @@ func (self *spf) expandMacros(macro, domain string) (string, error) {
 			urlEscape := letter == strings.ToUpper(letter)
 			letter = strings.ToLower(letter)
 
-			var str string
+			var string string
 			switch letter {
 			case "s":
-				str = self.sender
+				string = self.sender
 			case "l":
-				str, _ = mailparse.SplitAddress(self.sender)
+				string, _ = mailparse.SplitAddress(self.sender)
 			case "o":
-				_, str = mailparse.SplitAddress(self.sender)
+				_, string = mailparse.SplitAddress(self.sender)
 			case "d":
-				str = domain
+				string = domain
 			case "i":
-				str = self.ip.String()
+				string = self.ip.String()
 			case "p":
 				// This shouldn't be used, we don't want to support it, it's
 				// risky. "unknown" is a safe value.
 				// https://tools.ietf.org/html/rfc7208#section-7.3
-				str = "unknown"
+				string = "unknown"
 			case "v":
 				if self.ip.To4() != nil {
-					str = "in-addr"
+					string = "in-addr"
 				} else {
-					str = "ip6"
+					string = "ip6"
 				}
 			case "h":
-				str = domain
+				string = domain
 			default:
 				// c, r, t are allowed in exp only, and we don't expand macros
 				// in exp so they are just as invalid as the rest.
@@ -721,7 +721,7 @@ func (self *spf) expandMacros(macro, domain string) (string, error) {
 			}
 
 			// Split str using the given separators.
-			split := strings.FieldsFunc(str, func(r rune) bool {
+			split := strings.FieldsFunc(string, func(r rune) bool {
 				return strings.ContainsRune(delimiters, r)
 			})
 
@@ -739,16 +739,16 @@ func (self *spf) expandMacros(macro, domain string) (string, error) {
 			}
 
 			// Join back, always with "."
-			str = strings.Join(split, ".")
+			string = strings.Join(split, ".")
 
 			// Escape if requested. Note this doesn't strictly escape ALL
 			// unreserved characters, it's the closest we can get without
 			// reimplmenting it ourselves.
 			if urlEscape {
-				str = url.QueryEscape(str)
+				string = url.QueryEscape(string)
 			}
 
-			expandedMacro += str
+			expandedMacro += string
 			continue
 		}
 		if character == '%' {

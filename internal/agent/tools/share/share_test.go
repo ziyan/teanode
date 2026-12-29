@@ -50,8 +50,8 @@ var pixel = []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d
 
 type fakeComputer struct{}
 
-func (self *fakeComputer) Ask(_ context.Context, action string, args any, _ time.Duration) (json.RawMessage, error) {
-	encoded, _ := json.Marshal(args)
+func (self *fakeComputer) Ask(_ context.Context, action string, arguments any, _ time.Duration) (json.RawMessage, error) {
+	encoded, _ := json.Marshal(arguments)
 	if action != "filesystem" || !strings.Contains(string(encoded), `"action":"fetch"`) {
 		return nil, nil
 	}

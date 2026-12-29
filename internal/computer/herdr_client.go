@@ -134,7 +134,7 @@ func (self *herdrError) Error() string {
 }
 
 // call sends one request and decodes the answer's result into result.
-func (self *herdrClient) call(ctx context.Context, method string, params any, result any) error {
+func (self *herdrClient) call(ctx context.Context, method string, parameters any, result any) error {
 	ctx, cancel := context.WithTimeout(ctx, herdrSocketWait)
 	defer cancel()
 	var dialer net.Dialer
@@ -150,7 +150,7 @@ func (self *herdrClient) call(ctx context.Context, method string, params any, re
 		_ = connection.SetDeadline(deadline)
 	}
 	id := "teanode:" + strconv.FormatInt(self.requestCount.Add(1), 10)
-	request, err := json.Marshal(map[string]any{"id": id, "method": method, "params": params})
+	request, err := json.Marshal(map[string]any{"id": id, "method": method, "params": parameters})
 	if err != nil {
 		return err
 	}
@@ -215,16 +215,16 @@ func (self *herdrClient) paneProcesses(ctx context.Context, paneId string) ([]*h
 // screen as it stands, "recent_unwrapped" the last lines with wrapped ones
 // joined.
 func (self *herdrClient) readAgent(ctx context.Context, paneId, source string, lineCount int) (string, error) {
-	params := map[string]any{"target": paneId, "source": source}
+	parameters := map[string]any{"target": paneId, "source": source}
 	if lineCount > 0 {
-		params["lines"] = lineCount
+		parameters["lines"] = lineCount
 	}
 	var result struct {
 		Read struct {
 			Text string `json:"text"`
 		} `json:"read"`
 	}
-	if err := self.call(ctx, "agent.read", params, &result); err != nil {
+	if err := self.call(ctx, "agent.read", parameters, &result); err != nil {
 		return "", err
 	}
 	return result.Read.Text, nil
@@ -243,8 +243,8 @@ func (self *herdrClient) readAgentColored(ctx context.Context, paneId, source st
 			Text string `json:"text"`
 		} `json:"read"`
 	}
-	params := map[string]any{"target": paneId, "source": source, "format": "ansi", "strip_ansi": false}
-	if err := self.call(ctx, "agent.read", params, &result); err != nil {
+	parameters := map[string]any{"target": paneId, "source": source, "format": "ansi", "strip_ansi": false}
+	if err := self.call(ctx, "agent.read", parameters, &result); err != nil {
 		return "", err
 	}
 	return result.Read.Text, nil
