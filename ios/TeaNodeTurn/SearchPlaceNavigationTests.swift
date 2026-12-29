@@ -9,6 +9,7 @@ final class SearchPlaceNavigationTests: XCTestCase {
         app.launch()
 
         let searchField = app.searchFields.firstMatch
+        if !searchField.exists { app.swipeDown() }
         XCTAssertTrue(searchField.waitForExistence(timeout: 20))
         searchField.tap()
         searchField.typeText("Standing instructions")
@@ -17,8 +18,14 @@ final class SearchPlaceNavigationTests: XCTestCase {
         XCTAssertTrue(place.waitForExistence(timeout: 10))
         place.tap()
 
+        let destinationScreenshot = XCTAttachment(screenshot: app.screenshot())
+        destinationScreenshot.name = "Agent instructions opened from Search"
+        destinationScreenshot.lifetime = .keepAlways
+        add(destinationScreenshot)
+
+        XCTAssertTrue(app.navigationBars["Standing instructions"].waitForExistence(timeout: 20))
         let instructions = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@ AND value CONTAINS %@", "Standing instructions", "Keep replies short"))
+            .matching(NSPredicate(format: "value CONTAINS %@", "Keep replies short"))
             .firstMatch
         XCTAssertTrue(instructions.waitForExistence(timeout: 20))
     }
@@ -31,6 +38,7 @@ final class SearchPlaceNavigationTests: XCTestCase {
         app.launch()
 
         let searchField = app.searchFields.firstMatch
+        if !searchField.exists { app.swipeDown() }
         XCTAssertTrue(searchField.waitForExistence(timeout: 20))
         searchField.tap()
         searchField.typeText("Domains")
