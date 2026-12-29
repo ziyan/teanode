@@ -42,14 +42,15 @@ own identifier, plan and address leave the computer, never a token. Claude Code
 tells its usage only to its status line, so the one `teanode hook install` adds
 saves it to a file; without that the usage is "not known". Codex writes it in
 its history. Nothing moves between accounts by itself: a plan that runs low is
-a warning with a button to hand a session off.
+marked, with a button to hand a session off.
 
 ## Questions
 
 Who may put a question to the person is set per project: only the lead, every
 session, or nobody. A session that may not is told what to do instead. So many
 show at once as the project says, urgent ones always, and the next one appears
-when one is answered. "Later" puts a question behind the rest.
+when one is answered. "Later" puts a question away for
+4 hours, and then behind the rest.
 
 An answer is typed into the session that asked, or into the lead when that
 session is gone, once it shows no form of its own. The first answer counts, from

@@ -101105,22 +101105,6 @@
         }
       }
     },
-    "%lld more later. The next appears when you answer one.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "あと %lld 件は後で表示します。1 つ答えると次が出ます。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还有 %lld 个稍后显示，回答一个后就会出现下一个。"
-          }
-        }
-      }
-    },
     "Urgent": {
       "localizations": {
         "ja": {

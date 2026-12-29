@@ -16,7 +16,8 @@ import {
   type HerdrSubagentsRead,
 } from './herdrSessions'
 import { agentDurationText, HerdrSubagentsView } from './herdrSubagents'
-import { ChevronDownIcon, ChevronRightIcon } from './icons'
+import { IconButton } from './iconButton'
+import { ChevronDownIcon, ChevronRightIcon, HandOffIcon } from './icons'
 import { Markdown } from './markdown'
 import { SegmentedControl } from './segmentedControl'
 import { useToast } from './toast'
@@ -401,7 +402,6 @@ export function AccountsCard({
   onHandOff: (account: TeamAccount) => void
 }) {
   const { t } = useTranslation()
-  const lowAccounts = accounts.filter((account) => account.isUsageLow && account.sessionCount > 0)
   return (
     <section className="card coding-card" aria-label={t('coding.accounts')}>
       <h3>{t('coding.accounts')}</h3>
@@ -424,7 +424,19 @@ export function AccountsCard({
                 return (
                   <tr key={account.accountKey}>
                     <td>
-                      <strong title={account.accountEmail || undefined}>{accountNameOf(account)}</strong>
+                      <span className="coding-account-name">
+                        <strong title={account.accountEmail || undefined}>{accountNameOf(account)}</strong>
+                        {account.isUsageLow && account.sessionCount > 0 ? (
+                          <IconButton
+                            size="compact"
+                            className="warn"
+                            icon={<HandOffIcon />}
+                            label={t('coding.runsOut')}
+                            accessibleLabel={`${accountNameOf(account)}: ${t('coding.runsOut')}`}
+                            onClick={() => onHandOff(account)}
+                          />
+                        ) : null}
+                      </span>
                       <span className="coding-sub muted">{account.computerNames.join(', ')}</span>
                     </td>
                     <td>
@@ -439,16 +451,6 @@ export function AccountsCard({
           </table>
         </div>
       ) : null}
-      {lowAccounts.map((account) => (
-        <div key={account.accountKey} className="coding-notice">
-          <span className="warn">
-            {t('coding.runsOut', { account: accountNameOf(account), computers: account.computerNames.join(', ') })}
-          </span>
-          <button type="button" onClick={() => onHandOff(account)}>
-            {t('coding.handOff')}
-          </button>
-        </div>
-      ))}
     </section>
   )
 }

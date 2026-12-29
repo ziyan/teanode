@@ -60,7 +60,7 @@ func NewTeamCommand() *cli.Command {
 			{Name: "questions", Usage: "the questions that wait for you, held back ones too", ArgsUsage: "[project]", Flags: []cli.Flag{
 				&cli.StringFlag{Name: "status", Value: "waiting", Usage: "waiting, answered or withdrawn"}, &cli.IntFlag{Name: "limit", Value: 50, Usage: "how many at most; 0 for all"}, JSONFlag()}, Action: runTeamQuestions},
 			{Name: "answer", Usage: "answer a question; the answer is typed into the session that asked", ArgsUsage: "<question> <answer>", Flags: []cli.Flag{JSONFlag()}, Action: runTeamAnswer},
-			{Name: "later", Usage: "put a question behind the rest", ArgsUsage: "<question>", Flags: []cli.Flag{JSONFlag()}, Action: runTeamLater},
+			{Name: "later", Usage: "put a question away for 4 hours", ArgsUsage: "<question>", Flags: []cli.Flag{JSONFlag()}, Action: runTeamLater},
 			{Name: "withdraw", Usage: "take back a question nobody needs answered", ArgsUsage: "<question>", Flags: []cli.Flag{JSONFlag()}, Action: runTeamWithdraw},
 			{
 				Name: "ask", Usage: "put a question to the person, from the coding session this runs in", ArgsUsage: "<question>",

@@ -27054,6 +27054,23 @@ a.feed-file-row:hover {
   white-space: normal;
 }
 
+/* What is beside a name starts on its line. */
+.coding-overview tbody tr > td {
+  vertical-align: top;
+}
+
+/* An account that runs out soon has the button for it beside its name, which
+   does not make the row taller. */
+.coding-account-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.coding-account-name .icon-button {
+  margin-block: -6px;
+}
+
 .coding-usage {
   min-width: 130px;
 }
