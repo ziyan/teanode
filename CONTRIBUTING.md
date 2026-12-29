@@ -6,6 +6,37 @@ burned. That shapes most of what follows.
 
 Start with `docs/reference/local-development.md` to get a build and a database.
 
+## Where each rule is
+
+Follow the agreed architecture in every change, however small. Read the rules that
+apply before you plan, keep to them while you build, and check them again when
+you review. Each rule has one home, listed here; other documents link to it.
+
+| What you change | The rule | More | Checked by |
+|---|---|---|---|
+| Any feature | [Building a feature](#building-a-feature): every surface, one operation | `docs/subsystems/` | the parity tests, review |
+| A field, a route, a command, a format | [Replace, do not keep both](#building-a-feature), [apps that are installed](#one-current-contract) | | review |
+| A package or an import | [Package boundaries](#package-boundaries) | `docs/reference/project-structure.md`, [the cleanup plan](docs/planning/engineering-cleanup-execplan.md) | review; an import test is planned |
+| Anything a later request needs | [Any instance can take the next request](#any-instance-can-take-the-next-request) | [Streaming and instances](docs/subsystems/streaming-and-instances.md) | tests of the area, review |
+| Who may see or do something | [Permissions](#permissions) | `docs/coding/frontend-design.md` for what a screen hides | tests of `internal/access`, `apigraph` and `internal/db` |
+| Tables and stored data | [Storage](#storage), [invariants](#invariants) | [Database migrations](docs/coding/database-migrations.md) | tests of `internal/db` |
+| A number, a limit, a default | [A constant is an alarm](#a-constant-is-an-alarm) | [Configuration](docs/configuration.md) | `make check-config-docs`, review |
+| The agent, its tools and prompts | [The agent](#the-agent) | `docs/subsystems/the-ask-loop.md` | `docs/evaluation/`, review |
+| A screen | [The dashboard](#the-dashboard), [iPhone](#the-iphone-app), [Android](#the-android-app) | `docs/coding/frontend-design.md`, `ios/DESIGN.md` | the `check-*` targets, screenshots |
+| Names, comments, errors | [Naming](#naming), [Comments](#comments), [Errors](#errors) | [Coding standards](docs/coding/coding-standards.md) | `make lint` |
+| Tests | [Tests](#tests) | | CI |
+| How sessions work together | [The agent team](docs/team/agent-team.md) | [The coding team](docs/subsystems/coding-team.md) | the lead |
+| Everything | [Invariants](#invariants), [lessons learned](docs/coding/lessons-learned.md) | [Decisions](docs/decisions/README.md) | `make lint-ci`, `make test` |
+
+A change that does not fit a rule changes the rule first: a new
+[decision record](docs/decisions/README.md), a pointer to it from the one it
+replaces, and the corrected text here, in the same pull request. An exception in
+the code alone is not a decision. When two rules disagree, show both and ask;
+do not pick one silently.
+
+A rule marked as planned is not met everywhere yet. New code keeps to it, and a
+change to old code does not make it worse.
+
 ## Before you send a change
 
     make format        # gofmt
@@ -72,6 +103,83 @@ A feature is done when all of these hold, not when the code compiles.
   shape nobody outside this repository depends on. A migration still carries
   forward data a person would miss.
 
+## Architecture
+
+### One current contract
+
+Keep only the current operation, command, tool, route and format, and move every
+caller in the same change. What is dropped goes completely: code, tests,
+documentation, translations, permissions, tables and columns. Look for stored
+rows, queued work and connected computers that still use it, and carry them over
+once, with a migration.
+
+A phone app is the one caller that cannot move with the change, because it is
+already installed. A field or operation that a released app reads stays until a
+version without it has been out long enough, and the code that stays says until
+when. A server that reads unknown input refuses it plainly and never guesses.
+
+### Package boundaries
+
+- **Give each decision one owning package.** When a change gives a package a second
+  job, split it. Follow a real caller through the new owner, and remove the old path
+  and its copies in the same change.
+- **Handlers, commands and tools are thin.** They translate what comes in, call a
+  service and present what comes back. A decision two surfaces need is in neither.
+- **Imports point one way.** `internal/models` and `internal/util` know nothing above
+  them; `internal/db` holds queries, not the rules of a feature; the client program
+  reaches the server only through `internal/client`. Do not add an import that points
+  the other way, also where one exists today.
+- **A constructor takes what the thing needs**, each part by its own type or by a
+  function that does the one thing, never the whole agent or the whole server. With
+  one implementation it returns the type itself; a caller that needs less declares
+  its own small interface.
+- **State that a type keeps is changed only by its own package.** Others call a method
+  that says what happened.
+- **A package variable that changes needs a reason** beside it. State belongs to a
+  value somebody made and can throw away.
+- **What nothing uses is removed**, not kept for later. A name only its own package uses
+  is not exported.
+- **Add to a family the way its members are added.** A tool, an area of the API, a
+  provider or a command group is a new file or folder and one line where its kind is
+  registered, with no edit to its neighbors.
+
+### Any instance can take the next request
+
+The server may run as several processes on one database, and any of them can stop
+at any moment.
+
+- **What a later request, a retry or a restart needs is in PostgreSQL or the blob store
+  before the request is answered.** Never only in memory or on a local disk.
+- **Work that must happen once is claimed in the database**, can be taken over from an
+  owner that stopped, and is safe to repeat. A mutex says nothing about the other
+  processes. Assume that every background loop runs in each of them.
+- **A cache or an open connection is fine when losing it is safe.** Say how old a cached
+  value can be. A stream says how a client that comes back elsewhere learns what it
+  missed.
+- **When the database cannot be reached, the request fails.** Never fall back to
+  memory or a remembered permission, and never answer "not found" or "signed out" for
+  an outage of ours.
+
+What is held in one process on purpose, such as the connection of a person's
+computer, is named in the subsystem's page with what happens when it is lost.
+
+### Permissions
+
+A permission is decided on the server, before a protected record is read or
+changed, also in background work and live updates. Every way in asks the same
+question through the same code: the dashboard, the tools, the command line, the
+apps and MCP. A screen draws the permissions the server returned and is never the
+thing that enforces one. For a change to who may do what, test one who may and one
+who may not, by a direct call.
+
+### A constant is an alarm
+
+For every number in a change, ask whether somebody may want to change it. Limits,
+budgets and defaults an operator or a person would choose are settings with a
+documented default, read when they are used, so that a change holds without a
+release. What stays a constant is a protocol, a file format or a technical guard,
+named, with the reason beside it.
+
 ## Naming
 
 These are not negotiable, and `make lint` checks most of them.
@@ -96,6 +204,12 @@ These are not negotiable, and `make lint` checks most of them.
   for something else (a mailbox rule and an agent's standing instruction,
   say) is renamed before it ships.
 - **Table names are singular**: `agent_follow_up`, not `agent_follow_ups`.
+- **American English**, in names and in words: `color`, `canceled`, `neighbor`.
+- **A name says what the value holds and in what unit.** No bare `state`, `status`,
+  `kind`, `value`, `count`, `data`, `result` or `reason`: `runState`, `messageCount`,
+  `refusalReason`. Numbers carry their unit: `waitSeconds`, `sizeBytes`. Booleans start
+  with `is`, `has`, `can`, `should` or `does`.
+- **A person sees a name, never an internal identifier.**
 - **Words a person reads are plain.** No coined terms, no internal names, and
   the background memory runs are dreams in code, docs and on screen alike.
 
@@ -175,6 +289,18 @@ the counter` above `counter++` is noise. `// Reject before the DATA command so
 a spammer pays for the connection` is worth having.
 
 Exported identifiers get a doc comment starting with their name.
+
+## Errors
+
+An error keeps its kind. Only a real "not found" or a refusal may be answered as
+one; a failure of the database, the store, the network or a canceled request is
+passed on, never turned into "not found", an empty list or signed out. What it says
+may be kept from the caller and logged. Only work that nothing depends on may log an
+error and go on.
+
+Errors start with the package's name and say what was being tried. A goroutine
+begins with `defer deferutil.Recover()`, because a panic in one takes the whole server
+down. [Coding standards](docs/coding/coding-standards.md) has examples.
 
 ## The agent
 
@@ -281,6 +407,22 @@ Tests that need PostgreSQL take it from `internal/db/dbtest`, which skips when
 environment, the working folder or a package variable, or bounds the time
 something takes. Each test has a database of its own, and most of its time is
 spent waiting for it.
+
+**A test checks behavior, not a declaration.** Do not compare a constant or a list
+with a copy of itself, read back a field you just set, or test only a fake: such a
+test fails when somebody edits a line on purpose and never when something breaks.
+Call what production calls and check what comes out. What leaves the process or
+outlives it (JSON, GraphQL, a stored row, an address, a signature) is worth pinning,
+through the real encoder or database.
+
+**A test does not wait on the real clock.** Hand in the time, run code that waits
+inside `testing/synctest` (vitest: fake timers), or wait for the thing itself: a
+channel, a row, a line of output. Tests that still sleep are being changed; add no
+new one. The limit for a test that hangs is `go test`'s own.
+
+**A test goes with the code it is about.** Removing a feature removes its tests. A
+failing test is a finding, never a reason to delete it. A slow one is made to do
+less; its limit is not raised.
 
 **A unit test must not reach the network.** This was learned the hard way: an
 early version of `autoacme.Open` started its renewal loop during construction,

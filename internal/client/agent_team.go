@@ -380,7 +380,7 @@ const (
     shouldReplaceGoal: $shouldReplaceGoal, fromComputer: $fromComputer, fromPane: $fromPane) ` + codingAssignmentFields + ` }`
 
 	DocumentOpenCodingSession = `mutation ($project: String!, $computer: String, $directory: String, $codingAgentKind: String, $agentName: String, $shouldSkipPermissions: Boolean, $fromPane: String) {
-  OpenCodingSession(project: $project, computer: $computer, directory: $directory, codingAgentKind: $codingAgentKind, agentName: $agentName, shouldSkipPermissions: $shouldSkipPermissions, fromPane: $fromPane) { computer paneId paneName codingAgentKind workingDirectory } }`
+  OpenCodingSession(project: $project, computer: $computer, directory: $directory, codingAgentKind: $codingAgentKind, agentName: $agentName, shouldSkipPermissions: $shouldSkipPermissions, fromPane: $fromPane) { computer paneId paneName codingAgentKind workingDirectory openPlacement } }`
 
 	DocumentRetireCodingSession = `mutation ($computer: String, $pane: String!, $fromPane: String) { RetireCodingSession(computer: $computer, pane: $pane, fromPane: $fromPane) ` + codingAssignmentFields + ` }`
 
@@ -588,6 +588,7 @@ type CodingOpen struct {
 
 // OpenedCodingSession is where it is.
 type OpenedCodingSession struct {
+	OpenPlacement    string `json:"openPlacement,omitempty"`
 	ComputerName     string `json:"computer"`
 	PaneID           string `json:"paneId"`
 	PaneName         string `json:"paneName"`

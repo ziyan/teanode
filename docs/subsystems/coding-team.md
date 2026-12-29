@@ -147,8 +147,13 @@ old one's goal is cleared.
 ## Opening and retiring a session
 
 A session is opened for a project without typing where: the folders its sessions
-work in are offered, the one with the most sessions first, and it opens beside
-them. It is an ordinary session, found in its project because of its folder.
+work in are offered, the one with the most sessions first. Open a tab beside a project
+session on that computer, preferring the same folder, then the lead, then the
+first session. A returning lead follows the same rule. A handoff uses an
+existing session. With no pane selected, herdr tries a session in the folder,
+a workspace named after it, then a session with the same origin remote before
+opening a workspace. The requested folder and coding agent take precedence
+over the neighbor's defaults. It is an ordinary session, found in its project because of its folder.
 
 Retiring closes a session when it is done, not at once. It has to be idle for a
 minute, and have no goal it is at, no command or agent running, no work on its

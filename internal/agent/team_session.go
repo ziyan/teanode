@@ -74,8 +74,23 @@ type CodingOpen struct {
 	SenderPaneID string
 }
 
-// OpenCodingSession opens a session for a project, beside those that work in
-// the same folder, and tells the project's lead.
+func projectNeighbor(sessions []*TeamSession, computerName, directory string) string {
+	var neighbor string
+	for _, session := range sessions {
+		if !strings.EqualFold(session.ComputerName, computerName) {
+			continue
+		}
+		if homeAsTilde(session.WorkingDirectory) == homeAsTilde(directory) {
+			return session.PaneID
+		}
+		if neighbor == "" || session.IsLead {
+			neighbor = session.PaneID
+		}
+	}
+	return neighbor
+}
+
+// OpenCodingSession opens a tab beside the project's sessions and tells its lead.
 func (self *Agent) OpenCodingSession(ctx context.Context, agentId string, open *CodingOpen) (*HerdrSession, error) {
 	view, err := self.viewTeam(ctx, agentId)
 	if err != nil {
@@ -109,12 +124,7 @@ func (self *Agent) OpenCodingSession(ctx context.Context, agentId string, open *
 	}
 	besidePaneId := ""
 	if attached.HasFeature(computer.FeatureHerdrOpenBeside) {
-		for _, session := range sessions {
-			if session.ComputerName == attached.name && homeAsTilde(session.WorkingDirectory) == directory {
-				besidePaneId = session.PaneID
-				break
-			}
-		}
+		besidePaneId = projectNeighbor(sessions, attached.name, directory)
 	}
 	opened, err := self.OpenHerdrSession(ctx, agentId, attached.name, directory, kind, strings.TrimSpace(open.AgentName), open.ShouldSkipPermissions, besidePaneId)
 	if err != nil {
