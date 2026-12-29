@@ -1,6 +1,9 @@
 import XCTest
 
 final class CodingSessionMenuTests: XCTestCase {
+    /// The first start of a fresh install takes half a minute on a busy Mac.
+    private static let firstScreenTimeout: TimeInterval = 60
+
     @MainActor
     func testProjectPageWaitsForFirstReadAndUsesKeptRead() {
         let app = XCUIApplication()
@@ -9,7 +12,7 @@ final class CodingSessionMenuTests: XCTestCase {
         app.launch()
         let placeholder = app.descendants(matching: .any)["coding-project-placeholder"]
         let content = app.descendants(matching: .any)["coding-project-content"]
-        XCTAssertTrue(placeholder.waitForExistence(timeout: 10))
+        XCTAssertTrue(placeholder.waitForExistence(timeout: Self.firstScreenTimeout))
         XCTAssertFalse(content.exists)
         XCTAssertTrue(content.waitForExistence(timeout: 30))
 
@@ -17,7 +20,7 @@ final class CodingSessionMenuTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-project-cached"]
         app.launch()
-        XCTAssertTrue(app.descendants(matching: .any)["coding-project-content"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any)["coding-project-content"].waitForExistence(timeout: Self.firstScreenTimeout))
         XCTAssertFalse(app.descendants(matching: .any)["coding-project-placeholder"].exists)
     }
 
@@ -28,7 +31,7 @@ final class CodingSessionMenuTests: XCTestCase {
                                "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-project-return"]
         app.launch()
         let content = app.descendants(matching: .any)["coding-project-content"]
-        XCTAssertTrue(content.waitForExistence(timeout: 20))
+        XCTAssertTrue(content.waitForExistence(timeout: Self.firstScreenTimeout))
         let merged = app.staticTexts["1 merged"]
         for _ in 0..<5 where !merged.exists { app.swipeUp() }
         XCTAssertTrue(merged.exists)
@@ -52,7 +55,9 @@ final class CodingSessionMenuTests: XCTestCase {
         app.launch()
 
         let projectActions = app.buttons["Project actions"].firstMatch
-        XCTAssertTrue(projectActions.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["All accounts"].waitForExistence(timeout: Self.firstScreenTimeout))
+        for _ in 0..<5 where !projectActions.isHittable { app.swipeUp() }
+        XCTAssertTrue(projectActions.isHittable)
         projectActions.tap()
         XCTAssertTrue(app.buttons["Open a session"].waitForExistence(timeout: 5))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -69,7 +74,7 @@ final class CodingSessionMenuTests: XCTestCase {
         app.launch()
 
         let actions = app.buttons["Actions"]
-        XCTAssertTrue(actions.waitForExistence(timeout: 20))
+        XCTAssertTrue(actions.waitForExistence(timeout: Self.firstScreenTimeout))
         let toolCall = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "npm run screenshot -- footer")).firstMatch
         reveal(toolCall, in: app)
@@ -105,6 +110,6 @@ final class CodingSessionMenuTests: XCTestCase {
         app.launch()
 
         let dates = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Created", "Updated"))
-        XCTAssertTrue(dates.firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(dates.firstMatch.waitForExistence(timeout: Self.firstScreenTimeout))
     }
 }
