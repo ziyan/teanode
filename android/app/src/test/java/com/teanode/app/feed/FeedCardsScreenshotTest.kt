@@ -29,9 +29,18 @@ class FeedCardsScreenshotTest {
         composeRule.waitForIdle()
     }
 
-    @Test fun `project status light`() { drawCard(FeedDemoIDs.PROJECT_STATUS, Look.Light); composeRule.photograph("feed-project-status-light") }
+    @Test fun `project status light`() {
+        drawCard(FeedDemoIDs.PROJECT_STATUS, Look.Light)
+        composeRule.onNodeWithText("the gate", substring = true).assertExists()
+        composeRule.onNodeWithText("[the gate](", substring = true).assertDoesNotExist()
+        composeRule.photograph("feed-project-status-light")
+    }
 
     @Test fun `project status dark`() { drawCard(FeedDemoIDs.PROJECT_STATUS, Look.Dark); composeRule.photograph("feed-project-status-dark") }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w1000dp-h800dp-xxhdpi")
+    fun `project status wide light`() { drawCard(FeedDemoIDs.PROJECT_STATUS, Look.Light); composeRule.photograph("feed-project-status-wide-light") }
 
     @Test fun `project status at the largest text`() { drawCard(FeedDemoIDs.PROJECT_STATUS, Look.Light, 2f); composeRule.photograph("feed-project-status-largest-text-light") }
 

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddTask
@@ -52,6 +53,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.teanode.app.R
 import com.teanode.app.session.LocalAppSession
@@ -79,7 +82,7 @@ import kotlinx.coroutines.launch
  * who does what.
  */
 @Composable
-fun CodingProjectScreen(projectId: String, onBack: () -> Unit) {
+fun CodingProjectScreen(projectId: String, onBack: () -> Unit, shouldFocusLead: Boolean = false) {
     val connection = LocalConnection.current
     val session = LocalAppSession.current
     val snackbar = LocalSnackbar.current
@@ -147,7 +150,7 @@ fun CodingProjectScreen(projectId: String, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(contentPadding).imePadding()) {
             when {
                 projectRead != null -> PullToRefresh(onRefresh = { load() }, modifier = Modifier.fillMaxSize()) {
-                    ProjectContent(projectRead, model.team?.assignments.orEmpty(), model.team?.observedAt.orEmpty(), actions)
+                    ProjectContent(projectRead, model.team?.assignments.orEmpty(), model.team?.observedAt.orEmpty(), actions, shouldFocusLead)
                 }
                 failureText != null -> ErrorState(
                     stringResource(R.string.coding_team_project_gone) + " " + failureText,
@@ -168,18 +171,28 @@ internal fun CodingProjectPlaceholder() {
 }
 
 @Composable
-private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssignment>, observedAt: String, actions: TeamActions) {
+private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssignment>, observedAt: String, actions: TeamActions, shouldFocusLead: Boolean) {
     val teamProject = read.teamProject
     val project = teamProject.project
     val sessionKeys = teamProject.sessions.map { session -> session.sessionKey }.toSet()
     val open = assignments.filter { assignment -> assignment.isOpen && assignment.sessionKey in sessionKeys }
     // The groups of work opened to all their items.
     var openStates by rememberSaveable { mutableStateOf("") }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    val listState = rememberLazyListState()
+    val hasQuestions = teamProject.waitingCount > 0 || teamProject.laterQuestionCount > 0
+    val hasWork = WORK_GROUPS.any { (state, _) -> read.items(state).isNotEmpty() } || read.workFailures.isNotEmpty()
+    LaunchedEffect(shouldFocusLead, project.id) {
+        if (shouldFocusLead) {
+            val questionItems = if (hasQuestions) 1 + teamProject.screenQuestionSessions.size + teamProject.shownQuestions.size +
+                (if (teamProject.laterQuestionCount > 0) 1 else 0) else 0
+            listState.scrollToItem(2 + (if (read.activity != null) 1 else 0) + questionItems + (if (hasWork) 1 else 0))
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "status") { CodingProjectStatus(teamProject, showNext = true, showPicture = true) }
         read.activity?.let { activity -> item(key = "activity") { CodingProjectActivityGraph(activity) } }
         item(key = "since") { SinceCard(read) }
-        if (teamProject.waitingCount > 0 || teamProject.laterQuestionCount > 0) {
+        if (hasQuestions) {
             item(key = "waiting") {
                 Text(
                     stringResource(R.string.coding_team_waiting_on_you),
@@ -195,8 +208,7 @@ private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssi
                 item(key = "later") { MutedText(pluralStringResource(R.plurals.coding_team_later, laterCount, laterCount), Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
             }
         }
-        val isWorkShown = WORK_GROUPS.any { (state, _) -> read.items(state).isNotEmpty() } || read.workFailures.isNotEmpty()
-        if (isWorkShown) {
+        if (hasWork) {
             item(key = "work") {
                 WorkCard(read, openStates.split(",")) { state ->
                     val states = openStates.split(",").filter { each -> each.isNotEmpty() }
@@ -204,7 +216,7 @@ private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssi
                 }
             }
         }
-        item(key = "lead") { AskLeadCard(project.id, project.commonQuestions, project.leadPaneId.isNotEmpty(), teamProject.lead, actions) }
+        item(key = "lead") { AskLeadCard(project.id, project.commonQuestions, project.leadPaneId.isNotEmpty(), teamProject.lead, actions, shouldFocusLead) }
         if (open.isNotEmpty()) item(key = "assignments") { AssignmentsCard(open, actions) }
         item(key = "sessions") {
             TeamCard(stringResource(R.string.coding_team_sessions)) { TeamSessionRows(teamProject.sessions, observedAt, actions, canRetire = true) }
@@ -308,8 +320,10 @@ private fun WorkCard(read: CodingProjectRead, openStates: List<String>, onToggle
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AskLeadCard(projectId: String, commonQuestions: List<String>, isLeadChosen: Boolean, lead: TeamSession?, actions: TeamActions) {
+private fun AskLeadCard(projectId: String, commonQuestions: List<String>, isLeadChosen: Boolean, lead: TeamSession?, actions: TeamActions, shouldFocusLead: Boolean) {
     val connection = LocalConnection.current
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(shouldFocusLead, projectId) { if (shouldFocusLead && lead != null && lead.herdrSessionState != "asking") focusRequester.requestFocus() }
     var text by rememberSaveable(projectId) { mutableStateOf("") }
     val failedText = stringResource(R.string.coding_team_ask_lead_failed)
     val askedText = stringResource(R.string.coding_team_lead_asked)
@@ -342,7 +356,7 @@ private fun AskLeadCard(projectId: String, commonQuestions: List<String>, isLead
                 commonQuestions.forEach { question -> OutlinedButton(onClick = { ask(question) }, enabled = canAsk) { Text(question) } }
             }
             OutlinedTextField(
-                text, { text = it }, Modifier.fillMaxWidth(), enabled = canAsk,
+                text, { text = it }, Modifier.fillMaxWidth().focusRequester(focusRequester).testTag("coding-project-lead-composer"), enabled = canAsk,
                 placeholder = { Text(stringResource(R.string.coding_team_ask_else)) }, maxLines = 4,
             )
             Button(onClick = { ask(text.trim()) }, enabled = canAsk && text.isNotBlank()) { Text(stringResource(R.string.coding_send)) }

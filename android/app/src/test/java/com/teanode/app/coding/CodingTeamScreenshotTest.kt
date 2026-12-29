@@ -2,6 +2,7 @@ package com.teanode.app.coding
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -48,6 +49,8 @@ class CodingTeamScreenshotTest {
 
     private fun team(look: Look, name: String) {
         draw(look) { CodingSection() }
+        composeRule.onNodeWithText("a@x.test").assertExists()
+        composeRule.onNodeWithText("b@x.test").assertExists()
         composeRule.photograph("coding-team-top-$name")
         scrollTo("May the old seed import be removed?")
         composeRule.photograph("coding-team-questions-$name")
@@ -56,6 +59,7 @@ class CodingTeamScreenshotTest {
         scrollTo("Computers")
         composeRule.photograph("coding-team-computers-$name")
         scrollTo("Seedling")
+        composeRule.onNodeWithText("Merged the planting calendar. #12", substring = true).assertExists()
         composeRule.photograph("coding-team-project-card-$name")
         scrollTo("Everything else")
         composeRule.photograph("coding-team-others-$name")
@@ -65,9 +69,27 @@ class CodingTeamScreenshotTest {
 
     @Test fun `team dark`() = team(Look.Dark, "dark")
 
+    @Test fun `question filter stays available when chosen project has no extra questions`() {
+        draw(Look.Light) { CodingSection() }
+        scrollTo("Waiting on you")
+        composeRule.onNodeWithTag("coding-question-filter-garden").performClick()
+        composeRule.onNodeWithTag("coding-question-filter-all").assertExists()
+        composeRule.onNodeWithTag("coding-question-filter-all").performClick()
+        scrollTo("May the old seed import be removed?")
+        composeRule.onNodeWithText("May the old seed import be removed?").assertExists()
+    }
+
     @Test
     @Config(sdk = [34], qualifiers = "w1000dp-h800dp-xxhdpi")
     fun `team wide light`() { draw(Look.Light) { CodingSection() }; composeRule.photograph("coding-team-wide-light") }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w1000dp-h800dp-xxhdpi")
+    fun `seedling project card wide light`() {
+        draw(Look.Light) { CodingSection() }
+        scrollTo("Seedling")
+        composeRule.photograph("coding-team-project-card-wide-light")
+    }
 
     @Test
     @Config(sdk = [34], qualifiers = "w1000dp-h800dp-xxhdpi")
@@ -81,6 +103,12 @@ class CodingTeamScreenshotTest {
     }
 
     @Test fun `garden overview light`() { draw(Look.Light) { CodingProjectScreen("garden", {}) }; composeRule.photograph("coding-project-garden-light") }
+
+    @Test fun `ask lead opens the project composer`() {
+        draw(Look.Light) { CodingProjectScreen("garden", {}, shouldFocusLead = true) }
+        composeRule.onNodeWithTag("coding-project-lead-composer").assertIsFocused()
+        composeRule.photograph("coding-project-lead-composer-light")
+    }
 
     @Test fun `garden overview dark`() { draw(Look.Dark) { CodingProjectScreen("garden", {}) }; composeRule.photograph("coding-project-garden-dark") }
 
@@ -113,6 +141,7 @@ class CodingTeamScreenshotTest {
 
     private fun project(look: Look, name: String) {
         draw(look) { CodingProjectScreen("seedling", {}) }
+        composeRule.onNodeWithText("Merged the planting calendar. #12", substring = true).assertExists()
         composeRule.photograph("coding-project-top-$name")
         scrollTo("What is left")
         composeRule.photograph("coding-project-work-$name")
@@ -125,6 +154,10 @@ class CodingTeamScreenshotTest {
     }
 
     @Test fun `project light`() = project(Look.Light, "light")
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w1000dp-h800dp-xxhdpi")
+    fun `project wide light`() { draw(Look.Light) { CodingProjectScreen("seedling", {}) }; composeRule.photograph("coding-project-top-wide-light") }
 
     @Test fun `project dark`() = project(Look.Dark, "dark")
 
