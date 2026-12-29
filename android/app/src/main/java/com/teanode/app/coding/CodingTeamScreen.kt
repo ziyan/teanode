@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -31,8 +32,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import com.teanode.app.ui.components.TeaNodeScreen
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,11 +64,13 @@ import com.teanode.app.ui.components.ErrorState
 import com.teanode.app.ui.components.LoadingState
 import com.teanode.app.ui.components.LocalSnackbar
 import com.teanode.app.ui.components.PullToRefresh
+import com.teanode.app.ui.components.TeaNodeScreen
 import com.teanode.kit.coding.CodingTeam
 import com.teanode.kit.coding.CodingUsageWindow
 import com.teanode.kit.coding.TeamAccount
 import com.teanode.kit.coding.TeamComputer
 import com.teanode.kit.coding.TeamProject
+import com.teanode.kit.coding.askCodingLead
 import com.teanode.kit.coding.codingSizeText
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -243,7 +247,17 @@ private fun CardCounts(countsText: String, attentionText: String?) {
 @Composable
 private fun ProjectCard(teamProject: TeamProject, observedAt: String, actions: TeamActions) {
     val navigator = LocalAppNavigator.current
+    val connection = LocalConnection.current
     var isMenuOpen by remember { mutableStateOf(false) }
+    var isAskOpen by remember { mutableStateOf(false) }
+    var askText by rememberSaveable(teamProject.id) { mutableStateOf("") }
+    val askFailedText = stringResource(R.string.coding_team_ask_lead_failed)
+    val askedText = stringResource(R.string.coding_team_lead_asked)
+    val willReadText = stringResource(R.string.coding_team_lead_will_read)
+    fun askLead(text: String) = actions.run(askFailedText, done = { isAskOpen = false; askText = "" }) {
+        val asked = connection.askCodingLead(teamProject.id, text)
+        if (asked.herdrSessionState == "working") willReadText else askedText
+    }
     TeamCard {
         Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { navigator.navigate(codingProjectRoute(teamProject.id)) }
             .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -279,9 +293,26 @@ private fun ProjectCard(teamProject: TeamProject, observedAt: String, actions: T
                 )
                 Text(parts.joinToString(" · "), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
             } else androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = { navigator.navigate(codingProjectRoute(teamProject.id)) }) { Text(stringResource(R.string.coding_team_ask_lead)) }
+            if (teamProject.lead?.herdrSessionState?.let { state -> state != "asking" } == true) {
+                OutlinedButton(onClick = { isAskOpen = true }) { Text(stringResource(R.string.coding_team_ask_lead)) }
+            }
         }
     }
+    if (isAskOpen) AlertDialog(
+        onDismissRequest = { isAskOpen = false },
+        title = { Text(stringResource(R.string.coding_team_ask_the_lead)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                teamProject.project.commonQuestions.forEach { question ->
+                    OutlinedButton(onClick = { askLead(question) }) { Text(question) }
+                }
+                OutlinedTextField(askText, onValueChange = { askText = it }, modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text(stringResource(R.string.coding_team_ask_else)) }, maxLines = 4)
+            }
+        },
+        confirmButton = { TextButton(onClick = { askLead(askText.trim()) }, enabled = askText.isNotBlank()) { Text(stringResource(R.string.coding_send)) } },
+        dismissButton = { TextButton(onClick = { isAskOpen = false }) { Text(stringResource(R.string.coding_key_cancel)) } },
+    )
 }
 
 @Composable

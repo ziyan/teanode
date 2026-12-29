@@ -34,6 +34,7 @@ import com.teanode.kit.coding.CodingProjectActivity
 import com.teanode.kit.coding.CodingProjectStep
 import com.teanode.kit.coding.TeamProject
 import kotlin.math.roundToInt
+import kotlin.math.floor
 
 /** The part of a project status shared by its card and its own page. */
 @Composable
@@ -122,12 +123,24 @@ internal fun CodingProjectActivityGraph(activity: CodingProjectActivity) {
                     Offset(stepWidth * (index + 1), size.height * (1f - (second / peak).toFloat())), strokeWidth = 3.dp.toPx())
             }
             activity.mergedAts.forEach { mergedAt ->
+                if (activity.activityStepMinutes <= 0) return@forEach
                 val start = runCatching { java.time.Instant.parse(activity.activityStartsAt).toEpochMilli() }.getOrNull() ?: return@forEach
                 val merge = runCatching { java.time.Instant.parse(mergedAt).toEpochMilli() }.getOrNull() ?: return@forEach
                 val index = (merge - start).toDouble() / (activity.activityStepMinutes * 60_000.0)
-                val x = (index / maxOf(1, values.size - 1) * size.width).toFloat().coerceIn(0f, size.width)
-                drawCircle(lineColor, radius = 4.dp.toPx(), center = Offset(x, 8.dp.toPx()))
+                val level = activityLevelAt(values, index) ?: return@forEach
+                val x = (index / maxOf(1, values.size - 1) * size.width).toFloat()
+                val y = size.height * (1f - (level / peak).toFloat().coerceIn(0f, 1f))
+                drawCircle(lineColor, radius = 4.dp.toPx(), center = Offset(x, y))
             }
         }
     }
+}
+
+internal fun activityLevelAt(values: List<Double?>, index: Double): Double? {
+    if (!index.isFinite() || index < 0 || index > values.lastIndex.toDouble()) return null
+    val beforeIndex = floor(index).toInt()
+    val before = values[beforeIndex] ?: return null
+    if (index == beforeIndex.toDouble()) return before
+    val after = values.getOrNull(beforeIndex + 1) ?: return null
+    return before + (after - before) * (index - beforeIndex)
 }

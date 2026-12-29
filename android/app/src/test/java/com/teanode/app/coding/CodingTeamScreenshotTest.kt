@@ -65,6 +65,12 @@ class CodingTeamScreenshotTest {
 
     @Test fun `garden overview dark`() { draw(Look.Dark) { CodingProjectScreen("garden", {}) }; composeRule.photograph("coding-project-garden-dark") }
 
+    @Test fun `ask lead from project card`() {
+        draw(Look.Light) { CodingSection() }
+        composeRule.onAllNodesWithText("Ask the lead").onFirst().performClick()
+        composeRule.photograph("coding-project-card-ask-lead-light")
+    }
+
     @Test fun `project menu open`() {
         draw(Look.Light) { CodingProjectScreen("garden", {}) }
         composeRule.onNodeWithContentDescription("Coding actions").performClick()
