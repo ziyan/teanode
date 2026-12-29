@@ -82,6 +82,7 @@ export interface TeamSession {
   goalReason: string
   lastAgentText: string
   lastAgentTextAt?: string | null
+  lastAgentOpeningText: string
   lastWrittenAt?: string | null
   changes: { changeLabel: string; changeUrl: string }[]
   runningCommandCount: number
@@ -232,7 +233,7 @@ const PROJECT_FIELDS = `id projectName projectKey sessionMatches leadComputerNam
   factRows { factLabel factValue } factsPublishedAt lastLookedAt`
 
 const TEAM_SESSION_FIELDS = `computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey
-  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }
+  sessionName isLead goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastAgentOpeningText lastWrittenAt changes { changeLabel changeUrl }
   runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt retiringAssignmentId
   question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript
     options { optionNumber optionLabel optionDescription herdrOptionKind } }`
@@ -809,9 +810,9 @@ function SessionRow({
           <SessionProgress session={session} />
         </td>
         <td className="coding-now">
-          {session.lastAgentText ? (
+          {session.lastAgentOpeningText ? (
             <div className="coding-now-words">
-              <Markdown text={session.lastAgentText} />
+              <Markdown text={session.lastAgentOpeningText} />
             </div>
           ) : (
             <span className="muted">{t('coding.nothingSaid')}</span>

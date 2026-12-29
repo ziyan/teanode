@@ -285,8 +285,8 @@ func TeamSessionText(session *TeamSession, now time.Time) string {
 		text += "\nasks: " + oneLine(session.Question.QuestionText, 2*teamLineCharacters)
 	case cmp.Or(session.TeamAttention, session.LeadAttention) == "goal_failed" && session.GoalReason != "":
 		text += "\nwhy: " + oneLine(session.GoalReason, 2*teamLineCharacters)
-	case session.LastAgentText != "":
-		text += "\n" + oneLine(session.LastAgentText, teamLineCharacters)
+	case session.LastAgentOpeningText != "":
+		text += "\n" + oneLine(session.LastAgentOpeningText, teamLineCharacters)
 	}
 	return text
 }

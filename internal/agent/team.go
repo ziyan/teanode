@@ -145,8 +145,12 @@ type TeamSession struct {
 	CodingGoalState      string `json:"codingGoalState"`
 	GoalReason           string `json:"goalReason"`
 	// LastAgentText is the last thing it said, in Markdown.
-	LastAgentText        string        `json:"lastAgentText"`
-	LastAgentTextAt      *time.Time    `json:"lastAgentTextAt"`
+	LastAgentText   string     `json:"lastAgentText"`
+	LastAgentTextAt *time.Time `json:"lastAgentTextAt"`
+	// LastAgentOpeningText is how that begins, for a row of a list: a
+	// paragraph in words, with links and emphasis but never a table, a list or
+	// a heading.
+	LastAgentOpeningText string        `json:"lastAgentOpeningText"`
 	LastWrittenAt        *time.Time    `json:"lastWrittenAt"`
 	Changes              []*TeamChange `json:"changes"`
 	RunningCommandCount  int           `json:"runningCommandCount"`
@@ -381,6 +385,7 @@ func (self *teamView) add(computerName string, kept *keptTeamReport, isAnswering
 			session.RepositoryURL, session.AccountKey = report.RepositoryURL, report.AccountKey
 			session.GoalText, session.CodingGoalState, session.GoalReason = report.GoalText, report.CodingGoalState, report.GoalReason
 			session.LastAgentText, session.LastAgentTextAt = linkNumbers(report.LastAgentText, report.RepositoryURL), report.LastAgentTextAt
+			session.LastAgentOpeningText = linkNumbers(messageOpeningOf(report.LastAgentText), report.RepositoryURL)
 			session.LastWrittenAt = report.LastWrittenAt
 			session.RunningCommandCount, session.OldestCommandAt = report.RunningCommandCount, report.OldestCommandAt
 			session.RunningSubagentCount = report.RunningSubagentCount

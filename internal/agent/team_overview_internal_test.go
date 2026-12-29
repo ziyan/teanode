@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
@@ -251,5 +252,24 @@ func TestTheStatusCardShowsWhatTheLeadReported(t *testing.T) {
 	forged := &models.AgentFeedItem{FeedCardLayout: models.FeedLayoutProject, FeedSourceKind: models.FeedSourceAgent, LayoutContent: items[0].LayoutContent}
 	if err := normalizeFeedLayout(forged); err == nil {
 		t.Fatal("a status card made by somebody else is refused")
+	}
+}
+
+func TestARowShowsHowAMessageBegins(t *testing.T) {
+	t.Parallel()
+	long := strings.TrimSpace(strings.Repeat("The oven is in and warm. ", 6))
+	for said, want := range map[string]string{
+		long + "\n\n| Part | State |\n|---|---|\n| Oven | done |":                                                      long,
+		"The oven is in:\n- warm\n- clean":                                                                             "The oven is in:",
+		"## Today\n\nThe **oven** is in,\nsee [#12](https://github.com/example/kitchen/pull/12).\n\nThe sink is next.": "The **oven** is in, see [#12](https://github.com/example/kitchen/pull/12). The sink is next.",
+		"| Part | State |\n|---|---|\n| Oven | done |":                                                                 "Part · State Oven · done",
+		"": "",
+	} {
+		if got := messageOpeningOf(said); got != want {
+			t.Errorf("%q begins with %q instead of %q", said, got, want)
+		}
+	}
+	if got := messageOpeningOf(strings.Repeat("The [oven](https://github.com/example/kitchen/pull/12) is in. ", 20)); utf8.RuneCountInString(got) > openingCharacters+1 || strings.Contains(got, "](") {
+		t.Errorf("a long one is cut in plain words: %q", got)
 	}
 }

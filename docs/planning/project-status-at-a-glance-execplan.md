@@ -104,6 +104,15 @@ merge; the question, answerable in place; "Next: the lights, about 2 h"; and
 `headlineText` the card's `body` stands in its place. The fact rows stay. An
 app that does not know the layout shows the body.
 
+## What a row says of a session
+
+A row of a list shows `lastAgentOpeningText`, how the session's last message begins:
+one paragraph in words with links and emphasis, three lines at most. A whole
+message in a row draws its tables and lists into a narrow column and cuts them in the
+middle. The whole message (`lastAgentText`) stays in the lead's panel on the
+project's page. An older server has no such field: then the row shows the first
+paragraph of `lastAgentText`.
+
 ## Interrupting a session
 
 A coding session's page (web and both apps) has a round stop button beside the

@@ -105,6 +105,7 @@ type TeamSession struct {
 	GoalReason           string              `json:"goalReason"`
 	LastAgentText        string              `json:"lastAgentText"`
 	LastAgentTextAt      *time.Time          `json:"lastAgentTextAt"`
+	LastAgentOpeningText string              `json:"lastAgentOpeningText"`
 	LastWrittenAt        *time.Time          `json:"lastWrittenAt"`
 	Changes              []*TeamChange       `json:"changes"`
 	RunningCommandCount  int                 `json:"runningCommandCount"`
@@ -311,7 +312,7 @@ const (
   headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt }`
 
 	teamSessionFields = `{ computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey sessionName isLead
-  goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }
+  goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastAgentOpeningText lastWrittenAt changes { changeLabel changeUrl }
   runningCommandCount oldestCommandAt runningSubagentCount teamAttention leadAttention progressFraction progressText progressReportedAt retiringAssignmentId
   question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } } }`
 

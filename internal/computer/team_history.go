@@ -216,10 +216,16 @@ func (self *codingHistory) addChangeURL(changeUrl string) {
 // cutText is the first characters of a text with its lines as they are, since
 // a list in one line cannot be read.
 func cutText(text string, most int) string {
-	if characters := []rune(text); len(characters) > most {
-		return string(characters[:most]) + "…"
+	characters := []rune(text)
+	if len(characters) <= most {
+		return text
 	}
-	return text
+	cut := string(characters[:most])
+	// Half a row would be drawn as a broken table: it ends at a whole one.
+	if index := strings.LastIndex(cut, "\n"); index >= 0 && strings.HasPrefix(strings.TrimSpace(cut[index:]), "|") {
+		return cut[:index] + "\n\n…"
+	}
+	return cut + "…"
 }
 
 // fill puts what is known on a session's report.

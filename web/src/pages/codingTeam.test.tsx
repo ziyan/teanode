@@ -41,6 +41,7 @@ function sessionOf(fields: Partial<TeamSession>): TeamSession {
     codingGoalState: '',
     goalReason: '',
     lastAgentText: '',
+    lastAgentOpeningText: '',
     changes: [],
     runningCommandCount: 0,
     runningSubagentCount: 0,
@@ -73,6 +74,7 @@ const teamProject: TeamProject = {
     sessionOf({
       isLead: true,
       lastAgentText: 'Two beds are left.',
+      lastAgentOpeningText: 'Two beds are left.',
       progressFraction: 0.6,
       progressText: 'Raking the third bed',
     }),

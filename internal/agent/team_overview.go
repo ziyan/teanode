@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -464,4 +465,44 @@ func activityOf(samples []*models.CodingProjectSample, workItems []*TeamWorkItem
 	}
 	slices.SortFunc(activity.MergedAts, time.Time.Compare)
 	return activity
+}
+
+const (
+	// openingCharacters is how much of a message a row shows, and
+	// openingEnoughCharacters after how many no other paragraph is added.
+	openingCharacters       = 280
+	openingEnoughCharacters = 100
+)
+
+// blockLinePattern is a line that begins something other than a paragraph: a
+// heading, a list item, a quote, a table, a fence or a rule.
+var blockLinePattern = regexp.MustCompile("^(#{1,6}\\s|[-*+]\\s|\\d+[.)]\\s|>|\\||```|~~~|(?:-{3,}|\\*{3,}|_{3,})$)")
+
+// messageOpeningOf is how a Markdown message begins, on one line: its first words that
+// are a paragraph, or the first ones in plain words when it has none.
+func messageOpeningOf(markdown string) string {
+	opening := ""
+	for _, block := range strings.Split(strings.ReplaceAll(markdown, "\r\n", "\n"), "\n\n") {
+		var words []string
+		isParagraph := true
+		for _, line := range strings.Split(block, "\n") {
+			if line = strings.TrimSpace(line); blockLinePattern.MatchString(line) {
+				isParagraph = false
+				break
+			}
+			words = append(words, strings.Fields(line)...)
+		}
+		opening = strings.TrimSpace(opening + " " + strings.Join(words, " "))
+		if opening != "" && (!isParagraph || utf8.RuneCountInString(opening) >= openingEnoughCharacters) {
+			break
+		}
+	}
+	if opening == "" {
+		opening = strings.Join(strings.Fields(models.PlainText(markdown)), " ")
+	}
+	if utf8.RuneCountInString(opening) > openingCharacters {
+		// In plain words, so that the cut lands in no link.
+		opening = cutMarked(strings.Join(strings.Fields(models.PlainText(opening)), " "), openingCharacters)
+	}
+	return opening
 }
