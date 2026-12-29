@@ -246,7 +246,7 @@ func findProgram(home, name string) string {
 	if path, err := exec.LookPath(name); err == nil {
 		return path
 	}
-	for _, directory := range []string{filepath.Join(home, ".local", "bin"), filepath.Join(home, "bin"), "/usr/local/bin", "/opt/homebrew/bin", "/home/linuxbrew/.linuxbrew/bin"} {
+	for _, directory := range []string{filepath.Join(home, ".local", "bin"), filepath.Join(home, "bin"), "/usr/local/bin", "/opt/homebrew/bin", filepath.Join("/home", "linuxbrew", ".linuxbrew", "bin")} {
 		path := filepath.Join(directory, name)
 		if information, err := os.Stat(path); err == nil && !information.IsDir() && information.Mode()&0o111 != 0 {
 			return path

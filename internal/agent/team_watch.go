@@ -282,7 +282,7 @@ func (self *Agent) tellCodingWatchers(ctx context.Context, now time.Time) {
 type watchLook struct {
 	watch      *models.CodingWatch
 	seenStates map[string]string
-	news       []string
+	newsLines  []string
 	isOver     bool
 }
 
@@ -313,7 +313,7 @@ func (self *Agent) tellWatchersOf(ctx context.Context, agentId string, view *tea
 		if look == nil {
 			continue
 		}
-		if len(look.news) == 0 {
+		if len(look.newsLines) == 0 {
 			if look.isOver || !maps.Equal(look.seenStates, watch.SeenStates) {
 				self.keepWatchLook(ctx, agentId, look, now)
 			}
@@ -327,7 +327,7 @@ func (self *Agent) tellWatchersOf(ctx context.Context, agentId string, view *tea
 	for _, watcher := range watchers {
 		var news []string
 		for _, look := range looksOf[watcher] {
-			for _, each := range look.news {
+			for _, each := range look.newsLines {
 				if !slices.Contains(news, each) {
 					news = append(news, each)
 				}
@@ -386,7 +386,7 @@ func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamVi
 		look.seenStates[watch.ChangeURL] = state
 		if state != watch.SeenStates[watch.ChangeURL] {
 			if news := changeNewsOf(watch.ChangeURL, state); news != "" {
-				look.news = append(look.news, news)
+				look.newsLines = append(look.newsLines, news)
 			}
 		}
 		look.isOver = state == watchStateMerged || state == watchStateClosed
@@ -400,11 +400,11 @@ func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamVi
 			}
 			maps.Copy(look.seenStates, watch.SeenStates)
 			self.lookAtGone(look, key, watch.TargetName, now)
-			look.isOver = len(look.news) > 0
+			look.isOver = len(look.newsLines) > 0
 			return look
 		}
 		self.lookAtSession(look, target)
-		look.isOver = len(look.news) > 0
+		look.isOver = len(look.newsLines) > 0
 		return look
 	}
 	// A project: only its lead is told, and one that leads no more is not.
@@ -443,7 +443,7 @@ func (self *Agent) lookAtSession(look *watchLook, session *TeamSession) {
 	look.seenStates[key] = state
 	seen, isSeen := look.watch.SeenStates[key]
 	if state != watchStateWorking && isSeen && state != seen {
-		look.news = append(look.news, watchNewsOf(session))
+		look.newsLines = append(look.newsLines, watchNewsOf(session))
 	}
 }
 
@@ -458,7 +458,7 @@ func (self *Agent) lookAtGone(look *watchLook, key, name string, now time.Time) 
 	}
 	if now.Sub(goneAt) >= watchGoneAfter {
 		look.seenStates[key] = watchStateGone
-		look.news = append(look.news, name+" is gone")
+		look.newsLines = append(look.newsLines, name+" is gone")
 	}
 }
 

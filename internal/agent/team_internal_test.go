@@ -145,7 +145,7 @@ func newTeamFixture(t *testing.T) *teamFixture {
 	spokenAt := time.Now().Add(-time.Minute).Truncate(time.Second)
 	session := func(paneId, name, state, directory string) (*computer.HerdrSession, *computer.CodingSessionReport) {
 		repositoryUrl := kitchenRepository
-		if directory != "/home/robin/kitchen" {
+		if directory != "/srv/robin/kitchen" {
 			repositoryUrl = "https://github.com/example/garden"
 		}
 		return &computer.HerdrSession{PaneID: paneId, PaneName: "workspace " + paneId, CodingAgentKind: computer.CodingAgentKindClaude, CodingSessionID: "session-" + paneId,
@@ -157,8 +157,8 @@ func newTeamFixture(t *testing.T) *teamFixture {
 			UsageWindows: []*computer.CodingUsageWindow{{WindowMinutes: 10080, UsedPercent: 95, ResetsAt: pointerTo(time.Now().Add(time.Hour))}}}},
 		health: &computer.ComputerHealth{CoreCount: 8, Disks: []*computer.ComputerDisk{}}}
 	for _, each := range [][4]string{
-		{"p1", "Planner", computer.HerdrSessionStateIdle, "/home/robin/kitchen"}, {"p2", "Oven", computer.HerdrSessionStateWorking, "/home/robin/kitchen"},
-		{"p3", "Sink", computer.HerdrSessionStateIdle, "/home/robin/kitchen"}, {"p4", "Shed", computer.HerdrSessionStateIdle, "/home/robin/garden"},
+		{"p1", "Planner", computer.HerdrSessionStateIdle, "/srv/robin/kitchen"}, {"p2", "Oven", computer.HerdrSessionStateWorking, "/srv/robin/kitchen"},
+		{"p3", "Sink", computer.HerdrSessionStateIdle, "/srv/robin/kitchen"}, {"p4", "Shed", computer.HerdrSessionStateIdle, "/srv/robin/garden"},
 	} {
 		listed, report := session(each[0], each[1], each[2], each[3])
 		world.sessions = append(world.sessions, listed)
@@ -166,7 +166,7 @@ func newTeamFixture(t *testing.T) *teamFixture {
 	}
 	fixture := &teamFixture{alertFixture: newAlertFixtureWith(t, "", "UTC"), world: world}
 	fixture.worker.AttachComputer(fixture.agent.ID, &fakeComputer{agent: fixture.worker, agentId: fixture.agent.ID, answers: world.answer},
-		ComputerIdentity{Name: "laptop", System: "linux", Home: "/home/robin", Features: []string{computer.FeatureHerdr, computer.FeatureCodingTeam}})
+		ComputerIdentity{Name: "laptop", System: "linux", Home: "/srv/robin", Features: []string{computer.FeatureHerdr, computer.FeatureCodingTeam}})
 	project, err := fixture.worker.SaveCodingProject(t.Context(), fixture.agent.ID, "", &CodingProjectChange{
 		ProjectName: pointerTo("Kitchen"), SessionMatches: &[]string{"github.com/example/kitchen"}, LeadComputerName: pointerTo("laptop"), LeadPaneID: pointerTo("Planner"),
 	}, true)
@@ -442,8 +442,8 @@ func TestAPullRequestIsWatchedUntilItIsMerged(t *testing.T) {
 	}
 	now := time.Now()
 	for index, step := range []struct {
-		change func()
-		news   string
+		change   func()
+		newsLine string
 	}{
 		{func() {}, ""},
 		{func() { change.ChangeChecksState = computer.ChangeChecksFailed }, "failed"},
@@ -459,8 +459,8 @@ func TestAPullRequestIsWatchedUntilItIsMerged(t *testing.T) {
 		fixture.world.change(step.change)
 		fixture.look(now.Add(time.Duration(index) * time.Minute))
 		typed := fixture.world.said()
-		if (step.news == "" && len(typed) != 0) || (step.news != "" && (len(typed) != 1 || !strings.Contains(typed[0], step.news))) {
-			t.Fatalf("step %d: %q instead of %q", index, typed, step.news)
+		if (step.newsLine == "" && len(typed) != 0) || (step.newsLine != "" && (len(typed) != 1 || !strings.Contains(typed[0], step.newsLine))) {
+			t.Fatalf("step %d: %q instead of %q", index, typed, step.newsLine)
 		}
 	}
 }
@@ -556,7 +556,7 @@ func TestALeadThatIsGoneIsOpenedAgain(t *testing.T) {
 		t.Fatal("not at once: herdr may only be restarting")
 	}
 	fixture.look(now.Add(5 * time.Minute))
-	if len(fixture.world.opened) != 1 || fixture.world.opened[0].ResumeCodingSessionID != "session-p1" || fixture.world.opened[0].Directory != "/home/robin/kitchen" {
+	if len(fixture.world.opened) != 1 || fixture.world.opened[0].ResumeCodingSessionID != "session-p1" || fixture.world.opened[0].Directory != "/srv/robin/kitchen" {
 		t.Fatalf("opened with its conversation, where it was: %+v", fixture.world.opened)
 	}
 	fixture.look(now.Add(10 * time.Minute))
@@ -593,7 +593,7 @@ func TestWhatIsLeftSaysWhoWorksOnIt(t *testing.T) {
 func TestASessionIsToldItsPartAsItStarts(t *testing.T) {
 	fixture := newTeamFixture(t)
 	role := func(paneId string, remotes ...string) string {
-		return fixture.worker.codingTeamRole(t.Context(), fixture.agent.ID, &CodingRequest{ComputerName: "laptop", PaneID: paneId, Directory: "/home/robin/new", RemoteURLs: remotes})
+		return fixture.worker.codingTeamRole(t.Context(), fixture.agent.ID, &CodingRequest{ComputerName: "laptop", PaneID: paneId, Directory: "/srv/robin/new", RemoteURLs: remotes})
 	}
 	if said := role("p1"); !strings.HasPrefix(said, "You lead the project Kitchen (KIT)") {
 		t.Fatalf("the lead: %q", said)

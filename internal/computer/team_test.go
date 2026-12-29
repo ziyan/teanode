@@ -139,7 +139,7 @@ func TestTheRepositoryPageHasNoCredentials(t *testing.T) {
 
 func TestTheDiskOfTheHomeDirectoryComesFirst(t *testing.T) {
 	disks := []*ComputerDisk{{MountPath: "/"}, {MountPath: "/data"}, {MountPath: "/home"}}
-	orderDisks(disks, "/home/robin")
+	orderDisks(disks, filepath.Join("/home", "robin"))
 	if disks[0].MountPath != "/home" || disks[1].MountPath != "/" || disks[2].MountPath != "/data" {
 		t.Fatalf("order: %s %s %s", disks[0].MountPath, disks[1].MountPath, disks[2].MountPath)
 	}
