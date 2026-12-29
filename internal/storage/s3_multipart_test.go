@@ -92,7 +92,7 @@ func (self *fakeMultipartObjectStore) RoundTrip(request *http.Request) (*http.Re
 		self.putObjectBody, _ = io.ReadAll(request.Body)
 		return respond(200, "")
 	}
-	return nil, fmt.Errorf("fixture object store did not expect %s %s", request.Method, request.URL)
+	return nil, fmt.Errorf("storage: fixture object store did not expect %s %s", request.Method, request.URL)
 }
 
 func newFakeMultipartStorage(fake *fakeMultipartObjectStore) *s3Storage {

@@ -75,7 +75,7 @@ func TestAChangeOfPasswordsPutsBackTheLockTimeout(test *testing.T) {
 		test.Errorf("after the change lock_timeout is %q, expected %q", got, before)
 	}
 
-	refusal := errors.New("refused")
+	refusal := errors.New("db: refused")
 	if err := runPasswordsChange(tx, func() error {
 		if err := limitPasswordsLockWait(tx); err != nil {
 			return err

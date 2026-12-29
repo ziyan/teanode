@@ -184,7 +184,7 @@ func TestExchangeRateFetchThatHangsIsBounded(t *testing.T) {
 			return err
 		}
 		if !isLocked {
-			return errors.New("the fetch lock is held while the ECB is being asked")
+			return errors.New("rates: the fetch lock is held while the ECB is being asked")
 		}
 		return nil
 	}); err != nil {

@@ -17,7 +17,7 @@ func TestAliasUsageCountsOnlyCommittedDeliveries(test *testing.T) {
 	domain := &models.Domain{ID: "fixture-domain", Domain: "example.com", Aliases: []*models.Alias{{
 		ID: "fixture-alias", Kind: models.AliasKindEmail, Email: "destination@example.net",
 	}}}
-	injectedErr := errors.New("delivery transaction failed")
+	injectedErr := errors.New("mx: delivery transaction failed")
 	for _, shouldFail := range []bool{true, false} {
 		err := database.Transaction(func(transaction db.Transaction) error {
 			mail, err := transaction.CreateMail(&models.Mail{Size: 64, ReceivedAt: time.Now()}, nil)
@@ -32,7 +32,7 @@ func TestAliasUsageCountsOnlyCommittedDeliveries(test *testing.T) {
 				return err
 			}
 			if len(exchange.aliasUsagesMap) != 0 {
-				return errors.New("usage changed before delivery commit")
+				return errors.New("mx: usage changed before delivery commit")
 			}
 			if shouldFail {
 				return injectedErr

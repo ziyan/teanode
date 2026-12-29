@@ -167,7 +167,7 @@ func TestAudioChunkWriterBoundsUnknownDurationAndStopsOnStorageFailure(test *tes
 	if _, err := writer.Write(make([]byte, 202)); err == nil {
 		test.Fatal("unknown-duration audio exceeded its bound")
 	}
-	storageError := errors.New("fixture storage unavailable")
+	storageError := errors.New("recording: fixture storage unavailable")
 	writer = &audioChunkWriter{ctx: test.Context(), maximumSampleCount: 100, chunkSampleCount: 50, acceptChunk: func(*DecodedAudioChunk) error { return storageError }}
 	if _, err := writer.Write(make([]byte, 100)); !errors.Is(err, storageError) {
 		test.Fatal("storage failure was ignored", err)
