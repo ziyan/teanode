@@ -13,6 +13,7 @@ type AgentHerdrSession struct {
 	Computer          string              `json:"computer"`
 	PaneID            string              `json:"paneId"`
 	PaneName          string              `json:"paneName"`
+	OpenPlacement     string              `json:"openPlacement,omitempty"`
 	WorkspaceID       string              `json:"workspaceId"`
 	WorkspaceLabel    string              `json:"workspaceLabel"`
 	WorkspaceNumber   int                 `json:"workspaceNumber"`
@@ -203,7 +204,7 @@ const (
 		WatchAgentHerdrSession(computer: $computer, paneId: $paneId, conversationId: $conversationId) { ` + HerdrSessionFields + ` }
 	}`
 	DocumentOpenAgentHerdrSession = `mutation ($computer: String, $directory: String, $codingAgentKind: String, $agentName: String, $shouldSkipPermissions: Boolean, $paneId: String) {
-		OpenAgentHerdrSession(computer: $computer, directory: $directory, codingAgentKind: $codingAgentKind, agentName: $agentName, shouldSkipPermissions: $shouldSkipPermissions, paneId: $paneId) { ` + HerdrSessionFields + ` }
+		OpenAgentHerdrSession(computer: $computer, directory: $directory, codingAgentKind: $codingAgentKind, agentName: $agentName, shouldSkipPermissions: $shouldSkipPermissions, paneId: $paneId) { openPlacement ` + HerdrSessionFields + ` }
 	}`
 	DocumentFocusAgentHerdrSession = `mutation ($computer: String, $paneId: String!) {
 		FocusAgentHerdrSession(computer: $computer, paneId: $paneId) { ` + HerdrSessionFields + ` }

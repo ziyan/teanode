@@ -1095,3 +1095,18 @@ func TestASessionRetiresOnceItIsDone(t *testing.T) {
 		t.Fatal("taken back, it is not closed")
 	}
 }
+
+func TestProjectNeighborPrefersFolderThenLeadOnTheChosenComputer(t *testing.T) {
+	t.Parallel()
+	sessions := []*TeamSession{
+		{ComputerName: "other", PaneID: "away", WorkingDirectory: "/work/copy"},
+		{ComputerName: "desk", PaneID: "first"},
+		{ComputerName: "desk", PaneID: "lead", IsLead: true},
+		{ComputerName: "desk", PaneID: "same", WorkingDirectory: "/work/copy"},
+	}
+	for index, expected := range []string{"", "", "first", "lead", "same"} {
+		if paneId := projectNeighbor(sessions[:index], "desk", "/work/copy"); paneId != expected {
+			t.Errorf("with %d sessions got %q, want %q", index, paneId, expected)
+		}
+	}
+}
