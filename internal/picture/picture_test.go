@@ -305,8 +305,8 @@ func TestScaleTypesAgree(t *testing.T) {
 	reference := Scale(genericPicture{decoded}, 40).(*image.RGBA)
 	for name, source := range map[string]image.Image{
 		"YCbCr": decoded,
-		"RGBA":  toRgba(decoded),
-		"NRGBA": toNrgba(decoded),
+		"RGBA":  convertToPremultipliedColor(decoded),
+		"NRGBA": convertToStraightAlphaColor(decoded),
 	} {
 		scaled := Scale(source, 40).(*image.RGBA)
 		if scaled.Bounds() != reference.Bounds() {
@@ -463,7 +463,7 @@ func gradientPicture(width, height int) *image.RGBA {
 	return picture
 }
 
-func toRgba(source image.Image) *image.RGBA {
+func convertToPremultipliedColor(source image.Image) *image.RGBA {
 	converted := image.NewRGBA(source.Bounds())
 	for row := 0; row < source.Bounds().Dy(); row++ {
 		for column := 0; column < source.Bounds().Dx(); column++ {
@@ -473,7 +473,7 @@ func toRgba(source image.Image) *image.RGBA {
 	return converted
 }
 
-func toNrgba(source image.Image) *image.NRGBA {
+func convertToStraightAlphaColor(source image.Image) *image.NRGBA {
 	converted := image.NewNRGBA(source.Bounds())
 	for row := 0; row < source.Bounds().Dy(); row++ {
 		for column := 0; column < source.Bounds().Dx(); column++ {

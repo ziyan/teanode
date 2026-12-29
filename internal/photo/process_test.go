@@ -358,7 +358,7 @@ func TestAPictureDateWithNoOffsetIsAClockReadingInTheOwnersZone(test *testing.T)
 	}
 }
 
-func TestAPNGWithoutMetadataGetsASizeAndPreviewsAndNoDate(test *testing.T) {
+func TestPNGWithoutMetadataGetsASizeAndPreviewsAndNoDate(test *testing.T) {
 	fixture := newFixture(test)
 	var encoded bytes.Buffer
 	if err := png.Encode(&encoded, quadrants(30, 20)); err != nil {

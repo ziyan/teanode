@@ -20,9 +20,9 @@ type literal struct {
 
 func (self literal) Size() int64 { return self.Reader.Size() }
 
-// iOSNote is a note as a phone's Notes app appends one: a single HTML part,
+// noteForPhone is a note as a phone's Notes app appends one: a single HTML part,
 // the note's identity in its own header, and a Message-ID that is not it.
-const ioSNote = "From: writer@example.com\r\n" +
+const noteForPhone = "From: writer@example.com\r\n" +
 	"Content-Type: text/html; charset=utf-8\r\n" +
 	"Content-Transfer-Encoding: 7bit\r\n" +
 	"Subject: First line\r\n" +
@@ -56,7 +56,7 @@ func TestAppendedNoteIsStoredAsANote(test *testing.T) {
 	test.Cleanup(func() { _ = spool.Close() })
 	current := &session{settings: &Settings{Database: database, Storage: spool}, mailbox: mailbox, canWrite: true, checkedAt: time.Now()}
 
-	appended, err := current.Append("Notes", literal{bytes.NewReader([]byte(ioSNote))}, &goimap.AppendOptions{Flags: []goimap.Flag{goimap.FlagSeen}})
+	appended, err := current.Append("Notes", literal{bytes.NewReader([]byte(noteForPhone))}, &goimap.AppendOptions{Flags: []goimap.Flag{goimap.FlagSeen}})
 	if err != nil || appended == nil {
 		test.Fatalf("append=%+v, %v", appended, err)
 	}

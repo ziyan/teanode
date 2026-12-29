@@ -150,7 +150,7 @@ func TestImportFinanceCredentialNeverEndsTheLinkAtPlaid(test *testing.T) {
 
 // A SimpleFIN credential claimed elsewhere is checked for its shape before
 // anything is sent, proved by the bridge, and named for its institution.
-func TestImportFinanceCredentialThroughSimpleFin(test *testing.T) {
+func TestImportFinanceCredentialThroughSimpleFIN(test *testing.T) {
 	fixture := newFinanceFixture(test, true)
 	for _, refused := range []string{
 		"http://person:" + inventedSimpleFinPassword + "@bridge.example.net/simplefin",

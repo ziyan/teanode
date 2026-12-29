@@ -15,7 +15,7 @@ import (
 // A fake OpenAI-compatible server: records the last request body and
 // answers with fixed shapes, so the client's encoding and decoding are both
 // checked without the network.
-func fakeOpenAi(t *testing.T, requests *[]map[string]any) *httptest.Server {
+func fakeModelProviderServer(t *testing.T, requests *[]map[string]any) *httptest.Server {
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Header.Get("Authorization") != "Bearer key-1" {
@@ -62,7 +62,7 @@ func fakeOpenAi(t *testing.T, requests *[]map[string]any) *httptest.Server {
 
 func TestOpenAIChatToolCallsAndUsage(t *testing.T) {
 	var requests []map[string]any
-	server := fakeOpenAi(t, &requests)
+	server := fakeModelProviderServer(t, &requests)
 	defer server.Close()
 	provider, err := chatFor("openai", server.URL+"/v1", "key-1")
 	if err != nil {
@@ -104,7 +104,7 @@ func TestOpenAIChatToolCallsAndUsage(t *testing.T) {
 
 func TestOpenAIChatPlainAnswer(t *testing.T) {
 	var requests []map[string]any
-	server := fakeOpenAi(t, &requests)
+	server := fakeModelProviderServer(t, &requests)
 	defer server.Close()
 	provider, _ := chatFor("openai", server.URL+"/v1", "key-1")
 	response, err := provider.Chat(context.Background(), &ChatRequest{Model: "m", Messages: []ChatMessage{{Role: RoleUser, Content: "hi"}}})
@@ -118,7 +118,7 @@ func TestOpenAIChatPlainAnswer(t *testing.T) {
 
 func TestOpenAIStreamAssemblesTextAndToolCalls(t *testing.T) {
 	var requests []map[string]any
-	server := fakeOpenAi(t, &requests)
+	server := fakeModelProviderServer(t, &requests)
 	defer server.Close()
 	provider, _ := chatFor("openai", server.URL+"/v1", "key-1")
 	events, err := provider.ChatStream(context.Background(), &ChatRequest{Model: "m", Messages: []ChatMessage{{Role: RoleUser, Content: "hi"}}})
@@ -156,7 +156,7 @@ func TestOpenAIStreamAssemblesTextAndToolCalls(t *testing.T) {
 
 func TestOpenAIListModelsAndEmbed(t *testing.T) {
 	var requests []map[string]any
-	server := fakeOpenAi(t, &requests)
+	server := fakeModelProviderServer(t, &requests)
 	defer server.Close()
 	provider, _ := chatFor("openai", server.URL+"/v1", "key-1")
 	models, err := provider.ListModels(context.Background())
@@ -180,7 +180,7 @@ func TestOpenAIListModelsAndEmbed(t *testing.T) {
 // travels with the model's name wherever a vector is kept.
 func TestEmbeddingAsksForAWidthWhenOneIsWanted(t *testing.T) {
 	var requests []map[string]any
-	server := fakeOpenAi(t, &requests)
+	server := fakeModelProviderServer(t, &requests)
 	defer server.Close()
 	provider, _ := chatFor("openai", server.URL+"/v1", "key-1")
 	if _, _, err := provider.(Embedder).Embed(context.Background(), EmbedRequest{
@@ -205,7 +205,7 @@ func TestEmbeddingAsksForAWidthWhenOneIsWanted(t *testing.T) {
 
 func TestOpenAIErrorsCarryTheProvidersMessage(t *testing.T) {
 	var requests []map[string]any
-	server := fakeOpenAi(t, &requests)
+	server := fakeModelProviderServer(t, &requests)
 	defer server.Close()
 	provider, _ := chatFor("openai", server.URL+"/v1", "wrong")
 	_, err := provider.ListModels(context.Background())

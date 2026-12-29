@@ -30,7 +30,7 @@ import (
 //
 // This asks the listener what it says about itself, which is the whole of
 // the bug: nothing here needs a database, a mailbox or a password.
-func TestTheImplicitTLSPortDoesNotAskForStarttls(t *testing.T) {
+func TestImplicitTLSPortDoesNotAskForStartTLS(t *testing.T) {
 	t.Parallel()
 
 	certificate := selfSigned(t)

@@ -928,9 +928,9 @@ func TestLocationDistancesAreInMilesForAPersonWhoReadsThem(test *testing.T) {
 func TestDistanceWordsFollowTheUnits(test *testing.T) {
 	test.Parallel()
 	for _, scenario := range []struct {
-		distanceMeters float64
-		isUsUnits      bool
-		want           string
+		distanceMeters     float64
+		usesCustomaryUnits bool
+		want               string
 	}{
 		{40, false, "40 m"},
 		{640, false, "0.6 km"},
@@ -940,8 +940,8 @@ func TestDistanceWordsFollowTheUnits(test *testing.T) {
 		{170, true, "0.1 mi"},
 		{12440, true, "7.7 mi"},
 	} {
-		if got := distanceWords(scenario.distanceMeters, scenario.isUsUnits); got != scenario.want {
-			test.Errorf("%v meters, US units %v: %q, not %q", scenario.distanceMeters, scenario.isUsUnits, got, scenario.want)
+		if got := distanceWords(scenario.distanceMeters, scenario.usesCustomaryUnits); got != scenario.want {
+			test.Errorf("%v meters, US units %v: %q, not %q", scenario.distanceMeters, scenario.usesCustomaryUnits, got, scenario.want)
 		}
 	}
 }

@@ -57,7 +57,7 @@ func (self *simpleFinTestServer) credential() string {
 	return address.String()
 }
 
-func TestSimpleFinClaim(t *testing.T) {
+func TestSimpleFINClaim(t *testing.T) {
 	testServer := newSimpleFinTestServer(t, func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodPost || request.URL.Path != "/claim/token-example" {
 			http.NotFound(writer, request)
@@ -91,7 +91,7 @@ func TestSimpleFinClaim(t *testing.T) {
 	}
 }
 
-func TestSimpleFinClaimRefusals(t *testing.T) {
+func TestSimpleFINClaimRefusals(t *testing.T) {
 	testServer := newSimpleFinTestServer(t, func(writer http.ResponseWriter, request *http.Request) {
 		writer.WriteHeader(http.StatusForbidden)
 	})
@@ -128,7 +128,7 @@ func simpleFinAccountSetFor(transactions []string, extra string) string {
 		"transactions":[` + strings.Join(transactions, ",") + `]}]}`
 }
 
-func TestSimpleFinFirstSyncReadsTwoWindows(t *testing.T) {
+func TestSimpleFINFirstSyncReadsTwoWindows(t *testing.T) {
 	older := simpleFinTestNow.Add(-60 * 24 * time.Hour).Unix()
 	newer := simpleFinTestNow.Add(-2 * 24 * time.Hour).Unix()
 	testServer := newSimpleFinTestServer(t, func(writer http.ResponseWriter, request *http.Request) {
@@ -232,7 +232,7 @@ func TestSimpleFinFirstSyncReadsTwoWindows(t *testing.T) {
 	}
 }
 
-func TestSimpleFinIncrementalSync(t *testing.T) {
+func TestSimpleFINIncrementalSync(t *testing.T) {
 	cursorTime := simpleFinTestNow.Add(-3 * 24 * time.Hour)
 	testServer := newSimpleFinTestServer(t, func(writer http.ResponseWriter, request *http.Request) {
 		_, _ = fmt.Fprint(writer, simpleFinAccountSetFor([]string{
@@ -268,7 +268,7 @@ func TestSimpleFinIncrementalSync(t *testing.T) {
 // The window starts at the account furthest behind, so an institution that
 // failed for a while is read over its gap, and an account quiet through a
 // sync that warned of nothing is read up to now.
-func TestSimpleFinWindowStartsAtTheAccountFurthestBehind(t *testing.T) {
+func TestSimpleFINWindowStartsAtTheAccountFurthestBehind(t *testing.T) {
 	testServer := newSimpleFinTestServer(t, func(writer http.ResponseWriter, request *http.Request) {
 		_, _ = fmt.Fprint(writer, simpleFinAccountSetFor(nil, ""))
 	})
@@ -292,7 +292,7 @@ func TestSimpleFinWindowStartsAtTheAccountFurthestBehind(t *testing.T) {
 
 // An account the cursor does not know is read from as far back as the
 // bridge keeps, not from the other accounts' window.
-func TestSimpleFinReadsTheHistoryOfANewAccount(t *testing.T) {
+func TestSimpleFINReadsTheHistoryOfANewAccount(t *testing.T) {
 	testServer := newSimpleFinTestServer(t, func(writer http.ResponseWriter, request *http.Request) {
 		_, _ = fmt.Fprint(writer, simpleFinAccountSetFor(nil, ""))
 	})
@@ -317,7 +317,7 @@ func TestSimpleFinReadsTheHistoryOfANewAccount(t *testing.T) {
 	}
 }
 
-func TestSimpleFinSyncKeepsGoingPastABadTransaction(t *testing.T) {
+func TestSimpleFINSyncKeepsGoingPastABadTransaction(t *testing.T) {
 	testServer := newSimpleFinTestServer(t, func(writer http.ResponseWriter, request *http.Request) {
 		_, _ = fmt.Fprint(writer, simpleFinAccountSetFor([]string{
 			`{"id":"transaction-bad","posted":1,"amount":"1,000.00","description":"BAD AMOUNT"}`,
@@ -337,7 +337,7 @@ func TestSimpleFinSyncKeepsGoingPastABadTransaction(t *testing.T) {
 	}
 }
 
-func TestSimpleFinRefusedCredential(t *testing.T) {
+func TestSimpleFINRefusedCredential(t *testing.T) {
 	testServer := newSimpleFinTestServer(t, func(writer http.ResponseWriter, request *http.Request) {
 		writer.WriteHeader(http.StatusForbidden)
 	})
@@ -362,7 +362,7 @@ func TestSimpleFinRefusedCredential(t *testing.T) {
 // A posted transaction keeps the UTC day the bridge stood for; a pending
 // one, which has only a moment, takes that moment's day in the person's
 // time zone. A balance is not signed the way Plaid's is.
-func TestSimpleFinDaysAndBalanceSign(t *testing.T) {
+func TestSimpleFINDaysAndBalanceSign(t *testing.T) {
 	// Half past three in the morning UTC on the 20th is still the 19th
 	// eight hours west of Greenwich.
 	earlyMorning := time.Date(2026, 9, 20, 3, 30, 0, 0, time.UTC).Unix()
@@ -393,7 +393,7 @@ func TestSimpleFinDaysAndBalanceSign(t *testing.T) {
 	}
 }
 
-func TestSimpleFinRefusesUnusableCredentials(t *testing.T) {
+func TestSimpleFINRefusesUnusableCredentials(t *testing.T) {
 	simpleFin := NewSimpleFIN()
 	for _, credential := range []string{
 		"",
@@ -407,7 +407,7 @@ func TestSimpleFinRefusesUnusableCredentials(t *testing.T) {
 	}
 }
 
-func TestSimpleFinAccountKind(t *testing.T) {
+func TestSimpleFINAccountKind(t *testing.T) {
 	for _, testCase := range []struct {
 		accountName string
 		hasHoldings bool
@@ -431,7 +431,7 @@ func TestSimpleFinAccountKind(t *testing.T) {
 
 // A credential claimed elsewhere is proved by one balances-only read, and
 // the institution is named only when every account names the same one.
-func TestSimpleFinDescribeCredential(t *testing.T) {
+func TestSimpleFINDescribeCredential(t *testing.T) {
 	answer := `{"errors":[],"accounts":[
 		{"id":"account-1","name":"Everyday Checking","currency":"USD","balance":"10.00","org":{"name":"Example Credit Union"}},
 		{"id":"account-2","name":"Rainy Day Savings","currency":"USD","balance":"20.00","org":{"name":"Example Credit Union"}}]}`
@@ -468,7 +468,7 @@ func TestSimpleFinDescribeCredential(t *testing.T) {
 }
 
 // Only an https address with a user name and a password is a credential.
-func TestCheckSimpleFinCredential(t *testing.T) {
+func TestCheckSimpleFINCredential(t *testing.T) {
 	if err := CheckSimpleFINCredential("https://user-example:password-example@bridge.example.com/simplefin"); err != nil {
 		t.Errorf("a well formed credential was refused: %v", err)
 	}
