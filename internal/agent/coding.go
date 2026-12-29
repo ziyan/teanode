@@ -73,7 +73,8 @@ type CodingRequest struct {
 	ComputerName  string
 	HomeDirectory string
 
-	// PaneID is the herdr pane it runs in, empty outside herdr.
+	// PaneID is the herdr pane it runs in, or the coding session's own name
+	// where that is not known, and empty outside herdr.
 	PaneID string
 
 	// SessionID is the coding tool's own id for the session, so that the
