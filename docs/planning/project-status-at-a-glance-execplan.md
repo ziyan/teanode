@@ -80,7 +80,16 @@ there is nothing to say. The card's `body` says the same in Markdown.
    - the foot: "4 merged today, 2 open, 1 failing" and a button "Ask the lead"
    - a tap anywhere else opens the project, as today
 4. Everything else on the page stays: suggested projects, work on its way,
-   sessions in no project, "All sessions".
+   sessions in no project.
+5. **"All sessions" is a page under this one, not the other half of a switch.** The
+   "Projects | All sessions" switcher goes away on every surface. Coding is the
+   projects; one row or button, "All sessions" with how many there are ("8 sessions, 6
+   working"), opens the sessions page, which keeps its address
+   (`/coding/sessions`), has the title "All sessions" and the same back button to
+   Coding that a project's page has. On the phones it is pushed on the
+   navigation stack, with the system's back. Nothing remembers which of the two
+   was open last: Coding always opens on the projects. Links to one session go on
+   working, and back from them leads to where the person came from.
 
 The project page gets the same head (percent, bar, sentence, steps, next, picture)
 above what it has, and the day's graph.
