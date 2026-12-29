@@ -22,11 +22,16 @@ func TestTheCutKeepsTheTurnsOwnMessage(t *testing.T) {
 		{Role: llm.RoleAssistant, ToolCalls: []llm.ToolCall{{ID: "call_2", Name: "ask_user", Arguments: `{"question":"Right?"}`}}},
 		{Role: llm.RoleTool, ToolCallID: "call_2", Content: `{"answer":"Not sure"}`},
 	}
-	if cut := compactCut(history, 40); cut > 2 {
+	if cut := compactCut(history, 40, false); cut > 2 {
 		t.Fatalf("the cut is at %d, past the turn's own message at 2", cut)
 	}
 	// With nothing but the turn itself, nothing is cut at all.
-	if cut := compactCut(history[2:], 40); cut != 0 {
+	if cut := compactCut(history[2:], 40, false); cut != 0 {
 		t.Fatalf("the turn alone is kept whole, not cut at %d", cut)
+	}
+	// Once the turn is over nobody works from it, and it is folded like the
+	// rest: all but its last messages, a call kept with its answer.
+	if cut := compactCut(history, 2, true); cut != 5 {
+		t.Fatalf("a finished turn is cut at %d, not before its last call at 5", cut)
 	}
 }

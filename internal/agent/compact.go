@@ -187,10 +187,12 @@ func renderMessages(history []llm.ChatMessage) string {
 // it, a turn that opened with a long instruction and gathered long tool
 // results -- a memory check drafting facts -- had its instruction folded
 // into the note, and the model, left with tool results and no request,
-// ended the turn with nothing to say halfway through.
-func compactCut(history []llm.ChatMessage, tailMessages int) int {
+// ended the turn with nothing to say halfway through. A turn that is over
+// has nobody working from it: one long piece of work would otherwise be sent
+// whole with every later turn, however long ago it was done.
+func compactCut(history []llm.ChatMessage, tailMessages int, isTurnOver bool) int {
 	turnStart := len(history)
-	for index := len(history) - 1; index >= 0; index-- {
+	for index := len(history) - 1; index >= 0 && !isTurnOver; index-- {
 		if history[index].Role == llm.RoleUser {
 			turnStart = index
 			break
@@ -301,7 +303,7 @@ func compactWork(configuration *config.Configuration, turn config.AgentWork) con
 // history comes back unchanged when there is nothing stored to stand in
 // for.
 func (self *AskRun) compact(ctx context.Context, provider llm.Provider, model, modelName string, history []llm.ChatMessage, tailMessages int) ([]llm.ChatMessage, error) {
-	cut := compactCut(history, tailMessages)
+	cut := compactCut(history, tailMessages, self.isQuietCompaction)
 	// The note is written from the older part, and its chunks are stored as
 	// runs the conversation tool can read, so a private turn (the person's
 	// Health, a Passwords note or a made-up password) is given to the model as

@@ -194,7 +194,8 @@ A long conversation is folded into a note so the turn can continue.
 
 1. **Choose the cut.** Start `askTailMessages` (12) from the end; move the cut
    forward while the tail still weighs more than 15000 tokens, never leaving
-   fewer than 2; then move it *back* past any tool message, so the tail never
+   fewer than 2. A turn that is still going is never cut past the message it
+   began with; one that is over is folded like the rest. Then move it *back* past any tool message, so the tail never
    opens with an answer whose call is gone.
 2. **Find the resume point.** Walk the older half backwards for the last stored
    message id. That id — not the note — is what `CompactedThrough` records.
@@ -257,7 +258,8 @@ can all leave one.
 | `attachmentImageBytes` | 10 MiB | a picture the model may look at |
 | `DeferralThreshold` | 40 | catalog size above which tools defer |
 
-Token estimates are four Latin characters to a token, one and a half for CJK.
+Token estimates count letters and marks apart (see "Estimating tokens" in
+`providers-and-models.md`), since records cost more than prose.
 
 ## Caveats
 

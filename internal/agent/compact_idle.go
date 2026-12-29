@@ -62,10 +62,10 @@ const (
 
 	// quietCompactionBytesPerToken is the fewest bytes a token of history
 	// is taken to hold when the database picks the conversations worth
-	// loading. Tokens are estimated at four Latin characters (four bytes)
-	// and two thirds of a CJK character (two of its three bytes), so in
-	// bytes no conversation past the soft limit is missed, in any script;
-	// a count of characters missed Chinese and Japanese until well past it.
+	// loading. What agents read is about three bytes to an estimated token,
+	// and Chinese or Japanese two, so in bytes no conversation past the soft
+	// limit is missed, in any script; a count of characters missed Chinese
+	// and Japanese until well past it.
 	// Each one is measured properly once loaded.
 	quietCompactionBytesPerToken = 2
 
