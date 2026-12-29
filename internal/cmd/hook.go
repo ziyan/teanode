@@ -128,6 +128,18 @@ type hookEvent struct {
 	HookEventName  string `json:"hook_event_name"`
 	Prompt         string `json:"prompt"`
 	Source         string `json:"source"`
+
+	// paneID names the session to the server, empty outside herdr.
+	paneID string
+}
+
+// namePane says which session the event is of. Codex runs the hooks of all its
+// sessions in one process, whose pane is not theirs, so its session's own name is
+// taken.
+func (self *hookEvent) namePane(tool string) {
+	if self.paneID = os.Getenv(paneVariable); self.paneID != "" && tool == "codex" {
+		self.paneID = self.SessionID
+	}
 }
 
 // hookOutput is how a hook adds to the model's context, in the form both
@@ -160,6 +172,7 @@ func answerHook(ctx context.Context, command *cli.Command, tool string, input io
 	if err := json.NewDecoder(input).Decode(&event); err != nil {
 		return fmt.Errorf("cannot read the event: %w", err)
 	}
+	event.namePane(tool)
 	switch event.HookEventName {
 	case "SessionStart":
 		return showSessionStart(ctx, command, &event, output)
@@ -197,7 +210,9 @@ func hookTarget(command *cli.Command) (*target, error) {
 }
 
 func codingPlaceOf(ctx context.Context, command *cli.Command, event *hookEvent) *client.AgentCodingPlace {
-	return codingPlaceAt(ctx, command, event.Directory, event.SessionID)
+	place := codingPlaceAt(ctx, command, event.Directory, event.SessionID)
+	place.PaneID = event.paneID
+	return place
 }
 
 // codingPlaceAt is a directory on this computer and what git says about
@@ -207,7 +222,7 @@ func codingPlaceOf(ctx context.Context, command *cli.Command, event *hookEvent) 
 // repository, or this one at another commit.
 func codingPlaceAt(ctx context.Context, command *cli.Command, directory, sessionId string) *client.AgentCodingPlace {
 	home, _ := os.UserHomeDir()
-	place := &client.AgentCodingPlace{Directory: directory, ComputerName: computerNameOf(command), HomeDirectory: home, SessionID: sessionId, PaneID: os.Getenv(ownPaneVariable)}
+	place := &client.AgentCodingPlace{Directory: directory, ComputerName: computerNameOf(command), HomeDirectory: home, SessionID: sessionId, PaneID: ownSession()}
 	gitContext, cancel := context.WithTimeout(ctx, hookGitWait)
 	defer cancel()
 	git := func(arguments ...string) string {

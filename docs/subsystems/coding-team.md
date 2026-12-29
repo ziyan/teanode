@@ -131,5 +131,9 @@ another session once, when that next stops; of a pull request until it is
 merged or closed; and of a whole project only when it leads it. Two sessions can
 therefore not wake each other for ever.
 
+A command or a hook says by itself which session it runs in: by the herdr pane,
+and in Codex by the session's own name, since Codex runs the commands of all its
+sessions in one process that has the pane it was started in.
+
 "Keep the lead running" opens the lead again, with its conversation, when its
 pane is gone.

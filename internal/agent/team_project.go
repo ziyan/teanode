@@ -685,6 +685,7 @@ func (self *teamView) find(computerName, said string) (*TeamSession, error) {
 	}
 	var found []*TeamSession
 	for _, isSame := range []func(*TeamSession) bool{
+		func(session *TeamSession) bool { return session.CodingSessionID == said },
 		func(session *TeamSession) bool { return session.PaneID == said },
 		func(session *TeamSession) bool { return strings.EqualFold(session.SessionName, said) },
 		func(session *TeamSession) bool { return strings.EqualFold(session.PaneName, said) },

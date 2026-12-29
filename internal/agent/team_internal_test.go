@@ -678,6 +678,9 @@ func TestASessionIsToldItsPartAsItStarts(t *testing.T) {
 	if said := role("p8", "git@github.com:example/kitchen.git"); !strings.HasPrefix(said, "You work on the project Kitchen") {
 		t.Fatalf("one herdr does not list yet, by its repository: %q", said)
 	}
+	if said := role("session-p1"); !strings.HasPrefix(said, "You lead the project Kitchen (KIT)") {
+		t.Fatalf("the lead, by its coding session: %q", said)
+	}
 	if said := role("p4"); said != "" {
 		t.Fatalf("one in no project: %q", said)
 	}
@@ -792,6 +795,12 @@ func TestASessionSaysHowFarItIs(t *testing.T) {
 	}
 	if session := progress(); session.ProgressFraction != nil {
 		t.Fatalf("nothing said yet: %v", *session.ProgressFraction)
+	}
+	if _, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "session-gone", nil, ""); !errors.Is(err, ErrTeamRefused) {
+		t.Fatalf("a coding session that is not there: %v", err)
+	}
+	if session, err := fixture.worker.ReportCodingProgress(t.Context(), fixture.agent.ID, "", "session-p3", nil, ""); err != nil || session.PaneID != "p3" {
+		t.Fatalf("named by its coding session: %+v %v", session, err)
 	}
 	for _, fraction := range []float64{-0.1, 1.2, 60, math.NaN()} {
 		if err := report(fraction); !errors.Is(err, ErrTeamRefused) {

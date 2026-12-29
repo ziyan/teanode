@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -13,9 +14,16 @@ import (
 	"github.com/ziyan/teanode/internal/client"
 )
 
-// ownPaneVariable is where herdr tells a program in one of its panes which
-// pane that is.
-const ownPaneVariable = "HERDR_PANE_ID"
+// paneVariable is where herdr tells a program in one of its panes which pane
+// that is.
+const paneVariable = "HERDR_PANE_ID"
+
+// ownSession names the coding session this program was started by, or is "".
+// Codex runs the commands of all its sessions in one process, which has the pane
+// it was itself started in, so its own name for the session goes first.
+func ownSession() string {
+	return cmp.Or(os.Getenv("CODEX_SESSION_ID"), os.Getenv("CODEX_THREAD_ID"), os.Getenv(paneVariable))
+}
 
 // NewTeamCommand builds "teanode team": the coding sessions on your computers
 // as a team. The same operations as the dashboard's Coding page, the phone apps
@@ -210,7 +218,7 @@ func runTeamAsk(ctx context.Context, command *cli.Command) error {
 	ask := &client.CodingQuestionAsk{Project: command.String("project"), Pane: command.String("session"), QuestionText: given[0], QuestionDetail: command.String("detail"),
 		SuggestedAnswer: command.String("suggest"), AnswerOptions: command.StringSlice("option"), IsUrgent: command.Bool("urgent")}
 	if ask.Pane == "" {
-		ask.Pane = os.Getenv(ownPaneVariable)
+		ask.Pane = ownSession()
 	}
 	if ask.Pane == "" {
 		ask.AskerName = "the command line"
@@ -269,7 +277,7 @@ func runTeamOpen(ctx context.Context, command *cli.Command) error {
 	}
 	return onTeam(ctx, command, func(connection *client.Client) (*client.OpenedCodingSession, error) {
 		return client.OpenCodingSession(ctx, connection, &client.CodingOpen{Project: given[0], Computer: command.String("computer"), Directory: command.String("directory"),
-			CodingAgentKind: command.String("agent"), AgentName: command.String("name"), ShouldSkipPermissions: command.Bool("skip-permissions"), FromPane: os.Getenv(ownPaneVariable)})
+			CodingAgentKind: command.String("agent"), AgentName: command.String("name"), ShouldSkipPermissions: command.Bool("skip-permissions"), FromPane: ownSession()})
 	}, func(opened *client.OpenedCodingSession) string { return client.OpenedCodingSessionText(opened) + "\n" })
 }
 
@@ -279,7 +287,7 @@ func runTeamRetire(ctx context.Context, command *cli.Command) error {
 		return err
 	}
 	return onTeam(ctx, command, func(connection *client.Client) (*client.CodingAssignment, error) {
-		return client.RetireCodingSession(ctx, connection, command.String("computer"), given[0], os.Getenv(ownPaneVariable))
+		return client.RetireCodingSession(ctx, connection, command.String("computer"), given[0], ownSession())
 	}, func(assignment *client.CodingAssignment) string {
 		return client.CodingAssignmentText(assignment) + "\n"
 	})
@@ -300,7 +308,7 @@ func runTeamCancel(ctx context.Context, command *cli.Command) error {
 func runTeamWatch(ctx context.Context, command *cli.Command) error {
 	ask := &client.CodingWatchAsk{Pane: command.String("session"), TargetComputer: command.String("computer"), IsStopped: command.Bool("stop")}
 	if ask.Pane == "" {
-		ask.Pane = os.Getenv(ownPaneVariable)
+		ask.Pane = ownSession()
 	}
 	if ask.Pane == "" {
 		return fmt.Errorf("this is not a herdr pane; say the session to tell with --session")
@@ -318,7 +326,7 @@ func runTeamWatch(ctx context.Context, command *cli.Command) error {
 func runTeamProgress(ctx context.Context, command *cli.Command) error {
 	pane := command.String("session")
 	if pane == "" {
-		pane = os.Getenv(ownPaneVariable)
+		pane = ownSession()
 	}
 	if pane == "" {
 		return fmt.Errorf("this is not a herdr pane; say the session with --session")

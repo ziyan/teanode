@@ -35,8 +35,8 @@ func (self *Agent) codingTeamRole(ctx context.Context, agentId string, request *
 	if err != nil {
 		return ""
 	}
-	session := view.session(request.ComputerName, request.PaneID)
-	if session == nil {
+	session, err := view.find(request.ComputerName, request.PaneID)
+	if err != nil {
 		// It has only just started, and herdr does not list it yet.
 		session = &TeamSession{ComputerName: request.ComputerName, PaneID: request.PaneID, PaneName: request.PaneID, SessionName: request.PaneID, WorkingDirectory: request.Directory, CodingSessionID: request.SessionID}
 		for _, remote := range request.RemoteURLs {
