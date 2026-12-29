@@ -46,7 +46,7 @@ func BenchmarkEncodeToken(b *testing.B) {
 
 	b.StartTimer()
 
-	for i := 0; i < b.N; i++ {
+	for iteration := 0; iteration < b.N; iteration++ {
 		security.EncodeToken("test", id, key, secret)
 	}
 
@@ -62,7 +62,7 @@ func BenchmarkEncodeTokenAsCode(b *testing.B) {
 
 	b.StartTimer()
 
-	for i := 0; i < b.N; i++ {
+	for iteration := 0; iteration < b.N; iteration++ {
 		security.EncodeTokenAsCode("test", id, key, secret)
 	}
 

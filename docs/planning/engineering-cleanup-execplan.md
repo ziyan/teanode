@@ -156,6 +156,11 @@ server is deployed and looked at, since a move breaks what no test covers.
     Go tests remain. `make lint-ci` reports 0 issues. The full Go test runs
     report 7,198 and 260 named results with 0 failures; 50 tests requiring
     optional services or tools were skipped.
+  - [x] (2026-12-29) The 110 `singleletter` findings are gone after Go-aware
+    renames. JSON names and tags and the generated GraphQL schema are unchanged.
+    All 6,283 declared Go tests remain, and `make lint-ci` reports 0 issues.
+    The full Go test runs report 7,198 and 260 named results with 0 failures;
+    33 tests requiring optional services or tools were skipped.
 - [ ] Milestone 3.
 - [ ] Milestone 4.
 - [ ] Milestone 5.

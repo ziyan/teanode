@@ -387,10 +387,10 @@ func (self *trie) targetBitPosition() int {
 	return int(self.totalNumberOfBits()-self.bitsSkipped) - 1
 }
 
-func (self *trie) targetBitFromIp(n networkNumber) (uint32, error) {
+func (self *trie) targetBitFromIp(networkNumber networkNumber) (uint32, error) {
 	// This is a safe uint boxing of int since we should never attempt to get
 	// target bit at a negative position.
-	return n.Bit(uint(self.targetBitPosition()))
+	return networkNumber.Bit(uint(self.targetBitPosition()))
 }
 
 func (self *trie) hasEntry() bool {

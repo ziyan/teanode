@@ -166,26 +166,26 @@ func parseHeaderGroups(reader io.Reader) ([][]string, error) {
 		}
 	}
 	for {
-		l, err := text.ReadLine()
+		line, err := text.ReadLine()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
 			return nil, fmt.Errorf("dsn: failed to read header: %w", err)
 		}
-		if len(l) == 0 {
+		if len(line) == 0 {
 			flush()
 			if len(headers) > 0 {
 				headerGroups = append(headerGroups, headers)
 				headers = nil
 			}
-		} else if current.Len() > 0 && (l[0] == ' ' || l[0] == '\t') {
+		} else if current.Len() > 0 && (line[0] == ' ' || line[0] == '\t') {
 			// this is a continuation line
-			current.WriteString(l)
+			current.WriteString(line)
 			current.WriteString(crlf)
 		} else {
 			flush()
-			current.WriteString(l)
+			current.WriteString(line)
 			current.WriteString(crlf)
 		}
 	}
@@ -197,8 +197,8 @@ func parseHeaderGroups(reader io.Reader) ([][]string, error) {
 }
 
 func parseDate(value string) *time.Time {
-	if t, err := dateparse.ParseAny(value); err == nil {
-		return &t
+	if timestamp, err := dateparse.ParseAny(value); err == nil {
+		return &timestamp
 	}
 	return nil
 }

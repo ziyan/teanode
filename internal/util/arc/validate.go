@@ -89,15 +89,15 @@ func Validate(ctx context.Context, headers []string, body []byte, resolver Resol
 	}()
 
 	// verify all seals
-	for i := len(sets); i >= 1; i-- {
-		go func(i int) {
+	for instanceCount := len(sets); instanceCount >= 1; instanceCount-- {
+		go func(instanceCount int) {
 			defer deferutil.Recover()
-			done <- validateSeal(ctxWithCancel, headers, sets[:i], resolver)
-		}(i)
+			done <- validateSeal(ctxWithCancel, headers, sets[:instanceCount], resolver)
+		}(instanceCount)
 	}
 
 	// wait for all results
-	for i := 0; i < checks; i++ {
+	for checkIndex := 0; checkIndex < checks; checkIndex++ {
 		err2 := <-done
 		if err2 != nil {
 			cancel()
@@ -136,7 +136,7 @@ func withoutInstanceTag(value string) string {
 }
 
 func findArcSets(headers []string) ([]arcSet, error) {
-	n := 0
+	instanceCount := 0
 	sets := make([]arcSet, 50) // 50 is the max according to rfc
 	for headerIndex, header := range headers {
 		key, value := mailparse.SplitHeader(header)
@@ -147,45 +147,45 @@ func findArcSets(headers []string) ([]arcSet, error) {
 		if err != nil {
 			return nil, err
 		}
-		i, err := strconv.Atoi(parameters["i"])
+		instanceNumber, err := strconv.Atoi(parameters["i"])
 		if err != nil {
 			return nil, fmt.Errorf("arc: invalid instance value %q in arc header %q", parameters["i"], key)
 		}
-		if i <= 0 || i > len(sets) {
+		if instanceNumber <= 0 || instanceNumber > len(sets) {
 			return nil, fmt.Errorf("arc: invalid instance value %q in arc header %q", parameters["i"], key)
 		}
 		if strings.EqualFold(key, aarHeaderKey) {
-			if sets[i-1].aarParameters != nil {
-				return nil, fmt.Errorf("arc: duplicate instance value %d in arc header %q", i, key)
+			if sets[instanceNumber-1].aarParameters != nil {
+				return nil, fmt.Errorf("arc: duplicate instance value %d in arc header %q", instanceNumber, key)
 			}
-			sets[i-1].aarHeaderIndex = headerIndex
-			sets[i-1].aarParameters = parameters
+			sets[instanceNumber-1].aarHeaderIndex = headerIndex
+			sets[instanceNumber-1].aarParameters = parameters
 		} else if strings.EqualFold(key, amsHeaderKey) {
-			if sets[i-1].amsParameters != nil {
-				return nil, fmt.Errorf("arc: duplicate instance value %d in arc header %q", i, key)
+			if sets[instanceNumber-1].amsParameters != nil {
+				return nil, fmt.Errorf("arc: duplicate instance value %d in arc header %q", instanceNumber, key)
 			}
-			sets[i-1].amsHeaderIndex = headerIndex
-			sets[i-1].amsParameters = parameters
+			sets[instanceNumber-1].amsHeaderIndex = headerIndex
+			sets[instanceNumber-1].amsParameters = parameters
 		} else {
-			if sets[i-1].asParameters != nil {
-				return nil, fmt.Errorf("arc: duplicate instance value %d in arc header %q", i, key)
+			if sets[instanceNumber-1].asParameters != nil {
+				return nil, fmt.Errorf("arc: duplicate instance value %d in arc header %q", instanceNumber, key)
 			}
-			sets[i-1].asHeaderIndex = headerIndex
-			sets[i-1].asParameters = parameters
+			sets[instanceNumber-1].asHeaderIndex = headerIndex
+			sets[instanceNumber-1].asParameters = parameters
 		}
-		if i > n {
-			n = i // remember the max i
+		if instanceNumber > instanceCount {
+			instanceCount = instanceNumber
 		}
 	}
-	if n == 0 {
+	if instanceCount == 0 {
 		return nil, nil // no arc set found
 	}
-	for i := 1; i <= n; i++ {
-		if sets[i-1].aarParameters == nil || sets[i-1].amsParameters == nil || sets[i-1].asParameters == nil {
-			return nil, fmt.Errorf("arc: incomplete arc set, missing instance value %d", i)
+	for instanceNumber := 1; instanceNumber <= instanceCount; instanceNumber++ {
+		if sets[instanceNumber-1].aarParameters == nil || sets[instanceNumber-1].amsParameters == nil || sets[instanceNumber-1].asParameters == nil {
+			return nil, fmt.Errorf("arc: incomplete arc set, missing instance value %d", instanceNumber)
 		}
 	}
-	return sets[:n], nil
+	return sets[:instanceCount], nil
 }
 
 func validateSeal(ctx context.Context, headers []string, sets []arcSet, resolver Resolver) error {

@@ -20,12 +20,12 @@ func TestPassword(t *testing.T) {
 		password := password
 		t.Run(password, func(t *testing.T) {
 			t.Parallel()
-			h, err := security.HashPassword(password)
+			passwordHash, err := security.HashPassword(password)
 			if err != nil {
 				t.Fatal(err)
 			}
 
-			ok, err := security.VerifyPassword(h, password)
+			ok, err := security.VerifyPassword(passwordHash, password)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -33,7 +33,7 @@ func TestPassword(t *testing.T) {
 				t.Fatalf("password should have passed verification")
 			}
 
-			ok, err = security.VerifyPassword(h, password+"1")
+			ok, err = security.VerifyPassword(passwordHash, password+"1")
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -56,16 +56,16 @@ var simpleCanonicalizerBodyTests = []struct {
 func TestSimpleCanonicalizer_CanonicalBody(t *testing.T) {
 	t.Parallel()
 
-	c, ok := mailparse.GetCanonicalizer(mailparse.CanonicalizationSimple)
+	canonicalizer, ok := mailparse.GetCanonicalizer(mailparse.CanonicalizationSimple)
 	if !ok {
 		t.Fatalf("failed to find canonicalizer")
 	}
 
-	var b bytes.Buffer
+	var buffer bytes.Buffer
 	for _, test := range simpleCanonicalizerBodyTests {
-		b.Reset()
+		buffer.Reset()
 
-		wc := c.CanonicalizeBody(&b)
+		wc := canonicalizer.CanonicalizeBody(&buffer)
 		for _, chunk := range test.original {
 			if _, err := wc.Write([]byte(chunk)); err != nil {
 				t.Fatalf("expected no error while writing to simple body canonicalizer, got: %v", err)
@@ -74,8 +74,8 @@ func TestSimpleCanonicalizer_CanonicalBody(t *testing.T) {
 
 		if err := wc.Close(); err != nil {
 			t.Errorf("expected no error while closing simple body canonicalizer, got: %v", err)
-		} else if s := b.String(); s != test.canonical {
-			t.Errorf("expected canonical body for %q to be %q, but got %q", test.original, test.canonical, s)
+		} else if canonicalBody := buffer.String(); canonicalBody != test.canonical {
+			t.Errorf("expected canonical body for %q to be %q, but got %q", test.original, test.canonical, canonicalBody)
 		}
 	}
 }
@@ -105,14 +105,14 @@ var relaxedCanonicalizerHeaderTests = []struct {
 func TestRelaxedCanonicalizer_CanonicalizeHeader(t *testing.T) {
 	t.Parallel()
 
-	c, ok := mailparse.GetCanonicalizer(mailparse.CanonicalizationRelaxed)
+	canonicalizer, ok := mailparse.GetCanonicalizer(mailparse.CanonicalizationRelaxed)
 	if !ok {
 		t.Fatalf("failed to find canonicalizer")
 	}
 
 	for _, test := range relaxedCanonicalizerHeaderTests {
-		if s := c.CanonicalizeHeader(test.original); s != test.canonical {
-			t.Errorf("expected relaxed canonical header to be %q but got %q", test.canonical, s)
+		if canonicalHeader := canonicalizer.CanonicalizeHeader(test.original); canonicalHeader != test.canonical {
+			t.Errorf("expected relaxed canonical header to be %q but got %q", test.canonical, canonicalHeader)
 		}
 	}
 }
@@ -166,22 +166,22 @@ var relaxedCanonicalizerBodyTests = []struct {
 func TestRelaxedCanonicalizer_CanonicalBody(t *testing.T) {
 	t.Parallel()
 
-	c, ok := mailparse.GetCanonicalizer(mailparse.CanonicalizationRelaxed)
+	canonicalizer, ok := mailparse.GetCanonicalizer(mailparse.CanonicalizationRelaxed)
 	if !ok {
 		t.Fatalf("failed to find canonicalizer")
 	}
 
-	var b bytes.Buffer
+	var buffer bytes.Buffer
 	for _, test := range relaxedCanonicalizerBodyTests {
-		b.Reset()
+		buffer.Reset()
 
-		wc := c.CanonicalizeBody(&b)
+		wc := canonicalizer.CanonicalizeBody(&buffer)
 		if _, err := wc.Write([]byte(test.original)); err != nil {
 			t.Errorf("expected no error while writing to relaxed body canonicalizer, got: %v", err)
 		} else if err := wc.Close(); err != nil {
 			t.Errorf("expected no error while closing relaxed body canonicalizer, got: %v", err)
-		} else if s := b.String(); s != test.canonical {
-			t.Errorf("expected canonical body for %q to be %q, but got %q", test.original, test.canonical, s)
+		} else if canonicalBody := buffer.String(); canonicalBody != test.canonical {
+			t.Errorf("expected canonical body for %q to be %q, but got %q", test.original, test.canonical, canonicalBody)
 		}
 	}
 }
@@ -189,7 +189,7 @@ func TestRelaxedCanonicalizer_CanonicalBody(t *testing.T) {
 func TestRelaxedCanonicalizer_CanonicalBody_splitCRLF(t *testing.T) {
 	t.Parallel()
 
-	c, ok := mailparse.GetCanonicalizer(mailparse.CanonicalizationRelaxed)
+	canonicalizer, ok := mailparse.GetCanonicalizer(mailparse.CanonicalizationRelaxed)
 	if !ok {
 		t.Fatalf("failed to find canonicalizer")
 	}
@@ -200,16 +200,16 @@ func TestRelaxedCanonicalizer_CanonicalBody_splitCRLF(t *testing.T) {
 		[]byte("\nline 2"),
 	}
 
-	var b bytes.Buffer
-	wc := c.CanonicalizeBody(&b)
-	for _, b := range writes {
-		if _, err := wc.Write(b); err != nil {
+	var buffer bytes.Buffer
+	wc := canonicalizer.CanonicalizeBody(&buffer)
+	for _, writeBytes := range writes {
+		if _, err := wc.Write(writeBytes); err != nil {
 			t.Errorf("expected no error while writing to relaxed body canonicalizer, got: %v", err)
 		}
 	}
 	if err := wc.Close(); err != nil {
 		t.Errorf("expected no error while closing relaxed body canonicalizer, got: %v", err)
-	} else if s := b.String(); s != want {
-		t.Errorf("expected canonical body to be %q, but got %q", want, s)
+	} else if canonicalBody := buffer.String(); canonicalBody != want {
+		t.Errorf("expected canonical body to be %q, but got %q", want, canonicalBody)
 	}
 }

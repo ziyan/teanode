@@ -192,9 +192,9 @@ func digestOf(content []byte) string {
 func smallJpeg(test *testing.T, shade uint8) []byte {
 	test.Helper()
 	picture := image.NewRGBA(image.Rect(0, 0, 16, 12))
-	for y := range 12 {
-		for x := range 16 {
-			picture.Set(x, y, color.RGBA{R: shade, G: 100, B: 200, A: 255})
+	for rowIndex := range 12 {
+		for columnIndex := range 16 {
+			picture.Set(columnIndex, rowIndex, color.RGBA{R: shade, G: 100, B: 200, A: 255})
 		}
 	}
 	var encoded bytes.Buffer

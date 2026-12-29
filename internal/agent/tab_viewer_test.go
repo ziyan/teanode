@@ -192,7 +192,7 @@ func TestTabInputPassesOnlyWhileThePersonHoldsTheTab(t *testing.T) {
 	viewer := &recordingViewer{}
 	worker.AddTabViewer("a1", viewer)
 	worker.WatchTab("a1", viewer, "11")
-	click := TabInputMessage{Type: "pointer", Event: "down", X: 10, Y: 20, Button: "left", ClickCount: 1}
+	click := TabInputMessage{Type: "pointer", Event: "down", XCoordinate: 10, YCoordinate: 20, Button: "left", ClickCount: 1}
 	worker.TabInput("a1", viewer, click)
 	if inputs := browser.sentOfType("pointer"); len(inputs) != 0 {
 		t.Fatalf("input passed while the agent held the tab: %v", inputs)

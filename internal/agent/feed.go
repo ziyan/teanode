@@ -299,4 +299,4 @@ func cutBytes(text string, excess int) string {
 	return text[:keep] + mark
 }
 
-func isRuneStart(b byte) bool { return b&0xC0 != 0x80 }
+func isRuneStart(byteValue byte) bool { return byteValue&0xC0 != 0x80 }

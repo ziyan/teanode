@@ -184,9 +184,9 @@ func (self *photoJobFixture) addPhoto(test *testing.T, clientPhotoId, placeName 
 	})
 	if hasPreview {
 		picture := image.NewRGBA(image.Rect(0, 0, 64, 48))
-		for x := 0; x < 64; x++ {
-			for y := 0; y < 48; y++ {
-				picture.Set(x, y, color.RGBA{R: 200, G: uint8(x * 3), B: uint8(y * 4), A: 255})
+		for columnIndex := 0; columnIndex < 64; columnIndex++ {
+			for rowIndex := 0; rowIndex < 48; rowIndex++ {
+				picture.Set(columnIndex, rowIndex, color.RGBA{R: 200, G: uint8(columnIndex * 3), B: uint8(rowIndex * 4), A: 255})
 			}
 		}
 		var encoded bytes.Buffer

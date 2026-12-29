@@ -50,9 +50,9 @@ func TestParse(t *testing.T) {
 			} else if len(test.results) != len(results) {
 				t.Errorf("Expected number of results to be %v, but got %v", len(test.results), len(results))
 			} else {
-				for i := 0; i < len(results); i++ {
-					if !reflect.DeepEqual(test.results[i], results[i]) {
-						t.Errorf("Expected result to be \n%v\n but got \n%v", test.results[i], results[i])
+				for resultIndex := 0; resultIndex < len(results); resultIndex++ {
+					if !reflect.DeepEqual(test.results[resultIndex], results[resultIndex]) {
+						t.Errorf("Expected result to be \n%v\n but got \n%v", test.results[resultIndex], results[resultIndex])
 					}
 				}
 			}
