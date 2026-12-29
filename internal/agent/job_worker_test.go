@@ -26,7 +26,7 @@ func newJobWorkerFixture(test *testing.T) *jobWorkerFixture {
 	configuration.Agent.Enabled = true
 	isDreamingEnabled := false
 	configuration.Agent.Features.Dreaming = &isDreamingEnabled
-	worker := agent.New(&agent.Settings{Database: database, Configuration: func() *config.Configuration { return configuration }, Instance: "worker-fixture"})
+	worker := agent.New(&agent.Settings{Database: database, Configuration: func() *config.Configuration { return configuration }, Instance: "worker-fixture", JobClaimRenewedEvery: 20 * time.Millisecond})
 	fixture := &jobWorkerFixture{database: database, worker: worker}
 	test.Cleanup(func() { worker.Stop(); closeDatabase() })
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -109,4 +109,56 @@ func TestWorkerRecordsCancellationAfterShutdown(test *testing.T) {
 			test.Fatalf("shutdown stranded a claim: %+v", job)
 		}
 	})
+}
+
+// A dream works on for a while after its deadline. Its claim was left as it was
+// taken, and a second one began beside it.
+func TestADreamKeepsItsClaimWhileItRuns(test *testing.T) {
+	test.Parallel()
+	fixture := newJobWorkerFixture(test)
+	claimedAt := func(jobId string) time.Time {
+		var at time.Time
+		dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
+			job, err := transaction.GetAgentJob(jobId)
+			if err != nil || job.ClaimedAt == nil {
+				test.Errorf("GetAgentJob: %+v, %v", job, err)
+				return
+			}
+			at = *job.ClaimedAt
+		})
+		return at
+	}
+	isRenewed := map[models.AgentJobKind]bool{}
+	for _, jobKind := range []models.AgentJobKind{models.AgentJobNoop, models.AgentJobDream} {
+		fixture.worker.Register(jobKind, func(ctx context.Context, run *agent.Run) error {
+			first := claimedAt(run.Job.ID)
+			waitUntil := time.Now().Add(10 * time.Second)
+			if jobKind == models.AgentJobNoop {
+				waitUntil = time.Now().Add(200 * time.Millisecond)
+			}
+			for time.Now().Before(waitUntil) && !isRenewed[jobKind] {
+				time.Sleep(10 * time.Millisecond)
+				isRenewed[jobKind] = claimedAt(run.Job.ID).After(first)
+			}
+			return nil
+		})
+		if jobKind == models.AgentJobDream {
+			dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
+				done, err := transaction.GetAgentJob(fixture.jobId)
+				if err != nil {
+					test.Fatal(err)
+				}
+				if _, err := transaction.EnqueueAgentJob(&models.AgentJob{AgentID: done.AgentID, Kind: models.AgentJobDream}); err != nil {
+					test.Fatal(err)
+				}
+			})
+		}
+		if err := fixture.worker.TickAt(context.Background(), time.Now()); err != nil {
+			test.Fatal(err)
+		}
+		fixture.worker.Wait()
+	}
+	if !isRenewed[models.AgentJobDream] || isRenewed[models.AgentJobNoop] {
+		test.Fatalf("a dream renews its claim, and a short job does not: %v", isRenewed)
+	}
 }

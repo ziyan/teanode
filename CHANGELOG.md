@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.259.4] - 2026-12-29
+
+### Fixed
+
+- A dream that runs a little past its time limit is no longer started a second time. (#945)
+
 ## [0.259.3] - 2026-12-29
 
 ### Changed
