@@ -10,18 +10,65 @@ naming:
   acronyms:
     - AAGUID   # Authenticator Attestation GUID, WebAuthn
     - ACME     # Automatic Certificate Management Environment, RFC 8555
+    - AEAD     # Authenticated Encryption with Associated Data
     - AFRF     # Authentication Failure Reporting Format, a DMARC report format
     - ALPN     # Application-Layer Protocol Negotiation, RFC 7301
+    - APN      # Apple Push Notification
     - ARC      # Authenticated Received Chain, RFC 8617
+    - CAF      # Core Audio Format
+    - CBOR     # Concise Binary Object Representation
+    - CDP      # Chrome DevTools Protocol
+    - COSE     # CBOR Object Signing and Encryption
+    - CRLF     # Carriage Return and Line Feed
+    - DAV      # Distributed Authoring and Versioning
     - DSN      # Delivery Status Notification, RFC 3464
+    - ECB      # European Central Bank
+    - ECDSA    # Elliptic Curve Digital Signature Algorithm
+    - ES       # Elliptic Curve Digital Signature, JOSE algorithm prefix
+    - ETF      # Exchange-Traded Fund
+    - FCM      # Firebase Cloud Messaging
     - FITID    # Financial Institution Transaction ID, OFX's id for a transaction
+    - FSA      # Flexible Spending Account
+    - HEIC     # High Efficiency Image Container
+    - HEIF     # High Efficiency Image File Format
+    - HSA      # Health Savings Account
+    - IMAP     # Internet Message Access Protocol
+    - IMAPS    # Internet Message Access Protocol over TLS
+    - ISO      # International Organization for Standardization
+    - MAC      # Message Authentication Code
+    - MCP      # Model Context Protocol
+    - MM       # Millimeters, a unit suffix
+    - MS       # Milliseconds, a unit suffix
+    - MTA      # Mail Transfer Agent
     - MX       # Mail Exchange, the DNS record naming a domain's mail servers
+    - NS       # Namespace
     - OFX      # Open Financial Exchange, the format banks export statements in
+    - PCM      # Pulse-Code Modulation
+    - PDF      # Portable Document Format
+    - PPM      # Portable Pixmap
+    - PWD      # Print Working Directory, the shell variable
+    - QR       # Quick Response code
     - QL       # the tail of GraphQL
     - RDNS     # Reverse DNS, the PTR record for a connecting address
+    - RFC      # Request for Comments
+    - RGBA     # Red, Green, Blue, Alpha
     - RUA      # DMARC aggregate report address
     - RUF      # DMARC forensic report address
+    - SDK      # Software Development Kit
+    - SDP      # Session Description Protocol
+    - SGML     # Standard Generalized Markup Language
+    - SNI      # Server Name Indication
+    - SOCKS    # Socket Secure, the proxy protocol
+    - SPS      # Sequence Parameter Set, in H.264
+    - SSO      # Single Sign-On
+    - SVG      # Scalable Vector Graphics
     - TXT      # the DNS TXT record type
+    - US       # Microseconds, a unit suffix; United States in locale names
+    - USD      # United States dollar, the ISO currency code
+    - UTC      # Coordinated Universal Time
+    - VP       # Video Processor, the VP8 codec family
+    - WAV      # Waveform Audio file format
+    - WWW      # World Wide Web
 
 abbreviation:
   allow:
