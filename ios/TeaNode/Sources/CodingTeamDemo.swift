@@ -10,7 +10,7 @@
         /// The screen a screenshot asks for, nil when it is not one of these.
         static func demo(_ screen: String?) -> CodingTeamRoute? {
             switch screen {
-            case "coding-project", "coding-project-lead": .project("garden")
+            case "coding-project", "coding-project-lead", "coding-project-loading": .project("garden")
             case "coding-agents": .agents("garden")
             case "coding-waiting": .waiting
             case "coding-question": .questions(projectId: nil, firstId: nil)
@@ -179,6 +179,30 @@
                         "usageWindows": [["windowMinutes": 10080, "usedPercent": 35, "resetsAt": ago(-5200), "hasReset": false] as [String: Any]],
                         "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
                     ],
+                    [
+                        "accountKey": "claude-home", "codingAgentKind": "claude", "accountEmail": "home@example.com", "planName": "Home",
+                        "computerNames": ["desk"], "sessionCount": 1,
+                        "usageWindows": [
+                            ["windowMinutes": 10080, "usedPercent": 26, "resetsAt": ago(-4200), "hasReset": false] as [String: Any],
+                            ["windowMinutes": 300, "usedPercent": 38, "resetsAt": ago(-230), "hasReset": false],
+                        ], "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
+                    ],
+                    [
+                        "accountKey": "codex-team", "codingAgentKind": "codex", "accountEmail": "team@example.com", "planName": "Team",
+                        "computerNames": ["tower"], "sessionCount": 1,
+                        "usageWindows": [
+                            ["windowMinutes": 10080, "usedPercent": 56, "resetsAt": ago(-3800), "hasReset": false] as [String: Any],
+                            ["windowMinutes": 300, "usedPercent": 44, "resetsAt": ago(-170), "hasReset": false],
+                        ], "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
+                    ],
+                    [
+                        "accountKey": "claude-lab", "codingAgentKind": "claude", "accountEmail": "lab@example.com", "planName": "Lab",
+                        "computerNames": ["attic"], "sessionCount": 1,
+                        "usageWindows": [
+                            ["windowMinutes": 10080, "usedPercent": 7, "resetsAt": ago(-5400), "hasReset": false] as [String: Any],
+                            ["windowMinutes": 300, "usedPercent": 20, "resetsAt": ago(-290), "hasReset": false],
+                        ], "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
+                    ],
                 ],
                 "computers": [
                     [
@@ -195,11 +219,26 @@
                             ["sampledAt": ago((29 - index) * 2), "cpuUsedPercent": 25 + (index % 6) * 7] as [String: Any]
                         },
                     ] as [String: Any],
-                    ["computerName": "desk", "sessionCount": 1, "isProgramTooOld": false, "isAnswering": false,
-                        "computerHealth": NSNull(), "computerSamples": []],
+                    ["computerName": "desk", "sessionCount": 1, "isProgramTooOld": false, "isAnswering": true,
+                        "computerHealth": ["loadAverage": 1.1, "coreCount": 8, "cpuUsedPercent": 34, "memoryUsedBytes": 5_000_000_000,
+                            "memoryTotalBytes": 16_000_000_000, "temperatureCelsius": 58, "disks": []],
+                        "computerSamples": (0..<30).map { index in
+                            ["sampledAt": ago((29 - index) * 2), "cpuUsedPercent": 20 + (index % 5) * 6] as [String: Any]
+                        }],
                     ["computerName": "attic", "sessionCount": 0, "isProgramTooOld": false, "isAnswering": true,
                         "computerHealth": ["loadAverage": 0.2, "coreCount": 4, "cpuUsedPercent": 9, "memoryUsedBytes": 4_000_000_000,
-                            "memoryTotalBytes": 16_000_000_000, "temperatureCelsius": 41, "disks": []], "computerSamples": []],
+                            "memoryTotalBytes": 16_000_000_000, "temperatureCelsius": 41, "disks": []],
+                        "computerSamples": (0..<30).map { index in
+                            ["sampledAt": ago((29 - index) * 2), "cpuUsedPercent": 7 + (index % 4) * 2] as [String: Any]
+                        }],
+                    ["computerName": "tower", "sessionCount": 0, "isProgramTooOld": false, "isAnswering": true,
+                        "computerHealth": ["loadAverage": 5.2, "coreCount": 12, "cpuUsedPercent": 73, "memoryUsedBytes": 24_000_000_000,
+                            "memoryTotalBytes": 32_000_000_000, "temperatureCelsius": 74, "disks": []],
+                        "computerSamples": (0..<30).map { index in
+                            ["sampledAt": ago((29 - index) * 2), "cpuUsedPercent": 68 + (index % 6) * 3] as [String: Any]
+                        }],
+                    ["computerName": "shelf", "sessionCount": 0, "isProgramTooOld": false, "isAnswering": false,
+                        "computerHealth": NSNull(), "computerSamples": []],
                 ],
                 "projects": teamProjects,
                 "otherSessions": [

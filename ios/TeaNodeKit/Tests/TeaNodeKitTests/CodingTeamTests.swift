@@ -72,6 +72,12 @@ final class CodingTeamTests: XCTestCase {
         XCTAssertNil(older.progressFraction)
     }
 
+    func testSuggestedAnswerPrecedesDifferentOptions() throws {
+        let data = Data(#"{"questionLabel":"GAR-1","projectName":"Garden","question":{"id":"q1","questionText":"Choose a gate","questionDetail":"","suggestedAnswer":"Steel","answerOptions":["Wood","Stone"],"isUrgent":false,"askerName":"","askerComputerName":"","createdAt":"2033-03-04T15:30:00Z"}}"#.utf8)
+        let question = try JSONDecoder().decode(CodingProjectQuestion.self, from: data)
+        XCTAssertEqual(question.answers, ["Steel", "Wood", "Stone"])
+    }
+
     func testOnlyWhatWasChangedOfAProjectIsSent() throws {
         var change = CodingProjectChange()
         change.questionsShownMost = 0

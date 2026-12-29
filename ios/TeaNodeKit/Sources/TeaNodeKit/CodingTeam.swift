@@ -194,8 +194,9 @@ public struct CodingProjectQuestion: Decodable, Hashable, Sendable, Identifiable
     public var id: String { question.id }
     /// The answers offered: its options, or the one it suggests.
     public var answers: [String] {
-        if !question.answerOptions.isEmpty { return question.answerOptions }
-        return question.suggestedAnswer.isEmpty ? [] : [question.suggestedAnswer]
+        guard !question.suggestedAnswer.isEmpty else { return question.answerOptions }
+        if question.answerOptions.contains(question.suggestedAnswer) { return question.answerOptions }
+        return [question.suggestedAnswer] + question.answerOptions
     }
 }
 

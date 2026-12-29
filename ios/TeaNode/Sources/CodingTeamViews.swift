@@ -32,7 +32,8 @@ final class CodingTeamModel {
     var loadFailureText: String?
     /// The project last read, with the moment the person looked before this
     /// visit, so what is new stays on the page while they read it.
-    var projectRead: CodingProjectRead?
+    var projectReads: [String: CodingProjectRead] = [:]
+    private var projectReadAts: [String: Date] = [:]
     /// The questions answered here, which the next read may still have.
     var doneQuestionIds: Set<String> = []
     var isWritingAnswer = false
@@ -51,6 +52,22 @@ final class CodingTeamModel {
 
     func project(id: String) -> CodingTeamProject? {
         team?.projects.first { $0.id == id }
+    }
+
+    func keepProjectRead(_ read: CodingProjectRead, for projectId: String) {
+        projectReads[projectId] = read
+        projectReadAts[projectId] = .now
+    }
+
+    func readAheadProject(id: String) async {
+        if let lastRead = projectReadAts[id], Date.now.timeIntervalSince(lastRead) < 60 { return }
+        do {
+            let read = try await connection.codingProject(id: id, since: nil)
+            keepProjectRead(read, for: id)
+        } catch is CancellationError {
+        } catch {
+            // The project page will try again when opened.
+        }
     }
 
     /// The questions that show, of the project named or of all, without
@@ -128,11 +145,15 @@ struct CodingTeamList: View {
                 waitingSection(team)
                 if !team.projects.isEmpty {
                     Section {
-                        LazyVGrid(columns: horizontalSizeClass == .regular
-                            ? [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
-                            : [GridItem(.flexible())], spacing: 12) {
-                            ForEach(team.projects) { teamProject in
-                                projectCard(teamProject)
+                        Group {
+                            if horizontalSizeClass == .regular {
+                                CodingProjectMasonryLayout {
+                                    ForEach(team.projects) { teamProject in projectCard(teamProject) }
+                                }
+                            } else {
+                                VStack(spacing: 12) {
+                                    ForEach(team.projects) { teamProject in projectCard(teamProject) }
+                                }
                             }
                         }
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
@@ -228,6 +249,39 @@ struct CodingTeamList: View {
             problemText: $problemText, sessionsShown: Self.sessionsShown)
             .padding(14)
             .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
+    }
+}
+
+/// Keeps the server's project order while placing each card below the shorter column.
+private struct CodingProjectMasonryLayout: Layout {
+    private let spacing: CGFloat = 12
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 600
+        return CGSize(width: width, height: positions(width: width, subviews: subviews).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let frames = positions(width: bounds.width, subviews: subviews).frames
+        for (index, subview) in subviews.enumerated() {
+            let frame = frames[index]
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                anchor: .topLeading, proposal: ProposedViewSize(width: frame.width, height: frame.height))
+        }
+    }
+
+    private func positions(width: CGFloat, subviews: Subviews) -> (frames: [CGRect], height: CGFloat) {
+        let columnWidth = max(1, (width - spacing) / 2)
+        var columnHeights: [CGFloat] = [0, 0]
+        var frames: [CGRect] = []
+        for subview in subviews {
+            let column = columnHeights[0] <= columnHeights[1] ? 0 : 1
+            let size = subview.sizeThatFits(ProposedViewSize(width: columnWidth, height: nil))
+            frames.append(CGRect(x: CGFloat(column) * (columnWidth + spacing), y: columnHeights[column],
+                width: columnWidth, height: size.height))
+            columnHeights[column] += size.height + spacing
+        }
+        return (frames, max(0, (columnHeights.max() ?? 0) - spacing))
     }
 }
 

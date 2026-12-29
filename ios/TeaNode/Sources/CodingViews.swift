@@ -194,7 +194,20 @@ struct CodingScreen: View {
                 .task(id: "\(path.isEmpty)-\(scenePhase == .active)") {
                     guard path.isEmpty, scenePhase == .active else { return }
                     while !Task.isCancelled {
-                        if !teamModel.isWritingAnswer { await teamModel.load() }
+                        if !teamModel.isWritingAnswer {
+                            await teamModel.load()
+                            for teamProject in teamModel.team?.projects ?? [] {
+                                guard !Task.isCancelled, scenePhase == .active, path.isEmpty else { return }
+                                await teamModel.readAheadProject(id: teamProject.id)
+                            }
+                            #if DEBUG
+                                if DemoServer.isRequested, DemoServer.screen == "coding-project-cached",
+                                   teamModel.projectReads["garden"] != nil {
+                                    path.append(CodingTeamRoute.project("garden"))
+                                    return
+                                }
+                            #endif
+                        }
                         if model.list?.computerNames.isEmpty != false { await model.load() }
                         if model.list?.computerNames.isEmpty == false { app.noteCodingComputers() }
                         do { try await Task.sleep(for: .seconds(5)) } catch { return }
@@ -1958,6 +1971,7 @@ struct CodingComposer: View {
                         }
                         .disabled(isInterrupting)
                         .accessibilityLabel(isInterrupting ? Text("Stopping session…") : Text("Stop session"))
+                        .help("Stop session")
                     }
                     Button(action: onSend) {
                         Group {

@@ -1,6 +1,36 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "left: week outside, 5 hours inside": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "残り：外側は週間、内側は5時間" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "剩余：外圈为一周，内圈为5小时" } }
+      }
+    },
+    "processor, last hour; memory below": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "プロセッサー：過去1時間、下はメモリ" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "处理器：过去1小时；下方为内存" } }
+      }
+    },
+    "No readings yet": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "まだ測定値がありません" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无读数" } }
+      }
+    },
+    "Sessions at work": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "作業中のセッション" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "工作中的会话" } }
+      }
+    },
+    "Project status": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "プロジェクトの状況" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "项目状态" } }
+      }
+    },
     "offline": {
       "localizations": {
         "ja": {

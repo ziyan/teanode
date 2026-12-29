@@ -2,6 +2,26 @@ import XCTest
 
 final class CodingSessionMenuTests: XCTestCase {
     @MainActor
+    func testProjectPageWaitsForFirstReadAndUsesKeptRead() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-project-loading"]
+        app.launch()
+        let placeholder = app.descendants(matching: .any)["coding-project-placeholder"]
+        let content = app.descendants(matching: .any)["coding-project-content"]
+        XCTAssertTrue(placeholder.waitForExistence(timeout: 10))
+        XCTAssertFalse(content.exists)
+        XCTAssertTrue(content.waitForExistence(timeout: 10))
+
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-project-cached"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["coding-project-content"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.descendants(matching: .any)["coding-project-placeholder"].exists)
+    }
+
+    @MainActor
     func testProjectCardMenu() {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",

@@ -475,7 +475,7 @@ struct FeedProjectLayout: View {
             if let steps = content.projectSteps, !steps.isEmpty { CodingProjectStepsView(steps: steps) }
             if let media = item.cardMedia.first(where: { $0.feedMediaKind == "file" && (!$0.imageUrl.isEmpty || !$0.fileUrl.isEmpty) }) {
                 FeedMediaImage(path: media.imageUrl.isEmpty ? media.fileUrl : media.imageUrl)
-                    .frame(height: 180)
+                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: 12))
                 if !media.mediaCaption.isEmpty { Text(verbatim: media.mediaCaption).font(.caption).foregroundStyle(.secondary) }
             }
@@ -483,21 +483,28 @@ struct FeedProjectLayout: View {
                 let since = CodingWords.moment(content.changeSinceAt)
                 Text("Finished since \(since)").font(.subheadline.weight(.semibold))
                 ForEach(finished, id: \.itemUrl) { finishedItem in
-                    Button {
-                        if let url = URL(string: finishedItem.itemUrl) { openURL(url) }
-                    } label: {
-                        Text(verbatim: [finishedItem.itemTitle, finishedItem.itemLabel].filter { !$0.isEmpty }.joined(separator: " "))
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "checkmark")
+                            .foregroundStyle(Color.accentColor)
+                        Text(verbatim: finishedItem.itemTitle)
                             .font(.subheadline)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Button {
+                            if let url = URL(string: finishedItem.itemUrl) { openURL(url) }
+                        } label: {
+                            Text(verbatim: finishedItem.itemLabel)
+                                .font(.subheadline)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Color.accentColor)
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Color.accentColor)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 let moreCount = max(0, (content.finishedCount ?? finished.count) - finished.count)
                 if moreCount > 0 { Text("\(moreCount) more").font(.caption).foregroundStyle(.secondary) }
             }
             if let activity = content.activity {
-                Text("Sessions at work, and what was merged").font(.subheadline.weight(.semibold))
+                Text(activity.mergedAts.isEmpty ? "Sessions at work" : "Sessions at work, and what was merged")
+                    .font(.subheadline.weight(.semibold))
                 CodingProjectActivityView(activity: activity)
             }
             if let question = content.question, !isQuestionDone {
@@ -539,11 +546,8 @@ struct FeedProjectLayout: View {
     }
 
     @ViewBuilder private func questionActions(_ question: CodingFeedQuestion) -> some View {
-        ForEach(question.answerOptions ?? [], id: \.self) { option in
+        ForEach(question.answers, id: \.self) { option in
             Button { Task { await answer(question, text: option) } } label: { Text(verbatim: option) }.buttonStyle(.bordered)
-        }
-        if (question.answerOptions ?? []).isEmpty, let suggested = question.suggestedAnswer, !suggested.isEmpty {
-            Button { Task { await answer(question, text: suggested) } } label: { Text(verbatim: suggested) }.buttonStyle(.bordered)
         }
         Button("Later") { Task { await postpone(question) } }.buttonStyle(.bordered)
         Button("Reply") { isWritingAnswer.toggle() }.buttonStyle(.bordered)

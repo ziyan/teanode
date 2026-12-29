@@ -20,27 +20,49 @@ struct CodingProjectScreen: View {
     /// This many items of a kind are listed; the rest have a screen.
     private static let itemsShown = 5
 
-    private var teamProject: CodingTeamProject? { model.project(id: projectId) }
-    private var read: CodingProjectRead? { model.projectRead?.teamProject.id == projectId ? model.projectRead : nil }
+    private var read: CodingProjectRead? { model.projectReads[projectId] }
+    private var teamProject: CodingTeamProject? { model.project(id: projectId) ?? read?.teamProject }
 
     var body: some View {
         List {
             if let teamProject {
-                Section { CodingProjectOverview(teamProject: teamProject, isDetailed: true) }
-                if let activity = read?.activity {
-                    Section("Sessions at work, and what was merged") {
-                        CodingProjectActivityView(activity: activity)
+                if read == nil {
+                    Section {
+                        CodingProjectOverview(teamProject: teamProject, isDetailed: true)
+                            .redacted(reason: .placeholder)
+                        ProgressView().frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("coding-project-placeholder")
                     }
+                } else {
+                    Section {
+                        CodingProjectOverview(teamProject: teamProject, isDetailed: true)
+                            .accessibilityIdentifier("coding-project-content")
+                    }
+                    if let activity = read?.activity {
+                        Section(activity.mergedAts.isEmpty ? "Sessions at work" : "Sessions at work, and what was merged") {
+                            CodingProjectActivityView(activity: activity)
+                        }
+                    }
+                    sinceSection(teamProject)
+                    waitingSection(teamProject)
+                    workSections
+                    leadSection(teamProject)
+                    assignmentsSection(teamProject)
+                    sessionsSection(teamProject)
                 }
-                sinceSection(teamProject)
-                waitingSection(teamProject)
-                workSections
-                leadSection(teamProject)
-                assignmentsSection(teamProject)
-                sessionsSection(teamProject)
+            } else {
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Project status").font(.title3.weight(.bold))
+                        Text("Project progress").font(.subheadline)
+                    }
+                    .redacted(reason: .placeholder)
+                    ProgressView().frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("coding-project-placeholder")
+                }
             }
         }
-        .navigationTitle(Text(verbatim: teamProject?.project.projectName ?? ""))
+        .navigationTitle(Text(verbatim: teamProject?.project.projectName ?? projectId))
         .refreshable {
             await model.load()
             await readProject()
@@ -72,11 +94,8 @@ struct CodingProjectScreen: View {
         }
         .sensoryFeedback(.success, trigger: askedCount)
         .retiresCodingSession($retired, model: model, doneText: $doneText, problemText: $problemText)
-        // What a project's repositories hold is read with the team, each
-        // time a new one is.
-        .task(id: model.team?.observedAt) {
-            if model.team != nil { await readProject() }
-        }
+        // Opening a project reads it immediately, including when the team is still loading.
+        .task { await readProject() }
     }
 
     /// Reads the project again. The first read says when the person looked
@@ -84,7 +103,7 @@ struct CodingProjectScreen: View {
     private func readProject() async {
         do {
             let read = try await model.connection.codingProject(id: projectId, since: sinceAt)
-            model.projectRead = read
+            model.keepProjectRead(read, for: projectId)
             if sinceAt == nil {
                 sinceAt = read.sinceAt
                 // Not being able to note it is nothing to tell the person of.
@@ -416,7 +435,7 @@ struct CodingWorkScreen: View {
     let teamWorkState: String
     let model: CodingTeamModel
 
-    private var read: CodingProjectRead? { model.projectRead?.teamProject.id == projectId ? model.projectRead : nil }
+    private var read: CodingProjectRead? { model.projectReads[projectId] }
 
     var body: some View {
         List {

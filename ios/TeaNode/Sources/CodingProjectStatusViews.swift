@@ -6,24 +6,40 @@ struct CodingTeamStrip: View {
     let team: CodingTeam
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 22) {
-                ForEach(team.accounts) { account in
-                    CodingAccountMiniView(account: account)
-                }
-                ForEach(team.computers) { computer in
-                    CodingComputerMiniView(computer: computer)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("Accounts").font(.subheadline.weight(.semibold))
+                Text("left: week outside, 5 hours inside")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 4) {
+                    ForEach(team.accounts) { account in
+                        CodingAccountMiniView(account: account)
+                    }
                 }
             }
-            .padding(.vertical, 4)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("Computers").font(.subheadline.weight(.semibold))
+                Text("processor, last hour; memory below")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 4) {
+                    ForEach(team.computers) { computer in
+                        CodingComputerMiniView(computer: computer)
+                    }
+                }
+            }
         }
+        .padding(.vertical, 4)
         .accessibilityLabel("Accounts and computers")
     }
 }
 
 private struct CodingAccountMiniView: View {
     let account: CodingAccount
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 60
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 38
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var week: CodingUsageWindow? { account.usageWindows.first(where: \.isLong) }
@@ -33,16 +49,21 @@ private struct CodingAccountMiniView: View {
         return window.hasReset ? 1 : min(1, max(0, (100 - window.usedPercent) / 100))
     }
 
+    private func isLow(_ window: CodingUsageWindow?) -> Bool {
+        guard let window else { return false }
+        return !window.hasReset && window.usedPercent >= 80
+    }
+
     var body: some View {
         VStack(spacing: 4) {
             ZStack {
                 Circle().stroke(Color.secondary.opacity(0.18), lineWidth: 5)
                 Circle().trim(from: 0, to: remaining(week))
-                    .stroke(account.isUsageLow ? Color.orange : Color.accentColor.opacity(0.65), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .stroke(isLow(week) ? Color.orange : Color.accentColor.opacity(0.65), style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Circle().inset(by: 9).stroke(Color.secondary.opacity(0.18), lineWidth: 5)
                 Circle().inset(by: 9).trim(from: 0, to: remaining(short))
-                    .stroke(account.isUsageLow ? Color.orange : Color.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .stroke(isLow(short) ? Color.orange : Color.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 if account.isUsageLow || account.isUsedUp == true {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -53,7 +74,9 @@ private struct CodingAccountMiniView: View {
             }
             .frame(width: size, height: size)
             Text(verbatim: CodingTeam.agentName(account.codingAgentKind))
-                .font(.caption.weight(.semibold))
+                .font(.caption2.weight(.semibold))
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
             if account.isUsageLow || account.isUsedUp == true {
                 let reset = account.usedUpUntil ?? short?.resetsAt ?? week?.resetsAt
                 Text("back \(CodingWords.moment(reset))")
@@ -61,18 +84,18 @@ private struct CodingAccountMiniView: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(verbatim: account.planName).font(.caption2).foregroundStyle(.secondary)
+                Text(verbatim: account.planName.isEmpty ? account.accountEmail : account.planName)
+                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
         }
-        .frame(minWidth: 76)
-        .frame(width: dynamicTypeSize.isAccessibilitySize ? 220 : nil)
+        .frame(width: dynamicTypeSize.isAccessibilitySize ? 180 : 60)
         .accessibilityElement(children: .combine)
     }
 }
 
 private struct CodingComputerMiniView: View {
     let computer: CodingTeamComputer
-    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 94
+    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 62
 
     private var memoryFraction: Double {
         guard let health = computer.computerHealth, let used = health.memoryUsedBytes, let total = health.memoryTotalBytes, total > 0 else { return 0 }
@@ -82,19 +105,34 @@ private struct CodingComputerMiniView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(verbatim: computer.computerName).font(.caption.weight(.semibold)).lineLimit(1)
-            GeometryReader { geometry in
-                let samples = computer.computerSamples ?? []
-                Path { path in
-                    guard let first = samples.first else { return }
-                    path.move(to: CGPoint(x: 0, y: geometry.size.height * (1 - first.cpuUsedPercent / 100)))
-                    for (index, sample) in samples.enumerated() {
-                        let x = geometry.size.width * CGFloat(index) / CGFloat(max(1, samples.count - 1))
-                        path.addLine(to: CGPoint(x: x, y: geometry.size.height * (1 - min(100, max(0, sample.cpuUsedPercent)) / 100)))
+            if let samples = computer.computerSamples, !samples.isEmpty {
+                GeometryReader { geometry in
+                    let points = samples.enumerated().map { index, sample in
+                        CGPoint(x: geometry.size.width * CGFloat(index) / CGFloat(max(1, samples.count - 1)),
+                            y: geometry.size.height * (1 - min(100, max(0, sample.cpuUsedPercent)) / 100))
                     }
+                    Path { path in
+                        guard let first = points.first, let last = points.last else { return }
+                        path.move(to: CGPoint(x: first.x, y: geometry.size.height))
+                        path.addLine(to: first)
+                        for point in points.dropFirst() { path.addLine(to: point) }
+                        path.addLine(to: CGPoint(x: last.x, y: geometry.size.height))
+                        path.closeSubpath()
+                    }
+                    .fill(Color.accentColor.opacity(0.15))
+                    Path { path in
+                        guard let first = points.first else { return }
+                        path.move(to: first)
+                        for point in points.dropFirst() { path.addLine(to: point) }
+                    }
+                    .stroke(Color.accentColor, lineWidth: 2)
                 }
-                .stroke(Color.accentColor, lineWidth: 2)
+                .frame(height: 22)
+            } else {
+                Text("No readings yet")
+                    .font(.caption2).foregroundStyle(.secondary)
+                    .frame(height: 22, alignment: .bottom)
             }
-            .frame(height: 22)
             GeometryReader { geometry in
                 Capsule().fill(Color.secondary.opacity(0.2))
                     .overlay(alignment: .leading) {
@@ -124,15 +162,35 @@ struct CodingTeamSummary: View {
     var body: some View {
         let workingCount = team.sessions.filter { $0.herdrSessionState == "working" }.count
         let pausedCount = team.projects.filter { $0.isPaused == true }.count
-        let parts = [
-            workingCount > 0 ? String(localized: "\(workingCount) working") : "",
-            waitingCount > 0 ? String(localized: "\(waitingCount) questions for you") : "",
-            pausedCount > 0 ? String(localized: "\(pausedCount) paused") : "",
-        ].filter { !$0.isEmpty }
-        Text(verbatim: parts.joined(separator: " · "))
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .accessibilityAddTraits(.isHeader)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { parts(workingCount: workingCount, pausedCount: pausedCount) }
+            VStack(alignment: .leading, spacing: 3) { parts(workingCount: workingCount, pausedCount: pausedCount) }
+        }
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private func parts(workingCount: Int, pausedCount: Int) -> some View {
+        if workingCount > 0 {
+            CodingCountText.make(String(localized: "\(workingCount) working"), count: workingCount, font: .subheadline, isAccent: true)
+        }
+        if waitingCount > 0 {
+            CodingCountText.make(String(localized: "\(waitingCount) questions for you"), count: waitingCount, font: .subheadline)
+        }
+        if pausedCount > 0 {
+            CodingCountText.make(String(localized: "\(pausedCount) paused"), count: pausedCount, font: .subheadline)
+        }
+    }
+}
+
+private enum CodingCountText {
+    static func make(_ words: String, count: Int, font: Font, isProblem: Bool = false, isAccent: Bool = false) -> Text {
+        var styled = AttributedString(words)
+        styled.foregroundColor = isProblem ? .red : .secondary
+        if let range = styled.range(of: String(count)) {
+            styled[range].font = font.weight(.bold)
+            styled[range].foregroundColor = isProblem ? .red : (isAccent ? .accentColor : .primary)
+        }
+        return Text(styled).font(font)
     }
 }
 
@@ -165,30 +223,67 @@ struct CodingProjectProgressView: View {
 
 struct CodingProjectStepsView: View {
     let steps: [CodingProjectStep]
+    @ScaledMetric(relativeTo: .title3) private var markerSize: CGFloat = 24
+    @ScaledMetric(relativeTo: .caption) private var rowHeight: CGFloat = 62
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 8)], spacing: 10) {
-            ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
-                VStack(spacing: 3) {
-                    Image(systemName: symbol(step.stepState))
-                        .font(.title3)
-                        .foregroundStyle(step.stepState == "waiting_for_person" ? Color.orange : Color.accentColor)
-                    Text(verbatim: step.stepLabel)
-                        .font(.caption)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+        GeometryReader { geometry in
+            let stepWidth = max(max(64, markerSize + 16), geometry.size.width / CGFloat(max(1, steps.count)))
+            ScrollView(.horizontal, showsIndicators: false) {
+                ZStack(alignment: .topLeading) {
+                    if steps.count > 1 {
+                        Capsule()
+                            .fill(Color.secondary.opacity(0.28))
+                            .frame(width: stepWidth * CGFloat(steps.count - 1), height: 2)
+                            .offset(x: stepWidth / 2, y: markerSize / 2)
+                        if let finishedIndex = steps.lastIndex(where: { $0.stepState == "done" }), finishedIndex > 0 {
+                            Capsule()
+                                .fill(Color.accentColor)
+                                .frame(width: stepWidth * CGFloat(finishedIndex), height: 2)
+                                .offset(x: stepWidth / 2, y: markerSize / 2)
+                        }
+                    }
+                    HStack(alignment: .top, spacing: 0) {
+                        ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
+                            VStack(spacing: 4) {
+                                Image(systemName: symbol(step.stepState))
+                                    .font(.title3)
+                                    .foregroundStyle(color(step.stepState))
+                                    .frame(width: markerSize, height: markerSize)
+                                    .background(Color(.secondarySystemGroupedBackground), in: .circle)
+                                Text(verbatim: step.stepLabel)
+                                    .font(.caption.weight(isCurrent(step.stepState) ? .semibold : .regular))
+                                    .foregroundStyle(isCurrent(step.stepState) ? Color.primary : Color.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                            }
+                            .frame(width: stepWidth)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text(verbatim: step.stepLabel + ", " + stateName(step.stepState)))
+                        }
+                    }
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text(verbatim: step.stepLabel + ", " + stateName(step.stepState)))
+                .frame(width: stepWidth * CGFloat(steps.count), alignment: .leading)
             }
+        }
+        .frame(height: max(rowHeight, markerSize + 34))
+    }
+
+    private func isCurrent(_ state: String) -> Bool { state == "in_progress" || state == "waiting_for_person" }
+
+    private func color(_ state: String) -> Color {
+        switch state {
+        case "done", "in_progress": .accentColor
+        case "waiting_for_person": .orange
+        default: .secondary
         }
     }
 
     private func symbol(_ state: String) -> String {
         switch state {
         case "done": "checkmark.circle.fill"
-        case "in_progress": "circle.lefthalf.filled"
-        case "waiting_for_person": "hand.raised.circle.fill"
+        case "in_progress": "circle.inset.filled"
+        case "waiting_for_person": "questionmark.circle.fill"
         default: "circle"
         }
     }
@@ -207,6 +302,7 @@ struct CodingProjectStepsView: View {
 struct CodingProjectOverview: View {
     let teamProject: CodingTeamProject
     var isDetailed = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var report: CodingProject { teamProject.project }
 
@@ -239,7 +335,9 @@ struct CodingProjectOverview: View {
             if let steps = report.projectSteps, !steps.isEmpty { CodingProjectStepsView(steps: steps) }
             if isDetailed {
                 if let pictureUrl = teamProject.pictureUrl, !pictureUrl.isEmpty {
-                    FeedMediaImage(path: pictureUrl).frame(height: 190).clipShape(.rect(cornerRadius: 12))
+                    FeedMediaImage(path: pictureUrl)
+                        .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                        .clipShape(.rect(cornerRadius: 12))
                 }
                 if let next = report.nextText, !next.isEmpty {
                     Text("Next: \(next)").font(.subheadline).foregroundStyle(.secondary)
@@ -255,6 +353,9 @@ struct CodingProjectOverview: View {
         if teamProject.isPaused == true {
             Text("Paused until \(CodingWords.moment(teamProject.pausedUntil))")
                 .font(.caption.weight(.semibold)).foregroundStyle(.red)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Color.red.opacity(0.12), in: .capsule)
+                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
         }
     }
 
@@ -306,34 +407,55 @@ struct CodingProjectCard: View {
                 Text("\(otherSessions.count - activeSessions.prefix(sessionsShown).count) more sessions, \(max(0, activeSessions.count - sessionsShown)) working")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
-            HStack {
-                if let counts = teamProject.changeCounts {
-                    let parts = [
-                        counts.mergedTodayCount > 0 ? String(localized: "\(counts.mergedTodayCount) merged today") : "",
-                        counts.openCount > 0 ? String(localized: "\(counts.openCount) open") : "",
-                        counts.failingCount > 0 ? String(localized: "\(counts.failingCount) failing") : "",
-                    ].filter { !$0.isEmpty }
-                    if !parts.isEmpty {
-                        Text(verbatim: parts.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
-                    }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) {
+                    changeCounts
+                    Spacer(minLength: 2)
+                    cardActions
                 }
-                Spacer(minLength: 4)
-                if teamProject.lead != nil {
-                    Button("Ask the lead") { sheet = .askLead(teamProject) }
-                        .buttonStyle(.bordered)
-                }
-                Menu {
-                    Button("Open a session", systemImage: "plus") { sheet = .open(teamProject) }
-                    Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
-                    Button("Settings", systemImage: "gearshape") { sheet = .project(teamProject.project) }
-                } label: {
-                    Label("Project actions", systemImage: "ellipsis.circle")
-                        .labelStyle(.iconOnly)
-                        .frame(minWidth: 44, minHeight: 44)
+                VStack(alignment: .leading, spacing: 4) {
+                    changeCounts
+                    HStack { Spacer(minLength: 0); cardActions }
                 }
             }
         }
         .padding(.vertical, 6)
+    }
+
+    @ViewBuilder private var changeCounts: some View {
+        if let counts = teamProject.changeCounts {
+            HStack(spacing: 6) {
+                if counts.mergedTodayCount > 0 {
+                    CodingCountText.make(String(localized: "\(counts.mergedTodayCount) merged today"), count: counts.mergedTodayCount, font: .caption2)
+                }
+                if counts.openCount > 0 {
+                    CodingCountText.make(String(localized: "\(counts.openCount) open"), count: counts.openCount, font: .caption2)
+                }
+                if counts.failingCount > 0 {
+                    CodingCountText.make(String(localized: "\(counts.failingCount) failing"), count: counts.failingCount, font: .caption2, isProblem: true)
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    private var cardActions: some View {
+        HStack(spacing: 2) {
+            if teamProject.lead != nil {
+                Button("Ask the lead") { sheet = .askLead(teamProject) }
+                    .buttonStyle(.bordered)
+            }
+            Menu {
+                Button("Open a session", systemImage: "plus") { sheet = .open(teamProject) }
+                Button("Assign work", systemImage: "person.crop.circle.badge.plus") { sheet = .assign(CodingAssignStart()) }
+                Button("Settings", systemImage: "gearshape") { sheet = .project(teamProject.project) }
+            } label: {
+                Label("Project actions", systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     private func clearGoal(_ session: CodingTeamSession) async {
@@ -428,12 +550,21 @@ struct CodingProjectActivityView: View {
     private var end: Date { start.addingTimeInterval(Double(activity.activityStepMinutes * max(1, activity.workingSessionCounts.count)) * 60) }
     private var maximum: Double { max(1, activity.workingSessionCounts.compactMap { $0 }.max() ?? 1) }
 
+    private func workingCount(at time: Date) -> Double {
+        guard activity.activityStepMinutes > 0, !activity.workingSessionCounts.isEmpty else { return 0 }
+        let index = Int((time.timeIntervalSince(start) / Double(activity.activityStepMinutes * 60)).rounded())
+        return activity.workingSessionCounts[min(activity.workingSessionCounts.count - 1, max(0, index))] ?? 0
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Chart {
                 ForEach(Array(activity.workingSessionCounts.enumerated()), id: \.offset) { index, sessionCount in
                     if let sessionCount {
                         let time = start.addingTimeInterval(Double(index * activity.activityStepMinutes) * 60)
+                        AreaMark(x: .value("Time", time), y: .value("Sessions", sessionCount))
+                            .foregroundStyle(Color.accentColor.opacity(0.15))
+                            .interpolationMethod(.linear)
                         LineMark(x: .value("Time", time), y: .value("Sessions", sessionCount))
                             .foregroundStyle(Color.accentColor)
                             .interpolationMethod(.linear)
@@ -441,7 +572,9 @@ struct CodingProjectActivityView: View {
                 }
                 ForEach(activity.mergedAts, id: \.self) { mergedAt in
                     if let time = ServerTime.date(mergedAt) {
-                        PointMark(x: .value("Merged", time), y: .value("Sessions", 0))
+                        BarMark(x: .value("Merged", time), y: .value("Sessions", workingCount(at: time)), width: .fixed(1))
+                            .foregroundStyle(Color.accentColor.opacity(0.5))
+                        PointMark(x: .value("Merged", time), y: .value("Sessions", workingCount(at: time)))
                             .foregroundStyle(Color.accentColor)
                             .symbolSize(45)
                     }
@@ -460,6 +593,6 @@ struct CodingProjectActivityView: View {
             .font(.caption)
             .foregroundStyle(.secondary)
         }
-        .accessibilityLabel("Sessions at work, and what was merged")
+        .accessibilityLabel(activity.mergedAts.isEmpty ? "Sessions at work" : "Sessions at work, and what was merged")
     }
 }

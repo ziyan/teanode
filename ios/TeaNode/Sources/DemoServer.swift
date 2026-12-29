@@ -56,6 +56,9 @@
                 return (picture, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
             }
             let query = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            if query.contains("GetCodingProject"), ["coding-project-loading", "coding-project-cached"].contains(Self.screen ?? "") {
+                try await Task.sleep(for: .seconds(2))
+            }
             let answer: String
             if let oversightAnswer = Self.oversightAnswer(query: query, body: request.httpBody) {
                 answer = oversightAnswer

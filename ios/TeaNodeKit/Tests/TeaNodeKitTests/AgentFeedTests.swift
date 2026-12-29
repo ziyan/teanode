@@ -244,12 +244,13 @@ final class AgentFeedTests: XCTestCase {
     }
 
     func testAProjectLayoutKeepsItsProgressAndQuestion() throws {
-        let card = try layoutCard("project", #"{"projectId":"garden","projectName":"Garden","progressFraction":0.6,"progressChange":0.18,"projectSteps":[{"stepLabel":"Gate","stepState":"waiting_for_person"}],"question":{"questionId":"q1","questionLabel":"GAR-1","questionText":"Keep the gate?","answerOptions":["Keep it"]}}"#)
+        let card = try layoutCard("project", #"{"projectId":"garden","projectName":"Garden","progressFraction":0.6,"progressChange":0.18,"projectSteps":[{"stepLabel":"Gate","stepState":"waiting_for_person"}],"question":{"questionId":"q1","questionLabel":"GAR-1","questionText":"Keep the gate?","suggestedAnswer":"Order a new one","answerOptions":["Keep it"]}}"#)
         guard case .project(let content) = card.layout else { return XCTFail("not a project") }
         XCTAssertEqual(content.progressFraction, 0.6)
         XCTAssertEqual(content.progressChange, 0.18)
         XCTAssertEqual(content.projectSteps?.first?.stepState, "waiting_for_person")
         XCTAssertEqual(content.question?.answerOptions, ["Keep it"])
+        XCTAssertEqual(content.question?.answers, ["Order a new one", "Keep it"])
         let partial = try layoutCard("project", #"{"projectId":"garden","projectName":"Garden"}"#)
         guard case .project(let partialContent) = partial.layout else { return XCTFail("partial project was not decoded") }
         XCTAssertNil(partialContent.progressFraction)

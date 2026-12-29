@@ -28,6 +28,12 @@ public struct CodingFeedQuestion: Decodable, Hashable, Sendable {
     public let suggestedAnswer: String?
     public let answerOptions: [String]?
     public let isUrgent: Bool?
+
+    public var answers: [String] {
+        let options = answerOptions ?? []
+        guard let suggestedAnswer, !suggestedAnswer.isEmpty, !options.contains(suggestedAnswer) else { return options }
+        return [suggestedAnswer] + options
+    }
 }
 
 public struct CodingFeedProjectContent: Decodable, Hashable, Sendable {
