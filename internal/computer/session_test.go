@@ -3,6 +3,8 @@ package computer
 import (
 	"context"
 	"encoding/base64"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -277,8 +279,11 @@ func TestASessionEndsThoughABackgroundChildHoldsItsOutput(t *testing.T) {
 	finished := make(chan int, 1)
 	held := newSessions()
 	defer held.closeAll()
-	if _, err := held.start(context.Background(), withDefaults(&Options{Home: t.TempDir()}), &SessionStartArguments{
-		Session: "parent", Kind: "stdio", Command: "sh", Arguments: []string{"-c", "(sleep 4; echo late) & echo started"},
+	home := t.TempDir()
+	release := filepath.Join(home, "release")
+	pipeClosed := filepath.Join(home, "pipe-closed")
+	if _, err := held.start(context.Background(), withDefaults(&Options{Home: home}), &SessionStartArguments{
+		Session: "parent", Kind: "stdio", Command: "sh", Arguments: []string{"-c", `(trap "" PIPE; while [ ! -f "$1" ] && [ -d "$3" ]; do sleep 0.01; done; printf "late\n" 2>/dev/null || touch "$2") & echo started`, "sh", release, pipeClosed, home},
 	}, func(_, _, data string) {
 		decoded, _ := base64.StdEncoding.DecodeString(data)
 		mutex.Lock()
@@ -295,7 +300,10 @@ func TestASessionEndsThoughABackgroundChildHoldsItsOutput(t *testing.T) {
 	case <-time.After(4 * time.Second):
 		t.Fatal("the end waited on the background child")
 	}
-	time.Sleep(3 * time.Second)
+	if err := os.WriteFile(release, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	waitForFile(t, pipeClosed)
 	mutex.Lock()
 	defer mutex.Unlock()
 	if said.String() != "started\n" {

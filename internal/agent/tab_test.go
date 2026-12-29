@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
@@ -74,7 +75,7 @@ func TestTabRelayCarriesRequestsAndAnswers(t *testing.T) {
 		t.Fatal("detached")
 	}
 	// A request to a tab that never answers times out on the context.
-	silent := &fakeTab{agent: worker, agentId: "a1", answers: func(string, json.RawMessage) (bool, string) { time.Sleep(time.Second); return true, "{}" }}
+	silent := newHeldTab()
 	worker.AttachTab("a1", silent, "Silent", "")
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
@@ -182,46 +183,51 @@ func askInBackground(tab *attachedTab, action string) chan askOutcome {
 // for it ends on.
 func TestADroppedRequestWaitsForTheBrowserToComeBack(t *testing.T) {
 	t.Parallel()
-	worker := &Agent{}
-	first := newHeldTab()
-	worker.ConnectBrowser("a1", first, "A shop", "https://shop.example.org/", true)
-	dropped := worker.tabFor("a1")
-	outcome := askInBackground(dropped, "snapshot")
-	first.next(t)
-	worker.DetachTab("a1", first)
-	answer := <-outcome
-	if !errors.Is(answer.err, tools.ErrDeviceDetached) {
-		t.Fatalf("a dropped request answered %v", answer.err)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		worker := &Agent{}
+		first := newHeldTab()
+		worker.ConnectBrowser("a1", first, "A shop", "https://shop.example.org/", true)
+		dropped := worker.tabFor("a1")
+		outcome := askInBackground(dropped, "snapshot")
+		first.next(t)
+		worker.DetachTab("a1", first)
+		answer := <-outcome
+		if !errors.Is(answer.err, tools.ErrDeviceDetached) {
+			t.Fatalf("a dropped request answered %v", answer.err)
+		}
 
-	second := newHeldTab()
-	reconnected := make(chan tools.Tab, 1)
-	go func() {
-		reconnected <- worker.reconnectedTab(context.Background(), "a1", dropped, 5*time.Second)
-	}()
-	time.Sleep(20 * time.Millisecond)
-	worker.ConnectBrowser("a1", second, "A shop", "https://shop.example.org/", true)
-	var found tools.Tab
-	select {
-	case found = <-reconnected:
-	case <-time.After(time.Second):
-		t.Fatal("the wait did not end when the browser connected again")
-	}
-	if found == nil || found == tools.Tab(dropped) {
-		t.Fatalf("the wait ended on %v", found)
-	}
-	retried := askInBackground(found.(*attachedTab), "snapshot")
-	request := second.next(t)
-	worker.TabAnswered("a1", second, request.ID, true, json.RawMessage(`{"text":"a page"}`), "")
-	if answer := <-retried; answer.err != nil || string(answer.data) != `{"text":"a page"}` {
-		t.Fatalf("the request sent again answered %s %v", answer.data, answer.err)
-	}
+		second := newHeldTab()
+		reconnected := make(chan tools.Tab, 1)
+		go func() {
+			reconnected <- worker.reconnectedTab(context.Background(), "a1", dropped, 5*time.Second)
+		}()
+		synctest.Wait()
+		if len(reconnected) != 0 {
+			t.Fatal("wait ended before reconnection")
+		}
+		worker.ConnectBrowser("a1", second, "A shop", "https://shop.example.org/", true)
+		var found tools.Tab
+		select {
+		case found = <-reconnected:
+		case <-time.After(time.Second):
+			t.Fatal("the wait did not end when the browser connected again")
+		}
+		if found == nil || found == tools.Tab(dropped) {
+			t.Fatalf("the wait ended on %v", found)
+		}
+		retried := askInBackground(found.(*attachedTab), "snapshot")
+		request := second.next(t)
+		worker.TabAnswered("a1", second, request.ID, true, json.RawMessage(`{"text":"a page"}`), "")
+		if answer := <-retried; answer.err != nil || string(answer.data) != `{"text":"a page"}` {
+			t.Fatalf("the request sent again answered %s %v", answer.data, answer.err)
+		}
 
-	// A connection that replaced the dropped one before the wait began is
-	// found at once.
-	if again := worker.reconnectedTab(context.Background(), "a1", dropped, time.Hour); again != found {
-		t.Errorf("the current connection was not found: %v", again)
-	}
+		// A connection that replaced the dropped one before the wait began is
+		// found at once.
+		if again := worker.reconnectedTab(context.Background(), "a1", dropped, time.Hour); again != found {
+			t.Errorf("the current connection was not found: %v", again)
+		}
+	})
 }
 
 // With no browser coming back, the wait ends when it said it would, and on
