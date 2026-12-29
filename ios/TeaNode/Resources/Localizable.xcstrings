@@ -10135,6 +10135,22 @@
         }
       }
     },
+    "All computers": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのコンピュータ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有电脑"
+          }
+        }
+      }
+    },
     "All categories": {
       "localizations": {
         "ja": {
@@ -101417,22 +101433,6 @@
         }
       }
     },
-    "Accounts and computers": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アカウントとコンピュータ"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "账户和电脑"
-          }
-        }
-      }
-    },
     "The lead is not running.": {
       "localizations": {
         "ja": {
@@ -101627,6 +101627,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "在你的电脑上没有找到 Claude 或 Codex 账户。"
+          }
+        }
+      }
+    },
+    "coding-all-accounts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All accounts"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのアカウント"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有账户"
           }
         }
       }

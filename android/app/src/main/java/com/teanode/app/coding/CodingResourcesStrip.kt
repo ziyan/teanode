@@ -3,7 +3,6 @@ package com.teanode.app.coding
 import android.text.format.DateUtils
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,15 +10,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,34 +44,53 @@ import com.teanode.kit.coding.TeamAccount
 import com.teanode.kit.coding.TeamComputer
 import kotlin.math.roundToInt
 
-/** A compact look at the limits and machines; pressing it opens their detail page. */
+/** What every account has left; its last row opens their page. */
 @Composable
-internal fun CodingResourcesStrip(accounts: List<TeamAccount>, computers: List<TeamComputer>, onOpen: () -> Unit) {
-    val hasLargeText = LocalDensity.current.fontScale > 1.3f
-    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clickable(role = Role.Button, onClick = onOpen)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (accounts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.coding_team_accounts), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(R.string.coding_status_ring_hint), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Row(Modifier.fillMaxWidth().then(if (hasLargeText) Modifier.horizontalScroll(rememberScrollState()) else Modifier), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    accounts.forEach { account -> CodingAccountRing(account, codingAccountText(account, accounts), if (hasLargeText) Modifier.width(130.dp) else Modifier.weight(1f)) }
-                }
+internal fun CodingAccountsOverview(accounts: List<TeamAccount>, onOpen: () -> Unit) {
+    CodingOverviewCard(
+        stringResource(R.string.coding_team_accounts), stringResource(R.string.coding_status_ring_hint),
+        stringResource(R.string.coding_status_all_accounts), accounts, onOpen,
+    ) { account, modifier -> CodingAccountRing(account, codingAccountText(account, accounts), modifier) }
+}
+
+/** How busy every computer is; its last row opens their page. */
+@Composable
+internal fun CodingComputersOverview(computers: List<TeamComputer>, onOpen: () -> Unit) {
+    CodingOverviewCard(
+        stringResource(R.string.coding_team_computers), stringResource(R.string.coding_status_computer_hint),
+        stringResource(R.string.coding_status_all_computers), computers, onOpen,
+    ) { computer, modifier -> CodingComputerSample(computer, modifier) }
+}
+
+/** A card as wide as the screen whose items share its width, on more lines when they do not fit beside each other. */
+@Composable
+private fun <Item> CodingOverviewCard(title: String, hint: String, openText: String, items: List<Item>, onOpen: () -> Unit, drawItem: @Composable (Item, Modifier) -> Unit) {
+    val itemWidth = if (LocalDensity.current.fontScale > 1.3f) 130.dp else 60.dp
+    TeamCard {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (computers.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.coding_team_computers), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(R.string.coding_status_computer_hint), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Row(Modifier.fillMaxWidth().then(if (hasLargeText) Modifier.horizontalScroll(rememberScrollState()) else Modifier), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    computers.forEach { computer -> CodingComputerSample(computer, if (hasLargeText) Modifier.width(130.dp) else Modifier.weight(1f)) }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val columnCount = ((maxWidth + 6.dp) / (itemWidth + 6.dp)).toInt().coerceIn(1, items.size.coerceAtLeast(1))
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items.chunked(columnCount).forEach { line ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            line.forEach { item -> drawItem(item, Modifier.weight(1f)) }
+                            repeat(columnCount - line.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
                 }
             }
         }
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(openText, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
-
 @Composable
 private fun CodingAccountRing(account: TeamAccount, accountText: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current

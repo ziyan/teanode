@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { graphql } from '../api'
-import { CodingOverviewStrip, ProjectActivityGraph } from '../components/codingStatus'
+import { CodingAccountsOverview, ProjectActivityGraph } from '../components/codingStatus'
 import { CODING_TEAM_DOCUMENTS } from '../components/codingTeam'
 import { HERDR_DOCUMENTS } from '../components/herdrSessions'
 import { ToastProvider } from '../components/toast'
@@ -24,8 +24,7 @@ it('shows when the last exhausted window resets', () => {
   render(
     <TranslationProvider>
       <MemoryRouter>
-        <CodingOverviewStrip
-          computers={[]}
+        <CodingAccountsOverview
           accounts={[
             {
               accountKey: 'paint',

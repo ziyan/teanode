@@ -33,6 +33,7 @@
             case "coding-waiting": .waiting
             case "coding-question": .questions(projectId: nil, firstId: nil)
             case "coding-accounts": .accounts
+            case "coding-computers": .computers
             case "coding-prompts": .prompts("garden")
             default: nil
             }

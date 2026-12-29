@@ -177,8 +177,11 @@ const CodingPage = lazyPage(async () => ({
 const CodingTeamPage = lazyPage(async () => ({
   default: (await import(/* webpackChunkName: "coding" */ './pages/codingTeam')).CodingTeamPage,
 }))
-const CodingResourcesPage = lazyPage(async () => ({
-  default: (await import(/* webpackChunkName: "coding" */ './pages/codingTeam')).CodingResourcesPage,
+const CodingAccountsPage = lazyPage(async () => ({
+  default: (await import(/* webpackChunkName: "coding" */ './pages/codingTeam')).CodingAccountsPage,
+}))
+const CodingComputersPage = lazyPage(async () => ({
+  default: (await import(/* webpackChunkName: "coding" */ './pages/codingTeam')).CodingComputersPage,
 }))
 const CodingProjectPage = lazyPage(async () => ({
   default: (await import(/* webpackChunkName: "coding" */ './pages/codingProject')).CodingProjectPage,
@@ -753,7 +756,8 @@ export function App() {
                       <Route path="/recordings/shared/:recordingId" element={<SharedRecordingPage />} />
                       <Route path="/recordings/:recordingId" element={<RecordingsPage />} />
                       <Route path="/coding" element={<CodingTeamPage />} />
-                      <Route path="/coding/resources" element={<CodingResourcesPage />} />
+                      <Route path="/coding/accounts" element={<CodingAccountsPage />} />
+                      <Route path="/coding/computers" element={<CodingComputersPage />} />
                       <Route path="/coding/sessions" element={<CodingPage />} />
                       <Route path="/coding/projects/:projectId" element={<CodingProjectPage />} />
                       {/* The person's browser tab live, reached from the

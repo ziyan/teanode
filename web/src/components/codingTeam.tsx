@@ -980,7 +980,7 @@ export function CodingLoading({ hasOverview }: { hasOverview?: boolean }) {
   return (
     <div role="status" aria-label={t('common.loading')}>
       {hasOverview ? (
-        <div className="coding-overview">
+        <div className="coding-status-overviews">
           {outline(4)}
           {outline(4)}
         </div>

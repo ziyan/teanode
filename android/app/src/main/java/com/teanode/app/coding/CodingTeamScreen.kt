@@ -148,7 +148,12 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
     val laterCount = questionProjects.sumOf { project -> project.laterQuestionCount }
 
     LazyVerticalStaggeredGrid(StaggeredGridCells.Fixed(1), Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item(key = "resources", span = StaggeredGridItemSpan.FullLine) { CodingResourcesStrip(team.accounts, team.computers) { navigator.navigate(CODING_RESOURCES_ROUTE) } }
+        if (team.accounts.isNotEmpty()) {
+            item(key = "accounts", span = StaggeredGridItemSpan.FullLine) { CodingAccountsOverview(team.accounts) { navigator.navigate(CODING_ACCOUNTS_ROUTE) } }
+        }
+        if (team.computers.isNotEmpty()) {
+            item(key = "computers", span = StaggeredGridItemSpan.FullLine) { CodingComputersOverview(team.computers) { navigator.navigate(CODING_COMPUTERS_ROUTE) } }
+        }
         item(key = "summary", span = StaggeredGridItemSpan.FullLine) { CodingSummary(team) }
         item(key = "actions", span = StaggeredGridItemSpan.FullLine) {
             FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -359,19 +364,30 @@ private fun emphasizedCounts(parts: List<Pair<Int, String>>, failingCount: Int? 
 }
 
 @Composable
-internal fun CodingResourcesScreen(onBack: () -> Unit) {
+internal fun CodingAccountsScreen(onBack: () -> Unit) {
+    val navigator = LocalAppNavigator.current
+    CodingTeamDetailScreen(stringResource(R.string.coding_team_accounts), onBack) { team ->
+        AccountsCard(team.accounts) { account -> navigator.navigate(codingAssignRoute(isHandoff = true, accountKey = account.accountKey)) }
+    }
+}
+
+@Composable
+internal fun CodingComputersScreen(onBack: () -> Unit) {
+    CodingTeamDetailScreen(stringResource(R.string.coding_team_computers), onBack) { team -> ComputersCard(team.computers) }
+}
+
+@Composable
+private fun CodingTeamDetailScreen(title: String, onBack: () -> Unit, content: @Composable (CodingTeam) -> Unit) {
     val connection = LocalConnection.current
     val session = LocalAppSession.current
     val model = remember(connection) { CodingTeamModel.of(connection) }
     val scope = rememberCoroutineScope()
-    val navigator = LocalAppNavigator.current
     LaunchedEffect(model) { if (model.team == null) model.load() }
-    TeaNodeScreen(title = stringResource(R.string.coding_team_accounts) + " · " + stringResource(R.string.coding_team_computers), onBack = onBack) { padding ->
+    TeaNodeScreen(title = title, onBack = onBack) { padding ->
         val team = model.team
         when {
             team != null -> LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-                item { AccountsCard(team.accounts) { account -> navigator.navigate(codingAssignRoute(isHandoff = true, accountKey = account.accountKey)) } }
-                item { ComputersCard(team.computers) }
+                item { content(team) }
             }
             model.loadFailure != null -> ErrorState(session.describe(model.loadFailure!!), onRetry = { scope.launch { model.load() } })
             else -> LoadingState()
@@ -414,7 +430,7 @@ private fun UsageBar(percent: Int, isLow: Boolean, description: String) {
 
 @Composable
 private fun AccountsCard(accounts: List<TeamAccount>, onHandOff: (TeamAccount) -> Unit) {
-    TeamCard(stringResource(R.string.coding_team_accounts)) {
+    TeamCard {
         if (accounts.isEmpty()) MutedText(stringResource(R.string.coding_team_no_accounts), Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         accounts.forEachIndexed { index, account ->
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -446,7 +462,7 @@ private fun ComputerLine(label: String, value: String) {
 @Composable
 private fun ComputersCard(computers: List<TeamComputer>) {
     val locale = LocalConfiguration.current.locales[0]
-    TeamCard(stringResource(R.string.coding_team_computers)) {
+    TeamCard {
         computers.forEachIndexed { index, computer ->
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

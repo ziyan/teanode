@@ -1,6 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 
-import { CodingTeamPage, CodingResourcesPage } from '../pages/codingTeam'
+import { CodingTeamPage, CodingAccountsPage, CodingComputersPage } from '../pages/codingTeam'
 import { CodingProjectPage } from '../pages/codingProject'
 import { CodingPage } from '../pages/coding'
 import { FeedLayoutContent, type FeedLayout } from '../components/feedLayouts'
@@ -156,7 +156,8 @@ export function ProjectStatusDemo() {
   return <main className="content coding-status-demo">
     <Routes>
       <Route path="/coding" element={<CodingTeamPage />} />
-      <Route path="/coding/resources" element={<CodingResourcesPage />} />
+      <Route path="/coding/accounts" element={<CodingAccountsPage />} />
+      <Route path="/coding/computers" element={<CodingComputersPage />} />
       <Route path="/coding/projects/:projectId" element={<CodingProjectPage />} />
       <Route path="/coding/sessions" element={<CodingPage />} />
       <Route path="/feed" element={<article className="card feed-card"><div className="feed-content">

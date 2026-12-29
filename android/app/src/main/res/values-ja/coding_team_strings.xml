@@ -12,6 +12,8 @@
     <string name="coding_status_activity_sessions">作業中のセッション</string>
     <string name="coding_status_ring_hint">残り：外側は週、内側は5時間</string>
     <string name="coding_status_computer_hint">処理負荷：直近1時間、下はメモリ</string>
+    <string name="coding_status_all_accounts">すべてのアカウント</string>
+    <string name="coding_status_all_computers">すべてのコンピュータ</string>
     <string name="coding_status_no_readings">測定値なし</string>
     <string name="coding_status_merged_today">今日 %1$d 件マージ</string>
     <string name="coding_status_open">未完了 %1$d 件</string>

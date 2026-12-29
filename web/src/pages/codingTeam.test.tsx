@@ -218,7 +218,8 @@ it('says which account runs out, with the plan as its tool names it', async () =
   open('/coding')
   expect(await screen.findByText('Claude Code')).toBeTruthy()
   expect(screen.getByRole('img', { name: 'Runs out soon. Hand off a session' })).toBeTruthy()
-  expect(screen.getByRole('link', { name: /Accounts/ }).getAttribute('href')).toBe('/coding/resources')
+  expect(screen.getByRole('link', { name: 'All accounts' }).getAttribute('href')).toBe('/coding/accounts')
+  expect(screen.getByRole('link', { name: 'All computers' }).getAttribute('href')).toBe('/coding/computers')
 })
 
 it('leads to the project, to each session, and to all sessions one by one', async () => {

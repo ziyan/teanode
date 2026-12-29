@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { useAddressParameters } from '../hooks/useAddressParameters'
@@ -21,7 +21,7 @@ import {
   type SuggestedProject,
   type TeamProject,
 } from '../components/codingTeam'
-import { CodingOverviewStrip, CodingProjectCard, CountPhrase } from '../components/codingStatus'
+import { CodingAccountsOverview, CodingComputersOverview, CodingProjectCard, CountPhrase } from '../components/codingStatus'
 import { codingProjectVisitSinceAt, isCodingProjectFresh, rememberCodingProject, rememberCodingTeam } from '../components/codingProjectCache'
 import {
   AssignWorkDialog,
@@ -176,7 +176,10 @@ export function CodingTeamPage() {
       </PageToolbar>
       {computerNames.length === 0 ? <SettingsEmpty>{t('herdr.noComputer')}</SettingsEmpty> : null}
 
-      {computerNames.length > 0 ? <CodingOverviewStrip accounts={team.accounts} computers={team.computers} /> : null}
+      {computerNames.length > 0 ? <div className="coding-status-overviews">
+        {team.accounts.length > 0 ? <CodingAccountsOverview accounts={team.accounts} /> : null}
+        <CodingComputersOverview computers={team.computers} />
+      </div> : null}
       <p className="coding-status-summary">
         {workingCount ? <CountPhrase count={workingCount} words={t('coding.workingSummary', { count: workingCount })} /> : null}
         {team.waitingQuestionCount ? <CountPhrase count={team.waitingQuestionCount}
@@ -303,17 +306,28 @@ export function CodingTeamPage() {
   )
 }
 
-export function CodingResourcesPage() {
-  const { t } = useTranslation()
-  const { data: team, error, reload } = useVisiblePolling(() => runOnTeam<CodingTeam>('GetCodingTeam'), TEAM_EVERY_MS, 'coding-resources')
+export function CodingAccountsPage() {
   const [assignStart, setAssignStart] = useState<AssignStart | null>(null)
+  return <CodingDetailPage assignStart={assignStart} onAssignClose={() => setAssignStart(null)}>
+    {(team) => <AccountsCard accounts={team.accounts} onHandOff={(account) => setAssignStart({ isHandoff: true, account })} />}
+  </CodingDetailPage>
+}
+
+export function CodingComputersPage() {
+  return <CodingDetailPage>{(team) => <ComputersCard computers={team.computers} />}</CodingDetailPage>
+}
+
+function CodingDetailPage({ children, assignStart, onAssignClose }: {
+  children: (team: CodingTeam) => ReactNode
+  assignStart?: AssignStart | null
+  onAssignClose?: () => void
+}) {
+  const { t } = useTranslation()
+  const { data: team, error, reload } = useVisiblePolling(() => runOnTeam<CodingTeam>('GetCodingTeam'), TEAM_EVERY_MS, 'coding-detail')
   return <div className="coding-team">
     <PageToolbar><Link to="/coding">{t('coding.viewTeam')}</Link></PageToolbar>
-    {team ? <div className="coding-overview">
-      <AccountsCard accounts={team.accounts} onHandOff={(account) => setAssignStart({ isHandoff: true, account })} />
-      <ComputersCard computers={team.computers} />
-    </div> : error ? <SettingsEmpty>{t('coding.readFailed')}</SettingsEmpty> : <CodingLoading hasOverview />}
+    {team ? <div className="coding-overview">{children(team)}</div> : error ? <SettingsEmpty>{t('coding.readFailed')}</SettingsEmpty> : <CodingLoading hasOverview />}
     {team && assignStart ? <AssignWorkDialog team={team} start={assignStart}
-      onDone={() => { setAssignStart(null); reload() }} onClose={() => setAssignStart(null)} /> : null}
+      onDone={() => { onAssignClose?.(); reload() }} onClose={() => onAssignClose?.()} /> : null}
   </div>
 }

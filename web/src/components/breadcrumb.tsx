@@ -218,8 +218,11 @@ function useTrail(): { label: string; to?: string }[] {
     if (sectionPage?.path === '/coding' && location.pathname === '/coding/sessions') {
       return [{ label: t(sectionPage.label), to: '/coding' }, { label: t('coding.viewSessions') }]
     }
-    if (sectionPage?.path === '/coding' && location.pathname === '/coding/resources') {
-      return [{ label: t(sectionPage.label), to: '/coding' }, { label: t('coding.accountsAndComputers') }]
+    if (sectionPage?.path === '/coding' && location.pathname === '/coding/accounts') {
+      return [{ label: t(sectionPage.label), to: '/coding' }, { label: t('coding.accounts') }]
+    }
+    if (sectionPage?.path === '/coding' && location.pathname === '/coding/computers') {
+      return [{ label: t(sectionPage.label), to: '/coding' }, { label: t('coding.computers') }]
     }
     // A row of the mailbox's rail is the whole trail, and so is a path
     // under it: one list open on Subscriptions is still that page.

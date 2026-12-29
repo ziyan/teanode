@@ -20,7 +20,8 @@ private const val PROMPTS_ROUTE = "coding/prompts/{projectId}"
 internal const val CODING_PROJECTS_ROUTE = "coding/projects"
 internal const val CODING_QUESTIONS_ROUTE = "coding/questions"
 internal const val CODING_SESSIONS_ROUTE = "coding/sessions"
-internal const val CODING_RESOURCES_ROUTE = "coding/resources"
+internal const val CODING_ACCOUNTS_ROUTE = "coding/accounts"
+internal const val CODING_COMPUTERS_ROUTE = "coding/computers"
 
 /** What opens a session on the agents it started. */
 internal fun codingAgentsRoute(computer: String, paneId: String): String = "coding/agents/${Uri.encode(computer)}/${Uri.encode(paneId)}"
@@ -49,8 +50,11 @@ fun NavGraphBuilder.codingRoutes(navigator: AppNavigator) {
     composable(CODING_SESSIONS_ROUTE, deepLinks = Routes.deepLinks(CODING_SESSIONS_ROUTE)) {
         CodingSection(CodingView.Sessions, onBack = { navigator.back() })
     }
-    composable(CODING_RESOURCES_ROUTE, deepLinks = Routes.deepLinks(CODING_RESOURCES_ROUTE)) {
-        CodingResourcesScreen(onBack = { navigator.back() })
+    composable(CODING_ACCOUNTS_ROUTE, deepLinks = Routes.deepLinks(CODING_ACCOUNTS_ROUTE)) {
+        CodingAccountsScreen(onBack = { navigator.back() })
+    }
+    composable(CODING_COMPUTERS_ROUTE, deepLinks = Routes.deepLinks(CODING_COMPUTERS_ROUTE)) {
+        CodingComputersScreen(onBack = { navigator.back() })
     }
     composable(SESSION_ROUTE, deepLinks = Routes.deepLinks(SESSION_ROUTE)) { entry ->
         val computer = entry.arguments?.getString("computer").orEmpty()

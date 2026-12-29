@@ -19,6 +19,7 @@ enum CodingTeamRoute: Hashable {
     /// named first.
     case questions(projectId: String?, firstId: String?)
     case accounts
+    case computers
     case work(projectId: String, teamWorkState: String)
     case prompts(String)
 }
@@ -195,20 +196,22 @@ struct CodingTeamList: View {
     var body: some View {
         List {
             if let team = model.team, !team.computers.isEmpty {
+                if !team.accounts.isEmpty {
+                    Section {
+                        CodingAccountsOverview(team: team)
+                        NavigationLink(value: CodingTeamRoute.accounts) {
+                            Text("coding-all-accounts", comment: "Opens the Claude and Codex accounts")
+                        }
+                    }
+                }
                 Section {
-                    NavigationLink(value: CodingTeamRoute.accounts) { CodingTeamStrip(team: team) }
+                    CodingComputersOverview(team: team)
+                    NavigationLink("All computers", value: CodingTeamRoute.computers)
                 }
                 Section { CodingTeamSummary(team: team, waitingCount: model.shownQuestions(projectId: nil).count + team.askingSessions.count) }
                 waitingSection(team)
-                if !team.projects.isEmpty {
-                    Section {
-                        VStack(spacing: 12) {
-                            ForEach(team.projects) { teamProject in projectCard(teamProject) }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                    }
+                ForEach(team.projects) { teamProject in
+                    Section { projectCard(teamProject) }
                 }
                 if team.projects.isEmpty {
                     Section {
@@ -255,7 +258,7 @@ struct CodingTeamList: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .modifier(CodingFullWidthCards())
         .retiresCodingSession($retired, model: model, doneText: $doneText, problemText: $problemText)
         .refreshable { await model.load() }
         .overlay {
@@ -297,9 +300,21 @@ struct CodingTeamList: View {
     private func projectCard(_ teamProject: CodingTeamProject) -> some View {
         CodingProjectCard(teamProject: teamProject, model: model, sheet: $sheet, retired: $retired,
             problemText: $problemText, sessionsShown: Self.sessionsShown, onOpenProject: onOpenProject)
-            .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
+    }
+}
+
+/// CodingFullWidthCards runs the cards from edge to edge on a phone, whose
+/// width they need, and keeps them inset where there is room.
+private struct CodingFullWidthCards: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    func body(content: Content) -> some View {
+        if horizontalSizeClass == .compact {
+            content.listStyle(.grouped).listSectionSpacing(12)
+        } else {
+            content.listStyle(.insetGrouped).listSectionSpacing(12)
+        }
     }
 }
 
@@ -551,6 +566,8 @@ struct CodingTeamDestination: View {
             CodingQuestionsScreen(projectId: projectId, firstId: firstId, model: model, doneText: $doneText, problemText: $problemText)
         case .accounts:
             CodingAccountsScreen(model: model)
+        case .computers:
+            CodingComputersScreen(model: model)
         case .work(let projectId, let teamWorkState):
             CodingWorkScreen(projectId: projectId, teamWorkState: teamWorkState, model: model)
         case .prompts(let projectId):
@@ -829,17 +846,24 @@ struct CodingAccountsScreen: View {
                     ForEach(team.accounts) { account in
                         CodingAccountRow(account: account)
                     }
-                } header: {
-                    Text("coding-accounts", comment: "Claude and Codex accounts")
-                }
-                Section("Computers") {
-                    ForEach(team.computers) { computer in
-                        CodingComputerRow(computer: computer)
-                    }
                 }
             }
         }
-        .navigationTitle("Accounts and computers")
+        .navigationTitle(Text("coding-accounts", comment: "Claude and Codex accounts"))
+        .refreshable { await model.load() }
+    }
+}
+
+struct CodingComputersScreen: View {
+    let model: CodingTeamModel
+
+    var body: some View {
+        List {
+            if let team = model.team {
+                ForEach(team.computers) { computer in CodingComputerRow(computer: computer) }
+            }
+        }
+        .navigationTitle("Computers")
         .refreshable { await model.load() }
     }
 }

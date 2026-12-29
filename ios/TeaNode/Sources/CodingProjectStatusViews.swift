@@ -2,40 +2,16 @@ import Charts
 import SwiftUI
 import TeaNodeKit
 
-struct CodingTeamStrip: View {
+/// CodingAccountsOverview is every account with what it has left.
+struct CodingAccountsOverview: View {
     let team: CodingTeam
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .caption2) private var width: CGFloat = 56
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            heading("Accounts", explanation: "left: week outside, 5 hours inside")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 4) {
-                    ForEach(team.accounts) { account in
-                        CodingAccountMiniView(account: account, accountLabelText: accountLabelText(for: account))
-                    }
-                }
+        CodingOverviewItems(title: "Accounts", explanation: "left: week outside, 5 hours inside", itemWidth: width) {
+            ForEach(team.accounts) { account in
+                CodingAccountMiniView(account: account, accountLabelText: accountLabelText(for: account))
             }
-            heading("Computers", explanation: "processor, last hour; memory below")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 4) {
-                    ForEach(team.computers) { computer in
-                        CodingComputerMiniView(computer: computer)
-                    }
-                }
-            }
-        }
-        .padding(.vertical, 4)
-        .accessibilityLabel("Accounts and computers")
-    }
-
-    private func heading(_ title: LocalizedStringKey, explanation: LocalizedStringKey) -> some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
-        return layout {
-            Text(title).font(.subheadline.weight(.semibold))
-            Text(explanation).font(.caption2).foregroundStyle(.secondary)
         }
     }
 
@@ -48,11 +24,57 @@ struct CodingTeamStrip: View {
     }
 }
 
+/// CodingComputersOverview is every computer with how busy it is.
+struct CodingComputersOverview: View {
+    let team: CodingTeam
+    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 62
+
+    var body: some View {
+        CodingOverviewItems(title: "Computers", explanation: "processor, last hour; memory below", itemWidth: width) {
+            ForEach(team.computers) { computer in CodingComputerMiniView(computer: computer) }
+        }
+    }
+}
+
+/// CodingOverviewItems shares the width of the card between its items, and
+/// starts another line when they do not fit beside each other.
+private struct CodingOverviewItems<Items: View>: View {
+    let title: LocalizedStringKey
+    let explanation: LocalizedStringKey
+    let itemWidth: CGFloat
+    @ViewBuilder let items: Items
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            heading(title, explanation: explanation)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 8) {
+                    items.frame(minWidth: itemWidth, idealWidth: itemWidth, maxWidth: .infinity)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: itemWidth), spacing: 8, alignment: .top)], alignment: .leading, spacing: 12) {
+                    items
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func heading(_ title: LocalizedStringKey, explanation: LocalizedStringKey) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+        return layout {
+            Text(title).font(.subheadline.weight(.semibold))
+            Text(explanation).font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+}
+
 private struct CodingAccountMiniView: View {
     let account: CodingAccount
     let accountLabelText: String
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 52
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var week: CodingUsageWindow? { account.usageWindows.first(where: \.isLong) }
     private var short: CodingUsageWindow? { account.usageWindows.first(where: { !$0.isLong }) }
@@ -102,14 +124,13 @@ private struct CodingAccountMiniView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(width: dynamicTypeSize.isAccessibilitySize ? 240 : 56)
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 }
 
 private struct CodingComputerMiniView: View {
     let computer: CodingTeamComputer
-    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 62
     @ScaledMetric(relativeTo: .caption2) private var graphHeight: CGFloat = 40
 
     private var memoryFraction: Double {
@@ -165,7 +186,7 @@ private struct CodingComputerMiniView: View {
                 Text("offline").font(.caption2).foregroundStyle(.secondary)
             }
         }
-        .frame(width: width)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .opacity(computer.isAnswering ? 1 : 0.55)
         .accessibilityElement(children: .combine)
     }

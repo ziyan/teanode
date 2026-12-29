@@ -26627,18 +26627,7 @@ a.feed-file-row:hover {
    and the projects, each with a table of who does what. */
 .coding-overview {
   display: grid;
-  /* The computers have seven columns to the accounts' four, whose names are
-     the longer ones: the accounts are never narrower than what they hold. */
-  grid-template-columns: minmax(min-content, 2fr) minmax(0, 3fr);
-  gap: var(--space-4);
-  align-items: start;
-}
-
-@media (max-width: 1750px) {
-  .coding-overview {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .coding-team .coding-card h3 {
@@ -26891,34 +26880,50 @@ a.feed-file-row:hover {
   gap: var(--space-1) var(--space-3);
 }
 
-.coding-status-strip {
+/* The accounts and the computers, each a card, beside each other where both
+   have room. The items share the width of their card. */
+.coding-status-overviews {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr));
+  column-gap: var(--space-4);
+}
+
+.coding-status-overview {
   display: flex;
-  gap: var(--space-4);
-  overflow-x: auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.coding-status-overview h3 {
+  margin: 0 0 var(--space-2);
+}
+
+/* The last row of the card, from border to border, opens the page. */
+.coding-status-overview-open {
+  display: flex;
+  justify-content: space-between;
+  margin: auto calc(var(--card-padding-inline) * -1) calc(var(--space-4) * -1);
+  padding: var(--space-3) var(--card-padding-inline);
+  border-top: 1px solid var(--border);
   color: var(--text);
   text-decoration: none;
 }
+.coding-status-overview-open:hover { background: var(--field); }
 
-.coding-status-strip-group {
-  flex: 1 0 max-content;
-}
+.coding-status-overview h3 small { margin-left: var(--space-1); color: var(--muted); font-size: var(--text-label); font-weight: 400; }
 
-.coding-status-strip-group h3 {
-  margin: 0 0 var(--space-2);
-}
-.coding-status-strip-group h3 small { margin-left: var(--space-1); color: var(--muted); font-size: var(--text-label); font-weight: 400; }
-
-.coding-status-strip-items {
-  display: flex;
+.coding-status-overview-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
   gap: var(--space-3);
+  margin-bottom: var(--space-3);
 }
 
 .coding-status-account,
 .coding-status-computer {
   display: flex;
   flex-direction: column;
-  min-width: 90px;
-  max-width: 130px;
+  min-width: 0;
   font-size: var(--text-label);
 }
 
@@ -26964,7 +26969,7 @@ a.feed-file-row:hover {
 .coding-status-computer-chart {
   display: grid;
   place-items: center;
-  width: 110px;
+  width: 100%;
   height: 35px;
   margin-top: var(--space-1);
   color: var(--leaf);
@@ -26974,13 +26979,8 @@ a.feed-file-row:hover {
 .coding-status-computer-chart .muted { color: var(--muted); font-size: var(--text-label); text-align: center; }
 
 @media (width <= 600px) {
-  .coding-status-strip { display: grid; gap: var(--space-3); overflow: visible; }
-  .coding-status-strip-group { min-width: 0; }
-  .coding-status-strip-items { display: grid; gap: var(--space-1); grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .coding-status-strip-group:last-child .coding-status-strip-items { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .coding-status-account, .coding-status-computer { min-width: 0; max-width: none; }
+  .coding-status-overview-items { gap: var(--space-2) var(--space-1); grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); }
   .coding-status-rings { width: min(48px, 100%); height: auto; aspect-ratio: 1; }
-  .coding-status-computer-chart { width: 100%; }
   .coding-status-computer b { min-height: 2.4em; max-width: 100%; line-height: 1.2; overflow-wrap: anywhere; }
   .coding-status-account b { display: grid; place-items: end center; min-height: 2.4em; max-width: 100%; line-height: 1.2; }
 }

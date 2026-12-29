@@ -44,12 +44,11 @@ export function CountPhrase({ count, words, isDanger = false }: { count: number;
   return <span className={isDanger ? 'danger' : undefined}>{words.slice(0, position)}<strong>{numberText}</strong>{words.slice(position + numberText.length)}</span>
 }
 
-export function CodingOverviewStrip({ accounts, computers }: { accounts: TeamAccount[]; computers: TeamComputer[] }) {
+export function CodingAccountsOverview({ accounts }: { accounts: TeamAccount[] }) {
   const { t, language } = useTranslation()
-  return <Link className="coding-status-strip card" to="/coding/resources">
-    <div className="coding-status-strip-group">
+  return <section className="coding-status-overview card">
       <h3>{t('coding.accounts')} <small>{t('coding.accountRingsHelp')}</small></h3>
-      <div className="coding-status-strip-items">{accounts.map((account) => {
+      <div className="coding-status-overview-items">{accounts.map((account) => {
         const week = account.usageWindows?.find((window) => window.windowMinutes >= 10080)
         const short = account.usageWindows?.find((window) => window.windowMinutes < 10080)
         const left = (window: typeof week) => window ? (window.hasReset ? 100 : Math.max(0, 100 - window.usedPercent)) : null
@@ -84,10 +83,15 @@ export function CodingOverviewStrip({ accounts, computers }: { accounts: TeamAcc
           {backAt ? <small className="warn" title={backText} aria-label={backText}>{backShortText}</small> : null}
         </div>
       })}</div>
-    </div>
-    <div className="coding-status-strip-group">
+      <Link className="coding-status-overview-open" to="/coding/accounts">{t('coding.allAccounts')} <span aria-hidden="true">›</span></Link>
+  </section>
+}
+
+export function CodingComputersOverview({ computers }: { computers: TeamComputer[] }) {
+  const { t } = useTranslation()
+  return <section className="coding-status-overview card">
       <h3>{t('coding.computers')} <small>{t('coding.computerGraphHelp')}</small></h3>
-      <div className="coding-status-strip-items">{computers.map((computer) => {
+      <div className="coding-status-overview-items">{computers.map((computer) => {
         const health = computer.computerHealth
         const samples = computer.computerSamples ?? []
         const points = samples.map((sample, index) => `${index * 100 / Math.max(1, samples.length - 1)},${100 - Math.max(0, Math.min(100, sample.cpuUsedPercent))}`).join(' ')
@@ -104,8 +108,8 @@ export function CodingOverviewStrip({ accounts, computers }: { accounts: TeamAcc
             : t('coding.offline')}</span>
         </div>
       })}</div>
-    </div>
-  </Link>
+      <Link className="coding-status-overview-open" to="/coding/computers">{t('coding.allComputers')} <span aria-hidden="true">›</span></Link>
+  </section>
 }
 
 export function ProjectProgress({
