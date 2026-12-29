@@ -384,6 +384,7 @@ struct CodingTeamSessionLink: View {
                 }
                 if !session.retiringAssignmentId.isEmpty {
                     Label("Closes once it is done", systemImage: "archivebox")
+                        .labelStyle(.pageRow)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
