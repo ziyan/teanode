@@ -65,6 +65,7 @@ func asPerson(test *testing.T, database db.Database, principal *api.Principal, r
 }
 
 func TestSaveNoteReplacesThePreviousVersion(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, mailbox, spool := noteFixture(test)
 
 	var first *NoteView
@@ -135,6 +136,7 @@ func TestSaveNoteReplacesThePreviousVersion(test *testing.T) {
 }
 
 func TestDeleteNoteRemovesEveryVersion(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, mailbox, _ := noteFixture(test)
 	var saved *NoteView
 	asPerson(test, database, principal, func(ctx context.Context) {
@@ -159,6 +161,7 @@ func TestDeleteNoteRemovesEveryVersion(test *testing.T) {
 }
 
 func TestTheDashboardDoesNotCountWhatIsFlaggedDeleted(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, mailbox, _ := noteFixture(test)
 	var saved *NoteView
 	asPerson(test, database, principal, func(ctx context.Context) {
@@ -269,6 +272,7 @@ func addStoredVersion(test *testing.T, database db.Database, spool storage.Stora
 // not listed, a new note never goes there, and saving the note leaves it be.
 // Nor is a copy in another folder of the owner's removed by a save.
 func TestNotesLeaveOutTheTrashAndKeepOtherCopies(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, mailbox, spool := noteFixture(test)
 	trash := folderOfKind(test, database, mailbox.ID, models.MailboxFolderKindTrash)
 	junk := folderOfKind(test, database, mailbox.ID, models.MailboxFolderKindJunk)
@@ -333,6 +337,7 @@ func TestNotesLeaveOutTheTrashAndKeepOtherCopies(test *testing.T) {
 // The version that is the note is the one filed last, whatever date the
 // client that wrote it put on the message.
 func TestTheCurrentVersionIsTheOneFiledLast(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, mailbox, spool := noteFixture(test)
 	var saved *NoteView
 	asPerson(test, database, principal, func(ctx context.Context) {
@@ -355,6 +360,7 @@ func TestTheCurrentVersionIsTheOneFiledLast(test *testing.T) {
 // A save names the version it read; when the note changed since, it is
 // refused rather than written over the change.
 func TestSaveNoteRefusesAChangeMadeSinceItWasRead(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, mailbox, spool := noteFixture(test)
 	var saved *NoteView
 	asPerson(test, database, principal, func(ctx context.Context) {
@@ -399,6 +405,7 @@ func TestSaveNoteRefusesAChangeMadeSinceItWasRead(test *testing.T) {
 // A note holding a picture or an attachment is read, not written: a version
 // written from its HTML would lose them.
 func TestANoteWithPicturesIsNotEditable(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, mailbox, spool := noteFixture(test)
 	notesFolder := ""
 	asPerson(test, database, principal, func(ctx context.Context) {
@@ -430,6 +437,7 @@ func TestANoteWithPicturesIsNotEditable(test *testing.T) {
 // A note's HTML goes into the dashboard's own page, so it comes back without
 // what would reach outside the editor.
 func TestGetNoteHTMLIsFitForTheDashboard(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, mailbox, _ := noteFixture(test)
 	asPerson(test, database, principal, func(ctx context.Context) {
 		saved, err := resolver.SaveNote(ctx, SaveNoteArguments{MailboxID: mailbox.ID,
@@ -452,6 +460,7 @@ func TestGetNoteHTMLIsFitForTheDashboard(test *testing.T) {
 // A conversation read in the dashboard leaves out what is flagged deleted,
 // as its lists and counts do.
 func TestGetMailboxThreadLeavesOutWhatIsFlaggedDeleted(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, mailbox, _ := noteFixture(test)
 	inbox := folderOfKind(test, database, mailbox.ID, models.MailboxFolderKindInbox)
 	const threadId = "examplethread0001"
@@ -483,6 +492,7 @@ func TestGetMailboxThreadLeavesOutWhatIsFlaggedDeleted(test *testing.T) {
 // gone, and the thread id, which is not: the conversation opens by it, in the
 // folder the message is in now, and only for the person whose mailbox holds it.
 func TestGetMailboxThreadOpensByThreadIDAfterTheMessageMoved(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, mailbox, _ := noteFixture(test)
 	inbox := folderOfKind(test, database, mailbox.ID, models.MailboxFolderKindInbox)
 	archive := folderOfKind(test, database, mailbox.ID, models.MailboxFolderKindArchive)

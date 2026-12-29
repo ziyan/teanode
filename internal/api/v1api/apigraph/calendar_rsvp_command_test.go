@@ -62,6 +62,7 @@ func invitationAnswerFixture(test *testing.T) (db.Database, *graph, *api.Princip
 }
 
 func TestInvitationAnswerAndReplyAcceptanceCommitTogether(test *testing.T) {
+	test.Parallel()
 	for _, failurePoint := range []string{"acceptance", "parent", "permission", "none"} {
 		test.Run(failurePoint, func(test *testing.T) {
 			database, resolver, principal, itemId, original, sender := invitationAnswerFixture(test)

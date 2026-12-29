@@ -44,6 +44,7 @@ func speakerNamesOf(segments []*models.RecordingTranscriptSegment) []string {
 // speaker names it everywhere, and the next piece is sent the sample under the
 // name.
 func TestSpeakersKeepTheirLabelAcrossPiecesAndNamingAppliesToAll(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	fixture.provider.answer = answerAsTheProviderDoes("Speaker 1", "Speaker 2")
 	curate := func() {
@@ -116,6 +117,7 @@ func TestSpeakersKeepTheirLabelAcrossPiecesAndNamingAppliesToAll(test *testing.T
 // closest to the sample, so the voice samples kept under the name come only
 // from the piece the label was first heard in.
 func TestNamingASpeakerKeepsSamplesOnlyFromWhereItWasFirstHeard(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	fixture.provider.answer = answerAsTheProviderDoes("Speaker 1", "Speaker 2")
 	curate := func() {
@@ -175,6 +177,7 @@ func TestNamingASpeakerKeepsSamplesOnlyFromWhereItWasFirstHeard(test *testing.T)
 
 // The samples of one recording's speakers are for that recording only.
 func TestTemporarySpeakerSamplesAreNotSentForAnotherRecording(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	fixture.provider.answer = answerAsTheProviderDoes("Speaker 1", "Speaker 2")
 	fixture.transcribe(fixture.addPiece(8000, 0))
@@ -203,6 +206,7 @@ func TestTemporarySpeakerSamplesAreNotSentForAnotherRecording(test *testing.T) {
 // A meeting of more people than samples a request takes sends the samples of
 // those who spoke in the latest pieces, not of those who spoke first.
 func TestTheLatestSpeakersAreSentFirstWhenThereAreMoreThanFour(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	// Each piece is two people not heard before.
 	fixture.provider.answer = func(requestIndex int, request fakeTranscriptionRequest) []fakeTranscriptionSegment {

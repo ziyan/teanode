@@ -242,6 +242,7 @@ func indexOfEvent(events []string, event string) int {
 // first round is asked while the judge is still thinking, which is the
 // two or three seconds a greeting used to wait.
 func TestAQuickModelTurnIsAskedBeforeTheJudgeAnswers(t *testing.T) {
+	t.Parallel()
 	provider := newBesideProvider("answer")
 	provider.isJudgeHeld = true
 	provider.isQuickAnswerFinal = true
@@ -265,6 +266,7 @@ func TestAQuickModelTurnIsAskedBeforeTheJudgeAnswers(t *testing.T) {
 // A judge that comes back after the turn has ended changes nothing: the
 // turn is over, and the result is dropped.
 func TestAJudgeThatAnswersAfterTheTurnEndedIsDropped(t *testing.T) {
+	t.Parallel()
 	provider := newBesideProvider("dig")
 	provider.isJudgeHeld = true
 	provider.isQuickAnswerFinal = true
@@ -292,6 +294,7 @@ func TestAJudgeThatAnswersAfterTheTurnEndedIsDropped(t *testing.T) {
 // effort and the research procedure of a turn that digs, and the
 // transcript says why.
 func TestADigJudgedBesideTheFirstRoundMovesTheRestToTheAskModel(t *testing.T) {
+	t.Parallel()
 	provider := newBesideProvider("dig")
 	provider.isJudgeHeld = true
 	provider.isFirstRoundWaiting = true
@@ -335,6 +338,7 @@ func TestADigJudgedBesideTheFirstRoundMovesTheRestToTheAskModel(t *testing.T) {
 // A judge that says answer or look leaves the turn on the quick model, as
 // it was.
 func TestAnAnswerOrLookJudgedBesideTheFirstRoundLeavesTheQuickModel(t *testing.T) {
+	t.Parallel()
 	for _, depth := range []string{"answer", "look"} {
 		provider := newBesideProvider(depth)
 		provider.isJudgeHeld = true
@@ -361,6 +365,7 @@ func TestAnAnswerOrLookJudgedBesideTheFirstRoundLeavesTheQuickModel(t *testing.T
 // A turn that is not eligible for the quick model is judged first, as it
 // always was: the judge is asked and answers before the first round.
 func TestATurnNotOnTheQuickModelIsJudgedFirst(t *testing.T) {
+	t.Parallel()
 	provider := newBesideProvider("dig")
 	askBeside(t, provider, "cli", nil)
 	events := provider.seen()
@@ -383,6 +388,7 @@ func TestATurnNotOnTheQuickModelIsJudgedFirst(t *testing.T) {
 // recall has run: taken before, recall follows it; taken after, it is
 // dropped. A judgement that has not come is not waited for.
 func TestALatePlanIsKeptOnlyBeforeRecallBegins(t *testing.T) {
+	t.Parallel()
 	for _, hasRecalled := range []bool{false, true} {
 		late := make(chan depthJudgement, 1)
 		run := &AskRun{settings: &AskSettings{}, lateDepth: late}

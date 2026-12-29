@@ -52,6 +52,7 @@ func switchPlaceProviderOff(test *testing.T, world *photoWorld) {
 }
 
 func TestPhotoPlaceIsTheOwnPlaceBeforeTheStreet(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	var requestCount atomic.Int32
 	fakeAddressProvider(test, world, &requestCount)
@@ -82,6 +83,7 @@ func TestPhotoPlaceIsTheOwnPlaceBeforeTheStreet(test *testing.T) {
 }
 
 func TestPhotoPlaceAddressIsRememberedByPosition(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	var requestCount atomic.Int32
 	fakeAddressProvider(test, world, &requestCount)
@@ -113,6 +115,7 @@ func TestPhotoPlaceAddressIsRememberedByPosition(test *testing.T) {
 }
 
 func TestPhotoPlaceHasNoStreetWithoutAProvider(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	switchPlaceProviderOff(test, world)
 	adaId := world.person("place-off-ada", photoAndLocationAllowed...)
@@ -127,6 +130,7 @@ func TestPhotoPlaceHasNoStreetWithoutAProvider(test *testing.T) {
 }
 
 func TestPhotoPlaceIsNullWithoutAPosition(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	var requestCount atomic.Int32
 	fakeAddressProvider(test, world, &requestCount)
@@ -153,6 +157,7 @@ func TestPhotoPlaceIsNullWithoutAPosition(test *testing.T) {
 // Another person's photo shows its street only when the share includes where
 // it was taken, and a person with no share finds nothing.
 func TestPhotoPlaceOfSharedPhotoFollowsTheShare(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	var requestCount atomic.Int32
 	fakeAddressProvider(test, world, &requestCount)
@@ -202,6 +207,7 @@ func TestPhotoPlaceOfSharedPhotoFollowsTheShare(test *testing.T) {
 
 // A provider that fails gives no street and no error.
 func TestPhotoPlaceSurvivesAFailingProvider(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	provider := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		http.Error(response, "down", http.StatusInternalServerError)
@@ -228,6 +234,7 @@ func TestPhotoPlaceSurvivesAFailingProvider(test *testing.T) {
 // The document the command line and the tool send is valid against the schema
 // the server builds.
 func TestPhotoPlaceClientDocumentMatchesTheBuiltSchema(test *testing.T) {
+	test.Parallel()
 	schema := buildSchemaForValidation(test)
 	document, err := gqlparser.Parse(gqlparser.ParseParams{Source: client.DocumentReadPhotoPlace})
 	if err != nil {
@@ -239,6 +246,7 @@ func TestPhotoPlaceClientDocumentMatchesTheBuiltSchema(test *testing.T) {
 }
 
 func TestPhotoPlaceAsksTheProviderAboutTheRoundedPosition(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	var askedQuery atomic.Value
 	provider := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {

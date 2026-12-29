@@ -30,6 +30,7 @@ func claimOnly(test *testing.T, database db.Database) *models.Photo {
 // claimed at the time the work was claimed, so work that was overtaken cannot
 // write over the newer work's outcome.
 func TestAnOutcomeIsRecordedOnlyWhileTheClaimStands(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-claim-owner")
@@ -93,6 +94,7 @@ func TestAnOutcomeIsRecordedOnlyWhileTheClaimStands(test *testing.T) {
 // A worker that is stopped gives the attempt back and clears its claim, so
 // the photo is taken at once and not after the claim has run out.
 func TestAStoppedWorkerGivesBackTheAttempt(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-release-owner")
@@ -116,6 +118,7 @@ func TestAStoppedWorkerGivesBackTheAttempt(test *testing.T) {
 // follow one another, and a photo that is made ready or asked for again starts
 // from the shortest wait.
 func TestFailuresThatAreNotTheFilesWaitLongerEachTime(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-outage-owner")
@@ -149,6 +152,7 @@ func TestFailuresThatAreNotTheFilesWaitLongerEachTime(test *testing.T) {
 // While a program that makes videos is missing, no video is claimed, and the
 // photos behind it are.
 func TestVideosAreNotClaimedWhileTheirProgramIsMissing(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-video-claim-owner")
@@ -171,6 +175,7 @@ func TestVideosAreNotClaimedWhileTheirProgramIsMissing(test *testing.T) {
 // follows every way a file can go: replaced, its photo deleted, its account
 // deleted. A blob that is passed over is not picked again by the same pass.
 func TestBlobsNothingNamesAreFoundByWhenTheyLostTheirLastFile(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-unreferenced-owner")
@@ -248,6 +253,7 @@ func TestBlobsNothingNamesAreFoundByWhenTheyLostTheirLastFile(test *testing.T) {
 // Another name an uploader has for a photo finds it, with that name; and the
 // photo whose original has the bytes is found without any name.
 func TestAPhotoIsFoundByEveryNameItWasRecordedUnder(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-alias-owner")
@@ -313,6 +319,7 @@ func TestAPhotoIsFoundByEveryNameItWasRecordedUnder(test *testing.T) {
 
 // Uploads that have sat idle for a day do not hold the account's room.
 func TestIdleUploadsDoNotCountTowardsTheRoomAnAccountHas(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-idle-owner")

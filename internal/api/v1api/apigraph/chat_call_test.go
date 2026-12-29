@@ -50,6 +50,7 @@ func memberOf(view map[string]any, user *models.User) map[string]any {
 // somebody outside the chat cannot see it; it ends when the last person
 // leaves, and its line in the chat reads it.
 func TestACallRingsIsJoinedAndEndsWhenEverybodyLeaves(t *testing.T) {
+	t.Parallel()
 	world := newCallWorld(t)
 	world.shareCircle(t, world.frank, "Neighbours", world.grace)
 	frankConversation := world.openDirect(t, world.frank, world.grace)
@@ -123,6 +124,7 @@ func TestACallRingsIsJoinedAndEndsWhenEverybodyLeaves(t *testing.T) {
 // and initial color, as the chat draws them, and a microphone turned off is
 // shown to the others until its person leaves.
 func TestACallRingsTheChosenAndShowsPicturesAndMicrophones(t *testing.T) {
+	t.Parallel()
 	world := newCallWorld(t)
 	world.shareCircle(t, world.frank, "Choir", world.grace, world.alice)
 	frankConversation := world.listedCircleChat(t, world.frank)
@@ -182,6 +184,7 @@ func TestACallRingsTheChosenAndShowsPicturesAndMicrophones(t *testing.T) {
 // A call nobody answers stops ringing after calls.ringSeconds and ends
 // missed; one the only person rung declines ends declined.
 func TestACallNobodyAnswersIsMissedAndOneDeclinedEnds(t *testing.T) {
+	t.Parallel()
 	world := newCallWorld(t)
 	world.shareCircle(t, world.frank, "Neighbours", world.grace)
 	frankConversation := world.openDirect(t, world.frank, world.grace)
@@ -211,6 +214,7 @@ func TestACallNobodyAnswersIsMissedAndOneDeclinedEnds(t *testing.T) {
 // A transcript is turned on by somebody on the call, for everybody on it, and
 // the first to turn it on stays its asker.
 func TestATranscriptIsTurnedOnForEverybody(t *testing.T) {
+	t.Parallel()
 	world := newCallWorld(t)
 	world.shareCircle(t, world.frank, "Neighbours", world.grace)
 	frankConversation := world.openDirect(t, world.frank, world.grace)
@@ -233,6 +237,7 @@ func TestATranscriptIsTurnedOnForEverybody(t *testing.T) {
 // A device whose connection fails takes its person off the call, and the
 // call ends when that leaves nobody on it.
 func TestALostDeviceTakesItsPersonOffTheCall(t *testing.T) {
+	t.Parallel()
 	world := newCallWorld(t)
 	world.shareCircle(t, world.frank, "Neighbours", world.grace)
 	frankConversation := world.openDirect(t, world.frank, world.grace)

@@ -82,6 +82,7 @@ func submissionAPIFixture(test *testing.T) (db.Database, *graph, *api.Principal,
 }
 
 func TestMailboxSendRetryRecoversBookkeepingWithoutResending(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, sender := submissionAPIFixture(test)
 	dbtest.Exec(test, database, `ALTER TABLE mail_submission ADD CONSTRAINT fixture_reconcile CHECK (reconciled_at IS NULL)`)
 	var first *SendMailboxMessageReturnValue
@@ -139,6 +140,7 @@ func TestMailboxSendRetryRecoversBookkeepingWithoutResending(test *testing.T) {
 }
 
 func TestMailboxSendRollsBackWithEnclosingCommand(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, sender := submissionAPIFixture(test)
 	injected := errors.New("parent command failed")
 	var acceptedMailId string
@@ -178,6 +180,7 @@ func TestMailboxSendRollsBackWithEnclosingCommand(test *testing.T) {
 }
 
 func TestMailboxSendRejectsInvalidIdentityBeforeAcceptance(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, sender := submissionAPIFixture(test)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(context.Background(), principal), transaction)
@@ -194,6 +197,7 @@ func TestMailboxSendRejectsInvalidIdentityBeforeAcceptance(test *testing.T) {
 }
 
 func TestMailboxSendSchemaAcceptsLegacyAndIdentifiedRequests(test *testing.T) {
+	test.Parallel()
 	resolver := &graph{schema: buildSchemaForValidation(test)}
 	for _, document := range []string{
 		`mutation ($mailboxId: String!, $submissionId: String!) { CancelMailboxSubmission(mailboxId: $mailboxId, submissionId: $submissionId) { submissionId mailId sentItemId acceptedAt isReconciled } }`,
@@ -208,6 +212,7 @@ func TestMailboxSendSchemaAcceptsLegacyAndIdentifiedRequests(test *testing.T) {
 }
 
 func TestMailboxSubmissionLookupPreservesIdentityAndEnforcesOwnership(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, _ := submissionAPIFixture(test)
 	var mailId, sentItemId, otherMailboxId string
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -255,6 +260,7 @@ func TestMailboxSubmissionLookupPreservesIdentityAndEnforcesOwnership(test *test
 }
 
 func TestMailboxSubmissionCancellationReturnsAcceptanceOrPreventsSend(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, sender := submissionAPIFixture(test)
 	query := GetMailboxSubmissionArguments{MailboxID: arguments.MailboxID, SubmissionID: arguments.SubmissionID}
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -286,6 +292,7 @@ func TestMailboxSubmissionCancellationReturnsAcceptanceOrPreventsSend(test *test
 }
 
 func TestMailboxSubmissionCancellationRequiresOwnershipAndPermission(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, _ := submissionAPIFixture(test)
 	query := GetMailboxSubmissionArguments{MailboxID: arguments.MailboxID, SubmissionID: arguments.SubmissionID}
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -306,6 +313,7 @@ func TestMailboxSubmissionCancellationRequiresOwnershipAndPermission(test *testi
 }
 
 func TestDraftSubmissionLookupSurvivesRemovalAndChecksOwner(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, _ := submissionAPIFixture(test)
 	lookup := GetMailboxDraftSubmissionArguments{MailboxID: arguments.MailboxID, DraftItemID: arguments.Message.DraftItemID}
 	var mailId string

@@ -21,6 +21,7 @@ import (
 // job retried for a minute. The fix is an upsert, and this is the test
 // that would have caught it.
 func TestGraphTwoWritersOfOnePageSettle(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -84,6 +85,7 @@ func TestGraphTwoWritersOfOnePageSettle(t *testing.T) {
 // child transaction is open. FOR UPDATE used to wait on the KEY SHARE,
 // completing a lock cycle when several writers built the same subtree.
 func TestGraphParentEditDoesNotWaitForChildForeignKeyLock(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -163,6 +165,7 @@ func TestGraphParentEditDoesNotWaitForChildForeignKeyLock(t *testing.T) {
 // commits. Otherwise restoring the old text can look like a no-op while a
 // concurrent edit is waiting to commit its new text.
 func TestGraphSummarySetterWaitsBeforeComparing(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -252,6 +255,7 @@ func TestGraphSummarySetterWaitsBeforeComparing(t *testing.T) {
 // then blocks on the row until the fact commits, which is exactly the
 // order that loses the increment.
 func TestGraphSavingAPageKeepsTheFactCounter(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -327,6 +331,7 @@ func TestGraphSavingAPageKeepsTheFactCounter(t *testing.T) {
 // writer must take the page and the fact in the same order, or the two
 // wait on each other until the database gives up on one.
 func TestGraphFilingAndEditingOnePageDoNotDeadlock(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

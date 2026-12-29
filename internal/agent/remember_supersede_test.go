@@ -74,6 +74,7 @@ const twoFacts = `{"path":"people/dr-patel","node_kind":"person","node_name":"Dr
 
 // A supersession that names the fact replacing the line retires it.
 func TestASupersessionRetiresTheLineItsReplacementReplaces(t *testing.T) {
+	t.Parallel()
 	facts := retireAfterSaying(t, func(theirs, ours string) string {
 		return fmt.Sprintf(`{"facts":[`+twoFacts+`],"links":[],
 			"supersedes":[{"path":"people/dr-patel","number":1,"replaced_by":2}]}`, theirs, "fact", theirs)
@@ -87,6 +88,7 @@ func TestASupersessionRetiresTheLineItsReplacementReplaces(t *testing.T) {
 // took any fact the answer filed on the page as the stand-in, so a line
 // about the dentist's hours retired where the dentist is.
 func TestAnotherFactOnThePageDoesNotRetireALine(t *testing.T) {
+	t.Parallel()
 	facts := retireAfterSaying(t, func(theirs, ours string) string {
 		return fmt.Sprintf(`{"facts":[`+twoFacts+`],"links":[],
 			"supersedes":[{"path":"people/dr-patel","number":1}]}`, theirs, "fact", theirs)
@@ -99,6 +101,7 @@ func TestAnotherFactOnThePageDoesNotRetireALine(t *testing.T) {
 // A replacement of another kind, an event standing in for a fact, is the
 // answer naming the wrong line, and both stay.
 func TestAReplacementOfAnotherKindRetiresNothing(t *testing.T) {
+	t.Parallel()
 	facts := retireAfterSaying(t, func(theirs, ours string) string {
 		return fmt.Sprintf(`{"facts":[`+twoFacts+`],"links":[],
 			"supersedes":[{"path":"people/dr-patel","number":1,"replaced_by":2}]}`, theirs, "event", theirs)
@@ -111,6 +114,7 @@ func TestAReplacementOfAnotherKindRetiresNothing(t *testing.T) {
 // A retraction quotes the person, never the agent. Quoting the agent's own
 // "Quite." retired a line with nothing in its place.
 func TestARetractionQuotingTheAgentRetiresNothing(t *testing.T) {
+	t.Parallel()
 	facts := retireAfterSaying(t, func(theirs, ours string) string {
 		return fmt.Sprintf(`{"facts":[],"links":[],
 			"supersedes":[{"path":"people/dr-patel","number":1,"quote":"Quite.","message_id":%q}]}`, ours)

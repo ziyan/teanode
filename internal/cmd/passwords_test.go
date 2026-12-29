@@ -323,6 +323,7 @@ func TestPasswordsUnlockFileLifetime(test *testing.T) {
 
 // Writing a private file leaves nothing but the file, whether it works or not.
 func TestWritePrivateFileLeavesNoTemporaryFile(test *testing.T) {
+	test.Parallel()
 	directory := test.TempDir()
 	target := filepath.Join(directory, "keys.json")
 	if err := writePrivateFile(target, []byte("first")); err != nil {
@@ -945,6 +946,7 @@ const testGeneratorSymbols = "!@#$%^&*()-_=+[]{}.,:;?"
 // A generated password has the length asked for and a character of each class,
 // and no two are alike.
 func TestGeneratePassword(test *testing.T) {
+	test.Parallel()
 	seen := map[string]bool{}
 	for index := 0; index < 50; index++ {
 		password, err := generatePassword(24, true)
@@ -1097,6 +1099,7 @@ func TestPasswordsRefuseAnIterationCountOutsideTheRange(test *testing.T) {
 // A one-time code typed as a bare secret becomes an address with the name and
 // the secret escaped, the same address the importers make.
 func TestPasswordsOneTimeCodeAddress(test *testing.T) {
+	test.Parallel()
 	address, err := oneTimeCodeAddress("jbsw y3dp ehpk 3pxp", "Ada's shop & café")
 	if err != nil {
 		test.Fatal(err)

@@ -16,6 +16,7 @@ import (
 // though it has hours left. Another person with the same address is refused
 // by the signature, which names the reader.
 func TestAPlaybackAddressEndsWhenTheShareThatLetTheReaderInDoes(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	adaId := world.person("playback-ada", models.PermissionPhotosUse)
 	benId := world.person("playback-ben", models.PermissionPhotosUse)

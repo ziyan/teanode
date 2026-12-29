@@ -12,6 +12,7 @@ import (
 )
 
 func TestCalendarRemoveResolvesLostResponseBeforeLoadingDeletedCalendar(test *testing.T) {
+	test.Parallel()
 	var mutationCount atomic.Int32
 	var calendarReadCount atomic.Int32
 	var retainedIdentity atomic.Value

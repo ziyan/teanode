@@ -35,6 +35,7 @@ func (self *fakeTab) Send(message []byte) error {
 }
 
 func TestTabRelayCarriesRequestsAndAnswers(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	tab := &fakeTab{agent: worker, agentId: "a1", answers: func(action string, args json.RawMessage) (bool, string) {
 		if action == "type" {
@@ -86,6 +87,7 @@ func TestTabRelayCarriesRequestsAndAnswers(t *testing.T) {
 // A browser connected through the extension with no tab attached is
 // connected but has no tab to act in, until it says it has one.
 func TestABrowserConnectsWithoutATab(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	browser := &fakeTab{agent: worker, agentId: "a1", answers: func(string, json.RawMessage) (bool, string) { return true, "{}" }}
 	worker.ConnectBrowser("a1", browser, "", "", false)
@@ -110,6 +112,7 @@ func TestABrowserConnectsWithoutATab(t *testing.T) {
 // browser reached the server by and by the tabs it listed; both belong to
 // the connection they came on, and go with it.
 func TestTheHostAndTheTabsTheBrowserListedAreKeptForTheTool(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	first := &fakeTab{agent: worker, agentId: "a1", answers: func(string, json.RawMessage) (bool, string) { return true, "{}" }}
 	second := &fakeTab{agent: worker, agentId: "a1", answers: func(string, json.RawMessage) (bool, string) { return true, "{}" }}
@@ -178,6 +181,7 @@ func askInBackground(tab *attachedTab, action string) chan askOutcome {
 // tell from a refusal, and the browser connecting again is what the wait
 // for it ends on.
 func TestADroppedRequestWaitsForTheBrowserToComeBack(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	first := newHeldTab()
 	worker.ConnectBrowser("a1", first, "A shop", "https://shop.example.org/", true)
@@ -252,6 +256,7 @@ func TestTheWaitForABrowserEnds(t *testing.T) {
 // of the old one cannot answer a request of the new one: the two never
 // share a number.
 func TestALateAnswerCannotAnswerANewConnection(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	first := newHeldTab()
 	worker.ConnectBrowser("a1", first, "", "", true)

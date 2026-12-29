@@ -75,6 +75,7 @@ func accessOf(t *testing.T, tx db.Transaction, userId string, found *models.Cale
 
 // Sharing needs a circle in common, and says not found rather than why.
 func TestAShareNeedsACircleInCommon(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -146,6 +147,7 @@ func TestAShareNeedsACircleInCommon(t *testing.T) {
 // Sharing again changes the level instead of adding a second share, and the
 // reader gets the highest of what reaches them.
 func TestAReaderGetsTheHighestLevelReachingThem(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -213,6 +215,7 @@ func TestAReaderGetsTheHighestLevelReachingThem(t *testing.T) {
 // and a share to a person only while the two share a circle, whether or not
 // anything has cleaned the rows up yet.
 func TestSharesStopReachingWhenTheCircleIsGone(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -257,6 +260,7 @@ func TestSharesStopReachingWhenTheCircleIsGone(t *testing.T) {
 // share any circle, in both directions, and keeps the ones another circle
 // still justifies.
 func TestLeavingACircleEndsDirectSharesBetweenStrangers(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -330,6 +334,7 @@ func TestLeavingACircleEndsDirectSharesBetweenStrangers(t *testing.T) {
 // A circle has one calendar; every member reads and writes it and nobody else
 // reaches it at all.
 func TestACircleCalendarBelongsToItsMembers(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -410,6 +415,7 @@ func TestACircleCalendarBelongsToItsMembers(t *testing.T) {
 
 // What a reader is given of an event is decided in one place, by the level.
 func TestAReaderIsGivenWhatTheirLevelAllows(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -471,6 +477,7 @@ func TestAReaderIsGivenWhatTheirLevelAllows(t *testing.T) {
 // shared with them, however many of those they reach and even when they have
 // no calendar of their own yet.
 func TestEnsureCalendarNeverPicksACircleOrSharedCalendar(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -530,6 +537,7 @@ func TestEnsureCalendarNeverPicksACircleOrSharedCalendar(t *testing.T) {
 // whether it was shared with a person or with a circle, and reaches them again
 // when the account is switched back on.
 func TestADisabledOwnersCalendarStopsReachingReaders(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -585,6 +593,7 @@ func TestADisabledOwnersCalendarStopsReachingReaders(t *testing.T) {
 // people, and what they kept is no longer read by others. A share is still
 // listed to its owner, so that they can end it.
 func TestACalendarReachesOnlyPeopleWhoMayUseCalendars(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -635,6 +644,7 @@ func TestACalendarReachesOnlyPeopleWhoMayUseCalendars(t *testing.T) {
 // Deleting a circle's calendar takes the events with it and leaves the people's
 // own calendars alone, and a circle with none has nothing to delete.
 func TestDeletingACircleCalendarTakesItsEventsAndNothingElse(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

@@ -97,6 +97,7 @@ const mcpHandshake = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":` +
 // having authenticated as nobody -- the server's own console, which is not
 // an account -- is refused rather than answered with somebody's tools.
 func TestTheProtocolNeedsAnAccountAndNotOnlyACredential(test *testing.T) {
+	test.Parallel()
 	endpoint, _, _ := mcpEndpoint(test)
 
 	if status, _ := endpoint.postMCP(test, "", mcpHandshake); status != http.StatusUnauthorized {
@@ -111,6 +112,7 @@ func TestTheProtocolNeedsAnAccountAndNotOnlyACredential(test *testing.T) {
 }
 
 func TestAHarnessCanShakeHandsAndListThePersonsTools(test *testing.T) {
+	test.Parallel()
 	endpoint, person, reader := mcpEndpoint(test)
 
 	status, answer := endpoint.postMCP(test, person.Username, mcpHandshake)
@@ -200,6 +202,7 @@ func mcpToolNames(test *testing.T, endpoint *graph, username string) map[string]
 // JSON-RPC and real work comes back. datetime is the one tool that needs
 // nothing of the person's, so it proves the path rather than the data.
 func TestAToolCallRunsAndAnswers(test *testing.T) {
+	test.Parallel()
 	endpoint, person, _ := mcpEndpoint(test)
 
 	status, answer := endpoint.postMCP(test, person.Username,
@@ -223,6 +226,7 @@ func TestAToolCallRunsAndAnswers(test *testing.T) {
 // can read and work around, rather than the call failing, which tells it
 // the server is broken.
 func TestAMissingToolIsAnAnswerAndNotABrokenCall(test *testing.T) {
+	test.Parallel()
 	endpoint, person, _ := mcpEndpoint(test)
 
 	status, answer := endpoint.postMCP(test, person.Username,
@@ -244,6 +248,7 @@ func TestAMissingToolIsAnAnswerAndNotABrokenCall(test *testing.T) {
 // into it would come straight back out here. The handshake is where that
 // is caught, because the client says who it is there.
 func TestThisServerRefusesToBeConnectedToItself(test *testing.T) {
+	test.Parallel()
 	endpoint, person, _ := mcpEndpoint(test)
 
 	status, answer := endpoint.postMCP(test, person.Username,
@@ -273,6 +278,7 @@ func TestThisServerRefusesToBeConnectedToItself(test *testing.T) {
 // A notification is told to the server, not asked of it. Answering one
 // puts a message on the wire that nothing is waiting for.
 func TestANotificationIsAcceptedWithNoAnswer(test *testing.T) {
+	test.Parallel()
 	endpoint, person, _ := mcpEndpoint(test)
 
 	request := httptest.NewRequest(http.MethodPost, api.PathAgentMCP,

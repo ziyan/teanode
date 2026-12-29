@@ -19,6 +19,7 @@ import (
 )
 
 func TestRecordingEvidenceRefusesSideEffectsAcrossNestedTurns(test *testing.T) {
+	test.Parallel()
 	configuration := config.Default()
 	worker := &Agent{settings: &Settings{Configuration: func() *config.Configuration { return configuration }}}
 	safety := &recordingEvidenceSafety{}
@@ -56,6 +57,7 @@ func TestRecordingEvidenceRefusesSideEffectsAcrossNestedTurns(test *testing.T) {
 }
 
 func TestRecordingEvidenceResultRestrictsBeforeNextDispatch(test *testing.T) {
+	test.Parallel()
 	configuration := config.Default()
 	worker := &Agent{settings: &Settings{Configuration: func() *config.Configuration { return configuration }}}
 	safety := &recordingEvidenceSafety{}
@@ -73,6 +75,7 @@ func TestRecordingEvidenceResultRestrictsBeforeNextDispatch(test *testing.T) {
 }
 
 func TestRecordingDreamProviderLookupRestrictsLaterPhases(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	var document *models.AgentDocument
@@ -132,6 +135,7 @@ func TestRecordingDreamProviderLookupRestrictsLaterPhases(test *testing.T) {
 }
 
 func TestRecordingDreamGuardKeepsControlledFactApplication(test *testing.T) {
+	test.Parallel()
 	fixture := newRecordingCurationFixture(test, 1)
 	var owner *models.User
 	var person *models.Agent
@@ -201,6 +205,7 @@ func TestRecordingDreamGuardKeepsControlledFactApplication(test *testing.T) {
 }
 
 func TestRecordingDreamInitialSnapshotRefusesProviderExecution(test *testing.T) {
+	test.Parallel()
 	for _, path := range []string{models.PathSelf, "projects/initial-recording-fixture"} {
 		test.Run(path, func(test *testing.T) {
 			database, release := dbtest.AcquireDatabase(test)
@@ -257,6 +262,7 @@ func TestRecordingDreamInitialSnapshotRefusesProviderExecution(test *testing.T) 
 }
 
 func TestRecordingDreamMixedMemoryBatchCannotWriteBeforeEvidenceMarker(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	provider := scriptedProvider([]string{
@@ -282,6 +288,7 @@ func TestRecordingDreamMixedMemoryBatchCannotWriteBeforeEvidenceMarker(test *tes
 }
 
 func TestRecordingCheckoutReadMarksDerivedEvidence(test *testing.T) {
+	test.Parallel()
 	world := newCodingWorld(test)
 	dbtest.RunTransactionOn(test, world.database, func(transaction db.Transaction) {
 		source, err := transaction.PutAgentSource(&models.AgentKnowledgeSource{AgentID: world.agent.ID, Kind: models.SourceRecording, Name: "fixture-checkout-recording"})
@@ -304,6 +311,7 @@ func TestRecordingCheckoutReadMarksDerivedEvidence(test *testing.T) {
 }
 
 func TestRecordingAutomaticLessonRecallMarksOwnedEvidence(test *testing.T) {
+	test.Parallel()
 	world := newRecallWorld(test)
 	vector := []float32{1, 0, 0}
 	modelName := "fixture:lesson-meaning"
@@ -338,6 +346,7 @@ func TestRecordingAutomaticLessonRecallMarksOwnedEvidence(test *testing.T) {
 }
 
 func TestRecordingEvidenceStillReadsOwnMailAndCalendar(test *testing.T) {
+	test.Parallel()
 	configuration := config.Default()
 	worker := &Agent{settings: &Settings{Configuration: func() *config.Configuration { return configuration }}}
 	safety := &recordingEvidenceSafety{}

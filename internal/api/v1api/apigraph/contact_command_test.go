@@ -11,6 +11,7 @@ import (
 )
 
 func TestContactResolverJoinsCallerTransaction(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	userId := dbtest.CreateUser(test, database, "contact-owner")
@@ -48,6 +49,7 @@ func TestContactResolverJoinsCallerTransaction(test *testing.T) {
 }
 
 func TestRenamingAddressBookPreservesAgentGrantAndCallerRollback(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	userId := dbtest.CreateUser(test, database, "book-owner")

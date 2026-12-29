@@ -36,6 +36,7 @@ func (self *recordingFixtureTranscriber) Transcribe(_ context.Context, request *
 }
 
 func TestRecordingChunkRetriesPreserveUsageEvidenceAndUnknownOutcomes(test *testing.T) {
+	test.Parallel()
 	// The third is one person's own microphone, a call's track: no telling
 	// voices apart is asked for, and every passage is theirs.
 	for _, testCase := range []struct {

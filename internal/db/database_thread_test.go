@@ -16,6 +16,7 @@ import (
 // there are, how many are unread, and who wrote them, oldest first — which is
 // everything the list shows without going back for each conversation.
 func TestListThreadsGroupsAFolderByConversation(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -165,6 +166,7 @@ func TestListThreadsGroupsAFolderByConversation(t *testing.T) {
 // A conversation is read across the whole mailbox, not one folder: your own
 // answers are in Sent, and the conversation is being read from the Inbox.
 func TestThreadItemsSpanFolders(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -234,6 +236,7 @@ func TestThreadItemsSpanFolders(t *testing.T) {
 // last is filed by its own date, not put on top; a page after a message
 // carries on from its date.
 func TestAFolderListedByDateFilesAMessageMovedInLastByItsDate(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

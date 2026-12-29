@@ -82,6 +82,7 @@ func recordingGeneration(test *testing.T, fixture *transcriptFixture) int64 {
 }
 
 func TestGlossaryCorrectionIsProjectedAndKeepsTheOriginal(test *testing.T) {
+	test.Parallel()
 	fixture, segments := completeGlossaryFixture(test, "We shipped Tea node today.", "Nothing to fix here.")
 	applied := applyGlossaryFix(test, fixture, segments[0], "Tea node", "TeaNode", "TeaNode")
 	if len(applied) != 1 || applied[0].TextCorrectionOrigin != models.TextCorrectionOriginGlossary || applied[0].GlossaryTerm != "TeaNode" || applied[0].OriginalTranscriptText != "We shipped Tea node today." {
@@ -108,6 +109,7 @@ func TestGlossaryCorrectionIsProjectedAndKeepsTheOriginal(test *testing.T) {
 }
 
 func TestPersonCorrectionBlocksAndSupersedesGlossaryCorrection(test *testing.T) {
+	test.Parallel()
 	fixture, segments := completeGlossaryFixture(test, "Tea node is up.", "Off line again.")
 	// The person corrects the second passage first: the glossary may not touch it.
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
@@ -143,6 +145,7 @@ func TestPersonCorrectionBlocksAndSupersedesGlossaryCorrection(test *testing.T) 
 }
 
 func TestRemovedGlossaryCorrectionIsNotAppliedAgain(test *testing.T) {
+	test.Parallel()
 	fixture, segments := completeGlossaryFixture(test, "Tea node is up.")
 	applied := applyGlossaryFix(test, fixture, segments[0], "Tea node", "TeaNode", "TeaNode")
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
@@ -163,6 +166,7 @@ func TestRemovedGlossaryCorrectionIsNotAppliedAgain(test *testing.T) {
 }
 
 func TestGlossaryCorrectionMigrationAddsAndDropsTheColumns(test *testing.T) {
+	test.Parallel()
 	fixture, segments := completeGlossaryFixture(test, "Tea node is up.")
 	applyGlossaryFix(test, fixture, segments[0], "Tea node", "TeaNode", "TeaNode")
 	var migration migrations.Migration
@@ -197,6 +201,7 @@ func removeGlossaryFix(test *testing.T, fixture *transcriptFixture, correction *
 }
 
 func TestUndoneGlossaryFixBlocksTheTermOnThePassageWhateverTheWords(test *testing.T) {
+	test.Parallel()
 	fixture, segments := completeGlossaryFixture(test, "Tea node is up.", "Tea node is down.")
 	applied := applyGlossaryFix(test, fixture, segments[0], "Tea node", "TeaNode", "TeaNode")
 	removeGlossaryFix(test, fixture, applied[0])
@@ -211,6 +216,7 @@ func TestUndoneGlossaryFixBlocksTheTermOnThePassageWhateverTheWords(test *testin
 }
 
 func TestFoldedGlossaryFixIsNotUndoneUntilTheFixThatTookItInIs(test *testing.T) {
+	test.Parallel()
 	fixture, segments := completeGlossaryFixture(test, "Fern croft and off line and Ferne croft.")
 	applyGlossaryFix(test, fixture, segments[0], "Fern croft", "Ferncroft", "Ferncroft")
 	second := applyGlossaryFix(test, fixture, segments[0], "off line", "offline", "offline")
@@ -236,6 +242,7 @@ func TestFoldedGlossaryFixIsNotUndoneUntilTheFixThatTookItInIs(test *testing.T) 
 }
 
 func TestGlossaryFixReplacesEveryWholeWordOccurrence(test *testing.T) {
+	test.Parallel()
 	fixture, segments := completeGlossaryFixture(test, "Fern croft, Fern crofts and Fern croft again.")
 	applied := applyGlossaryFix(test, fixture, segments[0], "Fern croft", "Ferncroft", "Ferncroft")
 	if len(applied) != 1 {
@@ -252,6 +259,7 @@ func TestGlossaryFixReplacesEveryWholeWordOccurrence(test *testing.T) {
 }
 
 func TestGlossaryCorrectionIsLabeledAsAutomaticInTheProjection(test *testing.T) {
+	test.Parallel()
 	fixture, segments := completeGlossaryFixture(test, "Tea node is up.", "Off line again.")
 	applyGlossaryFix(test, fixture, segments[0], "Tea node", "TeaNode", "TeaNode")
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
@@ -272,6 +280,7 @@ func TestGlossaryCorrectionIsLabeledAsAutomaticInTheProjection(test *testing.T) 
 }
 
 func TestDeletingARecordingDeletesTheRunConversationsThatReadItsTranscript(test *testing.T) {
+	test.Parallel()
 	fixture, _ := completeGlossaryFixture(test, "Tea node is up.")
 	recordingId := fixture.media.RecordingID
 	otherRecordingId := "other-recording"
@@ -342,6 +351,7 @@ func TestDeletingARecordingDeletesTheRunConversationsThatReadItsTranscript(test 
 }
 
 func TestGlossaryFoldedMigrationAddsAndDropsTheColumn(test *testing.T) {
+	test.Parallel()
 	fixture, _ := completeGlossaryFixture(test, "Tea node is up.")
 	var migration migrations.Migration
 	for _, candidate := range migrations.Migrations() {

@@ -10,6 +10,7 @@ import (
 // app's page saves, and are ignored; they answer zero or empty. The budget
 // beside them round-trips and is not reset by them.
 func TestRemovedLimitsAreIgnoredAndAnswerEmptyWhileTheBudgetRoundTrips(test *testing.T) {
+	test.Parallel()
 	configuration := config.Default()
 	err := applyAgentSettings(configuration, &AgentParameters{Limits: &AgentLimitsParameters{
 		MaxRecordingMediaBytes: new("3GB"), MaxRecordingAccountBytes: new("not-a-size"), MaxBodyCharacters: new(5),
@@ -30,6 +31,7 @@ func TestRemovedLimitsAreIgnoredAndAnswerEmptyWhileTheBudgetRoundTrips(test *tes
 }
 
 func TestRecordingTranscriptionModelIsExplicitAndCanBeDisabled(test *testing.T) {
+	test.Parallel()
 	configuration := config.Default()
 	if configuration.Agent.Models.Transcription != "" {
 		test.Fatal("file transcription enabled by default")

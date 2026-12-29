@@ -94,6 +94,7 @@ func (self *fakeMailer) SendMail(ctx context.Context, envelope *mailparse.Envelo
 // the headers that stop anything answering it back. Along the way, every
 // rung of the ladder that refuses leaves its reason.
 func TestAutoReplyIsHeldThenSent(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

@@ -11,6 +11,7 @@ import (
 // A screen follows the feed through a subscription, whose request carries no
 // transaction of its own: the subscription finds the person's agent anyway.
 func TestTheFeedIsFollowedThroughASubscriptionWithNoTransaction(t *testing.T) {
+	t.Parallel()
 	world := newFeedWorld(t)
 	principal := &api.Principal{User: world.person, Permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
 	ctx, cancel := context.WithCancel(api.ContextWithPrincipal(context.Background(), principal))

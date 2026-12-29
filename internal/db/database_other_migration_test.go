@@ -140,6 +140,7 @@ func compareTotals(t *testing.T, label string, before, after map[string]*big.Rat
 // money in the way no spending category did. The reverse keeps the
 // category and the moved transactions.
 func TestOtherMigrationMarksMovesAndKeepsTheTotals(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	transaction := func(providerTransactionId, postedOn, amount, description string) finance.Transaction {

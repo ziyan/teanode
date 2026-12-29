@@ -9,6 +9,7 @@ import (
 // What travels between instances fits a notification: the text is cut
 // first, then the arguments, on a character boundary, with a mark.
 func TestFitForRelayCutsWhatIsTooLong(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("é", 6000)
 	event := fitForRelay(Event{Kind: EventToolResult, RunID: "run", Text: long, Arguments: strings.Repeat("a", 3000)})
 	encoded, _ := json.Marshal(relayed{Instance: "here", Event: event})

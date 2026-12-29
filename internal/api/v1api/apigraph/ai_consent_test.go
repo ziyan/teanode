@@ -17,6 +17,7 @@ import (
 // company's service that speaks the same API by its address, and nothing
 // that is switched off or that no model uses.
 func TestTheAIProvidersAreNamedOnceEachWithTheirUsesAndPrivacyPages(t *testing.T) {
+	t.Parallel()
 	off := false
 	configuration := &config.Agent{
 		Providers: []config.AgentProvider{
@@ -65,6 +66,7 @@ func TestTheAIProvidersAreNamedOnceEachWithTheirUsesAndPrivacyPages(t *testing.T
 // the assistant is switched off on the server. Each service comes with the
 // keys an app remembers.
 func TestOnlySomebodyWithAnAssistantIsAskedToAgree(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	var person *models.User

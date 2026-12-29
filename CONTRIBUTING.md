@@ -277,6 +277,11 @@ runs is not worth the maintenance.
 Tests that need PostgreSQL take it from `internal/db/dbtest`, which skips when
 `TEANODE_TEST_DATABASE_HOST` is unset, so `go test` still works without Docker.
 
+**A test begins with `t.Parallel()`** unless it, or a helper it calls, sets the
+environment, the working folder or a package variable, or bounds the time
+something takes. Each test has a database of its own, and most of its time is
+spent waiting for it.
+
 **A unit test must not reach the network.** This was learned the hard way: an
 early version of `autoacme.Open` started its renewal loop during construction,
 so merely building a manager in a test contacted Let's Encrypt production.

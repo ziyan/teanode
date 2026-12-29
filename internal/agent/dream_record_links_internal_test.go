@@ -78,6 +78,7 @@ func aBookWithCards(t *testing.T, tx db.Transaction, run *Run, name string, isGr
 }
 
 func TestContactsAreLinkedByAddressWhenSureAndByNameWhenGuessing(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -154,6 +155,7 @@ func TestContactsAreLinkedByAddressWhenSureAndByNameWhenGuessing(t *testing.T) {
 }
 
 func TestSentAndReceivedMailIsLinkedByExactAddressFromGrantedMailboxes(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -219,6 +221,7 @@ const recordLinkEvent = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Fixture//EN
 	"DTSTART:%s\r\nDTEND:%s\r\nSUMMARY:%s\r\nORGANIZER:mailto:%s\r\nATTENDEE;PARTSTAT=ACCEPTED:mailto:%s\r\nATTENDEE:mailto:%s\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 
 func TestEventAttendeesAreLinkedByAddressAndTitlesProposeProjects(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -289,6 +292,7 @@ func TestEventAttendeesAreLinkedByAddressAndTitlesProposeProjects(t *testing.T) 
 }
 
 func TestMerchantsProposeOrganizationsAndMatchedReceiptsFollowTheirTransaction(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -511,6 +515,7 @@ func recordingWithSpeakers(t *testing.T, database db.Database, run *Run, confirm
 }
 
 func TestConfirmedSpeakersLinkTheirPagesToTheirTurns(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -561,6 +566,7 @@ func TestConfirmedSpeakersLinkTheirPagesToTheirTurns(t *testing.T) {
 }
 
 func TestOnePassMakesEveryLinkItFinds(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -586,6 +592,7 @@ func TestOnePassMakesEveryLinkItFinds(t *testing.T) {
 // An event the person arranged names the people they put on it, so those are
 // stated; the same event with somebody else as organizer is an invitation.
 func TestGuestsOfThePersonsOwnEventAreStated(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -629,6 +636,7 @@ func TestGuestsOfThePersonsOwnEventAreStated(t *testing.T) {
 
 // Events far from now are linked as well as the ones near it.
 func TestEventsFarFromNowAreLinked(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -674,6 +682,7 @@ func TestEventsFarFromNowAreLinked(t *testing.T) {
 // believed. One that proved nothing is a guess, and one the server itself
 // distrusts says nothing.
 func TestMailFromAnUnprovenSenderIsOnlyProposed(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -735,6 +744,7 @@ func TestMailFromAnUnprovenSenderIsOnlyProposed(t *testing.T) {
 // A turn whose bounds moved since it was linked replaces the link it
 // overlaps instead of leaving both, and a link that does not overlap stays.
 func TestAShiftedTurnReplacesTheLinkItOverlaps(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")

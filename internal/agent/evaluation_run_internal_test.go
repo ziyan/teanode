@@ -17,6 +17,7 @@ import (
 // whose answers were filed afterwards; a question dropped or unanswered
 // takes no part. Run again, it asks nothing it already has.
 func TestAnEvaluationRunScoresEachSource(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	content, _ := json.Marshal("Not known.")

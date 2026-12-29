@@ -14,6 +14,7 @@ import (
 // and an error object used to read as an empty opening, and blanked the
 // page's summary. A valid empty opening still clears it.
 func TestAnUnreadableRewriteLeavesThePageAlone(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		name         string
 		answer       string

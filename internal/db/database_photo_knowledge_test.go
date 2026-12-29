@@ -54,6 +54,7 @@ func photoKnowledgeDocument(test *testing.T, database db.Database, agentId, phot
 // A person's agent has one photos source, switched on and without a
 // schedule, made the first time it is asked for.
 func TestThePhotoSourceIsMadeOncePerAgent(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
@@ -85,6 +86,7 @@ func TestThePhotoSourceIsMadeOncePerAgent(test *testing.T) {
 // Trash takes the document away and putting it back files it again; a new
 // description that says it is no document clears all of it.
 func TestAKeptPhotoIsADocumentUntilItIsTrashedOrNoLongerOne(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-keeper")
@@ -198,6 +200,7 @@ func TestAKeptPhotoIsADocumentUntilItIsTrashedOrNoLongerOne(test *testing.T) {
 // Moving a photo takes away its description and with it what was read as a
 // document, and the document of the knowledge goes too.
 func TestMovingAKeptPhotoClearsItsDocument(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-mover")
@@ -245,6 +248,7 @@ func readPhotoOf(test *testing.T, database db.Database, userId, photoId string) 
 // The one-time pass claims a person once, and lists only the photos
 // described before the claim whose words or description suggest a document.
 func TestThePhotoDocumentsPassClaimsOnceAndListsCandidates(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-pass")

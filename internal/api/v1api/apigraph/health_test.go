@@ -195,6 +195,7 @@ func (self *healthWorld) fill(t *testing.T, user *models.User) {
 // A report is safe to send twice, the days replace themselves, and everything
 // reported is read back as it was sent.
 func TestAHealthReportIsSafeToSendTwiceAndReadsBack(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	monday := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 	variables := map[string]any{
@@ -255,6 +256,7 @@ func TestAHealthReportIsSafeToSendTwiceAndReadsBack(t *testing.T) {
 // Deleting readings answers their kinds and times, and the days stay as the
 // phone sent them until it sends them again.
 func TestDeletingHealthSamplesAnswersTimesAndTheDaysStay(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
 	monday := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
@@ -294,6 +296,7 @@ func TestDeletingHealthSamplesAnswersTimesAndTheDaysStay(t *testing.T) {
 // The kinds a person has are described, and a summary by week starts on
 // Monday and adds the days; an average is weighted by readings.
 func TestHealthTypesAndSummariesByWeekAndMonth(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
 	// A Sunday, in the week before.
@@ -370,6 +373,7 @@ func TestHealthTypesAndSummariesByWeekAndMonth(t *testing.T) {
 // Erasing one kind takes only that kind, erasing everything empties every
 // page and tells the phone to stop, and neither touches another person.
 func TestErasingHealthDataThroughTheAPI(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
 	world.fill(t, world.ben)
@@ -414,6 +418,7 @@ func TestErasingHealthDataThroughTheAPI(t *testing.T) {
 // A person reads only their own readings and routes, and another person's
 // kinds and summaries only while they are shared.
 func TestAPersonCannotReadAnotherPersonsHealth(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
 
@@ -446,6 +451,7 @@ func TestAPersonCannotReadAnotherPersonsHealth(t *testing.T) {
 // A share reaches only its categories and only their day summaries, never the
 // readings or routes, and it needs a circle in common.
 func TestAHealthShareReachesOnlyItsCategoriesAsSummaries(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
 
@@ -525,6 +531,7 @@ func TestAHealthShareReachesOnlyItsCategoriesAsSummaries(t *testing.T) {
 // What somebody shared reaches the person and never their agent: the agent
 // reads the person's own Health only, so a share is read by the person's tap.
 func TestTheAgentReadsNoHealthSharedWithThePerson(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
 	world.run(t, world.ada, healthShareQuery, map[string]any{"granteeUserId": world.ben.ID, "healthCategories": []any{"activity"}})
@@ -564,6 +571,7 @@ func TestTheAgentReadsNoHealthSharedWithThePerson(t *testing.T) {
 // Everything that can be wrong with a report is refused before anything is
 // stored, and says what.
 func TestAHealthReportThatCannotBeRightStoresNothing(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	monday := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 	good := stepSampleInput("good", monday, 10)
@@ -717,6 +725,7 @@ func TestAHealthReportThatCannotBeRightStoresNothing(t *testing.T) {
 // OpenAI, Anthropic, Google, or the operator's own name for a service at an
 // address of its own.
 func TestHealthSettingsNameTheModelProviderAndTheAgentSwitch(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	settings := world.run(t, world.ada, healthSettingsQuery, nil)["ReadHealthSettings"].(map[string]any)
 	if settings["canAgentReadHealth"] != false || settings["modelProviderName"] != "" {
@@ -767,6 +776,7 @@ func TestHealthSettingsNameTheModelProviderAndTheAgentSwitch(t *testing.T) {
 
 // Without health:use nothing is available, and each answer is not found.
 func TestHealthNeedsThePermission(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	monday := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 	for name, call := range map[string]struct {
@@ -823,6 +833,7 @@ func (self *healthWorld) sharedCategories(t *testing.T) []string {
 // adds categories. Turning the switch off, narrowing a share and everything
 // else work with a token.
 func TestTheAgentSwitchAndWiderSharesNeedATap(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	isTapRequired := func(failures []string) bool {
 		return strings.Contains(strings.Join(failures, "; "), api.TapRequiredPhrase)
@@ -923,6 +934,7 @@ func TestTheAgentSwitchAndWiderSharesNeedATap(t *testing.T) {
 // credential. It reads what the tool reads, and cannot turn its own switch on or
 // widen a share.
 func TestTheAgentReadsHealthInProcessButCannotConsent(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	operations := &agentOperations{graph: world.graph, user: world.ada, permissions: &models.EffectivePermissions{Everywhere: []models.Permission{models.PermissionHealthUse}}}
 	for name, call := range map[string]struct {
@@ -962,6 +974,7 @@ func TestTheAgentReadsHealthInProcessButCannotConsent(t *testing.T) {
 // Inviting and putting an account in are refused the same way, and a circle
 // nothing is shared with stays open to a token.
 func TestJoiningACircleHealthIsSharedWithNeedsATap(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		dbtest.GrantPermission(t, tx, world.cora.ID, models.PermissionHealthUse)
@@ -1026,6 +1039,7 @@ func TestJoiningACircleHealthIsSharedWithNeedsATap(t *testing.T) {
 // accepting is asked of a tap as inviting is. Declining shares nothing and is
 // open to a token.
 func TestAnInvitationMadeBeforeHealthWasSharedNeedsATapToAccept(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
 	isTapRequired := func(failures []string) bool {

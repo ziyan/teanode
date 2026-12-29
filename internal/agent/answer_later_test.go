@@ -83,6 +83,7 @@ func newLimitedWorld(t *testing.T) (*resumeWorld, *atomic.Bool) {
 }
 
 func TestAMessageRefusedForWantOfAllowanceIsAnsweredAfterTheLimit(t *testing.T) {
+	t.Parallel()
 	world, isLimited := newLimitedWorld(t)
 	conversation := world.conversation(t, models.AgentConversationMain)
 	asked := time.Now()
@@ -141,6 +142,7 @@ func TestAMessageRefusedForWantOfAllowanceIsAnsweredAfterTheLimit(t *testing.T) 
 }
 
 func TestAMessageAlreadyAnsweredIsNotAnsweredAgainAfterTheLimit(t *testing.T) {
+	t.Parallel()
 	world, isLimited := newLimitedWorld(t)
 	conversation := world.conversation(t, models.AgentConversationMain)
 	world.ask(t, conversation, "Find the invoice from the plumber.")
@@ -166,6 +168,7 @@ func TestAMessageAlreadyAnsweredIsNotAnsweredAgainAfterTheLimit(t *testing.T) {
 
 // A turn the agent began itself is not answered by this job: nothing is queued.
 func TestATurnTheAgentBeganRefusedForWantOfAllowanceQueuesNoAnswer(t *testing.T) {
+	t.Parallel()
 	world, _ := newLimitedWorld(t)
 	conversation := world.conversation(t, models.AgentConversationMain)
 	operations := &fakeOperations{permissions: models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionAgentUse}})}
@@ -321,6 +324,7 @@ var allMailGrants = []models.Grant{
 
 // The answer after a limit has the rights the refused request had, and no more.
 func TestAnAnswerAfterTheLimitHasNoMoreRightsThanTheRequestHad(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name         string
 		grants       []models.Grant
@@ -359,6 +363,7 @@ func TestAnAnswerAfterTheLimitHasNoMoreRightsThanTheRequestHad(t *testing.T) {
 // A credential that could only look has its answer held to looking: the call
 // that would change something is turned back, as it was for the request.
 func TestAnAnswerAfterTheLimitOfAReadOnlyRequestCannotChangeAnything(t *testing.T) {
+	t.Parallel()
 	const markReadRound = `{"id":"m1","model":"m","choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_m","function":{"name":"mail_act","arguments":"{\"action\":\"mark_read\",\"item_ids\":[\"item1\"]}"}}]},"finish_reason":"tool_calls"}]}`
 	for _, isReadOnly := range []bool{true, false} {
 		model := newStagedModel(t, 0, markReadRound, answerRound)
@@ -387,6 +392,7 @@ func TestAnAnswerAfterTheLimitOfAReadOnlyRequestCannotChangeAnything(t *testing.
 // A message that could not be told how it was restricted is not answered by
 // guessing: the person is told to ask again.
 func TestAMessageWithNoKeptRestrictionsIsNotAnsweredAfterTheLimit(t *testing.T) {
+	t.Parallel()
 	model := newStagedModel(t, 0, answerRound)
 	world := newStagedWorld(t, model)
 	// The note an older server wrote, with the words and no record.
@@ -421,6 +427,7 @@ func TestAMessageWithNoKeptRestrictionsIsNotAnsweredAfterTheLimit(t *testing.T) 
 // A turn that called a tool and was then refused ends in the tool's result.
 // It is carried on from there, and the call is not made again.
 func TestATurnRefusedAfterAToolCallIsCarriedOnWithoutCallingItAgain(t *testing.T) {
+	t.Parallel()
 	model := newStagedModel(t, 1, timeCallRound, answerRound)
 	world := newStagedWorld(t, model)
 	conversation := world.conversation(t, models.AgentConversationMain)
@@ -464,6 +471,7 @@ func TestATurnRefusedAfterAToolCallIsCarriedOnWithoutCallingItAgain(t *testing.T
 // The server stopping, or the job's time running out, while the answer is
 // being written puts the job back instead of finishing it.
 func TestAnAnswerAfterTheLimitInterruptedIsPutBackAndAnsweredNextTime(t *testing.T) {
+	t.Parallel()
 	model := newStagedModel(t, 0, answerRound)
 	world := newStagedWorld(t, model)
 	conversation := world.conversation(t, models.AgentConversationMain)
@@ -514,6 +522,7 @@ func TestAnAnswerAfterTheLimitInterruptedIsPutBackAndAnsweredNextTime(t *testing
 // A local budget that is spent defers the job to its reset instead of
 // finishing it unanswered.
 func TestAnAnswerAfterTheLimitWaitsForTheBudgetToReset(t *testing.T) {
+	t.Parallel()
 	model := newStagedModel(t, 0, answerRound)
 	world := newStagedWorld(t, model)
 	conversation := world.conversation(t, models.AgentConversationMain)
@@ -538,6 +547,7 @@ func TestAnAnswerAfterTheLimitWaitsForTheBudgetToReset(t *testing.T) {
 // The answer goes to the model that refused the message, not the one the
 // operator would choose now: the person decided to wait.
 func TestAnAnswerAfterTheLimitIsGivenByTheModelThatRefusedIt(t *testing.T) {
+	t.Parallel()
 	model := newStagedModel(t, 0, answerRound)
 	world := newStagedWorld(t, model)
 	// The person's own choice of model, which is not the default.

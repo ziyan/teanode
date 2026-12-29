@@ -10,6 +10,7 @@ import (
 // A chat event that is too long for a notification between instances is cut
 // and says so, or left out; a client then reads the conversation again.
 func TestAChatMessageTooLongToTravelSaysItWasCut(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("é", 6000)
 	event := fitForRelay(Event{Kind: EventSaid, ConversationID: "c", Message: &models.AgentMessage{ID: "m", Content: long}})
 	if !event.IsMessageCut || event.Message == nil || !strings.HasSuffix(event.Message.Content, "…") || len(event.Message.Content) >= len(long) {
@@ -37,6 +38,7 @@ func TestAChatMessageTooLongToTravelSaysItWasCut(t *testing.T) {
 // else asked for runs on the default whatever effort the asker named, and the
 // owner's own turn keeps the effort they named.
 func TestATurnSomebodyElseAskedForRunsOnTheDefaultEffort(t *testing.T) {
+	t.Parallel()
 	turn := func(isMemberTurn bool) *AskSettings {
 		asker := "ann"
 		if isMemberTurn {
@@ -63,6 +65,7 @@ func TestATurnSomebodyElseAskedForRunsOnTheDefaultEffort(t *testing.T) {
 // and 6 fetches: it spends the owner's money by another person's choice. The
 // owner's own turn in the chat keeps no such caps.
 func TestAMemberTurnIsCappedAndTheOwnersIsNot(t *testing.T) {
+	t.Parallel()
 	turn := func(isMemberTurn bool) *AskSettings {
 		asker := "ann"
 		if isMemberTurn {

@@ -32,6 +32,7 @@ func photoIdsOf(photos []*models.Photo) []string {
 }
 
 func TestPhotoAlbumTitlesAreTrimmedAndBounded(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "album-title-owner")
@@ -70,6 +71,7 @@ func TestPhotoAlbumTitlesAreTrimmedAndBounded(test *testing.T) {
 }
 
 func TestPhotoAlbumsAreTheOwnersAlone(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "album-owner")
@@ -169,6 +171,7 @@ func TestPhotoAlbumsAreTheOwnersAlone(test *testing.T) {
 }
 
 func TestPhotoAlbumCountsDatesAndTheOrderOfPhotos(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "album-counts-owner")
@@ -225,6 +228,7 @@ func TestPhotoAlbumCountsDatesAndTheOrderOfPhotos(test *testing.T) {
 }
 
 func TestAddingPhotosToAnAlbumIgnoresThoseAlreadyInIt(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "album-add-owner")
@@ -280,6 +284,7 @@ func TestAddingPhotosToAnAlbumIgnoresThoseAlreadyInIt(test *testing.T) {
 }
 
 func TestRemovingPhotosFromAnAlbumLeavesThemInTheLibrary(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "album-remove-owner")
@@ -316,6 +321,7 @@ func TestRemovingPhotosFromAnAlbumLeavesThemInTheLibrary(test *testing.T) {
 }
 
 func TestAnAlbumsCoverIsTheChosenPhotoElseTheNewestWithAPreview(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "album-cover-owner")
@@ -404,6 +410,7 @@ func TestAnAlbumsCoverIsTheChosenPhotoElseTheNewestWithAPreview(test *testing.T)
 }
 
 func TestAPhotoInTheTrashStaysInItsAlbumsButIsNotCountedOrListed(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "album-trash-owner")
@@ -469,6 +476,7 @@ func TestAPhotoInTheTrashStaysInItsAlbumsButIsNotCountedOrListed(test *testing.T
 }
 
 func TestDeletingAnAlbumLeavesItsPhotosAndAnAlbumsCoverGoesWithItsPhoto(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "album-delete-owner")
@@ -522,6 +530,7 @@ func TestDeletingAnAlbumLeavesItsPhotosAndAnAlbumsCoverGoesWithItsPhoto(test *te
 }
 
 func TestAlbumsAreListedMostRecentlyChangedFirst(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "album-order-owner")
@@ -574,6 +583,7 @@ func TestAlbumsAreListedMostRecentlyChangedFirst(test *testing.T) {
 }
 
 func TestPhotosInNoAlbumAreThoseDatedNotInTheTrashAndInNoAlbum(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "album-suggest-owner")

@@ -16,6 +16,7 @@ import (
 // and a run over it is deferred with the amount named in the currency
 // the operator chose.
 func TestBudgetInMoney(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -120,6 +121,7 @@ func TestBudgetInMoney(t *testing.T) {
 // written before audio was counted, with five values, still reads as no
 // audio at all.
 func TestBudgetPricesAudioInputApart(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

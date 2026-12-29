@@ -23,6 +23,7 @@ import (
 // tap stored is replaced by nobody, and a call that is not a tap replaces
 // nothing.
 func TestATokenCannotKeepTheRealKeyOutOfAWaitingRecipientsPlace(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -76,6 +77,7 @@ func TestATokenCannotKeepTheRealKeyOutOfAWaitingRecipientsPlace(test *testing.T)
 // AddPasswordShareKeys: a device that read the item before it was re-keyed
 // stores nothing, and a key that names none is refused.
 func TestSetPasswordItemSharesRefusesAKeyFromAnOldItemKey(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -139,6 +141,7 @@ func holdPasswordsTransaction(test *testing.T, world *passwordsWorld, first func
 // on the strength of a read made before: whether a call adds a grantee is
 // decided once the locks are held.
 func TestATokenWaitingBehindAnUnshareDoesNotAddThePersonBack(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -266,6 +269,7 @@ func TestTheListingPlaceIsHeldUntilTheAnswerIsWritten(test *testing.T) {
 // number past 32 bits is read whole, and one that is not the item's revision
 // does not save over it.
 func TestRevisionNumbersAreTakenAsSixtyFourBitIntegers(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada := newPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)

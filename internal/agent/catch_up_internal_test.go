@@ -195,6 +195,7 @@ func sameIds(got []string, want ...string) bool {
 // mailbox was granted with "all"; and mail whose triage already ended, however
 // it ended, is not offered again by every look.
 func TestTheCatchUpSweepQueuesTriageForMailWithNoInsight(test *testing.T) {
+	test.Parallel()
 	fixture := newCatchUpFixture(test, "none")
 	// The first insight is when the mailbox was granted, as far as anything
 	// records it: five days ago.
@@ -238,6 +239,7 @@ func TestTheCatchUpSweepQueuesTriageForMailWithNoInsight(test *testing.T) {
 // A mailbox that has sorted nothing has no grant time to bound the sweep by,
 // so it is left to the jobs queued on delivery.
 func TestTheCatchUpSweepLeavesAMailboxThatSortedNothingToDelivery(test *testing.T) {
+	test.Parallel()
 	fixture := newCatchUpFixture(test, "recent")
 	fixture.addMail(test, "Waiting", 5)
 	fixture.worker.queueCatchUp(context.Background(), time.Now())
@@ -249,6 +251,7 @@ func TestTheCatchUpSweepLeavesAMailboxThatSortedNothingToDelivery(test *testing.
 // While the provider is held back the sweep queues nothing, and does not use
 // up its turn: the first look after the reset queues it all.
 func TestTheCatchUpSweepQueuesNothingWhileTheProviderIsHeld(test *testing.T) {
+	test.Parallel()
 	fixture := newCatchUpFixture(test, "all")
 	fixture.addMail(test, "Waiting", 30)
 	fixture.refuseEmbedding(test, http.StatusPaymentRequired)
@@ -265,6 +268,7 @@ func TestTheCatchUpSweepQueuesNothingWhileTheProviderIsHeld(test *testing.T) {
 // A rate limit on the embedding model holds back the vectors alone: triage
 // runs on another model of the same provider, and is still queued.
 func TestTheCatchUpSweepQueuesTriageWhileOnlyTheEmbeddingModelIsHeld(test *testing.T) {
+	test.Parallel()
 	fixture := newCatchUpFixture(test, "all")
 	waiting := fixture.addMail(test, "Waiting", 30)
 	fixture.refuseEmbedding(test, http.StatusTooManyRequests)
@@ -289,6 +293,7 @@ func (self *catchUpFixture) moveMail(test *testing.T, mail *models.Mail, hoursAg
 // item, but it is still mail from before the boundary: the sweep leaves it
 // alone for triage and for vectors, unless the backfill is "all".
 func TestTheCatchUpSweepLeavesOldMailMovedAfterTheBoundary(test *testing.T) {
+	test.Parallel()
 	fixture := newCatchUpFixture(test, "none")
 	anchor := fixture.addMail(test, "Sorted and embedded at the grant", 120)
 	fixture.sort(test, anchor, 120)
@@ -338,6 +343,7 @@ func (self *catchUpFixture) embedFirst(test *testing.T, mail *models.Mail, hours
 // reached when the mailbox was granted with "all", so that a first look does
 // not embed a whole archive.
 func TestTheCatchUpSweepQueuesVectorsForMailWithNone(test *testing.T) {
+	test.Parallel()
 	fixture := newCatchUpFixture(test, "none")
 	anchor := fixture.addMail(test, "Embedded at the grant", 100)
 	fixture.embedFirst(test, anchor, 100)
@@ -369,6 +375,7 @@ func TestTheCatchUpSweepQueuesVectorsForMailWithNone(test *testing.T) {
 // sweep by, so it is left to the jobs queued on delivery and the grant's
 // backfill; and a mailbox that does not triage is bounded the same way.
 func TestTheCatchUpSweepLeavesAMailboxWithNoVectorToDelivery(test *testing.T) {
+	test.Parallel()
 	fixture := newCatchUpFixture(test, "none")
 	fixture.addMail(test, "Waiting", 5)
 	fixture.worker.queueCatchUp(context.Background(), time.Now())
@@ -380,6 +387,7 @@ func TestTheCatchUpSweepLeavesAMailboxWithNoVectorToDelivery(test *testing.T) {
 // A message filed in two mailboxes of one person is looked at for each: a job
 // that ended for the first mailbox does not hide it from the second.
 func TestTheCatchUpSweepScopesEndedJobsToTheMailboxBeingScanned(test *testing.T) {
+	test.Parallel()
 	fixture := newCatchUpFixture(test, "all")
 	mail := fixture.addMail(test, "Filed twice", 5)
 	var second *models.Mailbox
@@ -423,6 +431,7 @@ func TestTheCatchUpSweepScopesEndedJobsToTheMailboxBeingScanned(test *testing.T)
 // A photo described while the embedding model refused keeps its description
 // and gets its vector from the sweep once the model answers.
 func TestTheCatchUpSweepGivesDescribedPhotosTheirVector(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoJobFixture(test, true, "unused")
 	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
 		if err := tx.SetPhotoDescription(fixture.owner.ID, fixture.photo.ID, &db.PhotoDescription{PhotoDescription: "A white lighthouse on a rock", ModelName: "p:thinker"}); err != nil {
@@ -491,6 +500,7 @@ func TestTheCatchUpSweepGivesDescribedPhotosTheirVector(test *testing.T) {
 // sweep starts it beside the tick and returns: a slow embedding model must
 // not keep the worker from claiming jobs.
 func TestTheCatchUpSweepDoesNotWaitForPhotoVectors(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoJobFixture(test, true, "unused")
 	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
 		if err := tx.SetPhotoDescription(fixture.owner.ID, fixture.photo.ID, &db.PhotoDescription{PhotoDescription: "A white lighthouse on a rock", ModelName: "p:thinker"}); err != nil {

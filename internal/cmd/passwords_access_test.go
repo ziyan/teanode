@@ -553,6 +553,7 @@ func TestPasswordsOwnerKeyIsRecordedAfterOpeningAndAChangeIsAccepted(test *testi
 // Circle members are the server's word; a person reached through a circle the
 // sealed record names is reached, and one it does not name is not.
 func TestPasswordsCircleReach(test *testing.T) {
+	test.Parallel()
 	circleID, otherCircleID := "circle-one", "circle-two"
 	shares := []*client.PasswordShareView{
 		{GranteeCircleID: &circleID, Recipients: []*client.PasswordRecipientView{{UserID: "user-ben"}, {UserID: "user-cora"}}},

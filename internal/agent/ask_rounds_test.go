@@ -22,6 +22,7 @@ const timeCallRound = `{"id":"t1","model":"m","choices":[{"delta":{"tool_calls":
 // rounds a turn used to be given, is answered every time, is never told that
 // a round is the last, and finishes with its answer.
 func TestATurnGoesOnPastOneHundredAndFiftyRounds(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

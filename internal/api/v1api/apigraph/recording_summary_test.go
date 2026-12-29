@@ -15,6 +15,7 @@ import (
 // Every document the command line and the tool send is valid against the schema the server builds,
 // including the title source, the summary, the owner flag and the optional title.
 func TestRecordingClientDocumentsMatchTheBuiltSchema(test *testing.T) {
+	test.Parallel()
 	schema := buildSchemaForValidation(test)
 	for operationName, source := range client.RecordingDocuments {
 		document, err := gqlparser.Parse(gqlparser.ParseParams{Source: source})
@@ -46,6 +47,7 @@ func TestRecordingClientDocumentsMatchTheBuiltSchema(test *testing.T) {
 
 // Changing only the date leaves the title and who wrote it alone; an empty title clears it.
 func TestUpdateRecordingMetadataWithoutATitleKeepsTheTitle(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "metadata-api-owner")

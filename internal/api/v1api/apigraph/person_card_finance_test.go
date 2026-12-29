@@ -22,6 +22,7 @@ func (self *personCardWorld) financeCardOf(test *testing.T, viewer, person *mode
 // its level shows it, and not shared when none is; and the person's agent,
 // reading the same card, is never shown them.
 func TestReadPersonCardShowsTheFinanceTheyShareButNotToTheAgent(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 	checkingID, cardID := seedFinance(test, world.database, world.ada)
 
@@ -78,6 +79,7 @@ func TestReadPersonCardShowsTheFinanceTheyShareButNotToTheAgent(test *testing.T)
 // A person who may not use the agent area is told it is unavailable, not that
 // nothing is shared.
 func TestReadPersonCardLeavesOutFinanceForSomebodyWhoMayNotUseIt(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 	world.join(test, world.ada, world.home, world.cora)
 	if state := stateOf(world.financeCardOf(test, world.cora, world.ada), "finance"); state != "unavailable" {

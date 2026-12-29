@@ -100,6 +100,7 @@ func (self *photoWorld) groupOfPhotos(userId, prefix string, previewContent []by
 }
 
 func TestNamingAGroupWithAContactThatNamesAnotherGroupMergesThemAndSaysSo(test *testing.T) {
+	test.Parallel()
 	world, ownerId, permissions := newFaceWorld(test, "one-person-graph")
 	preview := facePictureJpeg(test)
 	firstGroup := world.groupOfPhotos(ownerId, "first", preview, 3, 0)
@@ -148,6 +149,7 @@ func TestNamingAGroupWithAContactThatNamesAnotherGroupMergesThemAndSaysSo(test *
 }
 
 func TestNamingAGroupGivesTheContactAPictureFromAFaceOnlyWhenItHasNone(test *testing.T) {
+	test.Parallel()
 	world, ownerId, permissions := newFaceWorld(test, "contact-picture-graph")
 	preview := facePictureJpeg(test)
 	groupWithoutPicture := world.groupOfPhotos(ownerId, "without", preview, 3, 0)
@@ -194,6 +196,7 @@ func TestNamingAGroupGivesTheContactAPictureFromAFaceOnlyWhenItHasNone(test *tes
 }
 
 func TestNamingAGroupWithNoFaceLargeEnoughOrNoReadablePreviewLeavesTheContactAsItWas(test *testing.T) {
+	test.Parallel()
 	world, ownerId, permissions := newFaceWorld(test, "contact-picture-none")
 	smallFaceGroup := ""
 	for index := range 3 {
@@ -238,6 +241,7 @@ func TestNamingAGroupWithNoFaceLargeEnoughOrNoReadablePreviewLeavesTheContactAsI
 }
 
 func TestRemovingAContactsPictureLeavesTheRestOfTheCard(test *testing.T) {
+	test.Parallel()
 	world, ownerId, permissions := newFaceWorld(test, "remove-picture-owner")
 	otherId := world.person("remove-picture-other", permissions...)
 	card := "BEGIN:VCARD\nVERSION:3.0\nFN:Example Niece\nNOTE:Likes boats\nEMAIL:niece@example.com\nPHOTO;ENCODING=b;TYPE=PNG:" + existingContactPicture + "\nEND:VCARD\n"
@@ -280,6 +284,7 @@ func TestRemovingAContactsPictureLeavesTheRestOfTheCard(test *testing.T) {
 // says who, and the photos of that account are the photos of the group; the
 // person it names asks for the same account and finds nothing of the owner's.
 func TestAGroupNamedByALinkedContactSaysWhoAndListsTheirPhotos(test *testing.T) {
+	test.Parallel()
 	world, ownerId, permissions := newFaceWorld(test, "linked-person-owner")
 	samId := world.person("linked-person-sam", models.PermissionPhotosUse, models.PermissionContactsUse)
 	world.circleOf("Home", ownerId, samId)

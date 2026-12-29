@@ -148,6 +148,7 @@ func (self *personCardWorld) keepContact(test *testing.T, owner *models.User, na
 // caller's, are not found, and so is nobody at all; a card of oneself, and a
 // question that does not say whose card it is, are refused in words.
 func TestReadPersonCardNotFoundOutsideACircleAndForAnotherPersonsContact(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 	benBookId, benContactId := world.keepContact(test, world.ben, "Ben's Friend", []string{"friend@example.org"}, "")
 	adaBookId, adaContactId := world.keepContact(test, world.ada, "Ada's Friend", []string{"pal@example.org"}, "")
@@ -198,6 +199,7 @@ func TestReadPersonCardNotFoundOutsideACircleAndForAnotherPersonsContact(test *t
 // share turns shown the moment it is made, at the level it was made at; and
 // the card names the circles the two share and lets the caller message them.
 func TestReadPersonCardAShareThatIsOffIsNotShared(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 
 	card := world.cardOf(test, world.ben, world.ada)
@@ -296,6 +298,7 @@ func TestReadPersonCardAShareThatIsOffIsNotShared(test *testing.T) {
 // Everything found through the caller's contact for the person needs one:
 // without it the card says so, and with it the sections are read.
 func TestReadPersonCardNeedsAContactForWhatIsFoundThroughOne(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 	dbtest.RunTransactionOn(test, world.database, func(transaction db.Transaction) {
 		world.switchOnAgent(test, transaction, world.ben)
@@ -333,6 +336,7 @@ func TestReadPersonCardNeedsAContactForWhatIsFoundThroughOne(test *testing.T) {
 // account: no person, no circles, no chat, and location, health and the albums
 // are left out as unavailable.
 func TestReadPersonCardOfAContactThatIsNotAnAccount(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 	bookId, contactId := world.keepContact(test, world.ben, "Sam Example", []string{"sam@example.org"}, "")
 
@@ -362,6 +366,7 @@ func TestReadPersonCardOfAContactThatIsNotAnAccount(test *testing.T) {
 // A person who may not use a part of the app has it left out as unavailable,
 // not as not shared.
 func TestReadPersonCardLeavesOutWhatTheCallerMayNotUse(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 	// Cora may use circles and calendars only; she joins ada's circle.
 	world.join(test, world.ada, world.home, world.cora)
@@ -385,6 +390,7 @@ func TestReadPersonCardLeavesOutWhatTheCallerMayNotUse(test *testing.T) {
 // Albums the person owns and shared with the caller are listed newest first,
 // and an album they did not share, or that the caller owns, is not.
 func TestReadPersonCardListsTheAlbumsTheyShared(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 	var sharedId, keptId string
 	dbtest.RunTransactionOn(test, world.database, func(transaction db.Transaction) {
@@ -438,6 +444,7 @@ func TestReadPersonCardListsTheAlbumsTheyShared(test *testing.T) {
 // address inside a longer one does not match, and neither does mail in the
 // trash or the junk folder, a draft, or somebody else's mailbox.
 func TestReadPersonCardMailMatchesWholeAddressesAcrossMailboxes(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 	world.keepContact(test, world.ben, "Ada", []string{"ada.one@example.org", "Ada.Two@example.org"}, world.ada.ID)
 	now := time.Now()
@@ -522,6 +529,7 @@ func TestReadPersonCardMailMatchesWholeAddressesAcrossMailboxes(test *testing.T)
 // The agent's one line about a mail is the snippet, without the marks of
 // Markdown; a mail it has not read has none.
 func TestReadPersonCardMailSnippetIsWhatTheAgentWrote(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 	world.keepContact(test, world.ben, "Ada", []string{"ada@example.org"}, world.ada.ID)
 	dbtest.RunTransactionOn(test, world.database, func(transaction db.Transaction) {
@@ -558,6 +566,7 @@ func TestReadPersonCardMailSnippetIsWhatTheAgentWrote(test *testing.T) {
 // Memory pages tied to the contact are listed with the page about the person
 // first, whatever was changed last.
 func TestReadPersonCardMemoryPutsThePersonPageFirst(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 	_, contactId := world.keepContact(test, world.ben, "Ada", []string{"ada@example.org"}, world.ada.ID)
 	dbtest.RunTransactionOn(test, world.database, func(transaction db.Transaction) {
@@ -595,6 +604,7 @@ func TestReadPersonCardMemoryPutsThePersonPageFirst(test *testing.T) {
 // A page that says it is about the contact (its contact_id) is hers without a
 // record link.
 func TestReadPersonCardMemoryReadsThePageTiedToTheContact(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 	_, contactId := world.keepContact(test, world.ben, "Ada", []string{"ada@example.org"}, world.ada.ID)
 	dbtest.RunTransactionOn(test, world.database, func(transaction db.Transaction) {
@@ -612,6 +622,7 @@ func TestReadPersonCardMemoryReadsThePageTiedToTheContact(test *testing.T) {
 // With nothing tied to the contact, the person page with the contact's own
 // name is shown, marked as found by its name, unless it is another contact's.
 func TestReadPersonCardMemoryFallsBackToThePageWithHerName(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 	_, contactId := world.keepContact(test, world.ben, "Ada Lovelace", []string{"ada@example.org"}, world.ada.ID)
 	var agentId string
@@ -662,6 +673,7 @@ func TestReadPersonCardMemoryFallsBackToThePageWithHerName(test *testing.T) {
 // address book they granted it, mail only in a granted mailbox, and none of
 // the health somebody else shares with the person.
 func TestReadPersonCardAsTheAgentKeepsToWhatThePersonGaveIt(test *testing.T) {
+	test.Parallel()
 	world := newPersonCardWorld(test)
 	bookId, _ := world.keepContact(test, world.ben, "Ada", []string{"ada@example.org"}, world.ada.ID)
 	world.run(test, world.ada, reportHealthQuery, map[string]any{"daySummaries": []any{
@@ -744,6 +756,7 @@ func TestReadPersonCardAsTheAgentKeepsToWhatThePersonGaveIt(test *testing.T) {
 // The item limit is 3 by default, at most 10, and the card says when a section
 // has more.
 func TestPersonCardItemLimit(test *testing.T) {
+	test.Parallel()
 	for asked, want := range map[int]int{-1: 3, 0: 3, 1: 1, 7: 7, 10: 10, 11: 10, 500: 10} {
 		if got := personCardItemLimitOf(asked); got != want {
 			test.Errorf("itemLimit %d is %d, not %d", asked, got, want)
@@ -790,6 +803,7 @@ func TestAPersonCardSectionThatIsSlowOrBrokenFailsAlone(test *testing.T) {
 // Today is the caller's day, from midnight to midnight in their time zone,
 // whatever the server's is.
 func TestPersonCardDayIsTheCallersDay(test *testing.T) {
+	test.Parallel()
 	now := time.Date(2026, time.March, 10, 23, 30, 0, 0, time.UTC)
 	for name, expected := range map[string][2]string{
 		"UTC":                {"2026-03-10T00:00:00Z", "2026-03-11T00:00:00Z"},

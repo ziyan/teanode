@@ -9,6 +9,7 @@ import (
 // up a password in Passwords are, its other actions are not, and Health
 // always is.
 func TestFollowSubagentSaysWhetherAPrivateToolWasCalled(t *testing.T) {
+	t.Parallel()
 	for name, testCase := range map[string]struct {
 		calls []Event
 		want  bool

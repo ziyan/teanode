@@ -22,6 +22,7 @@ import (
 // not be written again at all. Which is the worst place for it to happen,
 // because this is the code that keeps one thing to one page.
 func TestAPageWithEveryAliasIsStillTheSamePage(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -171,6 +172,7 @@ func TestARootFolderSaidTwiceIsSaidOnce(t *testing.T) {
 // sibling pages whose names were the same word written two ways, each pair
 // splitting the facts about one thing across two pages.
 func TestSeparatorsDoNotMakeASecondName(t *testing.T) {
+	t.Parallel()
 	for _, pair := range [][2]string{
 		{"lamp-post", "lamp post"},
 		{"lamp_post", "lamppost"},

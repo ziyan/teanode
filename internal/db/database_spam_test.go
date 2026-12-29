@@ -13,6 +13,7 @@ import (
 // time. This proves the arithmetic accumulates rather than replaces, which is
 // the difference between the two designs and is invisible in a single call.
 func TestLearningAccumulatesRatherThanReplacing(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 
@@ -58,6 +59,7 @@ func TestLearningAccumulatesRatherThanReplacing(t *testing.T) {
 // The corpus totals are what the classifier's minimum is compared against, so
 // they have to follow the labels exactly — including when one is changed.
 func TestTheCorpusFollowsTheLabels(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 
@@ -109,6 +111,7 @@ func TestTheCorpusFollowsTheLabels(t *testing.T) {
 // the label is read and the counts changed in one transaction under a lock on
 // the message.
 func TestMarkingOneMessageTwiceAtOnceCountsItOnce(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 
@@ -167,6 +170,7 @@ func TestMarkingOneMessageTwiceAtOnceCountsItOnce(t *testing.T) {
 // Recording how much of a rule set loaded changes those two numbers and
 // nothing else, and not at all when an import has replaced the set since.
 func TestRecordingRuleCountsLeavesAnImportAlone(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

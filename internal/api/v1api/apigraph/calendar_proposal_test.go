@@ -43,6 +43,7 @@ func calendarProposalFixture(test *testing.T) (db.Database, *graph, *api.Princip
 }
 
 func TestCalendarProposalAcceptanceAndReceiptAreAtomic(test *testing.T) {
+	test.Parallel()
 	for _, failurePoint := range []string{"status", "receipt", "parent", "none"} {
 		test.Run(failurePoint, func(test *testing.T) {
 			database, resolver, principal, arguments := calendarProposalFixture(test)
@@ -104,6 +105,7 @@ func TestCalendarProposalAcceptanceAndReceiptAreAtomic(test *testing.T) {
 }
 
 func TestCalendarProposalRefusesChangedOfferAndRevokedPermission(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments := calendarProposalFixture(test)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		ctx := api.ContextWithTransaction(api.ContextWithPrincipal(test.Context(), principal), transaction)
@@ -132,6 +134,7 @@ func TestCalendarProposalRefusesChangedOfferAndRevokedPermission(test *testing.T
 }
 
 func TestCalendarProposalConcurrentAcceptanceCreatesOneEvent(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments := calendarProposalFixture(test)
 	ctx, cancel := context.WithTimeout(test.Context(), 10*time.Second)
 	defer cancel()

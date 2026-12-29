@@ -14,6 +14,7 @@ import (
 // what was last looked at before any look reaches back to is forgotten,
 // whatever its own date.
 func TestWatchedItemsAreRecordedOncePerVersionAndForgottenWhenOld(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

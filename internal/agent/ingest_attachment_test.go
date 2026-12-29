@@ -21,6 +21,7 @@ import (
 // nobody awake -- which is the whole reason they are kept rather than
 // fetched when they are wanted.
 func TestAnAttachmentsBytesComeBackOutOfTheStore(t *testing.T) {
+	t.Parallel()
 	store := &fakeFiles{files: map[string][]byte{}}
 	picture := []byte("\x89PNG\r\n\x1a\na screenshot of a failing cell")
 	sum := sha256.Sum256(picture)
@@ -74,6 +75,7 @@ func TestAnAttachmentsBytesComeBackOutOfTheStore(t *testing.T) {
 // archive this was written for is the difference between carrying
 // twenty-four gigabytes once and carrying it every pass.
 func TestAnAttachmentAlreadyStoredIsNotFetchedAgain(t *testing.T) {
+	t.Parallel()
 	store := &fakeFiles{files: map[string][]byte{}}
 	picture := []byte("the same screenshot")
 	sum := sha256.Sum256(picture)
@@ -112,6 +114,7 @@ func TestAnAttachmentAlreadyStoredIsNotFetchedAgain(t *testing.T) {
 // A source bounds its own attachments; with nothing of its own the bound is
 // the default the daemon falls back to as well, so the two ends agree.
 func TestTheBoundOnAnAttachmentIsTheSourcesOrTheDaemons(t *testing.T) {
+	t.Parallel()
 	source := &models.AgentKnowledgeSource{ID: "one", Kind: models.SourceArchive}
 
 	if most := maxAttachmentBytes(source); most != computer.DefaultMaxAttachmentBytes {
@@ -132,6 +135,7 @@ func TestTheBoundOnAnAttachmentIsTheSourcesOrTheDaemons(t *testing.T) {
 // same picture again -- in this source or in another thread of it -- asks
 // the computer for nothing.
 func TestFilingAnAttachmentWritesTheKeyOnTheDocument(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -260,6 +264,7 @@ func TestFilingAnAttachmentWritesTheKeyOnTheDocument(t *testing.T) {
 // document is filed without a key, so that what was there is known and
 // the next pass fills the bytes in.
 func TestAnAttachmentWhoseBytesCannotBeFetchedIsStillFiled(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

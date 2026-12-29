@@ -12,6 +12,7 @@ import (
 // A search finds a chat by what was said in it, and does not read what a
 // run said, nor another agent's chats.
 func TestConversationSearchReadsOnlyTheAgentsOwnChats(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 
@@ -69,6 +70,7 @@ func TestConversationSearchReadsOnlyTheAgentsOwnChats(test *testing.T) {
 // The words of a search mean themselves: a percent sign or an underscore in
 // them is not a wildcard that matches every chat.
 func TestConversationSearchTakesPercentAndUnderscoreLiterally(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 
@@ -124,6 +126,7 @@ func TestConversationSearchTakesPercentAndUnderscoreLiterally(test *testing.T) {
 // same conversation, and in conversations with no such turn, still is. The
 // person's own screen finds both.
 func TestConversationSearchLeavesOutPrivateTurns(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 

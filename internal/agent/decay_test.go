@@ -10,6 +10,7 @@ import (
 // What the person wants and what they settled do not fade. Everything
 // else does, and nothing ever reaches zero.
 func TestWhatDoesAndDoesNotDecay(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	longAgo := now.AddDate(-5, 0, 0)
 
@@ -38,6 +39,7 @@ func TestWhatDoesAndDoesNotDecay(t *testing.T) {
 // A note written today about 2019 is about 2019. Ranking it as today's
 // news would put the wrong answer first.
 func TestAFactIsAgedFromWhenItWasTrue(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	old := now.AddDate(-6, 0, 0)
 	aboutThePast := &models.AgentFact{Kind: models.FactEvent, CreatedAt: now, HappenedAt: &old}
@@ -50,6 +52,7 @@ func TestAFactIsAgedFromWhenItWasTrue(t *testing.T) {
 // Something the person keeps coming back to is current whatever its date
 // says -- but it does not get to pretend to be new.
 func TestBeingWantedLiftsAStaleFact(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	old := now.AddDate(-3, 0, 0)
 	lately := now.AddDate(0, 0, -2)
@@ -67,6 +70,7 @@ func TestBeingWantedLiftsAStaleFact(t *testing.T) {
 
 // An answer the agent worked out ranks under one somebody said.
 func TestAnInferenceRanksUnderSomethingSaid(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	said := &models.AgentFact{Kind: models.FactPlain, CreatedAt: now}
 	guessed := &models.AgentFact{Kind: models.FactPlain, CreatedAt: now, Inferred: true}
@@ -78,6 +82,7 @@ func TestAnInferenceRanksUnderSomethingSaid(t *testing.T) {
 // A period page is addressed by its date. One that faded would be a page
 // nobody could ever ask for.
 func TestAPeriodPageDoesNotFade(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	old := now.AddDate(-4, 0, 0)
 	period := &models.AgentNode{Kind: models.NodePeriod, ModifiedAt: old}
@@ -97,6 +102,7 @@ func TestAPeriodPageDoesNotFade(t *testing.T) {
 // A link that has gone stale is kept, ranked lower, and read in the past
 // tense: somebody who left a project two years ago did work on it.
 func TestAStaleLinkIsSaidInThePastTense(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	recent := &models.AgentEdge{Relation: models.EdgeWorksOn, CreatedAt: now, FromPath: "a", ToPath: "b", ToName: "Portal"}
 	weight, stale := decayOfEdge(recent, now)
@@ -134,6 +140,7 @@ func TestAStaleLinkIsSaidInThePastTense(t *testing.T) {
 // An edge is read from whichever end the reader is standing at, and
 // carries what the link is actually about.
 func TestAnEdgeReadsFromEitherEnd(t *testing.T) {
+	t.Parallel()
 	edge := &models.AgentEdge{
 		Relation: models.EdgeWorksOn,
 		FromPath: "people/alice-chen", FromName: "Alice Chen",

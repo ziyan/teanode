@@ -11,6 +11,7 @@ import (
 // of it: an empty file is empty, and a text file had no words in it,
 // rather than either being "not a picture".
 func TestAnUnopenableFileSaysWhy(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		contentType string
 		bytes       int64

@@ -67,6 +67,7 @@ func legsOf(trip map[string]any) []map[string]any {
 // built again; the week's totals count it as bus; erasing the day takes the
 // trip away.
 func TestATripIsBuiltFromAReportAndKeepsItsCorrection(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	base := time.Now().Add(-6 * time.Hour).UTC().Truncate(time.Second)
 	at := func(minutes float64) string {
@@ -122,6 +123,7 @@ func TestATripIsBuiltFromAReportAndKeepsItsCorrection(t *testing.T) {
 
 // Trips are seen at the history level and corrected only by the person.
 func TestTripsAreSeenWithHistoryAndCorrectedOnlyByThePerson(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
 	base := time.Now().Add(-6 * time.Hour).UTC().Truncate(time.Second)
@@ -145,6 +147,7 @@ func TestTripsAreSeenWithHistoryAndCorrectedOnlyByThePerson(t *testing.T) {
 // A report's motion activity must be one of the kinds and confidences, and a
 // way of travel one of the eight.
 func TestTravelRefusesUnknownKindsAndWays(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	refusal := world.refused(t, world.ada, fmt.Sprintf(`mutation { ReportLocation(points: [], visits: [], activities: [%s]) { newActivityCount } }`, activityInput("flying", ago(time.Minute))))
 	if !strings.Contains(refusal, "kind") {
@@ -188,6 +191,7 @@ func tripsWithPlaces(t *testing.T, world *locationWorld, from, until string) []m
 // A person the trips are shared with sees the places at the ends as a list of
 // visits shows them, without the owner's own records of them.
 func TestTripPlacesAreReducedForSomeoneTheyAreSharedWith(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	world.sharesBack(t, world.ben, world.ada)
 	base := time.Now().Add(-6 * time.Hour).UTC().Truncate(time.Second)
@@ -218,6 +222,7 @@ func TestTripPlacesAreReducedForSomeoneTheyAreSharedWith(t *testing.T) {
 // A leg id the person was shown still names the leg after another report
 // builds the day again.
 func TestALegIdSurvivesAnotherReportOfTheSameDay(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	base := time.Now().Add(-6 * time.Hour).UTC().Truncate(time.Second)
 	at := func(minutes float64) string {
@@ -240,6 +245,7 @@ func TestALegIdSurvivesAnotherReportOfTheSameDay(t *testing.T) {
 
 // Forgetting a place joins the visits beside it by a trip of their own.
 func TestForgettingAPlaceBuildsTheTripBetweenItsNeighbors(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	base := time.Now().Add(-6 * time.Hour).UTC().Truncate(time.Second)
 	at := func(minutes float64) string {
@@ -262,6 +268,7 @@ func TestForgettingAPlaceBuildsTheTripBetweenItsNeighbors(t *testing.T) {
 // Erasing the middle of a day takes the trips through it, and builds none
 // across it: with its positions gone, nothing says how the person went.
 func TestErasingTheMiddleOfADayGuessesNoTripAcrossIt(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	base := time.Now().Add(-6 * time.Hour).UTC().Truncate(time.Second)
 	at := func(minutes float64) string {
@@ -278,6 +285,7 @@ func TestErasingTheMiddleOfADayGuessesNoTripAcrossIt(t *testing.T) {
 // A time more than 400 days back is refused, so that one report cannot build
 // the trips of years.
 func TestAReportOfTimesLongAgoIsRefused(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	longAgo := time.Now().AddDate(-1, -2, 0).UTC().Format(time.RFC3339)
 	for name, mutation := range map[string]string{
@@ -293,6 +301,7 @@ func TestAReportOfTimesLongAgoIsRefused(t *testing.T) {
 
 // A report of two days a long way apart builds the trips of both.
 func TestAReportOfTwoDistantDaysBuildsBothDaysTrips(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	now := time.Now().UTC().Truncate(time.Second)
 	format := func(base time.Time, minutes float64) string {

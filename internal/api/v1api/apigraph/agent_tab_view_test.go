@@ -23,6 +23,7 @@ import (
 // site, one not signed in, and an operator signed in as the person are
 // refused.
 func TestTheTabViewerSocketOpensOnlyForThePersonFromThisServer(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -106,6 +107,7 @@ func TestTheTabViewerSocketOpensOnlyForThePersonFromThisServer(t *testing.T) {
 // pictures only the newest: a burst written faster than it reads ends on
 // the last of each, and nothing is sent once it has closed.
 func TestTheTabViewerSocketSendsTheNewestStateAndPicture(t *testing.T) {
+	t.Parallel()
 	sockets := make(chan *tabViewerSocket, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		conn, err := (&websocket.Upgrader{}).Upgrade(writer, request, nil)

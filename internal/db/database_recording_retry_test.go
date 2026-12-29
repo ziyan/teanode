@@ -21,6 +21,7 @@ func finishRecordingFixtureJob(test *testing.T, fixture *transcriptFixture) {
 }
 
 func TestRecordingRetryKeepsVersionCompletedEvidenceAndOwnership(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -85,6 +86,7 @@ func TestRecordingRetryKeepsVersionCompletedEvidenceAndOwnership(test *testing.T
 }
 
 func TestRecordingRetryRefusesUnknownAndCanceledDiscardedResults(test *testing.T) {
+	test.Parallel()
 	for _, outcome := range []string{"submitted", "uncertain", "discarded", "safe-cancel"} {
 		test.Run(outcome, func(test *testing.T) {
 			fixture := newTranscriptFixture(test)

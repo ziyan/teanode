@@ -15,6 +15,7 @@ import (
 // row; a job for the same subject coalesces; a claim marks it running and a
 // finish can put it back with a delay; usage sums across the hourly rows.
 func TestAgentQueueAndUsage(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -194,6 +195,7 @@ func TestAgentQueueAndUsage(t *testing.T) {
 // longer than the column; it is cut rather than refused, since a refused
 // row was a triage job retrying on every long subject.
 func TestAgentConversationTitleIsBounded(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -235,6 +237,7 @@ func TestAgentConversationTitleIsBounded(t *testing.T) {
 // minutes later, for ever. A field that reads back as it went in is the
 // only proof that a write happened.
 func TestAgentTheDreamIsSaved(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -273,6 +276,7 @@ func TestAgentTheDreamIsSaved(t *testing.T) {
 // hours were silently dropped above; the same mistake here would leave a
 // goal that never advances and an agent that never stops taking turns.
 func TestAgentConversationGoalIsStoredAndListedWhenDue(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -379,6 +383,7 @@ func TestAgentConversationGoalIsStoredAndListedWhenDue(t *testing.T) {
 // once: a page that has just loaded asks from several places together, and
 // each finding none and making one left an agent with four.
 func TestTheMainConversationIsMadeOnceWhenAskedForTogether(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

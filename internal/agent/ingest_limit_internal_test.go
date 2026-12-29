@@ -20,6 +20,7 @@ import (
 // again within twenty seconds, and each look would otherwise ask the model
 // and be refused. Once the provider is held, the next pass asks nothing.
 func TestEmbeddingChunksReturnsTheLimitAndThenAsksNothing(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -92,6 +93,7 @@ func TestEmbeddingChunksReturnsTheLimitAndThenAsksNothing(test *testing.T) {
 // has left: with pages still to read, or after a failure, its normal schedule
 // stands, or a scan would be paused for hours by a model it does not need.
 func TestASourceWaitsForTheEmbeddingResetOnlyWhenEmbeddingIsAllThatIsLeft(test *testing.T) {
+	test.Parallel()
 	now := time.Now()
 	soon := now.Add(20 * time.Second)
 	reset := now.Add(3 * time.Hour)

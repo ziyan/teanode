@@ -31,6 +31,7 @@ func insertPasswordItemRows(test *testing.T, database db.Database, owner *models
 // more deleted rows than that must still read their list, and erase their
 // Passwords.
 func TestAListAndAnEraseAnswerMoreDeletedRowsThanAStatementTakesParameters(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -55,6 +56,7 @@ func TestAListAndAnEraseAnswerMoreDeletedRowsThanAStatementTakesParameters(test 
 // them. The list answers the first models.PasswordsSharedItemsMost, and
 // leaving the circle and erasing work.
 func TestAListAnswersAtMostTheSharedItemsMostAndAnEraseStillWorks(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -111,6 +113,7 @@ func TestAListAnswersAtMostTheSharedItemsMostAndAnEraseStillWorks(test *testing.
 // grow without bound. Deleting and deleting forever are never refused for it,
 // so the person makes room.
 func TestANewItemIsRefusedAtTheMostRowsAndDeletingForeverMakesRoom(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -226,6 +229,7 @@ func shareItemWith(test *testing.T, tx db.Transaction, owner, recipient *models.
 // owner shares with one person stops at models.PasswordsSharedBytesFromOneOwnerMost,
 // and another owner still reaches them.
 func TestOneOwnerCannotFillAPersonsSharedAllowance(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -266,6 +270,7 @@ func TestOneOwnerCannotFillAPersonsSharedAllowance(test *testing.T) {
 
 // The number of items shared with one person has a bound beside the bytes.
 func TestTooManySharedItemsAreNotStoredForAPerson(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -294,6 +299,7 @@ func TestTooManySharedItemsAreNotStoredForAPerson(test *testing.T) {
 // other people shared with the same person, so a save or a re-key that makes
 // it larger is refused when a person with a key would go past a bound.
 func TestAnItemSharedWithAPersonCannotGrowPastTheirAllowance(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -350,6 +356,7 @@ func TestAnItemSharedWithAPersonCannotGrowPastTheirAllowance(test *testing.T) {
 
 // The same for the total, which other owners' items also count toward.
 func TestAnItemCannotGrowPastTheTotalSharedAllowance(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld

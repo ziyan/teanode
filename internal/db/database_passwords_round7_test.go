@@ -43,6 +43,7 @@ func grantPasswordsUseToAll(test *testing.T, tx db.Transaction, userIds []string
 // waiting for the owner's devices to seal for them: that is disclosing the item,
 // so a call that is not the person's own tap does not do it.
 func TestRestoringAPasswordItemNeedsATap(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -80,6 +81,7 @@ func TestRestoringAPasswordItemNeedsATap(test *testing.T) {
 // save again, and a deleted item does not take a place back until it is
 // restored.
 func TestDeletedPasswordItemsDoNotUseUpItemPlaces(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -179,6 +181,7 @@ func holdCircleThenSavePasswords(test *testing.T, database db.Database, world *s
 // Making a circle's calendar takes the circle membership lock before the
 // circle's row, as every change to circles does.
 func TestMakingACircleCalendarThenSavingPasswordsDoesNotDeadlockWithLeaving(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -195,6 +198,7 @@ func TestMakingACircleCalendarThenSavingPasswordsDoesNotDeadlockWithLeaving(test
 // Making the chats of a person's circles takes the circle membership lock
 // before the circles' rows.
 func TestSyncingChatsThenSavingPasswordsDoesNotDeadlockWithLeaving(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -218,6 +222,7 @@ func TestSyncingChatsThenSavingPasswordsDoesNotDeadlockWithLeaving(test *testing
 // that does not add is always allowed, so that an owner whose circle grew
 // beyond the bound can narrow.
 func TestOneOwnersItemsReachABoundedNumberOfPairs(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	const memberCount, itemCount = 100, 500
@@ -299,6 +304,7 @@ func TestOneOwnersItemsReachABoundedNumberOfPairs(test *testing.T) {
 // owner can see who has too much shared with them, and the room freed by a
 // deleted item can be used again.
 func TestWhatOthersShareWithAPersonIsBounded(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	const fieldsBytes = 1_000_000
@@ -448,6 +454,7 @@ func TestWhatOthersShareWithAPersonIsBounded(test *testing.T) {
 // save or a re-key that grows one is refused now, so the growth is made in the
 // table, as data from before would be).
 func TestAListAnswersWhatIsSharedWithAPersonOnlyUpToTheBound(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var world *shareWorld
@@ -503,6 +510,7 @@ func TestAListAnswersWhatIsSharedWithAPersonOnlyUpToTheBound(test *testing.T) {
 // newest items first, and every entry says when more wait. The numbers are
 // those of the audit (a circle of 40 people and 300 items).
 func TestTheWaitingListIsBounded(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	const memberCount, itemCount = 40, 300

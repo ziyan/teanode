@@ -211,6 +211,7 @@ func (self *voiceFixture) message(t *testing.T, messageId string) *models.ChatMe
 // with the kind voice, and the members who can read the message are told it
 // changed; a member who joined after it was said is not.
 func TestAVoiceMessageGetsItsWordsAndTheMembersAreTold(t *testing.T) {
+	t.Parallel()
 	fixture := newVoiceFixture(t, true, true)
 	message := fixture.post(t, models.VoiceTranscriptWaiting)
 	fixture.join(t)
@@ -275,6 +276,7 @@ func TestAVoiceMessageGetsItsWordsAndTheMembersAreTold(t *testing.T) {
 // the provider is never asked, and the members are told so the bubble stops
 // waiting.
 func TestAVoiceMessageEndsOffWhenNobodyCanPayForItsWords(t *testing.T) {
+	t.Parallel()
 	for name, isVoiceOn := range map[string]bool{"voice off": false, "agent off": true} {
 		t.Run(name, func(t *testing.T) {
 			fixture := newVoiceFixture(t, isVoiceOn, isVoiceOn == false)
@@ -298,6 +300,7 @@ func TestAVoiceMessageEndsOffWhenNobodyCanPayForItsWords(t *testing.T) {
 // The state a message starts in follows who can pay: waiting for a sender
 // whose agent is on and has budget, off for any other.
 func TestAVoiceMessageStartsOffWhenTheSendersAgentCannotPay(t *testing.T) {
+	t.Parallel()
 	fixture := newVoiceFixture(t, true, true)
 	stateOf := func(sender *models.Agent, owner *models.User) string {
 		var state string
@@ -333,6 +336,7 @@ func TestAVoiceMessageStartsOffWhenTheSendersAgentCannotPay(t *testing.T) {
 // Of two servers asked at once, one works on the message and the provider is
 // paid once.
 func TestAClaimedVoiceMessageIsNotTranscribedTwice(t *testing.T) {
+	t.Parallel()
 	fixture := newVoiceFixture(t, true, true)
 	fixture.provider.delay = 200 * time.Millisecond
 	message := fixture.post(t, models.VoiceTranscriptWaiting)
@@ -359,6 +363,7 @@ func TestAClaimedVoiceMessageIsNotTranscribedTwice(t *testing.T) {
 // A provider that is down leaves the message waiting for another try once the
 // claim has run out; one that refuses the recording itself ends it failed.
 func TestAVoiceMessageWaitsForAProviderThatIsDownAndFailsForOneThatRefuses(t *testing.T) {
+	t.Parallel()
 	fixture := newVoiceFixture(t, true, true)
 	message := fixture.post(t, models.VoiceTranscriptWaiting)
 
@@ -397,6 +402,7 @@ func TestAVoiceMessageWaitsForAProviderThatIsDownAndFailsForOneThatRefuses(t *te
 // tried the waiting ones once, since after a restart nothing remembers that
 // the provider was out of allowance.
 func TestTheSweepTranscribesWaitingVoiceMessagesAndGivesUpOnOldOnes(t *testing.T) {
+	t.Parallel()
 	fixture := newVoiceFixture(t, true, true)
 	old := fixture.post(t, models.VoiceTranscriptWaiting)
 	// The members were in the chat before the message was said.
@@ -437,6 +443,7 @@ func TestTheSweepTranscribesWaitingVoiceMessagesAndGivesUpOnOldOnes(t *testing.T
 // A message deleted before its words come back is left alone, and no event
 // brings it back.
 func TestADeletedVoiceMessageGetsNoWords(t *testing.T) {
+	t.Parallel()
 	fixture := newVoiceFixture(t, true, true)
 	message := fixture.post(t, models.VoiceTranscriptWaiting)
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
@@ -461,6 +468,7 @@ func TestADeletedVoiceMessageGetsNoWords(t *testing.T) {
 // asks the provider, which would be refused, and the wait is not counted
 // against the message after the reset either.
 func TestAVoiceMessageWaitsOutAProviderThatIsOutOfAllowance(t *testing.T) {
+	t.Parallel()
 	fixture := newVoiceFixture(t, true, true)
 	message := fixture.post(t, models.VoiceTranscriptWaiting)
 	dbtest.Exec(t, fixture.database, `UPDATE "chat_member" SET "joined_at" = now() - interval '2 hours'`)
@@ -494,6 +502,7 @@ func TestAVoiceMessageWaitsOutAProviderThatIsOutOfAllowance(t *testing.T) {
 // the API's 4xx error: it is the account that is refused, not the recording,
 // so the message keeps waiting instead of failing for good.
 func TestAVoiceMessageRefusedForCreditWaitsInsteadOfFailing(t *testing.T) {
+	t.Parallel()
 	fixture := newVoiceFixture(t, true, true)
 	message := fixture.post(t, models.VoiceTranscriptWaiting)
 	fixture.provider.mutex.Lock()
@@ -512,6 +521,7 @@ func TestAVoiceMessageRefusedForCreditWaitsInsteadOfFailing(t *testing.T) {
 // a message that waited more than half an hour must not be given up on by the
 // first sweep: the sweep tries it, meets the refusal again and holds.
 func TestARestartDoesNotGiveUpOnVoiceMessagesThatWaitedOutALimit(t *testing.T) {
+	t.Parallel()
 	fixture := newVoiceFixture(t, true, true)
 	message := fixture.post(t, models.VoiceTranscriptWaiting)
 	dbtest.Exec(t, fixture.database, `UPDATE "chat_member" SET "joined_at" = now() - interval '2 hours'`)

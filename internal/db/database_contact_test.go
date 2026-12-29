@@ -16,6 +16,7 @@ const oneCard = "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:urn:uuid:ada\r\nFN:Ada Lovela
 // An address book belongs to an account, holds contacts, and takes them with
 // it when it goes.
 func TestAnAddressBookHoldsContactsAndTakesThemWithIt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -92,6 +93,7 @@ func TestAnAddressBookHoldsContactsAndTakesThemWithIt(t *testing.T) {
 // The same person cannot be kept twice under one identifier, which is what
 // stops two devices each adding somebody from making two of them.
 func TestOneIdentifierIsOnePerson(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -135,6 +137,7 @@ func TestOneIdentifierIsOnePerson(t *testing.T) {
 
 // Searching a book finds a person by any of the things somebody might type.
 func TestContactsAreFoundByWhatSomebodyWouldType(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -176,6 +179,7 @@ func TestContactsAreFoundByWhatSomebodyWouldType(t *testing.T) {
 
 // A contact needs the things that make it one.
 func TestAContactNeedsACardAndAnIdentifier(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -204,6 +208,7 @@ func TestAContactNeedsACardAndAnIdentifier(t *testing.T) {
 // no streaming. Two thousand individually legal cards were a way for one
 // account to take the server down for everybody on it.
 func TestAnAddressBookIsBoundedInBytes(t *testing.T) {
+	t.Parallel()
 	dbtest.RunTransaction(t, func(tx db.Transaction) {
 		user, err := tx.CreateUser(&models.User{Username: "collector"})
 		if err != nil {
@@ -290,6 +295,7 @@ func putTestContact(t *testing.T, tx db.Transaction, bookId, uid, name string, e
 // A link is read back, survives saving the card again (a sync or an edit
 // builds the contact afresh), and is cleared by an empty account.
 func TestAContactLinkSurvivesSavingTheCard(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -340,6 +346,7 @@ func TestAContactLinkSurvivesSavingTheCard(t *testing.T) {
 
 // The database refuses the links it must, whatever asks.
 func TestAContactCannotBeLinkedToTheOwnerOrToAStrangerOrTwice(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -402,6 +409,7 @@ func TestAContactCannotBeLinkedToTheOwnerOrToAStrangerOrTwice(t *testing.T) {
 // When two people stop sharing their last circle the link goes, whichever of
 // them owned the contact, and a link to somebody still in a circle stays.
 func TestContactLinksEndWhenTwoPeopleStopSharingACircle(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -463,6 +471,7 @@ func TestContactLinksEndWhenTwoPeopleStopSharingACircle(t *testing.T) {
 // A link the cleanup did not clear is still never shown once the circle is
 // gone, because a read checks it too.
 func TestAContactLinkIsHiddenWithoutASharedCircle(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -492,6 +501,7 @@ func TestAContactLinkIsHiddenWithoutASharedCircle(t *testing.T) {
 // Suggestions come from mailbox addresses only, not from the address an
 // account is notified at, stop once linked, and carry no address.
 func TestContactAccountSuggestionsMatchMailboxAddressesOnly(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -536,6 +546,7 @@ func TestContactAccountSuggestionsMatchMailboxAddressesOnly(t *testing.T) {
 // A contact with no email addresses that is already linked to an account still
 // stops that account being suggested for another contact in the same book.
 func TestContactAccountSuggestionsSkipAnAccountLinkedToAContactWithoutEmails(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -569,6 +580,7 @@ func TestContactAccountSuggestionsSkipAnAccountLinkedToAContactWithoutEmails(t *
 // query, a photo listing can be narrowed to the contact in one address book,
 // and both stop when the two no longer share a circle.
 func TestPhotoPeopleAreFoundThroughLinkedContacts(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-link-owner")

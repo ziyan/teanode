@@ -35,6 +35,7 @@ func goalMigration(t *testing.T) migrations.Migration {
 // a schedule's queued run is gone, and so is the table. Back again, each
 // time is a schedule of its goal's once more.
 func TestSchedulesBecomeGoals(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	var agentId, userId, mainId string

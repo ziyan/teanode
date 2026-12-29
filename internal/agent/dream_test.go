@@ -29,6 +29,7 @@ import (
 // write, and every one of those four is somewhere the phase can silently
 // do nothing.
 func TestDreamingRunsEveryPhase(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -295,6 +296,7 @@ func TestDreamingRunsEveryPhase(t *testing.T) {
 // take it off the page. A pass here once struck whatever a list of words
 // called empty, and took real lines with it without telling anybody.
 func TestDreamingRevisesWhatAnOlderBuildWrote(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

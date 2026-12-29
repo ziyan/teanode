@@ -39,6 +39,7 @@ func recordValuation(t *testing.T, tx db.Transaction, valuation *models.AssetVal
 // liabilities subtract, the person's value wins a day, and currencies are
 // never added together.
 func TestNetWorthSeriesSumsTheWinningValuations(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "net-worth")
@@ -173,6 +174,7 @@ func TestNetWorthSeriesSumsTheWinningValuations(t *testing.T) {
 // them after it; an asset already closed keeps its day, and the finance
 // account link goes with the source.
 func TestNetWorthKeepsHistoryWhenAFinanceSourceIsDeleted(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "net-worth-detach")
@@ -232,6 +234,7 @@ func TestNetWorthKeepsHistoryWhenAFinanceSourceIsDeleted(t *testing.T) {
 // rather than starting a second asset for each account; an asset the person
 // made by hand under the same name is not taken.
 func TestRelinkingTakesBackTheDetachedAssets(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "net-worth-relink")

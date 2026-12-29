@@ -11,6 +11,7 @@ import (
 // conversation keeps: a client cuts a longer answer itself, without saying
 // where. A run that said nothing keeps the usual bound.
 func TestADirectCallsBudgetReachesTheTool(t *testing.T) {
+	t.Parallel()
 	var run tools.Run = &directRun{surface: "mcp", resultCharacters: 7744}
 	if budget := tools.ResultCharactersOf(run); budget != 7744 {
 		t.Fatalf("a tool called over MCP sized its answer to %d", budget)

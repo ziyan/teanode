@@ -174,6 +174,7 @@ func TestASpokenTurnCanEndTheCallAndAWokenTurnAfterItIsReadAloud(t *testing.T) {
 
 // A spoken conversation is spoken lately for a quarter of an hour.
 func TestSpokenLatelyLastsAQuarterOfAnHour(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	spokenAt := now.Add(-14 * time.Minute)
 	if !wasSpokenLately(&models.AgentConversation{LastSpokenAt: &spokenAt}, now) {

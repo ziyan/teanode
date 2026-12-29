@@ -6,6 +6,7 @@ import (
 )
 
 func TestJournalSnippetCentersOnTheFirstMatch(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("word ", 60) + "Harbor" + strings.Repeat(" more", 60)
 	snippet := journalSnippet("harbor", "no match here", long)
 	if !strings.HasPrefix(snippet, "…") || !strings.HasSuffix(snippet, "…") || !strings.Contains(snippet, "Harbor") {

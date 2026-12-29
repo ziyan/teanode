@@ -14,6 +14,7 @@ import (
 // liability. Anything else keeps the balance as reported, an overdrawn
 // account included.
 func TestFinanceValuationValueTakesTheSignFromTheProvider(t *testing.T) {
+	t.Parallel()
 	for _, testCase := range []struct {
 		description           string
 		currentBalance        string
@@ -44,6 +45,7 @@ func TestFinanceValuationValueTakesTheSignFromTheProvider(t *testing.T) {
 }
 
 func TestFinanceAccountKindMapsToAnAssetKind(t *testing.T) {
+	t.Parallel()
 	for _, testCase := range []struct {
 		accountKind       models.FinanceAccountKind
 		providerMetadata  string
@@ -70,6 +72,7 @@ func TestFinanceAccountKindMapsToAnAssetKind(t *testing.T) {
 // first card lets go of the first payment only; without the second card's
 // side, nothing is left for either payment, and both are let go of.
 func TestReleasedTransferSidesPairsOneToOne(t *testing.T) {
+	t.Parallel()
 	day := func(dayOfMonth int) time.Time { return time.Date(2026, 9, dayOfMonth, 0, 0, 0, 0, time.UTC) }
 	sides := []transferSide{
 		{ID: "checking-first", FinanceAccountID: "checking", CurrencyCode: "USD", Amount: "-500.0000", PostedOn: day(1)},

@@ -32,6 +32,7 @@ func (self *calendarListOperations) Permissions() *models.EffectivePermissions {
 // the person's own calendar is granted, because the calendar tool refuses
 // them otherwise. With it closed they are listed among what is withheld.
 func TestTheSharedCalendarsLineIsOnlyWithTheGrantOfTheOwnCalendar(t *testing.T) {
+	t.Parallel()
 	configuration := config.Default()
 	collectionsOf := func(isOwnGranted bool) ([]string, []string) {
 		calendars := `[

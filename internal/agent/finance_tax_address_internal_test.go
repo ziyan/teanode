@@ -121,6 +121,7 @@ func TestTaxMailJob(t *testing.T) {
 }
 
 func TestTaxMailSummary(t *testing.T) {
+	t.Parallel()
 	if summary := TaxMailSummary(nil, true); !strings.Contains(summary, "carries no PDF or picture") {
 		t.Errorf("nothing to read: %q", summary)
 	}

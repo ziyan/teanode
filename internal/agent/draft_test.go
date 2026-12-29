@@ -29,6 +29,7 @@ import (
 // so the model is asked with stream on, and the request sits after the
 // persona rather than being the only message.
 func TestDraftReply(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

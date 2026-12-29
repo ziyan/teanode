@@ -141,6 +141,7 @@ func (self *contactFixture) generation(test *testing.T) int64 {
 }
 
 func TestNamingASpeakerTiesItToAContactOfTheOwnersOnly(test *testing.T) {
+	test.Parallel()
 	fixture := newContactFixture(test)
 
 	for name, tied := range map[string][2]string{
@@ -189,6 +190,7 @@ func TestNamingASpeakerTiesItToAContactOfTheOwnersOnly(test *testing.T) {
 }
 
 func TestSettingASpeakerContactChecksTheOwnerAndTheGeneration(test *testing.T) {
+	test.Parallel()
 	fixture := newContactFixture(test)
 	named, err := fixture.name(test, "Participant One", 2000, 2300, "", "")
 	if err != nil {
@@ -234,6 +236,7 @@ func TestSettingASpeakerContactChecksTheOwnerAndTheGeneration(test *testing.T) {
 }
 
 func TestDeletingAContactUntiesTheNameButKeepsIt(test *testing.T) {
+	test.Parallel()
 	fixture := newContactFixture(test)
 	named, err := fixture.name(test, "Participant One", 2000, 2300, fixture.ownBookId, fixture.samId)
 	if err != nil {
@@ -258,6 +261,7 @@ func TestDeletingAContactUntiesTheNameButKeepsIt(test *testing.T) {
 }
 
 func TestRecordingsSpokenByAContactCountPassagesThatStillStand(test *testing.T) {
+	test.Parallel()
 	fixture := newContactFixture(test)
 	first, err := fixture.name(test, "Participant One", 2000, 2300, fixture.ownBookId, fixture.samId)
 	if err != nil {
@@ -304,6 +308,7 @@ func TestRecordingsSpokenByAContactCountPassagesThatStillStand(test *testing.T) 
 }
 
 func TestRecordingsSpokenByAContactAreNewestFirstAndPaged(test *testing.T) {
+	test.Parallel()
 	fixture := newContactFixture(test)
 	first, err := fixture.name(test, "Participant One", 2000, 2300, fixture.ownBookId, fixture.samId)
 	if err != nil {
@@ -351,6 +356,7 @@ func TestRecordingsSpokenByAContactAreNewestFirstAndPaged(test *testing.T) {
 }
 
 func TestNamingATemporarySpeakerTiesItToAContact(test *testing.T) {
+	test.Parallel()
 	fixture := newContactFixtureOfOrigin(test, models.RecordingOriginCapture)
 	recordingId := fixture.media.RecordingID
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {

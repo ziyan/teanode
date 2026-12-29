@@ -17,6 +17,7 @@ import (
 // read, by a night that read nothing of it, with nothing anywhere saying
 // so and nothing to find it by.
 func TestADocumentTheNightCouldNotReadIsCountedAndFindable(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	test.Cleanup(release)
 

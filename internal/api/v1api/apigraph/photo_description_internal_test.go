@@ -45,6 +45,7 @@ func (self *photoWorld) giveAgent(userId string, isEnabled bool) *models.Agent {
 }
 
 func TestDescribingAPhotoIsRefusedWithoutTheAssistantOnAndLeavesADescribedPhotoAlone(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	allowed := []models.Permission{models.PermissionPhotosUse, models.PermissionAgentUse}
 	noAgentId := world.person("describe-no-agent", allowed...)
@@ -95,6 +96,7 @@ func TestDescribingAPhotoIsRefusedWithoutTheAssistantOnAndLeavesADescribedPhotoA
 }
 
 func TestDescribingAPhotoQueuesOneJobAndSearchFindsItByItsDescription(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	allowed := []models.Permission{models.PermissionPhotosUse, models.PermissionAgentUse}
 	ownerId := world.person("describe-owner", allowed...)
@@ -159,6 +161,7 @@ func TestDescribingAPhotoQueuesOneJobAndSearchFindsItByItsDescription(test *test
 // The Documents view lists the photos kept as documents only, and counts
 // them; the title and text come with the photo.
 func TestListingPhotosAsDocumentsKeepsOnlyThoseKept(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	allowed := []models.Permission{models.PermissionPhotosUse}
 	ownerId := world.person("documents-owner", allowed...)

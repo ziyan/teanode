@@ -35,6 +35,7 @@ func migrationSQL(t *testing.T, id string) (string, string) {
 // themselves, and the month page's own arithmetic -- which the night also
 // writes, and which must not be called a guess.
 func TestMigration0088MarksOnlyTheNightsGuesses(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

@@ -47,6 +47,7 @@ func newTestPhoto(test *testing.T, database db.Database, userId, clientPhotoId s
 }
 
 func TestPhotoListingOrderPagingAndOwner(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-owner")
@@ -122,6 +123,7 @@ func TestPhotoListingOrderPagingAndOwner(test *testing.T) {
 }
 
 func TestPhotoListingFilters(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-filter-owner")
@@ -199,6 +201,7 @@ func TestPhotoListingFilters(test *testing.T) {
 }
 
 func TestPhotoCreateIsIdempotentPerUploaderName(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	firstId := dbtest.CreateUser(test, database, "photo-first")
@@ -236,6 +239,7 @@ func TestPhotoCreateIsIdempotentPerUploaderName(test *testing.T) {
 }
 
 func TestPhotoTrashRestoreAndDeleteOnlyTrashed(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-trash-owner")
@@ -316,6 +320,7 @@ func TestPhotoTrashRestoreAndDeleteOnlyTrashed(test *testing.T) {
 }
 
 func TestPhotoTrashIsListedNewestTrashedFirstAcrossPages(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-trash-order-owner")
@@ -395,6 +400,7 @@ func TestPhotoTrashIsListedNewestTrashedFirstAcrossPages(test *testing.T) {
 }
 
 func TestPhotosForDeletionAreThoseMarkedAndThoseTrashedBeforeATime(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-retention-owner")
@@ -425,6 +431,7 @@ func TestPhotosForDeletionAreThoseMarkedAndThoseTrashedBeforeATime(test *testing
 }
 
 func TestPhotoFileQuotaReplacementAndProcessing(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-file-owner")
@@ -502,6 +509,7 @@ func TestPhotoFileQuotaReplacementAndProcessing(test *testing.T) {
 }
 
 func TestPhotoProcessingClaims(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-claim-owner")
@@ -551,6 +559,7 @@ func TestPhotoProcessingClaims(test *testing.T) {
 // the photo wait a longer time after each, and fails it after the last. A
 // failure that is not the file's gives the attempt back.
 func TestAFailedPhotoWaitsOutABackoffAndRunsOutOfAttempts(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-backoff-owner")
@@ -633,6 +642,7 @@ func TestAFailedPhotoWaitsOutABackoffAndRunsOutOfAttempts(test *testing.T) {
 // A photo that used all its attempts and is claimed again was never recorded
 // as failing: the process died each time. It is failed, not returned.
 func TestAPhotoThatKeepsKillingTheProcessRunsOutOfAttempts(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-killer-owner")
@@ -664,6 +674,7 @@ func TestAPhotoThatKeepsKillingTheProcessRunsOutOfAttempts(test *testing.T) {
 }
 
 func TestRetryingPhotoProcessingMovesFailedAndReadyPhotosBackToWaiting(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-retry-owner")
@@ -792,6 +803,7 @@ func TestPhotoBlobLifecycle(test *testing.T) {
 }
 
 func TestPhotoBlobDeletionAfterTheLastFileGoes(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-blob-gone-owner")
@@ -830,6 +842,7 @@ func TestPhotoBlobDeletionAfterTheLastFileGoes(test *testing.T) {
 }
 
 func TestPhotoPreviewsBelongToTheOwner(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-preview-owner")
@@ -871,6 +884,7 @@ func TestPhotoPreviewsBelongToTheOwner(test *testing.T) {
 // The reverse of the photo migration undoes all of it, and the forward runs
 // again over what it left: the downgrade the migration runner relies on.
 func TestPhotoMigrationReverses(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var migration, albumMigration, descriptionMigration, faceMigration, shareMigration migrations.Migration
@@ -953,6 +967,7 @@ func TestPhotoMigrationReverses(test *testing.T) {
 }
 
 func TestPhotoMetadataKeepsWhatThePhotoAlreadyHas(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-metadata-owner")
@@ -1019,6 +1034,7 @@ func TestPhotoMetadataKeepsWhatThePhotoAlreadyHas(test *testing.T) {
 }
 
 func TestAPhotosLocationIsSetRemovedAndKeptWhenTheFileIsReadAgain(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-location-owner")
@@ -1109,6 +1125,7 @@ func TestAPhotosLocationIsSetRemovedAndKeptWhenTheFileIsReadAgain(test *testing.
 // A file read before the person moved the photo names the place it was taken
 // by its old position; the name is not put next to the new one.
 func TestAPlaceNameReadBeforeAMoveIsNotKept(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-location-reading")
@@ -1141,6 +1158,7 @@ func TestAPlaceNameReadBeforeAMoveIsNotKept(test *testing.T) {
 }
 
 func TestMovingADescribedPhotoClearsItsDescription(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-location-described")
@@ -1195,6 +1213,7 @@ func TestMovingADescribedPhotoClearsItsDescription(test *testing.T) {
 }
 
 func TestReadyPhotosWithoutASmallPreviewAreQueuedAgain(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-requeue-owner")
@@ -1229,6 +1248,7 @@ func TestReadyPhotosWithoutASmallPreviewAreQueuedAgain(test *testing.T) {
 }
 
 func TestReadyLivePhotosWithoutAVideoPreviewAreQueuedAgainOncePerVideo(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-requeue-live-owner")
@@ -1309,6 +1329,7 @@ func TestReadyLivePhotosWithoutAVideoPreviewAreQueuedAgainOncePerVideo(test *tes
 }
 
 func TestPhotoMetadataCompletesAnInstantOnlyDateWithTheFilesOffsetOrTheOwnersZone(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-instant-owner")
@@ -1362,6 +1383,7 @@ func TestPhotoMetadataCompletesAnInstantOnlyDateWithTheFilesOffsetOrTheOwnersZon
 // the clock of the owner's zone; a video's creation time is an instant. Either
 // way the photo gets an instant and an offset.
 func TestPhotoMetadataReadsAWallClockInTheOwnersZone(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-wall-clock-owner")
@@ -1399,6 +1421,7 @@ func TestPhotoMetadataReadsAWallClockInTheOwnersZone(test *testing.T) {
 }
 
 func TestCorrectingAPhotosDateReplacesItsOffsetWithTheOneThatCameWithIt(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-correct-owner")
@@ -1439,6 +1462,7 @@ func TestCorrectingAPhotosDateReplacesItsOffsetWithTheOneThatCameWithIt(test *te
 // The account's lock for the quota excludes only itself, and both files are
 // recorded, one after the other.
 func TestTwoFilesRecordedAtOnceForOneAccountDoNotDeadlock(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-deadlock-owner")

@@ -708,7 +708,7 @@ func (self *Agent) wakeForHerdrSettled(agentId string, attached *attachedCompute
 		self.backgroundWakes[origin.ConversationID] = wake
 	}
 	wake.settlings = append(wake.settlings, settling)
-	self.queueWakeLocked(origin.ConversationID, wake, backgroundWakeGather)
+	self.queueWakeLocked(origin.ConversationID, wake, self.wakeGather)
 }
 
 // herdrInFlight is the key a settled session is held under in the

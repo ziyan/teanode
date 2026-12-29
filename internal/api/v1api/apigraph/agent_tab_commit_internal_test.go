@@ -9,6 +9,7 @@ import (
 // web/extension/src/tabDocuments.ts), in the `commits` of its update, with
 // `currentTab` beside them.
 func TestTheExtensionsCommitReportHasTheNamesTheExtensionWrites(t *testing.T) {
+	t.Parallel()
 	var update struct {
 		CurrentTab *int64               `json:"currentTab"`
 		Commits    []extensionTabCommit `json:"commits"`

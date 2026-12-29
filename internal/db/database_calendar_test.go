@@ -20,6 +20,7 @@ func at(day, hour int) time.Time {
 // A calendar belongs to an account, holds events, and takes them and their
 // occurrences with it when it goes.
 func TestACalendarHoldsEventsAndTakesThemWithIt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -98,6 +99,7 @@ func TestACalendarHoldsEventsAndTakesThemWithIt(t *testing.T) {
 // What is on between two moments is what overlaps the window, not only what
 // is contained by it.
 func TestWhatIsOnThisWeek(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -164,6 +166,7 @@ func TestWhatIsOnThisWeek(t *testing.T) {
 // Leaving the old ones behind would show a meeting at the time it used to be
 // at, which is the whole reason the two are written together.
 func TestRewritingAnEventRewritesWhenItHappens(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -214,6 +217,7 @@ func TestRewritingAnEventRewritesWhenItHappens(t *testing.T) {
 // one a client chose, and a client that numbers its files from one must not
 // stop every other person's from doing the same.
 func TestTwoCalendarsMayNameAFileTheSame(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -270,6 +274,7 @@ func TestTwoCalendarsMayNameAFileTheSame(t *testing.T) {
 // its UID, which is thirty-six characters, so the ordinary case is well
 // inside the limit and only the absurd one is refused.
 func TestAnIdentifierTooLongIsRefusedNotShortened(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

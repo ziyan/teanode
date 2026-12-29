@@ -26,6 +26,7 @@ import (
 // recipient's list, which the recipient cannot refuse (the numbers are those of
 // the audit: 5000 bytes of ciphertext on each of 30 items of 400 KB).
 func TestAKeySealedForARecipientOrTheAgentHasTheSizeOfAnItemKey(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -80,6 +81,7 @@ func TestAKeySealedForARecipientOrTheAgentHasTheSizeOfAnItemKey(test *testing.T)
 // being the size of a key, so fifteen items of 400 KB come to little more than
 // their fields.
 func TestAShareCannotInflateTheRecipientsListBeyondTheFields(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -117,6 +119,7 @@ func TestAShareCannotInflateTheRecipientsListBeyondTheFields(test *testing.T) {
 // cannot keep the person's own dashboard from listing. The waiting list is
 // under the same place as the list.
 func TestTheListingPlaceIsKeptForTapsAndOtherCredentialsApart(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada := newPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
@@ -230,6 +233,7 @@ func TestATokenReadingSlowlyDoesNotHoldThePersonsListingPlace(test *testing.T) {
 // again, so it is a person's tap: a token is refused, and the item stays
 // deleted.
 func TestRestoringADeletedPasswordItemNeedsATap(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -262,6 +266,7 @@ func TestRestoringADeletedPasswordItemNeedsATap(test *testing.T) {
 // with a circle of 40 people has 300 items waiting on each (the audit's
 // numbers), and the first 2000 entries are those of the newest items.
 func TestTheWaitingListIsCutAndSaysSo(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	const memberCount, itemCount = 40, 300
 	ada := newPasswordsDevice(test, world.ada)

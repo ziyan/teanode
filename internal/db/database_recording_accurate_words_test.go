@@ -9,6 +9,7 @@ import (
 )
 
 func TestAccurateWordsAreTheBaseTextOfAPassage(test *testing.T) {
+	test.Parallel()
 	fixture, segments := completeGlossaryFixture(test, "A palette arrived.", "Left alone.")
 	// The second pass runs before the run completes.
 	dbtest.Exec(test, fixture.database, `UPDATE recording_transcript_run SET recording_processing_state = 'transcribing'`)
@@ -42,6 +43,7 @@ func TestAccurateWordsAreTheBaseTextOfAPassage(test *testing.T) {
 }
 
 func TestAccurateWordsCannotBeStoredOnAnotherRunsSegment(test *testing.T) {
+	test.Parallel()
 	fixture, segments := completeGlossaryFixture(test, "One.")
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
 		if err := transaction.SetRecordingAccurateWords(fixture.userId, fixture.transcriptRun.ID+"-other", fixture.claim, map[string]string{segments[0].ID: "Words."}); err == nil {
@@ -51,6 +53,7 @@ func TestAccurateWordsCannotBeStoredOnAnotherRunsSegment(test *testing.T) {
 }
 
 func TestAccurateWordsMigrationAddsAndDropsTheColumn(test *testing.T) {
+	test.Parallel()
 	fixture, _ := completeGlossaryFixture(test, "Tea node is up.")
 	var migration migrations.Migration
 	for _, candidate := range migrations.Migrations() {

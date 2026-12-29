@@ -46,6 +46,7 @@ func callOf(share *models.SkillShare, callState models.SkillShareCallState, amou
 // Sharing needs a circle in common and says not found rather than why; sharing
 // again changes the share instead of adding one.
 func TestASkillIsSharedOnlyWithinACircle(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -102,6 +103,7 @@ func TestASkillIsSharedOnlyWithinACircle(t *testing.T) {
 // share held stay as the owner's record, without a share, and the one that was
 // waiting expires.
 func TestLeavingACircleEndsTheSkillSharesThatNeededIt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -152,6 +154,7 @@ func TestLeavingACircleEndsTheSkillSharesThatNeededIt(t *testing.T) {
 // month, a failure after the command acted being no different from one
 // before it, and nothing a call that never ran asked for.
 func TestTheMonthTotalCountsRanAndFailedCallsOnly(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -193,6 +196,7 @@ func TestTheMonthTotalCountsRanAndFailedCallsOnly(t *testing.T) {
 // Two answers at once change the call once; an answer after the day does not
 // approve it; declining a call that waited past its day is still a no.
 func TestACallIsAnsweredOnce(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -284,6 +288,7 @@ func TestACallIsAnsweredOnce(t *testing.T) {
 // counted and is turned back; without it both read the same total and both
 // run, and the owner's limit is passed.
 func TestTwoCallsRacingTheMonthlyLimitOnlyOneRuns(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -369,6 +374,7 @@ func TestTwoCallsRacingTheMonthlyLimitOnlyOneRuns(t *testing.T) {
 
 // The sweep moves calls past their day to expired, once, and leaves the rest.
 func TestWaitingCallsExpireAfterTheirDay(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -400,6 +406,7 @@ func TestWaitingCallsExpireAfterTheirDay(t *testing.T) {
 // whole word, in the text of the output of one of its calls that ran: the
 // output of a command is one piece of text with the identifier inside it.
 func TestAnIdentifierMustHaveComeOutOfTheSharesOwnCalls(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -448,6 +455,7 @@ func TestAnIdentifierMustHaveComeOutOfTheSharesOwnCalls(t *testing.T) {
 // A call answered while its grantee's conversation was not told is found by
 // the sweep; only one claimer has it; a told one is not found again.
 func TestAnAnsweredCallIsToldOnce(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -511,6 +519,7 @@ func mustAgent(t *testing.T, tx db.Transaction, user *models.User) *models.Agent
 
 // A share's calls list the ones that wait first.
 func TestWaitingCallsAreListedFirst(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -542,6 +551,7 @@ func TestWaitingCallsAreListedFirst(t *testing.T) {
 
 // Taking a skill off the server ends the shares of its tools, and only those.
 func TestRemovingASkillEndsItsShares(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -573,6 +583,7 @@ func TestRemovingASkillEndsItsShares(t *testing.T) {
 // own, and a share made again between the same two people for the same skill
 // starts the month with what the earlier one had spent.
 func TestACallOutlivesItsShareAndCountsTowardTheNextOne(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

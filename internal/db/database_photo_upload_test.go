@@ -24,6 +24,7 @@ func newTestUpload(test *testing.T, database db.Database, userId, clientPhotoId 
 }
 
 func TestPhotoUploadPartsAreAppendedAtTheOffsetTheCallerSaw(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-upload-owner")
@@ -72,6 +73,7 @@ func TestPhotoUploadPartsAreAppendedAtTheOffsetTheCallerSaw(test *testing.T) {
 }
 
 func TestPhotoUploadCompletesOnceAndFailedOnesAreNotAppendedTo(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-upload-complete-owner")
@@ -105,6 +107,7 @@ func TestPhotoUploadCompletesOnceAndFailedOnesAreNotAppendedTo(test *testing.T) 
 }
 
 func TestIdlePhotoUploadsAreFoundForCleanup(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-upload-idle-owner")
@@ -131,6 +134,7 @@ func TestIdlePhotoUploadsAreFoundForCleanup(test *testing.T) {
 }
 
 func TestStartingAnUploadAgainEndsTheEarlierTryOfTheSameFile(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-upload-restart-owner")
@@ -175,6 +179,7 @@ func TestStartingAnUploadAgainEndsTheEarlierTryOfTheSameFile(test *testing.T) {
 }
 
 func TestOpenUploadsCountTowardsWhatAnAccountHolds(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-upload-bytes-owner")

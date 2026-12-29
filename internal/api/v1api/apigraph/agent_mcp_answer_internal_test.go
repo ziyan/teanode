@@ -11,6 +11,7 @@ import (
 // A screenshot's picture goes to a program using the tools over MCP beside
 // the words that say it follows; a part that is not a picture does not.
 func TestAToolsPictureIsInItsMCPAnswer(t *testing.T) {
+	t.Parallel()
 	answer := mcpAnswerOf(&agenttools.Result{
 		Content:   `{"picture":"the screenshot follows for you to look at"}`,
 		Untrusted: true,
@@ -30,6 +31,7 @@ func TestAToolsPictureIsInItsMCPAnswer(t *testing.T) {
 
 // A picture bigger than a model takes is left out, and the answer says so.
 func TestATooLargePictureIsLeftOutOfItsMCPAnswer(t *testing.T) {
+	t.Parallel()
 	answer := mcpAnswerOf(&agenttools.Result{
 		Content: "a whole page",
 		Images:  []llm.ContentPart{{Type: "image", MediaType: "image/png", Data: make([]byte, mcpImageBytes+1)}},

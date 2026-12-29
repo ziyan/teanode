@@ -187,6 +187,7 @@ func digestSplitDocuments(t *testing.T, database db.Database, run *Run, count in
 // refusal: eleven batches, two hundred and twenty documents, gone in two
 // nights and never to be read again. Halves of such a batch fit.
 func TestABatchTooLongForTheModelIsSplitInTwo(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -233,6 +234,7 @@ func TestABatchTooLongForTheModelIsSplitInTwo(t *testing.T) {
 // half of it to try, and a reading that came back to it every night would
 // never get past it.
 func TestOneDocumentTooLongForTheModelIsSkippedRatherThanSplit(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

@@ -13,6 +13,7 @@ import (
 // for it files it; mail of a list that is not muted, and anything in another
 // folder, has been filed already.
 func TestAMutedListsMailInTheArchiveStillWaitsForTheRules(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 

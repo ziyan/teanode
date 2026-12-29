@@ -24,6 +24,7 @@ func claimNotices(test *testing.T, database db.Database, now time.Time, reclaimA
 // A notice is claimed once it is due, by one claimer, comes back after the
 // claimer is given up on, and is gone once deleted.
 func TestAVisitNoticeIsClaimedOnceWhenDue(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	userId := dbtest.CreateUser(test, database, "notice-ana")
@@ -60,6 +61,7 @@ func TestAVisitNoticeIsClaimedOnceWhenDue(test *testing.T) {
 
 // Claimers at the same moment get a notice between them once, not each.
 func TestConcurrentClaimersGetANoticeOnce(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	userId := dbtest.CreateUser(test, database, "notice-ben")

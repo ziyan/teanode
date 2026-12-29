@@ -33,6 +33,7 @@ func heldReplyAPIFixture(test *testing.T) (db.Database, *graph, *api.Principal, 
 }
 
 func TestCancelHeldReplyRecordsOneCorrectionAndRollsBackFailures(test *testing.T) {
+	test.Parallel()
 	for _, hasFeedbackFailure := range []bool{false, true} {
 		name := "success"
 		if hasFeedbackFailure {
@@ -96,6 +97,7 @@ func (self *staleReplyTransaction) GetAgentReply(replyId string) (*models.AgentR
 }
 
 func TestCancelHeldReplyDoesNotOverwriteAcceptedReply(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, reply := heldReplyAPIFixture(test)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		if _, err := transaction.UpdateAgentReply(reply.ID, func(current *models.AgentReply) error {

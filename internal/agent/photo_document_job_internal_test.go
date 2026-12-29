@@ -37,6 +37,7 @@ func (self *photoJobFixture) feedCardCount(test *testing.T, coalesceKey string) 
 // again changes nothing more, the Trash takes the document away and putting
 // the photo back files it again.
 func TestAWhiteboardPhotoIsTranscribedKeptAndAnnouncedOnce(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoReadingFixture(test, whiteboardPhotoAnswer, whiteboardTranscript, whiteboardTranscript)
 	fixture.request(test, fixture.photo)
 	if err := fixture.worker.runDescribePhoto(test.Context(), fixture.run(fixture.photo)); err != nil {
@@ -116,6 +117,7 @@ func TestAWhiteboardPhotoIsTranscribedKeptAndAnnouncedOnce(test *testing.T) {
 // stored empty whatever the model said, no digits of its number stay in the
 // description or in the run's messages, and no transcription is queued.
 func TestAPaymentCardPhotoKeepsNothingFromTheCard(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoReadingFixture(test, paymentCardAnswer)
 	fixture.request(test, fixture.photo)
 	if err := fixture.worker.runDescribePhoto(test.Context(), fixture.run(fixture.photo)); err != nil {
@@ -141,6 +143,7 @@ func TestAPaymentCardPhotoKeepsNothingFromTheCard(test *testing.T) {
 
 // A photo described as none queues nothing and keeps nothing.
 func TestAPhotoDescribedAsNoneQueuesNoTranscription(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoReadingFixture(test, noneAnswer)
 	fixture.request(test, fixture.photo)
 	if err := fixture.worker.runDescribePhoto(test.Context(), fixture.run(fixture.photo)); err != nil {
@@ -168,6 +171,7 @@ func TestAPhotoDescribedAsNoneQueuesNoTranscription(test *testing.T) {
 // again; a photo described again as something else while it was read is left
 // alone.
 func TestATranscriptionThatCannotBeReadKeepsNothing(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoReadingFixture(test, whiteboardPhotoAnswer, `I could not read it.`)
 	fixture.request(test, fixture.photo)
 	if err := fixture.worker.runDescribePhoto(test.Context(), fixture.run(fixture.photo)); err != nil {
@@ -187,6 +191,7 @@ func TestATranscriptionThatCannotBeReadKeepsNothing(test *testing.T) {
 // photoDocumentCardBody is the first sentence of the photo's description, cut
 // at 300.
 func TestThePhotoDocumentCardBodyIsTheDescriptionsFirstSentence(test *testing.T) {
+	test.Parallel()
 	if got := photoDocumentCardBody("A whiteboard with a plan  for a fair. Two people stand in front of it."); got != "A whiteboard with a plan for a fair." {
 		test.Errorf("the body is %q", got)
 	}
@@ -203,6 +208,7 @@ func TestThePhotoDocumentCardBodyIsTheDescriptionsFirstSentence(test *testing.T)
 // each, claims the person the first time, and leaves a person whose switch
 // is off alone.
 func TestThePhotoDocumentsPassQueuesOnlyCandidatesAndClaimsOnce(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoReadingFixture(test, noneAnswer)
 	fixture.read(test, fixture.photo)
 	describe := func(photo *models.Photo, photoDescription, visibleText string) {

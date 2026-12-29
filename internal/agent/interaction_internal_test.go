@@ -138,6 +138,7 @@ func TestANewQuestionWithdrawsTheOneLeftOpen(t *testing.T) {
 // that call once: the same tool with the same arguments, however they are
 // spaced; not other arguments, and not a second time.
 func TestALateApprovalAllowsExactlyThatCallOnce(t *testing.T) {
+	t.Parallel()
 	run := &AskRun{settings: &AskSettings{PreApproved: map[string]bool{
 		approvalKey("mail_send", json.RawMessage(`{"draft_id":"d1","to":"someone@example.net"}`)): true,
 	}}}

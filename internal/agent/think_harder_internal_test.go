@@ -21,6 +21,7 @@ import (
 // the hand-off are the larger model's. A typed turn is not offered the
 // hand-off while no quick model is configured.
 func TestASpokenTurnHandsAHardQuestionToTheLargerModel(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -109,6 +110,7 @@ func TestASpokenTurnHandsAHardQuestionToTheLargerModel(t *testing.T) {
 // person's own message, one whose person chose a model, one that is to dig
 // and a spoken turn do not begin on the quick model.
 func TestATypedTurnStartsOnTheQuickModelAndHandsAHardQuestionToTheLargerOne(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -230,6 +232,7 @@ func firstAgent(chosen, fallback *models.Agent) *models.Agent {
 // startingModel decides, from the settings alone, which turns begin on a
 // small model.
 func TestStartingModel(t *testing.T) {
+	t.Parallel()
 	configuration := &config.Configuration{}
 	configuration.Agent.Models.Default = "p:large"
 	configuration.Agent.Models.Quick = " p:small "

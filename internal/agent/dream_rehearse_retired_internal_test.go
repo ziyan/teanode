@@ -89,6 +89,7 @@ func oneDirection(t *testing.T) (*llm.Registry, *config.Configuration, func()) {
 // is then told they have an answer they do not have, which is worse than
 // being told they have none.
 func TestRehearsalDoesNotAnswerFromARetiredFact(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 

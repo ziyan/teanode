@@ -26,6 +26,7 @@ func spendingMonths(count int, phase BudgetMonthPhase, budget, spending int64) [
 }
 
 func TestProjectSpendingCategoryYear(t *testing.T) {
+	t.Parallel()
 	inProgress := func(dayOfMonth int, budget, spending, projected, budgetToDate int64) *SpendingCategoryYearMonth {
 		return &SpendingCategoryYearMonth{
 			BudgetMonthPhase: BudgetMonthPhaseInProgress, BudgetAmount: big.NewRat(budget, 1), SpendingAmount: big.NewRat(spending, 1),
@@ -163,6 +164,7 @@ func TestProjectSpendingCategoryYear(t *testing.T) {
 // pay has not landed: the year adds each month at what was expected then,
 // expects September's share by its days, and is behind.
 func TestProjectIncomeCategoryYear(t *testing.T) {
+	t.Parallel()
 	months := []*IncomeCategoryYearMonth{}
 	for monthNumber := 1; monthNumber <= 12; monthNumber++ {
 		budget := int64(3000)
@@ -208,6 +210,7 @@ func TestProjectIncomeCategoryYear(t *testing.T) {
 // Two spending categories of the same name keep one order, by id, however
 // the map they were gathered in handed them over.
 func TestSortYearBudgetRowsBreaksTiesById(t *testing.T) {
+	t.Parallel()
 	budgetStatus := &models.BudgetStatus{
 		SpendingCategories: []*models.SpendingCategoryBudgetStatus{
 			{SpendingCategoryID: "category-b", SpendingCategoryName: "Travel"},
@@ -235,6 +238,7 @@ func TestSortYearBudgetRowsBreaksTiesById(t *testing.T) {
 // The years a year's budgets may be asked for, on the first of October
 // 2026: 1900 to 2036. Year zero parses as a year and is refused.
 func TestIsBudgetYear(t *testing.T) {
+	t.Parallel()
 	for year, expected := range map[string]bool{
 		"0000": false, "1899": false, "1900": true, "2026": true, "2036": true, "2037": false, "twenty": false,
 	} {
@@ -251,6 +255,7 @@ func TestIsBudgetYear(t *testing.T) {
 // year is a few days old, not nine months, and is no more behind than its
 // month; a week and more into October it is.
 func TestProjectIncomeCategoryYearSettlesFromItsFirstMonth(t *testing.T) {
+	t.Parallel()
 	for _, testCase := range []struct {
 		name         string
 		dayOfMonth   int

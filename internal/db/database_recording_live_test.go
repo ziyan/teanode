@@ -16,6 +16,7 @@ import (
 // speaker from a generation they read earlier. If each report advanced the
 // generation, the naming would be refused as stale.
 func TestNamingASpeakerDuringCaptureSurvivesProgressReports(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixtureOfOrigin(test, models.RecordingOriginCapture)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -69,6 +70,7 @@ func TestNamingASpeakerDuringCaptureSurvivesProgressReports(test *testing.T) {
 // A capture still being recorded has a partial transcript, so the sweep that
 // names recordings must wait for the stop.
 func TestSummarySweepSkipsACaptureStillBeingRecorded(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixtureOfOrigin(test, models.RecordingOriginCapture)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -115,6 +117,7 @@ func (self *transcriptFixture) finishFixtureAttempt(test *testing.T, attempt *mo
 // little before its own start, and the second look replaces what the piece
 // heard on its own over the same stretch.
 func TestAHandoffIsOnlyForAPieceOfACaptureAndReplacesWhatTheSecondLookCovers(test *testing.T) {
+	test.Parallel()
 	imported := newTranscriptFixture(test)
 	importedChunk, importedBlob := imported.createChunk(test)
 	importedAttempt := imported.beginAttempt(test, importedChunk, importedBlob)
@@ -202,6 +205,7 @@ func TestAHandoffIsOnlyForAPieceOfACaptureAndReplacesWhatTheSecondLookCovers(tes
 // Pieces are listed in the order they were recorded with the latest version of
 // each, and a piece is pending only while a job is going to work on it.
 func TestRecordingPiecesArePendingOnlyWhileAJobWorksOnThem(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixtureOfOrigin(test, models.RecordingOriginCapture)
 	var recordingId string
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
@@ -226,6 +230,7 @@ func TestRecordingPiecesArePendingOnlyWhileAJobWorksOnThem(test *testing.T) {
 // Publishing a piece makes the waiting jobs of the next pieces due, and only
 // those within the window.
 func TestWakingRecordingJobsMakesTheNextPiecesDue(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixtureOfOrigin(test, models.RecordingOriginCapture)
 	later := time.Now().Add(time.Hour)
 	var waitingJobIds []string

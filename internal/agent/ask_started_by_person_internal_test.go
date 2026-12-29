@@ -11,6 +11,7 @@ import (
 // with their own tap on a screen, or a goal they wrote themselves woke it.
 // Anything else, and anything this does not know, is not theirs.
 func TestOnlyATurnThePersonStartedIsTheirs(t *testing.T) {
+	t.Parallel()
 	person := func(surface string) *AskRun {
 		return &AskRun{settings: &AskSettings{Surface: surface, Message: "sign in to my shop", IsPersonsTap: true}}
 	}
@@ -99,6 +100,7 @@ func TestOnlyATurnThePersonStartedIsTheirs(t *testing.T) {
 // "cli": the turn it starts is not the person's, so it cannot use Passwords,
 // and the server keeps the surface as given (it is not normalized to "cli").
 func TestACommandTheAgentRanIsNotTheirs(t *testing.T) {
+	t.Parallel()
 	run := &AskRun{settings: &AskSettings{Surface: agentCommandSurface, IsPersonsTap: true, Message: "sign in to my shop"}}
 	if run.IsStartedByPerson() {
 		t.Error("a turn started by a command the agent ran counts as the person's")
@@ -118,6 +120,7 @@ func TestACommandTheAgentRanIsNotTheirs(t *testing.T) {
 // tells the person how to open it; the person's own goal, a built-in one
 // and a typed turn cannot, and a subagent is its parent's.
 func TestARunWokenByAnAgentsGoalSaysSo(t *testing.T) {
+	t.Parallel()
 	agents := &AskRun{settings: &AskSettings{Surface: "goal", Headless: true, IsAgentsGoal: true}}
 	if !agents.IsWokenByAgentsGoal() {
 		t.Error("the agent's goal")
@@ -141,6 +144,7 @@ func TestARunWokenByAnAgentsGoalSaysSo(t *testing.T) {
 // is not their tap: a teanode_ask turn and a direct tool call both count, and
 // nothing else does.
 func TestAProgramThePersonConnectedOverMCPActsForThem(t *testing.T) {
+	t.Parallel()
 	asked := &AskRun{settings: &AskSettings{Surface: "mcp", Message: "what did I write today?"}}
 	if !asked.IsCalledByPersonsProgram() || !tools.IsStartedByPersonOrProgram(asked) {
 		t.Error("a teanode_ask turn")

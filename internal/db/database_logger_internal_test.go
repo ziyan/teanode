@@ -23,6 +23,7 @@ func (self *recordedLines) Printf(format string, arguments ...interface{}) {
 // The values bound to a statement are what a person keeps, so a statement that
 // fails or is slow is logged with its placeholders and never with them.
 func TestLoggerKeepsBoundValuesOutOfTheLog(t *testing.T) {
+	t.Parallel()
 	recorded := &recordedLines{}
 	configured := newLogger(recorded)
 

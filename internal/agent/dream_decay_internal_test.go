@@ -24,6 +24,7 @@ import (
 // thing under test is an interval of thirty days and no test can sit
 // through one.
 func TestDecayIsByElapsedTime(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -123,6 +124,7 @@ func TestDecayIsByElapsedTime(t *testing.T) {
 // floored so a server that was off for a year fades a link once rather
 // than to nothing.
 func TestTheDecayFactorIsClampedAtBothEnds(t *testing.T) {
+	t.Parallel()
 	if factor := edgeDecayFactor(0); factor != 1 {
 		t.Fatalf("no time passed, nothing lost: %v", factor)
 	}

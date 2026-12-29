@@ -22,6 +22,7 @@ import (
 // turn ends it before it starts. What the person types is steered into the
 // running turn instead; see TestAMessageWrittenMidTurnIsReadAtTheNextRound.
 func TestAskQueuesASecondTurnBehindTheFirst(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -158,6 +159,7 @@ func TestAskQueuesASecondTurnBehindTheFirst(t *testing.T) {
 // relays that answer to whoever sent it. A message stopped before it was
 // read is never said.
 func TestAMessageWrittenMidTurnIsReadAtTheNextRound(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

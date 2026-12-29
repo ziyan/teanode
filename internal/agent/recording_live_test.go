@@ -12,6 +12,7 @@ import (
 // and the naming job read the whole transcript, so they wait for the stop and
 // then run once, however many pieces came before.
 func TestACaptureIsSyncedAndNamedOnceWhenItStops(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	fixture.provider.answer = func(requestIndex int, request fakeTranscriptionRequest) []fakeTranscriptionSegment {
 		return []fakeTranscriptionSegment{{SpeakerLabel: "A", StartMS: 500, EndMS: 3500, Text: "A statement made during the capture."}}
@@ -64,6 +65,7 @@ func TestACaptureIsSyncedAndNamedOnceWhenItStops(test *testing.T) {
 // The last piece is uploaded after the stop, so its own completion does what
 // stopping could not.
 func TestTheLastPieceUploadedAfterTheStopSyncsAndNames(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	fixture.provider.answer = func(requestIndex int, request fakeTranscriptionRequest) []fakeTranscriptionSegment {
 		return []fakeTranscriptionSegment{{SpeakerLabel: "A", StartMS: 500, EndMS: 3500, Text: "A statement made during the capture."}}

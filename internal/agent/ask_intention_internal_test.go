@@ -16,6 +16,7 @@ import (
 // it runs and on the call as it is kept, and never the tool: a tool that
 // reads its arguments strictly would refuse a key it does not know.
 func TestACallsIntentionIsShownAndNotHandedToTheTool(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

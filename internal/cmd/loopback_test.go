@@ -27,6 +27,7 @@ func post(t *testing.T, address, body string) *http.Response {
 }
 
 func TestLoopbackDeliversTheRightPost(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	listener, err := newLoopback(ctx, "https://mail.example.com")
 	if err != nil {
@@ -99,6 +100,7 @@ func TestLoopbackDeliversTheRightPost(t *testing.T) {
 }
 
 func TestLoopbackReportsTheServersRefusal(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	listener, err := newLoopback(ctx, "http://127.0.0.1:10081")
 	if err != nil {
@@ -115,6 +117,7 @@ func TestLoopbackReportsTheServersRefusal(t *testing.T) {
 }
 
 func TestLoopbackGivesUp(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	listener, err := newLoopback(ctx, "https://mail.example.com")
 	if err != nil {

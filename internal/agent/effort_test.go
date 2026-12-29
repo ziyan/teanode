@@ -8,6 +8,7 @@ import (
 // The judgement is read as the model gave it; anything it cannot read, or
 // a depth it does not know, is no judgement and leaves the turn as it was.
 func TestTheDepthJudgementIsReadOrLeftAlone(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]string{
 		`{"depth": "dig", "reason": "they are pushing back on the last answer"}`: depthDig,
 		`{"depth": "LOOK", "reason": "one clear answer"}`:                        depthLook,
@@ -36,6 +37,7 @@ func TestTheDepthJudgementIsReadOrLeftAlone(t *testing.T) {
 // How recall should search is read with the depth: at most two searches,
 // each short and said once, and whether the message is about a whole area.
 func TestTheRetrievalPlanIsReadAndBounded(t *testing.T) {
+	t.Parallel()
 	judgement := readDepth(`{"depth": "look", "reason": "when the son was born", "searches": ["son born", "Son Born", "", "` +
 		strings.Repeat("a", 200) + `", "birth certificate", "third search"], "isBroad": false}`)
 	if strings.Join(judgement.searches, "|") != "son born|birth certificate" || judgement.isBroad {
@@ -53,6 +55,7 @@ func TestTheRetrievalPlanIsReadAndBounded(t *testing.T) {
 // it, and a judgement of it restated the person's earlier request as a
 // second note.
 func TestABackgroundWakeIsNotJudged(t *testing.T) {
+	t.Parallel()
 	// No agent: a judgement would reach for its fast model and fail.
 	run := &AskRun{settings: &AskSettings{Surface: backgroundSurface}}
 	run.chooseDepth()
@@ -65,6 +68,7 @@ func TestABackgroundWakeIsNotJudged(t *testing.T) {
 // the second the judgement takes before the model is asked anything.
 // On a call in either app as in the drawer.
 func TestASpokenTurnIsNotJudged(t *testing.T) {
+	t.Parallel()
 	for _, surfaceName := range []string{"voice", "ios_voice", "android_voice"} {
 		// No agent: a judgement would reach for its fast model and fail.
 		run := &AskRun{settings: &AskSettings{Surface: surfaceName}}

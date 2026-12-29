@@ -51,6 +51,7 @@ func deleteSettledLiveUtterances(test *testing.T, fixture *transcriptFixture) {
 // no completed run covers them, and are deleted once the saved audio has
 // been transcribed all the way to the end of the capture.
 func TestLiveUtterancesAreShownUntilACompletedRunCoversThem(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	recordingId := fixture.media.RecordingID
 	// The fixture's media is an original from 2000 ms for 10 seconds.
@@ -116,6 +117,7 @@ func TestLiveUtterancesAreShownUntilACompletedRunCoversThem(test *testing.T) {
 }
 
 func TestLiveUtterancesGoOnceTheSavedAudioReachesTheEndOfTheCapture(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	recordingId := fixture.media.RecordingID
 	dbtest.Exec(test, fixture.database, fmt.Sprintf("UPDATE recording_media SET media_duration_ms = 10000 WHERE id = '%s'", fixture.media.ID))
@@ -137,6 +139,7 @@ func TestLiveUtterancesGoOnceTheSavedAudioReachesTheEndOfTheCapture(test *testin
 }
 
 func TestLiveUtterancesGoWithTheRecording(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	dbtest.Exec(test, fixture.database, fmt.Sprintf("UPDATE recording SET recording_capture_state = 'active' WHERE id = '%s'", fixture.media.RecordingID))
 	if err := saveLiveUtterance(test, fixture, "item-a", 0, 1000, "Words."); err != nil {

@@ -150,6 +150,7 @@ func newRecordingCurationFixtureWithPassages(test *testing.T, passageCount int, 
 }
 
 func TestRecordingCurationRetriesReservedBytesAndKeepsRevocation(test *testing.T) {
+	test.Parallel()
 	fixture := newRecordingCurationFixture(test, 1)
 	database, worker, userId, source, files, store, attempt := fixture.database, fixture.worker, fixture.userId, fixture.source, fixture.files, fixture.store, fixture.attempt
 
@@ -223,6 +224,7 @@ func TestRecordingCurationRetriesReservedBytesAndKeepsRevocation(test *testing.T
 }
 
 func TestRecordingCuratedReferenceSelectionCapsOwnershipAndRevocation(test *testing.T) {
+	test.Parallel()
 	fixture := newRecordingCurationFixture(test, 6)
 	for passageIndex := 0; passageIndex < 6; passageIndex++ {
 		if passageIndex == 1 {
@@ -320,6 +322,7 @@ func TestRecordingCuratedReferenceSelectionCapsOwnershipAndRevocation(test *test
 }
 
 func TestRecordingIdentityRenameKeepsCleanSamplesAndExplicitRefusals(test *testing.T) {
+	test.Parallel()
 	fixture := newRecordingCurationFixture(test, 1)
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
 		source, err := transaction.GetRecording(fixture.userId, fixture.source.ID)

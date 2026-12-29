@@ -45,6 +45,7 @@ func (self *queryTransactionDatabase) TransactionContext(ctx context.Context, fu
 }
 
 func TestRecallHTTPReleasesTransactionsAndRechecksAuthorization(test *testing.T) {
+	test.Parallel()
 	for _, scenario := range []string{"recall", "denied", "anonymous", "skipped", "revoke", "disable-user", "disable-agent"} {
 		test.Run(scenario, func(test *testing.T) {
 			database, release := dbtest.AcquireDatabase(test)
@@ -179,6 +180,7 @@ func TestRecallHTTPReleasesTransactionsAndRechecksAuthorization(test *testing.T)
 // its own like recall; through the API, as the command line calls it, it
 // answers for the person the request names.
 func TestJudgeRetrievalPlanOverHTTP(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	tracked := &queryTransactionDatabase{Database: database}
@@ -242,6 +244,7 @@ func TestJudgeRetrievalPlanOverHTTP(test *testing.T) {
 }
 
 func TestHTTPQueryAndMutationTransactionScopes(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	tracked := &queryTransactionDatabase{Database: database}

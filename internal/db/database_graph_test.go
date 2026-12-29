@@ -31,6 +31,7 @@ func graphAgent(t *testing.T, tx db.Transaction) *models.Agent {
 // being, because that is what somebody filing a thing three levels down
 // means. Writing the roots twice changes nothing.
 func TestGraphMakesTheFoldersAbeveAPage(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -70,6 +71,7 @@ func TestGraphMakesTheFoldersAbeveAPage(t *testing.T) {
 // A path is an address: written twice it is the same page, and the second
 // write changes it rather than making another.
 func TestGraphAPathIsAnAddress(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -101,6 +103,7 @@ func TestGraphAPathIsAnAddress(t *testing.T) {
 // Facts are numbered within their page, and a number never names two
 // sentences even after one is forgotten.
 func TestGraphFactNumbersAreStable(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -147,6 +150,7 @@ func TestGraphFactNumbersAreStable(t *testing.T) {
 // Moving a page rewrites the paths of everything beneath it, and refuses
 // to put a page inside itself.
 func TestGraphMoveRewritesTheSubtree(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -178,6 +182,7 @@ func TestGraphMoveRewritesTheSubtree(t *testing.T) {
 // The paths below a moved page keep their letters when the old path has
 // letters that take more than one byte.
 func TestGraphMoveKeepsTheLettersOfAnAccentedPath(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -206,6 +211,7 @@ func TestGraphMoveKeepsTheLettersOfAnAccentedPath(t *testing.T) {
 // Words find pages and facts. Not every word: the search is what somebody
 // typed, and every word of it has to be there.
 func TestGraphSearchFindsPagesAndFacts(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -251,6 +257,7 @@ func TestGraphSearchFindsPagesAndFacts(t *testing.T) {
 // An edge joins two pages and answers with both paths, because a path is
 // what a reader and a model can do something with.
 func TestGraphEdgesCarryPaths(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -301,6 +308,7 @@ func TestGraphEdgesCarryPaths(t *testing.T) {
 // somebody making the same link themselves, which is the same call the
 // Link dialog already made.
 func TestGraphAProposedLinkIsConfirmedByStatingIt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -356,6 +364,7 @@ func TestGraphAProposedLinkIsConfirmedByStatingIt(t *testing.T) {
 // whose order moves every turn cannot be cached. Dormant pages are not in
 // it at all.
 func TestGraphIndexIsOrderedByImportance(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -404,6 +413,7 @@ func TestGraphIndexIsOrderedByImportance(t *testing.T) {
 // Deleting a page takes everything under it, and nothing of anybody
 // else's.
 func TestGraphDeleteTakesTheSubtree(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -430,6 +440,7 @@ func TestGraphDeleteTakesTheSubtree(t *testing.T) {
 // The contact that is the person is kept on the account, and read back
 // with them.
 func TestGraphTheContactThatIsThePerson(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -472,6 +483,7 @@ func TestGraphTheContactThatIsThePerson(t *testing.T) {
 // A night the server restarted under is closed when the next one starts,
 // with a word about why, rather than saying "still working" for ever.
 func TestGraphADreamCutShortIsClosedByTheNext(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -512,6 +524,7 @@ func TestGraphADreamCutShortIsClosedByTheNext(t *testing.T) {
 // like a guess, but after those: a page that says what a count "suggests"
 // is rewritten, not left as memory.
 func TestGraphAGuessedMonthIsOwedAgain(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -575,6 +588,7 @@ func TestGraphAGuessedMonthIsOwedAgain(t *testing.T) {
 // row, and the entry it leaves carries the whole of what it removed,
 // because after that the journal is the only copy.
 func TestGraphAFoldAndAStrikingKeepTheRow(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -679,6 +693,7 @@ func TestGraphAFoldAndAStrikingKeepTheRow(t *testing.T) {
 // pages were there, the parent had moved, and searching the path a person
 // could see in front of them returned nothing.
 func TestGraphMovingAPageReindexesWhatIsUnderIt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -744,6 +759,7 @@ func graphSearchFinds(t *testing.T, tx db.Transaction, agentId, query, nodeId st
 // page called "lamp-post" under the same parent are the same page, and the
 // graph was making one of each and splitting the facts between them.
 func TestGraphAHyphenDoesNotMakeASecondPage(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

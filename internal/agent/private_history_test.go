@@ -23,6 +23,7 @@ import (
 // first) is sent the marker where the turn was; the person's own next message
 // is sent all of it, so they can go on talking about the note.
 func TestOnlyARunThePersonStartedIsSentAPrivateTurn(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	model, requests := compactingModel("a note", "ok", 0)

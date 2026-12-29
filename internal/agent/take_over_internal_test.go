@@ -42,6 +42,7 @@ func callBrowser(tool *tools.Tool, run *AskRun, arguments string) (*tools.Result
 // While the person holds their tab the agent reads it but does not act in
 // it, and once they hand it back it acts again.
 func TestATakenOverTabIsReadNotActedIn(t *testing.T) {
+	t.Parallel()
 	tool, worker, browser, run := browserOnATab(t, "drawer")
 	worker.TakeOverTab("a1")
 	for _, arguments := range []string{`{"action":"click","ref":3}`, `{"action":"navigate","url":"https://bank.example.org/"}`, `{"action":"type","ref":3,"text":"hello"}`} {
@@ -63,6 +64,7 @@ func TestATakenOverTabIsReadNotActedIn(t *testing.T) {
 
 // Nobody can take a tab over in a turn nobody is present for.
 func TestAskingToTakeOverNeedsSomebodyPresent(t *testing.T) {
+	t.Parallel()
 	tool, _, _, run := browserOnATab(t, "mail")
 	if _, err := callBrowser(tool, run, `{"action":"ask_to_take_over","text":"Sign in to the bank"}`); err == nil || !strings.Contains(err.Error(), "nobody is present") {
 		t.Fatalf("asking in a mail turn: %v", err)
@@ -74,6 +76,7 @@ func TestAskingToTakeOverNeedsSomebodyPresent(t *testing.T) {
 }
 
 func TestTakeOverAnswerLine(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		models.InteractionHandedBack + "\nSigned in": "They took the tab over and handed it back after your turn had ended. They said: Signed in The page has changed: take a snapshot before you act.",
 		models.InteractionHandedBack:                 "They took the tab over and handed it back after your turn had ended. The page has changed: take a snapshot before you act.",
@@ -152,6 +155,7 @@ func TestATakeOverHandedBackLateCarriesOnInANewTurn(t *testing.T) {
 // An extension too old to stream the tab cannot be handed over, and the
 // agent is told so rather than left waiting on a card nobody can act on.
 func TestAskingToTakeOverAnOldExtensionsTabIsRefused(t *testing.T) {
+	t.Parallel()
 	tool, worker, browser, run := browserOnATab(t, "drawer")
 	worker.SetBrowserCanCast("a1", browser, false)
 	if _, err := callBrowser(tool, run, `{"action":"ask_to_take_over","text":"Sign in to the bank"}`); err == nil || !strings.Contains(err.Error(), "too old") {

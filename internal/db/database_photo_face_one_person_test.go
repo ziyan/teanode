@@ -49,6 +49,7 @@ func hideGroup(test *testing.T, database db.Database, userId, photoFaceGroupId s
 // another group puts the group named into the one already named, whichever of
 // the two is older.
 func TestNamingAGroupWithAContactThatNamesAnotherGroupMergesTheTwo(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "one-person-owner")
@@ -125,6 +126,7 @@ func TestNamingAGroupWithAContactThatNamesAnotherGroupMergesTheTwo(test *testing
 // A person hidden from the list is shown again by naming them with a contact
 // that is listed, and a hidden person stays hidden only with a hidden one.
 func TestMergingOnNamingHidesThePersonOnlyWhenBothWereHidden(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "one-person-hidden")
@@ -169,6 +171,7 @@ func TestMergingOnNamingHidesThePersonOnlyWhenBothWereHidden(test *testing.T) {
 
 // A contact of another person never merges anything: it is refused first.
 func TestMergingOnNamingLeavesAnotherPersonsGroupsAlone(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "one-person-first")
@@ -192,6 +195,7 @@ func TestMergingOnNamingLeavesAnotherPersonsGroupsAlone(test *testing.T) {
 // The migration that merges the groups named with one contact before naming
 // did, once.
 func TestTheMigrationMergesGroupsAlreadyNamedWithOneContact(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "one-person-migration")
@@ -287,6 +291,7 @@ func TestTheMigrationMergesGroupsAlreadyNamedWithOneContact(test *testing.T) {
 // The face a contact's picture is cut from is the surest of those that are
 // large enough, in the person's own photos, out of the trash.
 func TestTheFaceForAContactsPictureIsTheSurestOfTheLargeOnes(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "picture-owner")
@@ -421,6 +426,7 @@ func assertGroupHoldsOnlyTheFacesLeft(test *testing.T, database db.Database, use
 // that photo that is most like the group, takes the other out of every group,
 // and makes the group's vector again from the faces that stay.
 func TestMergingKeepsOneFaceOfAPhotoAndUngroupsTheOther(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "one-face-merge")
@@ -480,6 +486,7 @@ func TestMergingKeepsOneFaceOfAPhotoAndUngroupsTheOther(test *testing.T) {
 
 // Naming a group with the contact of another group merges them the same way.
 func TestNamingAGroupAlsoKeepsOneFaceOfAPhotoAndAKeptCoverStaysACover(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "one-face-naming")
@@ -506,6 +513,7 @@ func TestNamingAGroupAlsoKeepsOneFaceOfAPhotoAndAKeptCoverStaysACover(test *test
 
 // The migration does the same for groups already named with one contact.
 func TestTheMigrationKeepsOneFaceOfAPhotoInTheGroupsItFolds(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "one-face-migration")

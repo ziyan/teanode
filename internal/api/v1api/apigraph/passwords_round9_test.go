@@ -13,6 +13,7 @@ import (
 // statement (65,535) still reads their whole list, and a device that holds
 // everything reads what changed.
 func TestAFirstReadAnswersMoreDeletedRowsThanAStatementTakesParameters(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada := newPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
@@ -32,6 +33,7 @@ func TestAFirstReadAnswersMoreDeletedRowsThanAStatementTakesParameters(test *tes
 // A save that makes an item larger for a person it is shared with, who would
 // then hold too much, says whose allowance it is and what to do.
 func TestSavingAnItemLargerThanAnotherPersonMayHoldSaysSo(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)

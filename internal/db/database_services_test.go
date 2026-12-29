@@ -9,6 +9,7 @@ import (
 )
 
 func TestDisabledMailboxJobsKeepTheirAttemptsAndResume(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	userId := dbtest.CreateUser(test, database, "queue-owner")

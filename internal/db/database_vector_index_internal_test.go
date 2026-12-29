@@ -6,6 +6,7 @@ import (
 )
 
 func TestVectorIndexNamesKeepDistinctModels(test *testing.T) {
+	test.Parallel()
 	indexNames := map[string]bool{}
 	for _, modelName := range []string{"fixture:a", "fixture-a", "FIXTURE:a", strings.Repeat("prefix", 20) + "a", strings.Repeat("prefix", 20) + "b"} {
 		for _, dimension := range []int{32, 64} {

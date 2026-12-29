@@ -13,6 +13,7 @@ import (
 // first night that reads again resolves what was said. One such night, or
 // nights the server restarted under, say nothing.
 func TestDreamsThatStopReadingAreToldInTheFeed(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	run.Agent = &models.Agent{ID: source.AgentID}
 	// What is waiting is counted from the documents, whatever a night's
@@ -74,6 +75,7 @@ func TestDreamsThatStopReadingAreToldInTheFeed(test *testing.T) {
 // The card is resolved the way every other resolution is, so the open feeds
 // are told.
 func TestDreamStallCardResolvesOnlyWhenNothingIsWaitingOrSomethingWasRead(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	run.Agent = &models.Agent{ID: source.AgentID}
 	var document *models.AgentDocument

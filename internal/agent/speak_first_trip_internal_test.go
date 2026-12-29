@@ -14,6 +14,7 @@ import (
 // Speaking about a trip leaves a follow-up that says so, which is what keeps
 // the agent from speaking about it again.
 func TestATripSpokenAboutIsRememberedAsTold(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 
@@ -49,6 +50,7 @@ func TestATripSpokenAboutIsRememberedAsTold(t *testing.T) {
 // A trip spoken about is passed over until the day before it, and then once,
 // so that the note with the arrival details comes when they have arrived.
 func TestATripToldIsToldOnceMoreTheDayBefore(t *testing.T) {
+	t.Parallel()
 	zone := time.FixedZone("test", -5*60*60)
 	firstDay := time.Date(2030, 3, 9, 0, 0, 0, 0, time.UTC)
 	at := func(day, hour int) time.Time { return time.Date(2030, 3, day, hour, 0, 0, 0, zone) }
@@ -76,6 +78,7 @@ func TestATripToldIsToldOnceMoreTheDayBefore(t *testing.T) {
 // The note before leaving asks for what is new and for how to get in; the
 // first asks for a plan worked out in hours. Both open what the mail links to.
 func TestTheTripCheckInsAskForThePlanAndTheArrival(t *testing.T) {
+	t.Parallel()
 	trip := &tripNote{Line: "Saturday 2 March to Monday 4 March: Lake weekend, at 12 Ridge Road"}
 	first, eve := tripCheckIn(trip, "Robin"), tripEveCheckIn(trip, "Robin")
 	for _, check := range []struct {
@@ -103,6 +106,7 @@ func TestTheTripCheckInsAskForThePlanAndTheArrival(t *testing.T) {
 // first speaks. The person asking speaks whatever was said, and the day before
 // it speaks once more.
 func TestOnlyOneRunSpeaksAboutATrip(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 
@@ -143,6 +147,7 @@ func TestOnlyOneRunSpeaksAboutATrip(t *testing.T) {
 }
 
 func TestSpeakingFirstIsSpentOnceTheAgentHasSpoken(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2030, 3, 6, 18, 0, 0, 0, time.UTC)
 	queuedAt := now.Add(-time.Minute)
 	sinceQueued, hoursBefore, yesterday := now.Add(-time.Second), now.Add(-3*time.Hour), now.Add(-25*time.Hour)
@@ -162,6 +167,7 @@ func TestSpeakingFirstIsSpentOnceTheAgentHasSpoken(t *testing.T) {
 }
 
 func TestAMessageIsNotedOnAGoalOnce(t *testing.T) {
+	t.Parallel()
 	first := models.AgentGoalArrival{MailboxItemID: "item-1"}
 	arrivals := withArrival(nil, first)
 	arrivals = withArrival(arrivals, first)
@@ -174,6 +180,7 @@ func TestAMessageIsNotedOnAGoalOnce(t *testing.T) {
 // A trip that was told is not due any more: the look is refreshed only every
 // few hours, and until then it would come before every other reason to speak.
 func TestATripToldIsNoLongerDue(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 
@@ -211,6 +218,7 @@ func TestATripToldIsNoLongerDue(t *testing.T) {
 // is given back, so that the retry finds it untold and speaks about it; a
 // trip that was told earlier goes back to that earlier telling.
 func TestATripClaimedByARefusedTurnIsGivenBack(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

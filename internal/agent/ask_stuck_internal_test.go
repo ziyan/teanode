@@ -107,6 +107,7 @@ func lastMessageOf(events []Event) string {
 // model is asked once more, with no tool to call, and its words are the
 // answer. A model that says nothing even then leaves a note.
 func TestATurnWhoseCallKeepsFailingEndsWithAnAnswer(t *testing.T) {
+	t.Parallel()
 	for _, testCase := range []struct{ name, last, wantSaid string }{
 		{"with words", saidByModel("The shelf is not there, so nothing was moved."), "The shelf is not there, so nothing was moved."},
 		{"without", callsRound([2]string{"call_more", "shelf_move"}), ""},
@@ -150,6 +151,7 @@ func TestATurnWhoseCallKeepsFailingEndsWithAnAnswer(t *testing.T) {
 // A small model still going after its rounds, or failing the same way twice,
 // is taken off the turn without having asked for it.
 func TestASmallModelThatFloundersIsReplacedByTheLargerOne(t *testing.T) {
+	t.Parallel()
 	for _, testCase := range []struct {
 		name            string
 		tool            func(*atomic.Int32) *Tool
@@ -191,6 +193,7 @@ func TestASmallModelThatFloundersIsReplacedByTheLargerOne(t *testing.T) {
 // A call the person declined is refused when it is sent again, without
 // another card; a call that cannot work gets no card at all.
 func TestAPersonIsAskedOnceAndOnlyAboutWhatCanWork(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

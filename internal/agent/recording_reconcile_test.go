@@ -51,6 +51,7 @@ func (self *recordingReconciliationTransaction) ListWaitingVoiceMessageIDs(retry
 }
 
 func TestRecordingReferenceReconciliationContinuesWithAgentDisabled(test *testing.T) {
+	test.Parallel()
 	configuration := config.Default()
 	configuration.Agent.Enabled = false
 	database := &recordingReconciliationDatabase{}

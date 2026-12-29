@@ -61,6 +61,7 @@ func knowledgeDocument(test *testing.T, tx db.Transaction, source *models.AgentK
 // Filing a document says the source still has it, and so does naming it
 // afterwards; a name the source never had changes nothing.
 func TestADocumentIsSeenWhenItIsFiledAndWhenItIsNamed(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -98,6 +99,7 @@ func TestADocumentIsSeenWhenItIsFiledAndWhenItIsNamed(test *testing.T) {
 // something there can read it; a picture with no text is named as held,
 // since pictures are read at night, and so is a PDF that was read.
 func TestAnUnreadFileIsNotNamedAsHeld(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -150,6 +152,7 @@ func TestAnUnreadFileIsNotNamedAsHeld(test *testing.T) {
 // is, keeping what the night wrote on it; one whose name did not change
 // is not written to.
 func TestAnUnchangedDocumentTakesItsNewName(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -189,6 +192,7 @@ func TestAnUnchangedDocumentTakesItsNewName(test *testing.T) {
 // A pass that walked the whole tree takes away what it did not see, with
 // the passages and the symbols under it, and leaves everything it did.
 func TestAPassRemovesTheDocumentsItHasNotSeen(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -248,6 +252,7 @@ func TestAPassRemovesTheDocumentsItHasNotSeen(test *testing.T) {
 // is what makes the first pass after the upgrade harmless, and a sweep
 // without a time takes nothing at all.
 func TestAnUnseenSweepTakesNothingFiledAfterItBegan(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -279,6 +284,7 @@ func TestAnUnseenSweepTakesNothingFiledAfterItBegan(test *testing.T) {
 // promise a night that will never come for it, while counting it as read
 // would say a source of screenshots had been read when none of it had.
 func TestCountingWhatIsReadKeepsUnreadableFilesApart(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -357,6 +363,7 @@ func TestCountingWhatIsReadKeepsUnreadableFilesApart(t *testing.T) {
 // the ones nothing can read yet it says a reader is still owed for a file
 // the agent has already decided about.
 func TestAFileTheNightDeclinedIsCountedApartFromTheRest(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -433,6 +440,7 @@ func TestAFileTheNightDeclinedIsCountedApartFromTheRest(t *testing.T) {
 // opened; a document filed while the person's machine was busy has no key
 // yet, and the next pass of its source fills one in.
 func TestAFileWithNoBytesIsNotOfferedForADecision(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -460,6 +468,7 @@ func TestAFileWithNoBytesIsNotOfferedForADecision(t *testing.T) {
 // same picture pasted into four threads is one object in the store, and
 // the key on any document that has it is the answer for all of them.
 func TestTheKeyAnAttachmentsBytesAreKeptUnderIsFoundByItsHash(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -507,6 +516,7 @@ func TestTheKeyAnAttachmentsBytesAreKeptUnderIsFoundByItsHash(t *testing.T) {
 // state it must not reach without having been read, because nothing goes
 // back for it afterwards. It becomes eligible the moment it has passages.
 func TestAFileNothingHasReadYetIsNotOfferedToANight(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -552,6 +562,7 @@ func TestAFileNothingHasReadYetIsNotOfferedToANight(t *testing.T) {
 // name only the agent and are read all the same. Only a source of a coding
 // agent's type counts: the same metadata in an ordinary archive does not.
 func TestACodingSessionIsReadWithoutThePersonInIt(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -616,6 +627,7 @@ func TestACodingSessionIsReadWithoutThePersonInIt(test *testing.T) {
 // a template, the same file in two places. Each copy used to be read and
 // filed again under its own name.
 func TestReadingADocumentReadsItsCopies(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -664,6 +676,7 @@ func TestReadingADocumentReadsItsCopies(test *testing.T) {
 // The narrow search finds a passage holding every word that matters, best
 // match first, and nothing that holds only some of them.
 func TestEveryWordFindsOnlyPassagesWithAllTheWords(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
@@ -699,6 +712,7 @@ func TestEveryWordFindsOnlyPassagesWithAllTheWords(test *testing.T) {
 // The chunk texts of documents come back per document in order, for many at
 // once, and none for none.
 func TestTheChunkTextsOfDocumentsAreInOrder(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
@@ -725,6 +739,7 @@ func TestTheChunkTextsOfDocumentsAreInOrder(test *testing.T) {
 // written across chunks, read for many units at once; a line that only looks
 // like a post with a clock past midnight is not one.
 func TestThePostsOfChatUnitsAreTheirClocksAndAuthors(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
@@ -766,6 +781,7 @@ func TestThePostsOfChatUnitsAreTheirClocksAndAuthors(test *testing.T) {
 // started works in the same directory and is newer, but it is not the
 // session a new one should be shown.
 func TestTheLastCodingSessionInADirectoryIsNotASubagent(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -800,6 +816,7 @@ func TestTheLastCodingSessionInADirectoryIsNotASubagent(test *testing.T) {
 // does not list its container, and unmarked when its container is listed
 // again; the sweep leaves it while it is gone.
 func TestAKeptDocumentIsMarkedGoneOnlyWhenItsContainerChanges(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 

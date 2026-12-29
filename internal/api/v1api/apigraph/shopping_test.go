@@ -51,6 +51,7 @@ func shoppingEventReceived(events <-chan db.ShoppingEvent, shoppingListId string
 // one else's, the store screen gathers it, the Sharing page lists it, and
 // taking the share back tells the member's screen to drop it.
 func TestAShoppingListIsSharedAndCheckedOffLive(t *testing.T) {
+	t.Parallel()
 	world := newShoppingWorld(t)
 	listId := world.call(t, world.ada, `mutation { CreateShoppingList(listName: "Groceries") { id listName isOwner } }`)["CreateShoppingList"].(map[string]any)["id"].(string)
 	added := world.call(t, world.ada, fmt.Sprintf(`mutation { AddShoppingItems(shoppingListId: %q, shoppingItems: [
@@ -132,6 +133,7 @@ func TestAShoppingListIsSharedAndCheckedOffLive(t *testing.T) {
 // so a person who may keep lists but not use the agent is refused them
 // before anything is queued.
 func TestTheModelsShoppingWorkNeedsTheAgent(t *testing.T) {
+	t.Parallel()
 	world := newShoppingWorld(t)
 	listId := world.call(t, world.ada, `mutation { CreateShoppingList(listName: "Groceries") { id } }`)["CreateShoppingList"].(map[string]any)["id"].(string)
 	added := world.call(t, world.ada, fmt.Sprintf(`mutation { AddShoppingItems(shoppingListId: %q, shoppingItems: [{itemDescription: "Soup"}]) { shoppingItem { id } } }`, listId))["AddShoppingItems"].([]any)

@@ -10,6 +10,7 @@ import (
 )
 
 func TestRecordingMetadataDateAndTitleAreFreeOwnedChanges(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	meetingTime := time.Date(2031, 3, 4, 5, 6, 0, 0, time.FixedZone("fixture-offset", 3600))
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {

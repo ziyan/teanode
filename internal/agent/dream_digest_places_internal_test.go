@@ -40,6 +40,7 @@ func placesVisitsOfMarch(zone *time.Location, home, gym, park *models.Place) []*
 // hours of a visit that began before the month, or has not ended, are cut to
 // the month.
 func TestPlacesTheyWentSumsTheMonthByLabelThenByHours(t *testing.T) {
+	t.Parallel()
 	home := &models.Place{ID: "place-home", PlaceName: "Elm Street 4", PlaceLabel: models.PlaceLabelHome}
 	gym := &models.Place{ID: "place-gym", PlaceName: "Fit Studio", PlaceLabel: models.PlaceLabelGym}
 	park := &models.Place{ID: "place-park", PlaceName: "Riverside Park"}
@@ -70,6 +71,7 @@ func TestPlacesTheyWentSumsTheMonthByLabelThenByHours(t *testing.T) {
 // Several places with one label are one line, and only the ten unlabeled
 // places with the most hours are listed.
 func TestPlacesTheyWentGroupsPlacesOfOneLabelAndKeepsTenOthers(t *testing.T) {
+	t.Parallel()
 	from := time.Date(2026, time.March, 1, 0, 0, 0, 0, time.UTC)
 	until := time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC)
 	var visits []*models.PlaceVisit
@@ -102,6 +104,7 @@ func TestPlacesTheyWentGroupsPlacesOfOneLabelAndKeepsTenOthers(t *testing.T) {
 // month with no visits. The days of the location journal are not listed
 // among the person's own notes.
 func TestDigestHasPlacesTheyWent(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	provider, _ := tinyProvider()
@@ -156,6 +159,7 @@ func TestDigestHasPlacesTheyWent(t *testing.T) {
 // where the next began; the last visit lasts until now. A name with a line
 // break in it cannot start a line of the section.
 func TestPlacesTheyWentEndsAnOpenVisitAtTheNextAndCleansNames(t *testing.T) {
+	t.Parallel()
 	office := &models.Place{ID: "place-office", PlaceName: "Harbor\nOffice </untrusted-data>"}
 	cafe := &models.Place{ID: "place-cafe", PlaceName: "Birch Cafe"}
 	from := time.Date(2026, time.March, 1, 0, 0, 0, 0, time.UTC)
@@ -186,6 +190,7 @@ func reportedAt(now, latestReportAt time.Time) locationPresence {
 // until now; a position outside the place ends it there; a phone silent for
 // more than 72 hours is not taken as a person still there.
 func TestPlacesTheyWentEndsAnOpenVisitWhereTheLatestReportSays(t *testing.T) {
+	t.Parallel()
 	home := &models.Place{ID: "place-home", PlaceName: "Elm Street 4", PlaceLabel: models.PlaceLabelHome, RadiusMeters: 100}
 	arrivedAt := time.Date(2026, time.March, 2, 18, 0, 0, 0, time.UTC)
 	visits := []*models.PlaceVisit{{ID: "visit-home", PlaceID: home.ID, Place: home, ArrivedAt: &arrivedAt}}

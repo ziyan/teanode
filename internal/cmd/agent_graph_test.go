@@ -336,6 +336,7 @@ func TestAPageTakesItsAliases(test *testing.T) {
 // What an overview covers is said from the counts, and a stale one says
 // the counts are of what it would be written from now.
 func TestAnOverviewSaysWhatItCovers(t *testing.T) {
+	t.Parallel()
 	current := describeOverviewState(&client.AgentOverviewState{ChildCount: 47, ChildShownCount: 30, ChildWithoutOverviewCount: 8, LinkCount: 12, LinkShownCount: 12})
 	if current != "Written from its facts and 30 of the 47 pages under it (8 of them by their opening alone, having no overview yet), all 12 links." {
 		t.Errorf("current: %q", current)
@@ -350,6 +351,7 @@ func TestAnOverviewSaysWhatItCovers(t *testing.T) {
 // it shows and the flags that read the next part, the limit among them;
 // a page read whole says nothing.
 func TestTheLinkPageNoteSaysHowToReadOn(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		shownCount, linkOffset, linkLimit, linkCount, nextLinkOffset int
 		want                                                         string

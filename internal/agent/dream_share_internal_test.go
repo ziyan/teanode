@@ -9,6 +9,7 @@ import (
 // The reading's share of a night ends partway to the night's deadline, and
 // a night with no deadline is not cut.
 func TestShareOfNightEndsPartwayToTheDeadline(t *testing.T) {
+	t.Parallel()
 	night, stopNight := context.WithTimeout(context.Background(), 40*time.Minute)
 	defer stopNight()
 	reading, stopReading := shareOfNight(night, dreamReadingShare)
@@ -38,6 +39,7 @@ func TestShareOfNightEndsPartwayToTheDeadline(t *testing.T) {
 // starts, so time one leaves goes to the next; one that asks none runs even
 // when the night is out.
 func TestDreamPhasesShareWhatIsLeft(t *testing.T) {
+	t.Parallel()
 	night, stopNight := context.WithTimeout(context.Background(), 60*time.Minute)
 	defer stopNight()
 	var shares []time.Duration

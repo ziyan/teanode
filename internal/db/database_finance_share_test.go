@@ -104,6 +104,7 @@ func reachedLevel(t *testing.T, tx db.Transaction, viewerUserId string, account 
 // common with a person or membership of a circle, and says not found rather
 // than why. Sharing again changes the level of the same share.
 func TestFinanceShareNeedsAnOwnAccountAndACircleInCommon(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -191,6 +192,7 @@ func TestFinanceShareNeedsAnOwnAccountAndACircleInCommon(t *testing.T) {
 // has no spending, spending has no transactions, and a transaction has no
 // description, annotation or provider data at any level.
 func TestAFinanceShareShowsOnlyWhatItsLevelAdds(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -298,6 +300,7 @@ func TestAFinanceShareShowsOnlyWhatItsLevelAdds(t *testing.T) {
 // the higher level, and an account reaches nobody the owner has not shared it
 // with.
 func TestTheHighestFinanceShareLevelWins(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -341,6 +344,7 @@ func TestTheHighestFinanceShareLevelWins(t *testing.T) {
 // A finance share reaches only people who may use finance, from an owner who
 // may, whose account and agent are on, and who is in the circle.
 func TestAFinanceShareReachesOnlyPeopleWhoMayUseFinance(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -415,6 +419,7 @@ func TestAFinanceShareReachesOnlyPeopleWhoMayUseFinance(t *testing.T) {
 // to a circle ends when the sharer leaves it; a circle's member who leaves
 // stops reading it.
 func TestLeavingACircleEndsTheFinanceSharesItMadePossible(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -467,6 +472,7 @@ func TestLeavingACircleEndsTheFinanceSharesItMadePossible(t *testing.T) {
 // The circle's joining guard asks whether anything sensitive is shared with
 // it, and a finance account counts as Health does.
 func TestACircleWithAFinanceShareIsSensitive(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -498,6 +504,7 @@ func TestACircleWithAFinanceShareIsSensitive(t *testing.T) {
 
 // Deleting a finance account takes its shares with it.
 func TestDeletingAFinanceAccountDeletesItsShares(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -520,6 +527,7 @@ func TestDeletingAFinanceAccountDeletesItsShares(t *testing.T) {
 // owner, a stranger and a share to a circle are not found, and the circle's
 // share keeps reaching the person.
 func TestDecliningAFinanceShareEndsOnlyTheShareMadeByName(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -555,6 +563,7 @@ func TestDecliningAFinanceShareEndsOnlyTheShareMadeByName(t *testing.T) {
 // A circle's owners are listed with finance among the kinds, in the order of
 // the Sharing page.
 func TestACircleShareOwnerSharesFinanceAmongItsKinds(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

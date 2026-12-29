@@ -17,6 +17,7 @@ import (
 // and neither can a run an operator started as the person or in their
 // conversation. The dashboard's session and the phone app can.
 func TestOnlyThePersonsOwnTapStartsARunThatMayUsePasswords(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.withModel(t, []string{dentistRound})
 	var conversation *models.AgentConversation
@@ -72,6 +73,7 @@ func TestOnlyThePersonsOwnTapStartsARunThatMayUsePasswords(t *testing.T) {
 // password or by an operator signed in as the person resumes the run, but it
 // may not use Passwords.
 func TestALateAnswerCarriesOnAsThePersonsRunOnlyWhenItWasTheirTap(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.withModel(t, []string{dentistRound, dentistRound, dentistRound, dentistRound})
 	frankAgent := world.agentOf(t, world.frank)

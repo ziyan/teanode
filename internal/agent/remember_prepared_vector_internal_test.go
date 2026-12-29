@@ -12,6 +12,7 @@ import (
 // during that interval changes the text the vector purports to represent.
 // The old path persisted it and used it to find a twin on the renamed page.
 func TestPreparedFactMeaningFollowsCurrentPageName(t *testing.T) {
+	t.Parallel()
 	for _, testCase := range []struct {
 		name       string
 		newName    string

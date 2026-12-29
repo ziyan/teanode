@@ -8,6 +8,7 @@ import (
 // A turn that may post a card is told what a good card is, in the same words
 // the feed tool gives.
 func TestAGoalTurnIsToldTheRulesOfACard(t *testing.T) {
+	t.Parallel()
 	for name, lines := range map[string]string{"goal": goalFeedLines, "goal on set times": goalOnTimesFeedLines} {
 		for _, expected := range []string{
 			"what happened, why it matters to them, and one or two next steps", "this turn's tool results", "provenance", "call feed list first", "never rewrite a card into a different subject",

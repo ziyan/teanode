@@ -11,6 +11,7 @@ import (
 )
 
 func TestPassCompletionRollsBackSweepWhenProgressFails(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	for _, externalId := range []string{"gone", "current"} {
 		if _, err := worker.fileDocument(test.Context(), run, source, computer.ScanEntry{ExternalID: externalId, Kind: "file", Text: "Fixture document."}, ""); err != nil {
@@ -57,6 +58,7 @@ func TestPassCompletionRollsBackSweepWhenProgressFails(test *testing.T) {
 }
 
 func TestEmptyPassCompletionPreservesDocuments(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	if _, err := worker.fileDocument(test.Context(), run, source, computer.ScanEntry{ExternalID: "retained", Kind: "file", Text: "Retained document."}, ""); err != nil {
 		test.Fatal(err)

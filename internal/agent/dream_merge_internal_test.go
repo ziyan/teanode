@@ -115,6 +115,7 @@ func (self *mergeWorld) behind(t *testing.T) map[int]int {
 // already left the page, so the page stated neither and a citation of
 // either led nowhere.
 func TestOverlappingMergesFoldIntoWhatIsLeft(t *testing.T) {
+	t.Parallel()
 	world := newMergeWorld(t,
 		"first", "second", "the boat is moored at Blakeney",
 		"fourth", "she is moored at Blakeney", "sixth", "her mooring is at Blakeney")
@@ -140,6 +141,7 @@ func TestOverlappingMergesFoldIntoWhatIsLeft(t *testing.T) {
 // statements, whatever the model answered: merging it would leave the page
 // without the name, and a true statement behind one that never said it.
 func TestAMergeThatWouldDropANameIsNotMade(t *testing.T) {
+	t.Parallel()
 	world := newMergeWorld(t,
 		"Job state is kept in Burrowdb.",
 		"Moving job state to Ferrox was proposed and rejected.")
@@ -160,6 +162,7 @@ func TestAMergeThatWouldDropANameIsNotMade(t *testing.T) {
 // And a chain of pairs ends at one row rather than at a row that has
 // itself gone.
 func TestChainedMergesEndAtOneRow(t *testing.T) {
+	t.Parallel()
 	world := newMergeWorld(t,
 		"she was repainted in spring", "a coat of paint each spring", "repainted every spring")
 
@@ -193,6 +196,7 @@ func TestChainedMergesEndAtOneRow(t *testing.T) {
 // A pair whose rows have both already gone is passed over rather than
 // folded again.
 func TestAMergeOfTwoRowsThatAreGoneIsSkipped(t *testing.T) {
+	t.Parallel()
 	world := newMergeWorld(t, "one wording", "another wording", "a third wording")
 
 	if merged := world.merge(t, [][]int{{1, 2}}); merged != 1 {
@@ -211,6 +215,7 @@ func TestAMergeOfTwoRowsThatAreGoneIsSkipped(t *testing.T) {
 // the wording it keeps stands, and a richer sentence the agent only
 // inferred is not merged into one the person stated.
 func TestAMergeKeepsTheStandingOfTheWordsItKeeps(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		name               string
 		stated             string
@@ -270,6 +275,7 @@ func TestAMergeKeepsTheStandingOfTheWordsItKeeps(t *testing.T) {
 // model does not get to call two occurrences of an event one: an event on
 // another day, or a state beside an event, stays its own fact.
 func TestTheMergeKeepsTwoOccurrencesApart(t *testing.T) {
+	t.Parallel()
 	world := newMergeWorld(t,
 		"Completed the annual boiler inspection.",
 		"Finished this year's boiler inspection.",
@@ -300,6 +306,7 @@ func TestTheMergeKeepsTwoOccurrencesApart(t *testing.T) {
 // first two hundred by number were the oldest, and what was filed last
 // never reached them.
 func TestTheNewestFactsAreTheOnesRewritten(t *testing.T) {
+	t.Parallel()
 	texts := make([]string, 0, 205)
 	for index := range 205 {
 		texts = append(texts, fmt.Sprintf("the boat was moved on day %d", index+1))

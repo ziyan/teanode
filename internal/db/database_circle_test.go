@@ -25,6 +25,7 @@ func newCircleTestUser(t *testing.T, tx db.Transaction, username string) *models
 // stand: an admin is always left, and the last member leaving takes the
 // circle with them.
 func TestACircleKeepsAnAdminAndGoesWithItsLastMember(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -87,6 +88,7 @@ func TestACircleKeepsAnAdminAndGoesWithItsLastMember(t *testing.T) {
 // An invitation can be answered once, while it is still open, and a waiting
 // one is renewed rather than doubled.
 func TestAnInvitationIsAnsweredOnceAndWhileItIsOpen(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -146,6 +148,7 @@ func TestAnInvitationIsAnsweredOnceAndWhileItIsOpen(t *testing.T) {
 // Declining, withdrawing and being added by an operator each close the
 // invitation, and only accepting or being added puts anybody in.
 func TestOnlyAcceptingOrBeingAddedPutsAnybodyInACircle(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -196,6 +199,7 @@ func TestOnlyAcceptingOrBeingAddedPutsAnybodyInACircle(t *testing.T) {
 
 // Who shares a circle with whom is what later features authorize on.
 func TestWhoSharesACircle(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -252,6 +256,7 @@ func TestWhoSharesACircle(t *testing.T) {
 
 // Deleting an account leaves no circle without an admin or without members.
 func TestDeletingAnAccountLeavesNoCircleWithoutAnAdmin(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -285,6 +290,7 @@ func TestDeletingAnAccountLeavesNoCircleWithoutAnAdmin(t *testing.T) {
 // One person makes only so many circles, counting the ones they made that
 // still exist, and sends only so many invitations an hour.
 func TestCirclesAndInvitationsAreBoundedForOnePerson(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -357,6 +363,7 @@ func TestCirclesAndInvitationsAreBoundedForOnePerson(t *testing.T) {
 // group chat between the two, who then shared no circle, were both kept.
 // Leaving takes turns now, and the second leaving sees the first.
 func TestTwoPeopleLeavingTwoCirclesAtOnceLeaveNoShareOrGroupChatBetweenStrangers(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 
@@ -463,6 +470,7 @@ func TestTwoPeopleLeavingTwoCirclesAtOnceLeaveNoShareOrGroupChatBetweenStrangers
 // A circle's name is kept on one line when it is made and when it is renamed,
 // and the circle's chat is called the same.
 func TestACircleNameHasNoLineBreaks(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -492,6 +500,7 @@ func TestACircleNameHasNoLineBreaks(t *testing.T) {
 // (database_circle.go) ends it too and the table is listed here with what
 // ends it.
 func TestEveryKindOfShareIsEndedWhenACircleStopsMakingItPossible(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

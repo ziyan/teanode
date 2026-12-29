@@ -99,6 +99,7 @@ func newJournalDayWorld(t *testing.T) (*journalWorld, string, func(hour, minute 
 // never nulls, and a reader without a source's permission is told which
 // sections were left out.
 func TestReadJournalDayHoldsTheSourcesTheReaderMayRead(t *testing.T) {
+	t.Parallel()
 	world, day, _ := newJournalDayWorld(t)
 
 	data := world.run(t, world.ada, readJournalDayQuery, map[string]any{"day": day})
@@ -162,6 +163,7 @@ func TestReadJournalDayHoldsTheSourcesTheReaderMayRead(t *testing.T) {
 }
 
 func TestReadJournalDayRefusesWhatIsNotADayOrIsAhead(t *testing.T) {
+	t.Parallel()
 	world, _, _ := newJournalDayWorld(t)
 	tomorrow := time.Now().AddDate(0, 0, 2).Format(journal.DayLayout)
 	for name, attempt := range map[string]struct {
@@ -187,6 +189,7 @@ func TestReadJournalDayRefusesWhatIsNotADayOrIsAhead(t *testing.T) {
 // the reader may not read are not, and the narrative is stale once what the
 // day holds is not what it was written from.
 func TestReadJournalDayFindsMentionsAndKnowsWhenTheNarrativeIsStale(t *testing.T) {
+	t.Parallel()
 	world, day, at := newJournalDayWorld(t)
 
 	var digest string
@@ -256,6 +259,7 @@ func TestReadJournalDayFindsMentionsAndKnowsWhenTheNarrativeIsStale(t *testing.T
 
 // A week and a year are told from the days that were kept.
 func TestReadJournalPeriodAddsUpTheDaysThatWereKept(t *testing.T) {
+	t.Parallel()
 	world := newJournalWorld(t)
 	mood := func(level int) *int { return &level }
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {

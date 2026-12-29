@@ -153,6 +153,7 @@ func uploadHeaders(clientPhotoId string, configure func(*http.Request)) func(*ht
 }
 
 func TestPhotoUploadsAcceptASessionOrADevicePasswordThatGrantsPhotos(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	userId := world.person("uploader", models.PermissionPhotosUse)
 	world.person("session-only", models.PermissionPhotosUse)
@@ -204,6 +205,7 @@ func TestPhotoUploadsAcceptASessionOrADevicePasswordThatGrantsPhotos(test *testi
 }
 
 func TestPhotoUploadsNeedThePermissionAndTheService(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	world.person("allowed", models.PermissionPhotosUse)
 	world.person("not-allowed", models.PermissionCalendarUse)
@@ -222,6 +224,7 @@ func TestPhotoUploadsNeedThePermissionAndTheService(test *testing.T) {
 }
 
 func TestADevicePasswordIsNotAcceptedInTheClear(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	userId := world.person("clear-uploader", models.PermissionPhotosUse)
 	password := world.devicePassword(userId, true)
@@ -299,6 +302,7 @@ func readBody(test *testing.T, response *http.Response) string {
 }
 
 func TestPhotoMediaIsServedToItsOwnerOnly(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	ownerId := world.person("media-owner", models.PermissionPhotosUse)
 	world.person("media-other", models.PermissionPhotosUse)
@@ -406,6 +410,7 @@ func (self *photoWorld) ask(userId string, permissions []models.Permission, run 
 }
 
 func TestPhotoOperationsListReadTrashRestoreAndDelete(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	ownerId := world.person("operations-owner", models.PermissionPhotosUse)
 	otherId := world.person("operations-other", models.PermissionPhotosUse)
@@ -500,6 +505,7 @@ func TestPhotoOperationsListReadTrashRestoreAndDelete(test *testing.T) {
 }
 
 func TestPhotoLocationIsSearchedSetAndRemoved(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	ownerId := world.person("location-owner", models.PermissionPhotosUse)
 	otherId := world.person("location-other", models.PermissionPhotosUse)
@@ -585,6 +591,7 @@ func TestPhotoLocationIsSearchedSetAndRemoved(test *testing.T) {
 }
 
 func TestPhotoOperationsRefuseWithoutThePermissionOrTheService(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	userId := world.person("refused", models.PermissionCalendarUse)
 	world.ask(userId, []models.Permission{models.PermissionCalendarUse}, func(ctx context.Context) {
@@ -611,6 +618,7 @@ func TestPhotoOperationsRefuseWithoutThePermissionOrTheService(test *testing.T) 
 }
 
 func TestAConversationAttachmentIsSavedAsAPhotoOnlyByItsOwner(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	ownerId := world.person("attachment-owner", models.PermissionPhotosUse)
 	otherId := world.person("attachment-other", models.PermissionPhotosUse)
@@ -665,6 +673,7 @@ func errorsAs[T error](err error, target *T) bool {
 }
 
 func TestFindPhotosSaysWhichFilesTheServerHolds(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	ownerId := world.person("roles-owner", models.PermissionPhotosUse)
 	live := world.storePhoto(ownerId, "live", "live.heic", []byte("live original"), nil)
@@ -724,6 +733,7 @@ func TestFindPhotosSaysWhichFilesTheServerHolds(test *testing.T) {
 }
 
 func TestASignedPlaybackAddressServesRangesWithoutASession(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	ownerId := world.person("playback-owner", models.PermissionPhotosUse)
 	otherId := world.person("playback-other", models.PermissionPhotosUse)

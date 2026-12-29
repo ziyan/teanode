@@ -8,6 +8,7 @@ import (
 )
 
 func TestTruncateCountsCharacters(t *testing.T) {
+	t.Parallel()
 	if got := truncate("short", 10); got != "short" {
 		t.Errorf("short text should be untouched, got %q", got)
 	}
@@ -21,6 +22,7 @@ func TestTruncateCountsCharacters(t *testing.T) {
 }
 
 func TestTokenIdOf(t *testing.T) {
+	t.Parallel()
 	id := "01m1mx8xtz83gqrecae4pp00yt"
 	token := "tnt_" + id + "abcdefghijklmnop" + "0123456789abcdef"
 	if got := tokenIdOf(token); got != id {
@@ -34,6 +36,7 @@ func TestTokenIdOf(t *testing.T) {
 }
 
 func TestDeliverySummary(t *testing.T) {
+	t.Parallel()
 	deliveries := []*client.Delivery{
 		{Status: "delivered"}, {Status: "attempted"}, {Status: "delivered"},
 	}
@@ -46,6 +49,7 @@ func TestDeliverySummary(t *testing.T) {
 }
 
 func TestDomainName(t *testing.T) {
+	t.Parallel()
 	names := map[string]string{"01ABC": "example.com"}
 	if got := domainName(names, "01ABC"); got != "example.com" {
 		t.Errorf("got %q", got)

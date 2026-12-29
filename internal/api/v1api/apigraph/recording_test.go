@@ -29,6 +29,7 @@ func (unreadRecordingBody) Read([]byte) (int, error) { panic("unauthorized recor
 func (unreadRecordingBody) Close() error             { return nil }
 
 func TestRecordingUploadAuthorizesBeforeReadingMedia(test *testing.T) {
+	test.Parallel()
 	resolver := &graph{}
 	request := mux.SetURLVars(httptest.NewRequest(http.MethodPut, "/", nil), map[string]string{"mediaId": "invented", "partIndex": "0"})
 	request.Body = unreadRecordingBody{}
@@ -40,6 +41,7 @@ func TestRecordingUploadAuthorizesBeforeReadingMedia(test *testing.T) {
 }
 
 func TestRecordingHTTPUploadReceiptsPlaybackAndCookieProtection(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	spool, err := storage.Open(&storage.Settings{Directory: test.TempDir()})
@@ -173,6 +175,7 @@ func TestRecordingHTTPUploadReceiptsPlaybackAndCookieProtection(test *testing.T)
 }
 
 func TestRecordingByteRangesAreBounded(test *testing.T) {
+	test.Parallel()
 	for _, testCase := range []struct {
 		rangeHeader            string
 		offsetBytes, sizeBytes int64
@@ -192,6 +195,7 @@ func TestRecordingByteRangesAreBounded(test *testing.T) {
 }
 
 func TestRecordingAttachmentImportIsOwnedDurableAndIdempotent(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	files, err := storage.Open(&storage.Settings{Directory: test.TempDir()})

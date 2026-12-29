@@ -198,6 +198,7 @@ func isTapRefusal(message string) bool { return strings.Contains(message, api.Ta
 // sealed values; the setup is read back with what a device needs to unlock
 // and nothing that opens it.
 func TestPasswordsAreSetUpOnceByATap(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	device := newPasswordsDevice(test, world.ada)
 
@@ -248,6 +249,7 @@ func TestPasswordsAreSetUpOnceByATap(test *testing.T) {
 // audit log without the proof, and stops one person's tries without stopping
 // another's.
 func TestUnlockingPasswordsChecksTheProofAndLimitsTries(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -344,6 +346,7 @@ func TestUnlockingPasswordsChecksTheProofAndLimitsTries(test *testing.T) {
 // need a tap; the old passphrase stops working and the recovery key goes on
 // working until it is replaced.
 func TestChangingTheSecretsNeedsAProofAndATap(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	device := newPasswordsDevice(test, world.ada)
 	world.setUp(test, device)
@@ -405,6 +408,7 @@ func TestChangingTheSecretsNeedsAProofAndATap(test *testing.T) {
 // is refused in the words the device shows, another person's item is not
 // found, the kind stays, and a delete and a restore raise the revision.
 func TestSavingPasswordItemsChecksRevisionAndOwner(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -488,6 +492,7 @@ func TestSavingPasswordItemsChecksRevisionAndOwner(test *testing.T) {
 // key for someone not reached or for an old public key is refused, and
 // narrowing a share needs no tap.
 func TestSharingAPasswordItemWithAPersonInACircle(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben, cora := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben), newPasswordsDevice(test, world.cora)
 	world.setUp(test, ada)
@@ -616,6 +621,7 @@ func TestSharingAPasswordItemWithAPersonInACircle(test *testing.T) {
 // and then the member reads the item. A key for a person nobody shared with, or
 // for another person's item, is refused.
 func TestACircleShareListsAWaitingMemberUntilTheirKeyIsAdded(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -666,6 +672,7 @@ func TestACircleShareListsAWaitingMemberUntilTheirKeyIsAdded(test *testing.T) {
 // Leaving the circle that made a share possible ends it: the person reads
 // nothing and the owner's item no longer lists them.
 func TestLeavingTheCircleEndsAccessToASharedPasswordItem(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -704,6 +711,7 @@ func TestLeavingTheCircleEndsAccessToASharedPasswordItem(test *testing.T) {
 // stops being the agent's when it is turned off or deleted. The agent key is
 // made once and is a P-256 point.
 func TestLettingTheAgentUseAnItemNeedsATapAndRefusesCards(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada := newPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
@@ -758,6 +766,7 @@ func TestLettingTheAgentUseAnItemNeedsATapAndRefusesCards(test *testing.T) {
 // Erasing needs a tap and takes the setup and the items, and what was shared
 // with the person is no longer theirs to open.
 func TestErasingPasswordsNeedsATapAndTakesEverything(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -795,6 +804,7 @@ func TestErasingPasswordsNeedsATapAndTakesEverything(test *testing.T) {
 // What the audit log keeps about Passwords says what happened and never holds
 // a sealed value, a key or a proof.
 func TestThePasswordsAuditLogNeverHoldsASealedValue(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -838,6 +848,7 @@ func TestThePasswordsAuditLogNeverHoldsASealedValue(test *testing.T) {
 // The passphrase's iteration count is from 600000 to 10000000 when setting up
 // and when changing the passphrase, and nothing is stored when it is not.
 func TestThePassphraseIterationCountHasARange(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	device := newPasswordsDevice(test, world.ada)
 	for _, count := range []int{1, 100000, 599999, 10000001, 100000000} {
@@ -881,6 +892,7 @@ func TestThePassphraseIterationCountHasARange(test *testing.T) {
 // An item carries its owner's public key, for the owner and for the person it
 // is shared with, who opens the key sealed for them with it.
 func TestPasswordItemsCarryTheirOwnersPublicKey(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -906,6 +918,7 @@ func TestPasswordItemsCarryTheirOwnersPublicKey(test *testing.T) {
 // and for a key sealed for a key pair an ephemeral public key of 65 bytes that
 // starts with 04. A public key must be a point on the curve.
 func TestSealedValuesAreCheckedForTheirShape(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ben)
@@ -1021,6 +1034,7 @@ func TestSealedValuesAreCheckedForTheirShape(test *testing.T) {
 // are judged and the rest wait, however many arrive together. A right proof
 // gives its try back, so right proofs do not use up the allowance.
 func TestParallelWrongProofsAreLimited(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)

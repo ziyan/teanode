@@ -19,6 +19,7 @@ import (
 // moment it can be caught, because once the page is made every later
 // write goes to the wrong one.
 func TestAPageUnderAPageOfTheSameNameIsThatPage(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

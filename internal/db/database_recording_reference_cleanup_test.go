@@ -9,6 +9,7 @@ import (
 )
 
 func TestRevokedRecordingReferenceCleanupRetainsRefusalAndOwnership(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	reference := createConfirmedReference(test, fixture)
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {

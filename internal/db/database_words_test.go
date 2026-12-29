@@ -8,6 +8,7 @@ import (
 // A question is mostly words the question is made of. Searching for
 // those finds everything, and requiring them finds nothing.
 func TestSearchTextKeepsWhatTheQuestionIsAbout(t *testing.T) {
+	t.Parallel()
 	for _, row := range []struct {
 		query string
 		want  string
@@ -39,6 +40,7 @@ func TestSearchTextKeepsWhatTheQuestionIsAbout(t *testing.T) {
 // A name that could be mistaken for one of those words is kept: the cost
 // of dropping one is a page nobody can find by its own name.
 func TestSearchTextKeepsWordsThatAreAlsoNames(t *testing.T) {
+	t.Parallel()
 	for _, word := range []string{"Will", "May", "Can", "Mark", "Bill", "Rose", "Art"} {
 		if got := SearchText(word); got != word {
 			t.Errorf("SearchText(%q) = %q; a name is not a stop word", word, got)

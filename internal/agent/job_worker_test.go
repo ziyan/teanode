@@ -48,6 +48,7 @@ func newJobWorkerFixture(test *testing.T) *jobWorkerFixture {
 }
 
 func TestWorkerRetriesAfterRepeatedDeferrals(test *testing.T) {
+	test.Parallel()
 	fixture := newJobWorkerFixture(test)
 	claimCount := 0
 	fixture.worker.Register(models.AgentJobNoop, func(ctx context.Context, run *agent.Run) error {
@@ -76,6 +77,7 @@ func TestWorkerRetriesAfterRepeatedDeferrals(test *testing.T) {
 }
 
 func TestWorkerRecordsCancellationAfterShutdown(test *testing.T) {
+	test.Parallel()
 	fixture := newJobWorkerFixture(test)
 	hasStarted := make(chan struct{})
 	fixture.worker.Register(models.AgentJobNoop, func(ctx context.Context, run *agent.Run) error {

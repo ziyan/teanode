@@ -7,6 +7,7 @@ import (
 
 // The tool limits hold when the calls of a round arrive together.
 func TestCallAllowanceHoldsUnderConcurrentCalls(t *testing.T) {
+	t.Parallel()
 	run := &AskRun{settings: &AskSettings{CallLimits: map[string]int{"web_search": 12}}}
 	var mutex sync.Mutex
 	allowed := 0

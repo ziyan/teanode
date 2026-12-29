@@ -16,6 +16,7 @@ import (
 // missed it and whoever is on it has left; its line in the chat reads the
 // call as it now stands.
 func TestACallIsRungAnsweredAndEnded(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -104,6 +105,7 @@ func TestACallIsRungAnsweredAndEnded(t *testing.T) {
 // A call nobody answers is missed by everyone rung; one declined by the only
 // person rung ends as declined.
 func TestACallNobodyAnswersIsMissed(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -144,6 +146,7 @@ func TestACallNobodyAnswersIsMissed(t *testing.T) {
 // once an answered call ends, is claimed by one server, becomes a recording
 // once, and ends once.
 func TestACallsTranscriptIsAskedAndKept(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

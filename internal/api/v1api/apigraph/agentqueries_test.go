@@ -28,6 +28,7 @@ const agentDirectory = "../../../agent"
 var documentPattern = regexp.MustCompile(`^(query|mutation)\s*[({]`)
 
 func TestTheAgentDocumentsMatchTheSchema(t *testing.T) {
+	t.Parallel()
 	schema := buildSchemaForValidation(t)
 	documents := readAgentDocuments(t)
 	if len(documents) < 30 {

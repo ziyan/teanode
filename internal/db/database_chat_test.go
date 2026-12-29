@@ -47,6 +47,7 @@ func conversationOf(t *testing.T, tx db.Transaction, user *models.User, chatId s
 // on, and a conversation of their own for the chat; opening a chat with the
 // same person again is the same chat.
 func TestADirectChatIsOneChatWithAConversationForEachPerson(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -85,6 +86,7 @@ func TestADirectChatIsOneChatWithAConversationForEachPerson(t *testing.T) {
 // conversation's rows and nobody else's, by time; the unread count is what
 // others said since their read mark, and never goes back.
 func TestAChatIsReadWithOnlyTheReadersOwnRowsAndCountsWhatIsUnread(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -174,6 +176,7 @@ func TestAChatIsReadWithOnlyTheReadersOwnRowsAndCountsWhatIsUnread(t *testing.T)
 // A member added later reads from then on; one who left reads up to then and
 // can say nothing more; coming back starts their reading afresh.
 func TestAGroupChatShowsAMemberOnlyWhatWasSaidWhileTheyWereIn(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -247,6 +250,7 @@ func TestAGroupChatShowsAMemberOnlyWhatWasSaidWhileTheyWereIn(t *testing.T) {
 // The people of a direct chat, or of a circle's chat, are not chosen: only a
 // group's are.
 func TestOnlyAGroupChatsPeopleAreChosen(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -296,6 +300,7 @@ func TestOnlyAGroupChatsPeopleAreChosen(t *testing.T) {
 // A circle's chat is made with the circle and follows its members, their
 // roles and its name, in the same transaction that changes the circle.
 func TestACircleChatFollowsTheCircle(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -395,6 +400,7 @@ func TestACircleChatFollowsTheCircle(t *testing.T) {
 // A circle made before chats existed gets its chat, with the members it has,
 // the first time a member's chats are looked at.
 func TestACircleThatHasNoChatGetsOne(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -434,6 +440,7 @@ func TestACircleThatHasNoChatGetsOne(t *testing.T) {
 // A deleted account's words stay, under the name it had, and the chat is
 // still readable by the others.
 func TestADeletedAccountKeepsItsNameInTheChat(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -488,6 +495,7 @@ func TestADeletedAccountKeepsItsNameInTheChat(t *testing.T) {
 // key clears author_agent_id, and without author_kind the message would read
 // as its owner's own words.
 func TestADeletedAgentsMessageStaysAnAgents(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -523,6 +531,7 @@ func TestADeletedAgentsMessageStaysAnAgents(t *testing.T) {
 // When a person's agent is deleted the chats they are in stop saying it reads
 // them or may be asked there, and the chats of the others are untouched.
 func TestADeletedAgentIsNotReadingOrAskableInAChat(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -564,6 +573,7 @@ func TestADeletedAgentIsNotReadingOrAskableInAChat(t *testing.T) {
 // owner's name, which the chat message keeps as it knew them, so it still
 // reads once the owner's account is gone.
 func TestAnAgentsMessageKeepsWhoseAgentItIs(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -618,6 +628,7 @@ func TestAnAgentsMessageKeepsWhoseAgentItIs(t *testing.T) {
 // and the name the chat keeps for them, which is what remains once the account
 // is gone, is the new one.
 func TestARenamedPersonIsRenamedInTheirChats(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -672,6 +683,7 @@ func TestARenamedPersonIsRenamedInTheirChats(t *testing.T) {
 // The files a person sent go with their account, and the messages they came
 // with stay: the file is marked removed instead of left as a link to nothing.
 func TestAFileSentByADeletedAccountIsMarkedRemoved(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -709,6 +721,7 @@ func TestAFileSentByADeletedAccountIsMarkedRemoved(t *testing.T) {
 // One reaction for each reactor on a message, replaced by reacting again and
 // taken away by an empty one; a message deleted has none and takes no more.
 func TestAChatMessageHasOneReactionForEachPerson(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -753,6 +766,7 @@ func TestAChatMessageHasOneReactionForEachPerson(t *testing.T) {
 
 // A reply is shown with what it replies to, and only to a message of its own chat.
 func TestAReplyQuotesAMessageOfItsOwnChat(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -786,6 +800,7 @@ func TestAReplyQuotesAMessageOfItsOwnChat(t *testing.T) {
 // level that is not one of the three, or a person not in the chat, is
 // refused.
 func TestAMembersNotificationLevelIsTheirsToChange(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -820,6 +835,7 @@ func TestAMembersNotificationLevelIsTheirsToChange(t *testing.T) {
 
 // What a message mentions is kept with it and read back.
 func TestAChatMessageKeepsWhomItMentions(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -855,6 +871,7 @@ func TestAChatMessageKeepsWhomItMentions(t *testing.T) {
 // the latest member joined. The owner's own turn keeps the owner's window.
 // Somebody who left no longer limits it.
 func TestAMemberTurnReadsOnlyWhatEveryCurrentMemberCouldRead(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -923,6 +940,7 @@ func TestAMemberTurnReadsOnlyWhatEveryCurrentMemberCouldRead(t *testing.T) {
 // leaving does: out of the group chats in which they now share a circle with
 // none of the others, and their agents stop reading the circle's chat.
 func TestADeletedCircleTakesItsMembersOutOfTheChatsItHeld(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -1005,6 +1023,7 @@ func TestADeletedCircleTakesItsMembersOutOfTheChatsItHeld(t *testing.T) {
 // A group chat holds only so many people, and one person starts only so many
 // in a day.
 func TestAGroupChatAndWhoStartsOneAreBounded(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -1060,6 +1079,7 @@ func TestAGroupChatAndWhoStartsOneAreBounded(t *testing.T) {
 // not in the order of their clocks. Here the identifier order is A, B, C and
 // the time order is A, C, B.
 func TestAChatCursorFollowsWhenMessagesWereStoredNotTheirIdentifiers(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	var chatId, firstId, secondId, thirdId string
@@ -1135,6 +1155,7 @@ func TestAChatCursorFollowsWhenMessagesWereStoredNotTheirIdentifiers(t *testing.
 // without a deadlock: joining takes each person's row, and takes them in the
 // order of their identifiers whatever order they were named in.
 func TestAddingTheSamePeopleToTwoGroupsInOppositeOrdersDoesNotDeadlock(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	const peopleCount = 14

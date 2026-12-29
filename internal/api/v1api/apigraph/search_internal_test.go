@@ -130,6 +130,7 @@ var searchEverything = []models.Permission{
 // A person who may use everything gets a group for each area that has the
 // word, in the fixed order, each result carrying what opens it.
 func TestSearchFindsTheWordInEveryAreaInTheFixedOrder(test *testing.T) {
+	test.Parallel()
 	world := newSearchWorld(test)
 	userId := world.person("search-everything", searchEverything...)
 	photoIds := world.fill(userId, "lanternfish")
@@ -176,6 +177,7 @@ func TestSearchFindsTheWordInEveryAreaInTheFixedOrder(test *testing.T) {
 // titled as the lists of conversations name it, and says it is the main one;
 // a named conversation keeps its own title.
 func TestSearchTitlesTheMainConversationAsMainChat(test *testing.T) {
+	test.Parallel()
 	world := newSearchWorld(test)
 	userId := world.person("search-main-chat", searchEverything...)
 	agent := world.giveAgent(userId, true)
@@ -228,6 +230,7 @@ func TestSearchTitlesTheMainConversationAsMainChat(test *testing.T) {
 // Five a group by default is the server's, one more than is shown is what
 // says there is more, and the areas asked for are the only ones searched.
 func TestSearchKeepsFewResultsPerAreaAndSaysThereIsMore(test *testing.T) {
+	test.Parallel()
 	world := newSearchWorld(test)
 	userId := world.person("search-limits", searchEverything...)
 	world.fill(userId, "lanternfish")
@@ -250,6 +253,7 @@ func TestSearchKeepsFewResultsPerAreaAndSaysThereIsMore(test *testing.T) {
 // An area the person may not use is left out and is not reported failed, and
 // nothing of anybody else's is found.
 func TestSearchLeavesOutWhatThePersonMayNotUseAndNeverReadsAnotherPersons(test *testing.T) {
+	test.Parallel()
 	world := newSearchWorld(test)
 	ownerId := world.person("search-owner", searchEverything...)
 	world.fill(ownerId, "lanternfish")
@@ -296,6 +300,7 @@ func TestSearchLeavesOutWhatThePersonMayNotUseAndNeverReadsAnotherPersons(test *
 
 // A service the operator has turned off is left out for everybody.
 func TestSearchLeavesOutAServiceThatIsOff(test *testing.T) {
+	test.Parallel()
 	world := newSearchWorld(test)
 	userId := world.person("search-service-off", searchEverything...)
 	world.fill(userId, "lanternfish")
@@ -319,6 +324,7 @@ func TestSearchLeavesOutAServiceThatIsOff(test *testing.T) {
 // The words mean themselves, an area that is not one is refused by name, and
 // a caller who is not signed in is refused.
 func TestSearchRefusesWhatItCannotRun(test *testing.T) {
+	test.Parallel()
 	world := newSearchWorld(test)
 	userId := world.person("search-refusals", searchEverything...)
 	world.fill(userId, "lanternfish")
@@ -345,6 +351,7 @@ func TestSearchRefusesWhatItCannotRun(test *testing.T) {
 // photos, the areas that need anything else are left out though the person
 // may use them.
 func TestTheAgentSearchesOnlyWhatItsLimitsAllow(test *testing.T) {
+	test.Parallel()
 	world := newSearchWorld(test)
 	userId := world.person("search-by-agent", searchEverything...)
 	world.fill(userId, "lanternfish")

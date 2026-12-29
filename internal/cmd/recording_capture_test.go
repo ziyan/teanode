@@ -6,6 +6,7 @@ import (
 )
 
 func TestRecordReadsAFileStandardInputOrTheMicrophone(test *testing.T) {
+	test.Parallel()
 	for _, testCase := range []struct {
 		input, device   string
 		isStdinTerminal bool

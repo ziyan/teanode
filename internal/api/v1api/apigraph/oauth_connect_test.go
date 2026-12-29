@@ -191,6 +191,7 @@ func (self *signInWorld) connectCodeWith(t *testing.T, credentialKind models.Cre
 // A phone app scans a code made where the person is signed in, and gets a
 // token for the whole API as them, once.
 func TestAnAppConnectsWithACodeAndGetsTheWholeAPI(test *testing.T) {
+	test.Parallel()
 	world := newSignInWorld(test)
 	appClient := world.register(test, "com.example.app:/oauth")
 	webClient := world.register(test, "https://app.example.com/callback")
@@ -224,6 +225,7 @@ func TestAnAppConnectsWithACodeAndGetsTheWholeAPI(test *testing.T) {
 // A code would travel in clear over plain http, so it is made only over https
 // or on the server's own machine.
 func TestNoCodeIsMadeOverPlainHTTP(test *testing.T) {
+	test.Parallel()
 	world := newSignInWorld(test)
 	world.host = "mail.example.com"
 	if _, errors := world.ask(test, `mutation { CreateOAuthConnectCode { connectLink } }`); len(errors) == 0 {
@@ -237,6 +239,7 @@ func TestNoCodeIsMadeOverPlainHTTP(test *testing.T) {
 // GraphQL refuses. (An installed app that names the API is the one exception;
 // see TestAnInstalledAppNamingTheAPISignsInToTheWholeAccount.)
 func TestTheConsentPageNeverGrantsTheWholeAPI(test *testing.T) {
+	test.Parallel()
 	world := newSignInWorld(test)
 	appClient := world.register(test, "com.example.app:/oauth")
 	const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
@@ -264,6 +267,7 @@ func TestTheConsentPageNeverGrantsTheWholeAPI(test *testing.T) {
 // a program on the web asking the same is refused before anybody is asked.
 // docs/decisions/20261011-an-installed-app-may-sign-in-with-a-password.md
 func TestAnInstalledAppNamingTheAPISignsInToTheWholeAccount(test *testing.T) {
+	test.Parallel()
 	world := newSignInWorld(test)
 	appClient := world.register(test, "com.example.app:/oauth")
 	const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
@@ -299,6 +303,7 @@ func TestAnInstalledAppNamingTheAPISignsInToTheWholeAccount(test *testing.T) {
 // An operator signed in as somebody cannot sign an app in to that person's
 // whole account: the app would go on as them after the impersonation ended.
 func TestAnImpersonatorCannotSignAnAppIn(test *testing.T) {
+	test.Parallel()
 	world := newSignInWorld(test)
 	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
 		operator, err := tx.CreateUser(&models.User{Username: "an-operator"})
@@ -336,6 +341,7 @@ func TestAnImpersonatorCannotSignAnAppIn(test *testing.T) {
 // token that works, but not one that approves a call or lends money. A renewal
 // is the same sign-in, so it keeps the kind.
 func TestOnlyASignInMadeAtATapGivesTheAppItsMark(test *testing.T) {
+	test.Parallel()
 	world := newSignInWorld(test)
 	appClient := world.register(test, teaNodeAppRedirectAddress)
 	const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
@@ -396,6 +402,7 @@ func TestOnlyASignInMadeAtATapGivesTheAppItsMark(test *testing.T) {
 // as a person's tap: another app's token works, but approves nothing that
 // needs a tap, though the person approved it on the dashboard.
 func TestAnotherAppsConsentIsNotAPersonsTap(test *testing.T) {
+	test.Parallel()
 	world := newSignInWorld(test)
 	const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
 	resource := "https://" + world.host + api.Prefix
@@ -432,6 +439,7 @@ func TestAnotherAppsConsentIsNotAPersonsTap(test *testing.T) {
 }
 
 func TestOnlyTheTeaNodeAppsAddressIsTheTeaNodeApp(test *testing.T) {
+	test.Parallel()
 	for redirects, expected := range map[string]bool{
 		"com.teanode.app:/oauth":                              true,
 		"com.example.app:/oauth":                              false,
@@ -454,6 +462,7 @@ func TestOnlyTheTeaNodeAppsAddressIsTheTeaNodeApp(test *testing.T) {
 // can collect a code and gets an ordinary token, and a renewal does not add
 // the mark either.
 func TestOnlyTheTeaNodeAppCollectsTheAppMarkWithAConnectCode(test *testing.T) {
+	test.Parallel()
 	world := newSignInWorld(test)
 	for name, redirect := range map[string]string{
 		"the TeaNode app":                         teaNodeAppRedirectAddress,
@@ -491,6 +500,7 @@ func TestOnlyTheTeaNodeAppCollectsTheAppMarkWithAConnectCode(test *testing.T) {
 // (one made before the mark was tied to the client, or by a client whose
 // addresses were edited) loses the mark when it is renewed.
 func TestARenewalDropsTheAppMarkOfAClientThatIsNotTheTeaNodeApp(test *testing.T) {
+	test.Parallel()
 	world := newSignInWorld(test)
 	otherClient := world.register(test, "com.example.app:/oauth")
 	_, value, refresh, err := world.authenticator.IssueAuthorizedToken(world.person.ID, "a test app", otherClient, "", models.ClientKindApp, time.Hour)
@@ -513,6 +523,7 @@ func TestARenewalDropsTheAppMarkOfAClientThatIsNotTheTeaNodeApp(test *testing.T)
 // in the TeaNode app, and only for the TeaNode app: the server says which
 // program that is.
 func TestTheConsentRequestSaysWhichProgramIsTheTeaNodeApp(test *testing.T) {
+	test.Parallel()
 	world := newSignInWorld(test)
 	resource := "https://" + world.host + api.Prefix
 	for name, redirect := range map[string]string{

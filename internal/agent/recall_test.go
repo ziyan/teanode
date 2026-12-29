@@ -13,6 +13,7 @@ import (
 // cannot be added. A row two searches both found beats one only the best
 // search found, in first place.
 func TestFusionPrefersWhatTwoSearchesAgree(t *testing.T) {
+	t.Parallel()
 	page := func(id string) *models.AgentNode { return &models.AgentNode{ID: id, Path: "topics/" + id} }
 
 	byMeaning := []*models.AgentNode{page("a"), page("b"), page("c")}
@@ -36,6 +37,7 @@ func TestFusionPrefersWhatTwoSearchesAgree(t *testing.T) {
 }
 
 func TestFusionOfFacts(t *testing.T) {
+	t.Parallel()
 	fact := func(id string) *models.AgentFact { return &models.AgentFact{ID: id, Text: id} }
 	ranked := fuseFacts(10, []*models.AgentFact{fact("x"), fact("y")}, []*models.AgentFact{fact("y")})
 	if len(ranked) != 2 || ranked[0].ID != "y" {
@@ -49,6 +51,7 @@ func TestFusionOfFacts(t *testing.T) {
 // fact was inferred still counts whole: of two found alike, the one the
 // person said comes first.
 func TestAgeBreaksTiesAndInferenceStillCounts(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	old, recent := now.AddDate(-6, 0, 0), now.Add(-24*time.Hour)
 	fact := func(id string, created time.Time, isInferred bool) *models.AgentFact {
@@ -88,6 +91,7 @@ func indexOfFact(facts []*models.AgentFact, id string) int {
 // cosine alone would merge them and lose one, so a shared name or number
 // is required where either sentence has one.
 func TestATwinHasToNameTheSameThing(t *testing.T) {
+	t.Parallel()
 	if !sharesAName("Reports to Alice on the platform team.", "Now works for Alice.") {
 		t.Fatalf("the same name in both: a twin")
 	}
@@ -125,6 +129,7 @@ func TestATwinHasToNameTheSameThing(t *testing.T) {
 // meaning. Nothing is folded across one, and neither the name check nor
 // the similarity is asked about it.
 func TestANegationIsSeen(t *testing.T) {
+	t.Parallel()
 	if !negates("She prefers tea.", "She no longer prefers tea.") {
 		t.Fatalf("one of the two says the opposite")
 	}
@@ -158,6 +163,7 @@ func TestANegationIsSeen(t *testing.T) {
 // enough of what it says to be worth the tokens -- inside a width, so a
 // long summary cannot push the rest of the index out of the prompt.
 func TestIndexLineFitsItsWidth(t *testing.T) {
+	t.Parallel()
 	node := &models.AgentNode{
 		Path: "people/alice-chen", Name: "Alice Chen",
 		Summary: "Runs the platform team at Acme. Joined in 2019 from a company nobody has heard of, and is the person to ask about anything that touches the fleet.",
@@ -196,6 +202,7 @@ func indexOf(haystack, needle string) int {
 // A fact says what it is when it is shown: that it was inferred rather
 // than said, and when it was true.
 func TestAFactSaysWhatItIs(t *testing.T) {
+	t.Parallel()
 	plain := &models.AgentFact{Text: "Runs the platform team."}
 	if plain.Line() != "Runs the platform team." {
 		t.Fatalf("a plain fact is its sentence: %q", plain.Line())

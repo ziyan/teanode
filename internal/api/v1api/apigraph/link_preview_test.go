@@ -121,6 +121,7 @@ func (self *avatarWorld) readLinkPreviews(t *testing.T, addresses ...string) []m
 }
 
 func TestAPageIsFetchedCleanedAndItsPictureServedFromHere(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site, site.URL+"/shop/chair?color=blue&gclid=abc123&utm_source=mail#reviews")
@@ -161,6 +162,7 @@ func TestAPageIsFetchedCleanedAndItsPictureServedFromHere(t *testing.T) {
 }
 
 func TestAPictureIsServedOnlyToASignedInReaderAndOnlyByAKeptName(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site, site.URL+"/page")
@@ -182,6 +184,7 @@ func TestAPictureIsServedOnlyToASignedInReaderAndOnlyByAKeptName(t *testing.T) {
 }
 
 func TestAKeptPreviewIsNotFetchedAgainUntilItIsOld(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site, site.URL+"/page", site.URL+"/page#section")
@@ -217,6 +220,7 @@ func TestAKeptPreviewIsNotFetchedAgainUntilItIsOld(t *testing.T) {
 }
 
 func TestAPageThatCannotBeReadIsRememberedAsUnavailable(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site, site.URL+"/missing")
@@ -243,6 +247,7 @@ func TestAPageThatCannotBeReadIsRememberedAsUnavailable(t *testing.T) {
 }
 
 func TestAPageWithoutAPictureStillHasACard(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site, site.URL+"/bare")
@@ -256,6 +261,7 @@ func TestAPageWithoutAPictureStillHasACard(t *testing.T) {
 }
 
 func TestWhatIsNotAWebAddressIsNotFetched(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site)
@@ -274,6 +280,7 @@ func TestWhatIsNotAWebAddressIsNotFetched(t *testing.T) {
 // The guarded fetcher is the default, and it refuses an address inside the
 // network this server sits in, so a link to one has no preview.
 func TestAnAddressInsideTheNetworkIsRefusedByDefault(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site, site.URL+"/page")
@@ -290,6 +297,7 @@ func TestAnAddressInsideTheNetworkIsRefusedByDefault(t *testing.T) {
 }
 
 func TestLinkPreviewQuestionsAreBounded(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site)
@@ -314,6 +322,7 @@ func TestLinkPreviewQuestionsAreBounded(t *testing.T) {
 }
 
 func TestOldLinkPreviewsAreRemovedWithTheirPictures(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site, site.URL+"/page", site.URL+"/other-page")
@@ -354,6 +363,7 @@ func TestOldLinkPreviewsAreRemovedWithTheirPictures(t *testing.T) {
 // The command line asks with a document of its own and the links as a
 // variable, as the dashboard and the iPhone app do; the server takes it.
 func TestTheDocumentTheClientsSendIsAcceptedWithTheLinksAsAVariable(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site, site.URL+"/page?gclid=1")
@@ -392,6 +402,7 @@ func TestTheDocumentTheClientsSendIsAcceptedWithTheLinksAsAVariable(t *testing.T
 // and drawing the card would send that to the link's site with no click: a link
 // is previewed only if somebody other than the agent wrote it.
 func TestALinkOnlyTheAgentWroteIsNeverFetched(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site)
@@ -416,6 +427,7 @@ func TestALinkOnlyTheAgentWroteIsNeverFetched(t *testing.T) {
 }
 
 func TestACachedPreviewIsNotGivenForALinkOnlyTheAgentWrote(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site, site.URL+"/page")
@@ -445,6 +457,7 @@ func TestACachedPreviewIsNotGivenForALinkOnlyTheAgentWrote(t *testing.T) {
 }
 
 func TestALinkARepliesToolShowedTheAgentIsPreviewed(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site)
@@ -457,6 +470,7 @@ func TestALinkARepliesToolShowedTheAgentIsPreviewed(t *testing.T) {
 }
 
 func TestALinkWithTrackingIsPreviewedWhenItsCleanedFormWasWritten(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site, site.URL+"/page")
@@ -466,6 +480,7 @@ func TestALinkWithTrackingIsPreviewedWhenItsCleanedFormWasWritten(t *testing.T) 
 }
 
 func TestAConversationOfSomebodyElseIsNotFound(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 	site := newLinkPreviewSite(t)
 	world.useLinkPreviewSite(t, site, site.URL+"/page")

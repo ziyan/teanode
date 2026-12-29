@@ -65,6 +65,7 @@ func newFeedWorld(t *testing.T) *feedWorld {
 // goal stands alone; the stack lists its three newest first; a stranger sees
 // none of it.
 func TestAGoalsNewsCardsStackAndNameTheGoal(t *testing.T) {
+	t.Parallel()
 	world := newFeedWorld(t)
 	var goalId string
 	world.within(world.person, func(ctx context.Context) {
@@ -158,6 +159,7 @@ func TestAGoalsNewsCardsStackAndNameTheGoal(t *testing.T) {
 // A post that changes a card by id keeps it where it stands, and a
 // malformed layout is refused as an invalid argument.
 func TestAPostCanChangeACardAndRefusesABadLayout(t *testing.T) {
+	t.Parallel()
 	world := newFeedWorld(t)
 	world.within(world.person, func(ctx context.Context) {
 		posted, err := world.resolver.PostAgentFeedItem(ctx, PostAgentFeedItemArguments{Title: "Weather", CoalesceKey: "weather"})
@@ -183,6 +185,7 @@ func TestAPostCanChangeACardAndRefusesABadLayout(t *testing.T) {
 // card goes, and each card is announced; restore brings back what the person
 // dismissed and not what a choice settled.
 func TestDismissingAndRestoringFeedCards(t *testing.T) {
+	t.Parallel()
 	world := newFeedWorld(t)
 	var strangerCardId string
 	world.within(world.stranger, func(ctx context.Context) {
@@ -267,6 +270,7 @@ func TestDismissingAndRestoringFeedCards(t *testing.T) {
 // The dismissed cards are a list of their own, a stack's cards each an
 // entry, and a withdrawn card is gone rather than dismissed.
 func TestTheDismissedCardsAndAWithdrawnCard(t *testing.T) {
+	t.Parallel()
 	world := newFeedWorld(t)
 	world.within(world.person, func(ctx context.Context) {
 		post := func(title, stackKey string) *AgentFeedItemView {
@@ -330,6 +334,7 @@ func TestTheDismissedCardsAndAWithdrawnCard(t *testing.T) {
 // refused as an invalid argument, and a camera still with no readable picture
 // is left off with a note while the card posts.
 func TestAPostCarriesChartsAndAnswersWhatItCut(t *testing.T) {
+	t.Parallel()
 	world := newFeedWorld(t)
 	world.within(world.person, func(ctx context.Context) {
 		value := 1200.5
@@ -374,6 +379,7 @@ func TestAPostCarriesChartsAndAnswersWhatItCut(t *testing.T) {
 // unresolving clears it; a goal's own turn, named by its conversation, may
 // resolve only a card it posted and never replaces the person's resolution.
 func TestResolvingAndUnresolvingACard(t *testing.T) {
+	t.Parallel()
 	world := newFeedWorld(t)
 	world.within(world.person, func(ctx context.Context) {
 		goal, err := world.resolver.StartAgentGoal(ctx, StartAgentGoalArguments{GoalTitle: "Watch the parcels", GoalDescription: "Tell me when a parcel is due."})
@@ -445,6 +451,7 @@ func TestResolvingAndUnresolvingACard(t *testing.T) {
 // the agent-command header. It changes the feed as the person's buttons and the
 // feed tool do: none of these is refused for being the agent's.
 func TestAnAgentCommandChangesTheFeedAsThePersonDoes(t *testing.T) {
+	t.Parallel()
 	world := newFeedWorld(t)
 	var feedItemId string
 	world.within(world.person, func(ctx context.Context) {
@@ -504,6 +511,7 @@ func TestAnAgentCommandChangesTheFeedAsThePersonDoes(t *testing.T) {
 // that turn's conversation: an action is recorded with it and starts no turn
 // of its own, and a conversation that is not the person's is refused.
 func TestACardAnsweredInATurnIsRecordedWithItsConversation(t *testing.T) {
+	t.Parallel()
 	world := newFeedWorld(t)
 	var strangerConversationId string
 	world.within(world.stranger, func(ctx context.Context) {
@@ -538,6 +546,7 @@ func TestACardAnsweredInATurnIsRecordedWithItsConversation(t *testing.T) {
 // dismiss instead, and withdrawing a card deletes the files of its pictures
 // once the deletion is committed.
 func TestWithdrawingACardKeepsWhatThePersonAnswered(t *testing.T) {
+	t.Parallel()
 	world := newFeedWorld(t)
 	files, err := storage.Open(&storage.Settings{Directory: t.TempDir()})
 	if err != nil {

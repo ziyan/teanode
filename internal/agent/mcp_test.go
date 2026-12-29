@@ -71,6 +71,7 @@ const foundRound = `{"id":"s3","model":"m","choices":[{"delta":{"content":"It is
 // A connected server's tools reach the person's conversation namespaced by
 // server: a read-only one runs without a card, any other stops at one.
 func TestConnectedServerToolsAreOfferedWithTheirRisk(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	remote, calls := fakeMCP(t)
@@ -151,6 +152,7 @@ func TestConnectedServerToolsAreOfferedWithTheirRisk(t *testing.T) {
 // Research: a message triage flagged gets notes from a headless turn that
 // may only read, and the notes land on the insight.
 func TestResearchWritesNotesOnTheInsight(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	model, requests := fakeModel(t, []string{`{"id":"r1","model":"m","choices":[{"delta":{"content":"The tracker says the parcel is in Hamburg, due Friday."},"finish_reason":"stop"}]}
@@ -267,6 +269,7 @@ func TestResearchWritesNotesOnTheInsight(t *testing.T) {
 // reaches the tool through the agent. A tool it says nothing about is
 // judged call by call.
 func TestAConnectedServersAnnotationsAreCarriedThrough(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	remote, _ := fakeMCP(t)

@@ -39,6 +39,7 @@ func findHeld(test *testing.T, database db.Database, holder, id string, notBefor
 
 // A held result is found by its holder only, with its text and its marks.
 func TestAHeldResultIsFoundByItsHolderOnly(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	now := time.Now()
@@ -61,6 +62,7 @@ func TestAHeldResultIsFoundByItsHolderOnly(test *testing.T) {
 // Keeping drops what is past its life, and the holder's oldest beyond its
 // bytes, however many results it holds, without touching another holder's.
 func TestKeepingAHeldResultEnforcesTheBounds(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	start := time.Now()
@@ -100,6 +102,7 @@ func TestKeepingAHeldResultEnforcesTheBounds(test *testing.T) {
 
 // All holders together hold at most the total bytes, the oldest going first.
 func TestKeepingAHeldResultBoundsTheTotalBytes(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	now := time.Now()

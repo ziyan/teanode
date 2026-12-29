@@ -54,6 +54,7 @@ func calendarEventFixture(test *testing.T) (db.Database, *graph, *api.Principal,
 }
 
 func TestCalendarEventAndInvitationAcceptanceRollBackTogether(test *testing.T) {
+	test.Parallel()
 	for _, failurePoint := range []string{"acceptance", "parent", "none"} {
 		test.Run(failurePoint, func(test *testing.T) {
 			database, resolver, principal, arguments, sender := calendarEventFixture(test)
@@ -102,6 +103,7 @@ func TestCalendarEventAndInvitationAcceptanceRollBackTogether(test *testing.T) {
 }
 
 func TestCalendarCancellationRollsBackWhenDeletionFails(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, sender := calendarEventFixture(test)
 	var saved *CalendarEventView
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -136,6 +138,7 @@ func TestCalendarCancellationRollsBackWhenDeletionFails(test *testing.T) {
 }
 
 func TestCalendarUnchangedSaveAndUIDReplayDoNotInviteAgain(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, sender := calendarEventFixture(test)
 	var saved *CalendarEventView
 	for iteration := range 3 {
@@ -164,6 +167,7 @@ func TestCalendarUnchangedSaveAndUIDReplayDoNotInviteAgain(test *testing.T) {
 }
 
 func TestCalendarUseDoesNotAuthorizeInvitationMail(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, sender := calendarEventFixture(test)
 	principal.Permissions = models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionCalendarUse}})
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -184,6 +188,7 @@ func TestCalendarUseDoesNotAuthorizeInvitationMail(test *testing.T) {
 // An event is marked private on save and the mark comes back on the event the
 // owner reads; a save that does not mention it leaves it, and false takes it away.
 func TestCalendarEventPrivateMarkRoundTrips(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, _ := calendarEventFixture(test)
 	arguments.Attendees = nil
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {

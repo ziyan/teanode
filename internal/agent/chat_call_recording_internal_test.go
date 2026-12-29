@@ -20,6 +20,7 @@ import (
 // at its offset from the answer, each naming its speaker; the call names the
 // recording, and the files the media server kept are gone.
 func TestATranscribedCallBecomesARecordingOfEachSpeaker(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	store, err := storage.Open(&storage.Settings{Directory: test.TempDir()})

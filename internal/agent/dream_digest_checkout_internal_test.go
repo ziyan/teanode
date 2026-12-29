@@ -14,6 +14,7 @@ import (
 // file from any of the checkouts under a folder was filed on the page of
 // whichever project there was best known.
 func TestAFileIsShownWithItsCheckout(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	provider := scriptedProvider([]string{`{"choices":[{"delta":{"content":"{}"},"finish_reason":"stop"}]}`})

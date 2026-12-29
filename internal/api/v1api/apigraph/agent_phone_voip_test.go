@@ -16,6 +16,7 @@ import (
 // A phone registers the token PushKit gave the app beside its ordinary one,
 // replaces it, and removes it, without touching the ordinary registration.
 func TestAPhoneRegistersAndReplacesItsVoIPRegistration(test *testing.T) {
+	test.Parallel()
 	world := newSignInWorld(test)
 	world.giveAnAgent(test)
 	appClient := world.register(test, "com.example.app:/oauth")

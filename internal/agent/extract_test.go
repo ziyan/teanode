@@ -30,6 +30,7 @@ import (
 // until the person says so, because a diary that fills itself from strangers'
 // messages is a diary nobody trusts.
 func TestAnAppointmentInTheWordsIsOfferedAndNotWritten(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

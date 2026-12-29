@@ -12,6 +12,7 @@ import (
 )
 
 func TestRecordingSpeakerCorrectionsOwnershipVersionsAndLearning(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -153,6 +154,7 @@ func TestRecordingSpeakerCorrectionsOwnershipVersionsAndLearning(test *testing.T
 }
 
 func TestRecordingReferencesRejectParentMismatchAndKeepRevocation(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	var chunk *models.RecordingAudioChunk
 	blob := &models.RecordingBlob{ID: db.RecordingAudioFileID(fixture.transcriptRun.ID, 0), BlobSizeBytes: 128, BlobSHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
@@ -280,6 +282,7 @@ func TestRecordingReferencesRejectParentMismatchAndKeepRevocation(test *testing.
 }
 
 func TestRecordingLearningRejectsStaleEvidenceAfterCorrection(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -345,6 +348,7 @@ func TestRecordingLearningRejectsStaleEvidenceAfterCorrection(test *testing.T) {
 }
 
 func TestRecordingLearningPreservesEqualTimeOverlappingStatements(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -393,6 +397,7 @@ func TestRecordingLearningPreservesEqualTimeOverlappingStatements(test *testing.
 }
 
 func TestRecordingRenameReconcilesEverySharedIdentitySourceAtomically(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -561,6 +566,7 @@ func TestRecordingRenameReconcilesEverySharedIdentitySourceAtomically(test *test
 }
 
 func TestRecordingDeletionReconcilesEvidenceAfterStoppingKnowledgeSource(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)

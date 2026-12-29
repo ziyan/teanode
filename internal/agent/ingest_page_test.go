@@ -35,6 +35,7 @@ func ingestionPageFixture(test *testing.T) (db.Database, *Agent, *Run, *models.A
 }
 
 func TestIngestionPageFailureRetainsContinuationForReplay(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	page := ingestPage{NextCursor: "next-page", Entries: []computer.ScanEntry{
 		{ExternalID: "first", Kind: "file", Hash: "first-hash", Text: "First searchable document."},
@@ -62,6 +63,7 @@ func TestIngestionPageFailureRetainsContinuationForReplay(test *testing.T) {
 }
 
 func TestIngestionAttachmentMetadataFailureDoesNotCompletePage(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	dbtest.Exec(test, database, `ALTER TABLE agent_document ADD CONSTRAINT fixture_attachment_refusal CHECK (external_id <> 'attachment')`)
 	failure := errors.New("fixture attachment unavailable")
@@ -75,6 +77,7 @@ func TestIngestionAttachmentMetadataFailureDoesNotCompletePage(test *testing.T) 
 }
 
 func TestDocumentReplacementClearsSymbolsAtomically(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	original := computer.ScanEntry{ExternalID: "fixture.go", Kind: "file", Hash: "original-hash", Text: "Original searchable content.", Symbols: []computer.ScanSymbol{{Symbol: "OriginalFunction", Kind: "function", Line: 1}}}
 	if _, err := worker.fileDocument(test.Context(), run, source, original, ""); err != nil {

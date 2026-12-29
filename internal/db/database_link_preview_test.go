@@ -13,6 +13,7 @@ import (
 // the row and says which picture file the old row named, so that the caller
 // removes only the file nobody names any more.
 func TestSavingALinkPreviewReplacesTheRowAndNamesTheOldPicture(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -55,6 +56,7 @@ func TestSavingALinkPreviewReplacesTheRowAndNamesTheOldPicture(t *testing.T) {
 }
 
 func TestALinkPreviewIsFoundByItsPictureFile(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -84,6 +86,7 @@ func TestALinkPreviewIsFoundByItsPictureFile(t *testing.T) {
 }
 
 func TestOldLinkPreviewsAreListedOldestFirstAndDeleted(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -125,6 +128,7 @@ func TestOldLinkPreviewsAreListedOldestFirstAndDeleted(t *testing.T) {
 // A reply of the agent's alone is not enough, since it can be made to carry
 // what the agent read.
 func TestALinkIsAllowedOnlyWhereSomebodyOtherThanTheAgentWroteIt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -180,6 +184,7 @@ func TestALinkIsAllowedOnlyWhereSomebodyOtherThanTheAgentWroteIt(t *testing.T) {
 }
 
 func TestALinkInAChatIsAllowedOnlyWhereAPersonWroteIt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

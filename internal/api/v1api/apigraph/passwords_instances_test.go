@@ -8,6 +8,7 @@ import (
 // The wrong proofs given to unlock Passwords are counted in the database, so a
 // second instance of the server shares the tries the first one has spent.
 func TestWrongProofsAreCountedAcrossInstances(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada := newPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)

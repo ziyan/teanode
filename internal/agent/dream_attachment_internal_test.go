@@ -326,6 +326,7 @@ func digested(t *testing.T, database db.Database, document *models.AgentDocument
 // one it chose ends the night with the model's words as its text, which
 // is what makes it searchable and quotable like any other document.
 func TestTheNightOpensWhatItChoseAndSaysWhyItLeftTheRest(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -412,6 +413,7 @@ func TestTheNightOpensWhatItChoseAndSaysWhyItLeftTheRest(t *testing.T) {
 // type, before anything is fetched, and the row says so the same way a
 // decline does.
 func TestAFileThatIsNotAPictureIsSkippedWithAReasonAndNeverSent(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -461,6 +463,7 @@ func TestAFileThatIsNotAPictureIsSkippedWithAReasonAndNeverSent(t *testing.T) {
 // script can shrink one before it is uploaded the answer is to leave it
 // with its reason on the row.
 func TestAPictureOverTheBoundIsSkippedWithItsReason(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -496,6 +499,7 @@ func TestAPictureOverTheBoundIsSkippedWithItsReason(t *testing.T) {
 // because nothing ever comes back for a document that says it was read.
 // Tomorrow asks again.
 func TestAModelThatFailsLeavesThePictureUntouched(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -536,6 +540,7 @@ func TestAModelThatFailsLeavesThePictureUntouched(t *testing.T) {
 
 // A night whose share of the day is gone asks nothing and breaks nothing.
 func TestANightWithNothingLeftToSpendOpensNothing(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -576,6 +581,7 @@ func TestANightWithNothingLeftToSpendOpensNothing(t *testing.T) {
 // the sentence about the name, the size, the kind and the words is the
 // true one and is what the row keeps.
 func TestAFileLeftWhileThereWasRoomSaysItWasJudged(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

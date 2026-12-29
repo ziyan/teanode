@@ -12,6 +12,7 @@ import (
 // A turn that ends with every step of the task list done clears the list;
 // one that ends with a step still open leaves it for the next turn.
 func TestATurnEndingWithEveryStepDoneClearsTheTaskList(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	var finished, unfinished *models.AgentConversation

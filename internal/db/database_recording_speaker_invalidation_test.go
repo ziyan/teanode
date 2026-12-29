@@ -131,6 +131,7 @@ func createReferenceDependent(test *testing.T, fixture *transcriptFixture, refer
 }
 
 func TestRecordingReferenceInvalidationReconcilesDependentMemory(test *testing.T) {
+	test.Parallel()
 	for _, mutation := range []string{"revoke", "rename", "delete", "remove", "split"} {
 		test.Run(mutation, func(test *testing.T) {
 			fixture := newTranscriptFixture(test)
@@ -249,6 +250,7 @@ func TestRecordingReferenceInvalidationReconcilesDependentMemory(test *testing.T
 }
 
 func TestRecordingReferenceAdmissionAndDeletionLockOrder(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	reference := createConfirmedReference(test, fixture)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -300,6 +302,7 @@ func TestRecordingReferenceAdmissionAndDeletionLockOrder(test *testing.T) {
 }
 
 func TestASpeakerNamedAfterASentVoiceSampleIsRecognized(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	reference := createConfirmedReference(test, fixture)
 	dependent := createReferenceDependent(test, fixture, reference)

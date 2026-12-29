@@ -129,6 +129,7 @@ func wasOffered(prompts []string, document *models.AgentDocument) bool {
 // document that carries an author, so no authorship could be worked out
 // from an archive at all.
 func TestACommitWithNoSizeIsPutToTheModelRatherThanStampedRead(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -160,6 +161,7 @@ func TestACommitWithNoSizeIsPutToTheModelRatherThanStampedRead(t *testing.T) {
 // bytes. A line of words is read, since a short document is exactly a
 // fact.
 func TestADocumentThatSaysNothingIsMarkedReadWithoutACall(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

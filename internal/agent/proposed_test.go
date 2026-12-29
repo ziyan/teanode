@@ -16,6 +16,7 @@ import (
 // somebody had told it. Its evidence was filed as a document too, so
 // anything that went looking for the document the id named found nothing.
 func TestAWalkedLinkIsProposedAndNotStated(t *testing.T) {
+	t.Parallel()
 	through := []string{"people/alice-chen — Alice Chen", "projects/portal — Portal", "things/latch — Latch"}
 	link := walkedLink("agent-1", "from-1", "to-1", models.EdgeWorksOn, "  led the controls work  ", through)
 
@@ -49,6 +50,7 @@ func TestAWalkedLinkIsProposedAndNotStated(t *testing.T) {
 // memory tool's link, the ingest's derived links, the dashboard's Link
 // dialog all leave it alone and mean it.
 func TestAnUnmarkedLinkIsReadAsStated(t *testing.T) {
+	t.Parallel()
 	stated := &models.AgentEdge{Relation: models.EdgeWorksOn}
 	if stated.Proposed() {
 		t.Fatal("a link nobody marked is one somebody stated")
@@ -59,6 +61,7 @@ func TestAnUnmarkedLinkIsReadAsStated(t *testing.T) {
 // so the claim is never flat, and whose guess it was at the end so the
 // person knows whom to disagree with.
 func TestAProposedLinkReadsAsAGuess(t *testing.T) {
+	t.Parallel()
 	edge := &models.AgentEdge{
 		Relation: models.EdgeRelatedTo,
 		FromPath: "people/alice-chen", FromName: "Alice Chen",
@@ -89,6 +92,7 @@ func TestAProposedLinkReadsAsAGuess(t *testing.T) {
 // related to Portal" -- and "perhaps" stands where that subject would, so
 // the "is" has to come out or the sentence reads "perhaps is related to".
 func TestAProposedLinkDropsTheDanglingIs(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		relation models.AgentEdgeRelation
 		want     string

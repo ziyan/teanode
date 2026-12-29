@@ -34,6 +34,7 @@ func wantDeparture(t *testing.T, got *time.Time, want time.Time) {
 // after it are far away: at the last position inside the place before the
 // first one outside, however the positions are batched or ordered.
 func TestAVisitTheMapSaysWasLeftEndsAtTheLastPositionInside(t *testing.T) {
+	t.Parallel()
 	base := time.Now().Add(-6 * 24 * time.Hour).UTC().Truncate(time.Second)
 	at := func(hours float64) string {
 		return base.Add(time.Duration(hours * float64(time.Hour))).Format(time.RFC3339)
@@ -73,6 +74,7 @@ func TestAVisitTheMapSaysWasLeftEndsAtTheLastPositionInside(t *testing.T) {
 // With no position inside the place after the arrival, the visit ends at the
 // first position outside.
 func TestAVisitWithNoPositionInsideEndsAtTheFirstOutside(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	base := time.Now().Add(-3 * 24 * time.Hour).UTC().Truncate(time.Second)
 	world.report(t, world.ada, "", visitInput("stale", 10, 20, base.Format(time.RFC3339), ""))
@@ -84,6 +86,7 @@ func TestAVisitWithNoPositionInsideEndsAtTheFirstOutside(t *testing.T) {
 // position a little outside the place's circle, and a position from before
 // the arrival do not end a visit.
 func TestAVisitIsNotEndedByDoubtfulPositions(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	base := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
 	at := func(minutes int) string { return base.Add(time.Duration(minutes) * time.Minute).Format(time.RFC3339) }
@@ -104,6 +107,7 @@ func TestAVisitIsNotEndedByDoubtfulPositions(t *testing.T) {
 // A closed visit is never touched, and a new arrival after the far positions
 // is its own visit.
 func TestAClosedVisitIsLeftAlone(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	base := time.Now().Add(-5 * time.Hour).UTC().Truncate(time.Second)
 	closedAt := base.Add(time.Hour)
@@ -114,6 +118,7 @@ func TestAClosedVisitIsLeftAlone(t *testing.T) {
 // A visit left open before this check existed is ended by the next position
 // the person sends, with nothing needing a migration.
 func TestAnOldOpenVisitIsEndedByTheNextPosition(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	base := time.Now().Add(-4 * 24 * time.Hour).UTC().Truncate(time.Second)
 	world.report(t, world.ada, pointInput(10, 20, base.Add(time.Hour).Format(time.RFC3339)), visitInput("stale", 10, 20, base.Format(time.RFC3339), ""))

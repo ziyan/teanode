@@ -31,6 +31,7 @@ func numberOfText(test *testing.T, text string) int64 {
 // An item is marked needsNewKey on the owner's view when access to it narrows,
 // the mark is the owner's alone, and only a re-key clears it.
 func TestAnItemShowsItNeedsANewKeyUntilItIsRekeyed(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -113,6 +114,7 @@ func shareKeyInputFor(itemId, itemKey string, recipient *models.User, device *pa
 // recipient's public key is not replaced, by it or by SetPasswordItemShares,
 // even by the owner's own token.
 func TestShareKeysNameTheItemKeyAndNeverReplaceAWorkingKey(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -156,6 +158,7 @@ func TestShareKeysNameTheItemKeyAndNeverReplaceAWorkingKey(test *testing.T) {
 // stored keys changed, so keys that are already there burn no numbers, and it
 // counts one write for each item it names.
 func TestAddingShareKeysBurnsRevisionsOnlyForWhatChanged(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -230,6 +233,7 @@ func TestAChangeToSeveralItemsCountsOneWriteForEach(test *testing.T) {
 // A refused SetPasswordItemShares (a key for somebody it does not reach, or
 // for an old public key) draws no revision number.
 func TestARefusedShareDrawsNoRevisionNumber(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben, cora := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben), newPasswordsDevice(test, world.cora)
 	world.setUp(test, ada)
@@ -257,6 +261,7 @@ func TestARefusedShareDrawsNoRevisionNumber(test *testing.T) {
 // Revisions are 64-bit: past the 32 bits a GraphQL Int holds, saves and
 // listings still answer, and sinceRevision takes the same numbers.
 func TestRevisionsPassTheThirtyTwoBitRange(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada := newPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
@@ -289,6 +294,7 @@ func TestRevisionsPassTheThirtyTwoBitRange(test *testing.T) {
 // A document that lists Passwords items more than once is refused, and a
 // second listing for a person while their first is running is turned away.
 func TestPasswordsAreListedOnceAtATime(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -327,6 +333,7 @@ func TestPasswordsAreListedOnceAtATime(test *testing.T) {
 // Turned-away unlock tries write one audit row for each person in five
 // minutes, not one each.
 func TestTurnedAwayUnlockTriesWriteOneAuditRowInFiveMinutes(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada := newPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
@@ -360,6 +367,7 @@ func TestTurnedAwayUnlockTriesWriteOneAuditRowInFiveMinutes(test *testing.T) {
 // A token saving over an edit the person made a few minutes ago does not lose
 // the edit, whatever is kept from the hour before.
 func TestATokenSaveRightAfterAnEditKeepsTheEdit(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada := newPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
@@ -392,6 +400,7 @@ func TestATokenSaveRightAfterAnEditKeepsTheEdit(test *testing.T) {
 // come between two of them: the share is then refused, as one with a person
 // who shares no circle is, and nothing else is.
 func TestADocumentThatSavesThenSharesDoesNotDeadlockWithLeavingACircle(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)

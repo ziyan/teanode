@@ -15,6 +15,7 @@ import (
 // takers asks first, and again once the interval is over; a turn taken in
 // work that rolled back is given back.
 func TestAThrottleIsTakenOncePerInterval(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -76,6 +77,7 @@ func TestAThrottleIsTakenOncePerInterval(test *testing.T) {
 // A rate limit's bucket is one for every taker: its capacity is spent once,
 // whoever spends it, and refills at its rate.
 func TestARateLimitBucketIsSharedByEveryTaker(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -133,6 +135,7 @@ func TestARateLimitBucketIsSharedByEveryTaker(test *testing.T) {
 // A session lock is held by one holder at a time across connections, and
 // let go when released.
 func TestASessionLockHasOneHolder(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -162,6 +165,7 @@ func TestASessionLockHasOneHolder(test *testing.T) {
 // A turn is running until it is cut or its instance goes quiet; then it is
 // claimed by one claimer, once.
 func TestACutTurnIsClaimedOnce(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -233,6 +237,7 @@ func TestACutTurnIsClaimedOnce(test *testing.T) {
 // Spending more than a bucket holds puts it into debt, at most its capacity
 // deep, so that work that cost several tokens waits for all of them.
 func TestSpendingFromARateLimitBucketGoesIntoDebt(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 

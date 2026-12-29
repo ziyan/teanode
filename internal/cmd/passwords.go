@@ -653,7 +653,7 @@ func makePasswordsSetup(passphrase string) (*passwordsMade, error) {
 	if err != nil {
 		return nil, err
 	}
-	passphraseKey, err := passwords.DerivePassphraseKey(passphrase, salt, passwords.DefaultIterationCount)
+	passphraseKey, err := derivePassphraseKey(passphrase, salt, passwords.DefaultIterationCount)
 	if err != nil {
 		return nil, err
 	}
@@ -2329,7 +2329,7 @@ func runPasswordsChangePassphrase(ctx context.Context, command *cli.Command) err
 	if err != nil {
 		return err
 	}
-	passphraseKey, err := passwords.DerivePassphraseKey(newPassphrase, salt, passwords.DefaultIterationCount)
+	passphraseKey, err := derivePassphraseKey(newPassphrase, salt, passwords.DefaultIterationCount)
 	if err != nil {
 		return err
 	}

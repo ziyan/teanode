@@ -9,6 +9,7 @@ import (
 )
 
 func TestRecordingWorkerOperationsRequireAccountGrant(test *testing.T) {
+	test.Parallel()
 	resolver := &graph{}
 	operations := []func(context.Context) error{
 		func(ctx context.Context) error {

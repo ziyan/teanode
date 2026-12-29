@@ -14,6 +14,7 @@ import (
 // A link at the name of a private file is refused when it is opened, even one
 // to a file that would pass every check, and a pipe is not waited on.
 func TestReadPrivateFileRefusesALinkAndAPipe(test *testing.T) {
+	test.Parallel()
 	directory := test.TempDir()
 	target := filepath.Join(directory, "real.json")
 	if err := writePrivateFile(target, []byte("content")); err != nil {
@@ -38,6 +39,7 @@ func TestReadPrivateFileRefusesALinkAndAPipe(test *testing.T) {
 // others in the file, a file from before they were kept by server moves to the
 // server it names, and a key written for one server is not known to another.
 func TestKnownKeysAreKeptByServer(test *testing.T) {
+	test.Parallel()
 	directory := test.TempDir()
 	path := filepath.Join(directory, "passwords-keys-profile.json")
 	legacy := `{"server":"https://one.example.test","people":{"user-1":{"username":"ben","name":"Ben","publicKey":"key-one","confirmedAt":"2030-01-02T03:04:05Z"}}}`
@@ -93,6 +95,7 @@ func TestKnownKeysAreKeptByServer(test *testing.T) {
 // read as one key for each person: the confirmed key, shown as compared, else
 // the seen one.
 func TestKnownKeysFromTheConfirmedAndSeenVersionAreMerged(test *testing.T) {
+	test.Parallel()
 	path := filepath.Join(test.TempDir(), "passwords-keys-profile.json")
 	earlier := `{"servers":{"https://one.example.test":{` +
 		`"user-1":{"username":"ben","name":"Ben","confirmedPublicKey":"key-confirmed","confirmedAt":"2030-01-02T03:04:05Z","seenPublicKey":"key-seen","seenAt":"2030-01-01T03:04:05Z"},` +
@@ -121,6 +124,7 @@ func TestKnownKeysFromTheConfirmedAndSeenVersionAreMerged(test *testing.T) {
 // Several commands writing a key at the same moment each keep theirs: every
 // write reads the file again under the lock.
 func TestKnownKeysWrittenAtTheSameMomentAreAllKept(test *testing.T) {
+	test.Parallel()
 	directory := test.TempDir()
 	path := filepath.Join(directory, "passwords-keys-profile.json")
 	const writerCount = 12
@@ -156,6 +160,7 @@ func TestKnownKeysWrittenAtTheSameMomentAreAllKept(test *testing.T) {
 // complete; it never replaces a file that is there, and leaves nothing behind
 // when it fails.
 func TestExportFileIsPlacedWhenCompleteAndNeverOverAFile(test *testing.T) {
+	test.Parallel()
 	directory := test.TempDir()
 	target := filepath.Join(directory, "export.json")
 	if _, err := writeExportFile(target, "json", nil); err != nil {

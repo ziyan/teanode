@@ -15,6 +15,7 @@ import (
 // transcript resumes. A turn cut in two by a compaction is judged by all of
 // it.
 func TestAPrivateTurnBecomesOneMarker(t *testing.T) {
+	t.Parallel()
 	history := []llm.ChatMessage{
 		{Role: llm.RoleUser, Content: "read me the shed note", SourceID: "m1"},
 		{Role: llm.RoleAssistant, ToolCalls: []llm.ToolCall{{ID: "c1", Name: "passwords", Arguments: `{"action":"read_note"}`}}, SourceID: "m2"},
@@ -50,6 +51,7 @@ func TestAPrivateTurnBecomesOneMarker(t *testing.T) {
 // private. A run the person did not start must still not read it, and neither
 // must the note a later compaction writes from that history.
 func TestACompactionInsideAPrivateTurnStillHidesTheAnswer(t *testing.T) {
+	t.Parallel()
 	stored := []*models.AgentMessage{
 		{ID: "m1", Role: "user", Content: "read me the shed note"},
 		{ID: "m2", Role: "assistant", ToolCalls: []models.AgentToolCall{{ID: "c1", Name: "passwords", Arguments: `{"action":"read_note","item_id":"x"}`}}},

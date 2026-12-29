@@ -15,6 +15,7 @@ import (
 // spending category that is not theirs, writes nothing. An empty spending
 // category takes it away, and a rule made afterwards leaves them alone.
 func TestCategorizeTransactionsByPerson(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "bulk-categorize")
@@ -89,6 +90,7 @@ func TestCategorizeTransactionsByPerson(t *testing.T) {
 // leaving out the person's choices and the ones named; and priorities move
 // without the rules being applied in between.
 func TestSpendingRuleProposalQueries(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "bulk-proposal-queries")

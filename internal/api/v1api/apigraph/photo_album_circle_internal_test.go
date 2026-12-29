@@ -24,6 +24,7 @@ func albumTitles(albums []*models.PhotoAlbum) []string {
 // member or with another circle is not one of them, and nobody outside the
 // circle reads the list.
 func TestACirclesAlbumsAreItsOwnAndThoseSharedWithIt(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	adaId := world.person("circle-ada", models.PermissionPhotosUse)
 	benId := world.person("circle-ben", models.PermissionPhotosUse)

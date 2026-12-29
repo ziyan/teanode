@@ -124,6 +124,7 @@ func (self *impersonationWorld) login(t *testing.T, user *models.User) *http.Coo
 // signing in as one, and a person who manages groups cannot sign in as
 // anybody.
 func TestImpersonationNeedsToManageAccountsAndToHoldWhatTheyHold(t *testing.T) {
+	t.Parallel()
 	world := newImpersonationWorld(t)
 	start := func(user *models.User) string {
 		return `mutation { StartImpersonation(userId: "` + user.ID + `") { username impersonatorUsername } }`
@@ -158,6 +159,7 @@ func TestImpersonationNeedsToManageAccountsAndToHoldWhatTheyHold(t *testing.T) {
 // audit log; one they may not is refused; and nobody signs in as somebody
 // else from inside an impersonation.
 func TestAnImpersonationDoesWhatThePersonCan(t *testing.T) {
+	t.Parallel()
 	world := newImpersonationWorld(t)
 	if _, errors := world.ask(t, `mutation { CreateGroup(name: "Visited") { id } }`, world.person.Username, world.administrator.Username); len(errors) != 0 {
 		t.Fatalf("a change the person may make goes through: %v", errors)
@@ -188,6 +190,7 @@ func TestAnImpersonationDoesWhatThePersonCan(t *testing.T) {
 // An operator who may no longer manage accounts, or no longer holds what the
 // person holds, is not signed in as them any more, from the next request.
 func TestAnImpersonationEndsWhenTheOperatorMayNoLonger(t *testing.T) {
+	t.Parallel()
 	world := newImpersonationWorld(t)
 	ask := func() []string {
 		_, errors := world.ask(t, `query { GetSession { username } }`, world.person.Username, world.administrator.Username)

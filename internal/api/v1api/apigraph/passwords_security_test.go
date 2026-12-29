@@ -43,6 +43,7 @@ func lastRevisionOf(test *testing.T, world *passwordsWorld) string {
 // reaches (the rest wait), and ends or keeps the agent's use of it but never
 // begins it.
 func TestRekeyingAPasswordItemReplacesItsKeys(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben, cora := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben), newPasswordsDevice(test, world.cora)
 	world.setUp(test, ada)
@@ -172,6 +173,7 @@ func TestRekeyingAPasswordItemReplacesItsKeys(test *testing.T) {
 // A program with a token needs no tap to save an item, so it can save garbage
 // over one as often as it likes. The content from before the burst is kept.
 func TestGarbageSavedByATokenDoesNotEraseTheOriginal(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada := newPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
@@ -201,6 +203,7 @@ func TestGarbageSavedByATokenDoesNotEraseTheOriginal(test *testing.T) {
 // token could otherwise leave every device open for a week. Making it shorter,
 // or keeping it, does not.
 func TestLengtheningHowLongPasswordsStayUnlockedNeedsATap(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada := newPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
@@ -230,6 +233,7 @@ func TestLengtheningHowLongPasswordsStayUnlockedNeedsATap(test *testing.T) {
 // A person's items hold at most models.PasswordsBytesMost bytes of sealed text,
 // whoever saves them. The answer says what to do, and deleting makes room.
 func TestPasswordsRefuseMoreThanTheBytesAPersonMayKeep(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -295,6 +299,7 @@ func TestPasswordsRefuseMoreThanTheBytesAPersonMayKeep(test *testing.T) {
 // save that would keep a version are refused when it is full, while the person's
 // own taps are not, and deleting forever empties it.
 func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada := newPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)
@@ -484,6 +489,7 @@ func TestDeletedPasswordItemsAndKeptVersionsHaveTheirOwnAllowance(test *testing.
 // A save that is refused does not use up a revision number; the counter is
 // shared by everybody's items.
 func TestRefusedPasswordSavesDrawNoRevisionNumber(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada, ben := newPasswordsDevice(test, world.ada), newPasswordsDevice(test, world.ben)
 	world.setUp(test, ada)
@@ -566,6 +572,7 @@ func TestWritesToPasswordsAreLimitedForEachPerson(test *testing.T) {
 // token runs out of tries, and the person still unlocks on the dashboard. The
 // taps have their own tries, which run out for them alone.
 func TestWrongProofsFromATokenDoNotLockOutThePersonsTaps(test *testing.T) {
+	test.Parallel()
 	world := newPasswordsWorld(test)
 	ada := newPasswordsDevice(test, world.ada)
 	world.setUp(test, ada)

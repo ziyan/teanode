@@ -15,6 +15,7 @@ import (
 )
 
 func TestDeviceProfileRefusesUnsafeSelectionsWithoutCredentials(test *testing.T) {
+	test.Parallel()
 	fixture := newSetupProfileFixture(test)
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
 		user, err := transaction.GetUser(fixture.owner.User.ID)

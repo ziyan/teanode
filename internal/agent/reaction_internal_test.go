@@ -12,6 +12,7 @@ import (
 // the person's on its answer, its own on the person's words. A message
 // nobody reacted to reads as it always did.
 func TestTheHistoryNotesReactionsAfterTheirMessages(t *testing.T) {
+	t.Parallel()
 	stored := []*models.AgentMessage{
 		{ID: "m1", Role: "user", Content: "thanks, that fixed it", Reactions: []models.AgentMessageReaction{{Emoji: "🙏", ReactorKind: models.ReactorAgent}}},
 		{ID: "m2", Role: "assistant", Content: "Glad it worked.", Reactions: []models.AgentMessageReaction{{Emoji: "👍", ReactorKind: models.ReactorPerson}}},

@@ -18,6 +18,7 @@ import (
 // A piece of a message comes back as a WAV file in the voice the person chose.
 // With voice off the client is told, and reads on the device instead.
 func TestAPieceOfAMessageIsSaidInThePersonsVoice(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

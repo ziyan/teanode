@@ -15,6 +15,7 @@ import (
 // Server time is compared with server time, with the erase time cut to the
 // second, so a clock that is wrong on the phone changes nothing.
 func TestAReportAfterEraseIsNotStoredUnlessThePhoneKnowsOfTheErase(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
 	world.run(t, world.ada, healthEraseQuery, nil)
@@ -105,6 +106,7 @@ func TestAReportAfterEraseIsNotStoredUnlessThePhoneKnowsOfTheErase(t *testing.T)
 // day without the time is stored as received, and the phone's later time wins
 // inside one batch too.
 func TestALateResendOfADayDoesNotOverwriteANewerOne(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	stepsOn := func(sum float64, workedOutAt any) map[string]any {
 		fields := map[string]any{"quantityUnit": "count", "sumValue": sum}
@@ -145,6 +147,7 @@ func TestALateResendOfADayDoesNotOverwriteANewerOne(t *testing.T) {
 // arguments and its place in it counted from zero, after "invalid arguments",
 // which are the words the phone reads to split the batch.
 func TestARefusedReportNamesTheEntry(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	monday := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 	bad := stepSampleInput("bad", monday, 10)
@@ -172,6 +175,7 @@ func TestARefusedReportNamesTheEntry(t *testing.T) {
 // A page of readings does not start more than 100000 readings in: the database
 // would read and drop every one before it.
 func TestAReadingsPageCannotStartTooDeep(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
 	deep := map[string]any{"healthType": "stepCount", "limitCount": 1, "offset": 100000}
@@ -187,6 +191,7 @@ func TestAReadingsPageCannotStartTooDeep(t *testing.T) {
 // Kinds that only have day summaries count towards the 400 a person may have,
 // across reports.
 func TestKindsWithOnlyDaySummariesCountTowardsTheMost(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	days := func(from, to int) []any {
 		listed := make([]any, 0, to-from)
@@ -215,6 +220,7 @@ func TestKindsWithOnlyDaySummariesCountTowardsTheMost(t *testing.T) {
 // A phone that never got the answer to a delete sends the same identifiers
 // again and is answered the same, although the readings are gone.
 func TestADeleteSentAgainIsAnsweredTheSame(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
 	deleted := map[string]any{"deletedHealthSampleIds": []any{"steps-monday", "run-1"}}
@@ -229,6 +235,7 @@ func TestADeleteSentAgainIsAnsweredTheSame(t *testing.T) {
 // A route that arrives before its workout is named in the answer, so that the
 // phone keeps it queued, and stored once the workout is there.
 func TestARouteBeforeItsWorkoutIsNamed(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	monday := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 	route := map[string]any{"routes": []any{map[string]any{"healthSampleId": "run-1", "routePoints": []any{[]any{0, 10.5, 20.5, 3}}}}}
@@ -244,6 +251,7 @@ func TestARouteBeforeItsWorkoutIsNamed(t *testing.T) {
 
 // The count of a page is made only when it is asked for.
 func TestSamplesAreCountedOnlyWhenTheCountIsAsked(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	world.fill(t, world.ada)
 	without := world.run(t, world.ada, `query ($healthType: String!) { ListHealthSamples(healthType: $healthType, limitCount: 1) { nextOffset samples { healthSampleId } } }`,
@@ -261,6 +269,7 @@ func TestSamplesAreCountedOnlyWhenTheCountIsAsked(t *testing.T) {
 // agent may show, so they are held to the shapes HealthKit uses; numbers are
 // held to ones that still add up; and a person's kinds are bounded.
 func TestAReportIsHeldToTheShapesHealthKitUses(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	monday := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 	good := stepSampleInput("good", monday, 10)
@@ -331,6 +340,7 @@ func TestAReportIsHeldToTheShapesHealthKitUses(t *testing.T) {
 // A kind the table does not list is in the category "other" but is not shared
 // with it: it is shared once the table names it.
 func TestAnUnknownKindIsNotSharedWithTheOtherCategory(t *testing.T) {
+	t.Parallel()
 	world := newHealthWorld(t)
 	world.report(t, world.ada, map[string]any{"daySummaries": []any{
 		daySummaryInput("someNewReading", "2026-03-02", map[string]any{"averageValue": 5}),

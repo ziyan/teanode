@@ -60,6 +60,7 @@ func putAndNormalize(t *testing.T, tx db.Transaction, userId string, visit *mode
 // place, and the visit after that, does not take the later visit's departure
 // from it.
 func TestAnArrivalDeliveredLateKeepsALaterVisitToTheSamePlaceWhole(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -84,6 +85,7 @@ func TestAnArrivalDeliveredLateKeepsALaterVisitToTheSamePlaceWhole(t *testing.T)
 // put in order, after a visit at a third place, moves to before the visit it
 // was noticed in.
 func TestADepartureNoticedLateIsNotAVisitInsideAnother(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -143,6 +145,7 @@ func TestADepartureNoticedLateIsNotAVisitInsideAnother(t *testing.T) {
 // that visit's own, one at another place is a place they drove past. One long
 // after the visit before stays, as a visit whose arrival was missed.
 func TestADepartureMomentsAfterAVisitIsNoStop(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -193,6 +196,7 @@ func TestADepartureMomentsAfterAVisitIsNoStop(t *testing.T) {
 // a visit at another place, is no stop and does not end that visit; the place
 // it made is taken out with it, and a check-in there is kept.
 func TestAMomentsVisitInsideAnotherIsNoStop(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -245,6 +249,7 @@ func TestAMomentsVisitInsideAnotherIsNoStop(t *testing.T) {
 // A departure with no arrival a moment from the end of the visit before it,
 // to the same place, is that visit's end told twice, whichever comes first.
 func TestADepartureToldTwiceIsOneVisit(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -291,40 +296,45 @@ func TestADepartureToldTwiceIsOneVisit(t *testing.T) {
 // Whatever order the reports of four stays arrive in, one at a time, the
 // visits are the ones the person had.
 func TestVisitsDeliveredInAnyOrderEndUpAsTheyWereInOrder(t *testing.T) {
-	database, release := dbtest.AcquireDatabase(t)
-	defer release()
+	t.Parallel()
 	stays := []struct {
 		placeName         string
 		arrived, departed int
 	}{{"home", 0, 300}, {"work", 330, 600}, {"home", 630, 900}, {"gym", 930, 1000}}
-	random := rand.New(rand.NewSource(7))
-	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		for run := 0; run < 180; run++ {
-			userId := locationUser(t, tx, fmt.Sprintf("location-order-%d", run))
-			places := map[string]*models.Place{}
-			for index, name := range []string{"home", "work", "gym"} {
-				places[name] = locationPlace(t, tx, userId, name, 10.5+float64(index)/10)
-			}
-			var reports []*models.PlaceVisit
-			for index, stay := range stays {
-				key := fmt.Sprintf("stay-%d", index)
-				reports = append(reports, locationVisit(places[stay.placeName].ID, key, stay.arrived, -1), locationVisit(places[stay.placeName].ID, key, -1, stay.departed))
-			}
-			random.Shuffle(len(reports), func(left, right int) { reports[left], reports[right] = reports[right], reports[left] })
-			for _, report := range reports {
-				putAndNormalize(t, tx, userId, report)
-			}
-			got := fmt.Sprint(visitSpansOf(t, tx, userId))
-			if want := "[home 0-300 work 330-600 home 630-900 gym 930-1000]"; got != want {
-				t.Fatalf("run %d: the visits are %s, want %s", run, got, want)
-			}
-		}
-	})
+	for seed := range int64(6) {
+		t.Run(fmt.Sprintf("seed %d", seed), func(t *testing.T) {
+			t.Parallel()
+			random := rand.New(rand.NewSource(seed))
+			dbtest.RunTransaction(t, func(tx db.Transaction) {
+				for run := range 30 {
+					userId := locationUser(t, tx, fmt.Sprintf("location-order-%d", run))
+					places := map[string]*models.Place{}
+					for index, name := range []string{"home", "work", "gym"} {
+						places[name] = locationPlace(t, tx, userId, name, 10.5+float64(index)/10)
+					}
+					var reports []*models.PlaceVisit
+					for index, stay := range stays {
+						key := fmt.Sprintf("stay-%d", index)
+						reports = append(reports, locationVisit(places[stay.placeName].ID, key, stay.arrived, -1), locationVisit(places[stay.placeName].ID, key, -1, stay.departed))
+					}
+					random.Shuffle(len(reports), func(left, right int) { reports[left], reports[right] = reports[right], reports[left] })
+					for _, report := range reports {
+						putAndNormalize(t, tx, userId, report)
+					}
+					got := fmt.Sprint(visitSpansOf(t, tx, userId))
+					if want := "[home 0-300 work 330-600 home 630-900 gym 930-1000]"; got != want {
+						t.Fatalf("run %d: the visits are %s, want %s", run, got, want)
+					}
+				}
+			})
+		})
+	}
 }
 
 // The latest report is the latest of a position and the arrival or departure
 // of a visit.
 func TestTheLatestLocationReportIsTheLatestOfPositionsAndVisits(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

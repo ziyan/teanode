@@ -19,6 +19,7 @@ import (
 )
 
 func TestRecordingUploadDecodeAndWorkerEvidencePipeline(test *testing.T) {
+	test.Parallel()
 	if _, err := recording.NewAudioDecoder(test.Context()); err != nil {
 		if os.Getenv("TEANODE_RECORDING_DECODER_REQUIRED") == "1" {
 			test.Fatal(err)

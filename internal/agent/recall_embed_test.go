@@ -28,6 +28,7 @@ import (
 // was never going to read; the night does that now, two hundred at a
 // time, with nobody waiting.
 func TestATurnEmbedsItsQuestionOnce(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

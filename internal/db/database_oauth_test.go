@@ -47,6 +47,7 @@ func approval(test *testing.T, database db.Database, clientId, keyHash string, e
 // never named, so it is worth proving the stored list is the list that comes
 // back rather than assuming the encoding holds.
 func TestAClientAllowsOnlyTheAddressesItRegistered(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 
@@ -88,6 +89,7 @@ func TestAClientAllowsOnlyTheAddressesItRegistered(test *testing.T) {
 // be told yes. Taking it is a delete that returns the row, so the second
 // caller finds nothing however close behind the first it arrives.
 func TestAnApprovalIsSpentOnce(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 
@@ -119,6 +121,7 @@ func TestAnApprovalIsSpentOnce(test *testing.T) {
 
 // An approval past its moment is not collectable at all.
 func TestAnExpiredApprovalIsNotCollected(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 
@@ -139,6 +142,7 @@ func TestAnExpiredApprovalIsNotCollected(test *testing.T) {
 // Registration is open, so without this the table grows with every stranger
 // who ever pointed something at this server.
 func TestUnusedRegistrationsAreSweptAndApprovedOnesAreKept(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 
@@ -177,6 +181,7 @@ func TestUnusedRegistrationsAreSweptAndApprovedOnesAreKept(test *testing.T) {
 // The sweep used to remove every token a day after it expired, which made
 // renewal after expiry impossible after a day however long the window was.
 func TestAProgramsExpiredTokenIsKeptThroughItsRefreshWindow(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 
@@ -225,6 +230,7 @@ func TestAProgramsExpiredTokenIsKeptThroughItsRefreshWindow(test *testing.T) {
 
 // Retiring a token says whether this call did it.
 func TestRetiringATokenSaysWhoRetiredIt(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 
@@ -245,6 +251,7 @@ func TestRetiringATokenSaysWhoRetiredIt(test *testing.T) {
 
 // A reach is set, read back, moved and cleared.
 func TestAReachIsSetMovedAndCleared(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 
@@ -300,6 +307,7 @@ func TestAReachIsSetMovedAndCleared(test *testing.T) {
 // A token is renamed and its expiry moved or cleared; an app's tokens are
 // renamed and revoked together, and only that app's, and only the person's.
 func TestTokensAreChangedOneByOneAndByApp(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 
@@ -358,6 +366,7 @@ func TestTokensAreChangedOneByOneAndByApp(test *testing.T) {
 
 // A connect code signs in one phone, once, and only while it is fresh.
 func TestAConnectCodeIsSpentOnceAndOnlyWhileFresh(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 

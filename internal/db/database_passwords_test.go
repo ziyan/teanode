@@ -102,6 +102,7 @@ func mustSetPasswordItemShares(test *testing.T, tx db.Transaction, owner *models
 // hashes are not part of what the model sends anywhere, and a changed
 // passphrase replaces the first and leaves the recovery key alone.
 func TestPasswordsSetupIsOnceAndProofsAreChecked(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -197,6 +198,7 @@ func TestPasswordsSetupIsOnceAndProofsAreChecked(test *testing.T) {
 // another person's item is not found, an item keeps its kind, and a deleted
 // item can be restored and not saved.
 func TestSavingAPasswordItemChecksTheRevision(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -273,6 +275,7 @@ func TestSavingAPasswordItemChecksTheRevision(test *testing.T) {
 // The owner lists deleted items too, with the revisions since, and every
 // identifier of what is not deleted.
 func TestListingPasswordItemsSinceARevision(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -313,6 +316,7 @@ func TestListingPasswordItemsSinceARevision(test *testing.T) {
 // not share a circle with is not found, a key for somebody not reached or for
 // an old public key is refused, and taking the grantee away takes the key.
 func TestSharingAPasswordItemNeedsACircleAndAKey(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -455,6 +459,7 @@ func TestSharingAPasswordItemNeedsACircleAndAKey(test *testing.T) {
 // them, or the other members of a circle the owner is in, and only those who
 // may use Passwords, each with the public key they set up.
 func TestListingThePeopleAPasswordShareReaches(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -518,6 +523,7 @@ func TestListingThePeopleAPasswordShareReaches(test *testing.T) {
 // was made as waiting, and a member who leaves the circle is no longer
 // reached, loses the key and is not waited for.
 func TestACircleShareWaitsForMembersAndEndsWhenTheyLeave(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -589,6 +595,7 @@ func TestACircleShareWaitsForMembersAndEndsWhenTheyLeave(test *testing.T) {
 // A person who loses passwords:use is not reached, and gets the access back
 // with the same key when they have it again.
 func TestAPasswordShareNeedsPasswordsUseOnBothSides(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -640,6 +647,7 @@ func TestAPasswordShareNeedsPasswordsUseOnBothSides(test *testing.T) {
 // An item is the agent's to use only when the person turns it on with the key
 // sealed for the server's agent key, never a card, and not after a delete.
 func TestLettingTheAgentUseAPasswordItem(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -719,6 +727,7 @@ func TestLettingTheAgentUseAPasswordItem(test *testing.T) {
 
 // The server's agent key is made once.
 func TestThePasswordAgentKeyIsMadeOnce(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -744,6 +753,7 @@ func TestThePasswordAgentKeyIsMadeOnce(test *testing.T) {
 // the keys sealed for the person; their items shared with others go, and what
 // others shared with them waits for a new key.
 func TestErasingPasswords(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -785,6 +795,7 @@ func TestErasingPasswords(test *testing.T) {
 
 // Items deleted before the time are swept, with their shares, and no others.
 func TestSweepingDeletedPasswordItems(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -820,6 +831,7 @@ func TestSweepingDeletedPasswordItems(test *testing.T) {
 // own, for the owner and for the agent's listing, and the owner's for a person
 // the item is shared with, who needs it to open the key sealed for them.
 func TestPasswordItemsCarryTheirOwnersPublicKey(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -881,6 +893,7 @@ func lastPasswordRevision(test *testing.T, database db.Database) string {
 // keeps the content from before the burst and cannot push it out of the
 // history.
 func TestABurstOfSavesKeepsTheContentFromBeforeTheBurst(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -923,6 +936,7 @@ func TestABurstOfSavesKeepsTheContentFromBeforeTheBurst(test *testing.T) {
 // that the version before the newest goes, so the oldest stays for its 30
 // days, and the sweep and a later save forget what is older than that.
 func TestSavesSpreadOverHoursKeepTheOldestVersion(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -982,6 +996,7 @@ func TestSavesSpreadOverHoursKeepTheOldestVersion(test *testing.T) {
 // ErrPasswordsFull and draw no revision number; anything that does not make an
 // item larger is allowed, and deleting makes room at once.
 func TestPasswordsHoldAtMostABoundedNumberOfBytes(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -1071,6 +1086,7 @@ func TestPasswordsHoldAtMostABoundedNumberOfBytes(test *testing.T) {
 // ahead, a tap's save without keeping the version. Deleting an item forever
 // frees its bytes, and the allowance does not touch the room for items.
 func TestDeletedItemsAndKeptVersionsHaveAnAllowanceOfTheirOwn(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -1233,6 +1249,7 @@ func TestDeletedItemsAndKeptVersionsHaveAnAllowanceOfTheirOwn(test *testing.T) {
 // not for somebody else's item, a stale revision, a change of kind or a
 // deleted item.
 func TestRefusedPasswordChangesDrawNoRevision(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -1291,6 +1308,7 @@ func TestRefusedPasswordChangesDrawNoRevision(test *testing.T) {
 // key stored for a recipient and stores the given ones for the recipients the
 // item still reaches; a recipient reached and given none waits.
 func TestRekeyingAPasswordItem(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -1416,6 +1434,7 @@ func TestRekeyingAPasswordItem(test *testing.T) {
 // change cannot commit between the statements of one listing. In both the
 // device that continues from the answer misses nothing.
 func TestListingPasswordItemsNeverPassesAChangeInFlight(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
@@ -1516,6 +1535,7 @@ func TestListingPasswordItemsNeverPassesAChangeInFlight(test *testing.T) {
 // has no item the agent can use, whatever is switched on; the item comes back
 // with the permission.
 func TestTheAgentUsesNothingOfAnOwnerWhoMayNotUsePasswords(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 

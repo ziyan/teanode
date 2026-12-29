@@ -14,6 +14,7 @@ import (
 // and dropped again on the next pass, for ever. The byte means nothing in
 // text somebody reads; what is around it does.
 func TestADocumentIsKeptWhenItsTextCarriesANull(test *testing.T) {
+	test.Parallel()
 	entry := computer.ScanEntry{
 		Title: "ledger\x00.jsonl",
 		Text:  "a line\x00and the next",

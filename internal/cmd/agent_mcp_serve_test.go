@@ -41,6 +41,7 @@ func standingIn(test *testing.T, answer func(body string) (int, string)) (*clien
 // One message in, one line out, and the harness's own bytes reach the
 // server untouched.
 func TestThePipeCarriesAMessageEachWay(test *testing.T) {
+	test.Parallel()
 	connection, sent := standingIn(test, func(string) (int, string) {
 		// With the newline the server's own encoder puts on the end, which
 		// is what the pipe has to cope with.
@@ -71,6 +72,7 @@ func TestThePipeCarriesAMessageEachWay(test *testing.T) {
 // pipe must put nothing on the wire: a harness matches answers to requests
 // by id, and a message it did not ask for has no id to match.
 func TestANotificationPutsNothingOnThePipe(test *testing.T) {
+	test.Parallel()
 	connection, sent := standingIn(test, func(string) (int, string) {
 		return http.StatusAccepted, ""
 	})
@@ -91,6 +93,7 @@ func TestANotificationPutsNothingOnThePipe(test *testing.T) {
 
 // Several messages keep their order and stay one to a line.
 func TestMessagesKeepTheirOrderAndTheirLines(test *testing.T) {
+	test.Parallel()
 	answers := map[string]string{
 		"1": `{"jsonrpc":"2.0","id":1,"result":{"first":true}}`,
 		"2": `{"jsonrpc":"2.0","id":2,"result":{"second":true}}`,
@@ -128,6 +131,7 @@ func TestMessagesKeepTheirOrderAndTheirLines(test *testing.T) {
 // not be written onto the pipe: a harness reading it would report the
 // protocol as broken rather than the connection.
 func TestAnAnswerThatIsNotAMessageIsNotWrittenOnThePipe(test *testing.T) {
+	test.Parallel()
 	connection, _ := standingIn(test, func(string) (int, string) {
 		return http.StatusBadGateway, "<html><body>502 Bad Gateway</body></html>"
 	})
@@ -150,6 +154,7 @@ func TestAnAnswerThatIsNotAMessageIsNotWrittenOnThePipe(test *testing.T) {
 
 // A blank line between messages is not a message.
 func TestBlankLinesArePassedOver(test *testing.T) {
+	test.Parallel()
 	connection, sent := standingIn(test, func(string) (int, string) {
 		return http.StatusOK, `{"jsonrpc":"2.0","id":1,"result":{}}`
 	})

@@ -14,6 +14,7 @@ import (
 // currencies other than the euro convert through it; a currency nobody
 // published is named as having no rate.
 func TestExchangeRateFallsBackToTheLatestPublishedDay(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 

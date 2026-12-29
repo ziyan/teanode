@@ -84,6 +84,7 @@ func dependencyLinksOf(test *testing.T, database db.Database, agentId string) []
 // so any more, and a link the person drew stays whatever the build files
 // say.
 func TestCheckoutsAreLinkedByWhatTheirBuildFilesSay(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	if _, _, err := worker.fileComputerPage(test.Context(), run, source, exampleCheckouts(true, true), nil); err != nil {
 		test.Fatalf("fileComputerPage: %s", err)
@@ -136,6 +137,7 @@ func TestCheckoutsAreLinkedByWhatTheirBuildFilesSay(test *testing.T) {
 // What a checkout needs that is not a checkout here is one line on its
 // page, not a link to nowhere.
 func TestDependenciesThatAreNotCheckoutsAreCounted(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	if _, _, err := worker.fileComputerPage(test.Context(), run, source, exampleCheckouts(true, true), nil); err != nil {
 		test.Fatalf("fileComputerPage: %s", err)
@@ -172,6 +174,7 @@ func containsText(texts []string, wanted string) bool {
 
 // A remote is a host and a path whichever way it is written.
 func TestRemoteLocation(test *testing.T) {
+	test.Parallel()
 	for remote, want := range map[string][2]string{
 		"git@git.example.com:core/example-lib.git":             {"git.example.com", "core/example-lib"},
 		"https://git.example.com/core/example-lib.git":         {"git.example.com", "core/example-lib"},
@@ -191,6 +194,7 @@ func TestRemoteLocation(test *testing.T) {
 // to other checkouts by what they need; a part that goes is put away, and
 // its links go with it.
 func TestAMonoreposComponentsArePagesWithTheirOwnLinks(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	page := func(hasViewer bool) ingestPage {
 		components := []computer.RepositoryComponent{
@@ -287,6 +291,7 @@ func factTextsOf(test *testing.T, database db.Database, agentId, path string) []
 // nothing about dependencies, components or activity, and the links, the
 // component pages and the lines an earlier pass wrote from them stay.
 func TestAProfileFromAnOlderProgramLeavesWhatTheBuildFilesSaidAlone(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	page := exampleCheckouts(true, true)
 	application := page.Entries[0].Repository
@@ -330,6 +335,7 @@ func TestAProfileFromAnOlderProgramLeavesWhatTheBuildFilesSaidAlone(test *testin
 // page already belongs to keeps it; and a name both answer to finds
 // neither.
 func TestCheckoutsSharingADirectoryNameKeepTheirOwnPages(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	page := func() ingestPage {
 		return ingestPage{IsComplete: true, Entries: []computer.ScanEntry{
@@ -382,6 +388,7 @@ func TestCheckoutsSharingADirectoryNameKeepTheirOwnPages(test *testing.T) {
 // A Go module past its first major version, and a scoped npm package,
 // find the checkout by the word they end in.
 func TestVersionedAndScopedNamesFindTheirCheckouts(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	page := ingestPage{IsComplete: true, Entries: []computer.ScanEntry{
 		{ExternalID: "example-lib", Kind: "repository", Title: "example-lib", Repository: &computer.RepositoryProfile{
@@ -414,6 +421,7 @@ func TestVersionedAndScopedNamesFindTheirCheckouts(test *testing.T) {
 // A page the person filed where a component would go stays theirs: no
 // component line is written on it, and no link goes to or from it.
 func TestAComponentDoesNotTakeOverThePersonsPage(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
 		if _, err := tx.PutAgentNode(&models.AgentNode{AgentID: source.AgentID, Path: "projects/example-mono", Kind: models.NodeProject, Name: "example-mono"}); err != nil {

@@ -17,6 +17,7 @@ import (
 // not read taken out, and where the month is in the journal. A second night
 // leaves the page as it is.
 func TestTheTimelineWritesAMonthFromTheJournalWithoutAModel(t *testing.T) {
+	t.Parallel()
 	fixture := newJournalFixture(t, nil)
 	now := time.Now()
 	monthStart, _, err := journal.PeriodContaining(models.JournalPeriodMonth, journal.Today(fixture.run.Owner, now), "")
@@ -61,6 +62,7 @@ func TestTheTimelineWritesAMonthFromTheJournalWithoutAModel(t *testing.T) {
 // worker once an hour, and the weather is not asked about for a day with no
 // place.
 func TestTheWorkerRefreshesTheJournalsOfThoseWhoKeepOne(t *testing.T) {
+	t.Parallel()
 	fixture := newJournalFixture(t, nil)
 	asked := 0
 	fixture.worker.journalWeather = func(context.Context, float64, float64, string, string, bool) (*models.JournalWeather, error) {
@@ -109,6 +111,7 @@ func (self *phoneFixture) ask(t *testing.T, now time.Time) {
 // kind the phone gives five mood buttons to; not again the same day, and again
 // the next.
 func TestTheEveningQuestionIsSentOnceADay(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	fixture.askAt(t, "21:00")
 	zone := journal.Zone(fixture.owner)
@@ -142,6 +145,7 @@ func TestTheEveningQuestionIsSentOnceADay(t *testing.T) {
 // Health's is; one who turned the question off, or has no phone to ask, is not,
 // and a phone that chose only some kinds still hears it.
 func TestTheEveningQuestionIsNotSentAfterAMoodIsChosen(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	fixture.askAt(t, "21:00")
 	zone := journal.Zone(fixture.owner)

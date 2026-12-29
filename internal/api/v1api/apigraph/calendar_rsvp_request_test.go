@@ -12,6 +12,7 @@ import (
 )
 
 func TestInvitationRequestReplayPreservesLaterAnswer(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, itemId, original, sender := invitationAnswerFixture(test)
 	first := AnswerMailInvitationArguments{RequestID: "first-answer", ItemID: itemId, Answer: "ACCEPTED"}
 	for _, step := range []struct {
@@ -81,6 +82,7 @@ func TestInvitationRequestReplayPreservesLaterAnswer(test *testing.T) {
 }
 
 func TestInvitationRequestReceiptFailureRollsBackReplyAndAnswer(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, itemId, original, sender := invitationAnswerFixture(test)
 	dbtest.Exec(test, database, `ALTER TABLE calendar_request ADD CONSTRAINT reject_answer CHECK (operation <> 'answer')`)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {

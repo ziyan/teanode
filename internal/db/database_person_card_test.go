@@ -16,6 +16,7 @@ import (
 // out, and the copies of one mail a sender made by writing to each address are
 // one mail.
 func TestListMailWithAddressesMatchesWholeAddressesInEveryMailbox(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

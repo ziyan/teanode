@@ -161,6 +161,7 @@ func transferCategoryTotals(t *testing.T, tx db.Transaction, agentId string) str
 // transfer detection again afterwards changes nothing either, and the
 // reverse brings the marks back.
 func TestTransferMigrationKeepsTheTotals(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "transfer-migration")

@@ -128,6 +128,7 @@ func TestChangeListAddsWithoutRepeatingAndRemoves(test *testing.T) {
 // "END:VCARD\r" as the last line, which both formats reject. A correctly
 // written file was the one thing this could not read.
 func TestWhatIsPipedInLosesOnlyItsLastLineEnding(t *testing.T) {
+	t.Parallel()
 	for given, want := range map[string]string{
 		"BEGIN:VCARD\r\nEND:VCARD\r\n": "BEGIN:VCARD\r\nEND:VCARD",
 		"BEGIN:VCARD\nEND:VCARD\n":     "BEGIN:VCARD\nEND:VCARD",

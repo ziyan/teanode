@@ -12,6 +12,7 @@ import (
 // Two runs whose providers both numbered their first call "call_1" raise
 // two cards, and each is found, answered and closed on its own.
 func TestCardsWithTheSameCallIdInTwoRunsAreTwoCards(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	var agentId, conversationId string
@@ -63,6 +64,7 @@ func TestCardsWithTheSameCallIdInTwoRunsAreTwoCards(t *testing.T) {
 // What waits for the person is counted across every conversation of their
 // agent, newest first, and nothing of another agent's or already answered.
 func TestWaitingCardsAreCountedAcrossConversations(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -115,6 +117,7 @@ func TestWaitingCardsAreCountedAcrossConversations(t *testing.T) {
 // card waits that cannot be found or answered. One left from before that
 // did, with no conversation, is not counted either.
 func TestCardsOfADeletedConversationAreNotWaiting(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -165,6 +168,7 @@ func TestCardsOfADeletedConversationAreNotWaiting(t *testing.T) {
 // Scavenging old run conversations takes their cards too, and leaves the
 // cards of a conversation it keeps.
 func TestCardsOfAScavengedConversationAreNotWaiting(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

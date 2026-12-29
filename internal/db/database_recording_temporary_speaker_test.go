@@ -31,6 +31,7 @@ func timelineOf(test *testing.T, transaction db.Transaction, userId, recordingId
 // Speakers of a capture get a label of their own across pieces, the person can
 // name one, and they leave with the recording.
 func TestTemporarySpeakersAreLabeledNamedAndForgottenWithTheRecording(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixtureOfOrigin(test, models.RecordingOriginCapture)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -137,6 +138,7 @@ func TestTemporarySpeakersAreLabeledNamedAndForgottenWithTheRecording(test *test
 // A sample is only sent for the recording it was cut from, and the number of
 // speakers one recording can have is bounded.
 func TestTemporarySpeakersAreBoundedAndBelongToOneRecording(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixtureOfOrigin(test, models.RecordingOriginCapture)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -189,6 +191,7 @@ func TestTemporarySpeakersAreBoundedAndBelongToOneRecording(test *testing.T) {
 // A voice with no passage clean enough for a sample still gets a label, reads
 // as that label and can be named.
 func TestATemporarySpeakerWithoutASampleIsLabeledAndNamed(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixtureOfOrigin(test, models.RecordingOriginCapture)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -223,6 +226,7 @@ func TestATemporarySpeakerWithoutASampleIsLabeledAndNamed(test *testing.T) {
 // "This is me" without a name is the person's own identity under the name it
 // has, and the same request sent again is answered with the same passages.
 func TestThisIsMeRepeatedIsTheSameRequest(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixtureOfOrigin(test, models.RecordingOriginCapture)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -278,6 +282,7 @@ func TestThisIsMeRepeatedIsTheSameRequest(test *testing.T) {
 // Undoing a naming takes the name off every passage it named, given any one of
 // them; removing one correction takes it off that passage only.
 func TestANamingCanBeUndoneWholeOrOnePassage(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixtureOfOrigin(test, models.RecordingOriginCapture)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -360,6 +365,7 @@ func TestANamingCanBeUndoneWholeOrOnePassage(test *testing.T) {
 // Undoing the naming of a temporary speaker takes the name off the passages in
 // every piece it was named in, and a piece that comes later reads as the label.
 func TestUndoingATemporarySpeakerNamingReachesEveryPieceAndLaterOnes(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixtureOfOrigin(test, models.RecordingOriginCapture)
 	chunk, blob := fixture.createChunk(test)
 	pieceDigest := sha256.Sum256([]byte("second-wave-bytes"))
@@ -438,6 +444,7 @@ func TestUndoingATemporarySpeakerNamingReachesEveryPieceAndLaterOnes(test *testi
 }
 
 func TestTemporarySpeakerNamingOfReadsBothKeyShapes(test *testing.T) {
+	test.Parallel()
 	for _, fixture := range []struct{ key, speakerId, nameDigest string }{
 		{"temporary-speaker-s1-a1-1234abcd", "s1", "1234abcd"},
 		{"temporary-speaker-s1-a1-s2-1234abcd", "s1", "1234abcd"},

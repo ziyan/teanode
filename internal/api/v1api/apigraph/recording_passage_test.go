@@ -11,6 +11,7 @@ import (
 )
 
 func TestRecordingTranscriptPassageOffsetSchemaAndAuthorization(test *testing.T) {
+	test.Parallel()
 	schema := buildSchemaForValidation(test)
 	document, err := gqlparser.Parse(gqlparser.ParseParams{Source: `query ($recordingTranscriptRunId:String!,$passageStartMS:Int64!,$passageEndMS:Int64!){ReadRecordingTranscriptPassageOffset(recordingTranscriptRunId:$recordingTranscriptRunId,passageStartMS:$passageStartMS,passageEndMS:$passageEndMS)}`})
 	if err != nil {
@@ -31,6 +32,7 @@ func TestRecordingTranscriptPassageOffsetSchemaAndAuthorization(test *testing.T)
 }
 
 func TestRecordingResumeLearningSchemaAndAuthorization(test *testing.T) {
+	test.Parallel()
 	schema := buildSchemaForValidation(test)
 	document, err := gqlparser.Parse(gqlparser.ParseParams{Source: `mutation($recordingId:String!,$expectedSourceGeneration:Int64!){ResumeRecordingLearning(recordingId:$recordingId,expectedSourceGeneration:$expectedSourceGeneration){sourceGeneration hasAgent hasStoppedReading pendingDocumentCount knowledgeSource{id enabled}}}`})
 	if err != nil {

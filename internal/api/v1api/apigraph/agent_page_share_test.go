@@ -117,6 +117,7 @@ func (self *pageShareWorld) read(user *models.User, ownerId, path string, t *tes
 // A page that is not shared with the caller is not found, and so is a page
 // beside one that is, and a page under one is found.
 func TestASharedPageIsFoundOnlyWhereItIsShared(t *testing.T) {
+	t.Parallel()
 	world := newPageShareWorld(t)
 	world.share(t, "people/a", world.ben, false)
 
@@ -158,6 +159,7 @@ func TestASharedPageIsFoundOnlyWhereItIsShared(t *testing.T) {
 // The quotes are left out of what a reader is shown unless the owner shared
 // them, and the source is the owner's.
 func TestTheReaderSeesNoQuoteUnlessItIsShared(t *testing.T) {
+	t.Parallel()
 	world := newPageShareWorld(t)
 	world.share(t, "people/a", world.ben, false)
 	data, _ := world.read(world.ben, world.ada.ID, "people/a", t)
@@ -179,6 +181,7 @@ func TestTheReaderSeesNoQuoteUnlessItIsShared(t *testing.T) {
 // Who may share, list and take back: the owner of a page, with a person they
 // share a circle with, and nobody else.
 func TestOnlyTheOwnerSharesAndTakesBack(t *testing.T) {
+	t.Parallel()
 	world := newPageShareWorld(t)
 	shareId := world.share(t, "people/a", world.ben, false)
 
@@ -227,6 +230,7 @@ func TestOnlyTheOwnerSharesAndTakesBack(t *testing.T) {
 // A circle's share reaches its members, and leaving the circle ends the
 // reading at once.
 func TestACircleShareEndsWhenTheReaderLeaves(t *testing.T) {
+	t.Parallel()
 	world := newPageShareWorld(t)
 	world.call(t, world.ada, fmt.Sprintf(`mutation { ShareAgentPage(path: "people/a", granteeCircleId: %q) { id } }`, world.home))
 	if _, failures := world.read(world.ben, world.ada.ID, "people/a", t); len(failures) > 0 {
@@ -241,6 +245,7 @@ func TestACircleShareEndsWhenTheReaderLeaves(t *testing.T) {
 // The preview is what the share shows, for a person the owner could share
 // with, and nothing for anybody else.
 func TestThePreviewIsExactlyWhatTheShareShows(t *testing.T) {
+	t.Parallel()
 	world := newPageShareWorld(t)
 	selection := `page { path name opening isQuoteShared facts { number text evidenceSource evidenceQuote } edges { fromPath toPath } children { path } } reachedPageCount isReachedPageCountCut reachedPagePaths withheldFactCount`
 	previewed := world.call(t, world.ada, fmt.Sprintf(`query { PreviewAgentPageShare(path: "people/a", granteeUserId: %q) { %s } }`, world.ben.ID, selection))
@@ -284,6 +289,7 @@ func TestThePreviewIsExactlyWhatTheShareShows(t *testing.T) {
 // The owner is told how many facts a share keeps back for their evidence, and
 // the reader is shown none of them.
 func TestThePreviewCountsTheFactsAShareKeepsBack(t *testing.T) {
+	t.Parallel()
 	world := newPageShareWorld(t)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		ownerAgent, err := tx.GetAgentByUser(world.ada.ID)
@@ -319,6 +325,7 @@ func TestThePreviewCountsTheFactsAShareKeepsBack(t *testing.T) {
 
 // The reader lists the roots shared with them, grouped by who shared them.
 func TestTheReaderListsWhatIsSharedWithThem(t *testing.T) {
+	t.Parallel()
 	world := newPageShareWorld(t)
 	world.share(t, "people/a", world.ben, false)
 	world.share(t, "projects/private", world.ben, false)
@@ -337,6 +344,7 @@ func TestTheReaderListsWhatIsSharedWithThem(t *testing.T) {
 // what is shared with the caller, each hit saying whose it is, and nothing for
 // a person nothing is shared with.
 func TestTheReaderSearchesWhatIsSharedWithThem(t *testing.T) {
+	t.Parallel()
 	world := newPageShareWorld(t)
 	world.share(t, "people/a", world.ben, false)
 
@@ -372,6 +380,7 @@ func TestTheReaderSearchesWhatIsSharedWithThem(t *testing.T) {
 // A search says when it left hits out, and a first of nothing is the default
 // rather than one hit.
 func TestASharedSearchSaysWhenItLeftHitsOut(t *testing.T) {
+	t.Parallel()
 	world := newPageShareWorld(t)
 	world.share(t, "people/a", world.ben, false)
 

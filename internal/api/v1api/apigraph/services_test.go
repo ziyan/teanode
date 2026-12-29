@@ -12,6 +12,7 @@ import (
 )
 
 func TestDisabledCollectionsDoNotProvisionAndSyncNeedsNoMailbox(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	userId := dbtest.CreateUser(test, database, "sync-owner")
@@ -77,6 +78,7 @@ func TestDisabledCollectionsDoNotProvisionAndSyncNeedsNoMailbox(test *testing.T)
 // dashboard must be able to tell that from a server an operator set up for
 // Photos, so the capabilities say which of the two it is.
 func TestServiceCapabilitiesSayWhetherPhotosWasChosen(test *testing.T) {
+	test.Parallel()
 	for _, testCase := range []struct {
 		name            string
 		photos          config.HostedService

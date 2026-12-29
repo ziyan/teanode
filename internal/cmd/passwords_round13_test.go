@@ -51,6 +51,7 @@ func TestRekeyWithJSONKeepsTheWordsOffStandardOutput(test *testing.T) {
 }
 
 func TestARekeyPlanNamesTheNobodyCase(test *testing.T) {
+	test.Parallel()
 	plan := passwordsRekeyPlan{}
 	if words := plan.words(); words != "the new key goes to nobody but you; the agent gets none" {
 		test.Errorf("an empty plan says %q", words)

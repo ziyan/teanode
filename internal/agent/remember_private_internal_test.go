@@ -13,6 +13,7 @@ import (
 // read a note or made up a password in the person's Passwords: the names, sites
 // and user names of the items are not for memory or for a later run either.
 func TestWhichToolCallsArePrivate(t *testing.T) {
+	t.Parallel()
 	for name, test := range map[string]struct {
 		call      models.AgentToolCall
 		isPrivate bool
@@ -43,6 +44,7 @@ func TestWhichToolCallsArePrivate(t *testing.T) {
 // and its tools answered does not. That holds for a turn that only listed the
 // items too.
 func TestAFilingRunSkipsATurnThatReadANote(t *testing.T) {
+	t.Parallel()
 	message := func(id string, role llm.Role, content, toolName, arguments string) *models.AgentMessage {
 		found := &models.AgentMessage{ID: id, Role: string(role), Content: content}
 		if toolName != "" {
@@ -76,6 +78,7 @@ func TestAFilingRunSkipsATurnThatReadANote(t *testing.T) {
 // A conversation is not described from the turn that read a note or listed the
 // items, and is from one that did neither.
 func TestAConversationIsNotDescribedFromATurnThatReadANote(t *testing.T) {
+	t.Parallel()
 	read := []*models.AgentMessage{
 		{ID: "u1", Role: string(llm.RoleUser), Content: "Read me the shed note"},
 		{ID: "a1", Role: string(llm.RoleAssistant), ToolCalls: []models.AgentToolCall{{ID: "c1", Name: "passwords", Arguments: `{"action":"read_note"}`}}},
@@ -101,6 +104,7 @@ func TestAConversationIsNotDescribedFromATurnThatReadANote(t *testing.T) {
 // person said stays, in that turn and in the others. A window that starts
 // after the tool's answer is cut the same way.
 func TestAFilingRunSkipsWhatWasSaidInATurnThatReadASharedRecording(t *testing.T) {
+	t.Parallel()
 	messages := []*models.AgentMessage{
 		{ID: "u1", Role: string(llm.RoleUser), Content: "What did Sam decide in the standup?"},
 		{ID: "a1", Role: string(llm.RoleAssistant), ToolCalls: []models.AgentToolCall{{ID: "c1", Name: "recording", Arguments: `{"action":"get"}`}}},

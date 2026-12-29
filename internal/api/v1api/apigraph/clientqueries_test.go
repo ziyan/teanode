@@ -37,6 +37,7 @@ import (
 const clientDirectory = "../../../client"
 
 func TestTheClientQueriesMatchTheSchema(t *testing.T) {
+	t.Parallel()
 	schema := buildSchemaForValidation(t)
 
 	for _, operation := range readClientOperations(t) {

@@ -11,6 +11,7 @@ import (
 )
 
 func TestCalendarMetadataPreservesAgentGrantAndCallerRollback(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	userId := dbtest.CreateUser(test, database, "calendar-owner")

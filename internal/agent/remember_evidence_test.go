@@ -18,6 +18,7 @@ import (
 // said. The fact is kept, because the reading was real; what it loses is
 // the invented words and the claim to have been told.
 func TestAQuoteMustOccurInItsMessage(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorld(t, func(prompt string) string {
 		said := theirMessage.FindStringSubmatch(prompt)
 		if len(said) < 2 {
@@ -65,6 +66,7 @@ func TestAQuoteMustOccurInItsMessage(t *testing.T) {
 // page citing a message nobody can open is worse than a page that admits
 // it worked something out.
 func TestAFactCitingNothingHasNoEvidence(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorld(t, func(prompt string) string {
 		if !strings.Contains(prompt, "What to file") {
 			return `{"facts":[]}`
@@ -103,6 +105,7 @@ func TestAFactCitingNothingHasNoEvidence(t *testing.T) {
 // characters, and what the person said after that was never read and
 // never came back: the conversation was marked remembered.
 func TestTheEndOfALongMessageIsRead(t *testing.T) {
+	t.Parallel()
 	const ending = "the mooring fee is 412 euro a month"
 	world := newRememberWorld(t, func(prompt string) string {
 		if !strings.Contains(prompt, "What to file") {
@@ -145,6 +148,7 @@ func TestTheEndOfALongMessageIsRead(t *testing.T) {
 // that is not inventing anything, and a check that called it invention
 // would mark most of a night's work as the agent's own guesswork.
 func TestTheEvidenceCheckForgivesTypography(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorld(t, func(prompt string) string {
 		said := theirMessage.FindStringSubmatch(prompt)
 		if len(said) < 2 {

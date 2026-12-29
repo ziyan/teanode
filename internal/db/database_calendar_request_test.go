@@ -12,6 +12,7 @@ import (
 )
 
 func TestCalendarRequestMigrationPreservesEventAndMail(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	userId := dbtest.CreateUser(test, database, "calendar-owner")
@@ -63,6 +64,7 @@ func TestCalendarRequestMigrationPreservesEventAndMail(test *testing.T) {
 }
 
 func TestCalendarRequestPermissionMigrationReversesWithoutLosingIdentity(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -91,6 +93,7 @@ func TestCalendarRequestPermissionMigrationReversesWithoutLosingIdentity(test *t
 }
 
 func TestCalendarCancellationMigrationPreservesCompletedReceipts(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -126,6 +129,7 @@ func TestCalendarCancellationMigrationPreservesCompletedReceipts(test *testing.T
 }
 
 func TestCalendarMailWritePermissionMigrationPreservesReceipt(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {

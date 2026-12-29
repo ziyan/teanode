@@ -97,6 +97,7 @@ const rewrittenOpening = `{"summary": "A boat kept at the pier.", "same": []}`
 // A rename, an alias and a pin made while the model was answering stand:
 // the rewrite writes the opening and nothing else.
 func TestARewriteKeepsARenameMadeDuringIt(t *testing.T) {
+	t.Parallel()
 	page, _, _ := consolidateWhile(t, rewrittenOpening, func(tx db.Transaction, page *models.AgentNode, _ []*models.AgentFact) {
 		renamed := *page
 		renamed.Name, renamed.Aliases, renamed.Pinned = "Marigold the boat", []string{"the blue boat"}, true
@@ -114,6 +115,7 @@ func TestARewriteKeepsARenameMadeDuringIt(t *testing.T) {
 
 // A page archived while the model was answering stays archived.
 func TestARewriteKeepsAPageArchivedDuringIt(t *testing.T) {
+	t.Parallel()
 	page, _, _ := consolidateWhile(t, rewrittenOpening, func(tx db.Transaction, page *models.AgentNode, _ []*models.AgentFact) {
 		if retired, err := tx.RetireAgentNodes(page.AgentID, 1, time.Now().Add(time.Hour)); err != nil || retired == 0 {
 			t.Fatalf("RetireAgentNodes: %d %v", retired, err)
@@ -127,6 +129,7 @@ func TestARewriteKeepsAPageArchivedDuringIt(t *testing.T) {
 // A fact added while the model was answering is newer than the mark, so
 // the page is due again rather than never summarized.
 func TestAFactAddedDuringARewriteMakesThePageDueAgain(t *testing.T) {
+	t.Parallel()
 	_, _, isDue := consolidateWhile(t, rewrittenOpening, func(tx db.Transaction, page *models.AgentNode, _ []*models.AgentFact) {
 		if _, err := tx.AddAgentFact(&models.AgentFact{AgentID: page.AgentID, NodeID: page.ID, Kind: models.FactPlain, Text: "Marigold was repainted in April."}); err != nil {
 			t.Fatalf("AddAgentFact: %s", err)
@@ -140,6 +143,7 @@ func TestAFactAddedDuringARewriteMakesThePageDueAgain(t *testing.T) {
 // A merge of facts that changed while the model was answering is not
 // applied: the model judged what it was shown, not what is there now.
 func TestAMergeOfAFactChangedDuringTheRewriteIsSkipped(t *testing.T) {
+	t.Parallel()
 	_, facts, _ := consolidateWhile(t, `{"summary": "A boat.", "same": [[2, 1]]}`, func(tx db.Transaction, _ *models.AgentNode, facts []*models.AgentFact) {
 		if _, err := tx.UpdateAgentFact(facts[1].AgentID, facts[1].ID, func(fact *models.AgentFact) error {
 			fact.Text = "Marigold is moored at the pier in winter only."

@@ -288,8 +288,10 @@ type Agent struct {
 	// The same lock holds the cancel of each piece of background work
 	// running on this instance, by id, for a stop; and lastBackgroundSweep
 	// is when lost background work was last looked for.
-	backgroundMutex     sync.Mutex
-	backgroundInFlight  map[string]bool
+	backgroundMutex    sync.Mutex
+	backgroundInFlight map[string]bool
+	// wakeGather is backgroundWakeGather, but for a test that wakes often.
+	wakeGather          time.Duration
 	backgroundWakes     map[string]*backgroundWake
 	runningWork         map[string]context.CancelCauseFunc
 	lastBackgroundSweep time.Time
@@ -365,7 +367,7 @@ func New(settings *Settings) *Agent {
 	if settings.Tick <= 0 {
 		settings.Tick = 5 * time.Second
 	}
-	self := &Agent{settings: settings, handlers: map[models.AgentJobKind]Handler{}, presence: settings.Presence}
+	self := &Agent{settings: settings, handlers: map[models.AgentJobKind]Handler{}, presence: settings.Presence, wakeGather: backgroundWakeGather}
 	self.journalWeather = journal.NewWeatherFetcher(nil, journal.DefaultWeatherURLs)
 	if self.presence == nil {
 		self.presence = NewPresence()

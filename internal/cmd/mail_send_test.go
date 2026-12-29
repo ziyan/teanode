@@ -15,6 +15,7 @@ import (
 )
 
 func TestMailSendRetainsAnIdentifierForExplicitRetries(test *testing.T) {
+	test.Parallel()
 	for _, suppliedId := range []string{"", "fixture-request"} {
 		test.Run("identifier-"+suppliedId, func(test *testing.T) {
 			requests := make(chan map[string]any, 2)
@@ -84,6 +85,7 @@ func TestMailSendRetainsAnIdentifierForExplicitRetries(test *testing.T) {
 }
 
 func TestMailSubmissionChecksAcceptanceWithoutMessageInputs(test *testing.T) {
+	test.Parallel()
 	for _, result := range []string{`null`, `{"submissionId":"fixture-request","mailId":"accepted-mail","acceptedAt":"2020-01-01T00:00:00Z"}`} {
 		test.Run(result, func(test *testing.T) {
 			var lookupCount atomic.Int32

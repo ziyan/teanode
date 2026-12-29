@@ -41,6 +41,7 @@ func daySummary(healthType, summaryDay string, change func(*models.HealthDaySumm
 // the same HealthKit identifier are two readings, and a reading that cannot be
 // right is refused with nothing stored.
 func TestHealthSamplesAreStoredOnceAndKeptApartPerPerson(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -120,6 +121,7 @@ func TestHealthSamplesAreStoredOnceAndKeptApartPerPerson(t *testing.T) {
 // Deleting readings answers the kind and times of each, takes the route of a
 // workout with it, leaves the day summaries alone, and touches nobody else's.
 func TestDeletingHealthSamplesAnswersTheirTimesAndLeavesTheDays(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -193,6 +195,7 @@ func TestDeletingHealthSamplesAnswersTheirTimesAndLeavesTheDays(t *testing.T) {
 // A route needs the workout it is for, belongs to one person, and a second one
 // for the same workout replaces the first.
 func TestAHealthRouteNeedsItsWorkout(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -245,6 +248,7 @@ func TestAHealthRouteNeedsItsWorkout(t *testing.T) {
 // A day worked out on a phone whose clock is ahead does not hold the day:
 // later sends of it, with or without a time, replace it.
 func TestADayWorkedOutInTheFutureDoesNotHoldTheDay(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -290,6 +294,7 @@ func TestADayWorkedOutInTheFutureDoesNotHoldTheDay(t *testing.T) {
 // readings each day had, the lowest minimum and highest maximum are kept,
 // durations and the seconds of each category word are added.
 func TestHealthDaysAddUpIntoWeeksAndMonths(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -451,6 +456,7 @@ func TestHealthDaysAddUpIntoWeeksAndMonths(t *testing.T) {
 // The list of kinds has each kind a person has once, from readings or from
 // days, with the first and last day and the latest day's summary.
 func TestListingTheHealthTypesAPersonHas(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -536,6 +542,7 @@ func TestListingTheHealthTypesAPersonHas(t *testing.T) {
 // the time. Another person's Health and the person's own sharing and switch
 // are left.
 func TestErasingHealthDataOfOneKindAndOfAll(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

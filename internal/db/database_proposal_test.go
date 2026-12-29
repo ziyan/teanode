@@ -36,6 +36,7 @@ func proposalInsightFixture(test *testing.T) (db.Database, *models.MailInsight) 
 }
 
 func TestSortingPreservesAcceptedProposals(test *testing.T) {
+	test.Parallel()
 	database, stale := proposalInsightFixture(test)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		if _, err := transaction.LockMailInsight(stale.MailboxID, stale.MailID); err != nil {
@@ -65,6 +66,7 @@ func TestSortingPreservesAcceptedProposals(test *testing.T) {
 }
 
 func TestExtractionWaitsForProposalAcceptance(test *testing.T) {
+	test.Parallel()
 	database, original := proposalInsightFixture(test)
 	ctx, cancel := context.WithTimeout(test.Context(), 10*time.Second)
 	defer cancel()
@@ -110,6 +112,7 @@ func TestExtractionWaitsForProposalAcceptance(test *testing.T) {
 // offer again what the person already accepted or dismissed, but does add
 // what is new.
 func TestRereadingDoesNotOfferADecidedProposalAgain(test *testing.T) {
+	test.Parallel()
 	database, original := proposalInsightFixture(test)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		if err := transaction.ReplaceMailProposals(original.MailboxID, original.MailID, []models.MailProposal{

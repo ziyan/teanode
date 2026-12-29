@@ -19,6 +19,7 @@ import (
 // cannot win an argument with its source -- and then this path let it
 // retire the line the person had stated anyway.
 func TestARetirementNeedsAReplacementThatStandsUp(t *testing.T) {
+	t.Parallel()
 	stated := "My dentist is Dr Patel on Elm Street."
 	round := 0
 	world := newRememberWorld(t, func(prompt string) string {
@@ -81,6 +82,7 @@ func TestARetirementNeedsAReplacementThatStandsUp(t *testing.T) {
 // A page could be emptied by an answer carrying no facts at all, which is
 // the cheapest possible way for a bad round to do lasting damage.
 func TestARetirementWithNothingFiledRetiresNothing(t *testing.T) {
+	t.Parallel()
 	stated := "My dentist is Dr Patel on Elm Street."
 	round := 0
 	world := newRememberWorld(t, func(prompt string) string {
@@ -130,6 +132,7 @@ func TestARetirementWithNothingFiledRetiresNothing(t *testing.T) {
 // folded behind the first, which would at least have kept it; it was never
 // filed, and the page went on saying the older date.
 func TestTheSameWordsOnTwoDaysAreTwoEvents(t *testing.T) {
+	t.Parallel()
 	round := 0
 	world := newRememberWorld(t, func(prompt string) string {
 		said := theirMessage.FindStringSubmatch(prompt)

@@ -31,6 +31,7 @@ var appDocumentPattern = regexp.MustCompile(`(?s)static let (\w+) = """\n(.*?)\n
 var appSharedFieldsPattern = regexp.MustCompile(`\\\((\w+)\)`)
 
 func TestTheAppDocumentsMatchTheSchema(t *testing.T) {
+	t.Parallel()
 	paths, err := filepath.Glob(filepath.Join(appDocumentsDirectory, "*.swift"))
 	if err != nil || len(paths) == 0 {
 		t.Fatalf("cannot find the app's sources in %s: %v", appDocumentsDirectory, err)

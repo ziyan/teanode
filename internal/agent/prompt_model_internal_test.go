@@ -8,6 +8,7 @@ import (
 // The turn's prompt names the model the turn runs on, so the agent can say
 // which it is; with no model known it says nothing about one.
 func TestThePromptNamesTheModel(t *testing.T) {
+	t.Parallel()
 	data := map[string]any{"AgentName": "Tea", "PersonName": "Sam", "ServerName": "mail.example.com", "Language": "English", "Short": true}
 	data["Model"] = "a-provider:a-model"
 	named, err := render("ask.txt", data)

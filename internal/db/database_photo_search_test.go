@@ -46,6 +46,7 @@ func equalIds(left, right []string) bool {
 }
 
 func TestAPhotoIsFoundByAWordOfItsDescriptionOrTheWordsReadInIt(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-describer")
@@ -109,6 +110,7 @@ func TestAPhotoIsFoundByAWordOfItsDescriptionOrTheWordsReadInIt(test *testing.T)
 }
 
 func TestAPhotoIsFoundByItsPlaceFileNameAndCamera(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-place-owner")
@@ -155,6 +157,7 @@ func TestAPhotoIsFoundByItsPlaceFileNameAndCamera(test *testing.T) {
 }
 
 func TestAnAlbumsTitleIsPartOfWhatFindsItsPhotosUntilItIsRenamed(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-album-search-owner")
@@ -210,6 +213,7 @@ func TestAnAlbumsTitleIsPartOfWhatFindsItsPhotosUntilItIsRenamed(test *testing.T
 }
 
 func TestAMeaningFindsAPhotoTheWordsDoNotAndRanksTheNearestFirst(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-meaning-owner")
@@ -304,6 +308,7 @@ func TestAMeaningFindsAPhotoTheWordsDoNotAndRanksTheNearestFirst(test *testing.T
 }
 
 func TestSearchWordsAreCheckedAndTheTrashIsNotSearched(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-search-trash-owner")
@@ -334,6 +339,7 @@ func TestSearchWordsAreCheckedAndTheTrashIsNotSearched(test *testing.T) {
 // page the words fill is the words' alone, and a page they do not fill goes on
 // with the parts.
 func TestAPartOfAWordFindsAPhotoAfterThoseThatHaveTheWord(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "photo-parts-owner")

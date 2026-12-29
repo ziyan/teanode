@@ -9,6 +9,7 @@ import (
 // A skill's tools not loaded are one line in the prompt, naming each of
 // them, and any other tool keeps a line of its own.
 func TestDeferredSkillToolsShareALine(t *testing.T) {
+	t.Parallel()
 	lines := deferredCatalog([]*Tool{
 		{Name: "calendar", Description: "The person's calendar. More about it."},
 		{Name: "skill__weather__get_weather", Description: "Current weather."},
@@ -29,6 +30,7 @@ func TestDeferredSkillToolsShareALine(t *testing.T) {
 // the definition arrives with tool_search, and the line is only there so
 // the model knows the tool exists.
 func TestDeferredLineIsShort(t *testing.T) {
+	t.Parallel()
 	lines := deferredCatalog([]*Tool{
 		{Name: "finance", Description: "The person's money: " + strings.Repeat("their accounts, cards, loans and brokerages, ", 12) + "and more. Another sentence."},
 		{Name: "calendar", Description: "The person's calendar."},

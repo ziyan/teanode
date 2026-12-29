@@ -7,6 +7,7 @@ import (
 )
 
 func TestChangedAuditFields(t *testing.T) {
+	t.Parallel()
 	for _, testCase := range []struct {
 		name         string
 		resourceType models.AuditResourceType

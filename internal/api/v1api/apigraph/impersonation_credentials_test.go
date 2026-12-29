@@ -16,6 +16,7 @@ import (
 // visit: not a token, not a longer life for one, not a passkey, not an app
 // password. The person makes them; the same calls work for them.
 func TestAnImpersonatorMakesNoLastingCredential(test *testing.T) {
+	test.Parallel()
 	fixture := newSetupProfileFixture(test)
 	operatorId := dbtest.CreateUser(test, fixture.database, "an-operator")
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
@@ -66,6 +67,7 @@ func TestAnImpersonatorMakesNoLastingCredential(test *testing.T) {
 // same refusal: asking the person's agent for a token makes none, though
 // the person's own turn is not refused.
 func TestAnImpersonatorsAgentTurnMakesNoLastingCredential(test *testing.T) {
+	test.Parallel()
 	fixture := newSetupProfileFixture(test)
 	operatorId := dbtest.CreateUser(test, fixture.database, "an-operator")
 	var operator, owner *models.User

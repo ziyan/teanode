@@ -36,6 +36,7 @@ func (self *conversationReader) Offered() []*tools.Tool                  { retur
 func (self *conversationReader) Owner() *models.User                     { return nil }
 
 func TestCompactionDoesNotCarryAPrivateNote(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

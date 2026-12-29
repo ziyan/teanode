@@ -13,6 +13,7 @@ import (
 // that matters is the one a goal has been running with for hours, which a
 // test cannot sit through.
 func TestAGoalThatSaidNothingKeepsItsLastWait(t *testing.T) {
+	t.Parallel()
 	modified := time.Date(2026, 9, 17, 9, 0, 0, 0, time.UTC)
 	at := func(distance time.Duration) *models.AgentConversation {
 		next := modified.Add(distance)

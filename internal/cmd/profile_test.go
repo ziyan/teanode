@@ -196,6 +196,7 @@ func TestResolveTarget(t *testing.T) {
 }
 
 func TestHostOf(t *testing.T) {
+	t.Parallel()
 	for url, want := range map[string]string{
 		"https://mail.example.com":       "mail.example.com",
 		"mail.example.com":               "mail.example.com",

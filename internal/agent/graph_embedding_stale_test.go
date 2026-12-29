@@ -16,6 +16,7 @@ import (
 )
 
 func TestGraphEmbeddingRejectsChangedInputs(test *testing.T) {
+	test.Parallel()
 	for _, change := range []string{"page", "fact", "delete"} {
 		test.Run(change, func(test *testing.T) {
 			database, worker, _, source := ingestionPageFixture(test)

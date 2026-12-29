@@ -15,6 +15,7 @@ import (
 // evidence says when the message it came from was said, so a prompt can
 // say both: when it happened and when it was learned.
 func TestARememberedFactKnowsWhenItHappenedAndWhenItWasSaid(t *testing.T) {
+	t.Parallel()
 	world := newRememberWorld(t, func(prompt string) string {
 		if !strings.Contains(prompt, "What to file") {
 			return `{"facts":[]}`

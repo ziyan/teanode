@@ -65,6 +65,7 @@ var photosAllowed = []models.Permission{models.PermissionPhotosUse}
 // and is served the preview in place of the original, until the share includes
 // places. Everybody the album was not given to finds nothing, on every route.
 func TestASharedAlbumIsReadWithoutPlacesUntilTheShareIncludesThem(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	adaId := world.person("share-ada", models.PermissionPhotosUse)
 	benId := world.person("share-ben", models.PermissionPhotosUse)
@@ -223,6 +224,7 @@ func TestASharedAlbumIsReadWithoutPlacesUntilTheShareIncludesThem(test *testing.
 // Who may do what to an album, for every operation, and for the albums of two
 // kinds: a person's, shared directly at two levels, and a circle's.
 func TestWhoMayDoWhatToAPersonsAlbumAndACirclesAlbum(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	ids := map[string]string{}
 	for _, name := range []string{"owner", "viewer", "contributor", "member", "admin", "stranger", "guest"} {
@@ -423,6 +425,7 @@ func TestWhoMayDoWhatToAPersonsAlbumAndACirclesAlbum(test *testing.T) {
 // The faces in a shared photo are the owner's, with the names the owner gave,
 // and a picture of a face is served to whoever reads the photo.
 func TestTheFacesOfASharedPhotoAreTheOwnersAndTheirPicturesAreServed(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	adaId := world.person("faces-ada", models.PermissionPhotosUse)
 	benId := world.person("faces-ben", models.PermissionPhotosUse)
@@ -486,6 +489,7 @@ func unitVector() []float32 {
 // same blob when the share includes places, so that nothing new is stored, and
 // the preview the reader could see when it does not.
 func TestSavingASharedPhotoToTheLibrary(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	adaId := world.person("save-ada", models.PermissionPhotosUse)
 	benId := world.person("save-ben", models.PermissionPhotosUse)
@@ -645,6 +649,7 @@ func blobDigestOf(test *testing.T, world *photoWorld, photoId string) string {
 // Photos added to an album other people read are announced to their phones, once
 // per album every ten minutes.
 func TestPhotosAddedToASharedAlbumAreAnnouncedOncePerTenMinutes(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	adaId := world.person("notice-ada", models.PermissionPhotosUse)
 	benId := world.person("notice-ben", models.PermissionPhotosUse)
@@ -752,6 +757,7 @@ func (self *photoWorld) circleIdOf(name string) string {
 // out gets none of those, in what they read, in what they search, and in the
 // name of the file they download; the share that includes places gets all of it.
 func TestAReaderWithoutPlacesGetsNoTextThatCouldNameThePlace(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	adaId := world.person("text-ada", models.PermissionPhotosUse)
 	benId := world.person("text-ben", models.PermissionPhotosUse)
@@ -859,6 +865,7 @@ func TestAReaderWithoutPlacesGetsNoTextThatCouldNameThePlace(test *testing.T) {
 // include places gets the instant and no offset, in the listing, in the photo
 // and in the copy they keep, and has it once the share includes places.
 func TestTheOffsetFromUTCIsHeldBackWithThePlace(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	adaId := world.person("offset-ada", models.PermissionPhotosUse)
 	benId := world.person("offset-ben", models.PermissionPhotosUse)

@@ -68,6 +68,7 @@ func skillFixture(t *testing.T) (*Agent, *secretRun, *skills.Skill, db.Database,
 // the operator's list, and the tool that needs it refuses by name until
 // that person sets it.
 func TestAPersonsKeyIsNeverTakenFromTheOperatorsList(t *testing.T) {
+	t.Parallel()
 	worker, run, skill, database, closeDatabase := skillFixture(t)
 	defer closeDatabase()
 	ctx := context.Background()
@@ -134,6 +135,7 @@ func TestAPersonsKeyIsNeverTakenFromTheOperatorsList(t *testing.T) {
 // One person's sealed value is theirs: another agent asking for the same
 // key of the same skill is told to set their own.
 func TestOnePersonsValueIsNotAnothers(t *testing.T) {
+	t.Parallel()
 	worker, run, skill, database, closeDatabase := skillFixture(t)
 	defer closeDatabase()
 	ctx := context.Background()
@@ -165,6 +167,7 @@ func TestOnePersonsValueIsNotAnothers(t *testing.T) {
 // Nobody to ask is not somebody to guess for: a run with no agent cannot
 // resolve a key that belongs to a person.
 func TestAPersonsKeyNeedsAPerson(t *testing.T) {
+	t.Parallel()
 	worker, run, skill, _, closeDatabase := skillFixture(t)
 	defer closeDatabase()
 	nobody := &secretRun{configuration: run.configuration}

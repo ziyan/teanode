@@ -14,6 +14,7 @@ import (
 // message of each — which is where the way to leave comes from, since a list
 // can change its unsubscribe address between issues.
 func TestSubscriptionsGroupTheMailOfEachList(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

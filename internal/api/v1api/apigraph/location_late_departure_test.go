@@ -35,6 +35,7 @@ func lateDepartureDay(placeId string, at func(minutes float64) string) map[strin
 // stops made since: whatever order the batches come in, home ends where the
 // first stop elsewhere began.
 func TestALateDepartureEndsTheVisitAtTheFirstStopElsewhere(t *testing.T) {
+	t.Parallel()
 	base := time.Now().Add(-8 * time.Hour).UTC().Truncate(time.Second)
 	at := func(minutes float64) string {
 		return base.Add(time.Duration(minutes * float64(time.Minute))).Format(time.RFC3339)
@@ -62,6 +63,7 @@ func TestALateDepartureEndsTheVisitAtTheFirstStopElsewhere(t *testing.T) {
 // The departure of a visit the server ended sooner is told by when it ended,
 // so that a phone that noticed leaving home hours late does not say so now.
 func TestALateDepartureIsToldByWhenTheVisitEnded(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	base := time.Now().Add(-3 * time.Hour).UTC().Truncate(time.Second)
 	made := world.call(t, world.ada, `mutation { SavePlace(latitudeDegrees: 40, longitudeDegrees: -75, placeName: "Home", placeLabel: "home") { id } }`)["SavePlace"].(map[string]any)

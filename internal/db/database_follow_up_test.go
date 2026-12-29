@@ -13,6 +13,7 @@ import (
 // One situation is one row: the second notice about a parcel updates the row
 // the first made, adds its message, and a row something closed stays closed.
 func TestUpsertAgentFollowUpKeepsOneRowPerKey(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "follow-up-upsert")
@@ -96,6 +97,7 @@ func TestUpsertAgentFollowUpKeepsOneRowPerKey(t *testing.T) {
 // Listing the open ones leaves out what is over, puts the nearest day first
 // and those without a day last, and never shows another agent's.
 func TestListOpenAgentFollowUps(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "follow-up-list")
@@ -142,6 +144,7 @@ func TestListOpenAgentFollowUps(t *testing.T) {
 // error rather than a constraint's message, and updating nothing is not
 // found.
 func TestAgentFollowUpRefusals(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "follow-up-refuse")
@@ -167,6 +170,7 @@ func TestAgentFollowUpRefusals(t *testing.T) {
 // it, and is refused without them. Follow-ups are read back by id for their
 // own agent only.
 func TestFollowUpAlertCandidateIsWrittenOnce(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "follow-up-candidate")

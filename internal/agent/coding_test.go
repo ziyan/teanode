@@ -70,6 +70,7 @@ func (self *codingWorld) session(t *testing.T, sessionId, title, directory strin
 // the profile computed, and how the session before it there ended -- not
 // how the session itself began, when it is the one being resumed.
 func TestASessionStartsWithItsCheckoutAndTheLastSessionThere(t *testing.T) {
+	t.Parallel()
 	world := newCodingWorld(t)
 	directory := "/srv/alice/code/seedling"
 	world.session(t, "older", "Add retries", directory, time.Now().Add(-3*time.Hour),
@@ -106,6 +107,7 @@ func TestASessionStartsWithItsCheckoutAndTheLastSessionThere(t *testing.T) {
 // one dreams grew around it -- shows both, and a prompt recalls from
 // either.
 func TestACheckoutFiledOnTwoPagesShowsBoth(t *testing.T) {
+	t.Parallel()
 	world := newCodingWorld(t)
 	older := world.page(t, "projects/seedling-legacy", "seedling", "The first plan for seedling, before the rewrite.",
 		"The rewrite dropped the plugin loader.")
@@ -140,6 +142,7 @@ func TestACheckoutFiledOnTwoPagesShowsBoth(t *testing.T) {
 // computer that profiled it, at a newer commit, it is told memory may be
 // out of date.
 func TestACheckoutElsewhereIsKnownByItsRemote(t *testing.T) {
+	t.Parallel()
 	world := newCodingWorld(t)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		if err := putKeyedRepositoryFact(tx, world.agent.ID, world.project.ID, "remote", "Lives at ssh://git@git.example.com:22/garden/seedling.git.", "0123456"); err != nil {
@@ -184,6 +187,7 @@ func TestACheckoutElsewhereIsKnownByItsRemote(t *testing.T) {
 // other repository's page is not shown. When memory does not know the
 // first, the next one it knows is the checkout's.
 func TestACheckoutIsTheRepositoryOfItsFirstKnownRemote(t *testing.T) {
+	t.Parallel()
 	world := newCodingWorld(t)
 	other := world.page(t, "projects/greenhouse", "greenhouse", "Greenhouse keeps the shared build images.",
 		"Greenhouse images are rebuilt every week.")
@@ -219,6 +223,7 @@ func TestACheckoutIsTheRepositoryOfItsFirstKnownRemote(t *testing.T) {
 }
 
 func TestRemotesAreComparedAsRepositories(t *testing.T) {
+	t.Parallel()
 	for remote, want := range map[string]string{
 		"ssh://git@git.example.com:22/garden/seedling.git": "git.example.com/garden/seedling",
 		"git@git.example.com:garden/seedling.git":          "git.example.com/garden/seedling",
@@ -236,6 +241,7 @@ func TestRemotesAreComparedAsRepositories(t *testing.T) {
 // The last session is the one on the session's own computer, however
 // many newer ones another computer held at the same path.
 func TestTheLastSessionIsOnTheSameComputer(t *testing.T) {
+	t.Parallel()
 	world := newCodingWorld(t)
 	directory := "/srv/alice/code/seedling"
 	world.session(t, "here", "Here", directory, time.Now().Add(-5*time.Hour), "09:00 alice: the request made here\n09:01 Claude Code: done here.")
@@ -280,6 +286,7 @@ func TestTheLastSessionIsOnTheSameComputer(t *testing.T) {
 // A directory no checkout holds is shown nothing, rather than the whole
 // of memory.
 func TestASessionOutsideAnyCheckoutIsShownNothing(t *testing.T) {
+	t.Parallel()
 	world := newCodingWorld(t)
 	shown, err := world.run.agent.CodingSessionStart(context.Background(), world.agent, world.run.settings.Owner, &CodingRequest{
 		Directory: "/srv/alice/code/seedlings-elsewhere", ComputerName: "workbench", HomeDirectory: "/srv/alice",
@@ -296,6 +303,7 @@ func TestASessionOutsideAnyCheckoutIsShownNothing(t *testing.T) {
 // the pages the session was shown a moment ago, and a word of assent
 // recalls nothing.
 func TestAPromptRecallsOnlyItsProject(t *testing.T) {
+	t.Parallel()
 	world := newCodingWorld(t)
 	world.page(t, "projects/greenhouse", "greenhouse", "Another project.", "The greenhouse tests need a database container too.")
 	// A colleague linked to the project is the person's business, not the
@@ -360,6 +368,7 @@ func TestAPromptRecallsOnlyItsProject(t *testing.T) {
 // leaves alone a source of another tool, on another computer, or paused
 // by the person; asked twice before it runs, it is asked once.
 func TestACaptureAsksOnlyTheToolsSourceOnThatComputer(t *testing.T) {
+	t.Parallel()
 	world := newCodingWorld(t)
 	other := func(name, sourceType, computerName string, isEnabled bool) *models.AgentKnowledgeSource {
 		var source *models.AgentKnowledgeSource
@@ -428,6 +437,7 @@ func TestACaptureAsksOnlyTheToolsSourceOnThatComputer(t *testing.T) {
 // A line is found by how it starts, with % and _ in the prefix taken as
 // they are written rather than as wildcards.
 func TestLinesAreFoundByHowTheyStart(t *testing.T) {
+	t.Parallel()
 	world := newRecallWorld(t)
 	world.page(t, "topics/discounts", "discounts", "Offers.", "50% off the seed catalogue", "50x off nothing", "500 seeds sown")
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
@@ -445,6 +455,7 @@ func TestLinesAreFoundByHowTheyStart(t *testing.T) {
 // rather than putting it off to the source's next scheduled time: the
 // pass may have read the transcript before the answer was written.
 func TestAPassKeepsARequestMadeWhileItRan(t *testing.T) {
+	t.Parallel()
 	world := newCodingWorld(t)
 	tomorrow := time.Now().Add(24 * time.Hour)
 	nextRunAfterPass := func(isAskedDuringPass bool) *time.Time {
@@ -508,6 +519,7 @@ func TestAPassKeepsARequestMadeWhileItRan(t *testing.T) {
 
 // A unit's passages overlap, and a post read in one is not read twice.
 func TestPostsAreReadOnceAcrossOverlappingPassages(t *testing.T) {
+	t.Parallel()
 	posts := postsOf([]*models.AgentChunk{
 		{Text: "09:00 alice: first request\n09:01 Claude Code: an answer\nthat runs on"},
 		{Text: "09:01 Claude Code: an answer\nthat runs on\n09:02 alice: second request"},
@@ -523,6 +535,7 @@ func TestPostsAreReadOnceAcrossOverlappingPassages(t *testing.T) {
 }
 
 func TestCleanDirectoryReadsTheHomeDirectory(t *testing.T) {
+	t.Parallel()
 	for _, example := range []struct{ directory, home, want string }{
 		{"~/code/seedling/", "/srv/alice", "/srv/alice/code/seedling"},
 		{"/srv/checkouts/./seedling", "", "/srv/checkouts/seedling"},

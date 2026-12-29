@@ -63,6 +63,7 @@ func surveyPaths(scope *surveyScope) []string {
 // is itself and the pages under it that have one. Where there are no
 // themes, it is the pages that have an overview.
 func TestTheSurveyScopeFollowsTheThemesAndThePages(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	_, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -252,6 +253,7 @@ func surveyOrchards(t *testing.T, database db.Database, agentId string) {
 // that said something; and ends its report with what it covered and
 // what it could not. Every run is of kind survey.
 func TestTheSurveyAsksEachPageAtMostSixAtOnceAndCombinesTheParts(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	provider, asked := surveyProvider(t, map[string]bool{"orchard-2": true}, map[string]bool{"orchard-3": true})
@@ -325,6 +327,7 @@ func TestTheSurveyAsksEachPageAtMostSixAtOnceAndCombinesTheParts(t *testing.T) {
 // and not to a run with nobody present, reading, and answering with the
 // report and where the runs are.
 func TestTheSurveyToolAnswersWithTheReport(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	provider, asked := surveyProvider(t, nil, nil)
@@ -390,6 +393,7 @@ func TestTheSurveyToolAnswersWithTheReport(t *testing.T) {
 // and says what it did not ask: the pages with no overview yet, counted by the
 // code, so an answer from a selection does not read as one about everything.
 func TestASurveyAsksEveryPageAndSaysWhatItLeftOut(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	_, run := digestSplitWorld(t, database, "http://127.0.0.1:1")

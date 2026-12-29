@@ -17,6 +17,7 @@ import (
 )
 
 func TestRecordingCaptureHistoryAndReservedQuota(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "capture-owner")
@@ -119,6 +120,7 @@ func TestRecordingCaptureHistoryAndReservedQuota(test *testing.T) {
 }
 
 func TestRecordingMigrationReversesAndReapplies(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	reversePaths, err := filepath.Glob("migrations/*_recording_*.reverse.sql")
@@ -149,6 +151,7 @@ func TestRecordingMigrationReversesAndReapplies(test *testing.T) {
 }
 
 func TestAnImportRetriedAfterItsLengthWasReadIsTheSameMedia(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "import-owner")
@@ -180,6 +183,7 @@ func TestAnImportRetriedAfterItsLengthWasReadIsTheSameMedia(test *testing.T) {
 }
 
 func TestRecordingSearchMatchesTitleAndSummaryLiterally(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "search-owner")
@@ -224,6 +228,7 @@ func TestRecordingSearchMatchesTitleAndSummaryLiterally(test *testing.T) {
 // The search reads what the person reads: the accurate words where the second
 // pass produced them, not the first pass's words they replaced.
 func TestRecordingSearchFindsTheAccurateWordsOfTheLatestVersion(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixtureOfOrigin(test, models.RecordingOriginCapture)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)

@@ -11,6 +11,7 @@ import (
 )
 
 func TestAfterCommitDiscardsFailedCommandsAndWaitsForParent(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var calls []string
@@ -54,6 +55,7 @@ func TestAfterCommitDiscardsFailedCommandsAndWaitsForParent(test *testing.T) {
 }
 
 func TestAfterCommitDoesNotRunOnRollbackOrCancelledCommit(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	for _, shouldCancel := range []bool{false, true} {
@@ -80,6 +82,7 @@ func TestAfterCommitDoesNotRunOnRollbackOrCancelledCommit(test *testing.T) {
 }
 
 func TestAfterCommitRunsOnceAcrossManualCommitAndReopen(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	callbackCount := 0

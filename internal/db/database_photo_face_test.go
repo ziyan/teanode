@@ -133,6 +133,7 @@ func listedGroupIds(test *testing.T, database db.Database, userId string, isHidd
 }
 
 func TestStoredFacesComeBackWithTheirBoxesAndNoVector(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "face-owner")
@@ -178,6 +179,7 @@ func TestStoredFacesComeBackWithTheirBoxesAndNoVector(test *testing.T) {
 }
 
 func TestJoiningAGroupAddsTheVectorAndABetterFaceBecomesTheCover(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "group-owner")
@@ -213,6 +215,7 @@ func TestJoiningAGroupAddsTheVectorAndABetterFaceBecomesTheCover(test *testing.T
 }
 
 func TestNamingAGroupNeedsOneOfThePersonsOwnContacts(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "naming-owner")
@@ -287,6 +290,7 @@ func TestNamingAGroupNeedsOneOfThePersonsOwnContacts(test *testing.T) {
 }
 
 func TestGroupsAreListedNamedFirstThenByFaceCountAndSmallOnesAreLeftOut(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "listing-owner")
@@ -362,6 +366,7 @@ func TestGroupsAreListedNamedFirstThenByFaceCountAndSmallOnesAreLeftOut(test *te
 }
 
 func TestFacesInThePhotosOfTheTrashAreNotCounted(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "trash-owner")
@@ -395,6 +400,7 @@ func TestFacesInThePhotosOfTheTrashAreNotCounted(test *testing.T) {
 }
 
 func TestMergingMovesTheFacesIntoTheFirstGroupAndKeepsANameFromTheOthers(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "merge-owner")
@@ -467,6 +473,7 @@ func TestMergingMovesTheFacesIntoTheFirstGroupAndKeepsANameFromTheOthers(test *t
 }
 
 func TestTakingAFaceOutOfAGroupStartsAConfirmedGroupThatSurvivesReading(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "remove-owner")
@@ -564,6 +571,7 @@ func TestTakingAFaceOutOfAGroupStartsAConfirmedGroupThatSurvivesReading(test *te
 }
 
 func TestListingPhotosByAFaceGroupOrByAContactIsTheOwnersAlone(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "people-owner")
@@ -623,6 +631,7 @@ func TestListingPhotosByAFaceGroupOrByAContactIsTheOwnersAlone(test *testing.T) 
 }
 
 func TestSwitchingFacesOffDeletesEveryFaceAndGroupAndOnReadsThePhotosAgain(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "switch-owner")
@@ -689,6 +698,7 @@ func TestSwitchingFacesOffDeletesEveryFaceAndGroupAndOnReadsThePhotosAgain(test 
 }
 
 func TestPhotosWaitForFacesOnlyWhenReadyWithALargePreview(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "waiting-owner")
@@ -714,6 +724,7 @@ func TestPhotosWaitForFacesOnlyWhenReadyWithALargePreview(test *testing.T) {
 }
 
 func TestTwoGroupingsOfOnePersonTakeTurns(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "lock-owner")
@@ -781,6 +792,7 @@ func TestTwoGroupingsOfOnePersonTakeTurns(test *testing.T) {
 // A group keeps the sum of the vectors of its faces, so deleting a photo for
 // good takes its faces out of the sum, and a group left with no face goes.
 func TestDeletingPhotosForGoodTakesTheirFacesOutOfTheirGroups(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	ownerId := dbtest.CreateUser(test, database, "delete-faces-owner")

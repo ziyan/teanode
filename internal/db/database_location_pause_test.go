@@ -13,6 +13,7 @@ import (
 // Pausing starts a pause now, and pausing again while it is in effect changes
 // its end and adds nothing, to a time or to none.
 func TestPausingWhilePausedChangesThePauseInEffect(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -47,6 +48,7 @@ func TestPausingWhilePausedChangesThePauseInEffect(t *testing.T) {
 // A pause ends after now and at most thirty days from now, and a refusal
 // stores nothing.
 func TestAPauseEndsAfterNowAndWithinThirtyDays(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -71,6 +73,7 @@ func TestAPauseEndsAfterNowAndWithinThirtyDays(t *testing.T) {
 // A pause is in effect from its start up to, not including, its end, and an
 // open one until it is resumed. A resumed pause ends at the resume.
 func TestAPauseIsInEffectFromItsStartUntilItsEndOrTheResume(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -137,6 +140,7 @@ func TestAPauseIsInEffectFromItsStartUntilItsEndOrTheResume(t *testing.T) {
 // The pauses of a range are the ones that overlap it, newest first, and an
 // open pause reaches every range after its start.
 func TestPausesOverlappingARangeAreTheOnesThatTouchIt(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -207,6 +211,7 @@ func TestPausesOverlappingARangeAreTheOnesThatTouchIt(t *testing.T) {
 // The pauses in effect for many people come in one answer, and a person who is
 // not paused is not in it.
 func TestThePausesInEffectOfManyPeopleComeTogether(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -244,6 +249,7 @@ func TestThePausesInEffectOfManyPeopleComeTogether(t *testing.T) {
 // Erasing history erases the pauses that began in the range and are over, and
 // leaves the pause in effect alone, so erasing does not resume recording.
 func TestErasingHistoryErasesPastPausesAndLeavesThePauseInEffect(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -297,6 +303,7 @@ func TestErasingHistoryErasesPastPausesAndLeavesThePauseInEffect(t *testing.T) {
 // a pause began between them: nobody knows where the person was in it, however
 // short it was.
 func TestVisitsToOnePlaceAreNotJoinedAcrossAPause(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

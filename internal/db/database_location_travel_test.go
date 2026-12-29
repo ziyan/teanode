@@ -40,6 +40,7 @@ func putTrips(t *testing.T, tx db.Transaction, userId string, trips ...*models.T
 // A report sent twice adds no activity, and the listing starts with the
 // activity in effect at the start of the range.
 func TestMotionActivitiesAreStoredOnceAndListedWithTheOneInEffect(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -77,6 +78,7 @@ func TestMotionActivitiesAreStoredOnceAndListedWithTheOneInEffect(t *testing.T) 
 // Replacing trips deletes and stores only the trips that start in its window,
 // legs included, and leaves another person's alone.
 func TestReplacingTripsReplacesOnlyItsWindow(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -137,6 +139,7 @@ func TestReplacingTripsReplacesOnlyItsWindow(t *testing.T) {
 // A correction covering half of a leg or more decides its way of travel, the
 // one covering most wins, and one covering less is ignored.
 func TestACorrectionCoveringHalfALegDecidesItsTravelMode(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -204,6 +207,7 @@ func TestACorrectionCoveringHalfALegDecidesItsTravelMode(t *testing.T) {
 // Correcting a span takes it out of the corrections it overlaps, and nil
 // clears the span and adds nothing.
 func TestCorrectingASpanTakesItOutOfOverlapsAndNilClears(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	userIdForCount := ""
@@ -275,6 +279,7 @@ func TestCorrectingASpanTakesItOutOfOverlapsAndNilClears(t *testing.T) {
 
 // Totals are grouped by the period a leg started in, in the traveler's zone.
 func TestTravelTotalsGroupByPeriodInTheTravelersZone(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -403,6 +408,7 @@ func TestTravelTotalsGroupByPeriodInTheTravelersZone(t *testing.T) {
 // The people whose past days need trips are those with visits who were never
 // marked, or were marked before the rules last changed.
 func TestPeopleNotBackfilledUnderTheCurrentRulesAreListed(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -439,6 +445,7 @@ func TestPeopleNotBackfilledUnderTheCurrentRulesAreListed(t *testing.T) {
 // Erasing a range of history erases the trips, legs, motion activity and
 // corrections that started in it, and nothing else.
 func TestErasingHistoryErasesTravelInTheRange(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	at := func(hours int) time.Time { return locationDay.Add(time.Duration(hours) * time.Hour) }
@@ -499,6 +506,7 @@ func TestErasingHistoryErasesTravelInTheRange(t *testing.T) {
 // A page of trips says where the next one starts, and a trip is listed only
 // when it overlaps the range.
 func TestListingTripsPagesAndKeepsToTheRange(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

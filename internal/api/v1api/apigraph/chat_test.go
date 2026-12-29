@@ -207,6 +207,7 @@ func (self *chatEvents) none(kind agent.EventKind) bool {
 }
 
 func TestAChatIsListedLiveWithWhatIsUnread(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	aliceChat := world.openDirect(t, world.alice, world.bob)
@@ -285,6 +286,7 @@ func TestAChatIsListedLiveWithWhatIsUnread(t *testing.T) {
 }
 
 func TestAPersonWithoutAnActiveAgentCanChatAndDoNothingElse(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	conversationId := world.openDirect(t, world.bob, world.alice)
@@ -352,6 +354,7 @@ func TestAPersonWithoutAnActiveAgentCanChatAndDoNothingElse(t *testing.T) {
 // be granted to it. Once the person changes anything about their agent it is
 // theirs.
 func TestAnAgentRowMadeForChattingIsNoAgentToAnythingElse(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.grace)
 
@@ -386,6 +389,7 @@ func TestAnAgentRowMadeForChattingIsNoAgentToAnythingElse(t *testing.T) {
 }
 
 func TestAStrangerCannotOpenAChatAndIsToldNothingMore(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 
@@ -412,6 +416,7 @@ func TestAStrangerCannotOpenAChatAndIsToldNothingMore(t *testing.T) {
 }
 
 func TestOpeningAChatTwiceIsTheSameChat(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	first := world.openDirect(t, world.alice, world.bob)
@@ -439,6 +444,7 @@ func TestOpeningAChatTwiceIsTheSameChat(t *testing.T) {
 }
 
 func TestAMemberNeverReadsAnotherMembersAgentRows(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.carol)
 	aliceChat := world.openDirect(t, world.alice, world.carol)
@@ -510,6 +516,7 @@ func TestAMemberNeverReadsAnotherMembersAgentRows(t *testing.T) {
 }
 
 func TestRemovingSomeoneFromACircleRemovesThemFromItsChatsInOneStep(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	circleId := world.shareCircle(t, world.alice, "Home", world.bob, world.carol)
 
@@ -590,6 +597,7 @@ func TestRemovingSomeoneFromACircleRemovesThemFromItsChatsInOneStep(t *testing.T
 }
 
 func TestAMemberWhoWasRemovedGetsNoMoreEvents(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob, world.carol)
 	group := world.call(t, world.alice, fmt.Sprintf(`mutation { CreateGroupChat(title: "Trip", userIds: [%q, %q]) { id } }`, world.bob.ID, world.carol.ID))["CreateGroupChat"].(map[string]any)["id"].(string)
@@ -624,6 +632,7 @@ func TestAMemberWhoWasRemovedGetsNoMoreEvents(t *testing.T) {
 }
 
 func TestADeletedAccountsWordsKeepTheNameItHad(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.carol)
 	aliceChat := world.openDirect(t, world.alice, world.carol)
@@ -659,6 +668,7 @@ func TestADeletedAccountsWordsKeepTheNameItHad(t *testing.T) {
 }
 
 func TestEachPersonHasOneReactionOnAChatMessage(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	aliceChat := world.openDirect(t, world.alice, world.bob)
@@ -705,6 +715,7 @@ func TestEachPersonHasOneReactionOnAChatMessage(t *testing.T) {
 }
 
 func TestOnlyTheAuthorEditsAndAnAdminOfAGroupCanDeleteAnyMessage(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob, world.carol)
 	group := world.call(t, world.alice, fmt.Sprintf(`mutation { CreateGroupChat(title: "Trip", userIds: [%q, %q]) { id } }`, world.bob.ID, world.carol.ID))["CreateGroupChat"].(map[string]any)["id"].(string)
@@ -773,6 +784,7 @@ func TestOnlyTheAuthorEditsAndAnAdminOfAGroupCanDeleteAnyMessage(t *testing.T) {
 // said was never shown it, and the feed must not hand them its new words, who
 // reacted to it, or that it was deleted.
 func TestAChangeToAMessageIsNotToldToALateJoiner(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob, world.carol)
 	group := world.call(t, world.alice, fmt.Sprintf(`mutation { CreateGroupChat(title: "Trip", userIds: [%q]) { id } }`, world.bob.ID))["CreateGroupChat"].(map[string]any)["id"].(string)
@@ -822,6 +834,7 @@ func TestAChangeToAMessageIsNotToldToALateJoiner(t *testing.T) {
 }
 
 func TestAChatReadMarkNeverMovesBack(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	aliceChat := world.openDirect(t, world.alice, world.bob)
@@ -857,6 +870,7 @@ func TestAChatReadMarkNeverMovesBack(t *testing.T) {
 }
 
 func TestAMessageIsBoundedAndNeedsWordsOrAFile(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	conversationId := world.openDirect(t, world.alice, world.bob)
@@ -881,6 +895,7 @@ func TestAMessageIsBoundedAndNeedsWordsOrAFile(t *testing.T) {
 }
 
 func TestAPersonIsLimitedToSixtyMessagesAMinute(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	conversationId := world.openDirect(t, world.alice, world.bob)
@@ -902,6 +917,7 @@ func TestAPersonIsLimitedToSixtyMessagesAMinute(t *testing.T) {
 }
 
 func TestAReplyIsShownWithWhatItRepliesTo(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	aliceChat := world.openDirect(t, world.alice, world.bob)
@@ -919,6 +935,7 @@ func TestAReplyIsShownWithWhatItRepliesTo(t *testing.T) {
 }
 
 func TestOnlyAGroupsAdminsChangeItsPeopleAndTitle(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob, world.carol)
 	world.shareCircle(t, world.carol, "Work", world.erin)
@@ -975,6 +992,7 @@ func TestOnlyAGroupsAdminsChangeItsPeopleAndTitle(t *testing.T) {
 }
 
 func TestACircleChatCanBeChangedOnlyThroughItsCircle(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	circleId := world.shareCircle(t, world.alice, "Home", world.bob)
 	circleChat := ""
@@ -1017,6 +1035,7 @@ func (self *chatWorld) listedCircleChat(t *testing.T, as *models.User) string {
 }
 
 func TestAnAgentSpeaksInAChatUnderItsNameForItsOwner(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.frank)
 	aliceChat := world.openDirect(t, world.alice, world.frank)
@@ -1049,6 +1068,7 @@ func TestAnAgentSpeaksInAChatUnderItsNameForItsOwner(t *testing.T) {
 // an @ before a member's name mentions them, it may answer a message, and it
 // asks no agent. Somebody outside the chat cannot.
 func TestAPersonSaysSomethingInAGroupChatThroughTheAPI(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.frank, world.bob)
 	aliceChat := world.listedCircleChat(t, world.alice)
@@ -1080,6 +1100,7 @@ func TestAPersonSaysSomethingInAGroupChatThroughTheAPI(t *testing.T) {
 // the others are told, the reaction is read back as the agent's, it can be
 // taken away, and an agent does not react to its own words or when it is off.
 func TestAnAgentReactsInAChatForItsOwner(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.frank)
 	aliceChat := world.openDirect(t, world.alice, world.frank)
@@ -1122,6 +1143,7 @@ func TestAnAgentReactsInAChatForItsOwner(t *testing.T) {
 }
 
 func TestAFileSentInAChatIsReadableByTheOthersInIt(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob, world.carol)
 	aliceChat := world.openDirect(t, world.alice, world.bob)
@@ -1183,6 +1205,7 @@ func TestAFileSentInAChatIsReadableByTheOthersInIt(t *testing.T) {
 // them, so nothing sweeps them. A send past the limit is refused with how much
 // is kept and what to do, and taking old messages back makes room.
 func TestAPersonKeepsOnlySoMuchOfTheFilesTheySendInChats(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	aliceChat := world.openDirect(t, world.alice, world.bob)
@@ -1241,6 +1264,7 @@ func TestAPersonKeepsOnlySoMuchOfTheFilesTheySendInChats(t *testing.T) {
 // TestAChatIsPutAwayAndBroughtBackByEachPersonAlone), but not renamed or
 // deleted like a conversation with the agent.
 func TestAChatIsNotRenamedOrDeletedLikeAConversationWithTheAgent(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.frank)
 	frankChat := world.openDirect(t, world.frank, world.alice)
@@ -1261,6 +1285,7 @@ func TestAChatIsNotRenamedOrDeletedLikeAConversationWithTheAgent(t *testing.T) {
 // A member's notification level is theirs alone, one of all, mentions and
 // off, and stays as they set it.
 func TestAChatsNotificationLevelIsPerPerson(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	aliceChat := world.openDirect(t, world.alice, world.bob)
@@ -1286,6 +1311,7 @@ func TestAChatsNotificationLevelIsPerPerson(t *testing.T) {
 }
 
 func TestTypingIsToldToTheOthersAndStoresNothing(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	aliceChat := world.openDirect(t, world.alice, world.bob)
@@ -1307,6 +1333,7 @@ func TestTypingIsToldToTheOthersAndStoresNothing(t *testing.T) {
 }
 
 func TestEveryChatOperationAnswersNotFoundToAnOutsider(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	aliceChat := world.openDirect(t, world.alice, world.bob)
@@ -1346,6 +1373,7 @@ func TestEveryChatOperationAnswersNotFoundToAnOutsider(t *testing.T) {
 // joined after that was said: not when they read, not in the event they are
 // told, and they cannot reply to it themselves.
 func TestAReplyDoesNotQuoteWhatWasSaidBeforeAMemberJoined(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob, world.carol)
 	group := world.call(t, world.alice, fmt.Sprintf(`mutation { CreateGroupChat(title: "Trip", userIds: [%q]) %s }`, world.bob.ID, chatTestFields))["CreateGroupChat"].(map[string]any)
@@ -1405,6 +1433,7 @@ func TestAReplyDoesNotQuoteWhatWasSaidBeforeAMemberJoined(t *testing.T) {
 // read out of it is meant for a model and only a person whose agent is on has
 // one to spend it on.
 func TestAFileSentInAChatIsReadForTheModelOnlyWhenTheUploadersAgentIsOn(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.router.Path(api.PathAgentAttachments).Methods(http.MethodPost).HandlerFunc(world.graph.agentAttachmentsView)
 	upload := func(as *models.User) []*models.AgentAttachment {
@@ -1466,6 +1495,7 @@ func (self *chatWorld) conversationWhere(t *testing.T, user *models.User, picks 
 // out included, so that an open chat reads its members again instead of
 // staying as it was until a reload.
 func TestAChangeOfPeopleIsToldToEveryoneItConcerns(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	circleId := world.shareCircle(t, world.alice, "Home", world.bob, world.carol)
 	world.call(t, world.alice, fmt.Sprintf(`mutation { CreateGroupChat(title: "Trip", userIds: [%q]) { id } }`, world.bob.ID))
@@ -1549,6 +1579,7 @@ func TestAChangeOfPeopleIsToldToEveryoneItConcerns(t *testing.T) {
 // off as well: the listing holds it with the archived and not with the live
 // ones, for that person alone, and a new message does not bring it back.
 func TestAChatIsPutAwayAndBroughtBackByEachPersonAlone(t *testing.T) {
+	t.Parallel()
 	world := newChatWorld(t)
 	world.shareCircle(t, world.alice, "Home", world.bob)
 	aliceChat := world.openDirect(t, world.alice, world.bob)

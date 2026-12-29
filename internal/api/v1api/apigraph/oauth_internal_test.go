@@ -14,6 +14,7 @@ import (
 // And one that named the management API would have been handed a token for it
 // by a page that only promised the agent tools.
 func TestAnApprovalIsOnlyEverForTheAgentTools(test *testing.T) {
+	test.Parallel()
 	resource, err := agentToolsResource("")
 	if err != nil || resource != api.PathAgentMCP {
 		test.Errorf("no resource became %q, %v; it should be the agent tools", resource, err)
@@ -43,6 +44,7 @@ func TestAnApprovalIsOnlyEverForTheAgentTools(test *testing.T) {
 // A program on somebody's machine listens on whichever port is free, so the
 // port it registered with is rarely the one it uses the next time it asks.
 func TestALoopbackRedirectMatchesOnAnyPort(test *testing.T) {
+	test.Parallel()
 	client := &models.OAuthClient{RedirectURIs: []string{
 		"http://127.0.0.1:53121/callback",
 		"https://harness.example.com/callback",
@@ -76,6 +78,7 @@ func TestALoopbackRedirectMatchesOnAnyPort(test *testing.T) {
 // account, as a connect code would give it; every other program, and that
 // app when it names nothing or something else, gets the agent tools.
 func TestOnlyAnInstalledAppNamingTheAPIGetsTheWholeAccount(test *testing.T) {
+	test.Parallel()
 	installed := &models.OAuthClient{RedirectURIs: []string{"com.example.app:/oauth"}}
 	web := &models.OAuthClient{RedirectURIs: []string{"https://harness.example.com/callback"}}
 	mixed := &models.OAuthClient{RedirectURIs: []string{"com.example.app:/oauth", "https://harness.example.com/callback"}}

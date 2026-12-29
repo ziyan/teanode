@@ -122,6 +122,7 @@ func (self *mergeFixture) activeCorrectionCount(test *testing.T) string {
 // A label merged into an earlier one reads as it, keeps its own label for the
 // person to separate from, and separating makes it read as itself again.
 func TestAMergedTemporarySpeakerReadsAsTheOneItWasMergedInto(test *testing.T) {
+	test.Parallel()
 	fixture := newMergeFixture(test)
 	if err := fixture.merge(test, "Speaker 2", "Speaker 1"); err != nil {
 		test.Fatal(err)
@@ -149,6 +150,7 @@ func TestAMergedTemporarySpeakerReadsAsTheOneItWasMergedInto(test *testing.T) {
 // A merge follows the speaker's chain to its root, and a label with others
 // merged into it takes them along when it is merged itself.
 func TestMergingFollowsTheChainToItsRoot(test *testing.T) {
+	test.Parallel()
 	fixture := newMergeFixture(test)
 	if err := fixture.merge(test, "Speaker 3", "Speaker 2"); err != nil {
 		test.Fatal(err)
@@ -176,6 +178,7 @@ func TestMergingFollowsTheChainToItsRoot(test *testing.T) {
 }
 
 func TestMergingAndSeparatingRefuseWhatCannotBeDone(test *testing.T) {
+	test.Parallel()
 	fixture := newMergeFixture(test)
 	for _, refused := range []struct {
 		description, label, intoLabel string
@@ -217,6 +220,7 @@ func TestMergingAndSeparatingRefuseWhatCannotBeDone(test *testing.T) {
 // Naming the root names the label merged into it, and undoing the naming from a
 // passage of either takes the name off both.
 func TestNamingTheRootNamesTheMergedLabelToo(test *testing.T) {
+	test.Parallel()
 	fixture := newMergeFixture(test)
 	if err := fixture.merge(test, "Speaker 2", "Speaker 1"); err != nil {
 		test.Fatal(err)
@@ -263,6 +267,7 @@ func TestNamingTheRootNamesTheMergedLabelToo(test *testing.T) {
 // The provider made the merge, not the person, so a label merged into a named
 // speaker reads as the name without a correction confirming it.
 func TestMergingIntoANamedSpeakerReadsAsTheNameWithoutConfirmingIt(test *testing.T) {
+	test.Parallel()
 	fixture := newMergeFixture(test)
 	fixture.name(test, "Speaker 1", "Participant One")
 	if count := fixture.activeCorrectionCount(test); count != "1" {
@@ -290,6 +295,7 @@ func TestMergingIntoANamedSpeakerReadsAsTheNameWithoutConfirmingIt(test *testing
 }
 
 func TestAMergeCheckIsRecordedOnce(test *testing.T) {
+	test.Parallel()
 	fixture := newMergeFixture(test)
 	speakerId := dbtest.QueryString(test, fixture.database, "SELECT id FROM recording_temporary_speaker WHERE recording_id = '"+fixture.recordingID+"' AND speaker_label = 'Speaker 2'")
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
@@ -324,6 +330,7 @@ func TestAMergeCheckIsRecordedOnce(test *testing.T) {
 // Two labels of one piece merged into the same speaker are each named, and
 // separating one leaves the other named.
 func TestTwoLabelsOfOnePieceMergedIntoANamedSpeakerAreNamedAndSeparatedApart(test *testing.T) {
+	test.Parallel()
 	fixture := newMergeFixture(test)
 	if err := fixture.merge(test, "Speaker 2", "Speaker 1"); err != nil {
 		test.Fatal(err)

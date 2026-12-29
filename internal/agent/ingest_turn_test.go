@@ -9,6 +9,7 @@ import (
 // than whichever asks first after it comes free; one that stops asking is
 // not waited for.
 func TestTheLongestWaitingSourceReadsNext(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	start := time.Date(2026, 8, 14, 9, 0, 0, 0, time.UTC)
 	at := func(seconds int) time.Time { return start.Add(time.Duration(seconds) * time.Second) }
@@ -62,6 +63,7 @@ func TestTheLongestWaitingSourceReadsNext(t *testing.T) {
 // the one reading now; two asked go in the order they were asked, and a
 // scheduled pass of the same kind of source takes its turn.
 func TestASourceAskedToReadNowGoesNext(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	start := time.Date(2026, 8, 14, 9, 0, 0, 0, time.UTC)
 	at := func(seconds int) time.Time { return start.Add(time.Duration(seconds) * time.Second) }
@@ -100,6 +102,7 @@ func TestASourceAskedToReadNowGoesNext(t *testing.T) {
 // computer is away tries again in a few minutes, or at its scheduled time
 // if that comes first, rather than waiting for its hour.
 func TestASourceThatCouldNotReachItsComputerTriesAgainSoon(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 8, 14, 9, 0, 0, 0, time.UTC)
 	tomorrow, shortly := now.Add(20*time.Hour), now.Add(time.Minute)
 	for _, each := range []struct {
@@ -126,6 +129,7 @@ func TestASourceThatCouldNotReachItsComputerTriesAgainSoon(t *testing.T) {
 
 // An evaluation answered by the agent itself names its effort after an @.
 func TestAnAgentAnswerNamesItsEffort(t *testing.T) {
+	t.Parallel()
 	for answerFrom, want := range map[string]struct {
 		effort            string
 		research, isAgent bool
@@ -145,6 +149,7 @@ func TestAnAgentAnswerNamesItsEffort(t *testing.T) {
 // it; one with a page that ran out of time keeps it for the next pass,
 // but not for ever.
 func TestARequestOutlivesOneUnfinishedPassOnly(t *testing.T) {
+	t.Parallel()
 	cursor := map[string]any{}
 	first := time.Date(2026, 8, 14, 9, 0, 0, 0, time.UTC)
 	second := first.Add(time.Minute)

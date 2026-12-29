@@ -254,6 +254,7 @@ func TestPasswordsShareWaitingSkipsTooMuchSharedAndSaysMoreWait(test *testing.T)
 // line, with the circle's name; a person it sealed for before, or one the record
 // names itself, is not.
 func TestPasswordsCircleMemberLines(test *testing.T) {
+	test.Parallel()
 	circleID := "circle-one"
 	record := &passwords.PasswordAccess{Grantees: []passwords.PasswordGrantee{{CircleID: circleID}, {UserID: "user-dan"}}}
 	item := &passwordsItem{Login: &passwords.LoginFields{Name: "Example login"}, SealedForUserIDs: []string{"user-cora"}}

@@ -288,6 +288,7 @@ func worksOnFrom(t *testing.T, database db.Database, run *Run, node *models.Agen
 // owner was offered a bar -- two commits, five, a name seen in more than
 // one repository -- and chose the page.
 func TestTheAuthorOfACommitGetsAPageAndALink(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -352,6 +353,7 @@ func TestTheAuthorOfACommitGetsAPageAndALink(t *testing.T) {
 // document happens to contain, and a document with no author has no
 // heading to read one out of.
 func TestADocumentWithNoAuthorMakesNobodyAPage(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -389,6 +391,7 @@ func TestADocumentWithNoAuthorMakesNobodyAPage(t *testing.T) {
 // Both of these are real authors in the owner's tree. A page for a build
 // bot is noise, and there are enough of them to bury the people.
 func TestAnAuthorThatReadsAsAMachineGetsNoPage(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -429,6 +432,7 @@ func TestAnAuthorThatReadsAsAMachineGetsNoPage(t *testing.T) {
 // dropped without a word. That is the greater part of an authorship map
 // going missing in silence.
 func TestTheOwnersOwnCommitsLinkToTheirOwnPage(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -488,6 +492,7 @@ func TestTheOwnersOwnCommitsLinkToTheirOwnPage(t *testing.T) {
 // transaction. Before this routing the second spelling was simply not
 // found and the link was dropped, so the shape was unreachable.
 func TestALinkBetweenTwoSpellingsOfThePersonDoesNotLoseTheBatch(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

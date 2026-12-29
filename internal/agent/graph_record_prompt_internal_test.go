@@ -12,6 +12,7 @@ import (
 // The card that is the person themselves goes into the prompt only from an
 // address book they gave the agent.
 func TestTheSelfCardIsInThePromptOnlyFromAGrantedBook(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -57,6 +58,7 @@ func TestTheSelfCardIsInThePromptOnlyFromAGrantedBook(t *testing.T) {
 // those the agent may read, with the titles inside the fence for data this
 // server did not write, and nothing of a recording.
 func TestARecalledPageNamesItsReadableRecordsInsideTheFence(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	_, run := digestSplitWorld(t, database, "http://127.0.0.1:1")

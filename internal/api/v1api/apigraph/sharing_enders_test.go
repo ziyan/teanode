@@ -45,6 +45,7 @@ func (self *sharingWorld) endAfterLosingThePermission(test *testing.T, shareKind
 }
 
 func TestAPersonWhoLostLocationUseEndsTheirLocationShare(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	world.call(test, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: "current") { id } }`, world.ben.ID))
 	world.endAfterLosingThePermission(test, "location", func(shareId string) string {
@@ -55,6 +56,7 @@ func TestAPersonWhoLostLocationUseEndsTheirLocationShare(test *testing.T) {
 // Taking a share back is open to somebody without health:use, and sharing
 // more is not.
 func TestAPersonWhoLostHealthUseEndsTheirHealthShare(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	world.call(test, world.ada, fmt.Sprintf(`mutation { SetHealthShare(granteeUserId: %q, healthCategories: ["activity", "sleep"]) { id } }`, world.ben.ID))
 	takeRolePermissions(test, world.database, "Sharing role of "+world.ada.Username, models.PermissionCircleUse)
@@ -71,6 +73,7 @@ func TestAPersonWhoLostHealthUseEndsTheirHealthShare(test *testing.T) {
 }
 
 func TestAPersonWhoLostPhotosUseEndsTheirAlbumShare(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	world.call(test, world.ada, fmt.Sprintf(`mutation { SharePhotoAlbum(photoAlbumId: %q, granteeUserId: %q, shareLevel: "view") { id } }`,
 		world.albumID, world.ben.ID))
@@ -80,6 +83,7 @@ func TestAPersonWhoLostPhotosUseEndsTheirAlbumShare(test *testing.T) {
 }
 
 func TestAPersonWhoLostAgentUseEndsTheirPageShare(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	world.call(test, world.ada, fmt.Sprintf(`mutation { ShareAgentPage(path: "people/kim", granteeUserId: %q) { id } }`, world.ben.ID))
 	world.endAfterLosingThePermission(test, "memory_page", func(shareId string) string {
@@ -88,6 +92,7 @@ func TestAPersonWhoLostAgentUseEndsTheirPageShare(test *testing.T) {
 }
 
 func TestAPersonWhoLostAgentUseEndsTheirSkillShare(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
 		if _, err := tx.ShareSkill(world.ada.ID, &models.SkillShare{SkillName: "groceries", ToolNames: []string{"order"}, GranteeUserID: world.ben.ID}); err != nil {
@@ -101,6 +106,7 @@ func TestAPersonWhoLostAgentUseEndsTheirSkillShare(test *testing.T) {
 
 // A share is still only its owner's to end, whatever the owner may use.
 func TestEndingAShareStillNeedsToBeItsOwner(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	world.call(test, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeUserId: %q, shareLevel: "current") { id } }`, world.ben.ID))
 	world.call(test, world.ada, fmt.Sprintf(`mutation { ShareAgentPage(path: "people/kim", granteeUserId: %q) { id } }`, world.ben.ID))
@@ -119,6 +125,7 @@ func TestEndingAShareStillNeedsToBeItsOwner(test *testing.T) {
 }
 
 func TestARecordingOwnerWhoLostAgentUseEndsTheShare(t *testing.T) {
+	t.Parallel()
 	world := newRecordingShareWorld(t)
 	shared := world.share(t, world.alex, fmt.Sprintf(`granteeUserId: %q`, world.sam.ID), "summary")
 	takeRolePermissions(t, world.database, world.alex.Username+" role", models.PermissionCircleUse)
@@ -129,6 +136,7 @@ func TestARecordingOwnerWhoLostAgentUseEndsTheShare(t *testing.T) {
 }
 
 func TestAFinanceOwnerWhoLostAgentUseEndsTheShare(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	share := world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "spending")
 	takeRolePermissions(t, world.database, world.ada.Username+" agent role", models.PermissionCircleUse)

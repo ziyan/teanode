@@ -75,6 +75,7 @@ func reactionsOf(test *testing.T, database db.Database, conversationId, messageI
 // the same emoji again changes nothing, and an empty one takes it away,
 // leaving the other reactor's where it was.
 func TestAReactionIsSetReplacedAndRemoved(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	world := newReactionWorld(test, database)
@@ -138,6 +139,7 @@ func TestAReactionIsSetReplacedAndRemoved(test *testing.T) {
 // A reaction is only ever put on a message of the agent's own
 // conversation, named with the conversation it is in.
 func TestAReactionStaysInsideTheAgentsOwnConversations(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	world := newReactionWorld(test, database)
@@ -160,6 +162,7 @@ func TestAReactionStaysInsideTheAgentsOwnConversations(test *testing.T) {
 
 // Reactions go with their message, and with their conversation.
 func TestReactionsGoWithTheirMessageAndConversation(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	world := newReactionWorld(test, database)
@@ -194,6 +197,7 @@ func TestReactionsGoWithTheirMessageAndConversation(test *testing.T) {
 // The person's latest message is theirs, not a turn the agent took on its
 // own in their shape.
 func TestTheLatestPersonMessageLeavesOutTheAgentsOwnTurns(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 	world := newReactionWorld(test, database)

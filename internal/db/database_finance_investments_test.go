@@ -75,6 +75,7 @@ func netWorthOn(t *testing.T, tx db.Transaction, agentId, day string) string {
 // the account's own asset holds only the cash, and net worth is the
 // account's balance, counted once.
 func TestFinanceHoldingsAreAssetsAndTheAccountHoldsTheCash(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-holdings")
@@ -110,6 +111,7 @@ func TestFinanceHoldingsAreAssetsAndTheAccountHoldsTheCash(t *testing.T) {
 // A page of trades by its number holds the rows the cursor reads in that
 // place, and its total counts what the filters match on every page.
 func TestListFinanceTradesByOffsetCountsTheTotal(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-trade-offset")
@@ -151,6 +153,7 @@ func TestListFinanceTradesByOffsetCountsTheTotal(t *testing.T) {
 // A trade is stored once however often it is synced, is read with its
 // security, and never appears in spending.
 func TestFinanceTradesAreNotSpending(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-trades")
@@ -184,6 +187,7 @@ func TestFinanceTradesAreNotSpending(t *testing.T) {
 // A holding no longer reported is worth nothing from that day and closed,
 // so net worth is the cash its sale left; bought again, it opens again.
 func TestFinanceHoldingSoldAndBoughtAgain(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-holding-sold")
@@ -218,6 +222,7 @@ func TestFinanceHoldingSoldAndBoughtAgain(t *testing.T) {
 // Holdings not read on a sync leave that day unvalued for the account,
 // rather than counting the carried-forward holdings twice.
 func TestFinanceHoldingsNotReadRecordNothingForTheAccount(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-holdings-unread")
@@ -243,6 +248,7 @@ func TestFinanceHoldingsNotReadRecordNothingForTheAccount(t *testing.T) {
 // Deleting the finance source closes its holdings with their history, and
 // linking the account again takes each back by its security.
 func TestFinanceHoldingTakenBackAfterRelinking(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-holding-relink")
@@ -286,6 +292,7 @@ func TestFinanceHoldingTakenBackAfterRelinking(t *testing.T) {
 // An account Plaid calls a retirement account, and its holdings, are
 // retirement assets.
 func TestFinanceRetirementAccountHoldingsAreRetirement(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-retirement")
@@ -306,6 +313,7 @@ func TestFinanceRetirementAccountHoldingsAreRetirement(t *testing.T) {
 // no holdings: they would count again what the person said it is worth, or
 // bring back what they took out of net worth.
 func TestFinanceHoldingsRespectTheAccountTheyAreIn(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-holdings-by-hand")
@@ -331,6 +339,7 @@ func TestFinanceHoldingsRespectTheAccountTheyAreIn(t *testing.T) {
 // day's rate before it is taken off the cash; without a rate the account is
 // not valued for the day rather than counting the holding twice.
 func TestFinanceHoldingInAnotherCurrency(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-holdings-currency")
@@ -362,6 +371,7 @@ func TestFinanceHoldingInAnotherCurrency(t *testing.T) {
 // A holding a deleted source left behind is taken back only by the same
 // account: another brokerage holding the same fund starts its own.
 func TestFinanceHoldingNotTakenBackByAnotherAccount(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-holding-other-account")
@@ -403,6 +413,7 @@ func TestFinanceHoldingNotTakenBackByAnotherAccount(t *testing.T) {
 // A balance the provider did not report stays unknown: the account's cash
 // is not the holdings taken off nothing.
 func TestFinanceHoldingsWithNoBalanceLeaveTheCashUnknown(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "finance-holdings-no-balance")

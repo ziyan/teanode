@@ -17,6 +17,7 @@ import (
 // thing is done closes it. A sale that ends on a date comes back with
 // nothing usable and leaves no trace.
 func TestExtractedFollowUpsAreKeptAndClosed(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -243,6 +244,7 @@ func TestInterpretFollowUpsRefusesWhatIsNotUsable(t *testing.T) {
 // agent with alerts off, gets no waiting candidate, and a delivery notice
 // read twice makes no second one.
 func TestClosingAParcelWritesADeliveredCandidate(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -334,6 +336,7 @@ func TestClosingAParcelWritesADeliveredCandidate(t *testing.T) {
 // shop's order number first, then the carrier's tracking number. One with
 // no number at all is not kept, since nothing could close it.
 func TestParcelKeysAreTheirNumbers(t *testing.T) {
+	t.Parallel()
 	answer := &agent.ExtractAnswer{FollowUps: []agent.ExtractedFollowUp{
 		{Kind: "parcel", Title: "Garden hose", Key: "brightleaf garden hose order 112-1234567-7654321"},
 		{Kind: "parcel", Title: "Garden hose", Key: "112-1234567-7654321"},
@@ -354,6 +357,7 @@ func TestParcelKeysAreTheirNumbers(t *testing.T) {
 // carrier's delivery notice names only its tracking number, and still
 // closes it, because the shop's message gave that number too.
 func TestADeliveryNoticeClosesTheParcelByAnyOfItsNumbers(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	var agentId string
@@ -394,6 +398,7 @@ func TestADeliveryNoticeClosesTheParcelByAnyOfItsNumbers(t *testing.T) {
 // stopped the bill, the notice joins that bill and nothing starts again;
 // another payee's bill is not touched by it.
 func TestALateNoticeDoesNotBringBackABillThePersonStopped(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

@@ -123,6 +123,7 @@ func storedToolAnswers(t *testing.T, database db.Database, conversationId string
 // Three reads asked for at once take about as long as one, and what they
 // answered is kept in the order the model asked for them.
 func TestAskRunsARoundsReadsTogether(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -177,6 +178,7 @@ func TestAskRunsARoundsReadsTogether(t *testing.T) {
 // A change between two reads is a barrier: it starts after the read before
 // it has answered, and the read after it starts once it has.
 func TestAskRunsAChangeBetweenReadsAlone(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -273,6 +275,7 @@ func batchRun() *AskRun {
 // Which calls run together: reads that follow each other, and nothing
 // that changes, raises a card, drives the browser or waits on a judgement.
 func TestRoundBatchesKeepReadsTogetherAndEverythingElseAlone(t *testing.T) {
+	t.Parallel()
 	run := batchRun()
 	defer run.cancel()
 	configuration := config.Default()
@@ -322,6 +325,7 @@ func TestRoundBatchesKeepReadsTogetherAndEverythingElseAlone(t *testing.T) {
 // their cards in the parent's conversation one at a time, and both go on
 // once answered.
 func TestSubagentCardsInOneBatchAreAskedOneAtATime(t *testing.T) {
+	t.Parallel()
 	parent := batchRun()
 	defer parent.cancel()
 	demolish := &Tool{Name: "shed_demolish", Family: FamilyGeneral, Risk: RiskDestructive}
@@ -398,6 +402,7 @@ func TestSubagentCardsInOneBatchAreAskedOneAtATime(t *testing.T) {
 // A card waiting for its turn behind another gives up when the turn is
 // stopped, instead of being put after the stop.
 func TestACardWaitingBehindAnotherEndsWithTheTurn(t *testing.T) {
+	t.Parallel()
 	parent := batchRun()
 	release, err := parent.takeCardSlot(parent.ctx)
 	if err != nil {

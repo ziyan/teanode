@@ -15,6 +15,7 @@ import (
 // one without an answer is refused; a question is changed and dropped from
 // the page, and a question of somebody else's is not theirs to change.
 func TestMemoryCheckQuestionsAreImportedListedAndChanged(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

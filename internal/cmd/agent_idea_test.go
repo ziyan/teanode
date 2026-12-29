@@ -9,6 +9,7 @@ import (
 // The list says why an idea expired, in a few words, and nothing more for
 // one expired before reasons were kept or in another status.
 func TestTheIdeaListSaysWhyAnIdeaExpired(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		idea client.AgentIdea
 		want string
@@ -29,6 +30,7 @@ func TestTheIdeaListSaysWhyAnIdeaExpired(t *testing.T) {
 // read the next, with the limit given, so that --limit 5 --offset 5 reads
 // on five at a time rather than everything after.
 func TestTheIdeaPageNoteRepeatsTheLimit(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		shownCount, offset, limit, totalCount, nextOffset int
 		want                                              string

@@ -150,6 +150,7 @@ func (self *financeFixture) taxDocumentRunTitles(t *testing.T) []string {
 
 // A W-2c is recorded as a corrected W-2, whatever the model called it.
 func TestTaxFormAnswerFoldsAW2cIntoACorrection(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"W-2c", "w2c"} {
 		taxForm := (&taxFormAnswer{TaxFormKind: kind, TaxYear: 2025}).taxForm()
 		if taxForm.TaxFormKind != models.TaxFormKindW2 || !taxForm.IsCorrected {
@@ -163,6 +164,7 @@ func TestTaxFormAnswerFoldsAW2cIntoACorrection(t *testing.T) {
 
 // A 1099's kind is read however the model writes it.
 func TestTaxFormAnswerReads1099Kinds(t *testing.T) {
+	t.Parallel()
 	for written, kind := range map[string]models.TaxFormKind{"1099-INT": models.TaxFormKind1099Int, "Form 1099-DIV": models.TaxFormKind1099Div, "1099B": models.TaxFormKind1099B, "1099_b": models.TaxFormKind1099B} {
 		if taxForm := (&taxFormAnswer{TaxFormKind: written, TaxYear: 2025}).taxForm(); taxForm.TaxFormKind != kind {
 			t.Errorf("%s: %s", written, taxForm.TaxFormKind)

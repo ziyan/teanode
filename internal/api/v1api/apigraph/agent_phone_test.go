@@ -81,6 +81,7 @@ func (self *signInWorld) giveAChatOnly(t *testing.T) {
 // phone like any other: it is how a chat reaches them when they are not
 // looking, and it needs no model.
 func TestAPersonWhoOnlyChatsRegistersAPhoneWithNoAgentWorker(test *testing.T) {
+	test.Parallel()
 	world := newSignInWorld(test)
 	world.giveAChatOnly(test)
 	world.graph.settings.Agent = nil
@@ -113,6 +114,7 @@ func TestAPersonWhoOnlyChatsRegistersAPhoneWithNoAgentWorker(test *testing.T) {
 // nothing else: not a browser, not a token somebody made by hand. Removing
 // it signs it out, however many times the app has renewed its token since.
 func TestOnlyAConnectedAppRegistersAPhoneAndRemovingItSignsItOut(test *testing.T) {
+	test.Parallel()
 	world := newSignInWorld(test)
 	world.giveAnAgent(test)
 	appClient := world.register(test, "com.example.app:/oauth")
@@ -184,6 +186,7 @@ func TestOnlyAConnectedAppRegistersAPhoneAndRemovingItSignsItOut(test *testing.T
 // listed beside the phone; a platform that does not exist is refused, and the
 // app registering again keeps it.
 func TestAnAndroidPhoneRegistersWithItsPlatform(test *testing.T) {
+	test.Parallel()
 	world := newSignInWorld(test)
 	world.giveAnAgent(test)
 	appClient := world.register(test, "com.example.app:/oauth")

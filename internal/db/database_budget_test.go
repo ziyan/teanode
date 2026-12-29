@@ -30,6 +30,7 @@ func spendingCategoryIdsByName(t *testing.T, tx db.Transaction, agentId string) 
 
 // The defaults arrive once; a person who deleted one does not get it back.
 func TestEnsureDefaultSpendingCategoriesOnce(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "spending-defaults")
@@ -81,6 +82,7 @@ func TestEnsureDefaultSpendingCategoriesOnce(t *testing.T) {
 // budget, and no second one can be made. It can be renamed and keeps
 // being the transfer category, since it is found by its flag.
 func TestTransferSpendingCategoryIsBuiltIn(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "transfer-category")
@@ -154,6 +156,7 @@ func TestTransferSpendingCategoryIsBuiltIn(t *testing.T) {
 // spending: it takes a budget, the person may file a transaction under it,
 // and it can be renamed and hidden and stays the other category.
 func TestOtherSpendingCategoryIsBuiltIn(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "other-category")
@@ -236,6 +239,7 @@ func TestOtherSpendingCategoryIsBuiltIn(t *testing.T) {
 // and anything else, and somehow lost its other category, gets one named
 // around both, and theirs stay ordinary spending categories.
 func TestOtherSpendingCategoryLeavesAPersonsOtherAlone(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "other-category-taken")
@@ -268,6 +272,7 @@ func TestOtherSpendingCategoryLeavesAPersonsOtherAlone(t *testing.T) {
 // means not decided yet, and the person's "fits nothing" is the other
 // category. What a sync or the model does is not affected.
 func TestPersonCannotChooseNoSpendingCategory(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "no-spending-category")
@@ -292,6 +297,7 @@ func TestPersonCannotChooseNoSpendingCategory(t *testing.T) {
 // transfer, and somehow lost its transfer category, gets one under the
 // other built-in name, and theirs stays an ordinary spending category.
 func TestTransferSpendingCategoryLeavesAPersonsTransferAlone(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "transfer-category-taken")
@@ -316,6 +322,7 @@ func TestTransferSpendingCategoryLeavesAPersonsTransferAlone(t *testing.T) {
 // a rule's spending category goes when no rule matches any more; a
 // transfer rule marks transfers.
 func TestSpendingRulesApplyByPriority(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "spending-rules")
@@ -397,6 +404,7 @@ func TestSpendingRulesApplyByPriority(t *testing.T) {
 // again it is not copied, saved with another category the one there takes
 // it, and a rule that differs in account or amount limits is its own.
 func TestCreatingTheSameSpendingRuleKeepsOne(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "same-rule")
@@ -443,6 +451,7 @@ func TestCreatingTheSameSpendingRuleKeepsOne(t *testing.T) {
 // then changing its amount from that start changes all of it; a later
 // change to another amount stays.
 func TestSetBudgetDropsRowsThatOnlyRepeat(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "budget-repeat")
@@ -504,6 +513,7 @@ func TestSetBudgetDropsRowsThatOnlyRepeat(t *testing.T) {
 // row with the old amount when a new change is put between. Each case
 // starts from its own spending category.
 func TestSetBudgetKeepsDeliberateChanges(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "budget-deliberate")
@@ -621,6 +631,7 @@ func TestSetBudgetKeepsDeliberateChanges(t *testing.T) {
 // The budget in force in a month is the latest set from that month or
 // before, and a zero ends it.
 func TestBudgetsForMonthTakeTheLatestInForce(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "budget-month")
@@ -681,6 +692,7 @@ func TestBudgetsForMonthTakeTheLatestInForce(t *testing.T) {
 // leaves out transfers and income; the merchant months are the three full
 // months before.
 func TestSpendingCategoryDaysAndMerchantMonths(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "spending-days")
@@ -778,6 +790,7 @@ func TestSpendingCategoryDaysAndMerchantMonths(t *testing.T) {
 // was: money out in it is its spending, and money in it is income in cash
 // flow, not a refund that lowers that spending, and no income category's.
 func TestOtherCategoryCountsMoneyOutAsSpendingAndMoneyInAsIncome(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "other-counting")
@@ -839,6 +852,7 @@ func TestOtherCategoryCountsMoneyOutAsSpendingAndMoneyInAsIncome(t *testing.T) {
 // income per day counts what income categories took in, a reversal
 // against it, never transfers, spending or money in nothing categorized.
 func TestIncomeBudgetsAndIncomeCategoryDays(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "income-days")
@@ -913,6 +927,7 @@ func TestIncomeBudgetsAndIncomeCategoryDays(t *testing.T) {
 // A savings target keeps the assets it measures, and replaces them when
 // changed.
 func TestSavingsTargetsKeepTheirAssets(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "savings-target")
@@ -968,6 +983,7 @@ func TestSavingsTargetsKeepTheirAssets(t *testing.T) {
 // A budget crossing is written once: its key is found among candidates
 // whatever became of them, and among alerts as their subject key.
 func TestBudgetAlertKeyIsWrittenOnce(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "budget-alert")
@@ -1007,6 +1023,7 @@ func TestBudgetAlertKeyIsWrittenOnce(t *testing.T) {
 // over or clear, whatever the rule assigns, and a person's decision is
 // never touched.
 func TestSpendingRuleClearsOnlyTheTransfersItMarked(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "spending-rule-transfer")
@@ -1078,6 +1095,7 @@ func TestSpendingRuleClearsOnlyTheTransfersItMarked(t *testing.T) {
 // beats the rule, and a rule's transfer is judged again when the amount
 // changes, as a pair is.
 func TestSpendingRuleMarksTransfersPastAndFuture(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "spending-rule-transfer-future")
@@ -1165,6 +1183,7 @@ func TestSpendingRuleMarksTransfersPastAndFuture(t *testing.T) {
 // Two syncs of one person that find the same budget crossing at the same
 // time write one candidate between them.
 func TestBudgetAlertKeyIsWrittenOnceUnderConcurrentSyncs(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "budget-alert-concurrent")
@@ -1220,6 +1239,7 @@ func TestBudgetAlertKeyIsWrittenOnceUnderConcurrentSyncs(t *testing.T) {
 // only the agent's own; a target measured otherwise keeps none, and a
 // deleted finance account leaves the targets that chose it.
 func TestSavingsTargetsKeepTheirFinanceAccounts(t *testing.T) {
+	t.Parallel()
 	database, releaseDatabase := dbtest.AcquireDatabase(t)
 	defer releaseDatabase()
 	fixture := createFinanceFixture(t, database, "savings-target-accounts")

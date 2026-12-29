@@ -19,6 +19,7 @@ import (
 // survives a restart, is told by tellDueVisitNotices once due, and is gone
 // once told.
 func TestAnArrivalThatWaitsIsStoredAndToldWhenDue(test *testing.T) {
+	test.Parallel()
 	world := newLocationWorld(test)
 	configuration := config.Default()
 	configuration.Server.Secret = "a secret for sealing in this test"

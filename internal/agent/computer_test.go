@@ -29,6 +29,7 @@ func (self *fakeComputer) Send(message []byte) error {
 }
 
 func TestComputerRelayCarriesRequestsAndAnswers(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{}
 	computer := &fakeComputer{agent: worker, agentId: "a1", answers: func(action string, args json.RawMessage) (bool, string) {
 		if action == "shell" {

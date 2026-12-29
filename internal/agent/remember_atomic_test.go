@@ -29,6 +29,7 @@ import (
 // left the page with one statement gone and nothing standing in its
 // place. Both are the same window and go the same way.
 func TestAReplacementThatFailsLeavesTheOlderFactStanding(t *testing.T) {
+	t.Parallel()
 	kept, conversation := fileWithAFailingWrite(t, "StrikeAgentFact")
 	if len(kept.Facts) != 1 || kept.Facts[0].Number != 1 {
 		t.Fatalf("the page still says what it said: %s", linesOf(kept.Facts))
@@ -49,6 +50,7 @@ func TestAReplacementThatFailsLeavesTheOlderFactStanding(t *testing.T) {
 // marked read without ever having been read, and nothing ever came back
 // for them. The job is queued again instead.
 func TestATransientDatabaseFailureDoesNotMoveTheMark(t *testing.T) {
+	t.Parallel()
 	kept, conversation := fileWithAFailingWrite(t, "AddAgentFact")
 	if len(kept.Facts) != 1 || kept.Facts[0].Number != 1 {
 		t.Fatalf("nothing of the window was written: %s", linesOf(kept.Facts))

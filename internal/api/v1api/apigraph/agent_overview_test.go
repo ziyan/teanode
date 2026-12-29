@@ -18,6 +18,7 @@ import (
 // leaves the overview it has where it is; a page that is not there says
 // so.
 func TestAnOverviewAskedForAgainIsDueAndKept(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 
@@ -66,6 +67,7 @@ func TestAnOverviewAskedForAgainIsDueAndKept(t *testing.T) {
 
 // A survey needs the agent, a question, and agent:use.
 func TestASurveyIsRefusedWithoutTheAgentOrAQuestion(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

@@ -18,6 +18,7 @@ import (
 // documents -- days, not minutes -- a message arriving found four ingest
 // jobs ahead of it and waited an hour to be triaged.
 func TestAPersonsWorkIsClaimedBeforeTheReading(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -81,6 +82,7 @@ func TestAPersonsWorkIsClaimedBeforeTheReading(t *testing.T) {
 // third waits even when a slot is free, and what a person asks for next
 // still has somewhere to run.
 func TestTheReadingLeavesASlot(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -119,6 +121,7 @@ func TestTheReadingLeavesASlot(t *testing.T) {
 // Transcribing a recording is waited for: with the reading holding every
 // background slot, it takes the slot kept for what a person waits for.
 func TestATranscriptionDoesNotWaitBehindTheReading(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	var agent *models.Agent

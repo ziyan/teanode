@@ -16,6 +16,7 @@ import (
 // conversation and does not wait on it; the same coalesce key again is the
 // same card.
 func TestAPostWithChoicesRaisesADurableQuestionAndCoalesces(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	var conversation *models.AgentConversation
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
@@ -59,6 +60,7 @@ func TestAPostWithChoicesRaisesADurableQuestionAndCoalesces(t *testing.T) {
 // A page already in an open card of the last month is refused, and the card
 // that has it may be replaced by a post that links it again.
 func TestAPageAlreadyInAnOpenCardIsRefused(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	card := func(title, key string) *agent.FeedPost {
 		return &agent.FeedPost{AgentID: world.agent.ID, Item: &models.AgentFeedItem{
@@ -120,6 +122,7 @@ func (self *speakFirstWorld) mainConversation(t *testing.T) (*models.AgentConver
 // A dismiss choice settles the card and answers its question with no turn and
 // no message; a second answer is refused.
 func TestADismissChoiceSettlesWithoutATurn(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	card := world.post(t, &models.AgentFeedItem{Title: "Was this sign-in you?", Choices: []models.FeedChoice{
 		{ChoiceKey: "me", ChoiceLabel: "That's me", ChoiceRole: models.FeedChoiceDismiss},
@@ -145,6 +148,7 @@ func TestADismissChoiceSettlesWithoutATurn(t *testing.T) {
 // turn there, and the card settles with the conversation and the first line of
 // the turn's answer as its outcome.
 func TestAnActionChoiceSaysItInTheMainConversationWithTheCardAttached(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	card := world.post(t, &models.AgentFeedItem{Title: "Sort newsletters into a Newsletters folder", Body: "Twelve messages would move.", Choices: []models.FeedChoice{
 		{ChoiceKey: "approve", ChoiceLabel: "Approve", ChoiceRole: models.FeedChoiceAction},
@@ -191,6 +195,7 @@ func TestAnActionChoiceSaysItInTheMainConversationWithTheCardAttached(t *testing
 // words, is recorded with that turn's conversation and starts no turn of its
 // own: the turn that chose carries it out.
 func TestAnActionAnsweredInATurnStartsNoTurnOfItsOwn(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	card := world.post(t, &models.AgentFeedItem{Title: "Unsubscribe from three shops?", Choices: []models.FeedChoice{
 		{ChoiceKey: "unsubscribe", ChoiceLabel: "Unsubscribe", ChoiceRole: models.FeedChoiceAction},
@@ -215,6 +220,7 @@ func TestAnActionAnsweredInATurnStartsNoTurnOfItsOwn(t *testing.T) {
 // A like is written to the agent's memory as a preference, and a "show less
 // like this" records the opposite and dismisses the card.
 func TestALikeIsWrittenToMemory(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	card := world.post(t, &models.AgentFeedItem{Title: "Humanoid robots in warehouses", FeedItemKind: models.FeedItemNews})
 	liked, err := world.worker.LikeFeedItem(context.Background(), world.agent.ID, card, true)
@@ -243,6 +249,7 @@ func TestALikeIsWrittenToMemory(t *testing.T) {
 // A dismissed card can still be answered, liked and shown less like, and
 // stays dismissed through all of it: putting it back is the person's restore.
 func TestADismissedCardCanStillBeAnsweredAndLiked(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	card := world.post(t, &models.AgentFeedItem{Title: "A new device signed in", Choices: []models.FeedChoice{
 		{ChoiceKey: "me", ChoiceLabel: "That was me", ChoiceRole: models.FeedChoiceDismiss},
@@ -271,6 +278,7 @@ func TestADismissedCardCanStillBeAnsweredAndLiked(t *testing.T) {
 // nothing new is hidden under another card; once read they list as one entry
 // with the stack's count, and a decision from the same goal stands alone.
 func TestCardsFromOneGoalStackOnceReadAndADecisionStandsAlone(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	news := []*models.AgentFeedItem{}
 	for _, title := range []string{"One", "Two", "Three"} {
@@ -328,6 +336,7 @@ func TestCardsFromOneGoalStackOnceReadAndADecisionStandsAlone(t *testing.T) {
 // A stack holds one day's cards: the same source's cards of another day are
 // another stack, and a card posted to a key that names a day goes in today's.
 func TestAStackHoldsOneDay(t *testing.T) {
+	t.Parallel()
 	day := time.Date(2026, 3, 4, 23, 30, 0, 0, time.UTC)
 	if key := models.FeedStackKeyOnDay("goal:goal-1", day); key != "goal:goal-1@2026-03-04" {
 		t.Fatalf("today's stack: %q", key)
@@ -349,6 +358,7 @@ func TestAStackHoldsOneDay(t *testing.T) {
 // Ideas stack together, whatever suggested them, in a stack named for the day,
 // and keep their buttons.
 func TestIdeasStackTogether(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	choices := []models.FeedChoice{
 		{ChoiceKey: "start", ChoiceLabel: "Do it", ChoiceRole: models.FeedChoiceAction},
@@ -368,6 +378,7 @@ func TestIdeasStackTogether(t *testing.T) {
 // summary, so this morning's brief is not piled on yesterday's; a turn that
 // names no stack title is titled for the goal.
 func TestEachTurnOfAGoalOnSetTimesIsAStackWithTheSummaryOnTop(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	var goal *models.AgentConversation
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
@@ -457,6 +468,7 @@ func TestEachTurnOfAGoalOnSetTimesIsAStackWithTheSummaryOnTop(t *testing.T) {
 // A goal's turn that hands its work to a subagent still owns what the
 // subagent posts: the card is credited to the goal.
 func TestACardPostedByASubagentIsCreditedToTheGoalBehindIt(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	var goal, subagentRun *models.AgentConversation
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
@@ -496,6 +508,7 @@ func contains(list []string, wanted string) bool {
 // A layout's content is checked as it is posted, and a malformed one is
 // refused with the field named.
 func TestLayoutContentIsCheckedAndRoundTrips(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	valid := map[models.FeedCardLayout]string{
 		models.FeedLayoutList:    `{"listRows":[{"rowTitle":"A new picking robot","rowMeta":"Example News","rowUrl":"https://news.example.com/picker"}]}`,
@@ -542,6 +555,7 @@ func firstFieldOf(layout models.FeedCardLayout) string {
 // When a session reports its question answered, its open card settles as
 // answered on the computer.
 func TestACodingSessionCardSettlesWhenTheQuestionIsAnswered(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	card := world.post(t, &models.AgentFeedItem{
 		Title: "api-pane on laptop asks", FeedSourceKind: models.FeedSourceCodingSession, FeedSourceID: "laptop/7", CoalesceKey: "laptop/7/question-one",
@@ -572,6 +586,7 @@ func TestACodingSessionCardSettlesWhenTheQuestionIsAnswered(t *testing.T) {
 // in a conversation of its own, told to post a card, and writes nothing in the
 // main conversation.
 func TestAMemoryCheckRunsInARunConversationWhenTheFeedIsTheDestination(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		if _, err := tx.UpdateAgent(world.agent.ID, func(found *models.Agent) error {
@@ -619,6 +634,7 @@ func TestAMemoryCheckRunsInARunConversationWhenTheFeedIsTheDestination(t *testin
 // The same preference is one fact: showing less like a card twice, or liking
 // it twice, files each sentence once on the preferences page.
 func TestAPreferenceAlreadyOnThePageIsNotFiledAgain(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	card := world.post(t, &models.AgentFeedItem{Title: "Humanoid robots in warehouses", FeedItemKind: models.FeedItemNews})
 	for range 2 {
@@ -645,6 +661,7 @@ func TestAPreferenceAlreadyOnThePageIsNotFiledAgain(t *testing.T) {
 // feeds of each card, with the person's unread count read once, and leaves a
 // card restored since the cutoff where it is.
 func TestTheSweepAnnouncesEachDismissedCard(t *testing.T) {
+	t.Parallel()
 	world := newSpeakFirstWorld(t)
 	choices := []models.FeedChoice{{ChoiceKey: "go", ChoiceLabel: "Go", ChoiceRole: models.FeedChoiceAction}}
 	first := world.post(t, &models.AgentFeedItem{Title: "Book the table?", Choices: choices})

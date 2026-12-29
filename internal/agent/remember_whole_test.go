@@ -15,6 +15,7 @@ import (
 // characters and a quote at four hundred, and the end of the sentence was
 // gone for every reader with nothing to say it had been written.
 func TestALongFactAndItsQuoteAreStoredWhole(t *testing.T) {
+	t.Parallel()
 	quote := strings.Repeat("the shed has a shelf for every tool we own, ", 12) + "and the last shelf holds the ladder"
 	text := strings.Repeat("The shed keeps the garden tools in order on labelled shelves. ", 24) + "The last shelf holds the ladder."
 	world := newRememberWorld(t, func(prompt string) string {

@@ -101,7 +101,7 @@ func (self *Agent) wakeForSkillShareCall(answer *skillShareAnswer) {
 		self.backgroundWakes[wokenConversationId] = wake
 	}
 	wake.shareCalls = append(wake.shareCalls, answer)
-	self.queueWakeLocked(wokenConversationId, wake, backgroundWakeGather)
+	self.queueWakeLocked(wokenConversationId, wake, self.wakeGather)
 }
 
 // quotedName is a name somebody typed, made one short line and quoted, for a

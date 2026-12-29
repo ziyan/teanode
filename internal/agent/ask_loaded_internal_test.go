@@ -16,6 +16,7 @@ import (
 // tool to be there, found only the tools loaded from the start, and used
 // one of those for the job instead, over and over.
 func TestAToolCalledEarlierInTheConversationIsStillOffered(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

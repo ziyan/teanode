@@ -175,6 +175,7 @@ func (self *termsFixture) queuedJobKinds(test *testing.T) map[models.AgentJobKin
 }
 
 func TestBuildRecordingGlossaryUsesOnlyThePersonsOwnData(test *testing.T) {
+	test.Parallel()
 	fixture := newTermsFixture(test, "{}")
 	fixture.addNode(test, "projects/ferncroft", "Ferncroft", models.NodeProject, "the Fern project")
 	fixture.addNode(test, "people/maren-plover", "Maren Plover", models.NodePerson)
@@ -254,6 +255,7 @@ func TestBuildRecordingGlossaryUsesOnlyThePersonsOwnData(test *testing.T) {
 }
 
 func TestRecordingVocabularyPromptIsShort(test *testing.T) {
+	test.Parallel()
 	terms := make([]string, 0, 400)
 	for index := 0; index < 400; index++ {
 		terms = append(terms, "Termname"+strings.Repeat("x", index%20))
@@ -268,6 +270,7 @@ func TestRecordingVocabularyPromptIsShort(test *testing.T) {
 }
 
 func TestValidateRecordingTermFixRejectsWhatIsNotASmallGlossaryFix(test *testing.T) {
+	test.Parallel()
 	segmentTexts := map[string]string{"seg-1": "We shipped Fern croft today and talked about the weather."}
 	glossary := map[string]string{"ferncroft": "Ferncroft", "stonebridge works": "Stonebridge Works"}
 	valid := recordingTermProposal{SegmentID: "seg-1", OriginalPhrase: "Fern croft", CorrectedPhrase: "Ferncroft", GlossaryTerm: "ferncroft"}
@@ -309,6 +312,7 @@ func TestValidateRecordingTermFixRejectsWhatIsNotASmallGlossaryFix(test *testing
 }
 
 func TestValidateRecordingTermFixMatchesWholeWordsAndCollapsedWhiteSpace(test *testing.T) {
+	test.Parallel()
 	glossary := map[string]string{"ferncroft": "Ferncroft"}
 	proposal := recordingTermProposal{SegmentID: "seg-1", OriginalPhrase: "Fern croft", CorrectedPhrase: "Ferncroft", GlossaryTerm: "Ferncroft"}
 	if _, isValid := validateRecordingTermFix(proposal, map[string]string{"seg-1": "We shipped Fern crofts today."}, glossary); isValid {
@@ -320,6 +324,7 @@ func TestValidateRecordingTermFixMatchesWholeWordsAndCollapsedWhiteSpace(test *t
 }
 
 func TestRecordingTermsJobAppliesGlossaryFixesAndQueuesTheSummary(test *testing.T) {
+	test.Parallel()
 	fixture := newTermsFixture(test, "PLACEHOLDER")
 	fixture.addNode(test, "projects/ferncroft", "Ferncroft", models.NodeProject)
 	fixture.addNode(test, "things/offline-mode", "offline", models.NodeThing)
@@ -373,6 +378,7 @@ func TestRecordingTermsJobAppliesGlossaryFixesAndQueuesTheSummary(test *testing.
 }
 
 func TestRecordingTermsJobIgnoresWhatHostileSpeechTellsTheModelToDo(test *testing.T) {
+	test.Parallel()
 	fixture := newTermsFixture(test, "PLACEHOLDER")
 	fixture.addNode(test, "projects/ferncroft", "Ferncroft", models.NodeProject)
 	fixture.model.mutex.Lock()
@@ -393,6 +399,7 @@ func TestRecordingTermsJobIgnoresWhatHostileSpeechTellsTheModelToDo(test *testin
 }
 
 func TestRecordingTermsJobLeavesAPersonCorrectionAlone(test *testing.T) {
+	test.Parallel()
 	fixture := newTermsFixture(test, "PLACEHOLDER")
 	fixture.addNode(test, "projects/ferncroft", "Ferncroft", models.NodeProject)
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
@@ -414,6 +421,7 @@ func TestRecordingTermsJobLeavesAPersonCorrectionAlone(test *testing.T) {
 }
 
 func TestRecordingTermsJobSkipsAnEmptyGlossaryAndStillQueuesTheSummary(test *testing.T) {
+	test.Parallel()
 	fixture := newTermsFixture(test, `{"termCorrections":[]}`)
 	fixture.run(test)
 	if fixture.model.callCount() != 0 {
@@ -425,6 +433,7 @@ func TestRecordingTermsJobSkipsAnEmptyGlossaryAndStillQueuesTheSummary(test *tes
 }
 
 func TestRecordingTermsJobQueuesTheSummaryWhenTheModelFails(test *testing.T) {
+	test.Parallel()
 	fixture := newTermsFixture(test, "I cannot answer that.")
 	fixture.addNode(test, "projects/ferncroft", "Ferncroft", models.NodeProject)
 	fixture.run(test)
@@ -437,6 +446,7 @@ func TestRecordingTermsJobQueuesTheSummaryWhenTheModelFails(test *testing.T) {
 }
 
 func TestTranscriptCompletionQueuesTheTermsJobBeforeTheSummary(test *testing.T) {
+	test.Parallel()
 	fixture := newTermsFixture(test, `{"termCorrections":[]}`)
 	fixture.worker.queueRecordingTerms(context.Background(), fixture.userId, fixture.source.ID)
 	kinds := fixture.queuedJobKinds(test)
@@ -454,6 +464,7 @@ func TestTranscriptCompletionQueuesTheTermsJobBeforeTheSummary(test *testing.T) 
 }
 
 func TestAFixMustReadLikeTheTermItSpells(test *testing.T) {
+	test.Parallel()
 	for _, example := range []struct {
 		original, corrected, term string
 		isMisheard                bool

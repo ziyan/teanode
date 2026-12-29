@@ -18,6 +18,7 @@ func documentEvidence(number int) models.Evidence {
 // A full fact told the same thing again keeps where it came from and
 // what it was just told, and the same place merged again changes nothing.
 func TestMergedEvidenceKeepsTheFirstAndTheNewest(t *testing.T) {
+	t.Parallel()
 	var full []models.Evidence
 	for number := 1; number <= models.EvidenceCount; number++ {
 		full = append(full, documentEvidence(number))
@@ -59,6 +60,7 @@ func TestMergedEvidenceKeepsTheFirstAndTheNewest(t *testing.T) {
 // A date taken from another saying keeps the precision it was given in,
 // and a fact that already has a date keeps its own.
 func TestTakingADateKeepsItsPrecision(t *testing.T) {
+	t.Parallel()
 	first := time.Date(2026, time.May, 1, 0, 0, 0, 0, time.UTC)
 	for _, each := range []struct {
 		happenedPrecision string
@@ -86,6 +88,7 @@ func TestTakingADateKeepsItsPrecision(t *testing.T) {
 // as stated from a new place, stands as stated on that place, and learns
 // the month it happened as a month.
 func TestAFoldKeepsTheEvidenceItRisesOnAndTheDatesPrecision(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	_, run := digestSplitWorldWith(t, database, "http://127.0.0.1:1", nil)
@@ -139,6 +142,7 @@ func TestAFoldKeepsTheEvidenceItRisesOnAndTheDatesPrecision(t *testing.T) {
 // into the first, with what the copy was read in, and leaves the same
 // words on another date apart: those are two occurrences.
 func TestTheSaidTwicePassKeepsEvidenceAndOccurrences(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorldWith(t, database, "http://127.0.0.1:1", nil)

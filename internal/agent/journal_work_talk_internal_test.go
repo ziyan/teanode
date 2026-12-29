@@ -11,6 +11,7 @@ import (
 // say something, once each, and the assistant's last post of each stretch.
 // The session's name says nothing of it.
 func TestAProjectsDayIsWhatWasSaidInItsSessions(t *testing.T) {
+	t.Parallel()
 	project := journal.WorkProject{Name: "harbor", DocumentID: "stretch1", StretchDocumentIDs: []string{"stretch1", "stretch2"}}
 	chunkTexts := map[string][]string{
 		"stretch1": {
@@ -39,6 +40,7 @@ func TestAProjectsDayIsWhatWasSaidInItsSessions(t *testing.T) {
 
 // Many lines are thinned evenly, keeping the first and the last.
 func TestSpreadJournalLinesKeepsTheEnds(t *testing.T) {
+	t.Parallel()
 	lines := []string{"a", "b", "c", "d", "e", "f", "g"}
 	if got := strings.Join(spreadJournalLines(lines, 3), ""); got != "adg" {
 		t.Errorf("spread: %s", got)

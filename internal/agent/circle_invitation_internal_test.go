@@ -13,6 +13,7 @@ import (
 // person whose agent is off still has the agent row their phones hang from,
 // and it is named so they are notified.
 func TestAnInvitationIsNotedOnlyForAnAgentThatIsOn(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
 		agentId, err := NoteCircleInvitation(tx, fixture.owner.ID, "Maria", "Home")
@@ -58,6 +59,7 @@ func TestAnInvitationIsNotedOnlyForAnAgentThatIsOn(t *testing.T) {
 // The phone is told who invited the person and to what, as a notification of
 // its own kind that a phone can choose not to take.
 func TestAPhoneIsToldOfAnInvitation(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	fixture.worker.Phones().NotifyCircleInvitation(fixture.agent.ID, "Maria", "Home")
 	fixture.worker.waitGroup.Wait()
@@ -87,6 +89,7 @@ func TestAPhoneIsToldOfAnInvitation(t *testing.T) {
 // note when their agent is on, and as a notification on their phone of the
 // circle kind, which a phone can choose not to take.
 func TestAnAdministratorIsToldWhenAnOperatorPutsAnAccountInTheirCircle(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
 		agentId, err := NoteCircleMemberAdded(tx, fixture.owner.ID, "Maria", "Home")

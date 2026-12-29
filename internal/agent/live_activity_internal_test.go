@@ -51,6 +51,7 @@ func sameStates(got, want []string) bool {
 // A Live Activity is told the turn's state when it starts following it, and
 // again only when the state changes; the end is told once.
 func TestALiveActivityFollowsTheTurnsState(t *testing.T) {
+	t.Parallel()
 	relay := &fakeRelay{}
 	run, worker := newLiveActivityRun(relay)
 
@@ -98,6 +99,7 @@ func (self *blockingRelay) Send(ctx context.Context, pushRegistration string, de
 // order they happened, and a state replaced while the one before it was on
 // its way is not sent at all.
 func TestALiveActivityIsToldItsStatesInOrder(t *testing.T) {
+	t.Parallel()
 	relay := &blockingRelay{held: make(chan struct{}), release: make(chan struct{})}
 	run, worker := newLiveActivityRun(relay)
 
@@ -129,6 +131,7 @@ func TestALiveActivityIsToldItsStatesInOrder(t *testing.T) {
 // turn ends waiting for the person: ended as done, the lock screen would
 // say there is nothing left to do for fifteen minutes while the card waits.
 func TestATurnThatLeavesACardOpenEndsWaiting(t *testing.T) {
+	t.Parallel()
 	relay := &fakeRelay{}
 	run, worker := newLiveActivityRun(relay)
 	if err := run.RegisterLiveActivity("sealed:an-activity"); err != nil {
@@ -168,6 +171,7 @@ func TestATurnThatLeavesACardOpenEndsWaiting(t *testing.T) {
 // The app registers an activity wherever its request lands; another
 // instance forwards it as a command, and the one running the turn follows it.
 func TestAForwardedLiveActivityIsFollowed(t *testing.T) {
+	t.Parallel()
 	relay := &fakeRelay{}
 	run, worker := newLiveActivityRun(relay)
 	if !worker.Apply(run, RunCommand{RunID: run.ID, Action: CommandLiveActivity, PushRegistration: "sealed:an-activity"}) {

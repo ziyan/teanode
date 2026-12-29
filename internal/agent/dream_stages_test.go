@@ -12,6 +12,7 @@ import (
 // has to be in the text -- including the instruction to answer "no",
 // which is the answer most walks deserve.
 func TestAssociatePromptAsksForTheHonestNo(t *testing.T) {
+	t.Parallel()
 	relations := make([]string, 0, len(models.AgentEdgeRelations))
 	for _, relation := range models.AgentEdgeRelations {
 		relations = append(relations, string(relation))
@@ -39,6 +40,7 @@ func TestAssociatePromptAsksForTheHonestNo(t *testing.T) {
 // Rehearsal without anything to rehearse against is a prompt that invents
 // questions about the world; the index is what keeps it about the person.
 func TestRehearsePromptIsAboutThePersonsOwnLife(t *testing.T) {
+	t.Parallel()
 	prompt, err := render("rehearse.txt", map[string]any{
 		"PersonName": "Alice",
 		"Index":      []string{"projects/portal — Portal: the customer-facing site"},
@@ -74,6 +76,7 @@ func TestRehearsePromptIsAboutThePersonsOwnLife(t *testing.T) {
 // leave the model a way to answer "none of these" -- which is the right
 // answer for most batches of a chat archive.
 func TestTheAttachmentPromptSaysWhatIsWorthTheMoney(t *testing.T) {
+	t.Parallel()
 	prompt, err := render("attachments.txt", map[string]any{
 		"PersonName": "Alice",
 		"Count":      3,
@@ -98,6 +101,7 @@ func TestTheAttachmentPromptSaysWhatIsWorthTheMoney(t *testing.T) {
 // later: what it shows, and the text in it read out rather than
 // summarised, with the words that carry meaning named one by one.
 func TestThePicturePromptAsksForTheWordsInTheImage(t *testing.T) {
+	t.Parallel()
 	prompt, err := render("picture.txt", map[string]any{
 		"PersonName": "Alice",
 		"Name":       "shot.png",
@@ -133,6 +137,7 @@ func TestThePicturePromptAsksForTheWordsInTheImage(t *testing.T) {
 }
 
 func TestReviseWordingSaysTheOldLinesTheNewWay(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"1 commits by 1 people, August 2015 to August 2015.":     "1 commits by 1 person, August 2015.",
 		"63 commits by 4 people, October 2014 to April 2016.":    "63 commits by 4 people, October 2014 to April 2016.",

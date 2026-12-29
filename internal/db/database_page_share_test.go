@@ -64,6 +64,7 @@ func reachingPaths(t *testing.T, tx db.Transaction, reader *models.User) []strin
 // A person shares only a page they have, with somebody they share a circle
 // with or a circle they are in, and a refusal says not found rather than why.
 func TestAPageIsSharedOnlyWithinACircle(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -106,6 +107,7 @@ func TestAPageIsSharedOnlyWithinACircle(t *testing.T) {
 // Sharing the same page with the same person again changes whether the quotes
 // are shared and keeps the share's identifier.
 func TestSharingAgainChangesTheQuotesAndKeepsTheShare(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -129,6 +131,7 @@ func TestSharingAgainChangesTheQuotesAndKeepsTheShare(t *testing.T) {
 // A share reaches the reader it is for, through a person or a circle, and
 // nobody else; the owner is not a reader of their own share.
 func TestAShareReachesOnlyItsReaders(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -159,6 +162,7 @@ func TestAShareReachesOnlyItsReaders(t *testing.T) {
 // the same transaction, both ways, and a share to a circle stops reaching a
 // person who left it and is deleted when its maker left.
 func TestLeavingACircleEndsPageShares(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -215,6 +219,7 @@ func TestLeavingACircleEndsPageShares(t *testing.T) {
 
 // A direct share stays while the two still share another circle.
 func TestADirectShareStaysWhileAnotherCircleIsShared(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -242,6 +247,7 @@ func TestADirectShareStaysWhileAnotherCircleIsShared(t *testing.T) {
 // Deleting a circle ends the shares between the people it joined, and the
 // shares made to it go with it.
 func TestDeletingACircleEndsPageShares(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -268,6 +274,7 @@ func TestDeletingACircleEndsPageShares(t *testing.T) {
 // A search within the roots of a share keeps to them at a slash boundary:
 // people/a and what is under it, and never people/ab.
 func TestASearchWithinRootsStopsAtTheBoundary(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -308,6 +315,7 @@ func TestASearchWithinRootsStopsAtTheBoundary(t *testing.T) {
 // readers while it is off: through a person and through a circle alike. The
 // shares are kept, and reach again when the account is switched back on.
 func TestADisabledOwnersPagesStopReachingReaders(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -354,6 +362,7 @@ func TestADisabledOwnersPagesStopReachingReaders(t *testing.T) {
 // either permission from a role has switched it off for those people, as
 // Health and Location do.
 func TestAPageShareNeedsThePermissionsOfBothSides(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -426,6 +435,7 @@ func TestAPageShareNeedsThePermissionsOfBothSides(t *testing.T) {
 // share of a page under it. A page moved into a shared subtree is shared by
 // that share.
 func TestMovingASharedPageMovesItsShares(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -473,6 +483,7 @@ func TestMovingASharedPageMovesItsShares(t *testing.T) {
 // does a share left behind by a page that was deleted before shares ended
 // with it.
 func TestDeletingASharedPageEndsItsShares(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -516,6 +527,7 @@ func TestDeletingASharedPageEndsItsShares(t *testing.T) {
 }
 
 func TestAPageMadeAtTheStalePathOfAShareIsNotShared(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

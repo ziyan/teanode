@@ -15,6 +15,7 @@ import (
 // a job claimed again finds work it can run again; and the conversation
 // is told of done and failed work once.
 func TestBackgroundWorkGoesThroughItsLifetime(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
@@ -125,6 +126,7 @@ func TestBackgroundWorkGoesThroughItsLifetime(t *testing.T) {
 // down mid-wake can be taken once it has expired, one given up is let go
 // of at once, and work that has been told of is never claimed again.
 func TestTheWakeForBackgroundWorkIsClaimedOnce(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

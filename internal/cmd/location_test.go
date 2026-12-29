@@ -924,6 +924,7 @@ func TestLocationDistancesAreInMilesForAPersonWhoReadsThem(test *testing.T) {
 // distanceWords writes meters under a tenth of a kilometer and feet under a
 // tenth of a mile, else kilometers or miles with one decimal.
 func TestDistanceWordsFollowTheUnits(test *testing.T) {
+	test.Parallel()
 	for _, scenario := range []struct {
 		distanceMeters float64
 		isUSUnits      bool

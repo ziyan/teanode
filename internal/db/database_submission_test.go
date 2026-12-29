@@ -24,6 +24,7 @@ func submissionFixture() *models.Submission {
 }
 
 func TestSubmissionAcceptanceAndRecoveryShareTransaction(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	submission := submissionFixture()
@@ -100,6 +101,7 @@ func TestSubmissionAcceptanceAndRecoveryShareTransaction(test *testing.T) {
 }
 
 func TestSubmissionLocksAreScopedToOwnerAndReleasedOnRollback(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	test.Cleanup(closeDatabase)
 	hasLocked := make(chan struct{})
@@ -151,6 +153,7 @@ func TestSubmissionLocksAreScopedToOwnerAndReleasedOnRollback(test *testing.T) {
 }
 
 func TestSubmissionMigrationCanBeReversedAndReapplied(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	for migrationIndex, migration := range migrations.Migrations() {
@@ -175,6 +178,7 @@ func TestSubmissionMigrationCanBeReversedAndReapplied(test *testing.T) {
 }
 
 func TestSubmissionRecoveryWorkersTakeSeparateRecords(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	test.Cleanup(closeDatabase)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -228,6 +232,7 @@ func TestSubmissionRecoveryWorkersTakeSeparateRecords(test *testing.T) {
 }
 
 func TestSubmissionRetryMigrationPreservesAcceptance(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	submission := submissionFixture()
@@ -259,6 +264,7 @@ func TestSubmissionRetryMigrationPreservesAcceptance(test *testing.T) {
 }
 
 func TestSubmissionCancellationMigrationReversesAndReapplies(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -287,6 +293,7 @@ func TestSubmissionCancellationMigrationReversesAndReapplies(test *testing.T) {
 }
 
 func TestDomainSubmissionMigrationPreservesMailOnReverse(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	var mailId string
@@ -322,6 +329,7 @@ func TestDomainSubmissionMigrationPreservesMailOnReverse(test *testing.T) {
 }
 
 func TestDraftSubmissionIndexMigrationPreservesAcceptance(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {

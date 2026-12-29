@@ -19,6 +19,7 @@ import (
 // nobody asked for, and they kept the button from doing anything until
 // the sweep's own conditions came round. Asking twice queues one dream.
 func TestADreamAskedForIsQueuedAtOnce(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 
@@ -91,6 +92,7 @@ func TestADreamAskedForIsQueuedAtOnce(t *testing.T) {
 // while it ran. A dream a restart cut short and the one that took the job
 // up again share the job, and each is charged only its own calls.
 func TestADreamIsListedWithWhatItCost(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 

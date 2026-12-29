@@ -13,6 +13,7 @@ import (
 // weaker. This is the whole of the quiet half of a night, and it is
 // arithmetic so that it can run over the entire graph every time.
 func TestDreamUseStrengthensALinkAndDisuseWeakensIt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -67,6 +68,7 @@ func TestDreamUseStrengthensALinkAndDisuseWeakensIt(t *testing.T) {
 // The bar to stay in the index comes from the graph rather than from a
 // constant, and there is no bar at all until the graph is past its size.
 func TestDreamTheBarRisesOnlyWhenTheGraphIsLarge(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -104,6 +106,7 @@ func TestDreamTheBarRisesOnlyWhenTheGraphIsLarge(t *testing.T) {
 // A walk crosses pages that are not joined to each other, which is what
 // gives the generative half of a night something to ask about.
 func TestDreamAWalkReachesWhatIsNotAdjacent(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -190,6 +193,7 @@ func itoa(value int) string {
 // a fortnight and it is small enough that it cannot hold a page in the
 // index by itself.
 func TestDreamANewPageIsWorthSomethingBeforeItIsUsed(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

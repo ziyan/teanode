@@ -31,6 +31,7 @@ func regionVisitInput(key, placeId string, latitude, longitude float64, arrivedA
 // it is reported, and the departure fifteen seconds later, with the person at
 // 19 m/s between, takes it away again.
 func TestDrivingThroughAPlaceIsNotAVisit(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	var school *models.Place
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
@@ -68,6 +69,7 @@ func TestDrivingThroughAPlaceIsNotAVisit(t *testing.T) {
 // which the phone keys differently: it completes the visit that arrived in
 // that second, and does not end it at once with a second visit.
 func TestADepartureUnderAnotherKeyCompletesTheVisit(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	arrival := ago(40 * time.Minute)
 	departure := ago(35 * time.Minute)
@@ -87,6 +89,7 @@ func TestADepartureUnderAnotherKeyCompletesTheVisit(t *testing.T) {
 // An arrival or a departure at a place's circle waits until the visit has
 // lasted long enough not to be a pass-by; one iOS noticed is told at once.
 func TestANoticeOfACircleWaitsUntilTheVisitCounts(t *testing.T) {
+	t.Parallel()
 	arrivedAt := time.Date(2026, 3, 4, 9, 0, 0, 0, time.UTC)
 	departedAt := arrivedAt.Add(time.Minute)
 	region := &models.PlaceVisit{VisitSource: models.VisitSourceRegion, ArrivedAt: &arrivedAt, DepartedAt: &departedAt}
@@ -110,6 +113,7 @@ func TestANoticeOfACircleWaitsUntilTheVisitCounts(t *testing.T) {
 // second. Nobody is told the person left, and nobody is told they arrived
 // unless a position since the visit began was outside the place.
 func TestADepartureNobodySawIsNotTold(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	var home *models.Place
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {

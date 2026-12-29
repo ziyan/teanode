@@ -21,6 +21,7 @@ import (
 // with the sender quoted as unverified, and forgets the message afterwards
 // while the goal stays on, waiting for the next.
 func TestAGoalTakesATurnWhenItsMailArrives(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -151,6 +152,7 @@ func TestAGoalTakesATurnWhenItsMailArrives(t *testing.T) {
 // A goal's mail conditions are those a message can be judged by as it
 // arrives, each with what it needs to be judged.
 func TestAGoalsMailConditionsAreValidated(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct {
 		name       string
 		conditions []models.MailboxRuleCondition

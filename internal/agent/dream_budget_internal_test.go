@@ -18,6 +18,7 @@ import (
 // binds it, less what the day has already spent in conversation and in
 // earlier nights.
 func TestANightGetsWhatTheDailyLimitHasLeft(t *testing.T) {
+	t.Parallel()
 	configuration := config.Default()
 	configuration.Agent.Limits.DailyTokensPerAgent = 200000
 	agent := &models.Agent{}
@@ -57,6 +58,7 @@ func TestANightGetsWhatTheDailyLimitHasLeft(t *testing.T) {
 // What a night is held to is the whole day's spending, every kind of work,
 // from the owner's own midnight.
 func TestTheDaysSpendIsReadBackWhateverTheKind(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -116,6 +118,7 @@ func TestTheDaysSpendIsReadBackWhateverTheKind(t *testing.T) {
 // batches running. A call claims an estimate before it is made and
 // corrects it with what it really cost when it comes back.
 func TestConcurrentCallsCannotEachSpendTheRemainder(t *testing.T) {
+	t.Parallel()
 	budget := &dreamBudget{allowed: 2 * dreamCallEstimate}
 
 	var granted int
@@ -155,6 +158,7 @@ func TestConcurrentCallsCannotEachSpendTheRemainder(t *testing.T) {
 // budget is where it stops, because every stage of the night already asks
 // the budget whether to go on.
 func TestARefusedAccountEndsTheNight(t *testing.T) {
+	t.Parallel()
 	budget := &dreamBudget{allowed: 1000000}
 	if !budget.left() {
 		t.Fatal("a fresh night has room")
@@ -173,6 +177,7 @@ func TestARefusedAccountEndsTheNight(t *testing.T) {
 // the same from the reading's side: a turn the allowance stopped is noted
 // and ends without an error, so the batch comes back unanswered either way.
 func TestTheRowSaysWhatStoppedTheReading(t *testing.T) {
+	t.Parallel()
 	quiet := readingStopReason(nil)
 	if quiet != "the model did not answer; the reading stops here" {
 		t.Errorf("with no budget to read: %q", quiet)
@@ -195,6 +200,7 @@ func TestTheRowSaysWhatStoppedTheReading(t *testing.T) {
 // nothing wrong ended catching up with fifty thousand documents waiting,
 // because a provider had refused every call and the night said so nowhere.
 func TestANightThatCouldNotReadHasNotCaughtUp(t *testing.T) {
+	t.Parallel()
 	nothingWaiting := &models.AgentDream{Backlog: 40, Digested: 40}
 	if !caughtUp(nothingWaiting) {
 		t.Error("a night that read everything waiting has caught up")
@@ -216,6 +222,7 @@ func TestANightThatCouldNotReadHasNotCaughtUp(t *testing.T) {
 // And the night says which of the two stopped it, since one is the person's
 // own cap and the other is the account behind the provider.
 func TestTheBudgetSaysWhichOneStoppedTheReading(t *testing.T) {
+	t.Parallel()
 	spent := (&dreamBudget{}).whyItStopped()
 	if !strings.Contains(spent, "what the day allows") {
 		t.Errorf("an allowance that ran out: %q", spent)
@@ -230,6 +237,7 @@ func TestTheBudgetSaysWhichOneStoppedTheReading(t *testing.T) {
 // A provider out of allowance ends the night the same way an account that
 // cannot pay does, and the row says until when.
 func TestALimitedProviderEndsTheNightAndTheRowSaysUntilWhen(t *testing.T) {
+	t.Parallel()
 	budget := &dreamBudget{allowed: 1000000}
 	until := time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)
 	budget.refuseForLimit(&llm.LimitError{Provider: "fixture", Until: until, Err: errors.New("rate limit")})

@@ -77,6 +77,7 @@ func (self *liveRecordingFixture) recordingUsageCount() string {
 // request is asked about once, against the samples that were left out, and the
 // provider's answer under an earlier label merges the new one into it.
 func TestANewLabelOfAnEarlierVoiceIsMergedIntoIt(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	unsent := fiveVoiceCapture(test, fixture)
 	if len(unsent) != 2 {
@@ -156,6 +157,7 @@ func TestANewLabelOfAnEarlierVoiceIsMergedIntoIt(test *testing.T) {
 // two labels, or an error leaves the new label as it is, and the label is
 // still not asked about again.
 func TestAnswersThatAreNotOneEarlierLabelDoNotMerge(test *testing.T) {
+	test.Parallel()
 	for _, scenario := range []struct {
 		description string
 		answer      func(unsent []string, request fakeTranscriptionRequest) []fakeTranscriptionSegment
@@ -178,12 +180,15 @@ func TestAnswersThatAreNotOneEarlierLabelDoNotMerge(test *testing.T) {
 		test.Run(scenario.description, func(test *testing.T) {
 			fixture := newLiveRecordingFixture(test)
 			unsent := fiveVoiceCapture(test, fixture)
+			// The capture may still be asking the provider.
+			fixture.provider.lock.Lock()
 			fixture.provider.checkStatus = scenario.status
 			if scenario.answer != nil {
 				fixture.provider.checkAnswer = func(request fakeTranscriptionRequest) []fakeTranscriptionSegment {
 					return scenario.answer(unsent, request)
 				}
 			}
+			fixture.provider.lock.Unlock()
 			fixture.curate()
 			fixture.curate()
 			if len(fixture.provider.mergeCheckRequests()) != 1 {
@@ -212,6 +217,7 @@ func TestAnswersThatAreNotOneEarlierLabelDoNotMerge(test *testing.T) {
 // With no earlier label left to choose from there is nothing to ask, and the
 // label is marked so that it is not looked at again.
 func TestALabelWithNoEarlierVoiceToChooseFromIsNotAsked(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	fixture.provider.hasMergeChecks = true
 	fixture.provider.answer = answerAsTheProviderDoes("Speaker 1", "Speaker 2")
@@ -238,6 +244,7 @@ func TestALabelWithNoEarlierVoiceToChooseFromIsNotAsked(test *testing.T) {
 // whose check could not be made when it was new) is still asked about at the
 // next curation, from its own piece.
 func TestALabelFromAnOlderPieceIsStillAskedAbout(test *testing.T) {
+	test.Parallel()
 	fixture := newLiveRecordingFixture(test)
 	unsent := fiveVoiceCapture(test, fixture)
 	fixture.curate()

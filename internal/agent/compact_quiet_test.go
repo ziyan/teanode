@@ -21,6 +21,7 @@ import (
 // after its last turn failed. It leaves alone one still in use and one that
 // is small enough, and asks the model for nothing about either.
 func TestTheSweepCompactsAQuietConversationNoTurnAskedAbout(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

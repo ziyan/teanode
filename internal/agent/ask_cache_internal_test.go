@@ -24,6 +24,7 @@ import (
 // the next round's prompt carried, so every round after the first was paid
 // for in full.
 func TestTheRoundsOfATurnSendTheSamePrompt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -125,6 +126,7 @@ func TestTheRoundsOfATurnSendTheSamePrompt(t *testing.T) {
 // the conversation's for a while, not read afresh with each turn's order of
 // use, and where the turn is happening is said after the history.
 func TestTheTurnsOfAConversationSendTheSamePrompt(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

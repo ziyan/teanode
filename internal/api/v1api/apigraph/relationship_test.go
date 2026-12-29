@@ -59,6 +59,7 @@ func (self *circleWorld) carolNotes(t *testing.T) []string {
 }
 
 func TestARelationshipIsSeenFromBothSidesAndWordedByHowEachIsDescribed(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	circleId := world.makeCircle(t, world.alice, "Home", "family")
 	world.join(t, world.alice, circleId, world.carol, "member")
@@ -149,6 +150,7 @@ func TestARelationshipIsSeenFromBothSidesAndWordedByHowEachIsDescribed(t *testin
 }
 
 func TestARelationshipIsOnlyBetweenPeopleInACircleTogether(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	circleId := world.makeCircle(t, world.alice, "Home", "family")
 	world.join(t, world.alice, circleId, world.bob, "member")
@@ -190,6 +192,7 @@ func TestARelationshipIsOnlyBetweenPeopleInACircleTogether(t *testing.T) {
 }
 
 func TestTheWordsOfARelationshipAreListedAndAPronounIsChecked(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	data := world.call(t, world.alice, `query { ListRelationshipTerms { term relationshipKind termGender word } }`)
 	terms := map[string]string{}

@@ -6,6 +6,7 @@ import (
 )
 
 func TestRememberAnswerParsingPreservesFallbackAndWireFields(test *testing.T) {
+	test.Parallel()
 	fact := RememberedFact{Path: "notes/fixture", NodeKind: "note", NodeName: "Fixture", Kind: "fact", Text: "A remembered statement.", Happened: "today", Quote: "A statement.", MessageID: "fixture-message"}
 	for _, fixture := range []struct {
 		name           string

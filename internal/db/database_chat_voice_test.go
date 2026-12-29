@@ -14,6 +14,7 @@ import (
 // until the claim has run out; its words are written once and only while it
 // is waiting; a deleted one has no words and cannot be given any.
 func TestAVoiceMessageIsClaimedAndFinishedOnce(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {

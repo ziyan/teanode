@@ -12,6 +12,7 @@ import (
 // that files a conversation, while the person's own words and the turns
 // around it are.
 func TestAFilingRunSkipsATurnThatReadHealth(t *testing.T) {
+	t.Parallel()
 	message := func(id string, role llm.Role, content string, toolNames ...string) *models.AgentMessage {
 		found := &models.AgentMessage{ID: id, Role: string(role), Content: content}
 		for _, name := range toolNames {
@@ -55,6 +56,7 @@ func TestAFilingRunSkipsATurnThatReadHealth(t *testing.T) {
 // turn, so the answer that states the figures is still part of the turn
 // that read them. A question after an answer is a turn of its own.
 func TestAFilingRunKeepsASteeredMessageInsideTheTurnThatReadHealth(t *testing.T) {
+	t.Parallel()
 	message := func(id string, role llm.Role, content string, toolNames ...string) *models.AgentMessage {
 		found := &models.AgentMessage{ID: id, Role: string(role), Content: content}
 		for _, name := range toolNames {

@@ -84,6 +84,7 @@ const (
 // else's share, not one whose previews are not made, and nothing at all while
 // the person's switch is off.
 func TestANewPhotoIsQueuedToBeReadOnce(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoReadingFixture(test, lighthouseAnswer)
 	old := fixture.addPhoto(test, "old-one", "", true)
 	fixture.ready(test, old, time.Now().Add(-60*24*time.Hour))
@@ -138,6 +139,7 @@ func TestANewPhotoIsQueuedToBeReadOnce(test *testing.T) {
 // upload the receipt job reads, and recorded. A second photo of the same
 // receipt records nothing.
 func TestAReceiptPhotoIsRecordedOnce(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoReadingFixture(test, receiptPhotoAnswer, receiptLinesAnswer, receiptPhotoAnswer, receiptPhotoAnswer, receiptLinesAnswer)
 	fixture.request(test, fixture.photo)
 	if err := fixture.worker.runDescribePhoto(test.Context(), fixture.run(fixture.photo)); err != nil {
@@ -208,6 +210,7 @@ func TestAReceiptPhotoIsRecordedOnce(test *testing.T) {
 // A tax document's picture goes to the tax document job, and the taxpayer
 // number read in it is masked in the words a search reads.
 func TestATaxDocumentPhotoGoesToTheTaxJobWithItsNumberMasked(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoReadingFixture(test, `{"photoDescription": "A W-2 form on a table, social security number 123-45-6789.", "visibleText": "Wage and Tax Statement\nEmployee's social security number 123-45-6789", "documentKind": "taxDocument"}`)
 	fixture.request(test, fixture.photo)
 	if err := fixture.worker.runDescribePhoto(test.Context(), fixture.run(fixture.photo)); err != nil {
@@ -250,6 +253,7 @@ func TestATaxDocumentPhotoGoesToTheTaxJobWithItsNumberMasked(test *testing.T) {
 // A document is described but not recorded while the switch is off, and a
 // picture of nothing in particular is never handed on.
 func TestADocumentIsNotHandedOnWhileReadingIsOff(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoReadingFixture(test, receiptPhotoAnswer, lighthouseAnswer)
 	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
 		if err := tx.SetPhotoReading(fixture.owner.ID, false); err != nil {
@@ -281,6 +285,7 @@ func TestADocumentIsNotHandedOnWhileReadingIsOff(test *testing.T) {
 // they are of, and rows of an account never imported are not: nobody is
 // there to say which account a picture shows.
 func TestAStatementPhotoImportsIntoTheAccountImportedBefore(test *testing.T) {
+	test.Parallel()
 	statementAnswer := `{"isStatement": true, "institutionName": "Example Bank", "accountNumber": "****4821", "isAccountNumberPartial": true, "statementAccountKind": "card", "currencyCode": "USD",
  "transactionRows": [{"postedOn": "2026-09-12", "description": "CORNER CAFE", "amount": "-4.50"}, {"postedOn": "2026-09-14", "description": "BOOK SHOP", "amount": "-12.00"}]}`
 	fixture := newPhotoReadingFixture(test, `{"photoDescription": "A phone screen listing card charges.", "visibleText": "Example Bank", "documentKind": "statement"}`, statementAnswer)
@@ -330,6 +335,7 @@ func TestAStatementPhotoImportsIntoTheAccountImportedBefore(test *testing.T) {
 // A document whose handing on failed after its description was kept is
 // handed on when the job runs again, without asking the model a second time.
 func TestADocumentNotHandedOnIsHandedOnWhenTheJobRunsAgain(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoReadingFixture(test, lighthouseAnswer)
 	dbtest.RunTransactionOn(test, fixture.database, func(tx db.Transaction) {
 		if err := tx.SetPhotoDescription(fixture.owner.ID, fixture.photo.ID, &db.PhotoDescription{
@@ -365,6 +371,7 @@ func TestADocumentNotHandedOnIsHandedOnWhenTheJobRunsAgain(test *testing.T) {
 // A person's waiting descriptions are capped, so that a backlog of new
 // photos never fills the queue ahead of their own turns.
 func TestNewPhotosWaitInAShortQueue(test *testing.T) {
+	test.Parallel()
 	fixture := newPhotoReadingFixture(test, lighthouseAnswer)
 	for index := range 2 * photoReadingWaitingMost {
 		photo := fixture.addPhoto(test, "many-"+strings.Repeat("x", index+1), "", true)

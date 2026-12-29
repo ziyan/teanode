@@ -11,6 +11,7 @@ import (
 // a part at a time, the parts come in one order, carry on from each other
 // and say where the next starts, and the last says none.
 func TestAPageReadsItsLinksAPartAtATime(t *testing.T) {
+	t.Parallel()
 	edges := func() []*models.AgentEdge {
 		var edges []*models.AgentEdge
 		// Read in an order the sort does not keep: incoming before

@@ -19,6 +19,7 @@ import (
 )
 
 func TestPhotoAlbumOperationsMakeFillRenameAndDeleteAnAlbum(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	ownerId := world.person("album-operations-owner", models.PermissionPhotosUse)
 	first := world.storePhoto(ownerId, "first", "first.jpg", []byte("first original"), map[models.PhotoPreviewSize][]byte{models.PhotoPreviewSmall: []byte("small one")})
@@ -111,6 +112,7 @@ func TestPhotoAlbumOperationsMakeFillRenameAndDeleteAnAlbum(test *testing.T) {
 }
 
 func TestAnotherPersonsAlbumAndPhotosAreNotFound(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	ownerId := world.person("album-visible-owner", models.PermissionPhotosUse)
 	otherId := world.person("album-visible-other", models.PermissionPhotosUse)
@@ -180,6 +182,7 @@ func TestAnotherPersonsAlbumAndPhotosAreNotFound(test *testing.T) {
 }
 
 func TestPhotoAlbumOperationsRefuseWithoutThePermissionOrTheService(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	userId := world.person("album-refused", models.PermissionCalendarUse)
 	calls := map[string]func(ctx context.Context) error{
@@ -244,6 +247,7 @@ func TestPhotoAlbumOperationsRefuseWithoutThePermissionOrTheService(test *testin
 }
 
 func TestSuggestedPhotoAlbumsAreRunsOfPhotosInNoAlbum(test *testing.T) {
+	test.Parallel()
 	world := newPhotoWorld(test)
 	ownerId := world.person("album-suggestion-owner", models.PermissionPhotosUse)
 	otherId := world.person("album-suggestion-other", models.PermissionPhotosUse)
@@ -308,6 +312,7 @@ func TestSuggestedPhotoAlbumsAreRunsOfPhotosInNoAlbum(test *testing.T) {
 // against the schema the server builds, and so are the photo documents that
 // gained the album filter and the albums of a photo.
 func TestPhotoAlbumClientDocumentsMatchTheBuiltSchema(test *testing.T) {
+	test.Parallel()
 	schema := buildSchemaForValidation(test)
 	for name, source := range map[string]string{
 		"ListPhotoAlbums":       client.DocumentListPhotoAlbums,

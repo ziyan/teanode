@@ -13,6 +13,7 @@ import (
 // model, summed over the period; a row with no bill stays without one, and a
 // grouping a bill is not kept for is left alone.
 func TestServerUsageCarriesWhatWasBilled(test *testing.T) {
+	test.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 

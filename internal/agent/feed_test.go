@@ -18,6 +18,7 @@ import (
 // its "asked" to its "done", replayed to a subscriber that comes late —
 // and, through the database, to another instance altogether.
 func TestConversationFeedCarriesEveryTurnAcrossInstances(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -159,6 +160,7 @@ func TestConversationFeedCarriesEveryTurnAcrossInstances(t *testing.T) {
 // A shared artifact's address opens the one artifact until it expires,
 // and nothing else.
 func TestSharedArtifactAddresses(t *testing.T) {
+	t.Parallel()
 	configuration := config.Default()
 	configuration.Server.Secret = strings.Repeat("not-a-secret-", 4)
 	worker := agent.New(&agent.Settings{Configuration: func() *config.Configuration { return configuration }, Instance: "test", Tick: time.Hour})

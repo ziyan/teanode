@@ -19,6 +19,7 @@ import (
 // usually not in what came back, the tier found nothing, and a second page
 // was filed under the same parent with the same name.
 func TestAPageIsFoundHoweverManySiblingsItHas(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

@@ -79,6 +79,7 @@ func compareGolden(t *testing.T, name, got string) {
 }
 
 func TestTriagePromptGolden(t *testing.T) {
+	t.Parallel()
 	messages, err := TriagePrompt(goldenInput())
 	if err != nil {
 		t.Fatal(err)
@@ -105,6 +106,7 @@ func TestTriagePromptGolden(t *testing.T) {
 }
 
 func TestInterpretTriageRefusesWhatIsNotInTheVocabulary(t *testing.T) {
+	t.Parallel()
 	agent := &models.Agent{Categories: []models.AgentCategory{{Name: "Club"}}}
 	insight, err := InterpretTriage(&TriageAnswer{Category: "CLUB", Priority: "urgent", Summary: strings.Repeat("x", 400), ActionItems: []string{" bring the key ", ""}}, agent)
 	if err != nil {
@@ -130,6 +132,7 @@ func TestInterpretTriageRefusesWhatIsNotInTheVocabulary(t *testing.T) {
 // The alert signal is one of three words, with its line only when it says
 // something, and never for a message the sorting called a scam.
 func TestInterpretTriageReadsTheAlertSignal(t *testing.T) {
+	t.Parallel()
 	agent := &models.Agent{}
 	insight, _ := InterpretTriage(&TriageAnswer{Category: "personal", AlertSignal: " NOW ", AlertReason: " A child in the class has croup. "}, agent)
 	if insight.AlertSignal != models.AlertSignalNow || insight.AlertReason != "A child in the class has croup." {
@@ -155,6 +158,7 @@ func TestInterpretTriageReadsTheAlertSignal(t *testing.T) {
 }
 
 func TestSummarizePromptGolden(t *testing.T) {
+	t.Parallel()
 	input := goldenInput()
 	messages, err := SummarizePrompt(&SummarizeInput{
 		Configuration: input.Configuration,
@@ -183,6 +187,7 @@ func TestSummarizePromptGolden(t *testing.T) {
 }
 
 func TestThreadSubjectDropsTheAnswerPrefixes(t *testing.T) {
+	t.Parallel()
 	for input, want := range map[string]string{"Re: Re: Roof": "Roof", "Fwd: RE: Roof": "Roof", "Roof": "Roof", "  AW: Roof ": "Roof"} {
 		if got := threadSubject(input); got != want {
 			t.Fatalf("threadSubject(%q) = %q", input, got)
@@ -191,6 +196,7 @@ func TestThreadSubjectDropsTheAnswerPrefixes(t *testing.T) {
 }
 
 func TestDraftPromptGolden(t *testing.T) {
+	t.Parallel()
 	input := goldenInput()
 	messages, err := DraftPrompt(&DraftInput{
 		Configuration: input.Configuration,

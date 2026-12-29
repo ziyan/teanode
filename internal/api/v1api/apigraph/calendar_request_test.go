@@ -12,6 +12,7 @@ import (
 )
 
 func TestCalendarSaveRequestReplaySurvivesChangesAndDeletion(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, sender := calendarEventFixture(test)
 	arguments.RequestID = "retained-create"
 	var eventId string
@@ -86,6 +87,7 @@ func TestCalendarSaveRequestReplaySurvivesChangesAndDeletion(test *testing.T) {
 }
 
 func TestCalendarSaveRequestRollbackAndPersonalPermission(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, sender := calendarEventFixture(test)
 	arguments.RequestID = "retry-after-failure"
 	sender.acceptError = errors.New("fixture acceptance failure")
@@ -129,6 +131,7 @@ func TestCalendarSaveRequestRollbackAndPersonalPermission(test *testing.T) {
 }
 
 func TestCalendarRequestSchemaSupportsLegacyAndIdentifiedSave(test *testing.T) {
+	test.Parallel()
 	resolver := &graph{schema: buildSchemaForValidation(test)}
 	for _, document := range []string{
 		client.DocumentSaveCalendarEvent,

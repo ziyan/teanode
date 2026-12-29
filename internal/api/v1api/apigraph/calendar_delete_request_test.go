@@ -11,6 +11,7 @@ import (
 )
 
 func TestCalendarDeleteRequestReplaysWithoutAnotherCancellation(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, sender := calendarEventFixture(test)
 	var eventId string
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -67,6 +68,7 @@ func TestCalendarDeleteRequestReplaysWithoutAnotherCancellation(test *testing.T)
 }
 
 func TestCalendarDeleteReceiptFailureRestoresEventAndMail(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, sender := calendarEventFixture(test)
 	var eventId string
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -94,6 +96,7 @@ func TestCalendarDeleteReceiptFailureRestoresEventAndMail(test *testing.T) {
 }
 
 func TestPersonalCalendarDeleteRequestNeedsNoSendPermission(test *testing.T) {
+	test.Parallel()
 	database, resolver, principal, arguments, sender := calendarEventFixture(test)
 	arguments.Attendees = nil
 	principal.Permissions = models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionCalendarUse}})

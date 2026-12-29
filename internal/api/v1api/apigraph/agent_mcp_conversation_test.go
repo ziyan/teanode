@@ -15,6 +15,7 @@ import (
 // now finds its own, made the first time and found again after, titled with
 // its name and kept apart from any other program's.
 func TestEachProgramAsksInAConversationOfItsOwn(test *testing.T) {
+	test.Parallel()
 	database, release := dbtest.AcquireDatabase(test)
 	defer release()
 

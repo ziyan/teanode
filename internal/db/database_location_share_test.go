@@ -54,6 +54,7 @@ func locationLevelOf(t *testing.T, tx db.Transaction, viewerUserId, ownerUserId 
 // circle, and says not found rather than why, as a calendar does. Sharing again
 // changes the level.
 func TestLocationShareNeedsACircleInCommonAndChangesLevelWhenRepeated(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -107,6 +108,7 @@ func TestLocationShareNeedsACircleInCommonAndChangesLevelWhenRepeated(t *testing
 
 // Only the sharer takes a share back.
 func TestOnlyTheSharerTakesALocationShareBack(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -138,6 +140,7 @@ func TestOnlyTheSharerTakesALocationShareBack(t *testing.T) {
 // The viewer gets the highest of what reaches them, their own location is
 // theirs, and a person nobody shares with gets nothing.
 func TestAViewerGetsTheHighestLocationLevelReachingThem(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -194,6 +197,7 @@ func TestAViewerGetsTheHighestLocationLevelReachingThem(t *testing.T) {
 // The sharers a viewer sees and the grantees an owner's location reaches are
 // the two sides of the same shares, each person once.
 func TestLocationSharersAndGranteesAreTheTwoSidesOfTheShares(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -280,6 +284,7 @@ func TestLocationSharersAndGranteesAreTheTwoSidesOfTheShares(t *testing.T) {
 // a direct share between two people who share nothing else and for a share to
 // the circle left, and the shares do not come back when they meet again.
 func TestLeavingACircleEndsLocationSharesAtOnce(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -340,6 +345,7 @@ func TestLeavingACircleEndsLocationSharesAtOnce(t *testing.T) {
 // A circle share reaches only the members while the owner is in the circle,
 // even before any cleanup ran.
 func TestACircleLocationShareStopsWhenOneSideLeaves(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -363,6 +369,7 @@ func TestACircleLocationShareStopsWhenOneSideLeaves(t *testing.T) {
 // A report is announced to every instance with the person's id and nothing
 // else.
 func TestALocationEventCarriesOnlyThePersonsID(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -464,6 +471,7 @@ func TestALocationDoesNotReachSomeoneDisabledOrWithoutThePermission(t *testing.T
 // recording switched off, or a pause, shares nothing. An app that never said
 // is judged by its shares alone.
 func TestALocationIsSeenOnlyAsFarAsTheViewerSharesBack(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

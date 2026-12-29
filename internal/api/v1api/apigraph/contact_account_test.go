@@ -42,6 +42,7 @@ func (self *circleWorld) keepContactAs(t *testing.T, user *models.User, name str
 // A contact is linked to somebody in the owner's circles, and only the owner
 // sees it. The refusals are in words, and leaving the circle ends it.
 func TestAContactIsLinkedToSomebodyInTheCirclesAndOnlyTheOwnerSeesIt(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	world.grantContactsAndPhotos(t, world.alice, world.bob, world.erin)
 	circleId := world.makeCircle(t, world.alice, "Home", "family")
@@ -140,6 +141,7 @@ func TestAContactIsLinkedToSomebodyInTheCirclesAndOnlyTheOwnerSeesIt(t *testing.
 
 // Somebody who may not keep contacts cannot link one.
 func TestLinkingAContactNeedsContacts(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	world.refused(t, world.dave, `mutation { SetContactAccount(addressBookId: "x", contactId: "y", accountUserId: "z") { id } }`)
 	world.refused(t, world.dave, `query { ListContactAccountSuggestions { account { userId } } }`)

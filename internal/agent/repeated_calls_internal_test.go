@@ -30,6 +30,7 @@ func sameAnswerTool(name string, risk tools.Risk, runCount *atomic.Int32) *Tool 
 // A change sent again and again with the same answer runs twice: the second
 // answer says it is done, the third call is turned back without running.
 func TestTheSameChangeAnsweredTheSameRunsTwice(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -70,6 +71,7 @@ func TestTheSameChangeAnsweredTheSameRunsTwice(t *testing.T) {
 // A change whose answer moves each time is a new step each time, and a read
 // may be asked as often as the model likes: neither is held back.
 func TestRepeatsThatAnswerDifferentlyOrOnlyReadRun(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 
@@ -107,6 +109,7 @@ func TestRepeatsThatAnswerDifferentlyOrOnlyReadRun(t *testing.T) {
 // The same arguments written with other spacing or key order are the same
 // call.
 func TestRepeatedCallKeySettlesTheArguments(t *testing.T) {
+	t.Parallel()
 	first := repeatedCallKey("note_keep", []byte(`{"day": "2026-01-05", "text": "a"}`))
 	second := repeatedCallKey("note_keep", []byte(`{"text":"a","day":"2026-01-05"}`))
 	if first != second {
@@ -120,6 +123,7 @@ func TestRepeatedCallKeySettlesTheArguments(t *testing.T) {
 // A change turned back three times ends the turn with no more calls, however the model words
 // the intention it sends with each try.
 func TestAChangeTurnedBackThreeTimesEndsTheTurnWhateverItsIntention(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

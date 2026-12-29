@@ -48,6 +48,7 @@ func (self *sharingWorld) shareFinance(test *testing.T, financeAccountId string,
 // what they are called, the level, and whether they came by name or through a
 // circle.
 func TestListSharingShowsRecordingsAndFinanceAccounts(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	recordingId, financeAccountId := world.seedRecordingAndFinance(test)
 	world.shareRecording(test, recordingId, userGrantee(world.ben), "transcript")
@@ -111,6 +112,7 @@ func TestListSharingShowsRecordingsAndFinanceAccounts(test *testing.T) {
 // The rows of recordings and finance accounts that reach a person carry the
 // owner's account, so the list can show the owner's picture as the page rows do.
 func TestSharedRecordingAndFinanceRowsCarryTheOwner(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	recordingId, financeAccountId := world.seedRecordingAndFinance(test)
 	world.shareRecording(test, recordingId, userGrantee(world.ben), "summary")
@@ -132,6 +134,7 @@ func TestSharedRecordingAndFinanceRowsCarryTheOwner(test *testing.T) {
 // Two recordings, or two accounts, shared at the same level in a short time are
 // two shares: each is told, though the note names neither.
 func TestTwoSharesOfOneKindAndLevelAreEachToldToWhoTheyReach(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	recordingIds := []string{}
 	dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
@@ -163,6 +166,7 @@ func TestTwoSharesOfOneKindAndLevelAreEachToldToWhoTheyReach(test *testing.T) {
 // What others share of finance is not the agent's to read, so the person's
 // agent is shown neither side of it; declining discloses nothing, so it may.
 func TestListSharingLeavesFinanceOutForTheAgent(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	recordingId, financeAccountId := world.seedRecordingAndFinance(test)
 	world.shareRecording(test, recordingId, userGrantee(world.ben), "summary")
@@ -200,6 +204,7 @@ func TestListSharingLeavesFinanceOutForTheAgent(test *testing.T) {
 // A recording or a finance account shared with a person by name can be
 // declined by that person alone; one through a circle cannot.
 func TestOnlyTheGranteeCanDeclineARecordingOrFinanceShareMadeByName(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	recordingId, financeAccountId := world.seedRecordingAndFinance(test)
 	world.shareRecording(test, recordingId, userGrantee(world.ben), "summary")
@@ -244,6 +249,7 @@ func TestOnlyTheGranteeCanDeclineARecordingOrFinanceShareMadeByName(test *testin
 // account's name; narrowing it and
 // sharing it again tell nobody, and neither does the sharer's own share.
 func TestARecordingOrFinanceShareIsToldToWhoItReaches(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	recordingId, financeAccountId := world.seedRecordingAndFinance(test)
 	benNotes := func() []string { return world.notesOf(test, world.ben, models.NoteShareReceived) }
@@ -298,6 +304,7 @@ func TestARecordingOrFinanceShareIsToldToWhoItReaches(test *testing.T) {
 // Both kinds are among the kinds a circle's owner is told a joiner can now
 // see, in the order of the Sharing page.
 func TestOwnersAreToldAJoinerSeesRecordingsAndFinance(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	recordingId, financeAccountId := world.seedRecordingAndFinance(test)
 	world.call(test, world.ada, fmt.Sprintf(`mutation { ShareLocation(granteeCircleId: %q, shareLevel: "current") { id } }`, world.home))
@@ -316,6 +323,7 @@ func TestOwnersAreToldAJoinerSeesRecordingsAndFinance(test *testing.T) {
 // person shared is listed whatever their role holds now, so that they can find
 // it and stop it.
 func TestRecordingsAndFinanceAreListedOnlyToWhoMayUseThem(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	withAgent := &api.Principal{Permissions: &models.EffectivePermissions{Everywhere: []models.Permission{models.PermissionCircleUse, models.PermissionAgentUse}}}
 	withoutAgent := &api.Principal{Permissions: &models.EffectivePermissions{Everywhere: []models.Permission{models.PermissionCircleUse}}}
@@ -336,6 +344,7 @@ func TestRecordingsAndFinanceAreListedOnlyToWhoMayUseThem(test *testing.T) {
 // person can decline it, but it names the circle and is not "by name" alone,
 // since the circle gives the level. Declining it leaves the circle's share.
 func TestAFinanceAccountSharedByNameBelowTheCircleCanBeDeclined(test *testing.T) {
+	test.Parallel()
 	world := newSharingWorld(test)
 	_, financeAccountId := world.seedRecordingAndFinance(test)
 	direct := world.shareFinance(test, financeAccountId, world.ben.ID, nil, "balance")

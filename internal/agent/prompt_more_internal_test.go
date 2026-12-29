@@ -13,6 +13,7 @@ import (
 // A text cut for a prompt ends with an ellipsis and the call that reads
 // the rest, and a text that fits is left as it is.
 func TestACutTextSaysWhereTheRestIs(t *testing.T) {
+	t.Parallel()
 	if got := cutWithMore("short", 10, "memory get things/shed"); got != "short" {
 		t.Errorf("a text that fits: %q", got)
 	}
@@ -28,6 +29,7 @@ func TestACutTextSaysWhereTheRestIs(t *testing.T) {
 // how many more and how to list them; an opening past selfSummary says
 // where the rest is.
 func TestTheSelfPageBeyondItsLimitSaysThereIsMore(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -68,6 +70,7 @@ func TestTheSelfPageBeyondItsLimitSaysThereIsMore(t *testing.T) {
 // An index that leaves pages out for its budget says how many and how to
 // list them.
 func TestTheIndexSaysHowManyPagesItLeftOut(t *testing.T) {
+	t.Parallel()
 	nodes := []*models.AgentNode{
 		{Path: "things", Kind: models.NodeFolder},
 		{Path: "things/shed", Kind: models.NodeThing, Summary: "Where the tools are kept."},
@@ -93,6 +96,7 @@ func TestTheIndexSaysHowManyPagesItLeftOut(t *testing.T) {
 // What recall cuts to fit says where the rest is: a page's opening and a
 // theme's reflection.
 func TestARecalledTextCutShortSaysWhereTheRestIs(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	worker, run := digestSplitWorld(t, database, "http://127.0.0.1:1")
@@ -138,6 +142,7 @@ func TestARecalledTextCutShortSaysWhereTheRestIs(t *testing.T) {
 // The filing run is shown the facts the conversation hit and then the
 // newest, not the oldest, and is told how many more there are.
 func TestTheFilingRunSeesTheFactsHitAndTheNewest(t *testing.T) {
+	t.Parallel()
 	var facts []*models.AgentFact
 	for number := 1; number <= 30; number++ {
 		facts = append(facts, &models.AgentFact{ID: fmt.Sprint("fact-", number), Number: number})
@@ -155,6 +160,7 @@ func TestTheFilingRunSeesTheFactsHitAndTheNewest(t *testing.T) {
 // A survey part cut for the combining call says so, and how much it left
 // out.
 func TestASurveyPartCutShortSaysSo(t *testing.T) {
+	t.Parallel()
 	if got := surveyPartShown("short"); got != "short" {
 		t.Errorf("a part that fits: %q", got)
 	}

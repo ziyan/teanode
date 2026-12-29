@@ -63,6 +63,7 @@ func styleHost(t *testing.T) (*httptest.Server, func() []string) {
 }
 
 func TestTheMapIsFetchedFromTheStyleHostOnly(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	upstream, seen := styleHost(t)
 	if err := world.graph.config.Update(func(configuration *config.Configuration) error {
@@ -159,6 +160,7 @@ func TestTheMapIsFetchedFromTheStyleHostOnly(t *testing.T) {
 }
 
 func TestTheMapRefusesAFileThatIsTooLarge(t *testing.T) {
+	t.Parallel()
 	world := newLocationWorld(t)
 	upstream, _ := styleHost(t)
 	if err := world.graph.config.Update(func(configuration *config.Configuration) error {

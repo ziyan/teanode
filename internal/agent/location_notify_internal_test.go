@@ -82,6 +82,7 @@ func (self *locationNotifyFixture) told() int {
 // location is shared with: the owner's name for the title, the place in the
 // words, and the owner's id so that the app opens Location with them.
 func TestAnArrivalAtANamedPlaceIsToldToTheSharedPhones(t *testing.T) {
+	t.Parallel()
 	fixture := newLocationNotifyFixture(t, models.LocationShareLevelCurrent)
 	visit := fixture.visitTo(t, &models.Place{PlaceName: "Corner Cafe", IsNamedByPerson: true})
 
@@ -107,6 +108,7 @@ func TestAnArrivalAtANamedPlaceIsToldToTheSharedPhones(t *testing.T) {
 // A labeled place the person did not name is called by its label, and the
 // visit may carry its place or leave it to be looked up.
 func TestALabeledPlaceTheOwnerDidNotNameIsCalledByItsLabel(t *testing.T) {
+	t.Parallel()
 	fixture := newLocationNotifyFixture(t, models.LocationShareLevelHistory)
 	visit := fixture.visitTo(t, &models.Place{PlaceName: "12 Example Street", PlaceLabel: models.PlaceLabelHome})
 
@@ -121,6 +123,7 @@ func TestALabeledPlaceTheOwnerDidNotNameIsCalledByItsLabel(t *testing.T) {
 
 // A place the server only found a name for is nobody else's business.
 func TestAnUnnamedUnlabeledPlaceIsToldToNobody(t *testing.T) {
+	t.Parallel()
 	fixture := newLocationNotifyFixture(t, models.LocationShareLevelCurrent)
 	visit := fixture.visitTo(t, &models.Place{PlaceName: "Example Road"})
 
@@ -133,6 +136,7 @@ func TestAnUnnamedUnlabeledPlaceIsToldToNobody(t *testing.T) {
 // Only people the location is shared with, and only phones that chose the
 // kind, are told.
 func TestOnlyThoseSharedWithAndPhonesThatChoseLocationAreTold(t *testing.T) {
+	t.Parallel()
 	unshared := newLocationNotifyFixture(t, "")
 	visit := unshared.visitTo(t, &models.Place{PlaceName: "Corner Cafe", IsNamedByPerson: true})
 	unshared.worker.Phones().NotifyPlaceVisit(context.Background(), unshared.sharer.ID, visit, true)
@@ -156,6 +160,7 @@ func TestOnlyThoseSharedWithAndPhonesThatChoseLocationAreTold(t *testing.T) {
 // The same arrival is told once in ten minutes, however often the phone
 // crosses the edge of the place, and again after.
 func TestTheSameArrivalIsToldOnceInTenMinutes(t *testing.T) {
+	t.Parallel()
 	fixture := newLocationNotifyFixture(t, models.LocationShareLevelCurrent)
 	visit := fixture.visitTo(t, &models.Place{PlaceName: "Corner Cafe", IsNamedByPerson: true})
 	for range 3 {
@@ -168,6 +173,7 @@ func TestTheSameArrivalIsToldOnceInTenMinutes(t *testing.T) {
 
 // claim is the rule itself, on a clock the test sets.
 func TestAPlaceVisitNoticeIsClaimedOncePerOwnerPlaceReceiverAndDirection(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	claim := func(ownerUserId, placeId, receiverUserId string, isArrival bool, now time.Time) bool {
@@ -204,6 +210,7 @@ func TestAPlaceVisitNoticeIsClaimedOncePerOwnerPlaceReceiverAndDirection(t *test
 }
 
 func TestPlaceVisitBodyNamesTheKindsOfPlace(t *testing.T) {
+	t.Parallel()
 	for name, each := range map[string]struct {
 		place     *models.Place
 		isArrival bool
@@ -239,6 +246,7 @@ func TestPlaceVisitBodyNamesTheKindsOfPlace(t *testing.T) {
 // minutes: a phone that was offline sends its queue when it reconnects, and
 // "arrived at home" about last night is wrong now.
 func TestOnlyAnArrivalOfTheLastFifteenMinutesIsTold(t *testing.T) {
+	t.Parallel()
 	fixture := newLocationNotifyFixture(t, models.LocationShareLevelCurrent)
 	visit := fixture.visitTo(t, &models.Place{PlaceName: "Corner Cafe", IsNamedByPerson: true})
 	// The location was shared long before.
@@ -267,6 +275,7 @@ func TestOnlyAnArrivalOfTheLastFifteenMinutesIsTold(t *testing.T) {
 // What the owner did before a location was shared is not told to the person it
 // was then shared with, and nobody is told who can no longer use Location.
 func TestAnArrivalBeforeTheShareIsNotToldAndNeitherIsAPersonWithoutThePermission(t *testing.T) {
+	t.Parallel()
 	fixture := newLocationNotifyFixture(t, models.LocationShareLevelCurrent)
 	visit := fixture.visitTo(t, &models.Place{PlaceName: "Corner Cafe", IsNamedByPerson: true})
 
@@ -297,6 +306,7 @@ func TestAnArrivalBeforeTheShareIsNotToldAndNeitherIsAPersonWithoutThePermission
 // hours old; the notice is judged by the time that was reported, so a person
 // who left and came back within minutes is told to have arrived again.
 func TestAnArrivalJoinedIntoAnEarlierVisitIsToldByTheTimeReported(t *testing.T) {
+	t.Parallel()
 	fixture := newLocationNotifyFixture(t, models.LocationShareLevelCurrent)
 	visit := fixture.visitTo(t, &models.Place{PlaceName: "Corner Cafe", IsNamedByPerson: true})
 	earlier := time.Now().Add(-3 * time.Hour)
@@ -316,6 +326,7 @@ func TestAnArrivalJoinedIntoAnEarlierVisitIsToldByTheTimeReported(t *testing.T) 
 // person is paused: a notice a few minutes late says where they are. Once
 // they resume, the same arrival is told again.
 func TestNoArrivalIsToldInsideAPauseOrWhileThePersonIsPaused(t *testing.T) {
+	t.Parallel()
 	fixture := newLocationNotifyFixture(t, models.LocationShareLevelCurrent)
 	visit := fixture.visitTo(t, &models.Place{PlaceName: "Corner Cafe", IsNamedByPerson: true})
 
@@ -353,6 +364,7 @@ func TestNoArrivalIsToldInsideAPauseOrWhileThePersonIsPaused(t *testing.T) {
 // A person who muted the sharer is not told of their arrivals or departures
 // while the mute lasts, and is told again once they unmute.
 func TestAMutedSharerIsNotToldUntilUnmuted(t *testing.T) {
+	t.Parallel()
 	fixture := newLocationNotifyFixture(t, models.LocationShareLevelCurrent)
 	visit := fixture.visitTo(t, &models.Place{PlaceName: "Corner Cafe", IsNamedByPerson: true})
 
@@ -416,6 +428,7 @@ func (self *locationNotifyFixture) receiverPosition(t *testing.T, latitudeDegree
 // left: they came together, left together, or were already there. One whose
 // visit or position was somewhere else is told.
 func TestAReceiverWhoWasThereTooIsNotTold(t *testing.T) {
+	t.Parallel()
 	for _, each := range []struct {
 		name       string
 		isVisit    bool
@@ -454,6 +467,7 @@ func TestAReceiverWhoWasThereTooIsNotTold(t *testing.T) {
 // A receiver who left the place before the sharer arrived, and whose phone
 // has said so since, is told: they were not there together.
 func TestAReceiverWhoLeftBeforeTheArrivalIsTold(t *testing.T) {
+	t.Parallel()
 	fixture := newLocationNotifyFixture(t, models.LocationShareLevelCurrent)
 	visit := fixture.visitTo(t, &models.Place{PlaceName: "Corner Cafe", IsNamedByPerson: true, RadiusMeters: 100})
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
@@ -478,6 +492,7 @@ func TestAReceiverWhoLeftBeforeTheArrivalIsTold(t *testing.T) {
 // Arrivals and departures are visits: a person who shares only where they
 // are, or whose phone records no visits, is not told of anybody's.
 func TestNobodyIsToldOfArrivalsWithoutSharingTheirOwnVisits(t *testing.T) {
+	t.Parallel()
 	fixture := newLocationNotifyFixture(t, models.LocationShareLevelHistory)
 	visit := fixture.visitTo(t, &models.Place{PlaceName: "Corner Cafe", IsNamedByPerson: true})
 	dbtest.Exec(t, fixture.database, `UPDATE "location_share" SET "created_at" = now() - interval '1 hour'`)

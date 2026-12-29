@@ -15,6 +15,7 @@ import (
 // they are written and validates each against the real schema, so a field
 // renamed here breaks a test and not a person's Approve button.
 func TestEverySkillSharingDocumentIsValidAgainstTheSchema(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 
 	documents := map[string]string{
@@ -153,6 +154,7 @@ func swiftDocuments(t *testing.T, path string) map[string]string {
 // document that is not in a file listed here is not checked, so a new screen
 // or tool is added to the list.
 func TestEveryCircleDocumentIsValidAgainstTheSchema(t *testing.T) {
+	t.Parallel()
 	world := newAvatarWorld(t)
 
 	documents := map[string]string{}

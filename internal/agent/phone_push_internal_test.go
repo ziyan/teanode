@@ -122,6 +122,7 @@ func (self *phoneFixture) read(t *testing.T, delivery *push.Delivery) *push.Cont
 // What the agent says on its own after a phone connects reaches the phone,
 // once, however many times the loop looks; what it said before does not.
 func TestThePhoneIsToldWhatTheAgentSaysOnItsOwnOnce(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	fixture.sayOnItsOwn(t, "Claude Code asks whether to deploy now.")
 	later := time.Now().Add(time.Minute)
@@ -140,6 +141,7 @@ func TestThePhoneIsToldWhatTheAgentSaysOnItsOwnOnce(t *testing.T) {
 
 // A phone that chose not to be told something is not told it.
 func TestAPhoneIsToldOnlyWhatItChose(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
 		if err := tx.UpdateAgentPhoneSettings(fixture.agent.ID, fixture.phone.ID, "A test phone", []string{models.NotificationApproval}); err != nil {
@@ -156,6 +158,7 @@ func TestAPhoneIsToldOnlyWhatItChose(t *testing.T) {
 // Apple saying the phone is gone clears its registration, so nothing more is
 // sent until the app registers again.
 func TestAPhoneAppleSaysIsGoneIsNotSentToAgain(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	fixture.relay.answers = push.ErrGone
 	phone := fixture.phone
@@ -176,6 +179,7 @@ func TestAPhoneAppleSaysIsGoneIsNotSentToAgain(t *testing.T) {
 // A phone signed out some other way, its tokens revoked or every session
 // ended, is sent nothing, though its row is still there.
 func TestASignedOutPhoneIsNotSentTo(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	if _, err := fixture.database.RevokeClientTokens(fixture.owner.ID, "a-phone-client", time.Now()); err != nil {
 		t.Fatalf("RevokeClientTokens: %s", err)
@@ -193,6 +197,7 @@ func TestASignedOutPhoneIsNotSentTo(t *testing.T) {
 // reporter moved on, went to the background, was left untouched, or has no
 // conversation to name.
 func TestPresenceKeepsTheConversationPerReporter(t *testing.T) {
+	t.Parallel()
 	presence := NewPresence()
 	now := time.Now()
 	presence.Report("u", "phone", true, 0, "chat-one", now)
@@ -244,6 +249,7 @@ func TestPresenceKeepsTheConversationPerReporter(t *testing.T) {
 // moment before, while another tab still shown keeps the person present; and
 // a dashboard left untouched on a desk does not keep the phone quiet.
 func TestPresenceIsKeptPerTabAndPhone(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{presence: NewPresence()}
 	now := time.Now()
 	worker.ReportPresence("u", "phone", true, 0, "", now)
@@ -266,6 +272,7 @@ func TestPresenceIsKeptPerTabAndPhone(t *testing.T) {
 }
 
 func TestThePhoneIsToldOfAnswersNobodyIsThereToRead(t *testing.T) {
+	t.Parallel()
 	main := &models.AgentConversation{ID: "main-1", Kind: models.AgentConversationMain}
 	side := &models.AgentConversation{ID: "side-1", Kind: models.AgentConversationNamed}
 	run := func(surface string, conversation *models.AgentConversation, message string) *AskRun {
@@ -301,6 +308,7 @@ func TestThePhoneIsToldOfAnswersNobodyIsThereToRead(t *testing.T) {
 // moment ago counts as their latest input: a report from before they typed
 // that already says they were idle does not send the answer to the phone.
 func TestAskingInTheDrawerCountsAsBeingThere(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{presence: NewPresence()}
 	now := time.Now()
 	worker.ReportPresence("u", "tab", true, 110, "", now.Add(-50*time.Second))
@@ -337,6 +345,7 @@ func TestAskingInTheDrawerCountsAsBeingThere(t *testing.T) {
 // Each tab names itself afresh when it loads, so a person reloading over and
 // over keeps at most presenceReportersAtMost reporters, losing the oldest.
 func TestPresenceKeepsABoundedNumberOfReporters(t *testing.T) {
+	t.Parallel()
 	worker := &Agent{presence: NewPresence()}
 	now := time.Now()
 	for index := range presenceReportersAtMost + 10 {
@@ -362,6 +371,7 @@ func TestPresenceKeepsABoundedNumberOfReporters(t *testing.T) {
 // any other hidden marker and a link's target are not printed on a lock
 // screen.
 func TestAPhoneBodyLeavesOutWhatIsHidden(t *testing.T) {
+	t.Parallel()
 	for name, testCase := range map[string]struct {
 		text string
 		want string
@@ -387,6 +397,7 @@ func TestAPhoneBodyLeavesOutWhatIsHidden(t *testing.T) {
 // answer ends with, and any other hidden marker, are not printed on a lock
 // screen.
 func TestAPhoneIsToldNothingHidden(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	said := "See [the invoice](mail:01abc) first.\n<!--suggestions:[\"Pay it\",\"Not now\"]-->"
 	fixture.sayOnItsOwn(t, said)
@@ -429,6 +440,7 @@ func TestAPhoneIsToldNothingHidden(t *testing.T) {
 // note or a made-up password from Passwords) is not printed on a lock screen:
 // the phone is told only that there is one.
 func TestAPhoneIsNotToldAnAnswerOfAPrivateTurn(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	run := &AskRun{agent: fixture.worker, settings: &AskSettings{Agent: fixture.agent, Surface: "ios", Conversation: &models.AgentConversation{ID: "side-1"}}}
 	run.hasMadePrivateCall = true
@@ -456,6 +468,7 @@ func TestAPhoneIsNotToldAnAnswerOfAPrivateTurn(t *testing.T) {
 // there is one when the turn called a private tool, and the whole answer of a
 // turn that did not.
 func TestTheOwnTurnAnswerOfAPrivateTurnIsNotPrinted(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
 		conversation, err := tx.CreateAgentConversation(&models.AgentConversation{AgentID: fixture.agent.ID, Kind: models.AgentConversationMain, Surface: "drawer", LastAt: time.Now()})
@@ -497,6 +510,7 @@ func TestTheOwnTurnAnswerOfAPrivateTurnIsNotPrinted(t *testing.T) {
 // A card whose title and body are Markdown reaches the phone as plain words,
 // however it was composed.
 func TestACardWithMarkdownReachesThePhoneAsPlainWords(t *testing.T) {
+	t.Parallel()
 	fixture := newPhoneFixture(t)
 	err := fixture.worker.NotifyPhone(context.Background(), fixture.phone, &push.Content{
 		NotificationKind: "test",

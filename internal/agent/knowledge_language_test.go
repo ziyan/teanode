@@ -11,6 +11,7 @@ import (
 // else in a language somebody set, never in the one the dashboard happens
 // to be shown in; the prompts that write notes say which.
 func TestNotesAreWrittenInTheirOwnLanguage(test *testing.T) {
+	test.Parallel()
 	owner := &models.User{Name: "Fixture Owner", LocaleSeen: "zh"}
 	if language := KnowledgeLanguage(&models.Agent{}, owner); language != "" {
 		test.Fatalf("the dashboard's language must not reach the agent's own work, got %q", language)

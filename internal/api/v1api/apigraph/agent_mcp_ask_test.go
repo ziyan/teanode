@@ -21,6 +21,7 @@ func feed(events ...agent.Event) <-chan agent.Event {
 }
 
 func TestTheAnswerIsWhatTheAgentSaid(test *testing.T) {
+	test.Parallel()
 	said := mcpCollect(context.Background(), feed(
 		agent.Event{Kind: agent.EventToolCall, Tool: "mail_search"},
 		agent.Event{Kind: agent.EventToolResult, Tool: "mail_search"},
@@ -38,6 +39,7 @@ func TestTheAnswerIsWhatTheAgentSaid(test *testing.T) {
 // short: without this the caller gets nothing at all where the words were
 // on the wire.
 func TestThePiecesAreUsedWhenNoWholeAnswerFollowed(test *testing.T) {
+	test.Parallel()
 	said := mcpCollect(context.Background(), feed(
 		agent.Event{Kind: agent.EventText, Text: "Half a sen"},
 		agent.Event{Kind: agent.EventText, Text: "tence."},
@@ -52,6 +54,7 @@ func TestThePiecesAreUsedWhenNoWholeAnswerFollowed(test *testing.T) {
 // Saying so is what lets the caller tell its person where to go; without
 // it the call comes back looking like an answer that simply stopped.
 func TestATurnWaitingForThePersonSaysSo(test *testing.T) {
+	test.Parallel()
 	said := mcpCollect(context.Background(), feed(
 		agent.Event{Kind: agent.EventMessage, Text: "I have written the reply."},
 		agent.Event{Kind: agent.EventConfirmation, Tool: "mail_send"},
@@ -69,6 +72,7 @@ func TestATurnWaitingForThePersonSaysSo(test *testing.T) {
 // A question event carries the question in Note and its choices in Text,
 // as the turn emits it.
 func TestAQuestionForThePersonCarriesTheQuestion(test *testing.T) {
+	test.Parallel()
 	said := mcpCollect(context.Background(), feed(
 		agent.Event{Kind: agent.EventQuestion, Tool: "ask_user", Note: "Which of the two addresses?", Text: "Home\nWork"},
 		agent.Event{Kind: agent.EventDone},
@@ -80,6 +84,7 @@ func TestAQuestionForThePersonCarriesTheQuestion(test *testing.T) {
 }
 
 func TestARequestToTakeTheTabOverSaysWhereToDoIt(test *testing.T) {
+	test.Parallel()
 	said := mcpCollect(context.Background(), feed(
 		agent.Event{Kind: agent.EventQuestion, Tool: "browser", Note: "Enter the code sent to your phone"},
 		agent.Event{Kind: agent.EventDone},
@@ -91,6 +96,7 @@ func TestARequestToTakeTheTabOverSaysWhereToDoIt(test *testing.T) {
 }
 
 func TestAFailedTurnSaysWhy(test *testing.T) {
+	test.Parallel()
 	said := mcpCollect(context.Background(), feed(
 		agent.Event{Kind: agent.EventError, Error: "the model provider refused"},
 		agent.Event{Kind: agent.EventDone},
@@ -104,6 +110,7 @@ func TestAFailedTurnSaysWhy(test *testing.T) {
 // A turn that says nothing at all is not silence: a caller that gets an
 // empty string cannot tell it apart from a broken call.
 func TestATurnThatSaidNothingSaysThat(test *testing.T) {
+	test.Parallel()
 	said := mcpCollect(context.Background(), feed(agent.Event{Kind: agent.EventDone}), "Robin", "conversation-1")
 	if strings.TrimSpace(said) == "" {
 		test.Fatal("a turn that said nothing came back as nothing")
@@ -143,6 +150,7 @@ func TestOutlastingTheWaitNamesTheConversationToComeBackTo(test *testing.T) {
 // The caller going away mid-turn is not the turn failing. What comes back
 // says where the answer will be, because the turn carries on.
 func TestTheCallerGoingAwayPointsAtTheConversation(test *testing.T) {
+	test.Parallel()
 	never := make(chan agent.Event)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -157,6 +165,7 @@ func TestTheCallerGoingAwayPointsAtTheConversation(test *testing.T) {
 // line of suggested replies, in a whole answer or in the pieces that stand
 // in for one.
 func TestTheCallerIsNotSentWhatTheDashboardHides(test *testing.T) {
+	test.Parallel()
 	whole := mcpCollect(context.Background(), feed(
 		agent.Event{Kind: agent.EventMessage, Text: "Three of them. <!-- kept: 3 -->\n<!--suggestions:[\"Show me\",\"Not now\"]-->"},
 		agent.Event{Kind: agent.EventDone},

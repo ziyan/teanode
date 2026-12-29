@@ -20,6 +20,7 @@ import (
 // Shown only the facts, a page that kept growing was divided every night
 // into new themes beside the ones the nights before had made.
 func TestTheSplitJoinsAPageAlreadyThere(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	defer release()
 	var mutex sync.Mutex

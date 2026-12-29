@@ -15,6 +15,7 @@ import (
 )
 
 func TestInteractiveEmbeddingRejectsChangedInputs(test *testing.T) {
+	test.Parallel()
 	for _, mode := range []string{"page", "fact"} {
 		test.Run(mode, func(test *testing.T) {
 			for _, change := range []string{"none", "page", "fact", "delete"} {

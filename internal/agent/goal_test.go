@@ -183,6 +183,7 @@ func (self *goalWorld) read(t *testing.T) *models.AgentConversation {
 // turn left is on the conversation, and the next turn is when the tool
 // asked for, within the bounds.
 func TestGoalTurnNotesWhereItIsAndSchedulesTheNext(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, []string{goalNoteRound, answerRound}, "file the invoices from last quarter")
 	defer world.close()
 
@@ -226,6 +227,7 @@ func TestGoalTurnNotesWhereItIsAndSchedulesTheNext(t *testing.T) {
 // conversation and not by mail, and their next turn in the goal's
 // conversation starts it again.
 func TestGoalThatWaitsResumesOnThePersonsTurn(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, []string{goalWaitRound, answerRound}, "draft a reply to the newest mail and wait for me to say send")
 	defer world.close()
 
@@ -292,6 +294,7 @@ func TestGoalThatWaitsResumesOnThePersonsTurn(t *testing.T) {
 // A wait of a minute is a minute: there is no floor under what the goal
 // asks for.
 func TestGoalWaitOfOneMinuteIsKeptAsOneMinute(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, []string{goalOneMinuteRound, answerRound}, "tell me when the build is green")
 	defer world.close()
 
@@ -310,6 +313,7 @@ func TestGoalWaitOfOneMinuteIsKeptAsOneMinute(t *testing.T) {
 // so the goal keeps the wait it had: a goal just set has none behind it and
 // takes the default, and one that was waiting a minute waits a minute.
 func TestGoalTurnThatSaysNothingKeepsItsWait(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, []string{goalSilentRound}, "tell me when the build is green")
 	defer world.close()
 
@@ -343,6 +347,7 @@ func TestGoalTurnThatSaysNothingKeepsItsWait(t *testing.T) {
 // a turn again, even one that says nothing; a note the goal wrote itself
 // stays until it writes another.
 func TestGoalTurnClearsTheNoteThatHeldItBack(t *testing.T) {
+	t.Parallel()
 	for _, held := range []struct {
 		note      string
 		isCleared bool
@@ -377,6 +382,7 @@ func TestGoalTurnClearsTheNoteThatHeldItBack(t *testing.T) {
 // the goal waits as a silent turn does, and the note says what happened,
 // which is what the person sees in the drawer.
 func TestGoalTurnThatFailedIsNotRetried(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, []string{goalBrokenRound}, "watch the deploy")
 	defer world.close()
 
@@ -418,6 +424,7 @@ func TestGoalTurnThatFailedIsNotRetried(t *testing.T) {
 // already used three quarters of the person's day takes its turn, and is not
 // put off till tomorrow.
 func TestGoalIsNotHeldBackByWhatGoalsSpentToday(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, []string{goalNoteRound, answerRound}, "watch the deploy")
 	defer world.close()
 
@@ -444,6 +451,7 @@ func TestGoalIsNotHeldBackByWhatGoalsSpentToday(t *testing.T) {
 // In a goal's own turn, show with no goal named shows that goal: the turn
 // is about it, and asking which goal sent the model back to list.
 func TestGoalShowInItsOwnTurnShowsThatGoal(t *testing.T) {
+	t.Parallel()
 	showRound := `{"id":"g5","model":"m","choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_5","function":{"name":"goal","arguments":"{\"action\":\"show\"}"}}]},"finish_reason":"tool_calls"}]}
 {"id":"g5","choices":[],"usage":{"prompt_tokens":100,"completion_tokens":10}}`
 	world := startGoalWorld(t, []string{showRound, goalMetRound, answerRound}, "file the invoices from last quarter")
@@ -479,6 +487,7 @@ func TestGoalShowInItsOwnTurnShowsThatGoal(t *testing.T) {
 // A goal that is met is over: nothing is scheduled, the person is told,
 // and the words stay on the conversation until they clear them.
 func TestGoalThatIsMetEndsTheTurns(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, []string{goalMetRound, answerRound}, "file the invoices from last quarter")
 	defer world.close()
 
@@ -520,6 +529,7 @@ func TestGoalThatIsMetEndsTheTurns(t *testing.T) {
 // it. What bounds a goal that is never met is the daily and monthly cost
 // limits, which wait it out.
 func TestGoalDoesNotStallAfterManyTurnsAlone(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, []string{goalNoteRound, answerRound}, "watch the deploy")
 	defer world.close()
 
@@ -570,6 +580,7 @@ func TestGoalDoesNotStallAfterManyTurnsAlone(t *testing.T) {
 // and when it comes back after their turn it reads the goal again, finds
 // it waiting on what they were just asked, and runs nothing.
 func TestGoalWaitsForTheTurnRunningInItsConversation(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, []string{deleteRound, goalWaitRound, answerRound}, "sort out the plumber's invoice with me")
 	defer world.close()
 
@@ -674,6 +685,7 @@ func TestGoalWaitsForTheTurnRunningInItsConversation(t *testing.T) {
 // goal is not moved on to its next time, the mail it was told about is not
 // forgotten, and the job is queued for the reset with no failure against it.
 func TestGoalOnSetTimesKeepsItsOccurrenceAndMailWhenTheProviderIsOutOfAllowance(t *testing.T) {
+	t.Parallel()
 	requestCount := 0
 	model := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		requestCount++
@@ -726,6 +738,7 @@ func TestGoalOnSetTimesKeepsItsOccurrenceAndMailWhenTheProviderIsOutOfAllowance(
 // A goal that keeps its own cadence also waits for the reset, rather than
 // writing the failure note and waiting out its interval.
 func TestWorkingGoalWaitsForTheResetWhenTheProviderIsOutOfAllowance(t *testing.T) {
+	t.Parallel()
 	model := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Retry-After", "600")
 		writer.Header().Set("Content-Type", "application/json")

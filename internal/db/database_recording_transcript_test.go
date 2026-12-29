@@ -118,6 +118,7 @@ func (self *transcriptFixture) beginAttempt(test *testing.T, chunk *models.Recor
 }
 
 func TestRecordingVersionsClaimsUsageAndImmutableSegments(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -182,6 +183,7 @@ func TestRecordingVersionsClaimsUsageAndImmutableSegments(test *testing.T) {
 }
 
 func TestRecordingUnknownRemoteOutcomeIsNotAutomaticallyResubmitted(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)
@@ -203,6 +205,7 @@ func TestRecordingUnknownRemoteOutcomeIsNotAutomaticallyResubmitted(test *testin
 }
 
 func TestRecordingPreparedAttemptCanRefreshEmptyReferences(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
@@ -224,6 +227,7 @@ func TestRecordingPreparedAttemptCanRefreshEmptyReferences(test *testing.T) {
 }
 
 func TestRecordingPendingDerivedBytesKeepDeletionReferences(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	_, blob := fixture.createChunk(test)
 	err := fixture.database.Transaction(func(transaction db.Transaction) error {
@@ -250,6 +254,7 @@ func TestRecordingPendingDerivedBytesKeepDeletionReferences(test *testing.T) {
 }
 
 func TestRecordingParentsAreResolvedFromOwnedRun(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	otherOwnerId := dbtest.CreateUser(test, fixture.database, "other-recording-owner")
 	var otherAgent *models.Agent
@@ -340,6 +345,7 @@ func (self *recordingCleanupFailure) DeleteFileEverywhere(ctx context.Context, f
 	return nil
 }
 func TestRecordingAccountDeletionRetriesOriginalAndDerivedCleanup(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	fixture.beginAttempt(test, chunk, blob)
@@ -384,6 +390,7 @@ func TestRecordingAccountDeletionRetriesOriginalAndDerivedCleanup(test *testing.
 }
 
 func TestRecordingCancellationRetainsUsageButRejectsFurtherSegments(test *testing.T) {
+	test.Parallel()
 	fixture := newTranscriptFixture(test)
 	chunk, blob := fixture.createChunk(test)
 	attempt := fixture.beginAttempt(test, chunk, blob)

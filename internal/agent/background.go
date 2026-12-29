@@ -125,7 +125,7 @@ func (self *Agent) wakeForBackgroundWork(work *models.AgentBackgroundWork) {
 		self.backgroundWakes[work.ConversationID] = wake
 	}
 	wake.works = append(wake.works, work)
-	self.queueWakeLocked(work.ConversationID, wake, backgroundWakeGather)
+	self.queueWakeLocked(work.ConversationID, wake, self.wakeGather)
 }
 
 // ComputerBackgroundEnded is a computer saying a background command ended.
@@ -172,7 +172,7 @@ func (self *Agent) ComputerBackgroundEnded(agentId string, connection DeviceConn
 		self.backgroundWakes[origin.ConversationID] = wake
 	}
 	wake.endings = append(wake.endings, backgroundEnding{computer: found, status: &status})
-	self.queueWakeLocked(origin.ConversationID, wake, backgroundWakeGather)
+	self.queueWakeLocked(origin.ConversationID, wake, self.wakeGather)
 }
 
 // queueWakeLocked starts the wait before a conversation's wake, unless one

@@ -96,6 +96,7 @@ func heldReplyFixture(test *testing.T) (db.Database, *Agent, *models.AgentReply,
 }
 
 func TestHeldReplyAcceptanceCommitsOnlyOnce(test *testing.T) {
+	test.Parallel()
 	database, worker, reply, originalItemId, sender := heldReplyFixture(test)
 	var group sync.WaitGroup
 	failures := make(chan error, 2)
@@ -137,6 +138,7 @@ func TestHeldReplyAcceptanceCommitsOnlyOnce(test *testing.T) {
 }
 
 func TestHeldReplyAcceptanceRollsBackFailedBookkeeping(test *testing.T) {
+	test.Parallel()
 	database, worker, reply, originalItemId, sender := heldReplyFixture(test)
 	dbtest.Exec(test, database, `ALTER TABLE agent_reply ADD CONSTRAINT fixture_sent CHECK (status <> 'sent')`)
 	wasAccepted, err := worker.acceptHeldReply(context.Background(), database, reply, originalItemId, &mailer.Message{Subject: reply.Subject}, time.Now())
@@ -177,6 +179,7 @@ func TestHeldReplyAcceptanceRollsBackFailedBookkeeping(test *testing.T) {
 }
 
 func TestHeldReplyTakeoverDefeatsStaleSendSnapshot(test *testing.T) {
+	test.Parallel()
 	database, worker, reply, originalItemId, sender := heldReplyFixture(test)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		if err := mailbox.TakeOverDraft(context.Background(), transaction, reply.MailboxID, reply.DraftItemID); err != nil {
@@ -200,6 +203,7 @@ func TestHeldReplyTakeoverDefeatsStaleSendSnapshot(test *testing.T) {
 }
 
 func TestHeldReplyChangedWhilePreparingIsRetried(test *testing.T) {
+	test.Parallel()
 	database, worker, reply, originalItemId, sender := heldReplyFixture(test)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		if _, err := transaction.UpdateAgentReply(reply.ID, func(current *models.AgentReply) error { current.Text = "Updated response"; return nil }); err != nil {
@@ -214,6 +218,7 @@ func TestHeldReplyChangedWhilePreparingIsRetried(test *testing.T) {
 }
 
 func TestAgentCleanupPreservesConvertedDraft(test *testing.T) {
+	test.Parallel()
 	database, worker, reply, _, _ := heldReplyFixture(test)
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 		if _, err := transaction.SetItemFlags([]string{reply.DraftItemID}, models.MailboxItemFlags{Draft: new(false)}); err != nil {
@@ -230,6 +235,7 @@ func TestAgentCleanupPreservesConvertedDraft(test *testing.T) {
 }
 
 func TestHeldReplyAcceptanceHonorsAtomicHourlyLimit(test *testing.T) {
+	test.Parallel()
 	database, worker, reply, originalItemId, sender := heldReplyFixture(test)
 	now := time.Now()
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {

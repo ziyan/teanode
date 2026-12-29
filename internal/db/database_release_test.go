@@ -18,6 +18,7 @@ import (
 // ran a second time beside the first; with both holding a slot the
 // night could not claim one, and the reading stopped.
 func TestTheGeneralPutBackLeavesTheNightAndTheIngestAlone(t *testing.T) {
+	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
 

@@ -11,6 +11,7 @@ import (
 // in all and where the next page starts, and the last page says none; the
 // identifiers asked for narrow the listing before it is paged.
 func TestAPageOfIdeasSaysWhereTheNextStarts(t *testing.T) {
+	t.Parallel()
 	ideas := make([]*models.AgentIdea, 0, 7)
 	for number := 1; number <= 7; number++ {
 		ideas = append(ideas, &models.AgentIdea{ID: fmt.Sprintf("idea-%d", number)})

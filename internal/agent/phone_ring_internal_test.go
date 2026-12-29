@@ -77,6 +77,7 @@ func (self *phoneFixture) storedPhone(t *testing.T) *models.AgentPhone {
 // A phone that can ring is rung through its VoIP registration alone, and
 // what it chose to be told of does not matter: the call is sealed for it.
 func TestAPhoneThatCanRingIsRungThroughItsVoIPRegistration(t *testing.T) {
+	t.Parallel()
 	fixture, relay := ringFixture(t, "sealed:a-voip-registration")
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
 		if err := tx.UpdateAgentPhoneSettings(fixture.agent.ID, fixture.phone.ID, "A test phone", []string{models.NotificationApproval}); err != nil {
@@ -105,6 +106,7 @@ func TestAPhoneThatCanRingIsRungThroughItsVoIPRegistration(t *testing.T) {
 // A phone whose app has no VoIP registration yet is told by an ordinary
 // alert, so it still shows who is calling.
 func TestAPhoneThatCannotRingIsAlertedInstead(t *testing.T) {
+	t.Parallel()
 	fixture, relay := ringFixture(t, "")
 	if fixture.storedPhone(t).CanRing() {
 		t.Fatal("a phone with no VoIP registration can ring")
@@ -121,6 +123,7 @@ func TestAPhoneThatCannotRingIsAlertedInstead(t *testing.T) {
 // Apple saying the VoIP token is gone clears that registration and nothing
 // else, and the call is told by an alert so it is not missed.
 func TestAGoneVoIPRegistrationIsClearedAndTheCallIsAlerted(t *testing.T) {
+	t.Parallel()
 	fixture, relay := ringFixture(t, "sealed:a-voip-registration")
 	relay.answers["sealed:a-voip-registration"] = push.ErrGone
 	if rangCount := fixture.worker.Phones().RingPhones(fixture.agent.ID, ringContent()); rangCount != 1 {
@@ -146,6 +149,7 @@ func TestAGoneVoIPRegistrationIsClearedAndTheCallIsAlerted(t *testing.T) {
 
 // Nobody to ring is zero, not an error.
 func TestNoPhoneRegisteredRingsNobody(t *testing.T) {
+	t.Parallel()
 	fixture, relay := ringFixture(t, "sealed:a-voip-registration")
 	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
 		if err := tx.DeleteAgentPhone(fixture.agent.ID, fixture.phone.ID); err != nil {
@@ -163,6 +167,7 @@ func TestNoPhoneRegisteredRingsNobody(t *testing.T) {
 // A call's end is told to the person's phones but the one that answered or
 // declined it: a VoIP push must show a call, and that phone rings no more.
 func TestTheEndOfACallSkipsThePhoneThatAnswered(t *testing.T) {
+	t.Parallel()
 	fixture, relay := ringFixture(t, "sealed:a-voip-registration")
 	stored := fixture.storedPhone(t)
 	ended := &push.Content{NotificationKind: models.NotificationCallEnded, ConversationID: "a-chat", CallID: "a-call"}

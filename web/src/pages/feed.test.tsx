@@ -432,6 +432,8 @@ it('marks unread cards read once they have been on screen, in one request', asyn
   drawFeed()
   await screen.findByText('Frost tonight card-two')
   expect(screen.getAllByRole('img', { name: 'Unread' })).toHaveLength(2)
+  // The words are drawn a moment before the cards are watched.
+  await waitFor(() => expect(new Set(watched.map(({ element }) => element)).size).toBe(2))
   act(() => {
     for (const { callback, element } of watched)
       callback([{ isIntersecting: true, target: element } as IntersectionObserverEntry], {} as IntersectionObserver)

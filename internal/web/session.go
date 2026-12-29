@@ -659,7 +659,7 @@ func (self *authenticator) CreateFirstUser(ctx context.Context, username, passwo
 		return fmt.Errorf("%w: a password is required", ErrInvalidAccount)
 	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), security.PasswordCost)
+	hash, err := security.HashPassword(password)
 	if err != nil {
 		return fmt.Errorf("web: cannot hash the password: %w", err)
 	}
@@ -734,7 +734,7 @@ func (self *authenticator) ChangePassword(username, current, replacement string)
 		return fmt.Errorf("%w: a new password is required", ErrInvalidAccount)
 	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(replacement), security.PasswordCost)
+	hash, err := security.HashPassword(replacement)
 	if err != nil {
 		return fmt.Errorf("web: cannot hash the password: %w", err)
 	}

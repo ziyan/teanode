@@ -9,6 +9,7 @@ import (
 )
 
 func TestRecordingOperationsRefuseAnonymousAndMissingGrant(test *testing.T) {
+	test.Parallel()
 	resolver := &graph{}
 	operations := map[string]func(context.Context) error{
 		"read-playback": func(ctx context.Context) error {

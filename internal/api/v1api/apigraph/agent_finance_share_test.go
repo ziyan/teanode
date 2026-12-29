@@ -139,6 +139,7 @@ func (self *financeShareWorld) shareAsTap(t *testing.T, accountId string, grante
 // the API: the balance with a card's usage, then the months, then the
 // transactions, and never a field the shared view does not have.
 func TestFinanceShareLevelsOverTheAPI(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 
 	// Before any share, ben sees nothing and the ids are not found.
@@ -247,6 +248,7 @@ func TestFinanceShareLevelsOverTheAPI(t *testing.T) {
 // Without the permission finance needs, nothing is available and each answer
 // is not found, and nobody but the account's owner shares or unshares it.
 func TestFinanceShareNeedsThePermissionAndTheOwner(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	share := world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "transactions")
 	for name, call := range map[string]struct {
@@ -307,6 +309,7 @@ func TestFinanceShareNeedsThePermissionAndTheOwner(t *testing.T) {
 // with the person's own login, so a command line token may keep, narrow and
 // end a share but never start one or widen it.
 func TestFinanceSharesNeedATapToStartOrWiden(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	isTapRequired := func(failures []string) bool {
 		return strings.Contains(strings.Join(failures, "; "), api.TapRequiredPhrase)
@@ -374,6 +377,7 @@ func TestFinanceSharesNeedATapToStartOrWiden(t *testing.T) {
 // others share, and the API refuses it the same way if it reaches the
 // operations some other way.
 func TestTheAgentCannotShareOrReadSharedFinance(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "transactions")
 
@@ -407,6 +411,7 @@ func TestTheAgentCannotShareOrReadSharedFinance(t *testing.T) {
 // into a circle a finance account is shared with is sharing that account with
 // them, and a command line token cannot do it.
 func TestJoiningACircleAFinanceAccountIsSharedWithNeedsATap(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		dbtest.GrantPermission(t, tx, world.cora.ID, models.PermissionAgentUse)
@@ -459,6 +464,7 @@ func TestJoiningACircleAFinanceAccountIsSharedWithNeedsATap(t *testing.T) {
 // it, though what they share reaches nobody meanwhile and they cannot start a
 // new share.
 func TestAnOwnerWithTheAgentOffCanListAndEndFinanceShares(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	share := world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "spending")
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
@@ -493,6 +499,7 @@ func TestAnOwnerWithTheAgentOffCanListAndEndFinanceShares(t *testing.T) {
 // refused what the agent's tools are refused, and the same command without
 // the mark is the person's.
 func TestAMarkedCommandLineRequestIsTheAgents(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "transactions")
 	marked := map[string]string{api.AgentCommandHeader: "1"}
@@ -531,6 +538,7 @@ func TestAMarkedCommandLineRequestIsTheAgents(t *testing.T) {
 
 // Ending a share of one account discloses nothing, so the owner's agent may.
 func TestTheOwnersAgentCanEndAnAccountShare(t *testing.T) {
+	t.Parallel()
 	world := newFinanceShareWorld(t)
 	share := world.shareAsTap(t, world.checkingID, world.ben.ID, nil, "transactions")
 	ownerAgent := &agentOperations{graph: world.graph, user: world.ada, permissions: &models.EffectivePermissions{Everywhere: []models.Permission{models.PermissionAgentUse}}}

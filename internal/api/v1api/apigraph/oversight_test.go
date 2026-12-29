@@ -99,6 +99,7 @@ func (self *oversightWorld) listedIDs(t *testing.T, as *models.User, arguments s
 }
 
 func TestObserveListsEveryConversationButChatsBetweenPeople(t *testing.T) {
+	t.Parallel()
 	world := newOversightWorld(t)
 	for _, as := range []*models.User{world.observer, world.actor} {
 		rows, totalCount := world.listedIDs(t, as, `agentId: "`+world.personAgentID+`"`)
@@ -120,6 +121,7 @@ func TestObserveListsEveryConversationButChatsBetweenPeople(t *testing.T) {
 }
 
 func TestObserveNarrowsByKindRangeAndRunning(t *testing.T) {
+	t.Parallel()
 	world := newOversightWorld(t)
 	agentArgument := `agentId: "` + world.personAgentID + `", `
 
@@ -172,6 +174,7 @@ func TestObserveNarrowsByKindRangeAndRunning(t *testing.T) {
 }
 
 func TestWithoutObserveOrActNothingOfOtherPeopleIsListedOrRead(t *testing.T) {
+	t.Parallel()
 	world := newOversightWorld(t)
 	for _, query := range []string{
 		`query { ListAllAgentRuns { totalCount } }`,
@@ -184,6 +187,7 @@ func TestWithoutObserveOrActNothingOfOtherPeopleIsListedOrRead(t *testing.T) {
 }
 
 func TestObserveReadsAConversationAndNeverAChatBetweenPeople(t *testing.T) {
+	t.Parallel()
 	world := newOversightWorld(t)
 	for _, as := range []*models.User{world.observer, world.actor} {
 		data := world.call(t, as, fmt.Sprintf(`query { ReadAgentConversation(conversationId: %q) { total actingAs isObserved messages { content } } }`, world.mainID))
@@ -203,6 +207,7 @@ func TestObserveReadsAConversationAndNeverAChatBetweenPeople(t *testing.T) {
 }
 
 func TestObserveWritesOneAuditRowPerReaderConversationAndTenMinutes(t *testing.T) {
+	t.Parallel()
 	world := newOversightWorld(t)
 	read := func(as *models.User, conversationID string) {
 		world.call(t, as, fmt.Sprintf(`query { ReadAgentConversation(conversationId: %q, first: 1) { total } }`, conversationID))
@@ -261,6 +266,7 @@ func TestObserveWritesOneAuditRowPerReaderConversationAndTenMinutes(t *testing.T
 }
 
 func TestObserveAloneCannotWriteInAPersonsConversation(t *testing.T) {
+	t.Parallel()
 	world := newOversightWorld(t)
 	want := "Observing is read-only: only the person, or an operator with agent:act, can write here."
 	// The observer may also use their own agent, which is what the writing
@@ -295,6 +301,7 @@ func TestObserveAloneCannotWriteInAPersonsConversation(t *testing.T) {
 }
 
 func TestFailedTurnsAreListedNewestFirstWithTheirOwner(t *testing.T) {
+	t.Parallel()
 	world := newOversightWorld(t)
 	dbtest.RunTransactionOn(t, world.database, func(tx db.Transaction) {
 		for _, conversationID := range []string{world.namedID, world.mainID, world.chatID} {
@@ -374,6 +381,7 @@ func (self *oversightWorld) giveAnAgent(t *testing.T, user *models.User) {
 }
 
 func TestObserveSubscribingToConversationEventsWritesAnAuditRow(t *testing.T) {
+	t.Parallel()
 	world := newOversightWorld(t)
 	world.giveAnAgent(t, world.actor)
 	subscribeAs := func(user *models.User, conversationID string) error {
@@ -401,6 +409,7 @@ func TestObserveSubscribingToConversationEventsWritesAnAuditRow(t *testing.T) {
 }
 
 func TestObserveALinkPreviewInAPersonsConversationWritesAnAuditRow(t *testing.T) {
+	t.Parallel()
 	world := newOversightWorld(t)
 	world.giveAnAgent(t, world.actor)
 	for range 2 {

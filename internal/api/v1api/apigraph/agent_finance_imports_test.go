@@ -72,6 +72,7 @@ func TestReadStatementQueuesAScreenshotThatTheImportsList(test *testing.T) {
 // What came of an import is the reading's own words without the file's
 // name in front, which the list shows beside them.
 func TestImportOutcomeTakesTheFileNameOff(test *testing.T) {
+	test.Parallel()
 	for title, wanted := range map[string]string{
 		"Read picture-1.jpg: 2 transactions added to Example Bank ··4821":                   "2 transactions added to Example Bank ··4821",
 		"Read picture-1.jpg, and imported nothing: it shows no transactions of one account": "Imported nothing: it shows no transactions of one account",
@@ -87,6 +88,7 @@ func TestImportOutcomeTakesTheFileNameOff(test *testing.T) {
 // A message's subject is quoted in a run's title, and is cut off the front
 // of the outcome as an unquoted file name is.
 func TestImportOutcomeTakesAQuotedNameOff(test *testing.T) {
+	test.Parallel()
 	for title, wanted := range map[string]string{
 		`Read "Your invented order": not a purchase, so nothing was recorded`:    "Not a purchase, so nothing was recorded",
 		`Read "Your invented order", and recorded nothing: the total is missing`: "Recorded nothing: the total is missing",
@@ -100,6 +102,7 @@ func TestImportOutcomeTakesAQuotedNameOff(test *testing.T) {
 
 // Every outcome that imported nothing says so the same way, and why.
 func TestOutcomeReasonAndNothingImported(test *testing.T) {
+	test.Parallel()
 	for _, example := range []struct {
 		status       models.AgentJobStatus
 		count        int

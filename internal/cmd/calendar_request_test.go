@@ -13,6 +13,7 @@ import (
 )
 
 func TestCalendarSaveRetainsAnIdentifierForExplicitRetries(test *testing.T) {
+	test.Parallel()
 	for _, suppliedId := range []string{"", "fixture-request"} {
 		test.Run("identifier-"+suppliedId, func(test *testing.T) {
 			requests := make(chan map[string]any, 2)
@@ -78,6 +79,7 @@ func TestCalendarSaveRetainsAnIdentifierForExplicitRetries(test *testing.T) {
 }
 
 func TestCalendarRequestLookupNeedsNoCalendarOrEvent(test *testing.T) {
+	test.Parallel()
 	var lookupCount atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		var document struct {

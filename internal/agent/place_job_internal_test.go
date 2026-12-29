@@ -47,6 +47,7 @@ func (self *fakeProvider) Search(context.Context, string, float64, float64, floa
 // nothing about is named all the same, so that nothing asks again; one it
 // fails on keeps waiting, with the reason on it.
 func TestPlacesThatWaitAreNamed(t *testing.T) {
+	t.Parallel()
 	database, release := dbtest.AcquireDatabase(t)
 	t.Cleanup(release)
 	// Two people with two places each: a run takes only a few of one

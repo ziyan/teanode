@@ -64,6 +64,7 @@ func messagesOf(t *testing.T, world *goalWorld, conversationId string) []*models
 // its turn runs there, a note that says something happened adds a row, and
 // the main conversation hears nothing.
 func TestABackgroundGoalRunsOutOfTheMainConversation(t *testing.T) {
+	t.Parallel()
 	world, goal := startBackgroundGoal(t, []string{goalProgressRound, answerRound})
 	defer world.close()
 	if goal.Kind != models.AgentConversationGoal || goal.GoalTitle != "Invoices filed" || goal.GoalState != models.GoalWorking {
@@ -91,6 +92,7 @@ func TestABackgroundGoalRunsOutOfTheMainConversation(t *testing.T) {
 // once, as the marker line and what it needs; another sweep says nothing
 // more. The person's answer, passed on, puts it back to work.
 func TestABackgroundGoalThatWaitsIsSaidOnceAndAnswered(t *testing.T) {
+	t.Parallel()
 	world, goal := startBackgroundGoal(t, []string{goalWaitRound, answerRound})
 	defer world.close()
 
@@ -134,6 +136,7 @@ func TestABackgroundGoalThatWaitsIsSaidOnceAndAnswered(t *testing.T) {
 // to need them is a card of the feed, with a way to answer, and not a message
 // in the main conversation; posted once however many sweeps find it.
 func TestAGoalThatWaitsIsACardOfTheFeed(t *testing.T) {
+	t.Parallel()
 	world, goal := startBackgroundGoal(t, []string{goalWaitRound, answerRound})
 	defer world.close()
 	if _, err := inTransaction(t, world.database, func(tx db.Transaction) (*models.Agent, error) {
@@ -179,6 +182,7 @@ func TestAGoalThatWaitsIsACardOfTheFeed(t *testing.T) {
 // The person drops a goal and takes it up again; a dropped goal takes no
 // turns and cannot be told anything.
 func TestAPersonDropsAndReopensAGoal(t *testing.T) {
+	t.Parallel()
 	world, goal := startBackgroundGoal(t, nil)
 	defer world.close()
 	dropped, err := inTransaction(t, world.database, func(tx db.Transaction) (*models.AgentConversation, error) {
@@ -214,6 +218,7 @@ func TestAPersonDropsAndReopensAGoal(t *testing.T) {
 // whatever minutes the turn asked for; paused it takes no turn, and taken up
 // again it is due at its next time.
 func TestAGoalOnSetTimesRunsAtThem(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, []string{goalProgressRound}, "")
 	defer world.close()
 	goal, err := inTransaction(t, world.database, func(tx db.Transaction) (*models.AgentConversation, error) {
@@ -288,6 +293,7 @@ func TestAGoalOnSetTimesRunsAtThem(t *testing.T) {
 // goes on at a pace of its own when taken up again, rather than waiting
 // for a time that never comes.
 func TestAGoalsMomentsAreChecked(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, []string{goalProgressRound}, "")
 	defer world.close()
 	for _, given := range []string{"@at 2020-01-01 09:00", "@at tomorrow 9"} {
@@ -373,6 +379,7 @@ func inTransaction[T any](t *testing.T, database db.Database, run func(tx db.Tra
 // An answer to a goal on set times still earns a turn a minute later; the
 // times take over again after it.
 func TestAnAnswerToAGoalOnSetTimesEarnsATurn(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, nil, "")
 	defer world.close()
 	goal, err := inTransaction(t, world.database, func(tx db.Transaction) (*models.AgentConversation, error) {
@@ -395,6 +402,7 @@ func TestAnAnswerToAGoalOnSetTimesEarnsATurn(t *testing.T) {
 // once, with what came of it; another sweep says nothing more. The person
 // hears it there, rather than having to open the Goals tab to find out.
 func TestABackgroundGoalFinishedAloneIsSaidOnce(t *testing.T) {
+	t.Parallel()
 	world, goal := startBackgroundGoal(t, []string{goalMetRound, answerRound})
 	defer world.close()
 
@@ -420,6 +428,7 @@ func TestABackgroundGoalFinishedAloneIsSaidOnce(t *testing.T) {
 
 // The person marking a goal done needs no telling.
 func TestAGoalThePersonMarkedDoneIsNotSaid(t *testing.T) {
+	t.Parallel()
 	world, goal := startBackgroundGoal(t, []string{answerRound})
 	defer world.close()
 
@@ -440,6 +449,7 @@ func TestAGoalThePersonMarkedDoneIsNotSaid(t *testing.T) {
 // A goal taken up again and finished alone is news again, though the first
 // ending was said.
 func TestAGoalReopenedAndFinishedAloneIsSaidAgain(t *testing.T) {
+	t.Parallel()
 	world, goal := startBackgroundGoal(t, []string{goalMetRound, answerRound, goalMetRound, answerRound})
 	defer world.close()
 
@@ -466,6 +476,7 @@ func TestAGoalReopenedAndFinishedAloneIsSaidAgain(t *testing.T) {
 // A goal finished before this was said, or long enough ago to be old news,
 // stays on the Goals tab: a first start must not announce the past.
 func TestAGoalMetLongAgoIsNotSaid(t *testing.T) {
+	t.Parallel()
 	world, goal := startBackgroundGoal(t, []string{answerRound})
 	defer world.close()
 
@@ -490,6 +501,7 @@ func TestAGoalMetLongAgoIsNotSaid(t *testing.T) {
 // A real turn is sent what is going on for the person, after the history,
 // read once however many rounds the turn takes.
 func TestATurnIsToldWhereThePersonIsAndWhatIsOpen(t *testing.T) {
+	t.Parallel()
 	world, _ := startBackgroundGoal(t, []string{goalProgressRound, answerRound})
 	defer world.close()
 
@@ -537,6 +549,7 @@ func TestATurnIsToldWhereThePersonIsAndWhatIsOpen(t *testing.T) {
 // would count as their own and may use Passwords, while the brief reads mail
 // that strangers wrote. A goal the agent wrote still becomes the person's.
 func TestAPersonEditingABuiltInGoalLeavesItBuiltIn(t *testing.T) {
+	t.Parallel()
 	world := startGoalWorld(t, nil, "")
 	defer world.close()
 	start := func(title, writer string) *models.AgentConversation {

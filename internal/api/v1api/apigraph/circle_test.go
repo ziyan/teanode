@@ -122,6 +122,7 @@ func (self *circleWorld) members(t *testing.T, user *models.User, circleId strin
 }
 
 func TestACircleIsMadeInvitedToAndJoined(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	data := world.call(t, world.alice, `mutation { CreateCircle(name: " Home ", circleKind: "family") {
 		id name circleKind memberRole createdAt members { userId username name avatarColorIndex memberRole joinedAt } pendingInvitations { id } } }`)
@@ -195,6 +196,7 @@ func TestACircleIsMadeInvitedToAndJoined(t *testing.T) {
 }
 
 func TestACircleIsNotFoundByAnyoneNotInIt(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	circleId := world.makeCircle(t, world.alice, "Home", "family")
 
@@ -227,6 +229,7 @@ func TestACircleIsNotFoundByAnyoneNotInIt(t *testing.T) {
 }
 
 func TestAMemberWhoIsNotAnAdminCannotManageTheCircle(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	circleId := world.makeCircle(t, world.alice, "Team", "colleagues")
 	world.join(t, world.alice, circleId, world.bob, "member")
@@ -261,6 +264,7 @@ func TestAMemberWhoIsNotAnAdminCannotManageTheCircle(t *testing.T) {
 }
 
 func TestTheLastAdminCannotLeaveOrBeDemotedWhileOthersRemain(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	circleId := world.makeCircle(t, world.alice, "Home", "family")
 	world.join(t, world.alice, circleId, world.bob, "member")
@@ -291,6 +295,7 @@ func TestTheLastAdminCannotLeaveOrBeDemotedWhileOthersRemain(t *testing.T) {
 }
 
 func TestTheLastMemberLeavingDeletesTheCircle(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	circleId := world.makeCircle(t, world.alice, "Short lived", "friends")
 	world.call(t, world.alice, fmt.Sprintf(`mutation { LeaveCircle(circleId: %q) }`, circleId))
@@ -316,6 +321,7 @@ func TestTheLastMemberLeavingDeletesTheCircle(t *testing.T) {
 // exist, and deleting the circle the invitations were to does not give the
 // allowance back.
 func TestTheInvitationBoundCountsEveryCallAndSurvivesDeletingTheCircle(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	circleId := world.makeCircle(t, world.alice, "Home", "family")
 	invite := func(circleId, username string) (map[string]any, string) {
@@ -345,6 +351,7 @@ func TestTheInvitationBoundCountsEveryCallAndSurvivesDeletingTheCircle(t *testin
 }
 
 func TestInvitingAUsernameThatIsNotAnAccountAnswersTheSameAndStoresNothing(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	circleId := world.makeCircle(t, world.alice, "Home", "family")
 	world.join(t, world.alice, circleId, world.bob, "member")
@@ -380,6 +387,7 @@ func TestInvitingAUsernameThatIsNotAnAccountAnswersTheSameAndStoresNothing(t *te
 }
 
 func TestAnAdminWithdrawsAnInvitationAndMakesAnotherAdmin(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	circleId := world.makeCircle(t, world.alice, "Team", "colleagues")
 	world.join(t, world.alice, circleId, world.bob, "member")
@@ -414,6 +422,7 @@ func TestAnAdminWithdrawsAnInvitationAndMakesAnotherAdmin(t *testing.T) {
 }
 
 func TestAddCircleMemberNeedsUserManage(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	circleId := world.makeCircle(t, world.alice, "Home", "family")
 	add := fmt.Sprintf(`mutation { AddCircleMember(circleId: %q, username: %q, memberRole: "member") { id memberRole members { username } } }`, circleId, world.bob.Username)
@@ -448,6 +457,7 @@ func TestAddCircleMemberNeedsUserManage(t *testing.T) {
 // and the audit log keeps who was put in. Putting in somebody who is in
 // already says nothing again.
 func TestAnOperatorPuttingAnAccountInACircleTellsItsAdministrators(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	circleId := world.makeCircle(t, world.alice, "Home", "family")
 	world.join(t, world.alice, circleId, world.carol, "admin")
@@ -496,6 +506,7 @@ func TestAnOperatorPuttingAnAccountInACircleTellsItsAdministrators(t *testing.T)
 }
 
 func TestCirclePeopleAreListedOnceEach(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	home := world.makeCircle(t, world.alice, "Home", "family")
 	work := world.makeCircle(t, world.alice, "Work", "colleagues")
@@ -530,6 +541,7 @@ func TestCirclePeopleAreListedOnceEach(t *testing.T) {
 }
 
 func TestACircleMateSeesAPictureAndAStrangerDoesNot(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	if _, errors := world.ask(t, world.alice, setAvatar("", picture(t, color.RGBA{R: 40, G: 90, A: 255}))); len(errors) > 0 {
 		t.Fatalf("SetUserAvatar: %v", errors)
@@ -564,6 +576,7 @@ func TestACircleMateSeesAPictureAndAStrangerDoesNot(t *testing.T) {
 }
 
 func TestAnInvitationIsNotedForAPersonWhoseAgentIsOn(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	circleId := world.makeCircle(t, world.alice, "Home", "family")
 	world.invite(t, world.alice, circleId, world.carol, "member")
@@ -600,6 +613,7 @@ func TestAnInvitationIsNotedForAPersonWhoseAgentIsOn(t *testing.T) {
 // A person who has made as many circles as one person may is told so, in
 // words they can act on.
 func TestMakingTooManyCirclesIsRefusedInPlainWords(t *testing.T) {
+	t.Parallel()
 	world := newCircleWorld(t)
 	for count := 0; count < models.CirclesMadeMost; count++ {
 		world.makeCircle(t, world.alice, fmt.Sprintf("Circle %d", count), "friends")

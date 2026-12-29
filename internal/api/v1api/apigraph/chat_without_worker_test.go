@@ -58,6 +58,7 @@ func nextFeedEvent(events <-chan *agent.Event, kind agent.EventKind) *agent.Even
 }
 
 func TestAChatIsFollowedLiveOnAServerWithNoAgentWorker(t *testing.T) {
+	t.Parallel()
 	world := newChatWorldWithoutWorker(t)
 	if world.graph.agentWorker() != nil {
 		t.Fatal("the world has a worker")
@@ -179,6 +180,7 @@ func (self *chatRelay) settled(minimum int) []*push.Delivery {
 }
 
 func TestAChatMessageReachesAPhoneOnAServerWithNoAgentWorker(t *testing.T) {
+	t.Parallel()
 	world := newChatWorldWithoutWorker(t)
 	configuration := config.Default()
 	configuration.Server.Secret = "a secret for sealing in this test"
@@ -274,6 +276,7 @@ func TestAChatMessageReachesAPhoneOnAServerWithNoAgentWorker(t *testing.T) {
 // switched off, on a server with no worker, and leaves no note in a
 // conversation that person is not using.
 func TestACircleInvitationReachesAPhoneWhenTheAgentIsOffAndThereIsNoWorker(t *testing.T) {
+	t.Parallel()
 	world := newChatWorldWithoutWorker(t)
 	configuration := config.Default()
 	configuration.Server.Secret = "a secret for sealing in this test"

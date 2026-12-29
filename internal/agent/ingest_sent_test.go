@@ -66,6 +66,7 @@ func sentPageFixture(test *testing.T, messageCount int) (db.Database, *Agent, *R
 }
 
 func TestSentIngestionPagesAcrossIdenticalTimestamps(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source, _ := sentPageFixture(test, ingestEntries+2)
 	cursor := map[string]any{"before": "2031-01-01T00:00:00Z"}
 	first, counts, err := worker.readSentMail(test.Context(), run, source, cursor)
@@ -88,6 +89,7 @@ func TestSentIngestionPagesAcrossIdenticalTimestamps(test *testing.T) {
 }
 
 func TestSentIngestionRetainsPageAfterReadAndWriteFailures(test *testing.T) {
+	test.Parallel()
 	database, worker, run, source, store := sentPageFixture(test, 1)
 	cursor := map[string]any{"before": "2031-01-01T00:00:00Z"}
 	store.readError = errors.New("fixture storage unavailable")
@@ -106,6 +108,7 @@ func TestSentIngestionRetainsPageAfterReadAndWriteFailures(test *testing.T) {
 }
 
 func TestSentCursorPreservesPrecisionAndRejectsMalformedState(test *testing.T) {
+	test.Parallel()
 	original := sentIngestCursor{ReceivedAt: time.Date(2030, 1, 1, 12, 0, 0, 123456000, time.UTC), ItemID: "fixture-item"}
 	encoded, err := original.encode()
 	if err != nil {
@@ -123,6 +126,7 @@ func TestSentCursorPreservesPrecisionAndRejectsMalformedState(test *testing.T) {
 }
 
 func TestSentIngestionNeverFilesAMissingBodyPlaceholder(test *testing.T) {
+	test.Parallel()
 	for _, messageCount := range []int{1, 2} {
 		test.Run(fmt.Sprint(messageCount), func(test *testing.T) {
 			database, worker, run, source, store := sentPageFixture(test, messageCount)
@@ -154,6 +158,7 @@ func TestSentIngestionNeverFilesAMissingBodyPlaceholder(test *testing.T) {
 }
 
 func TestMessageContextStillDescribesAMissingBody(test *testing.T) {
+	test.Parallel()
 	store := &sentIngestStorage{readError: storage.ErrNotFound}
 	mail := &models.Mail{ID: "fixture-mail", Subject: "Fixture subject"}
 	message, err := BuildMessageContext(test.Context(), store, mail, 100, false)
