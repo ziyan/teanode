@@ -42,3 +42,45 @@ it('keeps a search typed as the list appears when the page asked for is past its
   act(() => load())
   expect(screen.getByTestId('where').textContent).toBe('?q=bread')
 })
+
+it('keeps the filter when the page reset is the second write in one click', () => {
+  function FilteredList() {
+    const [, setParameters] = useSearchParams()
+    const { setPageIndex } = usePageInAddress()
+    const search = useLocation().search
+    function filterList() {
+      setParameters((previous) => {
+        previous.set('q', 'bread')
+        return previous
+      })
+      setPageIndex(0, { replace: true })
+    }
+    return <button onClick={filterList}>{search}</button>
+  }
+  render(
+    <MemoryRouter initialEntries={['/list?tab=in-cart&page=2']}>
+      <FilteredList />
+    </MemoryRouter>,
+  )
+  const button = screen.getByRole('button')
+  act(() => button.click())
+  expect(button.textContent).toBe('?tab=in-cart&q=bread')
+})
+
+it('keeps both corrections when two lists shrink together', () => {
+  function TwoLists({ loaded }: { loaded: boolean }) {
+    const visits = usePageInAddress()
+    const places = usePageInAddress({ pageParameter: 'placesPage' })
+    useKeepPageInRange(visits.pageIndex, visits.pageSize, loaded ? 1 : null, visits.setPageIndex)
+    useKeepPageInRange(places.pageIndex, places.pageSize, loaded ? 60 : null, places.setPageIndex)
+    return <output>{useLocation().search}</output>
+  }
+  const lists = (loaded: boolean) => (
+    <MemoryRouter initialEntries={['/list?page=4&placesPage=5&q=park']}>
+      <TwoLists loaded={loaded} />
+    </MemoryRouter>
+  )
+  const view = render(lists(false))
+  view.rerender(lists(true))
+  expect(screen.getByRole('status').textContent).toBe('?placesPage=2&q=park')
+})
