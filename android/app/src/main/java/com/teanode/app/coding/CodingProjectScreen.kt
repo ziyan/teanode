@@ -89,20 +89,16 @@ fun CodingProjectScreen(projectId: String, onBack: () -> Unit) {
     var read by remember(projectId, connection) { mutableStateOf<CodingProjectRead?>(model.projectRead(projectId)) }
     var failureText by remember(projectId, connection) { mutableStateOf<String?>(null) }
     var isMenuOpen by remember { mutableStateOf(false) }
-    // The moment the person last looked before this visit: the first read says it, the later ones ask for the same, so
-    // what is new stays on the screen while they read it.
-    var since by rememberSaveable(projectId) { mutableStateOf<String?>(null) }
+    remember(projectId, connection) { model.beginProjectVisit(projectId) }
     val readFailedText = stringResource(R.string.coding_team_read_failed)
 
     suspend fun load() {
         if (projectId in model.deletedProjectIds) return
         try {
-            val answer = connection.codingProject(projectId, since, isKeptWorkEnough = true)
+            val answer = connection.codingProject(projectId, model.projectSinceAt(projectId), isKeptWorkEnough = true)
             read = answer
-            model.keepProjectRead(projectId, answer)
             failureText = null
-            if (since == null) {
-                since = answer.sinceAt
+            if (model.finishProjectRead(projectId, answer)) {
                 // Not being able to note it is nothing to tell the person of.
                 scope.launch {
                     try {

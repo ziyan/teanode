@@ -14,10 +14,15 @@ import com.teanode.kit.HTTPRequest
 import com.teanode.kit.HTTPResponse
 import com.teanode.kit.HTTPTransport
 import com.teanode.kit.ServerAddress
+import com.teanode.kit.TeaNodeJson
+import com.teanode.kit.coding.codingProject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,16 +40,21 @@ class CodingProjectLoadingTest {
         var projectReadCount = 0
         var markLookedCount = 0
         var wasKeptWorkRequested = false
+        val sinceValues = mutableListOf<String?>()
 
         override suspend fun send(request: HTTPRequest): HTTPResponse {
             val document = request.body?.decodeToString().orEmpty()
+            val variables = (TeaNodeJson.parseToJsonElement(document) as JsonObject)["variables"] as? JsonObject
             val answer = when {
                 "GetCodingTeam" in document -> """{"data":{"GetCodingTeam":{"projects":[{"project":{"id":"garden","projectName":"Garden"}}]}}}"""
                 "GetCodingProject" in document -> {
                     projectReadCount++
                     wasKeptWorkRequested = wasKeptWorkRequested || "\"isKeptWorkEnough\":true" in document
+                    val sinceAt = (variables?.get("since") as? JsonPrimitive)?.content
+                    sinceValues.add(sinceAt)
                     if (shouldWait) waitingRead.await()
-                    """{"data":{"GetCodingProject":{"teamProject":{"project":{"id":"garden","projectName":"Garden"},"progressFraction":0.6},"sinceAt":"2030-05-01T10:00:00Z"}}}"""
+                    val merged = if (sinceAt == null || sinceAt == "2030-05-01T10:00:00Z") """[{"teamWorkState":"merged","itemLabel":"#4"}]""" else "[]"
+                    """{"data":{"GetCodingProject":{"teamProject":{"project":{"id":"garden","projectName":"Garden"},"progressFraction":0.6},"sinceAt":"2030-05-01T10:00:00Z","workItems":$merged}}}"""
                 }
                 "MarkCodingProjectLooked" in document -> { markLookedCount++; """{"data":{"MarkCodingProjectLooked":true}}""" }
                 else -> """{"data":{}}"""
@@ -81,5 +91,28 @@ class CodingProjectLoadingTest {
         composeRule.onNodeWithText("60%").assertExists()
         composeRule.onNodeWithTag("coding-project-placeholder").assertDoesNotExist()
         server.waitingRead.complete(Unit)
+    }
+
+    @Test fun returningAndReadingAheadKeepMergedItemsUntilVisitExpires() {
+        val server = ProjectServer()
+        val connection = connection(server)
+        var nowMS = 1_900_000_000_000L
+        val model = CodingTeamModel(connection) { nowMS }
+        runBlocking { model.prefetchProjects(listOf("garden")) }
+        assertNull(server.sinceValues.last())
+        assertEquals(listOf("#4"), model.projectRead("garden")?.mergedItems?.map { item -> item.itemLabel })
+        assertEquals("2030-05-01T10:00:00Z", model.beginProjectVisit("garden"))
+        runBlocking {
+            val read = connection.codingProject("garden", model.projectSinceAt("garden"), isKeptWorkEnough = true)
+            assertTrue(model.finishProjectRead("garden", read))
+        }
+        assertEquals("2030-05-01T10:00:00Z", server.sinceValues.last())
+        nowMS += 61_000L
+        runBlocking { model.prefetchProjects(listOf("garden")) }
+        assertEquals("2030-05-01T10:00:00Z", server.sinceValues.last())
+        assertEquals(listOf("#4"), model.projectRead("garden")?.mergedItems?.map { item -> item.itemLabel })
+        nowMS += 10 * 60_000L + 1
+        runBlocking { model.prefetchProjects(listOf("garden")) }
+        assertNull(server.sinceValues.last())
     }
 }

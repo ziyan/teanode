@@ -25,9 +25,10 @@ import kotlinx.coroutines.launch
 import java.util.WeakHashMap
 
 private const val PROJECT_READ_FRESH_MS = 60_000L
+private const val PROJECT_VISIT_KEEP_MS = 10 * 60_000L
 
 /** The team of coding sessions, shared by the screens that show and change it. One lives for each connection. */
-class CodingTeamModel(private val connection: Connection) {
+class CodingTeamModel(private val connection: Connection, private val clock: () -> Long = System::currentTimeMillis) {
     var team: CodingTeam? by mutableStateOf(null)
         private set
 
@@ -40,22 +41,51 @@ class CodingTeamModel(private val connection: Connection) {
 
     private val projectReads = mutableStateMapOf<String, CodingProjectRead>()
     private val projectReadAtMS = mutableMapOf<String, Long>()
+    private data class ProjectVisit(var sinceAt: String?, var lastOpenAtMS: Long, var isLookedAt: Boolean)
+    private val projectVisits = mutableMapOf<String, ProjectVisit>()
 
     fun projectRead(projectId: String): CodingProjectRead? = projectReads[projectId]
 
     fun keepProjectRead(projectId: String, read: CodingProjectRead) {
         projectReads[projectId] = read
-        projectReadAtMS[projectId] = System.currentTimeMillis()
+        projectReadAtMS[projectId] = clock()
+    }
+
+    fun beginProjectVisit(projectId: String): String? {
+        val nowMS = clock()
+        val existing = projectVisits[projectId]
+        if (existing != null && nowMS - existing.lastOpenAtMS < PROJECT_VISIT_KEEP_MS) {
+            existing.lastOpenAtMS = nowMS
+            return existing.sinceAt
+        }
+        val sinceAt = projectReads[projectId]?.sinceAt?.ifEmpty { null }
+        projectVisits[projectId] = ProjectVisit(sinceAt, nowMS, false)
+        return sinceAt
+    }
+
+    fun projectSinceAt(projectId: String): String? = projectVisits[projectId]?.sinceAt
+
+    /** Keeps the first moment for this visit and says whether opening still needs noting. */
+    fun finishProjectRead(projectId: String, read: CodingProjectRead): Boolean {
+        keepProjectRead(projectId, read)
+        val visit = projectVisits[projectId] ?: return false
+        if (visit.sinceAt == null) visit.sinceAt = read.sinceAt.ifEmpty { null }
+        visit.lastOpenAtMS = clock()
+        val shouldMarkLooked = !visit.isLookedAt
+        visit.isLookedAt = true
+        return shouldMarkLooked
     }
 
     suspend fun prefetchProjects(projectIds: List<String>) {
         for (projectId in projectIds) {
             if (projectId in deletedProjectIds) continue
-            val nowMS = System.currentTimeMillis()
+            val nowMS = clock()
             if (nowMS - (projectReadAtMS[projectId] ?: 0L) < PROJECT_READ_FRESH_MS) continue
             projectReadAtMS[projectId] = nowMS
+            val visit = projectVisits[projectId]?.takeIf { kept -> nowMS - kept.lastOpenAtMS < PROJECT_VISIT_KEEP_MS }
+            if (visit == null) projectVisits.remove(projectId)
             try {
-                keepProjectRead(projectId, connection.codingProject(projectId, null, isKeptWorkEnough = true))
+                keepProjectRead(projectId, connection.codingProject(projectId, visit?.sinceAt, isKeptWorkEnough = true))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
