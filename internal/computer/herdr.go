@@ -323,6 +323,8 @@ type Herdr struct {
 	// to one question are not both pressed: the second finds the question
 	// gone.
 	answering map[string]*sync.Mutex
+	// unsent are the words last found in the panes' inputs, by pane.
+	unsent map[string]unsentWords
 	// screens are the panes' screens as last read by a look, by pane, held
 	// with refreshes.
 	screens map[string]*herdrKeptScreen
@@ -432,7 +434,7 @@ func (self *Herdr) saveWatchesLocked() {
 func NewHerdr(home string) *Herdr {
 	return &Herdr{client: newHerdrClient(home), home: home, sessions: map[string]*HerdrSession{},
 		appearances: loadAppearances(home), watches: loadWatches(home), answers: map[string]string{},
-		answering: map[string]*sync.Mutex{}, screens: map[string]*herdrKeptScreen{},
+		answering: map[string]*sync.Mutex{}, unsent: map[string]unsentWords{}, screens: map[string]*herdrKeptScreen{},
 		foundSessions: map[string]*herdrFoundSession{}, checkedSessions: map[string]*herdrCheckedSession{}, sentPrompts: map[string][]*herdrSentPrompt{}, team: newTeamReader()}
 }
 
@@ -1287,8 +1289,8 @@ func (self *Herdr) send(ctx context.Context, arguments *HerdrArguments) (*HerdrS
 		if err != nil {
 			return nil, fmt.Errorf("cannot check whether somebody is writing in %s: %w", session.named(), err)
 		}
-		if hasUnsentText(session.CodingAgentKind, screen) {
-			return nil, fmt.Errorf("%s has an unfinished message in its input; it has to be sent or cleared first", session.named())
+		if self.isBeingWrittenIn(session.PaneID, session.CodingAgentKind, screen, time.Now()) {
+			return nil, fmt.Errorf("%s has an unfinished message or a menu open; it has to be sent, cleared or answered first", session.named())
 		}
 	}
 	text := strings.TrimSpace(arguments.Text)

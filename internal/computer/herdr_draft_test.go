@@ -3,6 +3,7 @@ package computer
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 const testRule = "\x1b[0m\x1b[38;2;136;136;136m──────────────────────────────\x1b[0m\r\n"
@@ -16,22 +17,48 @@ func TestAnUnfinishedMessageIsToldFromWhatTheProgramSuggests(t *testing.T) {
 		return "› an earlier message\r\n\r\n• Done.\r\n\r\n\x1b[0m\x1b[48;2;57;57;57m          \r\n\x1b[0m\x1b[1m\x1b[48;2;57;57;57m›\x1b[0m " + input + "\x1b[0m\r\n\x1b[48;2;57;57;57m        \r\n  \x1b[0mmodel · garden\x1b[0m"
 	}
 	for name, each := range map[string]struct {
-		codingAgentKind, screen string
-		hasUnsentText           bool
+		codingAgentKind, screen, unsent string
+		isPrompt                        bool
 	}{
-		"claude, empty":        {CodingAgentKindClaude, claude("❯\u00a0"), false},
-		"claude, a suggestion": {CodingAgentKindClaude, claude("❯\u00a0\x1b[7mw\x1b[27m\x1b[2mater the beds\x1b[22m"), false},
-		"claude, begun":        {CodingAgentKindClaude, claude("❯\u00a0water the be"), true},
-		"claude, second line":  {CodingAgentKindClaude, claude("❯\u00a0\r\n  water the be"), true},
-		"claude, a color":      {CodingAgentKindClaude, claude("❯\u00a0\x1b[38;2;2;2;7m/goal\x1b[39m"), true},
-		"claude, shell mode":   {CodingAgentKindClaude, claude("!\u00a0"), true},
-		"codex, a suggestion":  {CodingAgentKindCodex, codex("\x1b[0m\x1b[2m\x1b[38;2;255;255;255mAsk for anything"), false},
-		"codex, begun":         {CodingAgentKindCodex, codex("\x1b[38;5;2mwater the be"), true},
-		"no input":             {CodingAgentKindClaude, "● Working\r\n", false},
+		"claude, empty":        {CodingAgentKindClaude, claude("❯\u00a0"), "", true},
+		"claude, a suggestion": {CodingAgentKindClaude, claude("❯\u00a0\x1b[7mw\x1b[27m\x1b[2mater the beds\x1b[22m"), "", true},
+		"claude, not in focus": {CodingAgentKindClaude, claude("❯\u00a0\x1b[0m\x1b[2mwater the beds\x1b[0m"), "", true},
+		"claude, begun":        {CodingAgentKindClaude, claude("❯\u00a0water the be"), "water the be", true},
+		"claude, second line":  {CodingAgentKindClaude, claude("❯\u00a0\r\n  water the be"), "water the be", true},
+		"claude, a color":      {CodingAgentKindClaude, claude("❯\u00a0\x1b[38;2;2;2;7m/goal\x1b[39m"), "/goal", true},
+		"claude, shell mode":   {CodingAgentKindClaude, claude("!\u00a0"), "!", false},
+		"codex, a suggestion":  {CodingAgentKindCodex, codex("\x1b[0m\x1b[2m\x1b[38;2;255;255;255mAsk for anything"), "", false},
+		"codex, begun":         {CodingAgentKindCodex, codex("\x1b[38;5;2mwater the be"), "water the be", false},
+		"codex, a menu":        {CodingAgentKindCodex, "Trust it?\r\n\x1b[1m› 1. Trust\x1b[0m\r\n  2. Not now\r\n", "1. Trust\n2. Not now", false},
+		"no input":             {CodingAgentKindClaude, "● Working\r\n", "", false},
 	} {
-		if found := hasUnsentText(each.codingAgentKind, each.screen); found != each.hasUnsentText {
-			t.Errorf("%s: %t", name, found)
+		if text, isPrompt := unsentText(each.codingAgentKind, each.screen); text != each.unsent || isPrompt != each.isPrompt {
+			t.Errorf("%s: %q %t", name, text, isPrompt)
 		}
+	}
+}
+
+func TestWordsThatStandStillAreNotWaitedForForever(t *testing.T) {
+	t.Parallel()
+	herdr := NewHerdr(t.TempDir())
+	now := time.Now()
+	claude := func(text string) string { return testRule + "❯\u00a0" + text + "\r\n" + testRule }
+	for _, step := range []struct {
+		text           string
+		after          time.Duration
+		isBeingWritten bool
+	}{
+		{"water the be", 0, true}, {"water the be", 9 * time.Minute, true}, {"water the beds", 11 * time.Minute, true},
+		{"water the beds", 20 * time.Minute, true}, {"water the beds", 22 * time.Minute, false},
+		{"", 23 * time.Minute, false}, {"water the beds", 24 * time.Minute, true},
+	} {
+		if herdr.isBeingWrittenIn("w1:p1", CodingAgentKindClaude, claude(step.text), now.Add(step.after)) != step.isBeingWritten {
+			t.Errorf("%q after %s", step.text, step.after)
+		}
+	}
+	menu := "\x1b[1m› 1. Trust\x1b[0m\r\n"
+	if !herdr.isBeingWrittenIn("w1:p2", CodingAgentKindCodex, menu, now) || !herdr.isBeingWrittenIn("w1:p2", CodingAgentKindCodex, menu, now.Add(time.Hour)) {
+		t.Error("a menu is never typed into")
 	}
 }
 

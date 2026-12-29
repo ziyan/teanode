@@ -100,6 +100,9 @@ answer to a question, waits while somebody has begun a message in that session
 and has not sent it: the enter after it would send theirs too, half written. The
 computer looks at the input right before it types, tells typed words from the
 program's faint suggestion, and refuses; the server tries again a little later.
+Words in Claude Code's input that do not change for ten minutes no longer hold a
+line back, so that a suggestion drawn another way cannot do so for good. A menu
+is never typed into, since a key there is an answer.
 What a person sends to a session themselves goes at once.
 
 ## Work
