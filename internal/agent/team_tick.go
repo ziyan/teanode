@@ -343,7 +343,12 @@ func (self *Agent) keepLeadRunning(ctx context.Context, view *teamView, project 
 	if err != nil || !attached.HasFeature(computer.FeatureCodingTeam) {
 		return
 	}
+	besidePaneId := ""
+	if attached.HasFeature(computer.FeatureHerdrOpenBeside) {
+		besidePaneId = projectNeighbor(view.sessionsOf(project), attached.name, project.LeadWorkingDirectory)
+	}
 	opened, err := askHerdr[computer.HerdrSession](ctx, attached, "herdr_open", &computer.HerdrArguments{
+		PaneID:    besidePaneId,
 		Directory: project.LeadWorkingDirectory, CodingAgentKind: project.LeadCodingAgentKind, ResumeCodingSessionID: project.LeadCodingSessionID, AgentName: "lead",
 	}, 90*time.Second)
 	if err != nil {

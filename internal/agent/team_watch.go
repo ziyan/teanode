@@ -421,7 +421,7 @@ func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamVi
 		return look
 	case models.CodingWatchChange:
 		repositoryUrl, changeNumber := repositoryOfChange(watch.ChangeURL)
-		work, err := self.repositoryWork(ctx, agentId, repositoryUrl, changeNumber, view.sessions, watch.CreatedAt)
+		work, err := self.repositoryWork(ctx, agentId, repositoryUrl, changeNumber, view.sessions, watch.CreatedAt, false)
 		if err != nil {
 			log.Debugf("cannot read how %s stands: %s", watch.ChangeURL, err)
 			return nil

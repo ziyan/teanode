@@ -92,15 +92,27 @@ type keptTeamWork struct {
 	err    error
 	since  time.Time
 	readAt time.Time
+	// isReadAgain says it is being read again behind a screen.
+	isReadAgain bool
 }
 
-// teamWorkKept is how long a repository's work is used again.
-const teamWorkKept = 2 * time.Minute
+const (
+	// teamWorkKept is how long a repository's work is used again.
+	teamWorkKept = 2 * time.Minute
+	// teamWorkForgotten is how long a screen may be shown it while it is
+	// read again.
+	teamWorkForgotten = time.Hour
+	// teamWorkSpan is how far back merged changes are asked for, whatever
+	// span is wanted, so that what is kept answers every page.
+	teamWorkSpan = 7 * 24 * time.Hour
+)
 
 // CodingProjectPage reads one project: its sessions, its questions, and what
 // is left to do in its repositories, telling of changes since a moment, or
-// since the person last looked.
-func (self *Agent) CodingProjectPage(ctx context.Context, agentId, projectId string, since *time.Time) (*CodingProjectPage, error) {
+// since the person last looked. A screen that asks again by itself takes the
+// work as it was read last, isKeptWorkEnough, and gets the new one next time:
+// reading it takes seconds.
+func (self *Agent) CodingProjectPage(ctx context.Context, agentId, projectId string, since *time.Time, isKeptWorkEnough bool) (*CodingProjectPage, error) {
 	view, err := self.viewTeam(ctx, agentId)
 	if err != nil {
 		return nil, err
@@ -116,12 +128,12 @@ func (self *Agent) CodingProjectPage(ctx context.Context, agentId, projectId str
 	if since != nil && since.Before(view.observedAt) {
 		page.SinceAt = *since
 		// A project not looked at for weeks tells of the last week.
-		if oldest := view.observedAt.Add(-7 * 24 * time.Hour); page.SinceAt.Before(oldest) {
+		if oldest := view.observedAt.Add(-teamWorkSpan); page.SinceAt.Before(oldest) {
 			page.SinceAt = oldest
 		}
 	}
 	sessions := view.sessionsOf(project)
-	page.WorkItems, page.WorkFailures, page.IsWorkTruncated = self.projectWork(ctx, agentId, project, sessions, page.SinceAt)
+	page.WorkItems, page.WorkFailures, page.IsWorkTruncated = self.projectWork(ctx, agentId, project, sessions, page.SinceAt, isKeptWorkEnough)
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		questions, err := tx.ListCodingQuestions(agentId, project.ID, models.CodingQuestionWaiting, 0)
 		if err != nil {
@@ -194,7 +206,7 @@ func repositoriesOf(project *models.CodingProject, sessions []*TeamSession) []st
 
 // projectWork reads the work of a project's repositories, each on a computer
 // with a session in it, and says who works on what.
-func (self *Agent) projectWork(ctx context.Context, agentId string, project *models.CodingProject, sessions []*TeamSession, since time.Time) ([]*TeamWorkItem, []string, bool) {
+func (self *Agent) projectWork(ctx context.Context, agentId string, project *models.CodingProject, sessions []*TeamSession, since time.Time, isKeptWorkEnough bool) ([]*TeamWorkItem, []string, bool) {
 	repositories := repositoriesOf(project, sessions)
 	works := make([]*computer.RepositoryWork, len(repositories))
 	failures := make([]error, len(repositories))
@@ -206,7 +218,7 @@ func (self *Agent) projectWork(ctx context.Context, agentId string, project *mod
 			slots <- struct{}{}
 			defer func() { <-slots; done <- struct{}{} }()
 			failures[index] = deferutil.Protect(func() (err error) {
-				works[index], err = self.repositoryWork(ctx, agentId, repositoryUrl, 0, sessions, since)
+				works[index], err = self.repositoryWork(ctx, agentId, repositoryUrl, 0, sessions, time.Now().Add(-teamWorkSpan), isKeptWorkEnough)
 				return err
 			})
 		}()
@@ -241,14 +253,23 @@ func (self *Agent) keptRepositoryWork(key string) *keptTeamWork {
 
 // repositoryWork asks the computers with a session in a repository for its
 // work, one after another until one that is signed in answers.
-func (self *Agent) repositoryWork(ctx context.Context, agentId, repositoryUrl string, changeNumber int, sessions []*TeamSession, since time.Time) (*computer.RepositoryWork, error) {
+func (self *Agent) repositoryWork(ctx context.Context, agentId, repositoryUrl string, changeNumber int, sessions []*TeamSession, since time.Time, isKeptWorkEnough bool) (*computer.RepositoryWork, error) {
 	key := agentId + "\x00" + repositoryUrl
 	if changeNumber > 0 {
 		key += fmt.Sprintf("\x00%d", changeNumber)
 	}
 	kept := self.keptRepositoryWork(key)
-	if kept != nil && time.Since(kept.readAt) < teamWorkKept && !kept.since.After(since) {
-		return kept.work, kept.err
+	if kept != nil && !kept.since.After(since) {
+		age := time.Since(kept.readAt)
+		if age < teamWorkKept {
+			return kept.work, kept.err
+		}
+		if isKeptWorkEnough && kept.work != nil && age < teamWorkForgotten {
+			self.readWorkAgain(kept, func(ctx context.Context) {
+				_, _ = self.repositoryWork(ctx, agentId, repositoryUrl, changeNumber, sessions, since, false)
+			})
+			return kept.work, nil
+		}
 	}
 	var asked []*attachedComputer
 	all := self.herdrComputers(agentId)
@@ -278,12 +299,33 @@ func (self *Agent) repositoryWork(ctx context.Context, agentId, repositoryUrl st
 	self.teamMutex.Lock()
 	defer self.teamMutex.Unlock()
 	for each, old := range self.teamWork {
-		if time.Since(old.readAt) > time.Hour {
+		if time.Since(old.readAt) > teamWorkForgotten {
 			delete(self.teamWork, each)
 		}
 	}
 	self.teamWork[key] = read
 	return read.work, read.err
+}
+
+// readWorkAgain reads kept work once more behind the screen that is shown it.
+func (self *Agent) readWorkAgain(kept *keptTeamWork, read func(ctx context.Context)) {
+	self.teamMutex.Lock()
+	defer self.teamMutex.Unlock()
+	if kept.isReadAgain {
+		return
+	}
+	kept.isReadAgain = true
+	self.waitGroup.Add(1)
+	go func() {
+		defer self.waitGroup.Done()
+		defer deferutil.Recover()
+		ctx, cancel := context.WithTimeout(self.ctx, 3*time.Minute)
+		defer cancel()
+		read(ctx)
+		self.teamMutex.Lock()
+		defer self.teamMutex.Unlock()
+		kept.isReadAgain = false
+	}()
 }
 
 // areChangesMerged says every change a session worked on is known to be
