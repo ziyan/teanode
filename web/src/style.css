@@ -27128,12 +27128,6 @@ a.feed-file-row:hover {
   margin-top: var(--space-3);
 }
 
-/* Six projects are wider than a phone: the row scrolls, the page does not. */
-.coding-question-projects {
-  margin-top: var(--space-3);
-  overflow-x: auto;
-}
-
 /* One question: the words and, beside them where there is room, the answers. */
 .coding-question {
   display: flex;
@@ -27254,12 +27248,6 @@ a.feed-file-row:hover {
   gap: var(--space-1) var(--space-2);
   margin-top: var(--space-1);
   font-size: var(--text-label);
-}
-
-.coding-agents-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
 }
 
 .coding-facts {
