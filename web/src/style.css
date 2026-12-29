@@ -16214,6 +16214,12 @@ button.idea-history-title {
   overflow-y: auto;
 }
 
+.herdr-send textarea::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* One line a session, the pane first and how it stands beside it: on a
    phone those two are what is in view before the table scrolls. */
 .herdr-sessions td {
@@ -17016,6 +17022,22 @@ main.content:has(> .coding-frame) > :not(.coding-frame) {
   flex: 0 0 auto;
   font-size: 12px;
   font-weight: 400;
+}
+
+@media (max-width: 400px) {
+  .coding-computer-head {
+    flex-wrap: wrap;
+  }
+
+  .coding-computer-name {
+    flex: 1 1 0;
+  }
+
+  .coding-computer-counts {
+    flex: 0 0 100%;
+    margin-left: 0;
+    padding-left: 36px;
+  }
 }
 
 .coding-workspace h4 {
