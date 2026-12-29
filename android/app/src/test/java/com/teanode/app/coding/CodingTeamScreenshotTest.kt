@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -16,6 +17,7 @@ import com.teanode.app.screenshots.Look
 import com.teanode.app.screenshots.PHONE_QUALIFIERS
 import com.teanode.app.screenshots.WithFontScale
 import com.teanode.app.screenshots.photograph
+import com.teanode.app.screenshots.photographScreen
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,6 +62,27 @@ class CodingTeamScreenshotTest {
     @Test fun `team light`() = team(Look.Light, "light")
 
     @Test fun `team dark`() = team(Look.Dark, "dark")
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w1000dp-h800dp-xxhdpi")
+    fun `team wide light`() { draw(Look.Light) { CodingSection() }; composeRule.photograph("coding-team-wide-light") }
+
+    @Test fun `garden overview light`() { draw(Look.Light) { CodingProjectScreen("garden", {}) }; composeRule.photograph("coding-project-garden-light") }
+
+    @Test fun `garden overview dark`() { draw(Look.Dark) { CodingProjectScreen("garden", {}) }; composeRule.photograph("coding-project-garden-dark") }
+
+    @Test fun `ask lead from project card`() {
+        draw(Look.Light) { CodingSection() }
+        composeRule.onAllNodesWithText("Ask the lead").onFirst().performClick()
+        composeRule.photographScreen("coding-project-card-ask-lead-light")
+    }
+
+    @Test fun `project menu open`() {
+        draw(Look.Light) { CodingProjectScreen("garden", {}) }
+        composeRule.onNodeWithContentDescription("Coding actions").performClick()
+        composeRule.onNodeWithText("See what was allowed").assertExists()
+        composeRule.photographScreen("coding-project-menu-light")
+    }
 
     @Test fun `team at the largest text`() {
         draw(Look.Light, 2f) { CodingSection() }
@@ -128,10 +151,11 @@ class CodingTeamScreenshotTest {
 
     @Test fun `retiring asks first`() {
         draw(Look.Light) { CodingProjectScreen("seedling", {}) }
-        scrollTo("Retire")
-        composeRule.onAllNodesWithText("Retire").onFirst().performClick()
+        scrollTo("Sessions")
+        composeRule.onNodeWithTag("coding-session-actions-laptop/p2").performClick()
+        composeRule.onNodeWithText("Retire").performClick()
         composeRule.waitForIdle()
-        composeRule.photograph("coding-project-retire-light")
+        composeRule.photographScreen("coding-project-retire-light")
     }
 
     @Test fun `new project`() { draw(Look.Light) { CodingProjectSettingsScreen("", {}) }; composeRule.photograph("coding-settings-new-light") }

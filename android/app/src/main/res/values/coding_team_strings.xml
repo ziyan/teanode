@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The words of the team of coding sessions, the dashboard's own (web/src/i18n, coding.*). -->
 <resources>
+    <string name="coding_status_paused">Paused</string>
+    <string name="coding_status_paused_until">Paused until %1$s</string>
+    <string name="coding_status_next">Next: %1$s</string>
+    <string name="coding_status_step_done">Done</string>
+    <string name="coding_status_step_working">In progress</string>
+    <string name="coding_status_step_waiting">Waiting for you</string>
+    <string name="coding_status_step_not_started">Not started</string>
+    <string name="coding_status_activity">Sessions at work, and what was merged</string>
+    <string name="coding_status_activity_sessions">Sessions at work</string>
+    <string name="coding_status_ring_hint">left: week outside, 5 hours inside</string>
+    <string name="coding_status_computer_hint">processor, last hour; memory below</string>
+    <string name="coding_status_no_readings">No readings</string>
+    <string name="coding_status_merged_today">%1$d merged today</string>
+    <string name="coding_status_open">%1$d open</string>
+    <string name="coding_status_failing">%1$d failing</string>
+    <string name="coding_status_summary_working">%1$d working</string>
+    <string name="coding_status_summary_questions">%1$d questions for you</string>
+    <string name="coding_status_summary_paused">%1$d paused</string>
+    <string name="coding_status_more_sessions">%1$d more sessions, %2$d working</string>
+    <string name="coding_status_offline">offline</string>
+    <string name="coding_status_back_at">back %1$s</string>
+    <string name="coding_team_ask_lead">Ask the lead</string>
     <string name="coding_team_view_team">Projects</string>
     <string name="coding_team_view_sessions">All sessions</string>
     <string name="coding_team_read_failed">Your coding sessions could not be read.</string>
@@ -107,6 +129,7 @@
     <string name="coding_team_prompts_title">Commands allowed in %1$s</string>
     <string name="coding_team_no_prompts">Nothing was allowed by itself yet.</string>
     <string name="coding_team_projects">Projects</string>
+    <string name="coding_team_project_placeholder_title">Project</string>
     <string name="coding_team_edit_projects">Edit projects</string>
     <string name="coding_team_projects_hint">The first project\'s questions come first.</string>
     <string name="coding_team_held_back">Held back</string>

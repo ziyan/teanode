@@ -219,7 +219,7 @@ fun FeedCard(
                             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)) { FeedFoldedAnswer(item) { isFolded = false } }
                         } else {
                             // The pictures sit at the card's top edge, edge to edge; the card's own shape rounds their corners.
-                            if (item.plainCardMedia.isNotEmpty()) FeedMediaBlock(item.plainCardMedia, actions)
+                            if (item.feedCardLayout != "project" && item.plainCardMedia.isNotEmpty()) FeedMediaBlock(item.plainCardMedia, actions)
                             for (still in item.cameraStills) FeedCameraStill(still, actions)
                             // The footer's buttons are 48 tall, room enough under the last line.
                             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -254,7 +254,7 @@ private fun FeedCardContent(item: AgentFeedItemView, actions: FeedActions, isSta
         Text(item.feedStackTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     FeedCardHeader(item, isLargeText)
-    FeedCardTitle(item, isFolded = false, onToggleFold = onFold)
+    if (item.feedCardLayout != "project") FeedCardTitle(item, isFolded = false, onToggleFold = onFold)
     FeedLayoutBody(item, actions)
     // A file sent to the feed sits under the words that say what it is, not across the top where the pictures go.
     if (item.fileRows.isNotEmpty()) FeedFileRows(item.fileRows)
@@ -276,6 +276,10 @@ private fun FeedLayoutBody(item: AgentFeedItemView, actions: FeedActions) {
         is com.teanode.kit.feed.FeedLayout.Rows -> FeedListRows(layout.rows, actions, thumbnails = item.rowThumbnails)
         is com.teanode.kit.feed.FeedLayout.Weather -> FeedWeather(layout.weather)
         is com.teanode.kit.feed.FeedLayout.Agenda -> FeedAgenda(layout.entries, actions)
+        is com.teanode.kit.feed.FeedLayout.Project -> {
+            FeedProjectStatus(layout.project, item, actions)
+            if (item.factRows.isNotEmpty()) FeedFacts(item.factRows)
+        }
     }
 }
 

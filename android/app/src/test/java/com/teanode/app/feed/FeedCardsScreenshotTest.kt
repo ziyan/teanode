@@ -29,6 +29,12 @@ class FeedCardsScreenshotTest {
         composeRule.waitForIdle()
     }
 
+    @Test fun `project status light`() { drawCard(FeedDemoIDs.PROJECT_STATUS, Look.Light); composeRule.photograph("feed-project-status-light") }
+
+    @Test fun `project status dark`() { drawCard(FeedDemoIDs.PROJECT_STATUS, Look.Dark); composeRule.photograph("feed-project-status-dark") }
+
+    @Test fun `project status at the largest text`() { drawCard(FeedDemoIDs.PROJECT_STATUS, Look.Light, 2f); composeRule.photograph("feed-project-status-largest-text-light") }
+
     @Test fun `resolved card light`() { drawCard(FeedDemoIDs.RESOLVED, Look.Light); composeRule.photograph("feed-cards-resolved-light") }
 
     @Test fun `resolved card dark`() { drawCard(FeedDemoIDs.RESOLVED, Look.Dark); composeRule.photograph("feed-cards-resolved-dark") }

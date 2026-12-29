@@ -126,6 +126,10 @@ val codingDemoAnswerers: List<DemoAnswerer> = codingTeamDemoAnswerers + listOf(
                 DemoResponse("""{"data":{"ReadAgentHerdrSession":${demoTurnPage(request)}}}""")
             request.document.contains("ReadAgentHerdrScreen") ->
                 DemoResponse("""{"data":{"ReadAgentHerdrScreen":{"herdrSession":${sessionNamed(request)},"screenText":"$DEMO_SCREEN"}}}""")
+            request.document.contains("PressAgentHerdrKeys") ->
+                DemoResponse("""{"data":{"PressAgentHerdrKeys":{"herdrSession":${sessionNamed(request)},"screenText":"$DEMO_SCREEN"}}}""")
+            request.document.contains("InterruptAgentHerdrSession") ->
+                DemoResponse("""{"data":{"InterruptAgentHerdrSession":${sessionNamed(request)}}}""")
             request.document.contains("SetUpAgentHerdrHooks") -> {
                 val isInstalled = (request.variables["isRemoval"] as? JsonPrimitive)?.content != "true"
                 val computer = (request.variables["computer"] as? JsonPrimitive)?.content ?: "laptop"

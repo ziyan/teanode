@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The words of the team of coding sessions, the dashboard's own (web/src/i18n, coding.*). -->
 <resources>
+    <string name="coding_status_paused">已暂停</string>
+    <string name="coding_status_paused_until">暂停至 %1$s</string>
+    <string name="coding_status_next">下一步：%1$s</string>
+    <string name="coding_status_step_done">已完成</string>
+    <string name="coding_status_step_working">进行中</string>
+    <string name="coding_status_step_waiting">等待你处理</string>
+    <string name="coding_status_step_not_started">未开始</string>
+    <string name="coding_status_activity">工作中的会话和已合并的更改</string>
+    <string name="coding_status_activity_sessions">工作中的会话</string>
+    <string name="coding_status_ring_hint">剩余：外圈一周，内圈五小时</string>
+    <string name="coding_status_computer_hint">处理器：最近一小时；下方为内存</string>
+    <string name="coding_status_no_readings">暂无读数</string>
+    <string name="coding_status_merged_today">今天合并 %1$d 项</string>
+    <string name="coding_status_open">待处理 %1$d 项</string>
+    <string name="coding_status_failing">失败 %1$d 项</string>
+    <string name="coding_status_summary_working">%1$d 个工作中</string>
+    <string name="coding_status_summary_questions">%1$d 个问题等你回答</string>
+    <string name="coding_status_summary_paused">%1$d 个已暂停</string>
+    <string name="coding_status_more_sessions">还有 %1$d 个会话，其中 %2$d 个工作中</string>
+    <string name="coding_status_offline">离线</string>
+    <string name="coding_status_back_at">%1$s 恢复</string>
+    <string name="coding_team_ask_lead">询问负责人</string>
     <string name="coding_team_view_team">项目</string>
     <string name="coding_team_view_sessions">所有会话</string>
     <string name="coding_team_read_failed">无法读取你的编程会话。</string>
@@ -107,6 +129,7 @@
     <string name="coding_team_prompts_title">%1$s 中允许过的命令</string>
     <string name="coding_team_no_prompts">还没有自动允许过任何命令。</string>
     <string name="coding_team_projects">项目</string>
+    <string name="coding_team_project_placeholder_title">项目</string>
     <string name="coding_team_edit_projects">编辑项目</string>
     <string name="coding_team_projects_hint">排在最前的项目，其问题优先。</string>
     <string name="coding_team_held_back">暂缓</string>
