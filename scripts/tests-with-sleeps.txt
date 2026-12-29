@@ -16,7 +16,6 @@ internal/agent/multi_instance_sweeps_internal_test.go
 internal/agent/phone_ring_internal_test.go
 internal/agent/reaction_test.go
 internal/agent/recording_concurrent_test.go
-internal/agent/recording_speaker_merge_test.go
 internal/agent/resume_test.go
 internal/agent/skill_share_internal_test.go
 internal/agent/speak_first_feed_internal_test.go

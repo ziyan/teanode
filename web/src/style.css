@@ -26956,8 +26956,8 @@ a.feed-file-row:hover {
   place-items: center;
   font-size: var(--text-body);
 }
-/* Within the inner ring: 42% of it at every size of the ring. */
-.coding-status-warning { width: 42%; height: 42%; }
+/* About as wide as a number: clear of the inner ring at every size of it. */
+.coding-status-warning { width: 29%; height: 29%; }
 .coding-status-warning path:first-child { fill: var(--warn); }
 .coding-status-warning path:last-child { fill: none; stroke: var(--surface); stroke-width: 2.5; stroke-linecap: round; }
 
