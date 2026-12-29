@@ -151,7 +151,16 @@ func TestABackgroundCommandIsStoppedWhenAsked(t *testing.T) {
 	if !answer.OK || ran.BackgroundID == "" {
 		t.Fatalf("started in the background: %+v", answer)
 	}
-	time.Sleep(300 * time.Millisecond)
+	deadline := time.After(5 * time.Second)
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for background.list()[0].StdoutByteCount == 0 {
+		select {
+		case <-deadline:
+			t.Fatal("no output before stop")
+		case <-ticker.C:
+		}
+	}
 	answer = computer.ask(2, "background_stop", BackgroundStopArguments{ID: ran.BackgroundID})
 	var status BackgroundStatus
 	_ = json.Unmarshal(answer.Data, &status)

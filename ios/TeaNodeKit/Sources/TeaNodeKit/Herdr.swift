@@ -60,6 +60,8 @@ public struct HerdrSession: Decodable, Hashable, Sendable, Identifiable {
     /// herdr shows this session's tab on the computer's screen now.
     public let isTabFocused: Bool
     public let question: HerdrQuestion?
+    /// What the coding agent suggests to say next, while it is idle.
+    public let suggestedText: String?
 
     /// Two computers can each have a pane of the same id.
     public var id: String { "\(computer)/\(paneId)" }
@@ -346,7 +348,7 @@ public struct HerdrScreen: Decodable, Hashable, Sendable {
 
 extension Documents {
     static let herdrSessionFields = """
-        computer paneId paneName codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched
+        computer paneId paneName codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText
         workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused
         question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }
         """

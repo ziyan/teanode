@@ -363,6 +363,9 @@ func runComputerHerdrRead(ctx context.Context, command *cli.Command) error {
 	session := read.HerdrSession
 	_, _ = fmt.Fprintf(command.Writer, "%s: %s\n", herdrPaneWords(session), herdrStateWords(session))
 	printHerdrQuestion(command, session.Question, "")
+	if read.HerdrSession != nil && read.HerdrSession.SuggestedText != "" {
+		_, _ = fmt.Fprintf(command.Writer, "it suggests to say: %s\n", forTerminal(read.HerdrSession.SuggestedText))
+	}
 	return nil
 }
 

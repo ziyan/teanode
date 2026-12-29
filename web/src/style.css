@@ -596,28 +596,6 @@ label .search-field span {
   color: var(--accent);
 }
 
-/* --- a grid of destination cards ------------------------------------------
-   Used by the settings hub and the domain list: a handful of things, each
-   with a name, a line about it, and somewhere it goes. A table would be
-   denser and would say less. */
-.surface-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--space-3);
-  margin-bottom: var(--space-6);
-}
-
-.surface-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-1);
-  background: var(--background);
-  color: var(--accent);
-}
 
 /* A group label above a grid or a list. */
 /* The small gray label over a group, in the rail and over a section of
@@ -2837,10 +2815,6 @@ pre.message-text {
       max(14px, env(safe-area-inset-left));
   }
 
-  .surface-grid {
-    grid-template-columns: 1fr;
-  }
-
   /* Tables carry more columns than a phone has room for. Scrolling the table
      itself keeps the rest of the page still. */
   table {
@@ -2975,10 +2949,8 @@ pre.message-text {
     min-height: 0;
   }
 
-  /* A DNS record value is a long unbroken string. Let it wrap instead of
-     forcing the page sideways, and keep it selectable for copying. */
-  code,
-  .record-value {
+  /* Long code wraps instead of forcing the page sideways. */
+  code {
     word-break: break-word;
     overflow-wrap: anywhere;
   }
@@ -3141,37 +3113,6 @@ body,
   border-top: 1px solid var(--border);
 }
 
-/* Reads like a navigation row rather than a button, because that is what it
-   sits among. The chevron points the way the rail is about to move. */
-.sidebar-collapse {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  width: 100%;
-  padding: 7px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-2);
-  background: none;
-  color: var(--muted);
-  font-size: var(--text-body);
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-}
-
-.sidebar-collapse:hover {
-  background: var(--sidebar-hover);
-  color: var(--text);
-}
-
-.sidebar-collapse .sidebar-icon {
-  transform: rotate(180deg);
-  transition: transform 120ms ease;
-}
-
-.sidebar.collapsed .sidebar-collapse .sidebar-icon {
-  transform: none;
-}
 
 .account-button {
   display: flex;
@@ -5877,21 +5818,6 @@ label .select-value.placeholder {
   margin: 14px 0 var(--space-1);
   font-size: 13px;
 }
-.rule-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  align-items: center;
-}
-.rule-head > input {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-.rule-head .row-actions {
-  margin-left: auto;
-  display: flex;
-  gap: 10px;
-}
 .rule-line {
   display: flex;
   flex-wrap: wrap;
@@ -6103,35 +6029,6 @@ label .select-value.placeholder {
   white-space: nowrap;
 }
 
-/* The agent page's lists of memories and schedules, and the drawer's task
-   list. */
-.agent-memory-list {
-  list-style: none;
-  margin: 0 0 var(--space-3);
-  padding: 0;
-}
-
-.agent-memory-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--border);
-}
-
-.agent-memory-list li p {
-  margin: 4px 0 0;
-}
-
-.agent-memory-list .mailbox-row-chip {
-  margin-left: 6px;
-}
-
-.agent-memory-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
 
 .row.wrap {
   flex-wrap: wrap;
@@ -6409,15 +6306,6 @@ label .select-value.placeholder {
 
 .agent-drawer-device {
   color: var(--muted);
-}
-
-.agent-drawer-tab {
-  padding: 4px var(--space-3);
-  border-bottom: 1px solid var(--border);
-  font-size: var(--text-label);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* The agent's drawer: a panel on the right of every page, and the button
@@ -6806,21 +6694,9 @@ label .select-value.placeholder {
   padding: 4px var(--space-2) var(--space-1);
 }
 
-.head-menu-usage-said {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 .head-menu-usage p {
   margin: 0;
   font-size: var(--text-label);
-}
-
-.head-menu-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
 }
 
 /* The background commands, dropped down from the head as the list of
@@ -7210,13 +7086,6 @@ label .select-value.placeholder {
   line-height: 1.5;
 }
 
-/* The way back to what the drawer did not load: one line at the top of
-   the transcript, styled as the divider is, gone once everything is in. */
-.agent-drawer-earlier {
-  align-self: center;
-  font-size: 0.85em;
-  padding: 4px 10px;
-}
 
 .agent-drawer-empty {
   margin: auto 0;
@@ -7409,6 +7278,15 @@ label .select-value.placeholder {
   white-space: normal;
 }
 
+/* What a coding session suggests to say next, on its box. */
+.herdr-suggested {
+  padding: var(--space-2) var(--space-3);
+}
+
+.herdr-suggested button {
+  border-radius: 16px;
+}
+
 /* What the agent is waiting for, directly above the box: what it needs
    is read where the person is about to give it, rather than somewhere up
    the transcript they would have to scroll back for. It goes as soon as
@@ -7463,18 +7341,14 @@ label .select-value.placeholder {
   overflow-y: auto;
 }
 
+/* Send and Stop are the size of the paperclip beside them: a round mark
+   each, not a word. */
 .agent-drawer-input .icon-button {
   flex: 0 0 auto;
   width: 36px;
   height: 36px;
 }
 
-/* Send and Stop are the size of the paperclip beside them: a round mark
-   each, not a word. */
-/* The microphone, lit while it listens. */
-.agent-drawer-input .agent-voice.is-listening {
-  color: var(--bad);
-}
 
 /* Voice mode, in the box's place: the meter, what is being heard, and the
    way out. As tall as the box, so the conversation above does not move. */
@@ -8494,11 +8368,6 @@ a.agent-reference-chip:hover {
   line-height: 1.5;
 }
 
-.agent-reply-status.held {
-  color: var(--warn);
-  font-weight: 600;
-}
-
 /* The agent's summary of a conversation, folded at the top of the reader. A
    button for the fold, so the keyboard reaches it. */
 .mailbox-thread-summary {
@@ -8697,10 +8566,6 @@ a.agent-reference-chip:hover {
     gap: 2px;
   }
 }
-.contacts-filter {
-  max-width: 320px;
-  margin-bottom: 10px;
-}
 
 /* A row's own actions, side by side with air between them. */
 .row-actions {
@@ -8737,29 +8602,6 @@ a.agent-reference-chip:hover {
   opacity: 0.7;
 }
 
-/* Renaming or moving a folder happens in its own row: the field, then the
-   buttons, wrapping onto a second line where the row is narrow rather than
-   pushing the table sideways. */
-.inline-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-}
-.inline-form input,
-.inline-form select {
-  flex: 1 1 160px;
-  min-width: 0;
-  max-width: 320px;
-  width: auto;
-  margin: 0;
-}
-@media (max-width: 600px) {
-  .inline-form input,
-  .inline-form select {
-    flex-basis: 120px;
-  }
-}
 
 .folders-table td {
   vertical-align: middle;
@@ -8768,16 +8610,7 @@ a.agent-reference-chip:hover {
   gap: 2px;
 }
 
-/* The message menu at the end of the reader's action row, and the cross
-   that closes the headers box. */
-.reader-menu-slot {
-  display: inline-flex;
-  margin-left: auto;
-}
-.reader-menu-slot .message-menu-button {
-  font-size: 16px;
-  padding: 4px 10px;
-}
+/* The cross closes the headers box. */
 .message-headers-close {
   display: inline-flex;
   align-items: center;
@@ -8804,41 +8637,6 @@ a.agent-reference-chip:hover {
   overflow-wrap: anywhere;
 }
 
-/* People and their groups, side by side: the accounts on the left, the
-   groups on the right, so who is in what is one page rather than two. On a
-   phone they stack, groups under people. */
-.access-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-4);
-  align-items: start;
-}
-@media (max-width: 900px) {
-  .access-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.access-filter {
-  margin: 0 0 var(--space-2);
-}
-/* A group on a person's row, and a group's own name: both choose that group,
-   and the chosen one is the one that reads as pressed. */
-.access-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 2px 0;
-}
-.access-chip {
-  padding: 1px var(--space-2);
-  text-decoration: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-round);
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  cursor: pointer;
-}
 /* Who a message is from, as a picture: the logo a sending domain publishes,
    or the first letter of its name on a colour derived from it. Square with a
    soft corner rather than a circle, because a brand's mark is drawn to fill a
@@ -9319,20 +9117,6 @@ td.truncate:has(.contact-postal) {
   white-space: nowrap;
 }
 
-/* A group's name on a person's row is a link to that group, so on a phone it
-   is worth being able to hit. */
-@media (max-width: 760px) {
-  .access-chip {
-    padding: 4px 10px;
-  }
-}
-.access-chip:hover {
-  color: var(--text);
-}
-.access-chip.chosen {
-  color: var(--text);
-  border-color: var(--text);
-}
 
 /* The groups tab: the groups to choose from, who is in the one chosen, and
    what it carries — three panels side by side, because they are one subject
@@ -9532,18 +9316,6 @@ td.truncate:has(.contact-postal) {
   color: var(--text);
 }
 
-/* The groups as a row of chips over the people, for the width where the
-   groups themselves are below rather than beside: a filter you have to
-   scroll past what it filters to reach is not one. */
-.access-narrow-filter {
-  display: none;
-  margin-bottom: 8px;
-}
-@media (max-width: 900px) {
-  .access-narrow-filter {
-    display: flex;
-  }
-}
 
 /* --- the drawer, continued ----------------------------------------------- */
 
@@ -9778,12 +9550,6 @@ td.truncate:has(.contact-postal) {
   max-height: 400px;
 }
 
-/* A box that narrows a long list to the rows with the words in them. */
-.settings-filter {
-  width: 100%;
-  max-width: 360px;
-  margin-bottom: var(--space-3);
-}
 
 .agent-drawer-readonly {
   padding: var(--space-2) var(--space-3);
@@ -11336,6 +11102,8 @@ main.content:has(> .knowledge-frame) {
    of whatever held it: in a list whose rows run to the edges, and which
    therefore has no padding of its own, it sat in the top corner. */
 .loading {
+  /* In the middle of its space, not of the column that text is kept to. */
+  max-width: none;
   padding: var(--space-4);
   text-align: center;
 }
@@ -13200,14 +12968,6 @@ label.checkbox.is-plain input {
 .graph-explore-opening {
   font-size: var(--text-body);
   overflow-wrap: break-word;
-}
-
-.graph-explore-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
 }
 
 /* On a phone the panel is a sheet across the foot of the screen. A 300px
@@ -23385,12 +23145,6 @@ a.journal-chip:hover {
   border-top: 1px solid var(--border);
 }
 
-.journal-row-note {
-  align-items: center;
-  justify-content: space-between;
-  font-size: 13px;
-}
-
 .journal-row-icon {
   flex: 0 0 32px;
   height: 32px;
@@ -26856,8 +26610,9 @@ a.feed-file-row:hover {
    and the projects, each with a table of who does what. */
 .coding-overview {
   display: grid;
-  /* The computers have seven columns to the accounts' four. */
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  /* The computers have seven columns to the accounts' four, whose names are
+     the longer ones: the accounts are never narrower than what they hold. */
+  grid-template-columns: minmax(min-content, 2fr) minmax(0, 3fr);
   gap: var(--space-4);
   align-items: start;
 }
@@ -26871,6 +26626,44 @@ a.feed-file-row:hover {
 
 .coding-team .coding-card h3 {
   margin: 0;
+}
+
+/* A card not read yet: a heading and lines, as faint bars. */
+.coding-outline {
+  display: grid;
+  gap: var(--space-4);
+  animation: coding-outline 1.6s ease-in-out infinite alternate;
+}
+
+.coding-outline > span {
+  width: 92%;
+  height: 12px;
+  border-radius: var(--radius-1);
+  background: var(--border);
+}
+
+.coding-outline > span:first-child {
+  width: 120px;
+  height: 16px;
+}
+
+.coding-outline > span:nth-child(3n) {
+  width: 74%;
+}
+
+@keyframes coding-outline {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coding-outline {
+    animation: none;
+  }
 }
 
 .coding-team .coding-card > h3 {
@@ -26998,6 +26791,23 @@ a.feed-file-row:hover {
   grid-column: 1 / -1;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+/* What is beside a name starts on its line. */
+.coding-overview tbody tr > td {
+  vertical-align: top;
+}
+
+/* An account that runs out soon has the button for it beside its name, which
+   does not make the row taller. */
+.coding-account-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.coding-account-name .icon-button {
+  margin-block: -6px;
 }
 
 .coding-usage {

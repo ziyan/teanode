@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 
 import { PageHeadingActions, useBreadcrumbDetail, useHeadingActionSlot } from '../components/breadcrumb'
 import {
+  CodingLoading,
   FactRows,
   projectCountsText,
   runOnTeam,
@@ -20,7 +21,7 @@ import {
   type TeamWorkItem,
 } from '../components/codingTeam'
 import { AssignWorkDialog, CodingProjectDialog, CodingPromptsDialog } from '../components/codingTeamDialogs'
-import { Loading, Tag } from '../components/common'
+import { Tag } from '../components/common'
 import { codingPagePath, HerdrOpenDialog } from '../components/herdrSessions'
 import { Markdown } from '../components/markdown'
 import { PageToolbar } from '../components/pageToolbar'
@@ -292,7 +293,15 @@ export function CodingProjectPage() {
     if (error) toast.failure(error, t('coding.readFailed'))
   }, [error, toast, t])
   useBreadcrumbDetail(read?.projectRead.teamProject.project.projectName)
-  if (read === null) return error ? <SettingsEmpty>{t('coding.projectGone')}</SettingsEmpty> : <Loading />
+  if (read === null) {
+    return error ? (
+      <SettingsEmpty>{t('coding.projectGone')}</SettingsEmpty>
+    ) : (
+      <div className="coding-team">
+        <CodingLoading />
+      </div>
+    )
+  }
 
   const { projectRead, team } = read
   const { teamProject } = projectRead

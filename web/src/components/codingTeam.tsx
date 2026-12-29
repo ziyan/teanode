@@ -16,7 +16,8 @@ import {
   type HerdrSubagentsRead,
 } from './herdrSessions'
 import { agentDurationText, HerdrSubagentsView } from './herdrSubagents'
-import { ChevronDownIcon, ChevronRightIcon } from './icons'
+import { IconButton } from './iconButton'
+import { ChevronDownIcon, ChevronRightIcon, HandOffIcon } from './icons'
 import { Markdown } from './markdown'
 import { SegmentedControl } from './segmentedControl'
 import { useToast } from './toast'
@@ -401,7 +402,6 @@ export function AccountsCard({
   onHandOff: (account: TeamAccount) => void
 }) {
   const { t } = useTranslation()
-  const lowAccounts = accounts.filter((account) => account.isUsageLow && account.sessionCount > 0)
   return (
     <section className="card coding-card" aria-label={t('coding.accounts')}>
       <h3>{t('coding.accounts')}</h3>
@@ -424,7 +424,19 @@ export function AccountsCard({
                 return (
                   <tr key={account.accountKey}>
                     <td>
-                      <strong title={account.accountEmail || undefined}>{accountNameOf(account)}</strong>
+                      <span className="coding-account-name">
+                        <strong title={account.accountEmail || undefined}>{accountNameOf(account)}</strong>
+                        {account.isUsageLow && account.sessionCount > 0 ? (
+                          <IconButton
+                            size="compact"
+                            className="warn"
+                            icon={<HandOffIcon />}
+                            label={t('coding.runsOut')}
+                            accessibleLabel={`${accountNameOf(account)}: ${t('coding.runsOut')}`}
+                            onClick={() => onHandOff(account)}
+                          />
+                        ) : null}
+                      </span>
                       <span className="coding-sub muted">{account.computerNames.join(', ')}</span>
                     </td>
                     <td>
@@ -439,16 +451,6 @@ export function AccountsCard({
           </table>
         </div>
       ) : null}
-      {lowAccounts.map((account) => (
-        <div key={account.accountKey} className="coding-notice">
-          <span className="warn">
-            {t('coding.runsOut', { account: accountNameOf(account), computers: account.computerNames.join(', ') })}
-          </span>
-          <button type="button" onClick={() => onHandOff(account)}>
-            {t('coding.handOff')}
-          </button>
-        </div>
-      ))}
     </section>
   )
 }
@@ -959,5 +961,30 @@ export function FactRows({ factRows }: { factRows: TeamFactRow[] }) {
         </div>
       ))}
     </dl>
+  )
+}
+
+// CodingLoading stands where the Coding page's cards will be until the first
+// answer: their outlines, so that nothing jumps when they are filled.
+export function CodingLoading({ hasOverview }: { hasOverview?: boolean }) {
+  const { t } = useTranslation()
+  const outline = (lineCount: number) => (
+    <section className="card coding-card coding-outline" aria-hidden="true">
+      {Array.from({ length: lineCount }, (_, index) => (
+        <span key={index} />
+      ))}
+    </section>
+  )
+  return (
+    <div role="status" aria-label={t('common.loading')}>
+      {hasOverview ? (
+        <div className="coding-overview">
+          {outline(4)}
+          {outline(4)}
+        </div>
+      ) : null}
+      {outline(6)}
+      {hasOverview ? null : outline(4)}
+    </div>
   )
 }

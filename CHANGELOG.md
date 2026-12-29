@@ -6,6 +6,29 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.261.0] - 2026-12-29
+
+### Added
+
+- What a coding session suggests to say next is a button above its message box. Press it to put the words in the box. (#946)
+
+### Changed
+
+- Handing off work from an account that runs out soon is an icon beside the account. (#946)
+
+### Fixed
+
+- TeaNode no longer types into a coding session while you are writing a message there, which sent it half written. (#946)
+- The accounts on the Coding page are no longer cut off beside the computers. (#946)
+- "Later" on a coding question puts it away for four hours, also when it is the only one. (#946)
+- The Coding page no longer jumps when it has loaded, and "loading" is in the middle of every page. (#946)
+
+## [0.260.7] - 2026-12-29
+
+### Fixed
+
+- Android chats can stay open across midnight with an unanswered question without repeating a day divider. (#964)
+
 ## [0.260.6] - 2026-12-29
 
 ### Fixed
