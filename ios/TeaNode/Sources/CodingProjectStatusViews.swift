@@ -24,6 +24,7 @@ struct CodingTeamStrip: View {
 private struct CodingAccountMiniView: View {
     let account: CodingAccount
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 60
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var week: CodingUsageWindow? { account.usageWindows.first(where: \.isLong) }
     private var short: CodingUsageWindow? { account.usageWindows.first(where: { !$0.isLong }) }
@@ -57,11 +58,14 @@ private struct CodingAccountMiniView: View {
                 let reset = account.usedUpUntil ?? short?.resetsAt ?? week?.resetsAt
                 Text("back \(CodingWords.moment(reset))")
                     .font(.caption2).foregroundStyle(.orange)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(verbatim: account.planName).font(.caption2).foregroundStyle(.secondary)
             }
         }
         .frame(minWidth: 76)
+        .frame(width: dynamicTypeSize.isAccessibilitySize ? 220 : nil)
         .accessibilityElement(children: .combine)
     }
 }

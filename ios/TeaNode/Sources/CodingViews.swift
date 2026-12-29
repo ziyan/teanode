@@ -456,25 +456,37 @@ struct CodingMoreKeysSheet: View {
 /// their periods: its name, and how many of its sessions ask and work.
 struct CodingComputerHeader: View {
     let computer: CodingComputer
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         // The symbol close to the name, as the knowledge rows have theirs;
         // a Label sets it in a column of its own, far from the words.
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    name
+                    Text(countsText).font(.subheadline).foregroundStyle(.secondary)
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    name
+                    Spacer(minLength: 8)
+                    Text(countsText).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .textCase(nil)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var name: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "desktopcomputer")
                 .foregroundStyle(.secondary)
             Text(verbatim: computer.name)
                 .font(.title3.weight(.semibold))
-                // A list's section header greys what is in it; the
-                // computer is the heading here, in the text's own color.
                 .foregroundStyle(Color(.label))
-            Spacer(minLength: 8)
-            Text(countsText)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
         }
-        .textCase(nil)
-        .accessibilityElement(children: .combine)
     }
 
     private var countsText: String {
