@@ -20,6 +20,7 @@ import (
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/finance/ofx"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // teanode finance: the person's finance sources, accounts and transactions,
@@ -1085,7 +1086,7 @@ func runFinanceImportTransactions(ctx context.Context, command *cli.Command) err
 	// server checks again, and also refuses a day after the person's today.
 	check, err := finance.CheckTransactionRows(rows.transactionRowsInput(), "")
 	if err != nil {
-		return usage(err.Error())
+		return usage(errorprefix.ForPerson(err))
 	}
 	encoded, err := json.Marshal(rows)
 	if err != nil {

@@ -85,6 +85,28 @@ func (self *financeFixture) runTitles(t *testing.T) []string {
 	return titles
 }
 
+func TestReceiptJobRefusalKeepsTheOldTitle(t *testing.T) {
+	answer := strings.Replace(inventedReceiptAnswer, `"totalAmount": 16.97`, `"totalAmount": ""`, 1)
+	fixture, _ := receiptJobFixture(t, answer)
+	var attachment *models.AgentAttachment
+	dbtest.RunTransactionOn(t, fixture.database, func(tx db.Transaction) {
+		var err error
+		attachment, err = tx.CreateAgentAttachment(&models.AgentAttachment{
+			AgentID: fixture.agent.ID, Name: "receipt.txt", ContentType: "text/plain", Size: int64(len(inventedReceiptEmail)), Text: inventedReceiptEmail,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+	if err := fixture.worker.runReadReceipt(t.Context(), fixture.receiptJobRun(nil, attachment.ID)); err != nil {
+		t.Fatal(err)
+	}
+	want := "Read receipt.txt, and recorded nothing: the receipt was not recorded: give the total the receipt prints"
+	if titles := fixture.runTitles(t); len(titles) != 1 || titles[0] != want {
+		t.Fatalf("receipt title = %q, want %q", titles, want)
+	}
+}
+
 // A receipt email sorting filed is read by the model, recorded with the
 // same check and matching the tool's go through, and matched to the one
 // charge of its amount; the run says what it read and matched. Run again

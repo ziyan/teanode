@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The receipt job: a message sorting called a receipt, or a photo or text
@@ -365,7 +366,7 @@ func (self *Agent) runReadReceipt(ctx context.Context, run *Run) error {
 	if errors.Is(err, finance.ErrReceiptRefused) || errors.Is(err, db.ErrInvalidArguments) || errors.Is(err, db.ErrNotFound) {
 		// What the model read cannot be a receipt; reading it again would
 		// read the same, so the job ends here and says why.
-		self.retitle(ctx, run, thinking.Conversation, fmt.Sprintf("Read %s, and recorded nothing: %s", source.sourceName, err))
+		self.retitle(ctx, run, thinking.Conversation, fmt.Sprintf("Read %s, and recorded nothing: %s", source.sourceName, errorprefix.ForPerson(err)))
 		return nil
 	}
 	if err != nil {
