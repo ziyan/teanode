@@ -21,6 +21,7 @@ import com.teanode.app.screenshots.WithFontScale
 import com.teanode.app.screenshots.photograph
 import com.teanode.app.screenshots.photographScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -129,8 +130,42 @@ class CodingTeamScreenshotTest {
         draw(Look.Light, 2f) { CodingSection() }
         composeRule.photograph("coding-team-top-largest-text-light")
         scrollTo("Accounts")
+        val numberBounds = composeRule.onNodeWithText("74").getUnclippedBoundsInRoot()
+        assertTrue(numberBounds.right.value - numberBounds.left.value < 28f)
         composeRule.photograph("coding-team-accounts-largest-text-light")
+        scrollTo("Computers")
+        composeRule.photograph("coding-team-computers-largest-text-light")
+        scrollTo("All computers")
+        composeRule.photograph("coding-team-computers-link-largest-text-light")
     }
+
+    private fun accountsPage(look: Look, name: String, fontScale: Float = 1f) {
+        draw(look, fontScale) { CodingAccountsScreen({}) }
+        composeRule.onNodeWithText("Codex Pro").assertExists()
+        composeRule.onNodeWithText("a@x.test").assertExists()
+        composeRule.onNodeWithText("b@x.test").assertExists()
+        assertEquals(1, composeRule.onAllNodesWithText("Accounts").fetchSemanticsNodes().size)
+        composeRule.photograph("coding-accounts-page-$name")
+    }
+
+    private fun computersPage(look: Look, name: String, fontScale: Float = 1f) {
+        draw(look, fontScale) { CodingComputersScreen({}) }
+        composeRule.onNodeWithText("laptop").assertExists()
+        assertEquals(1, composeRule.onAllNodesWithText("Computers").fetchSemanticsNodes().size)
+        composeRule.photograph("coding-computers-page-$name")
+    }
+
+    @Test fun `accounts page light`() = accountsPage(Look.Light, "light")
+
+    @Test fun `accounts page dark`() = accountsPage(Look.Dark, "dark")
+
+    @Test fun `accounts page at the largest text`() = accountsPage(Look.Light, "largest-text-light", 2f)
+
+    @Test fun `computers page light`() = computersPage(Look.Light, "light")
+
+    @Test fun `computers page dark`() = computersPage(Look.Dark, "dark")
+
+    @Test fun `computers page at the largest text`() = computersPage(Look.Light, "largest-text-light", 2f)
 
     @Test fun `session progress at the largest text`() {
         draw(Look.Light, 2f) { CodingProjectScreen("seedling", {}) }

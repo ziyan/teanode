@@ -436,6 +436,9 @@ private fun AccountsCard(accounts: List<TeamAccount>, onHandOff: (TeamAccount) -
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(account.accountName, style = MaterialTheme.typography.titleSmall)
+                if (accounts.count { other -> other.accountName == account.accountName } > 1) {
+                    MutedText(codingAccountText(account, accounts))
+                }
                 MutedText(
                     account.computerNames.joinToString(", ") + " · " +
                         pluralStringResource(R.plurals.coding_team_session_count, account.sessionCount, account.sessionCount),

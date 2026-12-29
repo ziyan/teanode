@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.teanode.app.R
 import com.teanode.app.feed.feedEpochMS
 import com.teanode.kit.coding.TeamAccount
@@ -94,6 +95,8 @@ private fun <Item> CodingOverviewCard(title: String, hint: String, openText: Str
 @Composable
 private fun CodingAccountRing(account: TeamAccount, accountText: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val ringNumberStyle = MaterialTheme.typography.labelLarge
+    val ringNumberSize = (ringNumberStyle.fontSize.value / LocalDensity.current.fontScale.coerceAtLeast(1f)).sp
     val short = account.usageWindows.firstOrNull { it.windowMinutes == 300 } ?: account.shortWindow
     val week = account.usageWindows.firstOrNull { it.windowMinutes == 10080 } ?: account.longWindow
     val shortLeft = if (short?.hasReset == true) 100 else short?.leftPercent ?: 0
@@ -119,7 +122,7 @@ private fun CodingAccountRing(account: TeamAccount, accountText: String, modifie
                     size = androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height - 2 * inset), style = Stroke(inner, cap = StrokeCap.Round))
             }
             if (isWarned) Icon(Icons.Outlined.WarningAmber, null, Modifier.size(16.dp), tint = warningColor)
-            else Text("$lesser", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = normalColor)
+            else Text("$lesser", style = ringNumberStyle.copy(fontSize = ringNumberSize), fontWeight = FontWeight.Bold, color = normalColor)
         }
         val toolName = when (account.codingAgentKind) { "claude" -> "Claude"; "codex" -> "Codex"; else -> account.codingAgentKind }
         Text(toolName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
