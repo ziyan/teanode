@@ -86,6 +86,32 @@ func TestTheNewestSignedReleaseIsOffered(t *testing.T) {
 	}
 }
 
+func TestASignedReleaseIsFoundBehindManyThatAreNot(t *testing.T) {
+	t.Parallel()
+	for signedPage, isFound := range map[int]bool{1: true, 3: true, releasePages + 1: false} {
+		asked := 0
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			asked++
+			if request.URL.Query().Get("per_page") != fmt.Sprint(releasesPerPage) || request.URL.Query().Get("page") != fmt.Sprint(asked) {
+				t.Errorf("request %d asked for %s", asked, request.URL.RawQuery)
+			}
+			releases := make([]map[string]any, releasesPerPage)
+			for index := range releases {
+				releases[index] = map[string]any{"tag_name": "v0.12.0"}
+			}
+			if asked == signedPage {
+				releases[7] = releaseDocument("http://"+request.Host, "0.9.0")
+			}
+			_ = json.NewEncoder(writer).Encode(releases)
+		}))
+		found, err := latestSignedRelease(context.Background(), server.Client(), server.URL)
+		server.Close()
+		if (err == nil) != isFound || (isFound && found.version() != "0.9.0") || asked != min(signedPage, releasePages) {
+			t.Errorf("signed on page %d: %+v %v after %d requests", signedPage, found, err, asked)
+		}
+	}
+}
+
 func TestTheBuiltInReleaseKeyIsAKey(t *testing.T) {
 	t.Parallel()
 	if _, err := signingkey.Parse(releaseKeyPEM); err != nil {

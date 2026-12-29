@@ -22,7 +22,14 @@ const Repository = "ziyan/teanode"
 // releaseEndpoint lists GitHub's newest releases. Public releases need no credential, and
 // none is ever sent: this request says which program is asking and nothing
 // about the deployment asking it.
-const releaseEndpoint = "https://api.github.com/repos/%s/releases?per_page=100"
+const releaseEndpoint = "https://api.github.com/repos/%s/releases"
+
+// releasesPerPage is few, as GitHub times out over a long list with every
+// release's notes, and releasePages how far back a signed one is looked for.
+const (
+	releasesPerPage = 20
+	releasePages    = 5
+)
 
 // checksumsAsset is the file every release carries listing the SHA-256 of the
 // binaries beside it.
@@ -74,8 +81,24 @@ func (self *release) version() string {
 func latestSignedRelease(ctx context.Context, client *http.Client, endpoint string) (*release, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
+	looked := 0
+	for page := 1; page <= releasePages; page++ {
+		releases, err := listReleases(ctx, client, fmt.Sprintf("%s?per_page=%d&page=%d", endpoint, releasesPerPage, page))
+		if err != nil {
+			return nil, err
+		}
+		if newest := newestSigned(releases); newest != nil {
+			return newest, nil
+		}
+		if looked += len(releases); len(releases) < releasesPerPage {
+			break
+		}
+	}
+	return nil, fmt.Errorf("upgrade: none of the newest %d releases is signed", looked)
+}
 
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+func listReleases(ctx context.Context, client *http.Client, address string) ([]*release, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -105,6 +128,12 @@ func latestSignedRelease(ctx context.Context, client *http.Client, endpoint stri
 	if err := json.Unmarshal(body, &releases); err != nil {
 		return nil, fmt.Errorf("upgrade: cannot read the release list: %w", err)
 	}
+	return releases, nil
+}
+
+// newestSigned is the newest of these that is signed and meant for everybody,
+// or nil.
+func newestSigned(releases []*release) *release {
 	var newest *release
 	for _, found := range releases {
 		if found.Draft || found.IsPrerelease || found.assetUrl(signatureAsset) == "" {
@@ -117,8 +146,5 @@ func latestSignedRelease(ctx context.Context, client *http.Client, endpoint stri
 			newest = found
 		}
 	}
-	if newest == nil {
-		return nil, fmt.Errorf("upgrade: none of the newest %d releases is signed", len(releases))
-	}
-	return newest, nil
+	return newest
 }
