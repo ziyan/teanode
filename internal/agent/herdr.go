@@ -465,6 +465,20 @@ func (self *Agent) InterruptHerdrSession(ctx context.Context, agentId, computerN
 	return &HerdrSession{ComputerName: attached.name, HerdrSession: session}, nil
 }
 
+// PressHerdrKeys presses keys in a session's pane, whatever it is doing, and
+// answers with the screen after them.
+func (self *Agent) PressHerdrKeys(ctx context.Context, agentId, computerName, paneId string, keyNames []string, shouldKeepColor bool) (*HerdrScreen, error) {
+	attached, err := self.herdrComputer(agentId, computerName)
+	if err != nil {
+		return nil, err
+	}
+	result, err := askHerdr[computer.HerdrScreenResult](ctx, attached, "herdr_press", &computer.HerdrArguments{PaneID: paneId, KeyNames: keyNames, ShouldKeepColor: shouldKeepColor}, herdrActionWait)
+	if err != nil {
+		return nil, err
+	}
+	return &HerdrScreen{ComputerName: attached.name, HerdrScreenResult: result}, nil
+}
+
 // HerdrClose says a session's pane was closed.
 type HerdrClose struct {
 	ComputerName string

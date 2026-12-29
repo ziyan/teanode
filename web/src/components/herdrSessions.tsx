@@ -211,6 +211,9 @@ export const HERDR_DOCUMENTS = {
   InterruptAgentHerdrSession: `mutation ($computer: String, $paneId: String!) {
     InterruptAgentHerdrSession(computer: $computer, paneId: $paneId) { ${SESSION_FIELDS} }
   }`,
+  PressAgentHerdrKeys: `mutation ($computer: String, $paneId: String!, $keyNames: [String!]!, $shouldKeepColor: Boolean) {
+    PressAgentHerdrKeys(computer: $computer, paneId: $paneId, keyNames: $keyNames, shouldKeepColor: $shouldKeepColor) { herdrSession { ${SESSION_FIELDS} } screenText }
+  }`,
   CloseAgentHerdrSession: `mutation ($computer: String, $paneId: String!) {
     CloseAgentHerdrSession(computer: $computer, paneId: $paneId) { ${SESSION_FIELDS} }
   }`,

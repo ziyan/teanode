@@ -116,6 +116,25 @@ keeps its conversation and takes the next message. It is not there while the
 session is idle or asks a question. The command line has `teanode computer herdr
 interrupt <pane>` and the `herdr` tool the action `interrupt`.
 
+## Pressing keys
+
+A session's **Screen** view (web and both apps) has a row of keys under the
+screen, for getting a session out of a state the buttons do not reach: Esc, Tab,
+Shift+Tab, the four arrows, Enter, Backspace and Ctrl+C, then "More", which
+takes any other combination: Ctrl, Alt and Shift as toggles beside a field for one
+character or a choice of F1 to F12, Space. The row scrolls sideways on a
+phone. A press goes out at once and alone, in the order pressed: the next waits for the
+one before. It calls `PressAgentHerdrKeys(computer, paneId, keyNames,
+shouldKeepColor)`, which answers `{ herdrSession screenText }`, and that is drawn
+in place of the screen shown. Ctrl+C asks nothing, but while the session is idle it
+says under the row that a second one ends the coding agent. On the web the
+real keys go through only while the screen has the focus, which it shows with a ring; a click
+outside or a button "Stop typing" gives them back, and the browser's own shortcuts
+(reload, close, a new tab, copying a selection) are never taken. Key names are those
+of herdr: `esc enter tab shift+tab up down left right space backspace f1..f12`, one
+character, or one with `ctrl+`, `alt+`, `shift+`. Home, End, Page Up, Page Down and
+Delete do not exist there, so they are not offered.
+
 ## Rules
 
 - Nothing here knows of any particular project. Steps, sentence, next and

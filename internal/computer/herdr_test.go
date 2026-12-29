@@ -1141,6 +1141,32 @@ func TestASessionAtWorkIsInterruptedOnce(t *testing.T) {
 	}
 }
 
+func TestKeysArePressedWhateverTheSessionDoes(t *testing.T) {
+	home := t.TempDir()
+	fake := startFakeHerdr(t, home)
+	fake.agents = []map[string]any{{"pane_id": "w1:p1", "agent": "claude", "agent_status": "idle", "terminal_title_stripped": "Oven"}}
+	fake.screens["w1:p1"] = "Pick a tray"
+	fake.afterKeys = func(paneId string, _ []string) { fake.screens[paneId] = "Tray two" }
+	herdr := NewHerdr(home)
+	pressed, err := RunHerdr(t.Context(), herdr, "herdr_press", &HerdrArguments{PaneID: "w1:p1", KeyNames: []string{"Down", " Shift-Tab", "Ctrl+C", "A", "-"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if screen := pressed.(*HerdrScreenResult); screen.ScreenText != "Tray two" {
+		t.Errorf("the screen after them: %q", screen.ScreenText)
+	}
+	for _, refused := range [][]string{nil, slices.Repeat([]string{"up"}, herdrMostKeys+1)} {
+		if _, err := RunHerdr(t.Context(), herdr, "herdr_press", &HerdrArguments{PaneID: "w1:p1", KeyNames: refused}); err == nil {
+			t.Errorf("%d keys were pressed", len(refused))
+		}
+	}
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if !slices.Equal(fake.pressed, []string{"down shift+tab ctrl+c A -"}) {
+		t.Errorf("pressed %q", fake.pressed)
+	}
+}
+
 func TestAPaneIsStartedOnceItsShellIsUpAndClosedWhenItNeverIs(t *testing.T) {
 	home := t.TempDir()
 	fake := startFakeHerdr(t, home)

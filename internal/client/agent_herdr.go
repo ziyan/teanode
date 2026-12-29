@@ -211,6 +211,11 @@ const (
 	DocumentInterruptAgentHerdrSession = `mutation ($computer: String, $paneId: String!) {
 		InterruptAgentHerdrSession(computer: $computer, paneId: $paneId) { ` + HerdrSessionFields + ` }
 	}`
+	DocumentPressAgentHerdrKeys = `mutation ($computer: String, $paneId: String!, $keyNames: [String!]!, $shouldKeepColor: Boolean) {
+		PressAgentHerdrKeys(computer: $computer, paneId: $paneId, keyNames: $keyNames, shouldKeepColor: $shouldKeepColor) {
+			herdrSession { ` + HerdrSessionFields + ` } screenText
+		}
+	}`
 	DocumentCloseAgentHerdrSession = `mutation ($computer: String, $paneId: String!) {
 		CloseAgentHerdrSession(computer: $computer, paneId: $paneId) { ` + HerdrSessionFields + ` }
 	}`
@@ -448,6 +453,18 @@ func InterruptAgentHerdrSession(ctx context.Context, connection *Client, compute
 		return nil, err
 	}
 	return result.InterruptAgentHerdrSession, nil
+}
+
+// PressAgentHerdrKeys presses keys in a session's pane and answers with the
+// screen after them.
+func PressAgentHerdrKeys(ctx context.Context, connection *Client, computer, paneId string, keyNames []string) (*AgentHerdrScreen, error) {
+	var result struct {
+		PressAgentHerdrKeys *AgentHerdrScreen `json:"PressAgentHerdrKeys"`
+	}
+	if err := connection.Execute(ctx, DocumentPressAgentHerdrKeys, herdrVariables(computer, map[string]any{"paneId": paneId, "keyNames": keyNames}), &result); err != nil {
+		return nil, err
+	}
+	return result.PressAgentHerdrKeys, nil
 }
 
 // CloseAgentHerdrSession ends a session's coding agent and closes its pane.

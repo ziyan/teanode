@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/security"
@@ -197,7 +198,10 @@ type HerdrArguments struct {
 	// the person was shown them: an answer whose labels differ is
 	// refused, so what they confirmed is what is pressed.
 	OptionLabels []string `json:"optionLabels,omitempty"`
-	FreeText     string   `json:"freeText,omitempty"`
+	// KeyNames are the keys to press, in order, such as "esc", "shift+tab" or
+	// "ctrl+c".
+	KeyNames []string `json:"keyNames,omitempty"`
+	FreeText string   `json:"freeText,omitempty"`
 	// Origin is the server's own note of who watches, handed back when
 	// the session finishes.
 	Origin json.RawMessage `json:"origin,omitempty"`
@@ -1107,6 +1111,8 @@ func RunHerdr(ctx context.Context, herdr *Herdr, action string, arguments *Herdr
 		return herdr.close(ctx, arguments)
 	case "herdr_interrupt":
 		return herdr.interrupt(ctx, arguments)
+	case "herdr_press":
+		return herdr.press(ctx, arguments)
 	case "herdr_focus":
 		return herdr.focus(ctx, arguments)
 	case "herdr_setup":
@@ -1779,12 +1785,79 @@ func (self *Herdr) interrupt(ctx context.Context, arguments *HerdrArguments) (*H
 			return nil, fmt.Errorf("%s got the Escape key and is still working", session.named())
 		}
 	}
-	// No hook says that a turn was interrupted: what they said before it no
-	// longer holds.
-	self.mutex.Lock()
-	self.interruptedAt[session.PaneID] = time.Now()
-	self.mutex.Unlock()
+	self.noteInterrupted(session.PaneID)
 	return self.session(ctx, session.PaneID)
+}
+
+// noteInterrupted remembers that a pane's turn was interrupted. No hook says
+// so: what they said before it no longer holds.
+func (self *Herdr) noteInterrupted(paneId string) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.interruptedAt[paneId] = time.Now()
+}
+
+const (
+	// herdrMostKeys is how many keys are pressed at once.
+	herdrMostKeys = 20
+	// herdrPressSettle is how long a program has to draw what a key did.
+	herdrPressSettle = 500 * time.Millisecond
+)
+
+// keyNamesOf are keys as herdr calls them: "Ctrl-C" is ctrl+c. A single
+// character stays as it is.
+func keyNamesOf(said []string) ([]string, error) {
+	if len(said) == 0 {
+		return nil, errors.New("which keys? such as esc, enter, tab, shift+tab, up, down, left, right, space, backspace, ctrl+c, alt+enter, f1 or a single character")
+	}
+	if len(said) > herdrMostKeys {
+		return nil, fmt.Errorf("%d keys at once are more than %d; press some, look at the screen, then press the rest", len(said), herdrMostKeys)
+	}
+	var keyNames []string
+	for _, name := range said {
+		if name = strings.TrimSpace(name); utf8.RuneCountInString(name) > 1 {
+			name = strings.ToLower(name)
+			for _, modifier := range []string{"ctrl", "alt", "shift"} {
+				name = strings.ReplaceAll(name, modifier+"-", modifier+"+")
+			}
+		}
+		keyNames = append(keyNames, name)
+	}
+	return keyNames, nil
+}
+
+// press presses keys in a session's pane, whatever it is doing, and answers
+// with the screen as it is after them: the way out of a dialog or a state that
+// nothing else here gets a session out of. Herdr refuses a key it does not
+// know before it presses any.
+func (self *Herdr) press(ctx context.Context, arguments *HerdrArguments) (*HerdrScreenResult, error) {
+	keyNames, err := keyNamesOf(arguments.KeyNames)
+	if err != nil {
+		return nil, err
+	}
+	session, err := self.session(ctx, arguments.PaneID)
+	if err != nil {
+		return nil, err
+	}
+	if err := self.client.sendKeys(ctx, session.PaneID, keyNames); err != nil {
+		return nil, fmt.Errorf("cannot press %s in %s: %w", strings.Join(keyNames, " "), session.named(), err)
+	}
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(herdrPressSettle):
+	}
+	if slices.ContainsFunc(keyNames, func(name string) bool { return name == "esc" || name == "escape" || name == "ctrl+c" }) {
+		if screen, err := self.client.readAgent(ctx, session.PaneID, "visible", 0); err == nil && !isWorkingOnScreen(screen) {
+			self.noteInterrupted(session.PaneID)
+		}
+	}
+	pressed, err := self.screen(ctx, &HerdrArguments{PaneID: session.PaneID, ShouldKeepColor: arguments.ShouldKeepColor})
+	if err != nil {
+		// The keys were pressed, and may have ended the program in the pane.
+		return &HerdrScreenResult{HerdrSession: session}, nil
+	}
+	return pressed, nil
 }
 
 // close ends a session's coding agent and its pane. Not while it works:

@@ -89,6 +89,13 @@ type AgentHerdrMutation interface {
 	// Refused when it does not work. Needs agent:use.
 	InterruptAgentHerdrSession(ctx context.Context, arguments InterruptAgentHerdrSessionArguments) (*AgentHerdrSessionView, error)
 
+	// Press keys in a session's pane, in order and whatever it is doing: esc,
+	// enter, tab, shift+tab, up, down, left, right, space, backspace, f1 to
+	// f12, a single character, or one with ctrl+, alt+ or shift+. Answers the
+	// screen as it is after them. A key that is not known is refused before any
+	// is pressed. Needs agent:use.
+	PressAgentHerdrKeys(ctx context.Context, arguments PressAgentHerdrKeysArguments) (*AgentHerdrScreenView, error)
+
 	// End a session's coding agent and close its pane. Refused while it
 	// works. Needs agent:use.
 	CloseAgentHerdrSession(ctx context.Context, arguments CloseAgentHerdrSessionArguments) (*AgentHerdrSessionView, error)
@@ -221,6 +228,14 @@ type FocusAgentHerdrSessionArguments struct {
 type InterruptAgentHerdrSessionArguments struct {
 	Computer string `json:"computer" graphapi:"nullable"`
 	PaneID   string `json:"paneId"`
+}
+
+// PressAgentHerdrKeysArguments are the keys and the session they go to.
+type PressAgentHerdrKeysArguments struct {
+	Computer        string   `json:"computer" graphapi:"nullable"`
+	PaneID          string   `json:"paneId"`
+	KeyNames        []string `json:"keyNames"`
+	ShouldKeepColor bool     `json:"shouldKeepColor" graphapi:"nullable"`
 }
 
 // CloseAgentHerdrSessionArguments name a session.
@@ -686,6 +701,22 @@ func (self *graph) InterruptAgentHerdrSession(ctx context.Context, arguments Int
 		return nil, err
 	}
 	return herdrSessionView(interrupted.ComputerName, interrupted.HerdrSession), nil
+}
+
+func (self *graph) PressAgentHerdrKeys(ctx context.Context, arguments PressAgentHerdrKeysArguments) (*AgentHerdrScreenView, error) {
+	_, found, err := self.requireAgentPerson(ctx)
+	if err != nil {
+		return nil, err
+	}
+	worker := self.agentWorker()
+	if worker == nil {
+		return nil, agent.ErrUnavailable
+	}
+	screen, err := worker.PressHerdrKeys(ctx, found.ID, arguments.Computer, arguments.PaneID, arguments.KeyNames, arguments.ShouldKeepColor)
+	if err != nil {
+		return nil, err
+	}
+	return &AgentHerdrScreenView{HerdrSession: herdrSessionView(screen.ComputerName, screen.HerdrSession), ScreenText: screen.ScreenText}, nil
 }
 
 func (self *graph) CloseAgentHerdrSession(ctx context.Context, arguments CloseAgentHerdrSessionArguments) (*AgentHerdrSessionView, error) {
