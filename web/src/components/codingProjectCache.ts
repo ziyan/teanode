@@ -49,7 +49,8 @@ export function rememberCodingProject(projectId: string, projectRead: CodingProj
 
 export function rememberedCodingProject(projectId: string): CachedCodingProject | null {
   const read = projectReads.get(projectId)
-  return read && (read.openedAt === null || isCodingProjectVisitActive(projectId)) ? read : null
+  return read && (read.openedAt === null ? Date.now() - read.fetchedAt < 60_000 : isCodingProjectVisitActive(projectId))
+    ? read : null
 }
 
 export function isCodingProjectFresh(projectId: string): boolean {
