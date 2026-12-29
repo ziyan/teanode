@@ -521,6 +521,7 @@ struct FeedProjectLayout: View {
                 TextField("Ask the lead", text: $leadText, axis: .vertical).lineLimit(1...4)
                 Button("Send question") { Task { await askLead() } }
                     .disabled(leadText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy)
+                    .buttonStyle(.borderless)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -539,6 +540,7 @@ struct FeedProjectLayout: View {
                 TextField("Type an answer", text: $answerText, axis: .vertical).lineLimit(1...4)
                 Button("Send answer") { Task { await answer(question, text: answerText) } }
                     .disabled(answerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy)
+                    .buttonStyle(.borderless)
             }
         }
         .padding(12)

@@ -66,7 +66,7 @@ final class CodingSessionMenuTests: XCTestCase {
             XCTAssertTrue(back.waitForExistence(timeout: 10))
             Thread.sleep(forTimeInterval: 1)
             back.tap()
-            XCTAssertTrue(app.buttons["Project actions"].firstMatch.waitForExistence(timeout: 5), "\(name) opened more than one screen")
+            XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: 5), "\(name) opened more than one screen")
         }
     }
 

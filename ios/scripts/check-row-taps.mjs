@@ -2,10 +2,11 @@
 // (ios/DESIGN.md, "One press, one thing").
 //
 // In a List or a Form a press anywhere on a row fires every NavigationLink in
-// it, and every Button and Link that is plain or has no button style. A card
-// with three links in one row opens three screens on top of each other. So at
-// most one of those is in a row, and a Button beside it is `.borderless`,
-// `.bordered` or the like, which keep the press to themselves.
+// it and every Button and Link without a button style: a card with three links
+// in one row opens three screens on top of each other. A `.plain` button keeps
+// the presses on itself, but beside a link it also takes the link's. So a row
+// has one link or one button without a style at most, and only `.borderless`,
+// `.bordered` or the like beside it. (Measured on the iOS 27.2 simulator.)
 //
 // It follows each row from its List into the views it is made of, across
 // files. Of the branches of an `if` or a `switch` it takes the one with the
@@ -143,13 +144,27 @@ for (const path of swiftFiles(directory)) {
   }
 }
 
+// styleOf is the button style a view gets, from `.buttonStyle(...)` or from a
+// helper of the app that sets one.
 const styleOf = (node, inherited) => {
-  const style = node.modifiers.find((modifier) => modifier.name === 'buttonStyle')
-  return style ? ownPressStyle.test(style.argument) : inherited
+  const style = node.modifiers.flatMap((modifier) => {
+    if (modifier.name === 'buttonStyle') return [modifier]
+    const helper = types.get('View')?.get(modifier.name)
+    const set = helper && /\bbuttonStyle\(([^)]*)/.exec(helper.source.code.slice(helper.start, helper.end))
+    return set ? [{ argument: set[1].trim() }] : []
+  })[0]
+  if (!style) return inherited
+  if (ownPressStyle.test(style.argument)) return 'own'
+  return style.argument === '.automatic' ? 'none' : 'plain'
 }
 
 // problemOf says what is wrong with the things to press in one row.
-const problemOf = (pressed) => (pressed.filter((each) => each.takesRow).length > 1 ? 'one press fires all of these' : '')
+const problemOf = (pressed) => {
+  const wholeRow = pressed.filter((each) => each.style === 'none').length
+  if (wholeRow > 1) return 'one press fires all of these'
+  if (wholeRow === 1 && pressed.some((each) => each.style === 'plain')) return 'a plain button takes the presses of the rest'
+  return ''
+}
 const most = (choices) =>
   choices.reduce((best, each) => (Number(!!problemOf(each)) - Number(!!problemOf(best)) || each.length - best.length) > 0 ? each : best, [])
 
@@ -167,8 +182,8 @@ function pressedIn(nodes, typeName, isStyled, visited) {
     if (ignoredNames.has(node.name)) return []
     if (node.branches) return most(node.branches.map(([start, end]) => pressedIn(parse(node.source, start, end), typeName, isStyled, visited)))
     const styled = styleOf(node, isStyled)
-    if (node.name === 'NavigationLink') return [{ takesRow: true, node }]
-    if (pressedNames.has(node.name)) return [{ takesRow: !styled, node }]
+    if (node.name === 'NavigationLink') return [{ style: 'none', node }]
+    if (pressedNames.has(node.name)) return [{ style: styled, node }]
     const found = partOf(node, typeName, visited)
     const drawn = found
       ? pressedIn(parse(found.part.source, found.part.start, found.part.end), found.typeName, styled, [...visited, found.key]) : []
@@ -205,8 +220,8 @@ function readRows(nodes, typeName, isStyled, visited) {
     if (!problem) continue
     const row = place(node)
     if (allowComment.test(node.source.lines[row.lineNumber - 2] ?? '')) continue
-    const pressedPlaces = [...new Set(pressed.filter((each) => each.takesRow).map((each) => `${each.node.name} ${place(each.node).text}`))]
-    findings.set(row.text, `${row.text}: ${problem}: ${pressedPlaces.join(', ')}${process.env.WHERE ? ' via ' + visited.join('>') + ' in ' + typeName : ''}`)
+    const pressedPlaces = [...new Set(pressed.filter((each) => each.style !== 'own').map((each) => `${each.node.name} ${place(each.node).text}`))]
+    findings.set(row.text, `${row.text}: ${problem}: ${pressedPlaces.join(', ')}`)
   }
 }
 
@@ -218,7 +233,7 @@ function findLists(nodes, typeName) {
     }
     for (const block of node.blocks) {
       const inside = parse(node.source, block.start, block.end)
-      if (listNames.has(node.name)) readRows(inside, typeName, styleOf(node, false), [])
+      if (listNames.has(node.name)) readRows(inside, typeName, styleOf(node, 'none'), [])
       else findLists(inside, typeName)
     }
   }
