@@ -281,9 +281,9 @@ func TestASessionEndsThoughABackgroundChildHoldsItsOutput(t *testing.T) {
 	defer held.closeAll()
 	home := t.TempDir()
 	release := filepath.Join(home, "release")
-	finishedWriting := filepath.Join(home, "finished")
+	pipeClosed := filepath.Join(home, "pipe-closed")
 	if _, err := held.start(context.Background(), withDefaults(&Options{Home: home}), &SessionStartArguments{
-		Session: "parent", Kind: "stdio", Command: "sh", Arguments: []string{"-c", `(trap "" PIPE; while [ ! -f "$1" ] && [ -d "$3" ]; do sleep 0.01; done; echo late; touch "$2") & echo started`, "sh", release, finishedWriting, home},
+		Session: "parent", Kind: "stdio", Command: "sh", Arguments: []string{"-c", `(trap "" PIPE; while [ ! -f "$1" ] && [ -d "$3" ]; do sleep 0.01; done; printf "late\n" 2>/dev/null || touch "$2") & echo started`, "sh", release, pipeClosed, home},
 	}, func(_, _, data string) {
 		decoded, _ := base64.StdEncoding.DecodeString(data)
 		mutex.Lock()
@@ -303,7 +303,7 @@ func TestASessionEndsThoughABackgroundChildHoldsItsOutput(t *testing.T) {
 	if err := os.WriteFile(release, nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	waitForFile(t, finishedWriting)
+	waitForFile(t, pipeClosed)
 	mutex.Lock()
 	defer mutex.Unlock()
 	if said.String() != "started\n" {

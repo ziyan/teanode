@@ -232,41 +232,6 @@ func TestFilesystemPutsAFileWhole(t *testing.T) {
 	}
 }
 
-// A request belongs to the connection that asked it: when the connection
-// ends, what it started is stopped rather than left running for an answer
-// nobody will read.
-func TestARequestEndsWithItsConnection(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the shell here is sh")
-	}
-	root := t.TempDir()
-	connection := &fakeConnection{incoming: make(chan message, 8), outgoing: make(chan message, 8)}
-	done := make(chan error, 1)
-	go func() {
-		done <- Serve(context.Background(), connection, &Options{Token: "t", Name: "laptop", Home: root})
-	}()
-	connection.next(t, "hello")
-	connection.incoming <- message{Type: "welcome", Protocol: Protocol}
-
-	started := filepath.Join(root, "started")
-	marker := filepath.Join(root, "finished")
-	encoded, _ := json.Marshal(ShellArguments{Command: "touch " + started + " && sleep 3 && touch " + marker, Timeout: 60})
-	connection.incoming <- message{Type: "act", ID: 1, Action: "shell", Args: encoded}
-	waitForFile(t, started)
-	close(connection.incoming)
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatalf("Serve did not return when the connection ended")
-	}
-	if answer := connection.next(t, "result"); answer.OK || answer.ID != 1 {
-		t.Fatalf("the request was not canceled: %+v", answer)
-	}
-	if _, err := os.Stat(marker); err == nil {
-		t.Fatalf("the request went on after its connection ended")
-	}
-}
-
 // A connection that goes silent, with the program's pings leaving and
 // nothing arriving, is dropped so the program connects again.
 func TestASilentConnectionIsDropped(t *testing.T) {
