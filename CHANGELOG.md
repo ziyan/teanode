@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.262.4] - 2026-12-29
+
+### Fixed
+
+- Coding watches wait for a second fresh read before reporting passed pull request checks. (#982)
+
 ## [0.262.3] - 2026-12-29
 
 ### Fixed

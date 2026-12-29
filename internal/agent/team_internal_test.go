@@ -532,19 +532,74 @@ func TestAPullRequestIsWatchedUntilItIsMerged(t *testing.T) {
 		{func() { change.ChangeChecksState = computer.ChangeChecksFailed }, "failed"},
 		{func() {}, ""},
 		{func() { change.ChangeChecksState = computer.ChangeChecksRunning }, ""},
-		{func() { change.ChangeChecksState = computer.ChangeChecksPassed }, "passed"},
+		{func() { change.ChangeChecksState = computer.ChangeChecksPassed }, ""},
+		{func() {}, "passed"},
 		{func() { fixture.world.work.AskedChange = nil }, ""},
 		{func() {
 			fixture.world.work.AskedChange, change.ChangeState = change, computer.ChangeStateMerged
 		}, "is merged"},
 		{func() { change.ChangeState = computer.ChangeStateClosed }, ""},
 	} {
-		fixture.world.change(step.change)
+		fixture.world.change(func() {
+			step.change()
+			fixture.world.work.ReadAt = now.Add(time.Duration(index) * time.Minute)
+		})
 		fixture.look(now.Add(time.Duration(index) * time.Minute))
 		typed := fixture.world.said()
 		if (step.newsLine == "" && len(typed) != 0) || (step.newsLine != "" && (len(typed) != 1 || !strings.Contains(typed[0], step.newsLine))) {
 			t.Fatalf("step %d: %q instead of %q", index, typed, step.newsLine)
 		}
+	}
+}
+
+func TestPullRequestPassedChecksNeedTwoFreshReads(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	change := &computer.RepositoryChange{ChangeURL: kitchenRepository + "/pull/8", ChangeChecksState: computer.ChangeChecksRunning, ChangeState: computer.ChangeStateOpen}
+	fixture.world.work = computer.RepositoryWork{RepositoryURL: kitchenRepository, AskedChange: change}
+	if _, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, &CodingWatchAsk{PaneID: "Sink", ChangeURL: change.ChangeURL}); err != nil {
+		t.Fatal(err)
+	}
+	firstReadAt := time.Now()
+	for index, step := range []struct {
+		checksState      string
+		repositoryReadAt time.Time
+		newsLine         string
+	}{
+		{computer.ChangeChecksRunning, firstReadAt, ""},
+		{computer.ChangeChecksPassed, firstReadAt.Add(time.Second), ""},
+		{computer.ChangeChecksPassed, firstReadAt.Add(time.Second), ""},
+		{computer.ChangeChecksRunning, firstReadAt.Add(2 * time.Second), ""},
+		{computer.ChangeChecksPassed, firstReadAt.Add(3 * time.Second), ""},
+		{computer.ChangeChecksPassed, firstReadAt.Add(4 * time.Second), "passed"},
+		{computer.ChangeChecksPassed, firstReadAt.Add(5 * time.Second), ""},
+		{computer.ChangeChecksRunning, firstReadAt.Add(6 * time.Second), ""},
+		{computer.ChangeChecksPassed, firstReadAt.Add(7 * time.Second), ""},
+		{computer.ChangeChecksFailed, firstReadAt.Add(8 * time.Second), "failed"},
+	} {
+		fixture.world.change(func() {
+			change.ChangeChecksState = step.checksState
+			fixture.world.work.ReadAt = step.repositoryReadAt
+		})
+		fixture.look(firstReadAt.Add(time.Duration(index) * time.Minute))
+		typed := fixture.world.said()
+		if (step.newsLine == "" && len(typed) != 0) || (step.newsLine != "" && (len(typed) != 1 || !strings.Contains(typed[0], step.newsLine))) {
+			t.Fatalf("step %d: %q instead of %q", index, typed, step.newsLine)
+		}
+	}
+}
+
+func TestPullRequestAlreadyPassedWhenWatchStartsIsToldAtOnce(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	change := &computer.RepositoryChange{ChangeURL: kitchenRepository + "/pull/9", ChangeChecksState: computer.ChangeChecksPassed, ChangeState: computer.ChangeStateOpen}
+	fixture.world.work = computer.RepositoryWork{RepositoryURL: kitchenRepository, AskedChange: change, ReadAt: time.Now()}
+	if _, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, &CodingWatchAsk{PaneID: "Sink", ChangeURL: change.ChangeURL}); err != nil {
+		t.Fatal(err)
+	}
+	fixture.look(time.Now())
+	if typed := fixture.world.said(); len(typed) != 1 || !strings.Contains(typed[0], "passed") {
+		t.Fatalf("already passed: %q", typed)
 	}
 }
 
