@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.260.2] - 2026-12-29
+
+### Fixed
+
+- A Codex session's progress and questions are recorded for that session, also when several run on one computer. (#948)
+
 ## [0.260.1] - 2026-12-29
 
 ### Security
