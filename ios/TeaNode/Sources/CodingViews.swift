@@ -1399,7 +1399,8 @@ struct CodingSessionView: View {
         isInterrupting = true
         defer { isInterrupting = false }
         do {
-            model.upsert(try await connection.interruptHerdrSession(computer: session.computer, paneId: session.paneId))
+            model.upsert(try await connection.interruptHerdrSession(
+                computer: session.computer, paneId: session.paneId, expectedTurnId: session.currentTurnId))
             await refresh()
         } catch {
             problemText = app.describe(error)

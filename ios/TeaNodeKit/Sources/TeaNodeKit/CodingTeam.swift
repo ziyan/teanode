@@ -21,6 +21,7 @@ public struct CodingAccount: Decodable, Hashable, Sendable, Identifiable {
     public let accountKey: String
     public let codingAgentKind: String
     public let accountEmail: String
+    public let organizationName: String?
     /// The plan exactly as its tool names it.
     public let planName: String
     public let computerNames: [String]
@@ -32,6 +33,26 @@ public struct CodingAccount: Decodable, Hashable, Sendable, Identifiable {
 
     public var id: String { accountKey }
     public var name: String { [CodingTeam.agentName(codingAgentKind), planName].filter { !$0.isEmpty }.joined(separator: " ") }
+
+    public var recoveryAt: String? {
+        let week = usageWindows.first(where: \.isLong)
+        let short = usageWindows.first(where: { !$0.isLong })
+        if isUsedUp == true, let usedUpUntil { return usedUpUntil }
+        if let week, let short, !week.hasReset, !short.hasReset,
+           week.usedPercent >= 100, short.usedPercent >= 100
+        {
+            guard let weekResetAt = week.resetsAt, let shortResetAt = short.resetsAt else {
+                return week.resetsAt ?? short.resetsAt
+            }
+            return (ServerTime.date(weekResetAt) ?? .distantPast) >= (ServerTime.date(shortResetAt) ?? .distantPast)
+                ? weekResetAt : shortResetAt
+        }
+        let isWeekLow = week.map { !$0.hasReset && $0.usedPercent >= 80 } ?? false
+        let isShortLow = short.map { !$0.hasReset && $0.usedPercent >= 80 } ?? false
+        if isWeekLow, !isShortLow || (week?.usedPercent ?? 0) > (short?.usedPercent ?? 0) { return week?.resetsAt }
+        if isShortLow { return short?.resetsAt }
+        return usedUpUntil ?? short?.resetsAt ?? week?.resetsAt
+    }
 }
 
 public struct CodingDisk: Decodable, Hashable, Sendable {
@@ -197,6 +218,36 @@ public struct CodingProjectQuestion: Decodable, Hashable, Sendable, Identifiable
         guard !question.suggestedAnswer.isEmpty else { return question.answerOptions }
         if question.answerOptions.contains(question.suggestedAnswer) { return question.answerOptions }
         return [question.suggestedAnswer] + question.answerOptions
+    }
+}
+
+public struct CodingQuestionReplyDraft: Sendable {
+    private var questionId: String?
+    private var answerText = ""
+
+    public init() {}
+
+    public func answerText(for questionId: String) -> String {
+        self.questionId == questionId ? answerText : ""
+    }
+
+    public mutating func setAnswerText(_ answerText: String, for questionId: String) {
+        self.questionId = questionId
+        self.answerText = answerText
+    }
+}
+
+public struct CodingQuestionPostponement: Sendable {
+    private var deadlines: [String: Date] = [:]
+
+    public init() {}
+
+    public mutating func postpone(id: String, now: Date = .now) {
+        deadlines[id] = now.addingTimeInterval(4 * 60 * 60)
+    }
+
+    public func isPostponed(id: String, now: Date = .now) -> Bool {
+        (deadlines[id] ?? .distantPast) > now
     }
 }
 
@@ -420,7 +471,7 @@ extension Documents {
         query {
           GetCodingTeam {
             observedAt
-            accounts { accountKey codingAgentKind accountEmail planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow isUsedUp usedUpUntil }
+            accounts { accountKey codingAgentKind accountEmail organizationName planName computerNames sessionCount usageWindows { windowMinutes usedPercent resetsAt hasReset } isUsageLow isUsedUp usedUpUntil }
             computers { computerName sessionCount isProgramTooOld isAnswering computerHealth { loadAverage coreCount cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } computerSamples { sampledAt cpuUsedPercent } }
             projects { \(codingTeamProjectFields) } otherSessions { \(codingTeamSessionFields) }
             suggestedProjects { projectName repositoryMatch sessionCount } assignments { \(codingAssignmentFields) }
@@ -445,6 +496,7 @@ extension Documents {
             .replacingOccurrences(of: "progressFraction headlineText projectSteps { stepLabel stepState } nextText pictureAttachmentId reportedAt", with: "")
             .replacingOccurrences(of: "progressFraction progressChange changeSinceAt isPaused pausedUntil changeCounts { mergedTodayCount openCount failingCount } pictureUrl", with: "")
             .replacingOccurrences(of: " isUsedUp usedUpUntil", with: "")
+            .replacingOccurrences(of: " organizationName", with: "")
             .replacingOccurrences(of: " computerSamples { sampledAt cpuUsedPercent }", with: "")
             .replacingOccurrences(of: "activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts }", with: "")
     }

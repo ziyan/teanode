@@ -4,26 +4,19 @@ import TeaNodeKit
 
 struct CodingTeamStrip: View {
     let team: CodingTeam
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("Accounts").font(.subheadline.weight(.semibold))
-                Text("left: week outside, 5 hours inside")
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
+            heading("Accounts", explanation: "left: week outside, 5 hours inside")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 4) {
                     ForEach(team.accounts) { account in
-                        CodingAccountMiniView(account: account)
+                        CodingAccountMiniView(account: account, accountLabelText: accountLabelText(for: account))
                     }
                 }
             }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("Computers").font(.subheadline.weight(.semibold))
-                Text("processor, last hour; memory below")
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
+            heading("Computers", explanation: "processor, last hour; memory below")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 4) {
                     ForEach(team.computers) { computer in
@@ -35,11 +28,30 @@ struct CodingTeamStrip: View {
         .padding(.vertical, 4)
         .accessibilityLabel("Accounts and computers")
     }
+
+    private func heading(_ title: LocalizedStringKey, explanation: LocalizedStringKey) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+        return layout {
+            Text(title).font(.subheadline.weight(.semibold))
+            Text(explanation).font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    private func accountLabelText(for account: CodingAccount) -> String {
+        let sameToolAccounts = team.accounts.filter { $0.accountKey != account.accountKey && $0.codingAgentKind == account.codingAgentKind }
+        if !account.planName.isEmpty, sameToolAccounts.allSatisfy({ $0.planName != account.planName }) { return account.planName }
+        let organizationName = account.organizationName ?? ""
+        if !organizationName.isEmpty, sameToolAccounts.allSatisfy({ $0.organizationName != organizationName }) { return organizationName }
+        return !account.accountEmail.isEmpty ? account.accountEmail : !organizationName.isEmpty ? organizationName : account.planName
+    }
 }
 
 private struct CodingAccountMiniView: View {
     let account: CodingAccount
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 54
+    let accountLabelText: String
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 52
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var week: CodingUsageWindow? { account.usageWindows.first(where: \.isLong) }
@@ -80,17 +92,17 @@ private struct CodingAccountMiniView: View {
                 .font(.caption2.weight(.semibold))
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
-            Text(verbatim: account.planName.isEmpty ? account.accountEmail : account.planName)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: accountLabelText)
                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             if account.isUsageLow || account.isUsedUp == true {
-                let reset = account.usedUpUntil ?? short?.resetsAt ?? week?.resetsAt
-                Text("back \(CodingWords.moment(reset))")
+                Text("back \(CodingWords.moment(account.recoveryAt))")
                     .font(.caption2).foregroundStyle(.orange)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(width: dynamicTypeSize.isAccessibilitySize ? 180 : 60)
+        .frame(width: dynamicTypeSize.isAccessibilitySize ? 240 : 56)
         .accessibilityElement(children: .combine)
     }
 }
@@ -98,6 +110,7 @@ private struct CodingAccountMiniView: View {
 private struct CodingComputerMiniView: View {
     let computer: CodingTeamComputer
     @ScaledMetric(relativeTo: .body) private var width: CGFloat = 62
+    @ScaledMetric(relativeTo: .caption2) private var graphHeight: CGFloat = 40
 
     private var memoryFraction: Double {
         guard let health = computer.computerHealth, let used = health.memoryUsedBytes, let total = health.memoryTotalBytes, total > 0 else { return 0 }
@@ -129,11 +142,12 @@ private struct CodingComputerMiniView: View {
                     }
                     .stroke(Color.accentColor, lineWidth: 2)
                 }
-                .frame(height: 22)
+                .frame(height: graphHeight)
             } else {
                 Text("No readings yet")
                     .font(.caption2).foregroundStyle(.secondary)
-                    .frame(height: 22, alignment: .bottom)
+                    .lineLimit(3).minimumScaleFactor(0.8)
+                    .frame(height: graphHeight, alignment: .bottom)
             }
             GeometryReader { geometry in
                 Capsule().fill(Color.secondary.opacity(0.2))
@@ -416,8 +430,8 @@ struct CodingProjectCard: View {
             }
             ForEach(activeSessions.prefix(sessionsShown)) { session in
                 CodingTeamSessionLink(session: session, isShort: true,
-                    onGiveWork: { sheet = .assign(CodingAssignStart()) },
-                    onHandoff: { sheet = .assign(CodingAssignStart(isHandoff: true)) },
+                    onGiveWork: { sheet = .assign(CodingAssignStart(targetSessionId: session.id)) },
+                    onHandoff: { sheet = .assign(CodingAssignStart(isHandoff: true, sourceSessionId: session.id)) },
                     onClearGoal: { Task { await clearGoal(session) } },
                     onRetire: { retired = session },
                     onKeepOpen: { Task { await keepOpen(session) } })
@@ -500,7 +514,7 @@ struct CodingProjectQuestionInline: View {
     @Environment(AppModel.self) private var app
     @State private var isBusy = false
     @State private var isWriting = false
-    @State private var answerText = ""
+    @State private var replyDraft = CodingQuestionReplyDraft()
     @State private var problemText: String?
 
     var body: some View {
@@ -514,9 +528,16 @@ struct CodingProjectQuestionInline: View {
                 VStack(alignment: .leading) { actions }
             }
             if isWriting {
-                TextField("Type an answer", text: $answerText, axis: .vertical).lineLimit(1...4)
-                Button("Send answer") { Task { await answer(answerText) } }
-                    .disabled(answerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy)
+                TextField("Type an answer", text: Binding(
+                    get: { replyDraft.answerText(for: question.id) },
+                    set: { replyDraft.setAnswerText($0, for: question.id) }
+                ), axis: .vertical).lineLimit(1...4)
+                Button("Send answer") {
+                    let questionId = question.id
+                    let answerText = replyDraft.answerText(for: questionId)
+                    Task { await answer(answerText, questionId: questionId) }
+                }
+                .disabled(replyDraft.answerText(for: question.id).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isBusy)
             }
         }
         .padding(12)
@@ -529,33 +550,39 @@ struct CodingProjectQuestionInline: View {
 
     @ViewBuilder private var actions: some View {
         ForEach(question.answers, id: \.self) { answerText in
-            Button { Task { await answer(answerText) } } label: { Text(verbatim: answerText) }
+            Button {
+                let questionId = question.id
+                Task { await answer(answerText, questionId: questionId) }
+            } label: { Text(verbatim: answerText) }
                 .buttonStyle(.bordered)
         }
-        Button("Later") { Task { await postpone() } }.buttonStyle(.bordered)
+        Button("Later") {
+            let questionId = question.id
+            Task { await postpone(questionId: questionId) }
+        }.buttonStyle(.bordered)
         Button("Reply") {
             isWriting.toggle()
             model.isWritingAnswer = isWriting
         }.buttonStyle(.bordered)
     }
 
-    private func answer(_ text: String) async {
+    private func answer(_ text: String, questionId: String) async {
         isBusy = true
         defer { isBusy = false }
         do {
-            _ = try await model.connection.answerCodingProjectQuestion(id: question.id, answerText: text)
-            model.doneQuestionIds.insert(question.id)
+            _ = try await model.connection.answerCodingProjectQuestion(id: questionId, answerText: text)
+            model.doneQuestionIds.insert(questionId)
             model.isWritingAnswer = false
             await model.load()
         } catch { problemText = app.describe(error) }
     }
 
-    private func postpone() async {
+    private func postpone(questionId: String) async {
         isBusy = true
         defer { isBusy = false }
         do {
-            try await model.connection.postponeCodingQuestion(id: question.id)
-            model.doneQuestionIds.insert(question.id)
+            try await model.connection.postponeCodingQuestion(id: questionId)
+            model.postponeQuestion(id: questionId)
             model.isWritingAnswer = false
             await model.load()
         } catch { problemText = app.describe(error) }

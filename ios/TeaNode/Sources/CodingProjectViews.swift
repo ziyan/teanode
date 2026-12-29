@@ -474,8 +474,8 @@ struct CodingSessionLinks: View {
     var body: some View {
         ForEach(sessions) { session in
             CodingTeamSessionLink(session: session,
-                onGiveWork: { sheet = .assign(CodingAssignStart()) },
-                onHandoff: { sheet = .assign(CodingAssignStart(isHandoff: true)) },
+                onGiveWork: { sheet = .assign(CodingAssignStart(targetSessionId: session.id)) },
+                onHandoff: { sheet = .assign(CodingAssignStart(isHandoff: true, sourceSessionId: session.id)) },
                 onClearGoal: { Task { await clearGoal(session) } },
                 onRetire: { retired = session },
                 onKeepOpen: { Task { await keepOpen(session) } })

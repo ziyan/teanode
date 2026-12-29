@@ -206,7 +206,7 @@
                     ], "isUsageLow": false, "isUsedUp": false, "usedUpUntil": NSNull(),
                 ],
                 [
-                    "accountKey": "codex-team", "codingAgentKind": "codex", "accountEmail": "team@example.com", "planName": "Team",
+                    "accountKey": "codex-team", "codingAgentKind": "codex", "accountEmail": "team@example.com", "planName": "Pro",
                     "computerNames": ["tower"], "sessionCount": 1,
                     "usageWindows": [
                         ["windowMinutes": 10080, "usedPercent": 56, "resetsAt": ago(-3800), "hasReset": false] as [String: Any],
