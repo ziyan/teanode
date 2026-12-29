@@ -8,7 +8,7 @@ struct CodingAccountsOverview: View {
     @ScaledMetric(relativeTo: .caption2) private var width: CGFloat = 56
 
     var body: some View {
-        CodingOverviewItems(title: "Accounts", explanation: "left: week outside, 5 hours inside", itemWidth: width) {
+        CodingOverviewItems(title: "Accounts", explanation: "left: week outside, 5 hours inside", itemWidth: width, itemSpacing: 4) {
             ForEach(team.accounts) { account in
                 CodingAccountMiniView(account: account, accountLabelText: accountLabelText(for: account))
             }
@@ -30,7 +30,7 @@ struct CodingComputersOverview: View {
     @ScaledMetric(relativeTo: .body) private var width: CGFloat = 62
 
     var body: some View {
-        CodingOverviewItems(title: "Computers", explanation: "processor, last hour; memory below", itemWidth: width) {
+        CodingOverviewItems(title: "Computers", explanation: "processor, last hour; memory below", itemWidth: width, itemSpacing: 8) {
             ForEach(team.computers) { computer in CodingComputerMiniView(computer: computer) }
         }
     }
@@ -42,6 +42,7 @@ private struct CodingOverviewItems<Items: View>: View {
     let title: LocalizedStringKey
     let explanation: LocalizedStringKey
     let itemWidth: CGFloat
+    let itemSpacing: CGFloat
     @ViewBuilder let items: Items
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -49,10 +50,10 @@ private struct CodingOverviewItems<Items: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             heading(title, explanation: explanation)
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: itemSpacing) {
                     items.frame(minWidth: itemWidth, idealWidth: itemWidth, maxWidth: .infinity)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: itemWidth), spacing: 8, alignment: .top)], alignment: .leading, spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: itemWidth), spacing: itemSpacing, alignment: .top)], alignment: .leading, spacing: 12) {
                     items
                 }
             }
