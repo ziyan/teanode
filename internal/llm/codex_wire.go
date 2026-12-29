@@ -19,6 +19,13 @@ import (
 // another, and what a tool answered is a third. The system prompt is not a
 // message at all but a field beside the list.
 
+// planInstructions stands in the instructions field of a request to the
+// plan. Larger models there are given that field after the conversation, so
+// what is in it is never read from the cache: a prompt of ten thousand
+// tokens was read anew in every round of every turn. The prompt goes first
+// in the conversation instead, where the cache holds it.
+const planInstructions = "Follow the developer message at the beginning of the conversation."
+
 // codexRequest is the body the responses protocol takes.
 type codexRequest struct {
 	Model        string       `json:"model"`
@@ -221,6 +228,13 @@ func (self *codex) encodeMessages(request *ChatRequest, messages []ChatMessage) 
 	}
 	if len(body.Input) == 0 {
 		return nil, fmt.Errorf("llm: nothing to send")
+	}
+	if !self.doesTakeOutputLimit && body.Instructions != "" {
+		body.Input = append([]codexItem{{
+			Type: "message", Role: "developer",
+			Content: []codexContent{{Type: "input_text", Text: body.Instructions}},
+		}}, body.Input...)
+		body.Instructions = planInstructions
 	}
 	return json.Marshal(body)
 }

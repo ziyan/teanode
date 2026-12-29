@@ -70,10 +70,13 @@ func TestAConversationBecomesResponseItems(test *testing.T) {
 	if err := json.Unmarshal(encoded, &body); err != nil {
 		test.Fatalf("what it sent was not readable: %s", err)
 	}
-	// Both system messages, joined rather than the last winning.
-	if body.Instructions != "Be brief.\n\nAnd plain." {
-		test.Errorf("the instructions came out %q", body.Instructions)
+	// Both system messages, joined rather than the last winning, at the
+	// beginning of the conversation: the plan's cache does not hold the
+	// instructions field.
+	if len(body.Input) == 0 || body.Input[0].Role != "developer" || body.Input[0].Content[0].Text != "Be brief.\n\nAnd plain." || body.Instructions != planInstructions {
+		test.Fatalf("the prompt came out as %q and %+v", body.Instructions, body.Input)
 	}
+	body.Input = body.Input[1:]
 	// Nothing is left on the service: what is sent is a person's own mail.
 	if body.Store {
 		test.Error("it asked the service to keep a copy")
@@ -582,7 +585,7 @@ func TestThePlanListsItsOwnModels(test *testing.T) {
 }
 
 // What is true this round goes after the conversation, where the loop put
-// it, not into the instructions: they come first, and a line in them that
+// it, not into the prompt: that comes first, and a line in it that
 // changes every round -- the time -- left nothing after it to be read from
 // the cache. The rounds of one conversation share a cache key, and a round
 // may ask for several tools at once.
@@ -606,10 +609,10 @@ func TestTheRoundsOverlayStaysAfterTheConversation(test *testing.T) {
 	if err := json.Unmarshal(encoded, &body); err != nil {
 		test.Fatalf("what it sent was not readable: %s", err)
 	}
-	if body.Instructions != "Be brief." {
-		test.Errorf("the instructions should be the prompt alone, came out %q", body.Instructions)
+	if body.Instructions != planInstructions {
+		test.Errorf("the instructions should be the same in every request, came out %q", body.Instructions)
 	}
-	if len(body.Input) != 2 || body.Input[1].Role != "developer" || body.Input[1].Content[0].Text != "<now>Saturday 14:06</now>" {
+	if len(body.Input) != 3 || body.Input[0].Content[0].Text != "Be brief." || body.Input[2].Role != "developer" || body.Input[2].Content[0].Text != "<now>Saturday 14:06</now>" {
 		test.Fatalf("the overlay should follow the conversation as the developer's message: %+v", body.Input)
 	}
 	if body.PromptCacheKey != conversationId {
