@@ -33,5 +33,5 @@ func NewServer(database db.Database, settings *Settings, components []Component)
 }
 
 func (self *server) ServeHTTP(response http.ResponseWriter, request *http.Request) {
-	self.router.ServeHTTP(response, request.WithContext(contextWithServer(request.Context(), self)))
+	self.router.ServeHTTP(response, request)
 }

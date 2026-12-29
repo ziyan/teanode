@@ -34,6 +34,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -484,16 +485,16 @@ func matchDomainAndMask(re *regexp.Regexp, field, domain string) (string, dualMa
 			domain = groups[2]
 		}
 		if groups[4] != "" {
-			i, err := strconv.Atoi(groups[4])
-			mask4 := net.CIDRMask(i, 32)
+			prefixLength, err := strconv.Atoi(groups[4])
+			mask4 := net.CIDRMask(prefixLength, 32)
 			if err != nil || mask4 == nil {
 				return "", masks, fmt.Errorf("spf: invalid mask")
 			}
 			masks.v4 = mask4
 		}
 		if groups[6] != "" {
-			i, err := strconv.Atoi(groups[6])
-			mask6 := net.CIDRMask(i, 128)
+			prefixLength, err := strconv.Atoi(groups[6])
+			mask6 := net.CIDRMask(prefixLength, 128)
 			if err != nil || mask6 == nil {
 				return "", masks, fmt.Errorf("spf: invalid mask")
 			}
@@ -726,7 +727,7 @@ func (self *spf) expandMacros(macro, domain string) (string, error) {
 
 			// Reverse if requested.
 			if reverse {
-				reverseStrings(split)
+				slices.Reverse(split)
 			}
 
 			// Leave the last $digits fields, if given.
@@ -758,10 +759,4 @@ func (self *spf) expandMacros(macro, domain string) (string, error) {
 	}
 	log.Debugf("macro expanded %q to %q", macro, expandedMacro)
 	return expandedMacro, nil
-}
-
-func reverseStrings(a []string) {
-	for left, right := 0, len(a)-1; left < right; left, right = left+1, right-1 {
-		a[left], a[right] = a[right], a[left]
-	}
 }

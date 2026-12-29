@@ -13,11 +13,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/op/go-logging"
 	"golang.org/x/tools/go/packages"
 )
-
-var log = logging.MustGetLogger("commentparse") //nolint:unused
 
 // MustWriteGeneratedCode outputs the generated code to `outputDirectory/commentparse_gen.go`
 func MustWriteGeneratedCode(parsedComments *comments) {
@@ -221,7 +218,7 @@ func (self *comments) getPackage(packagePath string) *packageComments {
 }
 
 func (self *comments) generateCode() string {
-	var lines []string //nolint:prealloc
+	var lines []string
 	lines = append(lines, "package commentparse")
 	lines = append(lines, "")
 	lines = append(lines, "// Generated code, do not edit or commit.")
@@ -378,8 +375,6 @@ const loadMode = packages.NeedName |
 	packages.NeedTypesSizes
 
 // Parse all go code specified by pattern, returns generated comments for comment indexing
-//
-//nolint:revive
 func Parse(pattern string, includeTests bool) *comments {
 	parsedPackages, err := packages.Load(&packages.Config{
 		Fset:  token.NewFileSet(),

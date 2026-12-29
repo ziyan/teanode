@@ -175,7 +175,7 @@ func (self dkimSignature) verifySignature(ctx context.Context, headers []string,
 	}
 
 	if err := verifyBodyHash(self.parameters, bodyCanonicalizer, hash, body, bodyHashes); err != nil {
-		return &Verification{ //nolint:nilerr
+		return &Verification{
 			Result:     ResultFail,
 			Domain:     domain,
 			Selector:   selector,
@@ -185,7 +185,7 @@ func (self dkimSignature) verifySignature(ctx context.Context, headers []string,
 	}
 
 	if err := verifier.Verify(hash, hasher.Sum(nil), signature); err != nil {
-		return &Verification{ //nolint:nilerr
+		return &Verification{
 			Result:     ResultFail,
 			Domain:     domain,
 			Selector:   selector,

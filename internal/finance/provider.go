@@ -23,7 +23,7 @@ import (
 	"github.com/ziyan/teanode/internal/version"
 )
 
-var log = logging.MustGetLogger("finance") //nolint:unused
+var log = logging.MustGetLogger("finance")
 
 // ProviderKind names the outside service a finance source signs in
 // through.

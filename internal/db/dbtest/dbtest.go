@@ -18,11 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/migrations"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/security"
-
-	"github.com/op/go-logging"
 )
-
-var log = logging.MustGetLogger("dbtest") //nolint:unused
 
 func init() {
 	security.HashPasswordsCheaplyInTests()

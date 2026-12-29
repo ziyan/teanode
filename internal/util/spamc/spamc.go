@@ -11,12 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/op/go-logging"
-
 	"github.com/ziyan/teanode/internal/util/connctx"
 )
-
-var log = logging.MustGetLogger("spamc") //nolint:unused
 
 type Settings struct {
 	Host string

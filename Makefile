@@ -93,12 +93,26 @@ lint-ci: check check-secrets check-catalogs check-config-docs check-link-buttons
 # A local-only check: CI does not run it, so a contributor who does not have
 # the checker installed is never blocked by it, and this target says so and
 # carries on rather than failing.
+#
+# A checker built with an older Go than go.mod names reports nothing and
+# succeeds, so it first has to find one mistake of each rule.
+NAMING_RULES := naming abbreviation singleletter receiver errorprefix deferunlock recover structtag
 check-naming: ## Run the local naming and error-prefix checks
-	@if hash gogolint >/dev/null 2>&1; then \
-		gogolint $(GOPACKAGES); \
-	else \
+	@if ! hash gogolint >/dev/null 2>&1; then \
 		echo "the naming checker is not installed; skipping the naming and error-prefix checks."; \
-	fi
+		exit 0; \
+	fi; \
+	found="$$(gogolint -quiet ./scripts/testdata/naming 2>&1 || true)"; \
+	for rule in $(NAMING_RULES); do \
+		case "$${found}" in \
+		*"[$${rule}]"*) ;; \
+		*) \
+			echo "gogolint does not report the $${rule} mistake in scripts/testdata/naming; build it with the Go version of go.mod:" >&2; \
+			echo "$${found}" >&2; \
+			exit 1 ;; \
+		esac; \
+	done; \
+	gogolint $(GOPACKAGES)
 
 # -race, because CI runs -race and a test suite that passes here and fails
 # there is a test suite nobody trusts. It found a race in a test that mutated

@@ -31,7 +31,7 @@ func TestOneKeyDoesNotLimitAnother(t *testing.T) {
 	t.Parallel()
 	registry := ratelimit.NewRegistry(1, 2, 1000, time.Minute)
 
-	for registry.Allow("10.0.0.1") { //nolint:revive // draining is the point
+	for registry.Allow("10.0.0.1") { // Draining is the point
 	}
 	if registry.Allow("10.0.0.1") {
 		t.Fatal("the drained key still allows attempts")
@@ -89,7 +89,7 @@ func TestADrainedBucketIsNotForgotten(t *testing.T) {
 	// Idle of zero means every call sweeps, which is the harshest case.
 	registry := ratelimit.NewRegistry(0.0001, 2, 1000, 0)
 
-	for registry.Allow("10.0.0.1") { //nolint:revive // draining is the point
+	for registry.Allow("10.0.0.1") { // Draining is the point
 	}
 
 	// Sweeping happens on the next call. Touch other keys so a sweep runs
