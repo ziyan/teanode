@@ -144,6 +144,9 @@ type TeamSession struct {
 	RunningSubagentCount int           `json:"runningSubagentCount"`
 	// TeamAttention is why it needs a look, empty when it does not.
 	TeamAttention string `json:"teamAttention"`
+	// LeadAttention is the same for what its lead is told and puts right, so
+	// that the person need not look.
+	LeadAttention string `json:"leadAttention"`
 	// ProgressFraction is how far it says it is with its work, from 0 to 1, nil
 	// when it has not said; ProgressText is where that is, in a few words.
 	ProgressFraction   *float64   `json:"progressFraction"`
@@ -404,6 +407,16 @@ func (self *teamView) sortIntoProjects() {
 			}
 		}
 	}
+	for _, project := range self.projects {
+		if leadOf(project, self.sessions) == nil {
+			continue
+		}
+		for _, session := range self.sessions {
+			if self.projectOf[session] == project && !session.IsLead && isGoalAttention(session.TeamAttention) {
+				session.TeamAttention, session.LeadAttention = "", session.TeamAttention
+			}
+		}
+	}
 	// The lead first, then those that need a look, then those at work, each
 	// by name.
 	rank := func(session *TeamSession) int {
@@ -565,6 +578,12 @@ func teamAttentionOf(session *TeamSession, now time.Time) string {
 	return ""
 }
 
+// isGoalAttention says a session needs a look for its goal: one that is blocked
+// or was left. That is its lead's to put right.
+func isGoalAttention(attention string) bool {
+	return attention == TeamAttentionGoalFailed || attention == TeamAttentionIdleWithGoal || attention == TeamAttentionChangesMerged
+}
+
 // changeLabelOf is a pull or merge request's number as its service writes it,
 // from the address of its page; empty for another address.
 func changeLabelOf(changeUrl string) string {
@@ -649,8 +668,10 @@ func (self *Agent) teamProjectOf(view *teamView, project *models.CodingProject, 
 		if session.TeamAttention != "" {
 			one.AttentionCount++
 		}
-		if len(session.Changes) > 0 && session.TeamAttention == TeamAttentionIdleWithGoal && self.areChangesMerged(project.AgentID, session) {
-			session.TeamAttention = TeamAttentionChangesMerged
+		for _, attention := range []*string{&session.TeamAttention, &session.LeadAttention} {
+			if len(session.Changes) > 0 && *attention == TeamAttentionIdleWithGoal && self.areChangesMerged(project.AgentID, session) {
+				*attention = TeamAttentionChangesMerged
+			}
 		}
 	}
 	one.IsLeadMissing = project.LeadComputerName != "" && !hasLead && view.isAnswering(project.LeadComputerName)

@@ -56,6 +56,8 @@ type CodingTeamOperation interface {
 	// it was taken away meanwhile.
 	UpdateCodingWatch(agentId, watchId string, modify func(*models.CodingWatch) error) (*models.CodingWatch, error)
 	DeleteCodingWatch(agentId, watchId string) error
+	// ListLedCodingProjects is every project, of any agent, that has a lead.
+	ListLedCodingProjects() ([]*models.CodingProject, error)
 	// ListCodingWatches is the agent's watches, or with agentId empty every
 	// one there is, the oldest first.
 	ListCodingWatches(agentId string) ([]*models.CodingWatch, error)
@@ -426,6 +428,14 @@ func (self *transaction) ListCodingProjects(agentId string) ([]*models.CodingPro
 func (self *transaction) ListCodingProjectsToTend() ([]*models.CodingProject, error) {
 	var found []codingProjectModel
 	if err := self.tx.Where(`"status_update_minutes" > 0 OR "is_lead_kept_running"`).Order(`"id" ASC`).Find(&found).Error; err != nil {
+		return nil, err
+	}
+	return codingRows(found, (*codingProjectModel).toModel), nil
+}
+
+func (self *transaction) ListLedCodingProjects() ([]*models.CodingProject, error) {
+	var found []codingProjectModel
+	if err := self.tx.Where(`"lead_pane_id" <> ''`).Order(`"id" ASC`).Find(&found).Error; err != nil {
 		return nil, err
 	}
 	return codingRows(found, (*codingProjectModel).toModel), nil

@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"strings"
@@ -201,7 +202,7 @@ func TeamSessionText(session *TeamSession, now time.Time) string {
 		name += " (lead)"
 	}
 	parts := []string{fmt.Sprintf("%s [%s %s] %s", name, session.ComputerName, session.PaneID, session.HerdrSessionState)}
-	if attention := teamAttentionTexts[session.TeamAttention]; attention != "" {
+	if attention := teamAttentionTexts[cmp.Or(session.TeamAttention, session.LeadAttention)]; attention != "" {
 		parts = append(parts, attention)
 	} else if session.HerdrSessionState != "working" && session.LastWrittenAt != nil {
 		parts[0] += " for " + ago(session.LastWrittenAt, now)
@@ -226,7 +227,7 @@ func TeamSessionText(session *TeamSession, now time.Time) string {
 	switch {
 	case session.Question != nil:
 		text += "\nasks: " + oneLine(session.Question.QuestionText, 2*teamLineCharacters)
-	case session.TeamAttention == "goal_failed" && session.GoalReason != "":
+	case cmp.Or(session.TeamAttention, session.LeadAttention) == "goal_failed" && session.GoalReason != "":
 		text += "\nwhy: " + oneLine(session.GoalReason, 2*teamLineCharacters)
 	case session.LastAgentText != "":
 		text += "\n" + oneLine(session.LastAgentText, teamLineCharacters)

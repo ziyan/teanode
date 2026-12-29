@@ -65,6 +65,15 @@ is the only thing of a session's that is stored, by its conversation and its nam
 another conversation in the pane, a new name or newly assigned work begins it
 over.
 
+## Goals that are blocked
+
+A goal that a session says cannot be met, or that it stopped short of, is its
+lead's to put right, not the person's. TeaNode types one line into the lead with
+the reason, whether or not the lead watches its project, and again only when the
+session stops after saying more. The session is then left out of what needs the
+person's look (`leadAttention` in place of `teamAttention`). Without a running
+lead it stays with the person, and so does a session that waits for an answer.
+
 ## Permission prompts
 
 "Always say yes", a setting of a project, answers a session's prompt to run a

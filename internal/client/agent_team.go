@@ -100,6 +100,7 @@ type TeamSession struct {
 	OldestCommandAt      *time.Time          `json:"oldestCommandAt"`
 	RunningSubagentCount int                 `json:"runningSubagentCount"`
 	TeamAttention        string              `json:"teamAttention"`
+	LeadAttention        string              `json:"leadAttention"`
 	ProgressFraction     *float64            `json:"progressFraction"`
 	ProgressText         string              `json:"progressText"`
 	ProgressReportedAt   *time.Time          `json:"progressReportedAt"`
@@ -262,7 +263,7 @@ const (
 
 	teamSessionFields = `{ computerName paneId paneName codingAgentKind herdrSessionState workingDirectory repositoryUrl accountKey sessionName isLead
   goalText codingGoalState goalReason lastAgentText lastAgentTextAt lastWrittenAt changes { changeLabel changeUrl }
-  runningCommandCount oldestCommandAt runningSubagentCount teamAttention progressFraction progressText progressReportedAt
+  runningCommandCount oldestCommandAt runningSubagentCount teamAttention leadAttention progressFraction progressText progressReportedAt
   question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } } }`
 
 	teamQuestionFields = `{ questionLabel projectName question { id questionText questionDetail suggestedAnswer answerOptions isUrgent askerName askerComputerName

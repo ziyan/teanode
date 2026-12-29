@@ -385,12 +385,12 @@ struct CodingTeamSessionLink: View {
                 if !unsaidChanges.isEmpty {
                     CodingChangeLinks(changes: unsaidChanges)
                 }
+                if !runningText.isEmpty {
+                    Text(verbatim: runningText)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 if !isShort {
-                    if !runningText.isEmpty {
-                        Text(verbatim: runningText)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
                     Text(verbatim: placeText)
                         .font(.footnote)
                         .foregroundStyle(.secondary)

@@ -47,6 +47,7 @@ type codingHistory struct {
 	lastAgentText   string
 	lastAgentTextAt *time.Time
 	changeURLs      []string
+	codexCommands   codexCommands
 }
 
 // read brings what is known up to the end of the file.
@@ -136,6 +137,8 @@ func (self *codingHistory) readLine(line []byte) {
 	}
 	if self.codingAgentKind == CodingAgentKindClaude {
 		self.readClaudeLine(line)
+	} else {
+		self.codexCommands.readLine(line)
 	}
 	for _, turn := range turnsOfLine(self.codingAgentKind, line) {
 		if turn.isToolResult || turn.HerdrTurnRole != HerdrTurnRoleAgent || strings.TrimSpace(turn.TurnText) == "" {

@@ -821,3 +821,59 @@ func TestASessionSaysHowFarItIs(t *testing.T) {
 		t.Fatalf("taken away: %+v %v", session, err)
 	}
 }
+
+func TestABlockedGoalIsItsLeadsToPutRight(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	saidAt := time.Now().Add(-time.Minute)
+	block := func() {
+		fixture.world.change(func() {
+			fixture.world.session("p2").HerdrSessionState = computer.HerdrSessionStateIdle
+			report := fixture.world.reports["p2"]
+			report.GoalText, report.CodingGoalState, report.GoalReason = "The oven is in", computer.CodingGoalStateFailed, "the wall is not dry"
+			report.LastAgentText, report.LastAgentTextAt = "I cannot go on.", &saidAt
+		})
+	}
+	block()
+	now := time.Now()
+	fixture.look(now)
+	typed := fixture.world.said()
+	if len(typed) != 1 || !strings.HasPrefix(typed[0], "p1: TeaNode, to you as the lead: Oven (laptop, pane p2) says its goal cannot be met: the wall is not dry.") || !strings.Contains(typed[0], "put it right yourself") {
+		t.Fatalf("the lead is told, though it watches nothing: %q", typed)
+	}
+	fixture.look(now.Add(10 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 0 {
+		t.Fatalf("told once: %q", typed)
+	}
+	team, err := fixture.worker.CodingTeam(t.Context(), fixture.agent.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, session := range team.Projects[0].Sessions {
+		if session.PaneID == "p2" && (session.TeamAttention != "" || session.LeadAttention != TeamAttentionGoalFailed) {
+			t.Fatalf("the person need not look, the lead does: %+v", session)
+		}
+	}
+	// Blocked again after more was said is told again.
+	saidAt = saidAt.Add(time.Minute)
+	block()
+	fixture.look(now.Add(20 * time.Minute))
+	if typed := fixture.world.said(); len(typed) != 1 {
+		t.Fatalf("told of the next time: %q", typed)
+	}
+	// What a lead is told without asking is not among what it waits for.
+	if watches, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, &CodingWatchAsk{PaneID: "Planner"}); err != nil || len(watches) != 1 || watches[0].WatchKind != models.CodingWatchProject {
+		t.Fatalf("only the one it asked for: %+v %v", watches, err)
+	}
+
+	// With no lead running, it is the person's to see.
+	fixture.world.change(func() { fixture.world.sessions = fixture.world.sessions[1:] })
+	if team, err = fixture.worker.CodingTeam(t.Context(), fixture.agent.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, session := range team.Projects[0].Sessions {
+		if session.PaneID == "p2" && session.TeamAttention != TeamAttentionGoalFailed {
+			t.Fatalf("nobody else would look: %+v", session)
+		}
+	}
+}

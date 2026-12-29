@@ -200,11 +200,14 @@ const (
 	// CodingWatchChange is a pull or merge request, until it is merged or
 	// closed.
 	CodingWatchChange CodingWatchKind = "change"
+	// CodingWatchGoals is the goals of a project's sessions, for its lead.
+	// Nobody asks for it: TeaNode keeps it for every lead.
+	CodingWatchGoals CodingWatchKind = "goals"
 )
 
-// IsValid says whether it is one of the three.
+// IsValid says whether it is one of them.
 func (self CodingWatchKind) IsValid() bool {
-	return self == CodingWatchSession || self == CodingWatchProject || self == CodingWatchChange
+	return self == CodingWatchSession || self == CodingWatchProject || self == CodingWatchChange || self == CodingWatchGoals
 }
 
 // CodingWatch is what a session asked to be told of, so that it does not look

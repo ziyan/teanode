@@ -147,6 +147,7 @@ func (self *Herdr) teamReport(ctx context.Context) (*CodingTeamReport, error) {
 	report.Health = self.team.processor.health(self.home, now)
 	isSeen := map[string]bool{}
 	for _, session := range sessions {
+		codexCommandCount, oldestCodexCommandAt := 0, (*time.Time)(nil)
 		one := &CodingSessionReport{PaneID: session.PaneID, ChangeURLs: []string{}, AccountKey: accountKeyByKind[session.CodingAgentKind],
 			RepositoryURL: self.team.repositoryOf(ctx, self.expandHome(session.WorkingDirectory), now)}
 		if session.TranscriptPath != "" {
@@ -159,6 +160,7 @@ func (self *Herdr) teamReport(ctx context.Context) (*CodingTeamReport, error) {
 			// A file that cannot be read now leaves what was known of it.
 			_ = history.read(session.TranscriptPath)
 			history.fill(one)
+			codexCommandCount, oldestCodexCommandAt = history.codexCommands.running()
 		}
 		if session.CodingAgentKind == CodingAgentKindCodex && one.TaskName == "" {
 			one.TaskName = codexThreadName(self.home, session.CodingSessionID)
@@ -172,6 +174,12 @@ func (self *Herdr) teamReport(ctx context.Context) (*CodingTeamReport, error) {
 		}
 		if paneProcesses, err := self.client.paneProcesses(ctx, session.PaneID); err == nil {
 			one.RunningCommandCount, one.OldestCommandAt = processes.commandsUnder(paneProcesses)
+		}
+		// Codex may run its commands under a program all its sessions share, so
+		// that none is under the pane's own process. One that is stopped runs none:
+		// a session that was killed never wrote that its command ended.
+		if one.RunningCommandCount == 0 && session.HerdrSessionState == HerdrSessionStateWorking {
+			one.RunningCommandCount, one.OldestCommandAt = codexCommandCount, oldestCodexCommandAt
 		}
 		report.Sessions = append(report.Sessions, one)
 	}

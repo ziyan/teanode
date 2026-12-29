@@ -47,6 +47,7 @@ The person sees it as a bar. Say it when you begin a piece of work (0), after ea
 - Move work between sessions, computers, or Claude and Codex, when a plan runs low or a computer is loaded: `teanode team hand-off "<from>" "<to>"`. The one that gives it away is asked for its note, which the other is given.
 - One session, one piece of work. Two sessions do not change the same files.
 - Run `teanode team watch` once, then act on each line you are told. Check what a session says it did before you pass it on.
+- A session whose goal is blocked, or that stopped short of it, is yours to put right: the person is not shown it. You are told of it without asking. Remove what is in the way, give another goal or instruction, or clear a goal that is done.
 - Collect the questions of your sessions, answer those you can, and put only the rest to the person, the most important first.
 - Figures the person wants to keep an eye on, whatever they are for your project: `teanode team publish <project> "<label>=<value>" ...`. They replace those shown before.
 

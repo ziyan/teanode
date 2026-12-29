@@ -490,7 +490,7 @@ struct CodingOtherSessionsScreen: View {
 struct CodingProjectAgentsScreen: View {
     let projectId: String
     let model: CodingTeamModel
-    /// The agents of each session that runs some, by the session's id.
+    /// The agents of each session for its current request, by the session's id.
     @State private var reads: [String: HerdrSubagents] = [:]
 
     private var sessions: [CodingTeamSession] { model.project(id: projectId)?.sessions ?? [] }
@@ -511,7 +511,8 @@ struct CodingProjectAgentsScreen: View {
         }
         .navigationTitle("Sessions and their agents")
         .task(id: model.team?.observedAt) {
-            for session in sessions where session.runningSubagentCount > 0 {
+            // Those that ended are read once: they do not change.
+            for session in sessions where session.runningSubagentCount > 0 || reads[session.id] == nil {
                 guard !Task.isCancelled else { return }
                 // A session that cannot be read keeps what was read before.
                 if let read = try? await model.connection.readHerdrSubagents(computer: session.computerName, paneId: session.paneId) {
