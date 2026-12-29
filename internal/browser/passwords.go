@@ -154,10 +154,10 @@ func (self *Context) otherTargets(ctx context.Context) ([]pageTarget, error) {
 	if err := self.browser.connection.call(ctx, "", "Target.getTargets", nil, &listed); err != nil {
 		return nil, err
 	}
-	contextID, targetID := self.pageIds()
+	contextId, targetId := self.pageIds()
 	var others []pageTarget
 	for _, target := range listed.TargetInfos {
-		if target.BrowserContextID == contextID && target.TargetID != targetID {
+		if target.BrowserContextID == contextId && target.TargetID != targetId {
 			others = append(others, target)
 		}
 	}
@@ -415,10 +415,10 @@ func (self *Context) readHistoryAfterCommit(stop <-chan struct{}) (*historyEntri
 // makes a new entry, and back and forward land on an entry that was already
 // there. When the history cannot be read the commit is taken to be a move
 // through it, which leaves the lock as it is.
-func (self *Context) committed(loaderID, address string, stop <-chan struct{}) {
+func (self *Context) committed(loaderId, address string, stop <-chan struct{}) {
 	entries, err := self.readHistoryAfterCommit(stop)
 	isBackForward, count := self.countCommit(entries, err)
-	self.filled.Committed("", Commit{DocumentID: loaderID, Address: address, IsBackForward: isBackForward, Count: count})
+	self.filled.Committed("", Commit{DocumentID: loaderId, Address: address, IsBackForward: isBackForward, Count: count})
 }
 
 // countCommit numbers a commit, and says whether it was a move back or

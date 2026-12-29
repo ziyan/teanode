@@ -29,7 +29,7 @@ func NewAddressHolds(limit int) *AddressHolds {
 // returned function gives the hold back, and is to be called once.
 func (self *AddressHolds) Acquire(remote net.Addr) (release func(), ok bool) {
 	address := remote.String()
-	if tcp, isTCP := remote.(*net.TCPAddr); isTCP {
+	if tcp, isTcp := remote.(*net.TCPAddr); isTcp {
 		address = tcp.IP.String()
 	}
 	key := AddressKey(address)

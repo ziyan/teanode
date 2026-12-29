@@ -513,11 +513,11 @@ func SavePasswordItem(ctx context.Context, connection *Client, input *SavePasswo
 }
 
 // DeletePasswordItem moves an item to Recently deleted, where it stays 30 days.
-func DeletePasswordItem(ctx context.Context, connection *Client, itemID string) (*PasswordItemView, error) {
+func DeletePasswordItem(ctx context.Context, connection *Client, itemId string) (*PasswordItemView, error) {
 	var result struct {
 		DeletePasswordItem *PasswordItemView `json:"DeletePasswordItem"`
 	}
-	if err := connection.Execute(ctx, DocumentDeletePasswordItem, map[string]any{"id": itemID}, &result); err != nil {
+	if err := connection.Execute(ctx, DocumentDeletePasswordItem, map[string]any{"id": itemId}, &result); err != nil {
 		return nil, err
 	}
 	return result.DeletePasswordItem, nil
@@ -525,11 +525,11 @@ func DeletePasswordItem(ctx context.Context, connection *Client, itemID string) 
 
 // RestorePasswordItem brings a deleted item back. Its old shares reach their
 // recipients again, so the server accepts it only as a person's own tap.
-func RestorePasswordItem(ctx context.Context, connection *Client, itemID string) (*PasswordItemView, error) {
+func RestorePasswordItem(ctx context.Context, connection *Client, itemId string) (*PasswordItemView, error) {
 	var result struct {
 		RestorePasswordItem *PasswordItemView `json:"RestorePasswordItem"`
 	}
-	if err := connection.Execute(ctx, DocumentRestorePasswordItem, map[string]any{"id": itemID}, &result); err != nil {
+	if err := connection.Execute(ctx, DocumentRestorePasswordItem, map[string]any{"id": itemId}, &result); err != nil {
 		return nil, err
 	}
 	return result.RestorePasswordItem, nil
@@ -538,11 +538,11 @@ func RestorePasswordItem(ctx context.Context, connection *Client, itemID string)
 // ListPasswordItemVersions are the earlier versions the server kept of an item
 // the caller owns, newest first. Only the person's own tap may ask (see
 // IsTapRequired), since it hands out sealed content.
-func ListPasswordItemVersions(ctx context.Context, connection *Client, itemID string) ([]*PasswordItemVersionView, error) {
+func ListPasswordItemVersions(ctx context.Context, connection *Client, itemId string) ([]*PasswordItemVersionView, error) {
 	var result struct {
 		ListPasswordItemVersions []*PasswordItemVersionView `json:"ListPasswordItemVersions"`
 	}
-	if err := connection.Execute(ctx, DocumentListPasswordItemVersions, map[string]any{"itemId": itemID}, &result); err != nil {
+	if err := connection.Execute(ctx, DocumentListPasswordItemVersions, map[string]any{"itemId": itemId}, &result); err != nil {
 		return nil, err
 	}
 	return result.ListPasswordItemVersions, nil
@@ -555,11 +555,11 @@ func ListPasswordItemVersions(ctx context.Context, connection *Client, itemID st
 // device then gives it a new key. baseRevision is the revision the device read:
 // another is refused as changed on another device. Only the person's own tap
 // may do it (see IsTapRequired).
-func RestorePasswordItemVersion(ctx context.Context, connection *Client, itemID, versionID string, baseRevision int64) (*PasswordItemView, error) {
+func RestorePasswordItemVersion(ctx context.Context, connection *Client, itemId, versionId string, baseRevision int64) (*PasswordItemView, error) {
 	var result struct {
 		RestorePasswordItemVersion *PasswordItemView `json:"RestorePasswordItemVersion"`
 	}
-	variables := map[string]any{"itemId": itemID, "versionId": versionID, "baseRevision": baseRevision}
+	variables := map[string]any{"itemId": itemId, "versionId": versionId, "baseRevision": baseRevision}
 	if err := connection.Execute(ctx, DocumentRestorePasswordItemVersion, variables, &result); err != nil {
 		return nil, err
 	}
@@ -569,11 +569,11 @@ func RestorePasswordItemVersion(ctx context.Context, connection *Client, itemID,
 // PurgePasswordItem removes a deleted item at once, with its old versions,
 // instead of after 30 days. Only the person's tap may do it (see IsTapRequired),
 // and an item that is not deleted is refused.
-func PurgePasswordItem(ctx context.Context, connection *Client, itemID string) error {
+func PurgePasswordItem(ctx context.Context, connection *Client, itemId string) error {
 	var result struct {
 		PurgePasswordItem bool `json:"PurgePasswordItem"`
 	}
-	return connection.Execute(ctx, DocumentPurgePasswordItem, map[string]any{"id": itemID}, &result)
+	return connection.Execute(ctx, DocumentPurgePasswordItem, map[string]any{"id": itemId}, &result)
 }
 
 // SetPasswordItemShares replaces who an item is shared with, with the item key

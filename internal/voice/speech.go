@@ -46,9 +46,9 @@ func Speak(ctx context.Context, settings *SpeechSettings, answerText string, emi
 	if len(answerText) > MaximumAnswerTextLength {
 		return nil, fmt.Errorf("voice: a piece of an answer is at most %d bytes", MaximumAnswerTextLength)
 	}
-	baseURL := strings.TrimRight(strings.TrimSpace(settings.BaseURL), "/")
-	if baseURL == "" {
-		baseURL = "https://api.openai.com/v1"
+	baseUrl := strings.TrimRight(strings.TrimSpace(settings.BaseURL), "/")
+	if baseUrl == "" {
+		baseUrl = "https://api.openai.com/v1"
 	}
 	body := map[string]any{
 		"model":           settings.SpeechModel,
@@ -65,7 +65,7 @@ func Speak(ctx context.Context, settings *SpeechSettings, answerText string, emi
 	if err != nil {
 		return nil, err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/audio/speech", bytes.NewReader(encoded))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, baseUrl+"/audio/speech", bytes.NewReader(encoded))
 	if err != nil {
 		return nil, err
 	}

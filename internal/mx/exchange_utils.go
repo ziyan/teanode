@@ -521,11 +521,11 @@ func (self *exchange) checkDmarcSpfDkim(authenticator *authenticator, from strin
 			return authenticationResults, nil, mailparse.ErrDMARCAlignmentFailed
 		}
 
-		enforcedDMARCResult := dmarcResult
+		enforcedDmarcResult := dmarcResult
 		if authenticationResults.DMARC.IsPassed() {
-			enforcedDMARCResult = authres.ResultPass
+			enforcedDmarcResult = authres.ResultPass
 		}
-		if err := authenticationVerdict(spfResult, dkimResults, enforcedDMARCResult, dmarcPolicy); err != nil {
+		if err := authenticationVerdict(spfResult, dkimResults, enforcedDmarcResult, dmarcPolicy); err != nil {
 			log.Errorf("refusing mail from ip %q, domain %q, sender %q: spf %q, dmarc %q: %s", envelope.IP, senderDomain, envelope.Sender, spfResult, dmarcResult, err)
 			return authenticationResults, nil, err
 		}

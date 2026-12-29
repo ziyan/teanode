@@ -98,7 +98,7 @@ type pending struct {
 
 // Begin starts a sign-in: the URL to send the browser to, and the value to
 // keep in a cookie until it comes back.
-func (self *Service) Begin(ctx context.Context, provider Provider, redirectURL string, returnTo string) (string, string, error) {
+func (self *Service) Begin(ctx context.Context, provider Provider, redirectUrl string, returnTo string) (string, string, error) {
 	discovered, err := self.discover(ctx, provider)
 	if err != nil {
 		return "", "", err
@@ -106,8 +106,8 @@ func (self *Service) Begin(ctx context.Context, provider Provider, redirectURL s
 	state := random(24)
 	nonce := random(24)
 	verifier := oauth2.GenerateVerifier()
-	config := self.oauthConfig(provider, discovered, redirectURL)
-	authURL := config.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier))
+	config := self.oauthConfig(provider, discovered, redirectUrl)
+	authUrl := config.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier))
 	cookie, err := self.seal(&pending{
 		Provider: provider.ID,
 		State:    state,
@@ -119,13 +119,13 @@ func (self *Service) Begin(ctx context.Context, provider Provider, redirectURL s
 	if err != nil {
 		return "", "", err
 	}
-	return authURL, cookie, nil
+	return authUrl, cookie, nil
 }
 
 // Complete finishes a sign-in: the code and state the provider sent back,
 // against the cookie the browser kept. Returns what the provider said about
 // the person, and where they were going.
-func (self *Service) Complete(ctx context.Context, provider Provider, redirectURL string, cookie string, state string, code string) (*Claims, string, error) {
+func (self *Service) Complete(ctx context.Context, provider Provider, redirectUrl string, cookie string, state string, code string) (*Claims, string, error) {
 	kept, err := self.open(cookie)
 	if err != nil {
 		return nil, "", ErrBadState
@@ -137,16 +137,16 @@ func (self *Service) Complete(ctx context.Context, provider Provider, redirectUR
 	if err != nil {
 		return nil, "", err
 	}
-	config := self.oauthConfig(provider, discovered, redirectURL)
+	config := self.oauthConfig(provider, discovered, redirectUrl)
 	token, err := config.Exchange(oidc.ClientContext(ctx, self.client), code, oauth2.VerifierOption(kept.Verifier))
 	if err != nil {
 		return nil, "", fmt.Errorf("sso: the provider refused the code: %w", err)
 	}
-	rawIDToken, ok := token.Extra("id_token").(string)
-	if !ok || rawIDToken == "" {
+	rawIdToken, ok := token.Extra("id_token").(string)
+	if !ok || rawIdToken == "" {
 		return nil, "", errors.New("sso: the provider sent no id token")
 	}
-	idToken, err := discovered.Verifier(&oidc.Config{ClientID: provider.ClientID}).Verify(oidc.ClientContext(ctx, self.client), rawIDToken)
+	idToken, err := discovered.Verifier(&oidc.Config{ClientID: provider.ClientID}).Verify(oidc.ClientContext(ctx, self.client), rawIdToken)
 	if err != nil {
 		return nil, "", fmt.Errorf("sso: the id token did not verify: %w", err)
 	}
@@ -233,12 +233,12 @@ func claimsFrom(raw map[string]any, groupsClaim string) *Claims {
 	return claims
 }
 
-func (self *Service) oauthConfig(provider Provider, discovered *oidc.Provider, redirectURL string) *oauth2.Config {
+func (self *Service) oauthConfig(provider Provider, discovered *oidc.Provider, redirectUrl string) *oauth2.Config {
 	return &oauth2.Config{
 		ClientID:     provider.ClientID,
 		ClientSecret: provider.ClientSecret,
 		Endpoint:     discovered.Endpoint(),
-		RedirectURL:  redirectURL,
+		RedirectURL:  redirectUrl,
 		Scopes:       []string{oidc.ScopeOpenID, "profile", "email"},
 	}
 }

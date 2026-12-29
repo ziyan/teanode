@@ -363,11 +363,11 @@ func (self *anthropic) modelMaxTokens(ctx context.Context, model string) int {
 // says there are no more.
 func (self *anthropic) ListModels(ctx context.Context) ([]ModelInformation, error) {
 	var models []ModelInformation
-	afterID := ""
+	afterId := ""
 	for {
 		address := fmt.Sprintf("%s/v1/models?limit=%d", self.baseUrl, anthropicModelPageSize)
-		if afterID != "" {
-			address += "&after_id=" + url.QueryEscape(afterID)
+		if afterId != "" {
+			address += "&after_id=" + url.QueryEscape(afterId)
 		}
 		var response struct {
 			Data []struct {
@@ -384,10 +384,10 @@ func (self *anthropic) ListModels(ctx context.Context) ([]ModelInformation, erro
 		for _, model := range response.Data {
 			models = append(models, ModelInformation{ID: model.ID, ContextLength: model.MaxInputTokens, MaxOutputTokens: model.MaxTokens})
 		}
-		if !response.HasMore || response.LastID == "" || response.LastID == afterID {
+		if !response.HasMore || response.LastID == "" || response.LastID == afterId {
 			break
 		}
-		afterID = response.LastID
+		afterId = response.LastID
 	}
 	sort.Slice(models, func(left, right int) bool { return models[left].ID < models[right].ID })
 	return models, nil

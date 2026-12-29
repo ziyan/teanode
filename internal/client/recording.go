@@ -57,11 +57,11 @@ func RunRecording(ctx context.Context, executor Executor, operationName string, 
 	if answered == nil {
 		return nil
 	}
-	responseJSON, hasResponse := envelope[operationName]
+	responseJson, hasResponse := envelope[operationName]
 	if !hasResponse {
 		return fmt.Errorf("client: the server did not answer %s", operationName)
 	}
-	return json.Unmarshal(responseJSON, answered)
+	return json.Unmarshal(responseJson, answered)
 }
 
 // RecordingMediaPath names private playback/download through the account API.

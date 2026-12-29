@@ -281,13 +281,13 @@ func (self *FilledValues) HasFilledDocument(tab string) bool {
 // the event that reports it, so a command that is about to run asks instead
 // of waiting for the event. If the document is one a value was put into, the
 // tab is locked (and stays so until a new document is committed).
-func (self *FilledValues) NoteCurrentDocument(tab, documentID string) {
-	if self == nil || documentID == "" {
+func (self *FilledValues) NoteCurrentDocument(tab, documentId string) {
+	if self == nil || documentId == "" {
 		return
 	}
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
-	if found := self.tabs[tab]; found != nil && found.documents[documentID] {
+	if found := self.tabs[tab]; found != nil && found.documents[documentId] {
 		found.isLocked = true
 	}
 }
@@ -598,7 +598,7 @@ func (self *FilledValues) HasBeenScripted(tab string) bool {
 // in. With the document's id (the headless browser asks the browser for it)
 // the answer is exact; without it the answer is the tab's mark, which the
 // commits the extension reports keep.
-func (self *FilledValues) IsScripted(tab, documentID string) bool {
+func (self *FilledValues) IsScripted(tab, documentId string) bool {
 	if self == nil {
 		return false
 	}
@@ -612,8 +612,8 @@ func (self *FilledValues) IsScripted(tab, documentID string) bool {
 		if found.hasScriptOnEveryPage {
 			return true
 		}
-		if documentID != "" {
-			if found.scriptedDocuments[documentID] {
+		if documentId != "" {
+			if found.scriptedDocuments[documentId] {
 				return true
 			}
 			continue

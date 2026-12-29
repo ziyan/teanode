@@ -174,28 +174,28 @@ func RecordingAction(arguments RecordingActionArguments) (string, map[string]any
 		if err := require("media_id", arguments.RecordingMediaID); err != nil {
 			return "", nil, err
 		}
-		clientRunID := arguments.ClientRunID
-		if arguments.Operation == "process" && clientRunID == "" {
-			clientRunID = "initial"
+		clientRunId := arguments.ClientRunID
+		if arguments.Operation == "process" && clientRunId == "" {
+			clientRunId = "initial"
 		}
-		if err := require("client_run_id (reuse the same key after an uncertain response)", clientRunID); err != nil {
+		if err := require("client_run_id (reuse the same key after an uncertain response)", clientRunId); err != nil {
 			return "", nil, err
 		}
-		if arguments.Operation == "reprocess" && clientRunID == "initial" {
+		if arguments.Operation == "reprocess" && clientRunId == "initial" {
 			return "", nil, fmt.Errorf("paid reprocessing requires a new client_run_id")
 		}
-		variables["recordingMediaId"], variables["clientRunId"], variables["isReprocessingRequested"] = arguments.RecordingMediaID, clientRunID, arguments.Operation == "reprocess"
+		variables["recordingMediaId"], variables["clientRunId"], variables["isReprocessingRequested"] = arguments.RecordingMediaID, clientRunId, arguments.Operation == "reprocess"
 	case "import-attachment":
 		operationName = "ImportRecordingAttachment"
 		if err := require("attachment_id delivered by the user", arguments.AgentAttachmentID); err != nil {
 			return "", nil, err
 		}
-		clientRecordingID := arguments.ClientRecordingID
-		if clientRecordingID == "" {
-			clientRecordingID = "attachment-" + arguments.AgentAttachmentID
+		clientRecordingId := arguments.ClientRecordingID
+		if clientRecordingId == "" {
+			clientRecordingId = "attachment-" + arguments.AgentAttachmentID
 		}
 		// An empty title is the default: the server names the recording from its transcript.
-		variables["agentAttachmentId"], variables["clientRecordingId"], variables["recordingTitle"] = arguments.AgentAttachmentID, clientRecordingID, ""
+		variables["agentAttachmentId"], variables["clientRecordingId"], variables["recordingTitle"] = arguments.AgentAttachmentID, clientRecordingId, ""
 		if arguments.RecordingTitle != nil {
 			variables["recordingTitle"] = *arguments.RecordingTitle
 		}

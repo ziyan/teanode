@@ -152,15 +152,15 @@ func readTranscriptionSettings(ctx context.Context, connection *Client, settings
 	for fieldName, fieldValue := range additionalModels {
 		modelValues[fieldName] = fieldValue
 	}
-	modelsJSON, err := json.Marshal(modelValues)
+	modelsJson, err := json.Marshal(modelValues)
 	if err != nil {
 		return err
 	}
-	agentValues["models"] = modelsJSON
-	agentJSON, err := json.Marshal(agentValues)
+	agentValues["models"] = modelsJson
+	agentJson, err := json.Marshal(agentValues)
 	if err != nil {
 		return err
 	}
-	settings["agent"] = agentJSON
+	settings["agent"] = agentJson
 	return nil
 }

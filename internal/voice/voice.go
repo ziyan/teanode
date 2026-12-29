@@ -152,13 +152,13 @@ type Session struct {
 
 // realtimeURL is the provider's realtime address for a transcription
 // session, from its API address.
-func realtimeURL(baseURL string) (string, error) {
-	if strings.TrimSpace(baseURL) == "" {
-		baseURL = "https://api.openai.com/v1"
+func realtimeURL(baseUrl string) (string, error) {
+	if strings.TrimSpace(baseUrl) == "" {
+		baseUrl = "https://api.openai.com/v1"
 	}
-	parsed, err := url.Parse(strings.TrimRight(baseURL, "/"))
+	parsed, err := url.Parse(strings.TrimRight(baseUrl, "/"))
 	if err != nil {
-		return "", fmt.Errorf("voice: the provider's address %q does not read: %w", baseURL, err)
+		return "", fmt.Errorf("voice: the provider's address %q does not read: %w", baseUrl, err)
 	}
 	switch parsed.Scheme {
 	case "https":
@@ -166,7 +166,7 @@ func realtimeURL(baseURL string) (string, error) {
 	case "http":
 		parsed.Scheme = "ws"
 	default:
-		return "", fmt.Errorf("voice: the provider's address %q is not http or https", baseURL)
+		return "", fmt.Errorf("voice: the provider's address %q is not http or https", baseUrl)
 	}
 	parsed.Path += "/realtime"
 	parsed.RawQuery = url.Values{"intent": {"transcription"}}.Encode()
