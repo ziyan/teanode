@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { useTranslation } from '../i18n/i18n'
@@ -58,6 +58,8 @@ export function usePageInAddress({
 // address is past the end: a link to page nine of a list that has since
 // shrunk, or the last row of the last page acted on. Replacing rather
 // than adding a step, since nobody chose the page being left.
+// In the same moment as the list is drawn: a moment later it would write
+// the address as it was before, without what was typed meanwhile.
 export function useKeepPageInRange(
   pageIndex: number,
   pageSize: number,
@@ -65,7 +67,7 @@ export function useKeepPageInRange(
   setPageIndex: (pageIndex: number, options?: { replace?: boolean }) => void,
 ) {
   const lastPageIndex = totalCount === null ? null : Math.max(0, Math.ceil(totalCount / pageSize) - 1)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (lastPageIndex !== null && pageIndex > lastPageIndex) {
       setPageIndex(lastPageIndex, { replace: true })
     }
