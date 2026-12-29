@@ -36,7 +36,9 @@ final class CodingSessionMenuTests: XCTestCase {
         for _ in 0..<5 where !merged.exists { app.swipeUp() }
         XCTAssertTrue(merged.exists)
 
-        app.navigationBars.buttons.firstMatch.tap()
+        // The pages underneath keep their own bars, so name the one to leave.
+        app.navigationBars["Garden"].buttons["BackButton"].tap()
+        XCTAssertTrue(app.buttons["All accounts"].waitForExistence(timeout: 10))
         let garden = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Garden")).firstMatch
         scroll(to: garden, in: app)
         garden.tap()
