@@ -98,7 +98,7 @@ private fun CodingAccountRing(account: TeamAccount, modifier: Modifier = Modifie
                 drawArc(innerColor, -90f, 3.6f * shortLeft.coerceIn(0, 100), false, topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
                     size = androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height - 2 * inset), style = Stroke(inner, cap = StrokeCap.Round))
             }
-            if (isWarned) Icon(Icons.Outlined.WarningAmber, null, Modifier.size(20.dp), tint = warningColor)
+            if (isWarned) Icon(Icons.Outlined.WarningAmber, null, Modifier.size(16.dp), tint = warningColor)
             else Text("$lesser", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = normalColor)
         }
         val toolName = when (account.codingAgentKind) { "claude" -> "Claude"; "codex" -> "Codex"; else -> account.codingAgentKind }

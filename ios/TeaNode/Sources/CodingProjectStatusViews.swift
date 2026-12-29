@@ -66,11 +66,11 @@ private struct CodingAccountMiniView: View {
                     .stroke(isLow(short) ? Color.orange : Color.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 if account.isUsageLow || account.isUsedUp == true {
-                    // Sized by the ring, so its corners stay inside it.
+                    // Sized by the ring, with room between them.
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: size * 0.29))
+                        .font(.system(size: size * 0.21))
                         .foregroundStyle(.orange)
-                        .offset(y: -size * 0.03)
+                        .offset(y: -size * 0.02)
                 } else if let left = [week, short].compactMap({ $0 }).map({ Int((remaining($0) * 100).rounded()) }).min() {
                     Text("\(left)").font(.system(size: size * 0.27, weight: .semibold).monospacedDigit())
                 }
