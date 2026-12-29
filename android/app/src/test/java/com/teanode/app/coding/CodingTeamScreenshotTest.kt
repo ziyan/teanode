@@ -3,6 +3,7 @@ package com.teanode.app.coding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -18,6 +19,7 @@ import com.teanode.app.screenshots.PHONE_QUALIFIERS
 import com.teanode.app.screenshots.WithFontScale
 import com.teanode.app.screenshots.photograph
 import com.teanode.app.screenshots.photographScreen
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,6 +68,17 @@ class CodingTeamScreenshotTest {
     @Test
     @Config(sdk = [34], qualifiers = "w1000dp-h800dp-xxhdpi")
     fun `team wide light`() { draw(Look.Light) { CodingSection() }; composeRule.photograph("coding-team-wide-light") }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w1000dp-h800dp-xxhdpi")
+    fun `tablet projects each fill a row`() {
+        draw(Look.Light) { CodingSection() }
+        val gardenLeft = composeRule.onNodeWithText("Garden").getUnclippedBoundsInRoot().left.value
+        scrollTo("Kitchen")
+        val kitchenLeft = composeRule.onNodeWithText("Kitchen").getUnclippedBoundsInRoot().left.value
+        assertEquals(gardenLeft, kitchenLeft, 0.5f)
+        composeRule.photograph("coding-team-tablet-kitchen-light")
+    }
 
     @Test fun `garden overview light`() { draw(Look.Light) { CodingProjectScreen("garden", {}) }; composeRule.photograph("coding-project-garden-light") }
 

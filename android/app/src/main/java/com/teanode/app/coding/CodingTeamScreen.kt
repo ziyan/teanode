@@ -132,7 +132,6 @@ private const val OTHER_SESSIONS = "other"
 @Composable
 private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
     val navigator = LocalAppNavigator.current
-    val columnCount = if (LocalConfiguration.current.screenWidthDp >= 700) 2 else 1
     var chosenProjectId by rememberSaveable { mutableStateOf("") }
     // The cards opened or folded by hand; the first project is open before that.
     var openedIds by rememberSaveable { mutableStateOf<String?>(null) }
@@ -147,7 +146,7 @@ private fun CodingTeamList(team: CodingTeam, actions: TeamActions) {
     val shownQuestions = questionProjects.flatMap { project -> project.shownQuestions.drop(1) }
     val laterCount = questionProjects.sumOf { project -> project.laterQuestionCount }
 
-    LazyVerticalStaggeredGrid(StaggeredGridCells.Fixed(columnCount), Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyVerticalStaggeredGrid(StaggeredGridCells.Fixed(1), Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "resources", span = StaggeredGridItemSpan.FullLine) { CodingResourcesStrip(team.accounts, team.computers) { navigator.navigate(CODING_RESOURCES_ROUTE) } }
         item(key = "summary", span = StaggeredGridItemSpan.FullLine) { CodingSummary(team) }
         item(key = "actions", span = StaggeredGridItemSpan.FullLine) {
