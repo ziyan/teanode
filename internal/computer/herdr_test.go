@@ -1870,9 +1870,11 @@ func TestOpenPrefersFolderThenWorkspaceNameThenAnotherClone(t *testing.T) {
 	}
 	check(agents, "folder")
 	check(agents[:1], "named")
-	fake.mutex.Lock()
-	fake.workspaces = nil
-	fake.mutex.Unlock()
+	func() {
+		fake.mutex.Lock()
+		defer fake.mutex.Unlock()
+		fake.workspaces = nil
+	}()
 	check(agents[:1], "clone")
 	check(nil, "")
 }
