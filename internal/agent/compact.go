@@ -23,10 +23,19 @@ import (
 // writes a new one, which supersedes it.
 const (
 	// compactChunkTokens is the most of the older conversation one call
-	// reads. A longer one is read in parts, each carrying the note so
-	// far, so that a small model writes the note as well as a large one;
-	// so is a single message longer than that.
+	// reads, on a model whose window is small or not known. A longer one is
+	// read in parts, each carrying the note so far, so that a small model
+	// writes the note as well as a large one; so is a single message longer
+	// than that.
 	compactChunkTokens = 12000
+
+	// compactChunkWindowShare and compactLargestChunkTokens bound a part on
+	// a model with a larger window: that share of the window, up to so many
+	// tokens. Every part writes the whole note again, which takes a large
+	// model minutes, so small parts of a long conversation did not end
+	// within idleCompactionTimeout.
+	compactChunkWindowShare   = 6
+	compactLargestChunkTokens = 60000
 
 	// compactTailTokens bounds the verbatim tail: fewer than
 	// askTailMessages messages stay when they are large.
@@ -351,7 +360,12 @@ func (self *AskRun) compact(ctx context.Context, provider llm.Provider, model, m
 	if !self.isQuietCompaction {
 		self.sayNote(models.NoteCompacting, "")
 	}
-	chunks := chunkHistory(older, compactChunkTokens)
+	work := compactWork(self.agent.settings.Configuration(), self.settings.Work)
+	contextLength := 0
+	if registry := self.agent.settings.Registry; registry != nil {
+		contextLength = registry.ContextLength(ctx, registry.Configuration().Models.ForWork(work))
+	}
+	chunks := chunkHistory(older, compactChunkLimit(contextLength))
 	checkpoints := checkpointThroughs(chunks)
 	for index, chunk := range chunks {
 		prompt, err := render("compact.txt", map[string]any{"Previous": note, "Conversation": renderMessages(chunk)})
@@ -359,7 +373,7 @@ func (self *AskRun) compact(ctx context.Context, provider llm.Provider, model, m
 			return nil, err
 		}
 		thinking, err := self.agent.oneShot(ctx, self.agent.runFor(self.settings.Agent, self.settings.Owner, nil, self.settings.Conversation.ID),
-			"Compacted the earlier part of a conversation", prompt, models.AgentJobCompact, compactWork(self.agent.settings.Configuration(), self.settings.Work))
+			"Compacted the earlier part of a conversation", prompt, models.AgentJobCompact, work)
 		if err != nil {
 			return nil, err
 		}
@@ -408,6 +422,12 @@ func (self *AskRun) compact(ctx context.Context, provider llm.Provider, model, m
 		self.sayNote(models.NoteCompacted, note)
 	}
 	return append([]llm.ChatMessage{compactionNote(note)}, tail...), nil
+}
+
+// compactChunkLimit is how much of the conversation one call reads, for a
+// model whose window is contextLength tokens, or zero when it is not known.
+func compactChunkLimit(contextLength int) int {
+	return min(max(contextLength/compactChunkWindowShare, compactChunkTokens), compactLargestChunkTokens)
 }
 
 // checkpointThroughs is, for each part but the last, the last stored message
