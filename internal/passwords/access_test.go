@@ -184,7 +184,7 @@ func TestParseAccessOfFields(test *testing.T) {
 	}
 }
 
-func TestAccessRecordVersionAndMacRoundTrip(test *testing.T) {
+func TestAccessRecordVersionAndMACRoundTrip(test *testing.T) {
 	mac := sequentialBytes(0x10, KeyLength)
 	access := &PasswordAccess{Grantees: []PasswordGrantee{{UserID: "user-ben"}}, RecordVersion: 3, RecordMac: mac}
 	encoded, err := json.Marshal(NoteFields{Name: "Example", Access: access})
@@ -201,7 +201,7 @@ func TestAccessRecordVersionAndMacRoundTrip(test *testing.T) {
 	}
 }
 
-func TestAccessReadsARecordWithoutVersionOrMac(test *testing.T) {
+func TestAccessReadsARecordWithoutVersionOrMAC(test *testing.T) {
 	access := &PasswordAccess{}
 	if err := json.Unmarshal([]byte(`{"isUsableByAgent": true, "grantees": []}`), access); err != nil {
 		test.Fatal(err)
@@ -211,7 +211,7 @@ func TestAccessReadsARecordWithoutVersionOrMac(test *testing.T) {
 	}
 }
 
-func TestAccessRefusesABadVersionOrMac(test *testing.T) {
+func TestAccessRefusesABadVersionOrMAC(test *testing.T) {
 	for _, extra := range []string{
 		`"recordVersion": 0`,
 		`"recordVersion": -1`,
@@ -456,35 +456,35 @@ func TestAccessGranteesAreSortedByUTF8Bytes(test *testing.T) {
 
 func TestWithSignedAccessAndVerifyAccess(test *testing.T) {
 	accountKey := sequentialBytes(0xa0, KeyLength)
-	fieldsJSON := []byte(`{"name": "Example", "text": "hello", "folder": "", "futureKey": {"a": [1, 2]}}`)
-	signedJSON, err := WithSignedAccess(accountKey, "item-1", ItemKindNote, fieldsJSON, accessTestRecord(), 2)
+	fieldsJson := []byte(`{"name": "Example", "text": "hello", "folder": "", "futureKey": {"a": [1, 2]}}`)
+	signedJson, err := WithSignedAccess(accountKey, "item-1", ItemKindNote, fieldsJson, accessTestRecord(), 2)
 	if err != nil {
 		test.Fatal(err)
 	}
 	var parsed map[string]json.RawMessage
-	if err := json.Unmarshal(signedJSON, &parsed); err != nil {
+	if err := json.Unmarshal(signedJson, &parsed); err != nil {
 		test.Fatal(err)
 	}
 	if string(parsed["futureKey"]) != `{"a":[1,2]}` || string(parsed["name"]) != `"Example"` {
-		test.Errorf("another key changed: %s", signedJSON)
+		test.Errorf("another key changed: %s", signedJson)
 	}
-	verified, err := VerifyAccess(accountKey, "item-1", ItemKindNote, signedJSON)
+	verified, err := VerifyAccess(accountKey, "item-1", ItemKindNote, signedJson)
 	if err != nil || verified.RecordVersion != 3 || !verified.IsUsableByAgent || len(verified.Grantees) != 2 {
 		test.Fatalf("verified = %+v, %v", verified, err)
 	}
 	// The typed fields read it too, and the agent opener's rule is unchanged.
 	note := &NoteFields{}
-	if err := json.Unmarshal(signedJSON, note); err != nil || note.Access.RecordVersion != 3 {
+	if err := json.Unmarshal(signedJson, note); err != nil || note.Access.RecordVersion != 3 {
 		test.Fatalf("note = %+v, %v", note, err)
 	}
 
-	if _, err := VerifyAccess(accountKey, "item-2", ItemKindNote, signedJSON); !errors.Is(err, ErrAccessNotVerified) {
+	if _, err := VerifyAccess(accountKey, "item-2", ItemKindNote, signedJson); !errors.Is(err, ErrAccessNotVerified) {
 		test.Errorf("another item: %v", err)
 	}
-	if _, err := VerifyAccess(sequentialBytes(0xb0, KeyLength), "item-1", ItemKindNote, signedJSON); !errors.Is(err, ErrAccessNotVerified) {
+	if _, err := VerifyAccess(sequentialBytes(0xb0, KeyLength), "item-1", ItemKindNote, signedJson); !errors.Is(err, ErrAccessNotVerified) {
 		test.Errorf("another account key: %v", err)
 	}
-	if verified, err := VerifyAccess(accountKey, "item-1", ItemKindNote, fieldsJSON); verified != nil || !errors.Is(err, ErrAccessNotVerified) {
+	if verified, err := VerifyAccess(accountKey, "item-1", ItemKindNote, fieldsJson); verified != nil || !errors.Is(err, ErrAccessNotVerified) {
 		test.Errorf("no record: %+v, %v", verified, err)
 	}
 	unsigned := []byte(`{"name": "Example", "access": {"isUsableByAgent": true, "grantees": []}}`)

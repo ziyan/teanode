@@ -129,18 +129,18 @@ func TestRecordingMigrationReversesAndReapplies(test *testing.T) {
 	}
 	sort.Strings(reversePaths)
 	for pathIndex := len(reversePaths) - 1; pathIndex >= 0; pathIndex-- {
-		reverseSQL, err := os.ReadFile(reversePaths[pathIndex])
+		reverseSql, err := os.ReadFile(reversePaths[pathIndex])
 		if err != nil {
 			test.Fatal(err)
 		}
-		dbtest.Exec(test, database, string(reverseSQL))
+		dbtest.Exec(test, database, string(reverseSql))
 	}
 	for _, reversePath := range reversePaths {
-		forwardSQL, err := os.ReadFile(strings.TrimSuffix(reversePath, ".reverse.sql") + ".sql")
+		forwardSql, err := os.ReadFile(strings.TrimSuffix(reversePath, ".reverse.sql") + ".sql")
 		if err != nil {
 			test.Fatal(err)
 		}
-		dbtest.Exec(test, database, string(forwardSQL))
+		dbtest.Exec(test, database, string(forwardSql))
 	}
 	ownerId := dbtest.CreateUser(test, database, "reapplied-owner")
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {

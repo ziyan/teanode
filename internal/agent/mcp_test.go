@@ -20,7 +20,7 @@ import (
 
 // fakeMCP is a connected server with one tool, over HTTP, that records
 // what it was asked.
-func fakeMCP(t *testing.T) (*httptest.Server, *[]string) {
+func fakeMcp(t *testing.T) (*httptest.Server, *[]string) {
 	var calls []string
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		var message struct {
@@ -74,7 +74,7 @@ func TestConnectedServerToolsAreOfferedWithTheirRisk(t *testing.T) {
 	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
-	remote, calls := fakeMCP(t)
+	remote, calls := fakeMcp(t)
 	defer remote.Close()
 	model, _ := fakeModel(t, []string{trackRound, cancelRound, foundRound})
 	defer model.Close()
@@ -272,7 +272,7 @@ func TestAConnectedServersAnnotationsAreCarriedThrough(t *testing.T) {
 	t.Parallel()
 	database, closeDatabase := dbtest.AcquireDatabase(t)
 	defer closeDatabase()
-	remote, _ := fakeMCP(t)
+	remote, _ := fakeMcp(t)
 	defer remote.Close()
 	configuration := config.Default()
 	configuration.Agent.Enabled = true

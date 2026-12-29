@@ -123,14 +123,14 @@ func TestBuiltInGoalTurnsAreProtected(t *testing.T) {
 	t.Parallel()
 
 	sum := md5.Sum([]byte("look-around:agent01"))
-	lookAroundID := "la" + hex.EncodeToString(sum[:])[:24]
+	lookAroundId := "la" + hex.EncodeToString(sum[:])[:24]
 	for name, test := range map[string]struct {
 		goal                            *models.AgentConversation
 		isFetchLimited, isPersonOmitted bool
 	}{
-		"the look around goal":         {&models.AgentConversation{ID: lookAroundID, AgentID: "agent01", GoalWrittenBy: models.WrittenByBuiltIn, GoalTitle: "Weekly town"}, true, true},
+		"the look around goal":         {&models.AgentConversation{ID: lookAroundId, AgentID: "agent01", GoalWrittenBy: models.WrittenByBuiltIn, GoalTitle: "Weekly town"}, true, true},
 		"another built in goal":        {&models.AgentConversation{ID: "brief01", AgentID: "agent01", GoalWrittenBy: models.WrittenByBuiltIn, GoalTitle: "Look around"}, true, false},
-		"a person's goal with that id": {&models.AgentConversation{ID: lookAroundID, AgentID: "agent01", GoalWrittenBy: models.WrittenByPerson}, false, false},
+		"a person's goal with that id": {&models.AgentConversation{ID: lookAroundId, AgentID: "agent01", GoalWrittenBy: models.WrittenByPerson}, false, false},
 		"an agent's goal":              {&models.AgentConversation{ID: "goal01", AgentID: "agent01", GoalWrittenBy: models.WrittenByAgent}, false, false},
 	} {
 		settings := &AskSettings{}

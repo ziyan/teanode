@@ -31,10 +31,10 @@ type fakeChrome struct {
 	// the ids of its entries (their positions plus one when not given), and
 	// currentIndex which one is current (the last when nil).
 	history      []string
-	entryIDs     []int
+	entryIds     []int
 	currentIndex *int
 	// loaderID is the id of the main frame's current document.
-	loaderID string
+	loaderId string
 	// historyFailures is how many reads of the history are answered "Not
 	// attached to an active page" before it answers.
 	historyFailures int
@@ -49,7 +49,7 @@ type fakeChrome struct {
 func (self *fakeChrome) historySnapshot() ([]string, []int, *int, string) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
-	return append([]string{}, self.history...), append([]int{}, self.entryIDs...), self.currentIndex, self.loaderID
+	return append([]string{}, self.history...), append([]int{}, self.entryIds...), self.currentIndex, self.loaderId
 }
 
 // takeHistoryFailure says whether this read of the history is one that fails.
@@ -65,10 +65,10 @@ func (self *fakeChrome) takeHistoryFailure() bool {
 
 // setHistory says where the page is: its entries, their ids, which is current
 // (an index, or -1 for the last) and the main frame's document.
-func (self *fakeChrome) setHistory(addresses []string, entryIDs []int, current int, loaderID string) {
+func (self *fakeChrome) setHistory(addresses []string, entryIds []int, current int, loaderId string) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
-	self.history, self.entryIDs, self.loaderID = addresses, entryIDs, loaderID
+	self.history, self.entryIds, self.loaderId = addresses, entryIds, loaderId
 	self.currentIndex = nil
 	if current >= 0 {
 		self.currentIndex = &current
@@ -158,12 +158,12 @@ func (self *fakeChrome) serve(t *testing.T) *httptest.Server {
 					}()
 					continue
 				}
-				history, entryIDs, currentIndex, _ := self.historySnapshot()
+				history, entryIds, currentIndex, _ := self.historySnapshot()
 				entries := []map[string]any{}
 				for index, address := range history {
 					identifier := index + 1
-					if index < len(entryIDs) {
-						identifier = entryIDs[index]
+					if index < len(entryIds) {
+						identifier = entryIds[index]
 					}
 					entries = append(entries, map[string]any{"id": identifier, "url": address})
 				}
@@ -173,12 +173,12 @@ func (self *fakeChrome) serve(t *testing.T) *httptest.Server {
 				}
 				result = map[string]any{"currentIndex": current, "entries": entries}
 			case "Page.getFrameTree":
-				history, _, _, loaderID := self.historySnapshot()
+				history, _, _, loaderId := self.historySnapshot()
 				address := ""
 				if len(history) > 0 {
 					address = history[len(history)-1]
 				}
-				result = map[string]any{"frameTree": map[string]any{"frame": map[string]any{"id": "main", "loaderId": loaderID, "url": address}}}
+				result = map[string]any{"frameTree": map[string]any{"frame": map[string]any{"id": "main", "loaderId": loaderId, "url": address}}}
 			case "WebAuthn.addVirtualAuthenticator":
 				result = map[string]any{"authenticatorId": "authenticator-1"}
 			case "Page.captureScreenshot":

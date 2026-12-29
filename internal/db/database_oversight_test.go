@@ -20,7 +20,7 @@ func TestOversightConversationsAreFilteredAndPaged(test *testing.T) {
 	defer closeDatabase()
 
 	now := time.Now()
-	var mainID, namedID, runID, chatID, agentID string
+	var mainId, namedId, runId, chatId, agentId string
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
 		user, err := tx.CreateUser(&models.User{Username: "oversight-owner", Name: "Oversight Owner"})
 		if err != nil {
@@ -30,7 +30,7 @@ func TestOversightConversationsAreFilteredAndPaged(test *testing.T) {
 		if err != nil {
 			test.Fatalf("CreateAgent: %s", err)
 		}
-		agentID = agent.ID
+		agentId = agent.ID
 		make := func(kind models.AgentConversationKind, jobKind, title string, lastAt time.Time) string {
 			created, err := tx.CreateAgentConversation(&models.AgentConversation{AgentID: agent.ID, Kind: kind, JobKind: jobKind, Title: title})
 			if err != nil {
@@ -44,14 +44,14 @@ func TestOversightConversationsAreFilteredAndPaged(test *testing.T) {
 			}
 			return created.ID
 		}
-		mainID = make(models.AgentConversationMain, "", "Main", now.Add(-time.Hour))
-		namedID = make(models.AgentConversationNamed, "", "Named", now.Add(-72*time.Hour))
-		runID = make(models.AgentConversationRun, "triage", "Run", now.Add(-3*time.Hour))
-		chatID = make(models.AgentConversationChat, "", "Chat", now)
+		mainId = make(models.AgentConversationMain, "", "Main", now.Add(-time.Hour))
+		namedId = make(models.AgentConversationNamed, "", "Named", now.Add(-72*time.Hour))
+		runId = make(models.AgentConversationRun, "triage", "Run", now.Add(-3*time.Hour))
+		chatId = make(models.AgentConversationChat, "", "Chat", now)
 		cutAt := now
 		for _, turn := range []*models.AgentTurn{
-			{RunID: "oversight-live", ConversationID: mainID, Instance: "one", StartedAt: now, HeartbeatAt: now},
-			{RunID: "oversight-cut", ConversationID: namedID, Instance: "one", StartedAt: now, HeartbeatAt: now, CutAt: &cutAt},
+			{RunID: "oversight-live", ConversationID: mainId, Instance: "one", StartedAt: now, HeartbeatAt: now},
+			{RunID: "oversight-cut", ConversationID: namedId, Instance: "one", StartedAt: now, HeartbeatAt: now, CutAt: &cutAt},
 		} {
 			if err := tx.PutAgentTurn(turn); err != nil {
 				test.Fatalf("PutAgentTurn: %s", err)
@@ -71,7 +71,7 @@ func TestOversightConversationsAreFilteredAndPaged(test *testing.T) {
 				if each.OwnerUsername != "oversight-owner" || each.OwnerName != "Oversight Owner" {
 					test.Errorf("the owner is %q %q", each.OwnerUsername, each.OwnerName)
 				}
-				if each.IsRunning != (each.Conversation.ID == mainID) {
+				if each.IsRunning != (each.Conversation.ID == mainId) {
 					test.Errorf("%s is running: %v", each.Conversation.ID, each.IsRunning)
 				}
 				ids = append(ids, each.Conversation.ID)
@@ -100,28 +100,28 @@ func TestOversightConversationsAreFilteredAndPaged(test *testing.T) {
 	liveAfter := now.Add(-90 * time.Second)
 	since, until := now.Add(-24*time.Hour), now.Add(-2*time.Hour)
 
-	if got := idsOf(&db.OversightFilter{LiveAfter: liveAfter}, nil); !same(got, mainID, runID, namedID) {
+	if got := idsOf(&db.OversightFilter{LiveAfter: liveAfter}, nil); !same(got, mainId, runId, namedId) {
 		test.Errorf("everything but chats, newest first: %v", got)
 	}
 	if got := idsOf(&db.OversightFilter{Kinds: []string{"chat"}}, nil); len(got) != 0 {
 		test.Errorf("asking for chats lists %v", got)
 	}
-	if got := idsOf(&db.OversightFilter{Kinds: []string{"named", "triage"}}, nil); !same(got, runID, namedID) {
+	if got := idsOf(&db.OversightFilter{Kinds: []string{"named", "triage"}}, nil); !same(got, runId, namedId) {
 		test.Errorf("named and triage: %v", got)
 	}
-	if got := idsOf(&db.OversightFilter{Since: &since, Until: &until}, nil); !same(got, runID) {
+	if got := idsOf(&db.OversightFilter{Since: &since, Until: &until}, nil); !same(got, runId) {
 		test.Errorf("the range: %v", got)
 	}
-	if got := idsOf(&db.OversightFilter{IsRunningOnly: true, LiveAfter: liveAfter}, nil); !same(got, mainID) {
+	if got := idsOf(&db.OversightFilter{IsRunningOnly: true, LiveAfter: liveAfter}, nil); !same(got, mainId) {
 		test.Errorf("running only: %v", got)
 	}
-	if got := idsOf(&db.OversightFilter{AgentID: agentID, LiveAfter: liveAfter}, &db.Options{Limit: 1, Offset: 1}); !same(got, runID) {
+	if got := idsOf(&db.OversightFilter{AgentID: agentId, LiveAfter: liveAfter}, &db.Options{Limit: 1, Offset: 1}); !same(got, runId) {
 		test.Errorf("the second page: %v", got)
 	}
 	if got := idsOf(&db.OversightFilter{AgentID: "another-agent"}, nil); len(got) != 0 {
 		test.Errorf("another agent: %v", got)
 	}
-	_ = chatID
+	_ = chatId
 }
 
 // A failed note is a failed turn, newest first, but not in a chat between
@@ -131,7 +131,7 @@ func TestFailedAgentTurnsAreListedFromTheirNotes(test *testing.T) {
 	database, closeDatabase := dbtest.AcquireDatabase(test)
 	defer closeDatabase()
 
-	var agentID, mainID string
+	var agentId, mainId string
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
 		user, err := tx.CreateUser(&models.User{Username: "failed-owner", Name: "Failed Owner"})
 		if err != nil {
@@ -141,12 +141,12 @@ func TestFailedAgentTurnsAreListedFromTheirNotes(test *testing.T) {
 		if err != nil {
 			test.Fatalf("CreateAgent: %s", err)
 		}
-		agentID = agent.ID
+		agentId = agent.ID
 		main, err := tx.CreateAgentConversation(&models.AgentConversation{AgentID: agent.ID, Kind: models.AgentConversationMain, Title: "Main"})
 		if err != nil {
 			test.Fatalf("CreateAgentConversation: %s", err)
 		}
-		mainID = main.ID
+		mainId = main.ID
 		chat, err := tx.CreateAgentConversation(&models.AgentConversation{AgentID: agent.ID, Kind: models.AgentConversationChat, Title: "Chat"})
 		if err != nil {
 			test.Fatalf("CreateAgentConversation: %s", err)
@@ -164,13 +164,13 @@ func TestFailedAgentTurnsAreListedFromTheirNotes(test *testing.T) {
 		}
 	})
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
-		filter := &db.FailedTurnFilter{AgentID: agentID}
+		filter := &db.FailedTurnFilter{AgentID: agentId}
 		turns, err := tx.ListFailedAgentTurns(filter, &db.Options{Limit: 10})
 		if err != nil || len(turns) != 2 {
 			test.Fatalf("failed turns: %v %v", turns, err)
 		}
-		if turns[0].ErrorText != "second failure" || turns[1].ErrorText != "first failure" || turns[0].ConversationID != mainID ||
-			turns[0].OwnerUsername != "failed-owner" || turns[0].AgentID != agentID || turns[0].ConversationKind != models.AgentConversationMain {
+		if turns[0].ErrorText != "second failure" || turns[1].ErrorText != "first failure" || turns[0].ConversationID != mainId ||
+			turns[0].OwnerUsername != "failed-owner" || turns[0].AgentID != agentId || turns[0].ConversationKind != models.AgentConversationMain {
 			test.Errorf("the failed turns are %+v %+v", turns[0], turns[1])
 		}
 		count, err := tx.CountFailedAgentTurns(filter)
@@ -193,7 +193,7 @@ func TestConcurrentObservedReadsWriteOneAuditRow(test *testing.T) {
 	defer closeDatabase()
 
 	var conversation *models.AgentConversation
-	var readerID, ownerID string
+	var readerId, ownerId string
 	dbtest.RunTransactionOn(test, database, func(tx db.Transaction) {
 		reader, err := tx.CreateUser(&models.User{Username: "oversight-reader", Name: "Oversight Reader"})
 		if err != nil {
@@ -211,7 +211,7 @@ func TestConcurrentObservedReadsWriteOneAuditRow(test *testing.T) {
 		if err != nil {
 			test.Fatalf("CreateAgentConversation: %s", err)
 		}
-		readerID, ownerID = reader.ID, owner.ID
+		readerId, ownerId = reader.ID, owner.ID
 	})
 	rowCount := func() int {
 		test.Helper()
@@ -235,7 +235,7 @@ func TestConcurrentObservedReadsWriteOneAuditRow(test *testing.T) {
 		go func() {
 			defer waitGroup.Done()
 			if err := database.Transaction(func(tx db.Transaction) error {
-				isRecorded, err := tx.RecordConversationObserved(conversation, readerID, ownerID, 10*time.Minute, now)
+				isRecorded, err := tx.RecordConversationObserved(conversation, readerId, ownerId, 10*time.Minute, now)
 				if isRecorded {
 					func() {
 						mutex.Lock()
@@ -264,7 +264,7 @@ func TestConcurrentObservedReadsWriteOneAuditRow(test *testing.T) {
 	go func() {
 		defer waitGroup.Done()
 		_ = database.Transaction(func(tx db.Transaction) error {
-			if isRecorded, err := tx.RecordConversationObserved(conversation, readerID, ownerID, 10*time.Minute, later); err != nil || !isRecorded {
+			if isRecorded, err := tx.RecordConversationObserved(conversation, readerId, ownerId, 10*time.Minute, later); err != nil || !isRecorded {
 				test.Errorf("the first read was recorded: %v %v", isRecorded, err)
 			}
 			close(holding)
@@ -277,7 +277,7 @@ func TestConcurrentObservedReadsWriteOneAuditRow(test *testing.T) {
 	go func() {
 		var isRecorded bool
 		if err := database.Transaction(func(tx db.Transaction) (err error) {
-			isRecorded, err = tx.RecordConversationObserved(conversation, readerID, ownerID, 10*time.Minute, later)
+			isRecorded, err = tx.RecordConversationObserved(conversation, readerId, ownerId, 10*time.Minute, later)
 			return err
 		}); err != nil {
 			test.Errorf("RecordConversationObserved: %s", err)

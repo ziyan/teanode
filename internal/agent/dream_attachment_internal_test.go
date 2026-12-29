@@ -32,7 +32,7 @@ import (
 // attachmentOffer is one file as the deciding call was shown it: the
 // identifier the prompt listed it under and the name beside it.
 type attachmentOffer struct {
-	documentID string
+	documentId string
 	name       string
 }
 
@@ -119,7 +119,7 @@ func attachmentProvider(open map[string]string, described string, failPictures b
 				func() {
 					mutex.Lock()
 					defer mutex.Unlock()
-					calls.offered = append(calls.offered, attachmentOffer{documentID: found[1], name: found[2]})
+					calls.offered = append(calls.offered, attachmentOffer{documentId: found[1], name: found[2]})
 				}()
 				if reason, ok := open[found[2]]; ok {
 					wanted = append(wanted, map[string]string{"id": found[1], "reason": reason})
@@ -195,9 +195,9 @@ func (self *watchedStore) fetches() []string {
 
 // attachmentWorld is an agent whose one model is the given provider, the
 // person who owns it, a run to work in, and the store the bytes are in.
-func attachmentWorld(t *testing.T, database db.Database, providerURL string) (*Agent, *Run, *watchedStore) {
+func attachmentWorld(t *testing.T, database db.Database, providerUrl string) (*Agent, *Run, *watchedStore) {
 	t.Helper()
-	worker, run := digestSplitWorld(t, database, providerURL)
+	worker, run := digestSplitWorld(t, database, providerUrl)
 	// The run and the worker share one Settings, so putting the watched
 	// store on it puts it everywhere the phase reaches for one.
 	watched := &watchedStore{Storage: worker.settings.Storage}

@@ -47,9 +47,9 @@ func TestPhotoAlbumTitlesAreTrimmedAndBounded(test *testing.T) {
 	// 255 characters is the limit, counted in characters and not bytes.
 	longest := strings.Repeat("é", 255)
 	for _, scenario := range []struct {
-		name  string
-		title string
-		isOK  bool
+		name         string
+		title        string
+		isSuccessful bool
 	}{{"empty", "", false}, {"only spaces", " \t ", false}, {"the longest", longest, true}, {"one too many", longest + "x", false}} {
 		err := database.Transaction(func(transaction db.Transaction) error {
 			if _, err := transaction.CreatePhotoAlbum(ownerId, scenario.title, nil); err != nil {
@@ -58,10 +58,10 @@ func TestPhotoAlbumTitlesAreTrimmedAndBounded(test *testing.T) {
 			_, err := transaction.RenamePhotoAlbum(ownerId, albumId, scenario.title)
 			return err
 		})
-		if scenario.isOK != (err == nil) {
+		if scenario.isSuccessful != (err == nil) {
 			test.Fatalf("%s: %v", scenario.name, err)
 		}
-		if !scenario.isOK {
+		if !scenario.isSuccessful {
 			var validation models.ValidationErrors
 			if !errors.As(err, &validation) || !strings.Contains(err.Error(), "255") {
 				test.Fatalf("%s: the refusal does not name the limit: %v", scenario.name, err)

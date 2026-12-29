@@ -52,9 +52,9 @@ records:
 `}); err != nil {
 			t.Fatal(err)
 		}
-		settingsJSON, _ := json.Marshal(map[string]any{})
+		settingsJson, _ := json.Marshal(map[string]any{})
 		if source, err = tx.PutAgentSource(&models.AgentKnowledgeSource{AgentID: person.ID, Name: "items", Kind: models.SourceComputer, Enabled: true,
-			Specification: models.AgentKnowledgeSpecification{Type: "invented-api", Format: models.FormatTyped, Computer: "laptop", Settings: settingsJSON}}); err != nil {
+			Specification: models.AgentKnowledgeSpecification{Type: "invented-api", Format: models.FormatTyped, Computer: "laptop", Settings: settingsJson}}); err != nil {
 			t.Fatal(err)
 		}
 	})
