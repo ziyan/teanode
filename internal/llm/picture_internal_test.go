@@ -175,7 +175,7 @@ func TestARequestTooLargeForThePlanHasItsPicturesShrunk(test *testing.T) {
 	if err := json.Unmarshal(encoded, &body); err != nil {
 		test.Fatalf("what it sent was not readable: %s", err)
 	}
-	content := body.Input[0].Content
+	content := body.Input[1].Content
 	if len(content) != 2 || content[1].Type != "input_image" || !strings.HasPrefix(content[1].ImageURL, "data:image/jpeg;base64,") {
 		test.Errorf("the picture was not sent: %+v", content)
 	}
