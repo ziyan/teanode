@@ -149,7 +149,7 @@ func init() {
 						return nil, err
 					}
 					if content == nil {
-						return nil, fmt.Errorf("the message has no stored content")
+						return nil, fmt.Errorf("mailaudit: the message has no stored content")
 					}
 					text := content.Text
 					if strings.TrimSpace(text) == "" && content.HTML != "" {

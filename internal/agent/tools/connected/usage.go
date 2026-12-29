@@ -63,7 +63,7 @@ func runUsage(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 		moment, err := tools.ParseMoment(text, tools.Location(run.Owner()))
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", name, err)
+			return nil, fmt.Errorf("connected: %s: %w", name, err)
 		}
 		variables[name] = moment.Format(time.RFC3339)
 	}

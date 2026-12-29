@@ -78,7 +78,7 @@ func SearchPage(ctx context.Context, search config.AgentSearch, query string, co
 		page = 1
 	}
 	if page > maximumPage {
-		return nil, fmt.Errorf("the search service gives pages 1 to %d of results; search with other words to find more", maximumPage)
+		return nil, fmt.Errorf("websearch: the search service gives pages 1 to %d of results; search with other words to find more", maximumPage)
 	}
 	values := url.Values{}
 	if page > 1 {
@@ -139,14 +139,14 @@ func SearchImages(ctx context.Context, search config.AgentSearch, query string, 
 // decoded.
 func ask(ctx context.Context, search config.AgentSearch, kind, query string, count int, values url.Values, decoded any) error {
 	if search.Kind == "" || search.APIKey == "" {
-		return fmt.Errorf("no search service is configured on this server")
+		return fmt.Errorf("websearch: no search service is configured on this server")
 	}
 	if search.Kind != "brave" {
-		return fmt.Errorf("the search service %q is not supported", search.Kind)
+		return fmt.Errorf("websearch: the search service %q is not supported", search.Kind)
 	}
 	query = strings.TrimSpace(query)
 	if query == "" {
-		return fmt.Errorf("nothing to search for")
+		return fmt.Errorf("websearch: nothing to search for")
 	}
 	if count <= 0 {
 		count = 5
@@ -166,11 +166,11 @@ func ask(ctx context.Context, search config.AgentSearch, kind, query string, cou
 	client := &http.Client{Timeout: 20 * time.Second}
 	response, err := client.Do(request)
 	if err != nil {
-		return fmt.Errorf("the search service did not answer: %w", err)
+		return fmt.Errorf("websearch: the search service did not answer: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("the search service answered %d", response.StatusCode)
+		return fmt.Errorf("websearch: the search service answered %d", response.StatusCode)
 	}
 	return json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(decoded)
 }
@@ -195,7 +195,7 @@ func runWebSearch(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 	configuration := run.Configuration()
 	query := strings.TrimSpace(arguments.Query)
 	if query == "" {
-		return nil, fmt.Errorf("nothing to search for")
+		return nil, fmt.Errorf("websearch: nothing to search for")
 	}
 	if site := strings.TrimSpace(arguments.Site); site != "" {
 		query += " site:" + site

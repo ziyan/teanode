@@ -73,7 +73,7 @@ type mailSendArguments struct {
 // per caller is how one send became three walks.
 func findDraft(ctx context.Context, operations tools.Operations, views []*mailbox.MailboxView, name string) (*mailbox.MailboxView, *mailbox.DraftView, error) {
 	if len(views) == 0 {
-		return nil, nil, fmt.Errorf("no mailbox is granted")
+		return nil, nil, fmt.Errorf("mailsend: no mailbox is granted")
 	}
 	var first error
 	for _, view := range views {
@@ -86,7 +86,7 @@ func findDraft(ctx context.Context, operations tools.Operations, views []*mailbo
 		}
 	}
 	if first == nil {
-		first = fmt.Errorf("there is no draft %q; it may have been sent or thrown away", name)
+		first = fmt.Errorf("mailsend: there is no draft %q; it may have been sent or thrown away", name)
 	}
 	return nil, nil, first
 }
@@ -101,10 +101,10 @@ func runMailSend(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return nil, err
 	}
 	if arguments.DraftID == "" {
-		return nil, fmt.Errorf("which draft? give draft_id")
+		return nil, fmt.Errorf("mailsend: which draft? give draft_id")
 	}
 	if !call.Confirmed {
-		return nil, fmt.Errorf("sending needs the person's confirmation")
+		return nil, fmt.Errorf("mailsend: sending needs the person's confirmation")
 	}
 	operations := run.Operations()
 	views, err := mailbox.GrantedMailboxes(ctx, operations)
@@ -166,7 +166,7 @@ func runMailSend(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return recoverRead(err)
 	}
 	if draft.GetMailboxDraft == nil {
-		return recoverRead(fmt.Errorf("there is no draft %q", arguments.DraftID))
+		return recoverRead(fmt.Errorf("mailsend: there is no draft %q", arguments.DraftID))
 	}
 	stored := draft.GetMailboxDraft
 	keep := make([]int, 0, len(stored.Attachments))

@@ -40,7 +40,7 @@ func runMailComposeHelp(ctx context.Context, call *tools.Call) (*tools.Result, e
 		return nil, err
 	}
 	if arguments.InReplyTo == "" {
-		return nil, fmt.Errorf("which message? give in_reply_to")
+		return nil, fmt.Errorf("mailcomposehelp: which message? give in_reply_to")
 	}
 	run, err := tools.RunFrom(ctx)
 	if err != nil {
@@ -76,7 +76,7 @@ func runMailComposeHelp(ctx context.Context, call *tools.Call) (*tools.Result, e
 		return nil, err
 	}
 	if mail == nil || mailbox == nil {
-		return nil, fmt.Errorf("the message is gone")
+		return nil, fmt.Errorf("mailcomposehelp: the message is gone")
 	}
 	draft, err := run.DraftReply(ctx, &models.AgentDraftRequest{Agent: run.Agent(), Owner: run.Owner(), Mailbox: mailbox, Mail: mail, Instructions: arguments.Instructions})
 	if err != nil {

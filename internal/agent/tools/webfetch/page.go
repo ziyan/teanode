@@ -182,7 +182,7 @@ func renderPage(ctx context.Context, address string) (string, string, bool, erro
 	}
 	rendering, ok := run.(tools.Rendering)
 	if !ok {
-		return "", "", false, fmt.Errorf("this run has no browser")
+		return "", "", false, fmt.Errorf("webfetch: this run has no browser")
 	}
 	page, closePage, err := rendering.RenderingPage(ctx)
 	if err != nil {
@@ -202,7 +202,7 @@ func renderPage(ctx context.Context, address string) (string, string, bool, erro
 	}
 	var built string
 	if err := json.Unmarshal([]byte(encoded), &built); err != nil {
-		return "", "", false, fmt.Errorf("the page could not be read back: %w", err)
+		return "", "", false, fmt.Errorf("webfetch: the page could not be read back: %w", err)
 	}
 	isCut := len(built) > renderedBytes
 	if isCut {

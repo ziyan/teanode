@@ -74,12 +74,12 @@ func FindDomain(ctx context.Context, nameOrId string) (*DomainView, error) {
 		if len(domains) == 1 {
 			return domains[0], nil
 		}
-		return nil, fmt.Errorf("which domain? the person manages %d", len(domains))
+		return nil, fmt.Errorf("operator: which domain? the person manages %d", len(domains))
 	}
 	for _, domain := range domains {
 		if domain.ID == nameOrId || strings.ToLower(domain.Domain) == nameOrId {
 			return domain, nil
 		}
 	}
-	return nil, fmt.Errorf("the person does not manage a domain %q", nameOrId)
+	return nil, fmt.Errorf("operator: the person does not manage a domain %q", nameOrId)
 }

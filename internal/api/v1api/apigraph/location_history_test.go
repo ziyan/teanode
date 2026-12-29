@@ -91,11 +91,12 @@ const visitFieldsForTest = `id arrivedAt departedAt durationSeconds accuracyMete
 func TestAReportIsOneVisitWhenSentInPieces(t *testing.T) {
 	t.Parallel()
 	world := newLocationWorld(t)
-	arrival := ago(40 * time.Minute)
-	departure := ago(10 * time.Minute)
-	// One time for the point of both reports: a second call to ago can land in
-	// the next second, and the resent position would be a different one.
-	measuredAt := ago(30 * time.Minute)
+	// All from one reading of the clock: a second one can land in the next
+	// second, and the visit would last that second longer.
+	now := time.Now().UTC()
+	arrival := now.Add(-40 * time.Minute).Format(time.RFC3339)
+	departure := now.Add(-10 * time.Minute).Format(time.RFC3339)
+	measuredAt := now.Add(-30 * time.Minute).Format(time.RFC3339)
 
 	first := world.report(t, world.ada, pointInput(40.0005, -75.0003, measuredAt), visitInput("k1", 40.0005, -75.0003, arrival, ""))
 	if first["newPointCount"] != float64(1) || first["newVisitCount"] != float64(1) {

@@ -96,7 +96,7 @@ func run(ctx context.Context, call *tools.Call, name, label string) (*tools.Resu
 		return nil, err
 	}
 	if strings.TrimSpace(arguments.Prompt) == "" {
-		return nil, fmt.Errorf("a prompt is needed: say what %s should do", label)
+		return nil, fmt.Errorf("coding: a prompt is needed: say what %s should do", label)
 	}
 	attached, err := computer.Of(tools.MustRun(ctx), arguments.Computer)
 	if err != nil {
@@ -132,7 +132,7 @@ func run(ctx context.Context, call *tools.Call, name, label string) (*tools.Resu
 			wait = 60 * time.Second
 		}
 	} else if arguments.IsBackground {
-		return nil, fmt.Errorf("%s cannot be left running here: the computer keeps no background commands, or this run has no conversation to wake when it ends; run it without is_background", label)
+		return nil, fmt.Errorf("coding: %s cannot be left running here: the computer keeps no background commands, or this run has no conversation to wake when it ends; run it without is_background", label)
 	}
 	answer, err := attached.Ask(ctx, "shell", shellArguments, wait)
 	if err != nil {
@@ -199,7 +199,7 @@ type codingAnswer struct {
 func describe(answer json.RawMessage, name, label, on string) (*tools.Result, error) {
 	var shell device.ShellResult
 	if err := json.Unmarshal(answer, &shell); err != nil {
-		return nil, fmt.Errorf("the computer answered something %s cannot read: %w", name, err)
+		return nil, fmt.Errorf("coding: the computer answered something %s cannot read: %w", name, err)
 	}
 	described := map[string]any{"ran_on": on, "seconds": shell.Seconds}
 	if shell.BackgroundID != "" {
@@ -221,7 +221,7 @@ func describe(answer json.RawMessage, name, label, on string) (*tools.Result, er
 	// print, and a run that finished was being thrown away and reported
 	// as not installed.
 	if shell.ExitCode == 127 && strings.TrimSpace(shell.Stdout) == "" {
-		return nil, fmt.Errorf("%s is not installed on %s, or is not on the path of a non-interactive shell; the person can check with the shell tool", label, on)
+		return nil, fmt.Errorf("coding: %s is not installed on %s, or is not on the path of a non-interactive shell; the person can check with the shell tool", label, on)
 	}
 	var parsed codingAnswer
 	if err := json.Unmarshal([]byte(strings.TrimSpace(lastLine(shell.Stdout))), &parsed); err != nil || parsed.Result == "" {
