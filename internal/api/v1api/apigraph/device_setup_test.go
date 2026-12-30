@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/ceremony"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func deviceProfileStrings(test *testing.T, written []byte) map[string]string {
@@ -156,7 +157,7 @@ func TestDeviceProfileUsesSeparateCredentialsAndSelectedPayloads(test *testing.T
 type failingDeviceProfileStore struct{ ceremony.Store }
 
 func (self *failingDeviceProfileStore) Park(context.Context, *ceremony.Ceremony) (string, error) {
-	return "", errors.New("synthetic profile parking failure")
+	return "", errorprefix.New("apigraph: synthetic profile parking failure")
 }
 
 func TestDeviceProfileFailureRollsBackBothCredentials(test *testing.T) {

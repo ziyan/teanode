@@ -279,6 +279,14 @@ type Agent struct {
 	tendingTeams  atomic.Bool
 	lastLeadLook  time.Time
 	lastWatchLook time.Time
+	// computerSamples is the last hour of each computer's processor, by the
+	// keys of teamReports, teamWorkRefreshedAt when the work of an agent's
+	// projects was last read behind a page, both under teamMutex, and
+	// lastProjectSamples when an agent's projects were last noted, which only
+	// the tick touches.
+	computerSamples     map[string][]*ComputerSample
+	teamWorkRefreshedAt map[string]time.Time
+	lastProjectSamples  map[string]time.Time
 
 	// assignMutex is held while work is typed into sessions, so that no line is
 	// typed twice.

@@ -730,7 +730,7 @@ func TestWhatIsLeftSaysWhoWorksOnIt(t *testing.T) {
 			OpenIssues:    []*computer.RepositoryIssue{{IssueNumber: 21, IssueTitle: "Fit the sink"}, {IssueNumber: 22, IssueTitle: "Paint"}}}
 	})
 	fixture.worker.forgetTeamReports(fixture.agent.ID)
-	page, err := fixture.worker.CodingProjectPage(t.Context(), fixture.agent.ID, "kitchen", nil)
+	page, err := fixture.worker.CodingProjectPage(t.Context(), fixture.agent.ID, "kitchen", nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -740,6 +740,61 @@ func TestWhatIsLeftSaysWhoWorksOnIt(t *testing.T) {
 	}
 	if want := []string{"merging #8 ", "open #7 Oven", "in_work #21 Sink #21", "not_started #22 ", "merged #5 "}; !slices.Equal(said, want) {
 		t.Fatalf("%q instead of %q", said, want)
+	}
+}
+
+// A screen is shown the work as it was read last, and the new one the next
+// time; whoever does not say so waits for the new one.
+func TestAScreenIsShownTheWorkReadLast(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	open := func(title string) {
+		fixture.world.change(func() {
+			fixture.world.work = computer.RepositoryWork{RepositoryURL: kitchenRepository, OpenChanges: []*computer.RepositoryChange{{ChangeURL: kitchenRepository + "/pull/7", ChangeTitle: title}}}
+		})
+	}
+	age := func(by time.Duration) {
+		fixture.worker.teamMutex.Lock()
+		defer fixture.worker.teamMutex.Unlock()
+		for _, kept := range fixture.worker.teamWork {
+			kept.readAt = kept.readAt.Add(-by)
+		}
+	}
+	shown := func(since *time.Time, isKeptWorkEnough bool) string {
+		t.Helper()
+		page, err := fixture.worker.CodingProjectPage(t.Context(), fixture.agent.ID, "KIT", since, isKeptWorkEnough)
+		if err != nil || len(page.WorkItems) != 1 {
+			t.Fatalf("%+v, %v", page, err)
+		}
+		return page.WorkItems[0].ItemTitle
+	}
+	fixture.worker.waitGroup.Wait()
+	open("Hang the door")
+	fixture.worker.teamMutex.Lock()
+	fixture.worker.teamWork = nil
+	fixture.worker.teamMutex.Unlock()
+	if title := shown(nil, true); title != "Hang the door" {
+		t.Fatalf("nothing was kept, so it is read: %q", title)
+	}
+	open("Paint the door")
+	age(10 * time.Minute)
+	// Looked at last long before the work was read.
+	if title := shown(pointerTo(time.Now().Add(-6*24*time.Hour)), true); title != "Hang the door" {
+		t.Fatalf("the work read last: %q", title)
+	}
+	fixture.worker.waitGroup.Wait()
+	if title := shown(nil, true); title != "Paint the door" {
+		t.Fatalf("read again behind the screen: %q", title)
+	}
+	open("Oil the door")
+	age(10 * time.Minute)
+	if title := shown(nil, false); title != "Oil the door" {
+		t.Fatalf("whoever wants the latest gets it: %q", title)
+	}
+	open("Close the door")
+	age(2 * time.Hour)
+	if title := shown(nil, true); title != "Close the door" {
+		t.Fatalf("work of two hours ago is shown to nobody: %q", title)
 	}
 }
 

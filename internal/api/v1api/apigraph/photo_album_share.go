@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/photo"
 	"github.com/ziyan/teanode/internal/push"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Sharing an album: with one person or one circle, at a level, and the albums
@@ -306,7 +307,7 @@ func (self *graph) SavePhotoToLibrary(ctx context.Context, arguments PhotoArgume
 	if err != nil {
 		var overQuota *photo.QuotaError
 		if errors.As(err, &overQuota) || errors.Is(err, photo.ErrNothingToSave) {
-			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		return nil, translateError(err)
 	}

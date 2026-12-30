@@ -498,7 +498,7 @@ func (self *graph) ImportTransactions(ctx context.Context, arguments ImportTrans
 // says it.
 func statementAccountError(err error) error {
 	if errors.Is(err, agent.ErrNotStatementAccount) {
-		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return financeError(err)
 }

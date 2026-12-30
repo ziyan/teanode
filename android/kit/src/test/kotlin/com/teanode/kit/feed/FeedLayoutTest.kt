@@ -11,6 +11,22 @@ import java.time.ZoneId
 import java.util.Locale
 
 class FeedLayoutTest {
+    @Test
+    fun projectSuggestedAnswerStaysAheadOfOtherOptions() {
+        val question = FeedProjectQuestion(suggestedAnswer = "Ask for a sketch", answerOptions = listOf("Keep it", "Replace it"))
+        assertEquals(listOf("Ask for a sketch", "Keep it", "Replace it"), question.answerButtons)
+    }
+    @Test
+    fun projectLayoutReadsStatusAndFallsBackWhenItCannot() {
+        val layout = FeedLayout.read("project", """{"projectId":"garden","progressFraction":0.6,
+            "projectSteps":[{"stepLabel":"Gate","stepState":"waiting_for_person"}],
+            "finishedItems":[{"itemLabel":"#41","itemTitle":"Paths","itemUrl":"https://example.org/41"}]}""") as FeedLayout.Project
+        assertEquals(0.6f, layout.project.progressFraction)
+        assertEquals("Gate", layout.project.projectSteps.single().stepLabel)
+        assertEquals("Paths", layout.project.finishedItems.single().itemTitle)
+        assertEquals(FeedLayout.Text, FeedLayout.read("project", "{}"))
+        assertEquals(FeedLayout.Text, FeedLayout.read("project", "{bad"))
+    }
     private val listContent = """{"listRows":[
         {"rowTitle":"A robot unloads a truck","rowDetail":"No ramp needed","rowMeta":"Example News","rowSymbol":"newspaper","rowUrl":"https://example.com/story"},
         {"rowTitle":"Receipt from the print shop","rowRecordReference":{"itemId":"abc123","subject":"Receipt"}},

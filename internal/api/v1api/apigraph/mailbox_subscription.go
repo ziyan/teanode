@@ -2,7 +2,6 @@ package apigraph
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 )
@@ -402,7 +402,7 @@ func (self *graph) UnsubscribeMailboxSubscription(ctx context.Context,
 	method, failure := self.leaveList(ctx, mailbox, subscription, info)
 	reason := ""
 	if failure != nil {
-		reason = failure.Error()
+		reason = errorprefix.ForPerson(failure)
 	}
 	if err := tx.RecordUnsubscribe(mailbox.ID, subscription.Key, method, failure != nil, reason); err != nil {
 		return nil, err
@@ -439,7 +439,7 @@ func postOneClick(ctx context.Context, address string) error {
 		return err
 	}
 	if target.Scheme != "https" {
-		return errors.New("one-click unsubscribe is only followed over https")
+		return errorprefix.New("apigraph: one-click unsubscribe is only followed over https")
 	}
 	timed, cancel := context.WithTimeout(ctx, safefetch.Timeout)
 	defer cancel()
@@ -464,7 +464,7 @@ func postOneClick(ctx context.Context, address string) error {
 	// memory saying nothing.
 	_, _ = io.CopyN(io.Discard, response.Body, 64<<10)
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return fmt.Errorf("the sender answered %s", response.Status)
+		return errorprefix.Errorf("apigraph: the sender answered %s", response.Status)
 	}
 	return nil
 }
@@ -499,7 +499,7 @@ func (self *graph) mailUnsubscribe(ctx context.Context, mailbox *models.Mailbox,
 		to = strings.TrimSpace(target.Path)
 	}
 	if to == "" {
-		return errors.New("the address to leave by is empty")
+		return errorprefix.New("apigraph: the address to leave by is empty")
 	}
 	subject := unsubscribeSubject(target.Query().Get("subject"))
 	text := "unsubscribe"
@@ -508,7 +508,7 @@ func (self *graph) mailUnsubscribe(ctx context.Context, mailbox *models.Mailbox,
 		from = mailbox.Addresses[0].Address
 	}
 	if from == "" {
-		return errors.New("this mailbox has no address to write from")
+		return errorprefix.New("apigraph: this mailbox has no address to write from")
 	}
 
 	_, err = self.SendMailboxMessage(ctx, SendMailboxMessageArguments{

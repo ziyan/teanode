@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The dashboard's browser page: a live view of the person's own browser
@@ -268,7 +269,7 @@ func (self *graph) tabViewerView(response http.ResponseWriter, request *http.Req
 			}
 			found, err = self.agentOfPerson(username)
 			if err != nil {
-				refuse(err.Error())
+				refuse(errorprefix.ForPerson(err))
 				return
 			}
 			credential = self.newSocketCredential(request, credentialToken, username)

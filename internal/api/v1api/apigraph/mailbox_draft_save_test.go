@@ -2,7 +2,6 @@ package apigraph
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
@@ -67,7 +67,7 @@ func TestDraftSaveRollsBackCompositionAndReplacementTogether(test *testing.T) {
 				test.Fatal(err)
 			}
 			if failurePoint == "storage" {
-				resolver.storage.(*draftSaveStorage).putError = errors.New("fixture storage unavailable")
+				resolver.storage.(*draftSaveStorage).putError = errorprefix.New("apigraph: fixture storage unavailable")
 			}
 			if failurePoint == "replacement" {
 				dbtest.Exec(test, database, `CREATE FUNCTION refuse_draft_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture replacement refused'; END $$`)

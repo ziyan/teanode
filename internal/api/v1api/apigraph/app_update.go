@@ -7,6 +7,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/appupdate"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 type AppUpdateQuery interface {
@@ -36,7 +37,7 @@ func (self *graph) GetAppUpdate(ctx context.Context, arguments GetAppUpdateArgum
 	}
 	update, err := appUpdates.Latest(ctx, arguments.UpdateChannel)
 	if errors.Is(err, appupdate.ErrUnknownChannel) {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	// Nobody can act on this failing: the phone says nothing, as it does
 	// when there is no update.

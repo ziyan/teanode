@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/journal"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recordlink"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Reading a whole day or period. A day is read from every source the caller
@@ -74,7 +75,7 @@ func (self *graph) ReadJournalDay(ctx context.Context, arguments ReadJournalDayA
 		return nil, err
 	}
 	if _, err := journal.ParseDay(arguments.Day); err != nil {
-		return nil, fmt.Errorf("%w: day: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: day: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	now, tx := time.Now(), self.transaction(ctx)
 	today := journal.Today(principal.User, now)
@@ -291,7 +292,7 @@ func (self *graph) ReadJournalPeriod(ctx context.Context, arguments ReadJournalP
 		return nil, fmt.Errorf("%w: periodKind is week, month or year", api.ErrInvalidArguments)
 	}
 	if _, err := journal.ParseDay(arguments.Day); err != nil {
-		return nil, fmt.Errorf("%w: day: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: day: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	now, tx := time.Now(), self.transaction(ctx)
 	weekStart, err := journalWeekStartOf(tx, principal.User.ID)

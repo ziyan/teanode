@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func invitationAnswerFixture(test *testing.T) (db.Database, *graph, *api.Principal, string, *models.CalendarObject, *eventAcceptanceMailer) {
@@ -69,7 +70,7 @@ func TestInvitationAnswerAndReplyAcceptanceCommitTogether(test *testing.T) {
 			if failurePoint == "permission" {
 				principal.Permissions = models.NewEffectivePermissions([]models.Grant{{Permission: models.PermissionCalendarUse}, {Permission: models.PermissionMailRead}})
 			}
-			interrupted := errors.New("fixture interrupted")
+			interrupted := errorprefix.New("apigraph: fixture interrupted")
 			if failurePoint == "acceptance" {
 				sender.acceptError = interrupted
 			}

@@ -121,6 +121,7 @@ data class HerdrSession(
     val question: HerdrQuestion? = null,
     /** What the coding agent suggests to say next, while it is idle. */
     val suggestedText: String = "",
+    val currentTurnId: String? = null,
 ) {
     /** Two computers can each have a pane of the same id. */
     val id: String get() = "$computer/$paneId"
@@ -366,7 +367,7 @@ data class HerdrScreen(val herdrSession: HerdrSession, val screenText: String)
 /** The GraphQL documents of the herdr sessions: the same text as the iPhone app's (ios/TeaNodeKit/Sources/TeaNodeKit/Herdr.swift). */
 object HerdrDocuments {
     private const val SESSION_FIELDS =
-        "computer paneId paneName codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText\n" +
+        "computer paneId paneName codingAgentKind codingSessionId currentTurnId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText\n" +
             "workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused\n" +
             "question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }"
 
@@ -382,6 +383,9 @@ object HerdrDocuments {
     const val READ_HERDR_SCREEN =
         "query (\$computer: String, \$paneId: String!, \$shouldKeepColor: Boolean) {\n" +
             "  ReadAgentHerdrScreen(computer: \$computer, paneId: \$paneId, shouldKeepColor: \$shouldKeepColor) {\n    herdrSession { $SESSION_FIELDS } screenText\n  }\n}"
+    const val PRESS_HERDR_KEYS =
+        "mutation (\$computer: String, \$paneId: String!, \$keyNames: [String!]!, \$shouldKeepColor: Boolean) {\n" +
+            "  PressAgentHerdrKeys(computer: \$computer, paneId: \$paneId, keyNames: \$keyNames, shouldKeepColor: \$shouldKeepColor) {\n    herdrSession { $SESSION_FIELDS } screenText\n  }\n}"
     const val READ_HERDR_SUBAGENTS =
         "query (\$computer: String!, \$paneId: String!) {\n  ReadAgentHerdrSubagents(computer: \$computer, paneId: \$paneId) {\n" +
             "    herdrSession { $SESSION_FIELDS } sessionModelName requestStartedAt isTruncated\n" +
@@ -389,6 +393,9 @@ object HerdrDocuments {
     const val SEND_HERDR_SESSION =
         "mutation (\$computer: String, \$paneId: String!, \$text: String, \$attachmentIds: [String!]) {\n" +
             "  SendAgentHerdrSession(computer: \$computer, paneId: \$paneId, text: \$text, attachmentIds: \$attachmentIds) { $SESSION_FIELDS }\n}"
+    const val INTERRUPT_HERDR_SESSION =
+        "mutation (\$computer: String, \$paneId: String!, \$expectedTurnId: String) {\n" +
+            "  InterruptAgentHerdrSession(computer: \$computer, paneId: \$paneId, expectedTurnId: \$expectedTurnId) { $SESSION_FIELDS }\n}"
     const val FOCUS_HERDR_SESSION =
         "mutation (\$computer: String, \$paneId: String!) {\n  FocusAgentHerdrSession(computer: \$computer, paneId: \$paneId) { $SESSION_FIELDS }\n}"
     const val WATCH_HERDR_SESSION =
@@ -405,7 +412,16 @@ object HerdrDocuments {
 
 /** Runs a document and decodes the field the answer holds. */
 internal suspend fun <Answer> Connection.field(document: String, field: String, deserializer: KSerializer<Answer>, variables: Map<String, JsonElement> = emptyMap()): Answer {
-    val answer: JsonObject = execute(document, variables)
+    val answer: JsonObject = try {
+        execute(document, variables)
+    } catch (error: TeaNodeError.Refused) {
+        val isOldSchema = error.reason.contains("Cannot query field", ignoreCase = true) && error.reason.contains("currentTurnId") ||
+            error.reason.contains("Unknown argument", ignoreCase = true) && error.reason.contains("expectedTurnId")
+        if (!isOldSchema) throw error
+        execute(document.replace(" currentTurnId", "")
+            .replace(", \$expectedTurnId: String", "")
+            .replace(", expectedTurnId: \$expectedTurnId", ""), variables - "expectedTurnId")
+    }
     val element = answer[field] ?: throw TeaNodeError.UnreadableAnswer
     return try {
         TeaNodeJson.decodeFromJsonElement(deserializer, element)
@@ -450,6 +466,15 @@ suspend fun Connection.readHerdrScreen(computer: String, paneId: String): HerdrS
     mapOf("computer" to JsonPrimitive(computer), "paneId" to JsonPrimitive(paneId), "shouldKeepColor" to JsonPrimitive(true)),
 )
 
+/** Presses one key or combination and returns the screen as it appears afterwards. */
+suspend fun Connection.pressHerdrKeys(computer: String, paneId: String, keyName: String): HerdrScreen = field(
+    HerdrDocuments.PRESS_HERDR_KEYS, "PressAgentHerdrKeys", serializer(),
+    mapOf(
+        "computer" to JsonPrimitive(computer), "paneId" to JsonPrimitive(paneId),
+        "keyNames" to kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive(keyName))), "shouldKeepColor" to JsonPrimitive(true),
+    ),
+)
+
 /** The agents a session started for its current request, as a flat list; [HerdrSubagents.tree] puts them under the agents that started them. */
 suspend fun Connection.readHerdrSubagents(computer: String, paneId: String): HerdrSubagents = field(
     HerdrDocuments.READ_HERDR_SUBAGENTS, "ReadAgentHerdrSubagents", serializer(),
@@ -462,6 +487,16 @@ suspend fun Connection.sendHerdrSession(computer: String, paneId: String, text: 
     if (attachmentIds.isNotEmpty()) variables["attachmentIds"] = kotlinx.serialization.json.JsonArray(attachmentIds.map { identifier -> JsonPrimitive(identifier) })
     return field(HerdrDocuments.SEND_HERDR_SESSION, "SendAgentHerdrSession", serializer(), variables)
 }
+
+/** Stops the current turn while keeping the session and its conversation. */
+suspend fun Connection.interruptHerdrSession(computer: String, paneId: String, expectedTurnId: String? = null): HerdrSession = field(
+    HerdrDocuments.INTERRUPT_HERDR_SESSION, "InterruptAgentHerdrSession", serializer(),
+    buildMap {
+        put("computer", JsonPrimitive(computer))
+        put("paneId", JsonPrimitive(paneId))
+        expectedTurnId?.let { put("expectedTurnId", JsonPrimitive(it)) }
+    },
+)
 
 /** Brings a session's tab forward in herdr on its computer, so whoever sits there sees it. */
 suspend fun Connection.focusHerdrSession(computer: String, paneId: String): HerdrSession = field(

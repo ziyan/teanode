@@ -5,8 +5,11 @@ import { useTranslation } from '../i18n/i18n'
 import { mailPath, memoryPath } from './dashboardPath'
 import { feedClockTextOf } from './feedClock'
 import { FeedRowEmptyThumbnail, FeedRowThumbnail } from './feedMedia'
+import { FeedMediaGallery } from './feedMedia'
+import { ProjectActivityGraph, ProjectFinished, ProjectProgress, ProjectQuestion, ProjectSteps, type ProjectActivity, type ProjectQuestionData, type ProjectStep } from './codingStatus'
 import { webAddressOf, type FeedMedia } from './feedMediaLayout'
 import { WeatherIcon } from './icons'
+import { Markdown } from './markdown'
 
 export { webAddressOf }
 
@@ -56,6 +59,12 @@ export type FeedLayout =
   | { kind: 'list'; listRows: ListRow[] }
   | { kind: 'weather'; weather: WeatherContent }
   | { kind: 'agenda'; agendaEntries: AgendaEntry[] }
+  | { kind: 'project'; project: {
+      projectId: string; projectName: string; progressFraction: number | null; progressChange: number | null;
+      changeSinceAt: string; headlineText: string; projectSteps: ProjectStep[]; nextText: string;
+      finishedItems: { itemLabel: string; itemTitle: string; itemUrl: string }[]; finishedCount: number;
+      activity: ProjectActivity | null; question: ProjectQuestionData | null
+    } }
 
 type Json = Record<string, unknown>
 
@@ -68,7 +77,7 @@ const referenceOf = (value: unknown): AgentReference | null => (isObject(value) 
 // card that is to be drawn as text: the text layout, content that is not JSON,
 // content of the wrong shape, or a layout with nothing in it to draw.
 export function parseFeedLayout(feedCardLayout: string, layoutContent: string): FeedLayout | null {
-  if (feedCardLayout !== 'list' && feedCardLayout !== 'weather' && feedCardLayout !== 'agenda') return null
+  if (feedCardLayout !== 'list' && feedCardLayout !== 'weather' && feedCardLayout !== 'agenda' && feedCardLayout !== 'project') return null
   let content: unknown
   try {
     content = JSON.parse(layoutContent)
@@ -76,6 +85,31 @@ export function parseFeedLayout(feedCardLayout: string, layoutContent: string): 
     return null
   }
   if (!isObject(content)) return null
+  if (feedCardLayout === 'project') {
+    if (!textOf(content.projectId) || !textOf(content.projectName)) return null
+    const question = isObject(content.question) && textOf(content.question.questionId)
+      ? { questionId: textOf(content.question.questionId), questionLabel: textOf(content.question.questionLabel),
+          questionText: textOf(content.question.questionText), questionDetail: textOf(content.question.questionDetail),
+          suggestedAnswer: textOf(content.question.suggestedAnswer),
+          answerOptions: Array.isArray(content.question.answerOptions) ? content.question.answerOptions.filter((option): option is string => typeof option === 'string') : [],
+          isUrgent: content.question.isUrgent === true } : null
+    const activity = isObject(content.activity) && Array.isArray(content.activity.workingSessionCounts)
+      ? { activityStartsAt: textOf(content.activity.activityStartsAt),
+          activityStepMinutes: numberOf(content.activity.activityStepMinutes) ?? 30,
+          workingSessionCounts: content.activity.workingSessionCounts.map((count) => numberOf(count)),
+          mergedAts: Array.isArray(content.activity.mergedAts) ? content.activity.mergedAts.filter((at): at is string => typeof at === 'string') : [] } : null
+    return { kind: 'project', project: {
+      projectId: textOf(content.projectId), projectName: textOf(content.projectName),
+      progressFraction: numberOf(content.progressFraction), progressChange: numberOf(content.progressChange),
+      changeSinceAt: textOf(content.changeSinceAt), headlineText: textOf(content.headlineText),
+      projectSteps: Array.isArray(content.projectSteps) ? content.projectSteps.filter(isObject).map((step) => ({
+        stepLabel: textOf(step.stepLabel), stepState: textOf(step.stepState),
+      })) : [], nextText: textOf(content.nextText),
+      finishedItems: Array.isArray(content.finishedItems) ? content.finishedItems.filter(isObject).map((item) => ({
+        itemLabel: textOf(item.itemLabel), itemTitle: textOf(item.itemTitle), itemUrl: textOf(item.itemUrl),
+      })) : [], finishedCount: numberOf(content.finishedCount) ?? 0, activity, question,
+    } }
+  }
   if (feedCardLayout === 'list') {
     if (!Array.isArray(content.listRows)) return null
     const rows = content.listRows.filter(isObject).map((row) => ({
@@ -169,13 +203,40 @@ function degrees(value: number, unit?: string): string {
 export function FeedLayoutContent({
   layout,
   rowMediaByIndex,
+  cardMedia,
+  body,
 }: {
   layout: FeedLayout
   rowMediaByIndex?: Map<number, FeedMedia>
+  cardMedia?: FeedMedia[]
+  body?: string
 }) {
   if (layout.kind === 'list') return <FeedListRows rows={layout.listRows} rowMediaByIndex={rowMediaByIndex} />
   if (layout.kind === 'weather') return <FeedWeather weather={layout.weather} />
+  if (layout.kind === 'project') return <FeedProject project={layout.project} cardMedia={cardMedia ?? []} body={body ?? ''} />
   return <FeedAgenda entries={layout.agendaEntries} />
+}
+
+function FeedProject({ project, cardMedia, body }: {
+  project: Extract<FeedLayout, { kind: 'project' }>['project']; cardMedia: FeedMedia[]; body: string
+}) {
+  const { t } = useTranslation()
+  return <div className="feed-project">
+    <ProjectProgress progressFraction={project.progressFraction} progressChange={project.progressChange}
+      changeSinceAt={project.changeSinceAt} isLarge />
+    {project.headlineText ? <p className="feed-project-headline">{project.headlineText}</p>
+      : body ? <div className="feed-project-headline"><Markdown text={body} /></div> : null}
+    <ProjectSteps steps={project.projectSteps} />
+    {cardMedia.length > 0 ? <FeedMediaGallery cardMedia={cardMedia} /> : null}
+    <ProjectFinished items={project.finishedItems} finishedCount={project.finishedCount} changeSinceAt={project.changeSinceAt} />
+    <ProjectActivityGraph activity={project.activity} />
+    {project.question ? <ProjectQuestion key={project.question.questionId} question={project.question} /> : null}
+    <div className="feed-project-foot">
+      {project.nextText ? <span>{t('coding.nextText', { text: project.nextText })}</span> : null}
+      <Link className="button" to={`/coding/projects/${encodeURIComponent(project.projectId)}`}>{t('coding.openProject')}</Link>
+      <Link className="button" to={`/coding/projects/${encodeURIComponent(project.projectId)}#ask-lead`}>{t('coding.askTheLead')}</Link>
+    </div>
+  </div>
 }
 
 function FeedListRows({ rows, rowMediaByIndex }: { rows: ListRow[]; rowMediaByIndex?: Map<number, FeedMedia> }) {

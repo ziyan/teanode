@@ -17,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/push"
 	"github.com/ziyan/teanode/internal/skills"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Sharing a skill's tools with another person.
@@ -409,7 +410,7 @@ func (self *Agent) finishShared(ctx context.Context, shared *sharedSkill, call *
 	finishedState := models.SkillShareCallRan
 	output := answer
 	if runError != nil {
-		finishedState, output = models.SkillShareCallFailed, map[string]any{"error": runError.Error()}
+		finishedState, output = models.SkillShareCallFailed, map[string]any{"error": errorprefix.ForPerson(runError)}
 	}
 	output = boundedSharedOutput(output)
 	// Not the call's own context, which may be over by now: the row has to
@@ -423,7 +424,7 @@ func (self *Agent) finishShared(ctx context.Context, shared *sharedSkill, call *
 	}
 	call.CallState, call.ToolOutput = finishedState, output
 	if runError != nil {
-		return &SharedOutcome{Call: call, OutcomeText: fmt.Sprintf("it did not complete: %s", runError)}, nil
+		return &SharedOutcome{Call: call, OutcomeText: fmt.Sprintf("it did not complete: %s", errorprefix.ForPerson(runError))}, nil
 	}
 	return &SharedOutcome{Call: call, Answer: output, OutcomeText: "it ran on " + sharedOwnerLabel(shared.share) + "'s computer"}, nil
 }

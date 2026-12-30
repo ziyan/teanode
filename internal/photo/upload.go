@@ -67,7 +67,7 @@ var pieceBuffers = sync.Pool{New: func() any { buffer := make([]byte, models.Pho
 func (self *Store) ServeCollection(response http.ResponseWriter, request *http.Request, userId string) {
 	interopVersion, problem := parseInteropVersion(request)
 	if problem != nil {
-		http.Error(response, problem.Error(), http.StatusBadRequest)
+		http.Error(response, errorprefix.ForPerson(problem), http.StatusBadRequest)
 		return
 	}
 	if interopVersion > 0 {
@@ -90,7 +90,7 @@ func (self *Store) ServeCollection(response http.ResponseWriter, request *http.R
 func (self *Store) ServeUpload(response http.ResponseWriter, request *http.Request, userId, photoUploadId string) {
 	interopVersion, problem := parseInteropVersion(request)
 	if problem != nil {
-		http.Error(response, problem.Error(), http.StatusBadRequest)
+		http.Error(response, errorprefix.ForPerson(problem), http.StatusBadRequest)
 		return
 	}
 	if interopVersion > 0 {
@@ -129,7 +129,7 @@ func (self *Store) serveCreate(response http.ResponseWriter, request *http.Reque
 	maximumFileBytes := int64(self.configuration().Photos.MaxFileBytes)
 	headers, problem := parseUploadHeaders(request)
 	if problem != nil {
-		http.Error(response, problem.Error(), http.StatusBadRequest)
+		http.Error(response, errorprefix.ForPerson(problem), http.StatusBadRequest)
 		return
 	}
 	// A file of a kind that is not kept is refused before any of it is sent,
@@ -141,12 +141,12 @@ func (self *Store) serveCreate(response http.ResponseWriter, request *http.Reque
 	}
 	isComplete, problem := parseCompleteness(request)
 	if problem != nil {
-		http.Error(response, problem.Error(), http.StatusBadRequest)
+		http.Error(response, errorprefix.ForPerson(problem), http.StatusBadRequest)
 		return
 	}
 	declaredBytes, problem := parseByteCount(request, headerUploadLength)
 	if problem != nil {
-		http.Error(response, problem.Error(), http.StatusBadRequest)
+		http.Error(response, errorprefix.ForPerson(problem), http.StatusBadRequest)
 		return
 	}
 	// The length of the file is known from the request when it carries all of
@@ -223,12 +223,12 @@ func (self *Store) serveAppend(response http.ResponseWriter, request *http.Reque
 		problem = &headerError{headerUploadOffset, "is required: the number of bytes the server already has"}
 	}
 	if problem != nil {
-		http.Error(response, problem.Error(), http.StatusBadRequest)
+		http.Error(response, errorprefix.ForPerson(problem), http.StatusBadRequest)
 		return
 	}
 	isComplete, problem := parseCompleteness(request)
 	if problem != nil {
-		http.Error(response, problem.Error(), http.StatusBadRequest)
+		http.Error(response, errorprefix.ForPerson(problem), http.StatusBadRequest)
 		return
 	}
 	if upload.PhotoUploadState != models.PhotoUploadReceiving || *offsetBytes != upload.ReceivedSizeBytes {
@@ -313,7 +313,7 @@ func (self *Store) receiveBody(ctx context.Context, controller *http.ResponseCon
 		_ = controller.SetReadDeadline(time.Now().Add(readDeadlineExtension))
 		filledBytes, err := fillBuffer(body, buffer)
 		if err != nil && !errors.Is(err, io.EOF) {
-			return upload, false, fmt.Errorf("%w: %s", errBodyCut, err)
+			return upload, false, fmt.Errorf("%w: %s", errBodyCut, errorprefix.ForPerson(err))
 		}
 		hasEnded := err != nil
 		if filledBytes > 0 {

@@ -3,7 +3,6 @@ package apigraph
 import (
 	"bytes"
 	"compress/gzip"
-	"errors"
 	"io"
 	"mime"
 	"net/http"
@@ -17,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/place"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/ratelimit"
 )
 
@@ -87,7 +87,7 @@ var mapClient = &http.Client{
 	Timeout: mapTimeout,
 	CheckRedirect: func(next *http.Request, via []*http.Request) error {
 		if len(via) > mapRedirectsMost {
-			return errors.New("too many redirects")
+			return errorprefix.New("apigraph: too many redirects")
 		}
 		if next.URL.Scheme != via[0].URL.Scheme || next.URL.Host != via[0].URL.Host {
 			return http.ErrUseLastResponse

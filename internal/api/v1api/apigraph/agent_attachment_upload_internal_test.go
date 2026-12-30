@@ -2,6 +2,8 @@ package apigraph
 
 import (
 	"bytes"
+	"image"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -167,5 +169,64 @@ func TestAFileUploadedForTheFeedIsACardOnceItArrives(test *testing.T) {
 	})
 	if kept.MessageID != models.AttachmentMessageFeed {
 		test.Errorf("the file is kept as %q", kept.MessageID)
+	}
+}
+
+// The picture a report names is shown on its project once its bytes arrive,
+// and only a picture is.
+func TestAProjectsPictureIsShownOnceItArrives(test *testing.T) {
+	test.Parallel()
+	world := newPhotoWorld(test)
+	world.withAssistant()
+	person := world.giveAgent(world.person("lead", models.PermissionAgentUse), true)
+	worker := world.graph.settings.Agent.(*agent.Agent)
+	var project *models.CodingProject
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		test.Fatal(err)
+	}
+	shown := ""
+	names := map[string]string{"broken.png": "not a picture", "notes.png": "<p>not a picture</p>", "beds.png": encoded.String(), "short.png": encoded.String()[:encoded.Len()-8]}
+	for _, name := range []string{"beds.png", "notes.png", "broken.png", "short.png"} {
+		var waiting *models.AgentAttachment
+		dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+			var err error
+			if project == nil {
+				if project, err = tx.CreateCodingProject(&models.CodingProject{AgentID: person.ID, ProjectName: "Garden", ProjectKey: "GAR", QuestionAsker: models.CodingQuestionAskerLead, CommandPromptPolicy: models.CodingCommandPromptAsk}); err != nil {
+					test.Fatal(err)
+				}
+			}
+			contentType := "image/png"
+			if name == "notes.png" {
+				contentType = "text/html"
+			}
+			if waiting, err = tx.CreateAgentAttachment(&models.AgentAttachment{AgentID: person.ID, MessageID: models.AttachmentMessageUploadCodingProject, Name: name, ContentType: contentType}); err != nil {
+				test.Fatal(err)
+			}
+		})
+		if _, err := worker.ReportCodingProject(test.Context(), person.ID, &agent.CodingProjectReport{ProjectSaid: "GAR", PictureAttachmentID: &waiting.ID}); err != nil {
+			test.Fatal(err)
+		}
+		request, err := http.NewRequest(http.MethodPut, worker.UploadLinkFrom(world.server.URL, waiting.ID), strings.NewReader(names[name]))
+		if err != nil {
+			test.Fatal(err)
+		}
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			test.Fatal(err)
+		}
+		_ = response.Body.Close()
+		want := http.StatusUnsupportedMediaType
+		if name == "beds.png" {
+			want, shown = http.StatusOK, waiting.ID
+		}
+		dbtest.RunTransactionOn(test, world.database, func(tx db.Transaction) {
+			if project, err = tx.GetCodingProject(person.ID, project.ID); err != nil {
+				test.Fatal(err)
+			}
+		})
+		if response.StatusCode != want || project.PictureAttachmentID != shown {
+			test.Errorf("%s answered %d and shows %q", name, response.StatusCode, project.PictureAttachmentID)
+		}
 	}
 }

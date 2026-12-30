@@ -7,6 +7,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -92,7 +93,7 @@ func (self *graph) freeSelector(ctx context.Context, mailboxId string, existing 
 			return selector, nil
 		}
 	}
-	return "", fmt.Errorf("cannot find a free name for this password; try again")
+	return "", errorprefix.Errorf("apigraph: cannot find a free name for this password; try again")
 }
 
 func (self *graph) CreateMailboxAppPassword(ctx context.Context, arguments CreateMailboxAppPasswordArguments) (*CreatedAppPassword, error) {

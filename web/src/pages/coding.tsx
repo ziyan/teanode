@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { graphql } from '../api'
 import { IconButton } from '../components/iconButton'
@@ -7,9 +7,9 @@ import { PageHeadingActions, useHeadingActionSlot } from '../components/breadcru
 import { Loading } from '../components/common'
 import { announceHerdrAsking } from '../components/herdrPresence'
 import { HerdrSubagentsView } from '../components/herdrSubagents'
+import { HerdrScreenKeys } from '../components/herdrScreenKeys'
 import { ConfirmDialog } from '../components/dialog'
 import { useVisiblePolling } from '../components/visiblePolling'
-import { CodingViews } from '../components/codingTeam'
 import {
   HERDR_DOCUMENTS,
   HERDR_SESSION_FILES_DOCUMENT,
@@ -235,10 +235,20 @@ function isSameSession(left: { computer: string; paneId: string }, right: { comp
   return left.computer === right.computer && left.paneId === right.paneId
 }
 
+// Keep the page that opened a session one step back when switching its view or tab.
+function useSessionParameters() {
+  const { state } = useLocation()
+  const [parameters, setParameters] = useSearchParams()
+  const update = (next: Record<string, string> | URLSearchParams) =>
+    setParameters(next, state?.hasSessionOrigin ? { replace: true, state } : undefined)
+  return [parameters, update, state?.hasSessionOrigin === true] as const
+}
+
 export function CodingPage() {
+  const navigate = useNavigate()
   const { t, plural } = useTranslation()
   const toast = useToast()
-  const [parameters, setParameters] = useSearchParams()
+  const [parameters, setParameters, hasSessionOrigin] = useSessionParameters()
   const selectedComputer = parameters.get('computer') ?? ''
   const selectedPaneId = parameters.get('pane') ?? ''
   const [isOpening, setOpening] = useState(false)
@@ -305,6 +315,10 @@ export function CodingPage() {
     }
     if (closedComputers.length > 0) changed.closed = closedComputers.join(',')
     setParameters(changed)
+  }
+  const back = () => {
+    if (hasSessionOrigin) navigate(-1)
+    else select(null)
   }
   // Asks for the computer's new sessions to be read now, once for each coding
   // tool it has sessions of, so the latest answers are searchable in a minute.
@@ -474,10 +488,12 @@ export function CodingPage() {
     <div className="coding-frame">
       <div className={isReading ? 'coding-split reading' : 'coding-split'}>
         <div className="coding-list">
-          {/* The two views of this page, and on a phone, whose bar carries the
-              title, the page's one action beside them. */}
           <div className="coding-toolbar">
-            <CodingViews selectedView="sessions" />
+            <span className="coding-sessions-back">
+              <IconButton to="/coding" label={t('coding.viewTeam')} icon={<ChevronLeftIcon />} isTooltipShown={false} />
+              <Link to="/coding">{t('coding.viewTeam')}</Link>
+            </span>
+            <strong>{t('coding.viewSessions')}</strong>
             {computerNames.length > 0 && !headingActionSlot ? openButton : null}
           </div>
           {computerNames.length > 0 && headingActionSlot ? <PageHeadingActions>{openButton}</PageHeadingActions> : null}
@@ -500,7 +516,7 @@ export function CodingPage() {
                 setDrafts((previous) => ({ ...previous, [draftKey]: draft }))
               }}
               onSelect={select}
-              onBack={() => select(null)}
+              onBack={back}
               onChanged={list.reload}
               onOpened={(session) => {
                 setJustOpened(session)
@@ -514,7 +530,7 @@ export function CodingPage() {
                 className="coding-back"
                 label={t('herdr.back')}
                 icon={<ChevronLeftIcon />}
-                onClick={() => select(null)}
+                onClick={back}
               />
               <p className="muted">{t('herdr.sessionGone')}</p>
             </div>
@@ -568,7 +584,8 @@ function CodingSession({
   const { t } = useTranslation()
   const toast = useToast()
   const [latest, setLatest] = useState(session)
-  const [parameters, setParameters] = useSearchParams()
+  const [pressedScreen, setPressedScreen] = useState<string | null>(null)
+  const [parameters, setParameters] = useSessionParameters()
   const view = codingViewOf(parameters.get('view'))
   const setView = (next: CodingView) => {
     const changed = new URLSearchParams(parameters)
@@ -669,6 +686,7 @@ function CodingSession({
     String(isToolDetailWanted),
   )
   const readSession = read.data?.herdrSession
+  useEffect(() => setPressedScreen(null), [read.data])
   useEffect(() => {
     if (readSession) setLatest(readSession)
   }, [readSession])
@@ -1054,7 +1072,12 @@ function CodingSession({
               <Loading />
             )
           ) : view === 'screen' ? (
-            <TerminalText className="herdr-screen" text={shown.screenText} />
+            <HerdrScreenKeys session={latest} onPressed={(screenText, after) => {
+              setPressedScreen(screenText)
+              setLatest(after)
+            }}>
+              <TerminalText className="herdr-screen" text={pressedScreen ?? shown.screenText} />
+            </HerdrScreenKeys>
           ) : view === 'agents' ? (
             shown.subagentsRead ? (
               <HerdrSubagentsView read={shown.subagentsRead} />

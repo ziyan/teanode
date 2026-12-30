@@ -2,7 +2,8 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { RedirectKeepingQuery } from './components/redirectKeepingQuery'
 
-import { Session, framedDrawer, getSession, logout, signInWithToken } from './api'
+import { Session, framedDrawer, getSession, signInWithToken } from './api'
+import { signOutDashboard } from './appSession'
 import { forgetHandedToken, listenForHandedToken, peekHandedToken, whenTokenIsHanded } from './handedToken'
 import { LoginPage } from './pages/login'
 import { AuthorizePage } from './pages/authorize'
@@ -175,6 +176,12 @@ const CodingPage = lazyPage(async () => ({
 }))
 const CodingTeamPage = lazyPage(async () => ({
   default: (await import(/* webpackChunkName: "coding" */ './pages/codingTeam')).CodingTeamPage,
+}))
+const CodingAccountsPage = lazyPage(async () => ({
+  default: (await import(/* webpackChunkName: "coding" */ './pages/codingTeam')).CodingAccountsPage,
+}))
+const CodingComputersPage = lazyPage(async () => ({
+  default: (await import(/* webpackChunkName: "coding" */ './pages/codingTeam')).CodingComputersPage,
 }))
 const CodingProjectPage = lazyPage(async () => ({
   default: (await import(/* webpackChunkName: "coding" */ './pages/codingProject')).CodingProjectPage,
@@ -539,11 +546,7 @@ export function App() {
                     avatarColorIndex={session.avatarColorIndex}
                     collapsed={desktop && collapsed}
                     onToggleSidebar={desktop ? toggleSidebar : undefined}
-                    onLogout={async () => {
-                      lockPasswords()
-                      await logout()
-                      await refresh()
-                    }}
+                    onLogout={() => signOutDashboard(refresh)}
                   />
                 ) : undefined
               }
@@ -753,6 +756,8 @@ export function App() {
                       <Route path="/recordings/shared/:recordingId" element={<SharedRecordingPage />} />
                       <Route path="/recordings/:recordingId" element={<RecordingsPage />} />
                       <Route path="/coding" element={<CodingTeamPage />} />
+                      <Route path="/coding/accounts" element={<CodingAccountsPage />} />
+                      <Route path="/coding/computers" element={<CodingComputersPage />} />
                       <Route path="/coding/sessions" element={<CodingPage />} />
                       <Route path="/coding/projects/:projectId" element={<CodingProjectPage />} />
                       {/* The person's browser tab live, reached from the

@@ -22,6 +22,7 @@ type AgentHerdrSession struct {
 	TabNumber         int                 `json:"tabNumber"`
 	IsTabFocused      bool                `json:"isTabFocused"`
 	CodingAgentKind   string              `json:"codingAgentKind"`
+	CurrentTurnID     string              `json:"currentTurnId"`
 	CodingSessionID   string              `json:"codingSessionId"`
 	HerdrSessionState string              `json:"herdrSessionState"`
 	HerdrAgentStatus  string              `json:"herdrAgentStatus"`
@@ -157,7 +158,7 @@ type AgentHerdrSetup struct {
 
 // HerdrSessionFields are a session's fields, with its question, for every
 // document that answers with one; the dashboard asks for the same.
-const HerdrSessionFields = `computer paneId paneName workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused codingAgentKind codingSessionId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText
+const HerdrSessionFields = `computer paneId paneName workspaceId workspaceLabel workspaceNumber tabId tabLabel tabNumber isTabFocused codingAgentKind codingSessionId currentTurnId herdrSessionState herdrAgentStatus paneTitle workingDirectory transcriptPath isWatched suggestedText
 	question { questionFingerprint herdrQuestionKind questionText isMultipleChoice isFromTranscript options { optionNumber optionLabel optionDescription herdrOptionKind } }`
 
 // The documents the command line sends, exported so a test can check them
@@ -208,6 +209,14 @@ const (
 	}`
 	DocumentFocusAgentHerdrSession = `mutation ($computer: String, $paneId: String!) {
 		FocusAgentHerdrSession(computer: $computer, paneId: $paneId) { ` + HerdrSessionFields + ` }
+	}`
+	DocumentInterruptAgentHerdrSession = `mutation ($computer: String, $paneId: String!, $expectedTurnId: String) {
+		InterruptAgentHerdrSession(computer: $computer, paneId: $paneId, expectedTurnId: $expectedTurnId) { ` + HerdrSessionFields + ` }
+	}`
+	DocumentPressAgentHerdrKeys = `mutation ($computer: String, $paneId: String!, $keyNames: [String!]!, $shouldKeepColor: Boolean) {
+		PressAgentHerdrKeys(computer: $computer, paneId: $paneId, keyNames: $keyNames, shouldKeepColor: $shouldKeepColor) {
+			herdrSession { ` + HerdrSessionFields + ` } screenText
+		}
 	}`
 	DocumentCloseAgentHerdrSession = `mutation ($computer: String, $paneId: String!) {
 		CloseAgentHerdrSession(computer: $computer, paneId: $paneId) { ` + HerdrSessionFields + ` }
@@ -435,6 +444,29 @@ func FocusAgentHerdrSession(ctx context.Context, connection *Client, computer, p
 		return nil, err
 	}
 	return result.FocusAgentHerdrSession, nil
+}
+
+// InterruptAgentHerdrSession stops the turn a session works on.
+func InterruptAgentHerdrSession(ctx context.Context, connection *Client, computer, paneId, expectedTurnId string) (*AgentHerdrSession, error) {
+	var result struct {
+		InterruptAgentHerdrSession *AgentHerdrSession `json:"InterruptAgentHerdrSession"`
+	}
+	if err := connection.Execute(ctx, DocumentInterruptAgentHerdrSession, herdrVariables(computer, map[string]any{"paneId": paneId, "expectedTurnId": expectedTurnId}), &result); err != nil {
+		return nil, err
+	}
+	return result.InterruptAgentHerdrSession, nil
+}
+
+// PressAgentHerdrKeys presses keys in a session's pane and answers with the
+// screen after them.
+func PressAgentHerdrKeys(ctx context.Context, connection *Client, computer, paneId string, keyNames []string) (*AgentHerdrScreen, error) {
+	var result struct {
+		PressAgentHerdrKeys *AgentHerdrScreen `json:"PressAgentHerdrKeys"`
+	}
+	if err := connection.Execute(ctx, DocumentPressAgentHerdrKeys, herdrVariables(computer, map[string]any{"paneId": paneId, "keyNames": keyNames}), &result); err != nil {
+		return nil, err
+	}
+	return result.PressAgentHerdrKeys, nil
 }
 
 // CloseAgentHerdrSession ends a session's coding agent and closes its pane.

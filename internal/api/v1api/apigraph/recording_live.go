@@ -3,7 +3,6 @@ package apigraph
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -19,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/voice"
 )
 
@@ -137,7 +137,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 	}
 	found, err := self.agentOfPerson(username)
 	if err != nil {
-		refuse(err.Error())
+		refuse(errorprefix.ForPerson(err))
 		return
 	}
 	var owner *models.User
@@ -149,24 +149,24 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 		return self.database.Transaction(func(tx db.Transaction) (err error) {
 			if owner == nil {
 				if owner, err = tx.GetUserByUsername(username); err != nil || owner == nil {
-					return fmt.Errorf("sign in first")
+					return errorprefix.Errorf("apigraph: sign in first")
 				}
 			}
 			if !self.config.Current().Agent.Recording.IsLiveTranscriptionOn() {
-				return fmt.Errorf("live transcription was turned off")
+				return errorprefix.Errorf("apigraph: live transcription was turned off")
 			}
 			recording, err := tx.GetRecording(owner.ID, recordingId)
 			if err != nil {
-				return fmt.Errorf("that recording was not found")
+				return errorprefix.Errorf("apigraph: that recording was not found")
 			}
 			if !db.IsRecordingCaptureLive(recording.RecordingCaptureState) {
-				return fmt.Errorf("that recording is not being captured")
+				return errorprefix.Errorf("apigraph: that recording is not being captured")
 			}
 			return agent.RequireBudget(tx, self.config.Current(), found, owner, time.Now())
 		})
 	}
 	if err := requireCapture(); err != nil {
-		refuse(err.Error())
+		refuse(errorprefix.ForPerson(err))
 		return
 	}
 
@@ -181,7 +181,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 	})
 	if err != nil {
 		log.Warningf("%s's live transcription of a recording could not start: %s", username, err)
-		refuse("the transcription could not start: " + err.Error())
+		refuse("the transcription could not start: " + errorprefix.ForPerson(err))
 		return
 	}
 	defer func() { _ = session.Close() }()
@@ -231,7 +231,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 		select {
 		case err := <-read:
 			if err != nil {
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the transcription stopped: " + err.Error()})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the transcription stopped: " + errorprefix.ForPerson(err)})
 			}
 		case <-ctx.Done():
 			_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the session reached its end; stream again"})
@@ -251,12 +251,12 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 			if time.Since(checkedAt) > voiceBudgetRecheck {
 				checkedAt = time.Now()
 				if err := requireCapture(); err != nil {
-					_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: err.Error()})
+					_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: errorprefix.ForPerson(err)})
 					return
 				}
 			}
 			if err := session.Append(messageBytes); err != nil {
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: err.Error()})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: errorprefix.ForPerson(err)})
 				return
 			}
 			continue

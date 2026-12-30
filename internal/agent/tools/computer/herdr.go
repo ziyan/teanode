@@ -53,6 +53,8 @@ var HerdrActions = []HerdrAction{
 	{ToolAction: "watch", Operation: "WatchAgentHerdrSession", Command: "watch"},
 	{ToolAction: "open", Operation: "OpenAgentHerdrSession", Command: "open"},
 	{ToolAction: "focus", Operation: "FocusAgentHerdrSession", Command: "focus"},
+	{ToolAction: "interrupt", Operation: "InterruptAgentHerdrSession", Command: "interrupt"},
+	{ToolAction: "press", Operation: "PressAgentHerdrKeys", Command: "press"},
 	{ToolAction: "close", Operation: "CloseAgentHerdrSession", Command: "close"},
 	{ToolAction: "setup", Operation: "SetUpAgentHerdrHooks", Command: "setup"},
 }
@@ -80,7 +82,7 @@ func init() {
 				// asks, or an answer to a question that changed, is refused
 				// whoever calls.
 				Annotations: tools.LocalReadOnly(),
-				Description: "The person's own Claude Code and Codex sessions, in herdr's panes on their attached computers: work in them beside the person. list is the sessions on every computer (or the one named), those asking first, then those working, a page at a time with totalCount and nextOffset, each with the state it is in (idle, working, asking, unknown) and the question it waits on. read is a session's last turns from its history, whole, with offset for the older ones, each turn with the pictures it holds and the files on the computer it named (turnFiles: name, type, size, herdrFileReference), and a prompt typed through TeaNode that the session has not taken yet marked isQueued. file is one of those by its file_reference: a picture you see, a text file's words, anything else its name and size (the person opens it on the Coding page). subagents is the agents a Claude Code or Codex session started for its current request, as a tree, with any available kind, task, model, running, finished or stopped state, duration and tool details. Child agents appear under their parent. The newest 100 are shown first, and offset reads older ones. screen is what its pane shows now, or its last lines. send types text into the pane and presses enter, in front of the person, and files (attachment ids of this conversation: a picture, a document) are written on that computer and named before the text so the session opens them. A session at work reads it as a message in its turn, and one that asks a question refuses it until the question is answered. wait waits for it to stop working. answer answers the question it waits on with the options the person chose, by number and label, or with free_text, and only while question_fingerprint is still the question on screen. watch has you woken in this conversation when it next finishes its turn. open starts a new Claude Code or Codex session in a directory, in a herdr pane of its own (prefer a tab by folder, workspace name, then repository, creating a workspace only if none match), or, given pane, beside that pane (a new tab in that pane's workspace, in its directory with its coding agent unless directory and coding_agent say otherwise). focus brings the session's tab forward in herdr on that computer, so whoever sits there sees it, only when the person asks. close ends one and its pane, refused while it works. setup puts TeaNode's reporting hooks into Claude Code on that computer (is_removal takes them out). A pane is named by computer and pane together. Call it by its paneName when you talk to the person, since its id means nothing to them.",
+				Description: "The person's own Claude Code and Codex sessions, in herdr's panes on their attached computers: work in them beside the person. list is the sessions on every computer (or the one named), those asking first, then those working, a page at a time with totalCount and nextOffset, each with the state it is in (idle, working, asking, unknown) and the question it waits on. read is a session's last turns from its history, whole, with offset for the older ones, each turn with the pictures it holds and the files on the computer it named (turnFiles: name, type, size, herdrFileReference), and a prompt typed through TeaNode that the session has not taken yet marked isQueued. file is one of those by its file_reference: a picture you see, a text file's words, anything else its name and size (the person opens it on the Coding page). subagents is the agents a Claude Code or Codex session started for its current request, as a tree, with any available kind, task, model, running, finished or stopped state, duration and tool details. Child agents appear under their parent. The newest 100 are shown first, and offset reads older ones. screen is what its pane shows now, or its last lines. send types text into the pane and presses enter, in front of the person, and files (attachment ids of this conversation: a picture, a document) are written on that computer and named before the text so the session opens them. A session at work reads it as a message in its turn, and one that asks a question refuses it until the question is answered. wait waits for it to stop working. answer answers the question it waits on with the options the person chose, by number and label, or with free_text, and only while question_fingerprint is still the question on screen. watch has you woken in this conversation when it next finishes its turn. open starts a new Claude Code or Codex session in a directory, in a herdr pane of its own (prefer a tab by folder, workspace name, then repository, creating a workspace only if none match), or, given pane, beside that pane (a new tab in that pane's workspace, in its directory with its coding agent unless directory and coding_agent say otherwise). focus brings the session's tab forward in herdr on that computer, so whoever sits there sees it, only when the person asks. interrupt stops the turn a session is working on, as Escape at its keyboard does, only when the person asks; the session keeps its conversation and takes a new message. press presses key_names in its pane, in order and whatever it is doing, and gives the screen after them: for getting a session out of a dialog or a state the other actions do not reach, only when the person asks. Look at the screen first, press as little as needed, and look at what it did; ctrl+c twice or ctrl+d ends the coding agent. Never press an answer to a question the person has not answered. close ends one and its pane, refused while it works. setup puts TeaNode's reporting hooks into Claude Code on that computer (is_removal takes them out). A pane is named by computer and pane together. Call it by its paneName when you talk to the person, since its id means nothing to them.",
 				Parameters: tools.Object(map[string]any{
 					"action":                     tools.EnumProperty("what to do", herdrToolActions()...),
 					"computer":                   tools.StringProperty("which computer, by name; list covers every one, and the others need it when more than one runs herdr"),
@@ -89,6 +91,7 @@ func init() {
 					"offset":                     tools.IntegerProperty("list: how many to skip, for the next page; read: how many of the newest turns to skip; subagents: how many of the newest agents to skip; each answer's nextOffset is the next page"),
 					"turn_count":                 tools.IntegerProperty("read: how many turns, 10 by default; the answer gives fewer when they would not fit one answer, and says where to read on"),
 					"herdr_turn_filter":          tools.EnumProperty("read: conversation shows messages, files shows turns with files; omit for all turns", "conversation", "files"),
+					"expected_turn_id":           tools.StringProperty("interrupt: currentTurnId from list or read, so a later turn is left alone"),
 					"before_turn_id":             tools.StringProperty("read: read older turns before the oldest turnId shown, even as new turns arrive"),
 					"should_include_tool_detail": tools.BooleanProperty("read: give each tool call its whole input and what the tool answered, when the one-line summary is not enough"),
 					"file_reference":             tools.StringProperty("file: the herdrFileReference of one of a turn's turnFiles, as read gave it"),
@@ -100,6 +103,7 @@ func init() {
 					"option_numbers":             map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "answer: the numbers of the options the person chose"},
 					"option_labels":              map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "answer: the labels of those options, exactly as list gave them, one for each of option_numbers"},
 					"free_text":                  tools.StringProperty("answer: what the person said to type, for an option that takes text"),
+					"key_names":                  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "press: the keys, one each, 20 at most: esc, enter, tab, shift+tab, up, down, left, right, space, backspace, f1 to f12, a single character, or one with ctrl+, alt+ or shift+, such as ctrl+c"},
 					"is_removal":                 tools.BooleanProperty("setup: take the hooks out rather than putting them in"),
 					"directory":                  tools.StringProperty("open: the directory to start the coding agent in, on that computer; ~ is the person's home"),
 					"coding_agent":               tools.EnumProperty("open: which coding agent to start", "claude", "codex"),
@@ -158,6 +162,10 @@ func init() {
 						return fmt.Sprintf("Start %s in %s on %s", call.CodingAgent, call.Directory, call.Computer)
 					case "focus":
 						return "Show " + where
+					case "interrupt":
+						return "Interrupt the coding session in " + where
+					case "press":
+						return fmt.Sprintf("Press %s in %s", shorten(strings.Join(call.KeyNames, " "), 120), where)
 					case "close":
 						return "Close the coding session in " + where
 					case "setup":
@@ -180,6 +188,7 @@ type herdrArguments struct {
 	Pane                    string   `json:"pane"`
 	TurnCount               int      `json:"turn_count"`
 	HerdrTurnFilter         string   `json:"herdr_turn_filter"`
+	ExpectedTurnID          string   `json:"expected_turn_id"`
 	BeforeTurnID            string   `json:"before_turn_id"`
 	ShouldIncludeToolDetail bool     `json:"should_include_tool_detail"`
 	FileReference           string   `json:"file_reference"`
@@ -191,6 +200,7 @@ type herdrArguments struct {
 	OptionNumbers           []int    `json:"option_numbers"`
 	OptionLabels            []string `json:"option_labels"`
 	FreeText                string   `json:"free_text"`
+	KeyNames                []string `json:"key_names"`
 	IsRemoval               bool     `json:"is_removal"`
 	Directory               string   `json:"directory"`
 	CodingAgent             string   `json:"coding_agent"`
@@ -336,6 +346,14 @@ func runHerdr(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 	case "focus":
 		note = "showed " + asked.PaneID + " on the computer"
+	case "interrupt":
+		if err := PrepareHerdrInterrupt(ctx, attached, asked, arguments.ExpectedTurnID); err != nil {
+			return nil, err
+		}
+		note = "interrupted " + asked.PaneID
+	case "press":
+		asked.KeyNames = arguments.KeyNames
+		note = "pressed " + shorten(strings.Join(arguments.KeyNames, " "), 40) + " in " + asked.PaneID
 	case "close":
 		note = "closed " + asked.PaneID
 	case "setup":
@@ -345,6 +363,24 @@ func runHerdr(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return nil, fmt.Errorf("%q is not one of %s", arguments.Action, strings.Join(herdrToolActions(), ", "))
 	}
 	return carry(ctx, attached, "herdr_"+action, asked, wait, note)
+}
+
+// PrepareHerdrInterrupt pins the turn for both the tool and the API. Older
+// computers cannot answer herdr_turn and would ignore expectedTurnId.
+func PrepareHerdrInterrupt(ctx context.Context, attached tools.Computer, asked *deviceComputer.HerdrArguments, expectedTurnId string) error {
+	answer, err := attached.Ask(ctx, "herdr_turn", asked, herdrWait)
+	if err != nil {
+		return err
+	}
+	var session deviceComputer.HerdrSession
+	if err := json.Unmarshal(answer, &session); err != nil {
+		return err
+	}
+	if session.HerdrSessionState != deviceComputer.HerdrSessionStateWorking || session.CurrentTurnID == "" || (expectedTurnId != "" && expectedTurnId != session.CurrentTurnID) {
+		return errors.New("cannot confirm the same turn is working, so nothing was interrupted")
+	}
+	asked.PaneID, asked.ExpectedTurnID = session.PaneID, session.CurrentTurnID
+	return nil
 }
 
 // herdrFileWait is how long reading one file of a session waits.
@@ -454,6 +490,7 @@ const (
 // to name it, judge it and answer it. Its history file and herdr's own
 // status are left out; read and screen go further.
 type herdrListedSession struct {
+	CurrentTurnID     string                        `json:"currentTurnId,omitempty"`
 	Computer          string                        `json:"computer"`
 	PaneID            string                        `json:"paneId"`
 	PaneName          string                        `json:"paneName"`
@@ -514,7 +551,7 @@ func listHerdr(ctx context.Context, run tools.Run, name string, limit, offset in
 		}
 		for _, session := range listed {
 			sessions = append(sessions, herdrListedSession{
-				Computer: one.Name(), PaneID: session.PaneID, PaneName: session.PaneName,
+				CurrentTurnID: session.CurrentTurnID, Computer: one.Name(), PaneID: session.PaneID, PaneName: session.PaneName,
 				WorkspaceLabel: session.WorkspaceLabel, TabLabel: session.TabLabel, IsTabFocused: session.IsTabFocused,
 				CodingAgentKind: session.CodingAgentKind, HerdrSessionState: session.HerdrSessionState,
 				PaneTitle: session.PaneTitle, WorkingDirectory: session.WorkingDirectory,

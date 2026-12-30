@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -36,8 +37,17 @@ const (
 	statusCharacters = 1500
 )
 
-const statusRequest = "TeaNode asks for the person's status card. Answer now with one message that begins with \"" + statusMarker + "\" and has at most six short lines in Markdown: " +
-	"what was finished since the last one, what is being worked on, what is next, and what needs the person, if anything. Give links, not bare numbers. Do not stop or change what you are doing for this."
+const statusRequest = "TeaNode asks for the person's status card of %[1]s. Run this now, then go on with what you were doing:\n" +
+	"teanode team report \"<how it stands, in one sentence>\" --project %[1]s --progress <0 to 1, of the whole project> --step \"done=<step>\" --step \"in_progress=<step>\" --step \"waiting_for_person=<step>\" --step \"not_started=<step>\" --next \"<what is next, and about how long it takes>\"\n" +
+	"Three to eight steps are the main parts of the project, in order, each a word or two. --picture <file> shows how the work looks now, if there is something to see. " +
+	"When the command is not there, answer with one message that begins with \"" + statusMarker + "\" and has at most six short lines instead."
+
+const (
+	// reportCurrent is how old a report may be that saves asking the lead for
+	// one, and pictureWait how long a card waits for its picture's bytes.
+	reportCurrent = 10 * time.Minute
+	pictureWait   = 30 * time.Second
+)
 
 // tendCodingTeams does all of that once, in the background.
 func (self *Agent) tendCodingTeams(ctx context.Context, now time.Time) {
@@ -117,6 +127,12 @@ func (self *Agent) changeProject(ctx context.Context, project *models.CodingProj
 // TeaNode sees itself.
 func (self *Agent) updateStatus(ctx context.Context, view *teamView, project *models.CodingProject, lead *TeamSession, now time.Time) {
 	if isStatusAsked(project) {
+		if project.ReportedAt != nil && project.ReportedAt.After(*project.StatusAskedAt) {
+			if project.UploadingPictureAttachmentID == "" || now.Sub(*project.ReportedAt) > pictureWait {
+				self.postStatus(ctx, view, project, lead, "")
+			}
+			return
+		}
 		said := ""
 		if lead != nil {
 			said = self.agentTextSince(ctx, project.AgentID, lead, *project.StatusAskedAt, statusMarker)
@@ -141,14 +157,21 @@ func (self *Agent) updateStatus(ctx context.Context, view *teamView, project *mo
 		}
 	}
 	self.changeProject(ctx, project, func(project *models.CodingProject) { project.StatusAskedAt = &now })
-	if lead == nil {
-		self.postStatus(ctx, view, project, nil, "")
+	// What was merged is read while the lead answers.
+	self.refreshProjectWork(project.AgentID, view)
+	if lead == nil || (project.ReportedAt != nil && now.Sub(*project.ReportedAt) < reportCurrent && isReportSince(project, project.StatusPostedAt)) {
+		self.postStatus(ctx, view, project, lead, "")
 		return
 	}
-	if isUncertain, err := self.typeIntoSession(ctx, project.AgentID, lead.ComputerName, lead.PaneID, statusRequest); err != nil && !isUncertain {
+	if isUncertain, err := self.typeIntoSession(ctx, project.AgentID, lead.ComputerName, lead.PaneID, fmt.Sprintf(statusRequest, project.ProjectKey)); err != nil && !isUncertain {
 		log.Debugf("cannot ask the lead of %q for its status: %s", project.ProjectName, err)
 		self.postStatus(ctx, view, project, lead, "")
 	}
+}
+
+// isReportSince says whether the lead reported since a moment, at all for nil.
+func isReportSince(project *models.CodingProject, since *time.Time) bool {
+	return project.ReportedAt != nil && (since == nil || project.ReportedAt.After(*since))
 }
 
 // findProjectIn is the view's own copy of a project.
@@ -172,6 +195,7 @@ var (
 	phraseStatusOf        = push.Phrase{English: "%d of %d sessions", Chinese: "%d / %d 个会话", Japanese: "%d / %d セッション"}
 	phraseStatusLook      = push.Phrase{English: "Needs a look", Chinese: "需要查看", Japanese: "要確認"}
 	phraseStatusQuestions = push.Phrase{English: "Questions for you", Chinese: "等你回答的问题", Japanese: "あなたへの質問"}
+	phraseStatusNext      = push.Phrase{English: "Next: %s", Chinese: "接下来：%s", Japanese: "次：%s"}
 	phraseStatusOpen      = push.Phrase{English: "Open project", Chinese: "打开项目", Japanese: "プロジェクトを開く"}
 )
 
@@ -179,7 +203,14 @@ var (
 // tells the phones: the person asked for it.
 func (self *Agent) postStatus(ctx context.Context, view *teamView, project *models.CodingProject, lead *TeamSession, said string) {
 	project = findProjectIn(view, project)
-	var questions []*models.CodingQuestion
+	now := time.Now()
+	since := now.Add(-changeSinceMost)
+	if project.StatusPostedAt != nil && project.StatusPostedAt.After(since) {
+		since = *project.StatusPostedAt
+	}
+	workItems := self.knownProjectWork(project.AgentID, project, view.sessionsOf(project), now.Add(-changeSinceMost))
+	var one *TeamProject
+	var activity *ProjectActivity
 	language := push.LanguageEnglish
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
 		found, err := tx.GetAgent(project.AgentID)
@@ -191,25 +222,46 @@ func (self *Agent) postStatus(ctx context.Context, view *teamView, project *mode
 			return err
 		}
 		language = push.PhoneLanguage(Language(found, owner))
-		questions, err = tx.ListCodingQuestions(project.AgentID, project.ID, models.CodingQuestionWaiting, 0)
-		return err
+		questions, err := tx.ListCodingQuestions(project.AgentID, project.ID, models.CodingQuestionWaiting, 0)
+		if err != nil {
+			return err
+		}
+		samples, err := tx.ListCodingProjectSamples(project.ID, now.Add(-changeSinceMost))
+		if err != nil {
+			return err
+		}
+		activity = activityOf(samples, workItems, now)
+		one = self.teamProjectOf(view, project, questions, midnightOf(owner, now))
+		return fillProgressChange(tx, one, since)
 	}); err != nil {
 		log.Warningf("cannot read what the status of %q is made of: %s", project.ProjectName, err)
 		return
 	}
-	one := self.teamProjectOf(view, project, questions)
-	item := statusFeedItem(one, lead, said, language)
+	if one == nil {
+		return
+	}
+	layout := projectLayoutOf(one, workItems, activity, since, isReportSince(project, project.StatusPostedAt))
+	item, err := statusFeedItem(one, lead, layout, said, language)
+	if err != nil {
+		log.Warningf("cannot make the status card of %q: %s", project.ProjectName, err)
+		return
+	}
 	if _, _, err := self.PostFeedItem(ctx, &FeedPost{AgentID: project.AgentID, Item: item}); err != nil {
 		log.Warningf("cannot post the status of %q: %s", project.ProjectName, err)
 	}
-	now := time.Now()
 	self.changeProject(ctx, project, func(project *models.CodingProject) { project.StatusPostedAt = &now })
 }
 
-func statusFeedItem(one *TeamProject, lead *TeamSession, said, language string) *models.AgentFeedItem {
+func statusFeedItem(one *TeamProject, lead *TeamSession, layout *feedProjectLayout, said, language string) (*models.AgentFeedItem, error) {
 	project := one.Project
 	body := cutMarked(said, statusCharacters)
-	if said == "" {
+	switch {
+	case said != "":
+		// The lead's own message says it whole.
+		layout.HeadlineText, layout.NextText = "", ""
+	case layout.HeadlineText != "":
+		body = layout.bodyIn(language)
+	default:
 		reason := phraseStatusSilent
 		switch {
 		case lead == nil:
@@ -245,12 +297,21 @@ func statusFeedItem(one *TeamProject, lead *TeamSession, said, language string) 
 			facts = append(facts, row)
 		}
 	}
+	encoded, err := json.Marshal(layout)
+	if err != nil {
+		return nil, err
+	}
+	media := []models.FeedMedia{}
+	if project.PictureAttachmentID != "" {
+		media = append(media, models.FeedMedia{FeedMediaKind: models.FeedMediaFile, FileAttachmentID: project.PictureAttachmentID})
+	}
 	return &models.AgentFeedItem{
+		FeedCardLayout: models.FeedLayoutProject, LayoutContent: string(encoded), FeedMedia: media,
 		FeedItemKind: models.FeedItemUpdate, FeedSourceKind: models.FeedSourceCodingProject, FeedSourceID: project.ID,
 		CoalesceKey: "coding-project-status/" + project.ID, Title: phraseStatusTitle.In(language, project.ProjectName), Body: body, FactRows: facts,
 		PictureSymbol: "terminal", FeedUrgency: models.FeedUrgencyNow,
 		Choices: []models.FeedChoice{{ChoiceKey: "open", ChoiceLabel: phraseStatusOpen.In(language), ChoiceRole: models.FeedChoiceOpen}},
-	}
+	}, nil
 }
 
 // keepLeadRunning follows a lead whose pane or conversation changed, and opens
