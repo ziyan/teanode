@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.17] - 2026-12-30
+
+### Fixed
+
+- On iPhone, opening a conversation with long messages could leave the conversation blank. (#1050)
+
 ## [0.263.16] - 2026-12-30
 
 ### Fixed
