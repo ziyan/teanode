@@ -71,6 +71,33 @@ class SelectScreenshotsTests(unittest.TestCase):
         self.assertFalse(any(name.startswith("store") for name in names))
         self.assertTrue(warning)
 
+    def selection_without_base_rows(self, create_empty_file):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            base_catalog = root / "base.csv"
+            if create_empty_file:
+                base_catalog.write_text("screen,quiet_seconds,loaded_seconds\n")
+            paths = root / "paths"
+            paths.write_bytes(b".github/workflows/ios.yml\0")
+            description = root / "description.json"
+            description.write_text(json.dumps({"body": "Screens: store-*\n"}))
+            subprocess.run([sys.executable, str(Path(__file__).with_name("select-screenshots.py")),
+                            "--catalog", str(ROOT / "ios/scripts/screenshot-durations.csv"),
+                            "--base-catalog", str(base_catalog), "--paths", str(paths),
+                            "--description", str(description), "--mode", "pr", "--output", str(root / "selection")],
+                           check=True, capture_output=True)
+            selected = {name for shard in (root / "selection").glob("shard-*.txt")
+                        for name in shard.read_text().splitlines()}
+            expected, _ = self.names([".github/workflows/ios.yml"], "Screens: store-*\n")
+            self.assertEqual(expected, selected)
+            self.assertLess(len(selected), len(self.rows))
+
+    def test_missing_base_catalog_does_not_make_every_screen_new(self):
+        self.selection_without_base_rows(create_empty_file=False)
+
+    def test_empty_base_catalog_does_not_make_every_screen_new(self):
+        self.selection_without_base_rows(create_empty_file=True)
+
     def test_new_catalog_row_selects_every_variant_of_its_screen(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

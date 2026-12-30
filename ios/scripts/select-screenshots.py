@@ -210,7 +210,7 @@ def main():
     if args.base_catalog and args.base_catalog.is_file():
         with args.base_catalog.open(newline="") as file:
             base_names = {row["screen"] for row in csv.DictReader(file)}
-    new_ids = {screen_id(row["screen"]) for row in rows if row["screen"] not in base_names} if args.mode == "pr" and args.base_catalog else set()
+    new_ids = {screen_id(row["screen"]) for row in rows if row["screen"] not in base_names} if args.mode == "pr" and base_names else set()
     paths = [path.decode() for path in args.paths.read_bytes().split(b"\0") if path]
     body = (json.loads(args.description.read_text()).get("body") or "") if args.description else ""
     chosen, warning = select(rows, paths, body, args.mode, new_ids)
