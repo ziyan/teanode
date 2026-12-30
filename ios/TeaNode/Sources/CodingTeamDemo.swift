@@ -170,7 +170,7 @@
                 "isLeadMissing": false, "workingSessionCount": 1, "attentionCount": 2,
                 "progressFraction": 0.6, "progressChange": 0.18, "changeSinceAt": ago(70), "isPaused": false, "pausedUntil": NSNull(),
                 "changeCounts": ["mergedTodayCount": 4, "openCount": 2, "failingCount": 1],
-                "pictureUrl": "/api/v1/feed/items/feed-project-status/media/m1",
+                "pictureUrl": isWorkShot ? "" : "/api/v1/feed/items/feed-project-status/media/m1",
                 "shownQuestions": isLeadShot || isWorkShot ? [] : questions,
                 "laterQuestionCount": isLeadShot || isWorkShot ? 0 : 4,
             ]
