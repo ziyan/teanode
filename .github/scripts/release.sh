@@ -57,8 +57,8 @@ build() {
   # signs only a release for which it is.
   CGO_ENABLED=0 GOOS="${goos}" GOARCH="${goarch}" go build -mod=vendor -trimpath -buildvcs=false \
     -ldflags "-s -w -extldflags \"-static\" \
-      -X github.com/ziyan/teanode/internal/version.version=${VERSION} \
-      -X github.com/ziyan/teanode/internal/version.commit=${COMMIT}" \
+      -X github.com/ziyan/teanode/internal/util/buildinfo.version=${VERSION} \
+      -X github.com/ziyan/teanode/internal/util/buildinfo.commit=${COMMIT}" \
     -o "${binary}" "./cmd/${program}"
 }
 

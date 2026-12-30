@@ -9,6 +9,7 @@ import (
 
 	"github.com/emersion/go-ical"
 
+	"github.com/ziyan/teanode/internal/models/calendarfile"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -271,9 +272,7 @@ func setGuests(event *ical.Event, fields *Fields) error {
 	return nil
 }
 
-// productId names what wrote a file. It is what other calendar programs show
-// when they say where an invitation came from.
-const productId = "-//TeaNode//Calendar//EN"
+const productId = calendarfile.ProductID
 
 // setWhen writes the start and the end, and the zone they are in.
 //

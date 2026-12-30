@@ -1,4 +1,5 @@
-package calendar
+// Package calendarfile encodes calendar objects and limits what a reader can see.
+package calendarfile
 
 import (
 	"strings"
@@ -241,7 +242,7 @@ func busyFromColumns(object models.CalendarObject) []byte {
 	event.Props.Set(busyMark())
 	kept := ical.NewCalendar()
 	kept.Props.SetText(ical.PropVersion, "2.0")
-	kept.Props.SetText(ical.PropProductID, productId)
+	kept.Props.SetText(ical.PropProductID, ProductID)
 	kept.Children = append(kept.Children, event.Component)
 	encoded, err := Encode(kept)
 	if err != nil {
@@ -257,4 +258,17 @@ func busyMark() *ical.Prop {
 	mark := ical.NewProp(BusyOnlyProperty)
 	mark.Value = "TRUE"
 	return mark
+}
+
+// IsPrivateClass reports whether an event's CLASS marks it as one its owner
+// wants nobody else to read: PRIVATE, or CONFIDENTIAL, which calendar programs
+// use for the same intent.
+//
+// Privacy limits what others can see without changing the owner's free-busy.
+func IsPrivateClass(class string) bool {
+	switch strings.ToUpper(strings.TrimSpace(class)) {
+	case "PRIVATE", "CONFIDENTIAL":
+		return true
+	}
+	return false
 }

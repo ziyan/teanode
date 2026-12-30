@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/health"
+	healthdata "github.com/ziyan/teanode/internal/util/health"
 )
 
 // The words of a value are the same on every surface, so the table is pinned
@@ -218,12 +219,12 @@ func TestTheTableAtTheTopOfWordsGoIsTheTable(t *testing.T) {
 		t.Fatalf("ReadFile: %s", err)
 	}
 	text := string(source)
-	for _, category := range health.Categories() {
+	for _, category := range healthdata.Categories() {
 		if !strings.Contains(text, "// "+category.Name()+" ("+string(category)+")\n") {
 			t.Errorf("the table has no heading for %s (%s)", category.Name(), category)
 		}
 	}
-	for _, each := range health.Types() {
+	for _, each := range healthdata.Types() {
 		line := "//   " + each.Identifier + ": " + each.Name
 		if !strings.Contains(text, line+"\n") && !strings.Contains(text, line+"  sent as ") {
 			t.Errorf("the table does not list %s as %q", each.Identifier, each.Name)
@@ -235,7 +236,7 @@ func TestTheTableAtTheTopOfWordsGoIsTheTable(t *testing.T) {
 			t.Errorf("%s: the name %q starts with a capital letter", each.Identifier, each.Name)
 		}
 	}
-	if health.CategoryOther.Name() != "Other" {
-		t.Errorf("the last category is Other, not %q", health.CategoryOther.Name())
+	if healthdata.CategoryOther.Name() != "Other" {
+		t.Errorf("the last category is Other, not %q", healthdata.CategoryOther.Name())
 	}
 }

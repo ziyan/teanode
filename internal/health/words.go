@@ -1,3 +1,4 @@
+// Package health formats health readings for people and their agents.
 package health
 
 import (
@@ -6,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	healthdata "github.com/ziyan/teanode/internal/util/health"
 )
 
 // THE WORDS OF HEALTH
@@ -606,7 +609,7 @@ func WorkoutName(activityType string) string {
 	if activityType == "" || activityType == "other" {
 		return "Other workout"
 	}
-	return nameFromIdentifier(activityType)
+	return healthdata.NameFromIdentifier(activityType)
 }
 
 // SleepAnalysisType is the identifier of the kind that holds sleep.
@@ -637,7 +640,7 @@ func CharacteristicWords(healthType, characteristicValue string, today time.Time
 		return "Not set"
 	}
 	if healthType == "dateOfBirth" {
-		born, err := ParseDay(characteristicValue)
+		born, err := healthdata.ParseDay(characteristicValue)
 		if err != nil || born.After(time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)) {
 			return characteristicValue
 		}
@@ -681,5 +684,5 @@ func AgentCharacteristicName(healthType string) string {
 // CharacteristicName is what a characteristic is called: the English name of
 // its kind (Date of birth, Biological sex, Blood type).
 func CharacteristicName(healthType string) string {
-	return TypeOf(healthType).Name
+	return healthdata.TypeOf(healthType).Name
 }
