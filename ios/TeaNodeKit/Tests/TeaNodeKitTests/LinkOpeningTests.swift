@@ -29,6 +29,21 @@ final class LinkOpeningTests: XCTestCase {
         XCTAssertEqual(try way("https://apps.apple.com/app/id1"), .system)
     }
 
+    func testAGitHubPullRequestOrIssueIsItsAppsWhenInstalled() throws {
+        for link in [
+            "https://github.com/example/garden/pull/12", "https://github.com/example/garden/issues/7#issuecomment-1",
+            "https://www.github.com/example/garden/pull/12/files", "https://GitHub.com/Example/Garden/Pull/12/",
+        ] {
+            XCTAssertEqual(try way(link), .siteApp, link)
+        }
+        for link in [
+            "https://github.com/example/garden", "https://github.com/example/garden/issues", "https://github.com/example/garden/issues/new",
+            "https://github.com/example/garden/pulls", "https://example.com/example/garden/pull/12", "https://github.com.example.com/a/b/pull/12",
+        ] {
+            XCTAssertEqual(try way(link), .inApp, link)
+        }
+    }
+
     func testAppleMapsOpensTheMapsApp() throws {
         XCTAssertEqual(try way("https://maps.apple.com/?daddr=1%20Example%20Road&dirflg=d"), .system)
         XCTAssertEqual(try way("https://maps.apple/p/example"), .system)
