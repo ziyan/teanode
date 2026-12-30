@@ -2,13 +2,14 @@ package sources
 
 import (
 	"context"
-	"fmt"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A type can read files on the computer it runs on: a tool that keeps its
@@ -36,10 +37,10 @@ func expandHome(value string) string {
 func matchFiles(ctx context.Context, directory, pattern string) ([]map[string]any, error) {
 	directory = expandHome(directory)
 	if climbs(directory) {
-		return nil, fmt.Errorf("%s has a .. in it, which steps out of its directory", directory)
+		return nil, errorprefix.Errorf("sources: %s has a .. in it, which steps out of its directory", directory)
 	}
 	if strings.TrimSpace(directory) == "" {
-		return nil, fmt.Errorf("files names no directory")
+		return nil, errorprefix.Errorf("sources: files names no directory")
 	}
 	if pattern == "" {
 		pattern = "**"
@@ -149,7 +150,7 @@ func (self *Runner) readFile(ctx context.Context, file string, shape Parsing, mi
 		return nil, ctx.Err()
 	}
 	if climbs(file) {
-		return nil, fmt.Errorf("%s has a .. in it, which steps out of its directory", file)
+		return nil, errorprefix.Errorf("sources: %s has a .. in it, which steps out of its directory", file)
 	}
 	content, err := os.ReadFile(expandHome(file))
 	if err != nil {
@@ -160,7 +161,7 @@ func (self *Runner) readFile(ctx context.Context, file string, shape Parsing, mi
 	}
 	result, err := parseOutput(shape, content)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", file, err)
+		return nil, errorprefix.Errorf("sources: %s: %w", file, err)
 	}
 	fetched := make([]fetchedItem, 0, len(result.items))
 	for _, item := range result.items {
@@ -198,7 +199,7 @@ func (self *Runner) loadLookups(ctx context.Context) error {
 			}
 			fetched, err := self.readFile(ctx, file, lookup.Parse, "empty")
 			if err != nil {
-				return fmt.Errorf("the lookup %s: %w", name, err)
+				return errorprefix.Errorf("sources: the lookup %s: %w", name, err)
 			}
 			for _, each := range fetched {
 				items = append(items, each.item)
@@ -250,7 +251,7 @@ func (self *Runner) refresh(ctx context.Context, scope Scope) error {
 			return err
 		}
 		if _, err := self.Executor.Command(ctx, words); err != nil {
-			return fmt.Errorf("bringing the copy up to date: %w", err)
+			return errorprefix.Errorf("sources: bringing the copy up to date: %w", err)
 		}
 	}
 	return nil

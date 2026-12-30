@@ -3,10 +3,11 @@ package sources
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // fakeExecutor answers commands from a table keyed by the words joined
@@ -27,7 +28,7 @@ func (self *fakeExecutor) Command(ctx context.Context, words []string) ([]byte, 
 	}
 	answer, ok := self.commands[key]
 	if !ok {
-		return nil, fmt.Errorf("the fake has no answer for %q", key)
+		return nil, errorprefix.Errorf("sources: the fake has no answer for %q", key)
 	}
 	return []byte(answer), nil
 }

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // scopeNames are the names a template may begin with, besides settings.
@@ -27,31 +29,31 @@ var (
 // anybody adds a source of it.
 func (self *Type) validate() error {
 	if !namePattern.MatchString(self.Name) || len(self.Name) > 64 {
-		return fmt.Errorf("the name %q is not lowercase letters, digits and hyphens", self.Name)
+		return errorprefix.Errorf("sources: the name %q is not lowercase letters, digits and hyphens", self.Name)
 	}
 	if strings.TrimSpace(self.Description) == "" {
-		return fmt.Errorf("a type says what it reads in its description")
+		return errorprefix.Errorf("sources: a type says what it reads in its description")
 	}
 	for _, where := range self.Runs {
 		if !knownRunsOn[where] {
-			return fmt.Errorf("runs says %q, which is not computer or server", where)
+			return errorprefix.Errorf("sources: runs says %q, which is not computer or server", where)
 		}
 	}
 	settings := map[string]Setting{}
 	for _, setting := range self.Settings {
 		if !settingName.MatchString(setting.Name) {
-			return fmt.Errorf("the setting %q is not a name", setting.Name)
+			return errorprefix.Errorf("sources: the setting %q is not a name", setting.Name)
 		}
 		if _, twice := settings[setting.Name]; twice {
-			return fmt.Errorf("the setting %q is declared twice", setting.Name)
+			return errorprefix.Errorf("sources: the setting %q is declared twice", setting.Name)
 		}
 		if !settingTypes[setting.Type] {
-			return fmt.Errorf("the setting %q has the type %q", setting.Name, setting.Type)
+			return errorprefix.Errorf("sources: the setting %q has the type %q", setting.Name, setting.Type)
 		}
 		for _, pattern := range []string{setting.Pattern, itemPattern(setting)} {
 			if pattern != "" {
 				if _, err := regexp.Compile(pattern); err != nil {
-					return fmt.Errorf("the setting %q: %w", setting.Name, err)
+					return errorprefix.Errorf("sources: the setting %q: %w", setting.Name, err)
 				}
 			}
 		}
@@ -60,59 +62,59 @@ func (self *Type) validate() error {
 	secrets := map[string]bool{}
 	for _, secret := range self.Secrets {
 		if secret.Key == "" || secrets[secret.Key] {
-			return fmt.Errorf("a secret has no key, or one declared twice")
+			return errorprefix.Errorf("sources: a secret has no key, or one declared twice")
 		}
 		// Each source's owner fills its secrets in; a type has no value
 		// kept once for the whole server.
 		if secret.Scope != "person" {
-			return fmt.Errorf("the secret %q is the person's own, one for each source: say scope: person", secret.Key)
+			return errorprefix.Errorf("sources: the secret %q is the person's own, one for each source: say scope: person", secret.Key)
 		}
 		secrets[secret.Key] = true
 	}
 
 	if self.Reader != "" {
 		if !knownReaders[self.Reader] {
-			return fmt.Errorf("%q is not a reader TeaNode has", self.Reader)
+			return errorprefix.Errorf("sources: %q is not a reader TeaNode has", self.Reader)
 		}
 		if len(self.Containers) > 0 || len(self.Records) > 0 {
-			return fmt.Errorf("a type that names a reader says nothing of how to list or read")
+			return errorprefix.Errorf("sources: a type that names a reader says nothing of how to list or read")
 		}
 		return nil
 	}
 
 	if len(self.Containers) == 0 || len(self.Records) == 0 {
-		return fmt.Errorf("a type says how to list its containers and how to read them")
+		return errorprefix.Errorf("sources: a type says how to list its containers and how to read them")
 	}
 	if self.Pace != "" {
 		if _, err := parseDuration(self.Pace); err != nil {
-			return fmt.Errorf("pace: %w", err)
+			return errorprefix.Errorf("sources: pace: %w", err)
 		}
 	}
 	if self.RunsCommands() && self.RunsOn(RunsServer) {
-		return fmt.Errorf("a type that runs commands runs on a computer, never on the server")
+		return errorprefix.Errorf("sources: a type that runs commands runs on a computer, never on the server")
 	}
 
 	check := func(where, template string, allowed map[string]bool) error {
 		parsed, err := compileTemplate(template)
 		if err != nil {
-			return fmt.Errorf("%s: %w", where, err)
+			return errorprefix.Errorf("sources: %s: %w", where, err)
 		}
 		names, secretKeys := parsed.roots()
 		for _, name := range names {
 			if setting, isSetting := strings.CutPrefix(name, "settings."); isSetting {
 				if _, ok := settings[setting]; !ok {
-					return fmt.Errorf("%s refers to the setting %q, which is not declared", where, setting)
+					return errorprefix.Errorf("sources: %s refers to the setting %q, which is not declared", where, setting)
 				}
 				continue
 			}
 			if name == "settings" {
-				return fmt.Errorf("%s refers to settings without saying which", where)
+				return errorprefix.Errorf("sources: %s refers to settings without saying which", where)
 			}
 			if name == "lookup" && len(self.Lookups) > 0 && allowed != nil && allowed["lookup"] {
 				continue
 			}
 			if !scopeNames[name] || name == "lookup" || (allowed != nil && !allowed[name]) {
-				return fmt.Errorf("%s refers to %q, which is not there", where, name)
+				return errorprefix.Errorf("sources: %s refers to %q, which is not there", where, name)
 			}
 		}
 		for _, key := range secretKeys {
@@ -120,10 +122,10 @@ func (self *Type) validate() error {
 			// ties it to the address checked; anywhere else it would be
 			// in a command line, a record, or wherever a tool sent it.
 			if !allowed[secretsAllowed] {
-				return fmt.Errorf("%s uses the secret %q; a secret goes only in an authentication profile", where, key)
+				return errorprefix.Errorf("sources: %s uses the secret %q; a secret goes only in an authentication profile", where, key)
 			}
 			if !secrets[key] {
-				return fmt.Errorf("%s refers to the secret %q, which is not declared", where, key)
+				return errorprefix.Errorf("sources: %s refers to the secret %q, which is not declared", where, key)
 			}
 		}
 		return nil
@@ -133,7 +135,7 @@ func (self *Type) validate() error {
 			return nil
 		}
 		if _, err := compileCondition(text); err != nil {
-			return fmt.Errorf("%s: %w", where, err)
+			return errorprefix.Errorf("sources: %s: %w", where, err)
 		}
 		for _, template := range templateOperand.FindAllString(text, -1) {
 			if err := check(where, template, allowed); err != nil {
@@ -144,10 +146,10 @@ func (self *Type) validate() error {
 	}
 	checkFiles := func(where string, files *Files, allowed map[string]bool) error {
 		if strings.TrimSpace(files.In) == "" {
-			return fmt.Errorf("%s: files names the directory they are in", where)
+			return errorprefix.Errorf("sources: %s: files names the directory they are in", where)
 		}
 		if strings.Contains(files.Match, "..") {
-			return fmt.Errorf("%s: files match inside their directory", where)
+			return errorprefix.Errorf("sources: %s: files match inside their directory", where)
 		}
 		for _, template := range []string{files.In, files.Match} {
 			if err := check(where, template, allowed); err != nil {
@@ -158,7 +160,7 @@ func (self *Type) validate() error {
 	}
 	checkCall := func(where string, command []string, request *Request, shape Parsing, paging Paging, allowed map[string]bool) error {
 		if (len(command) > 0) == (request != nil) {
-			return fmt.Errorf("%s gives a command, a request or files, one of them", where)
+			return errorprefix.Errorf("sources: %s gives a command, a request or files, one of them", where)
 		}
 		if err := checkCommand(where, command); err != nil {
 			return err
@@ -174,27 +176,27 @@ func (self *Type) validate() error {
 			}
 		}
 		if !parseKinds[shape.Kind] {
-			return fmt.Errorf("%s: parse is %q", where, shape.Kind)
+			return errorprefix.Errorf("sources: %s: parse is %q", where, shape.Kind)
 		}
 		if shape.Kind == "lines" {
 			if _, err := regexp.Compile(shape.Pattern); err != nil || shape.Pattern == "" {
-				return fmt.Errorf("%s: lines needs a pattern that compiles", where)
+				return errorprefix.Errorf("sources: %s: lines needs a pattern that compiles", where)
 			}
 		}
 		if !pagingKinds[paging.Kind] {
-			return fmt.Errorf("%s: paging is %q", where, paging.Kind)
+			return errorprefix.Errorf("sources: %s: paging is %q", where, paging.Kind)
 		}
 		if paging.Kind == "token" && (paging.Field == "" || paging.Flag == "") {
-			return fmt.Errorf("%s: token paging names the field and the flag", where)
+			return errorprefix.Errorf("sources: %s: token paging names the field and the flag", where)
 		}
 		if paging.Kind == "limit" && paging.Size <= 0 {
-			return fmt.Errorf("%s: limit paging says the size of a full page", where)
+			return errorprefix.Errorf("sources: %s: limit paging says the size of a full page", where)
 		}
 		if paging.Kind == "link" && (paging.Field == "" || request == nil) {
-			return fmt.Errorf("%s: link paging is for a request, and names the field the next address is in", where)
+			return errorprefix.Errorf("sources: %s: link paging is for a request, and names the field the next address is in", where)
 		}
 		if paging.Kind == "offset" && (paging.Size <= 0 || paging.Flag == "") {
-			return fmt.Errorf("%s: offset paging names the flag that says where to start and the size of a full page", where)
+			return errorprefix.Errorf("sources: %s: offset paging names the flag that says where to start and the size of a full page", where)
 		}
 		return nil
 	}
@@ -202,7 +204,7 @@ func (self *Type) validate() error {
 	for index, refresh := range self.Refresh {
 		where := fmt.Sprintf("refresh %d", index+1)
 		if len(refresh.Command) == 0 {
-			return fmt.Errorf("%s runs no command", where)
+			return errorprefix.Errorf("sources: %s runs no command", where)
 		}
 		if err := checkCommand(where, refresh.Command); err != nil {
 			return err
@@ -220,14 +222,14 @@ func (self *Type) validate() error {
 		lookup := self.Lookups[name]
 		where := "the lookup " + name
 		if !settingName.MatchString(name) {
-			return fmt.Errorf("%s is not a name", where)
+			return errorprefix.Errorf("sources: %s is not a name", where)
 		}
 		if (lookup.File != "") == (lookup.Files != nil) {
-			return fmt.Errorf("%s reads a file or the names of files, one of them", where)
+			return errorprefix.Errorf("sources: %s reads a file or the names of files, one of them", where)
 		}
 		if lookup.File != "" {
 			if !parseKinds[lookup.Parse.Kind] {
-				return fmt.Errorf("%s: parse is %q", where, lookup.Parse.Kind)
+				return errorprefix.Errorf("sources: %s: parse is %q", where, lookup.Parse.Kind)
 			}
 			if err := check(where, lookup.File, map[string]bool{}); err != nil {
 				return err
@@ -236,7 +238,7 @@ func (self *Type) validate() error {
 			return err
 		}
 		if lookup.Key == "" {
-			return fmt.Errorf("%s says what its key is", where)
+			return errorprefix.Errorf("sources: %s says what its key is", where)
 		}
 		for _, template := range []string{lookup.Key, lookup.Value} {
 			if err := check(where, template, map[string]bool{"item": true}); err != nil {
@@ -260,7 +262,7 @@ func (self *Type) validate() error {
 			}
 		case listing.Over != "":
 			if !listings[listing.Over] {
-				return fmt.Errorf("%s lists over %q, which is not an earlier listing", where, listing.Over)
+				return errorprefix.Errorf("sources: %s lists over %q, which is not an earlier listing", where, listing.Over)
 			}
 			allowed["parent"] = true
 		}
@@ -272,7 +274,7 @@ func (self *Type) validate() error {
 				}
 			}
 			if strings.TrimSpace(listing.Walk.Child["id"]) == "" || strings.TrimSpace(listing.Walk.Start["id"]) == "" {
-				return fmt.Errorf("%s walks places without saying what tells them apart: start and child each need an id", where)
+				return errorprefix.Errorf("sources: %s walks places without saying what tells them apart: start and child each need an id", where)
 			}
 			for _, template := range listing.Walk.Child {
 				if err := check(where, template, allowed); err != nil {
@@ -292,7 +294,7 @@ func (self *Type) validate() error {
 		case listing.Fixed != nil:
 		case listing.Files != nil:
 			if len(listing.Command) > 0 || listing.Request != nil {
-				return fmt.Errorf("%s gives a command, a request or files, one of them", where)
+				return errorprefix.Errorf("sources: %s gives a command, a request or files, one of them", where)
 			}
 			if err := checkFiles(where, listing.Files, allowed); err != nil {
 				return err
@@ -306,13 +308,13 @@ func (self *Type) validate() error {
 			return err
 		}
 		if listing.Name == "" && listing.Only != "parents" {
-			return fmt.Errorf("%s gives its containers no name", where)
+			return errorprefix.Errorf("sources: %s gives its containers no name", where)
 		}
 		if listing.Gone != "" && listing.Gone != "keep" && listing.Gone != "delete" {
-			return fmt.Errorf("%s: gone is keep or delete", where)
+			return errorprefix.Errorf("sources: %s: gone is keep or delete", where)
 		}
 		if listing.Gone == "keep" && listing.Only == "parents" {
-			return fmt.Errorf("%s: a listing of parents has no records to keep when they are gone", where)
+			return errorprefix.Errorf("sources: %s: a listing of parents has no records to keep when they are gone", where)
 		}
 		if err := check(where, listing.Name, allowed); err != nil {
 			return err
@@ -333,10 +335,10 @@ func (self *Type) validate() error {
 		switch {
 		case reading.File != "" || reading.Files != nil:
 			if len(reading.Command) > 0 || reading.Request != nil || (reading.File != "" && reading.Files != nil) {
-				return fmt.Errorf("%s gives a command, a request, a file or files, one of them", where)
+				return errorprefix.Errorf("sources: %s gives a command, a request, a file or files, one of them", where)
 			}
 			if !parseKinds[reading.Parse.Kind] {
-				return fmt.Errorf("%s: parse is %q", where, reading.Parse.Kind)
+				return errorprefix.Errorf("sources: %s: parse is %q", where, reading.Parse.Kind)
 			}
 			if reading.Files != nil {
 				if err := checkFiles(where, reading.Files, allowed); err != nil {
@@ -353,7 +355,7 @@ func (self *Type) validate() error {
 		}
 		if reading.DropWhenMostly != nil {
 			if reading.DropWhenMostly.Share <= 0 || reading.DropWhenMostly.Share >= 1 {
-				return fmt.Errorf("%s: dropWhenMostly takes a share between 0 and 1", where)
+				return errorprefix.Errorf("sources: %s: dropWhenMostly takes a share between 0 and 1", where)
 			}
 			if err := checkCondition(where, reading.DropWhenMostly.Items, allowed); err != nil {
 				return err
@@ -363,7 +365,7 @@ func (self *Type) validate() error {
 			return err
 		}
 		if reading.Record["id"] == "" {
-			return fmt.Errorf("%s gives its records no id", where)
+			return errorprefix.Errorf("sources: %s gives its records no id", where)
 		}
 		withDetail := map[string]bool{"detail": true, "record": true}
 		for key, value := range allowed {
@@ -391,7 +393,7 @@ func (self *Type) validate() error {
 			}
 			if reading.Since.Window != "" {
 				if _, err := parseDuration(reading.Since.Window); err != nil {
-					return fmt.Errorf("%s: %w", where, err)
+					return errorprefix.Errorf("sources: %s: %w", where, err)
 				}
 			}
 			if err := checkCondition(where, reading.Since.UnchangedWhen, allowed); err != nil {
@@ -399,13 +401,13 @@ func (self *Type) validate() error {
 			}
 		}
 		if reading.Unseen != "" && reading.Unseen != "keep" && reading.Unseen != "delete" {
-			return fmt.Errorf("%s: unseen is keep or delete", where)
+			return errorprefix.Errorf("sources: %s: unseen is keep or delete", where)
 		}
 		if reading.Detail != nil {
 			// Fetched once for each version of an item: an item with no
 			// version is fetched once, ever, and an edit never reaches it.
 			if strings.TrimSpace(reading.Record["version"]) == "" {
-				return fmt.Errorf("%s fetches a detail, so its records say their version", where)
+				return errorprefix.Errorf("sources: %s fetches a detail, so its records say their version", where)
 			}
 			shape := reading.Detail.Parse
 			if shape.Kind == "" {
@@ -437,7 +439,7 @@ func (self *Type) validate() error {
 				}
 			}
 			if given != 1 {
-				return fmt.Errorf("%s: an attachment is a command, a path or content, one of them", where)
+				return errorprefix.Errorf("sources: %s: an attachment is a command, a path or content, one of them", where)
 			}
 			for _, template := range []string{attachment.Path, attachment.Content, attachment.Name, attachment.Version} {
 				if err := check(where+" attachment", template, withOutput); err != nil {
@@ -458,17 +460,17 @@ func (self *Type) validate() error {
 			if attachment.List != nil {
 				// A list is what each is: one or the other.
 				if attachment.Each != "" {
-					return fmt.Errorf("%s: an attachment takes each or list, not both", where)
+					return errorprefix.Errorf("sources: %s: an attachment takes each or list, not both", where)
 				}
 				if strings.TrimSpace(reading.Record["version"]) == "" {
-					return fmt.Errorf("%s lists its attachments, so its records say their version", where)
+					return errorprefix.Errorf("sources: %s lists its attachments, so its records say their version", where)
 				}
 				if err := checkCall(where+" attachment list", attachment.List.Command, nil, attachment.List.Parse, Paging{}, withOutput); err != nil {
 					return err
 				}
 			}
 			if attachment.Key != "" && attachment.List == nil && attachment.Each == "" {
-				return fmt.Errorf("%s: an attachment's key names one of several, so it needs each or list", where)
+				return errorprefix.Errorf("sources: %s: an attachment's key names one of several, so it needs each or list", where)
 			}
 			if err := check(where+" attachment", attachment.Key, withOutput); err != nil {
 				return err
@@ -499,12 +501,12 @@ func checkCommand(where string, command []string) error {
 		return nil
 	}
 	if strings.Contains(command[0], "{{") {
-		return fmt.Errorf("%s: the program a command runs is written into the type", where)
+		return errorprefix.Errorf("sources: %s: the program a command runs is written into the type", where)
 	}
 	if shellCommands[command[0]] {
 		for index, word := range command {
 			if word == "-c" && index+1 < len(command) && strings.Contains(command[index+1], "{{") {
-				return fmt.Errorf("%s: a template inside a shell script is code; pass the value as an argument", where)
+				return errorprefix.Errorf("sources: %s: a template inside a shell script is code; pass the value as an argument", where)
 			}
 		}
 	}
@@ -525,18 +527,18 @@ func (self *Type) checkRequest(where string, request *Request, secrets map[strin
 	// the body would go wherever the address pointed.
 	for _, template := range append([]string{request.Body}, valuesOf(request.Headers)...) {
 		if strings.Contains(template, "secret:") {
-			return fmt.Errorf("%s puts a secret in a header or the body; use an authentication profile", where)
+			return errorprefix.Errorf("sources: %s puts a secret in a header or the body; use an authentication profile", where)
 		}
 	}
 	if strings.Contains(request.URL, "secret:") {
-		return fmt.Errorf("%s puts a secret in the address, where every failure would repeat it; use an authentication profile", where)
+		return errorprefix.Errorf("sources: %s puts a secret in the address, where every failure would repeat it; use an authentication profile", where)
 	}
 	if request.Auth == "" {
 		return nil
 	}
 	profile, ok := self.AuthenticationProfiles[request.Auth]
 	if !ok {
-		return fmt.Errorf("%s uses the authentication profile %q, which is not declared", where, request.Auth)
+		return errorprefix.Errorf("sources: %s uses the authentication profile %q, which is not declared", where, request.Auth)
 	}
 	for _, template := range []string{profile.Token, profile.Username, profile.Password, profile.Value, profile.Key} {
 		if err := check(where, template, map[string]bool{secretsAllowed: true}); err != nil {
@@ -549,7 +551,7 @@ func (self *Type) checkRequest(where string, request *Request, secrets map[strin
 	// answered never names it.
 	address := strings.TrimSpace(request.URL)
 	if strings.HasPrefix(address, "http://") {
-		return fmt.Errorf("%s sends a credential over plain http", where)
+		return errorprefix.Errorf("sources: %s sends a credential over plain http", where)
 	}
 	host := address
 	if rest, isHttps := strings.CutPrefix(address, "https://"); isHttps {
@@ -561,11 +563,11 @@ func (self *Type) checkRequest(where string, request *Request, secrets map[strin
 	switch {
 	case !strings.Contains(host, "{{"):
 		if !strings.HasPrefix(address, "https://") {
-			return fmt.Errorf("%s sends a credential to an address the type does not settle", where)
+			return errorprefix.Errorf("sources: %s sends a credential to an address the type does not settle", where)
 		}
 		return nil
 	case templateOperand.ReplaceAllString(host, "") != "" && !strings.HasPrefix(address, "https://"):
-		return fmt.Errorf("%s sends a credential to an address the type does not settle", where)
+		return errorprefix.Errorf("sources: %s sends a credential to an address the type does not settle", where)
 	}
 	for _, template := range templateOperand.FindAllString(host, -1) {
 		inner := strings.TrimSpace(strings.Trim(template, "{}"))
@@ -575,7 +577,7 @@ func (self *Type) checkRequest(where string, request *Request, secrets map[strin
 			// Every secret is the source owner's own, and so may go to
 			// an address that owner gave in the source's settings.
 		default:
-			return fmt.Errorf("%s sends a credential to an address the type does not settle", where)
+			return errorprefix.Errorf("sources: %s sends a credential to an address the type does not settle", where)
 		}
 	}
 	return nil

@@ -5,11 +5,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
-	"fmt"
 	"io"
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // parsed is what one call answered: the items it listed, and the whole
@@ -43,11 +44,11 @@ func parseOutput(shape Parsing, output []byte) (*parsed, error) {
 			}
 			value, err := decodeJson(line)
 			if err != nil {
-				return nil, fmt.Errorf("a line of what it printed is not JSON: %w", err)
+				return nil, errorprefix.Errorf("sources: a line of what it printed is not JSON: %w", err)
 			}
 			item, ok := value.(map[string]any)
 			if !ok {
-				return nil, fmt.Errorf("a line of what it printed is not a JSON object")
+				return nil, errorprefix.Errorf("sources: a line of what it printed is not a JSON object")
 			}
 			items = append(items, item)
 		}
@@ -78,19 +79,19 @@ func parseOutput(shape Parsing, output []byte) (*parsed, error) {
 	case "json":
 		value, err := decodeJson(output)
 		if err != nil {
-			return nil, fmt.Errorf("what it printed is not JSON: %w", err)
+			return nil, errorprefix.Errorf("sources: what it printed is not JSON: %w", err)
 		}
 		items, found := itemsAt(value, shape.Items)
 		return &parsed{items: items, response: value, isItemsMissing: !found}, nil
 	case "xml":
 		value, err := decodeXml(output)
 		if err != nil {
-			return nil, fmt.Errorf("what it answered is not XML: %w", err)
+			return nil, errorprefix.Errorf("sources: what it answered is not XML: %w", err)
 		}
 		items, found := itemsAt(value, shape.Items)
 		return &parsed{items: items, response: value, isItemsMissing: !found}, nil
 	}
-	return nil, fmt.Errorf("%q is not a way of reading output", shape.Kind)
+	return nil, errorprefix.Errorf("sources: %q is not a way of reading output", shape.Kind)
 }
 
 // decodeJson keeps numbers as they were written, so an identifier or a
