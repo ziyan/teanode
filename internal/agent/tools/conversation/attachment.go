@@ -2,13 +2,13 @@ package conversation
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // readAttachment is a file the person attached, read a page at a time: a turn
@@ -19,10 +19,10 @@ import (
 func readAttachment(ctx context.Context, run tools.Run, arguments conversationArguments) (*tools.Result, error) {
 	attachmentId := strings.TrimSpace(arguments.AgentAttachmentID)
 	if attachmentId == "" {
-		return nil, fmt.Errorf("read_attachment needs the agent_attachment_id of a file, which the message it came with gives")
+		return nil, errorprefix.Errorf("conversation: read_attachment needs the agent_attachment_id of a file, which the message it came with gives")
 	}
 	if arguments.Offset < 0 {
-		return nil, fmt.Errorf("offset is 0 or the next_offset of the part before")
+		return nil, errorprefix.Errorf("conversation: offset is 0 or the next_offset of the part before")
 	}
 	var attachment *models.AgentAttachment
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -34,7 +34,7 @@ func readAttachment(ctx context.Context, run tools.Run, arguments conversationAr
 	// Somebody else's file is not theirs to read, and an id that is not a
 	// file reads the same way from here.
 	if attachment == nil || attachment.AgentID != run.Agent().ID {
-		return nil, fmt.Errorf("there is no file with the agent_attachment_id %q", attachmentId)
+		return nil, errorprefix.Errorf("conversation: there is no file with the agent_attachment_id %q", attachmentId)
 	}
 	answer := map[string]any{"agent_attachment_id": attachment.ID, "name": attachment.Name, "content_type": attachment.ContentType}
 	if attachment.Text == "" {

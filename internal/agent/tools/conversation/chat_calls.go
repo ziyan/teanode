@@ -2,11 +2,11 @@ package conversation
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/agent/tools/operator"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Calls in a chat, read through the same operations the dashboard and the
@@ -44,7 +44,7 @@ func runCallAction(ctx context.Context, arguments conversationArguments) (*tools
 	case "list_calls":
 		conversationId := strings.TrimSpace(arguments.ConversationID)
 		if conversationId == "" {
-			return nil, fmt.Errorf("list_calls needs the conversation_id of a chat, which list gives")
+			return nil, errorprefix.Errorf("conversation: list_calls needs the conversation_id of a chat, which list gives")
 		}
 		if result, err = listCalls(ctx, conversationId, arguments); err != nil {
 			return nil, err
@@ -52,13 +52,13 @@ func runCallAction(ctx context.Context, arguments conversationArguments) (*tools
 	case "read_call":
 		callId := strings.TrimSpace(arguments.CallID)
 		if callId == "" {
-			return nil, fmt.Errorf("read_call needs the call_id, which list_calls gives")
+			return nil, errorprefix.Errorf("conversation: read_call needs the call_id, which list_calls gives")
 		}
 		if result, err = operator.Execute(ctx, documentReadChatCall, map[string]any{"callId": callId}); err != nil {
 			return nil, err
 		}
 	default:
-		return nil, fmt.Errorf("%q is not an action on calls", arguments.Action)
+		return nil, errorprefix.Errorf("conversation: %q is not an action on calls", arguments.Action)
 	}
 	answer, err := tools.JSONResult(result)
 	if err != nil {
