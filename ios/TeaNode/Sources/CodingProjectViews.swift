@@ -32,6 +32,9 @@ struct CodingProjectScreen: View {
                             .accessibilityIdentifier("coding-project-placeholder")
                         ProgressView().frame(maxWidth: .infinity)
                     }
+                } else if Self.isWorkShownAlone {
+                    sinceSection(teamProject)
+                    workSections
                 } else {
                     Section {
                         CodingProjectOverview(teamProject: teamProject, isDetailed: true)
@@ -61,10 +64,6 @@ struct CodingProjectScreen: View {
                 }
             }
         }
-        #if DEBUG
-            // The tables of its work are at the end of a long page: a screenshot opens there.
-            .defaultScrollAnchor(DemoServer.screen == "coding-project-work" ? .bottom : nil)
-        #endif
         .navigationTitle(Text(verbatim: teamProject?.project.projectName ?? ""))
         .refreshable {
             await model.load()
@@ -126,6 +125,16 @@ struct CodingProjectScreen: View {
         } catch {
             if (error as? URLError)?.code != .cancelled, read == nil { problemText = app.describe(error) }
         }
+    }
+
+    /// The tables of its work are at the end of a long page, which a
+    /// screenshot does not reach: one screen of the demo shows them alone.
+    private static var isWorkShownAlone: Bool {
+        #if DEBUG
+            DemoServer.screen == "coding-project-work"
+        #else
+            false
+        #endif
     }
 
     // MARK: What happened
