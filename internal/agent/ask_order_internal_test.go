@@ -129,7 +129,7 @@ func TestSpentBudgetDoesNotStoreAnUnattendedPrompt(t *testing.T) {
 			t.Fatalf("PutAgentUsage: %s", err)
 		}
 	})
-	for _, kind := range []string{"headless", "unattended"} {
+	for _, kind := range []string{"headless", "unattended", "agent's own"} {
 		t.Run(kind, func(t *testing.T) {
 			conversation := turnOrderConversation(t, database, run.Agent.ID)
 			settings := &AskSettings{
@@ -138,6 +138,9 @@ func TestSpentBudgetDoesNotStoreAnUnattendedPrompt(t *testing.T) {
 			}
 			settings.Headless = kind == "headless"
 			settings.isUnattended = kind == "unattended"
+			if kind == "agent's own" {
+				settings.Message = models.BackgroundWorkMarker + " Continue a background task"
+			}
 			turn, err := worker.Ask(settings)
 			if err != nil {
 				t.Fatalf("Ask: %s", err)

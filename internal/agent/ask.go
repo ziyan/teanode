@@ -1352,7 +1352,7 @@ func (self *AskRun) turn() error {
 	var savedTurn *models.AgentMessage
 	var budgetDeferral *Deferral
 	if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-		isPersonTurn := !settings.Headless && !settings.isUnattended && !settings.isAnsweringChatMessage()
+		isPersonTurn := !settings.Headless && !settings.isUnattended && !settings.isAnsweringChatMessage() && !models.IsOwnTurn(settings.Message)
 		if !isPersonTurn {
 			if err := RequireBudget(tx, configuration, settings.Agent, settings.Owner, time.Now()); err != nil {
 				return err
