@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestEvaluateScenarioFailureKeepsCLIText(test *testing.T) {
+func TestEvaluateScenarioFailureKeepsCommandLineText(test *testing.T) {
 	test.Parallel()
 	directory := test.TempDir()
 	modelsFile := filepath.Join(directory, "models.yaml")

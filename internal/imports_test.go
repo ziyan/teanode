@@ -15,7 +15,7 @@ import (
 
 const internalImportPrefix = "github.com/ziyan/teanode/internal/"
 const importRulesDocument = "docs/planning/engineering-cleanup-execplan.md, Milestone 3"
-const remainingImportDirectionExceptionCount = 1
+const remainingImportDirectionExceptionCount = 0
 
 // Each row lists the other internal package families this foundation may use.
 var allowedInternalImports = map[string][]string{
@@ -34,9 +34,7 @@ type importDirection struct {
 }
 
 // Remove an exception when its import moves to a caller or a shared package.
-var importDirectionExceptions = map[importDirection]string{
-	{"db", "finance"}: "finance methods still use finance types and arithmetic",
-}
+var importDirectionExceptions = map[importDirection]string{}
 
 func TestImportDirections(test *testing.T) {
 	if len(importDirectionExceptions) != remainingImportDirectionExceptionCount {

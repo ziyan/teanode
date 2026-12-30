@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/ziyan/teanode/internal/models"
+	financemodel "github.com/ziyan/teanode/internal/models/finance"
 )
 
 // inventedGroceryReceipt is shaped like a grocery receipt: food taxed
@@ -110,7 +111,7 @@ func TestCheckReceiptTakesFeesOnEitherSideOfTheSubtotal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CheckReceipt: %s", err)
 	}
-	if receiptCheckState != models.ReceiptCheckStateBalanced || checkDifferenceAmount != "0" || !order.IsFeeAfterSubtotal || !IsReceiptFeeAfterSubtotal(order) {
+	if receiptCheckState != models.ReceiptCheckStateBalanced || checkDifferenceAmount != "0" || !order.IsFeeAfterSubtotal || !financemodel.IsReceiptFeeAfterSubtotal(order) {
 		t.Fatalf("shipping after the subtotal balances, after it: %s %s %v", receiptCheckState, checkDifferenceAmount, order.IsFeeAfterSubtotal)
 	}
 
@@ -123,10 +124,10 @@ func TestCheckReceiptTakesFeesOnEitherSideOfTheSubtotal(t *testing.T) {
 	grocery.ReceiptLines[6].LineNumber, grocery.ReceiptLines[7].LineNumber = 7, 8
 	grocery.SubtotalAmount, grocery.TotalAmount = "16.39", "17.07"
 	if receiptCheckState, checkDifferenceAmount, err := CheckReceipt(grocery); err != nil || receiptCheckState != models.ReceiptCheckStateBalanced ||
-		grocery.IsFeeAfterSubtotal || IsReceiptFeeAfterSubtotal(grocery) {
+		grocery.IsFeeAfterSubtotal || financemodel.IsReceiptFeeAfterSubtotal(grocery) {
 		t.Fatalf("a bag fee before the subtotal balances, before it: %s %s %v %v", receiptCheckState, checkDifferenceAmount, grocery.IsFeeAfterSubtotal, err)
 	}
-	if IsReceiptFeeAfterSubtotal(inventedGroceryReceipt()) {
+	if financemodel.IsReceiptFeeAfterSubtotal(inventedGroceryReceipt()) {
 		t.Fatalf("a receipt with no fees has none after its subtotal")
 	}
 

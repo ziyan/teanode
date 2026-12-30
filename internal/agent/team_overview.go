@@ -359,19 +359,24 @@ func ownerOf(tx db.Transaction, agentId string) (*models.User, error) {
 // knownProjectWork is what was read last of a project's pull and merge requests,
 // without asking for them again.
 func (self *Agent) knownProjectWork(agentId string, project *models.CodingProject, sessions []*TeamSession, since time.Time) []*TeamWorkItem {
-	var works []*computer.RepositoryWork
-	self.teamMutex.Lock()
-	for _, repositoryUrl := range repositoriesOf(project, sessions) {
-		if kept := self.teamWork[agentId+"\x00"+repositoryUrl]; kept != nil && kept.work != nil {
-			works = append(works, kept.work)
-		}
-	}
-	self.teamMutex.Unlock()
+	repositoryWorks := self.knownRepositoryWorks(agentId, repositoriesOf(project, sessions))
 	var items []*TeamWorkItem
-	for _, work := range works {
+	for _, work := range repositoryWorks {
 		items = append(items, workItemsOf(work, sessions, since)...)
 	}
 	return items
+}
+
+func (self *Agent) knownRepositoryWorks(agentId string, repositoryUrls []string) []*computer.RepositoryWork {
+	self.teamMutex.Lock()
+	defer self.teamMutex.Unlock()
+	var repositoryWorks []*computer.RepositoryWork
+	for _, repositoryUrl := range repositoryUrls {
+		if kept := self.teamWork[agentId+"\x00"+repositoryUrl]; kept != nil && kept.work != nil {
+			repositoryWorks = append(repositoryWorks, kept.work)
+		}
+	}
+	return repositoryWorks
 }
 
 // midnightOf is when the day began on the person's clock.
