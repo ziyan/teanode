@@ -599,13 +599,13 @@ func (self *transaction) ListRecordingsSpokenByContact(userId string, addressBoo
 			return nil, false, err
 		}
 	}
-	recordingsByID := map[string]*models.Recording{}
+	recordingsById := map[string]*models.Recording{}
 	for _, row := range rows {
-		recordingsByID[row.ID] = recordingFromModel(row)
+		recordingsById[row.ID] = recordingFromModel(row)
 	}
 	spoken := make([]*RecordingSpokenByContact, 0, len(counts))
 	for _, count := range counts {
-		if recording := recordingsByID[count.RecordingID]; recording != nil {
+		if recording := recordingsById[count.RecordingID]; recording != nil {
 			spoken = append(spoken, &RecordingSpokenByContact{Recording: recording, SpokenPassageCount: count.SpokenPassageCount})
 		}
 	}

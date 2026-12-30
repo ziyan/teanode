@@ -255,12 +255,12 @@ func (self *recordLinkPass) put(tx db.Transaction, link *models.AgentRecordLink)
 // buildAddressIndex finds the page each address belongs to: the addresses a
 // person page goes by are those of its name and aliases and those of the
 // card it is linked to, and an address two pages go by belongs to neither.
-func (self *recordLinkPass) buildAddressIndex(cardsByID map[string]*models.Contact) {
+func (self *recordLinkPass) buildAddressIndex(cardsById map[string]*models.Contact) {
 	owners := map[string][]*models.AgentNode{}
 	for _, page := range self.people {
 		seen := map[string]bool{}
 		candidates := append([]string{page.Name}, page.Aliases...)
-		if card := cardsByID[page.ContactID]; card != nil {
+		if card := cardsById[page.ContactID]; card != nil {
 			candidates = append(candidates, card.Emails...)
 		}
 		for _, candidate := range candidates {
@@ -314,11 +314,11 @@ func linkContactsOfPeople(ctx context.Context, run *Run, pass *recordLinkPass) e
 		if err != nil {
 			return err
 		}
-		cardsByID := make(map[string]*models.Contact, len(cards))
+		cardsById := make(map[string]*models.Contact, len(cards))
 		cardsByAddress := map[string][]*models.Contact{}
 		cardsByName := map[string][]*models.Contact{}
 		for _, card := range cards {
-			cardsByID[card.ID] = card
+			cardsById[card.ID] = card
 			seen := map[string]bool{}
 			for _, address := range card.Emails {
 				if key := normalizedAddress(address); key != "" && !seen[key] {
@@ -330,7 +330,7 @@ func linkContactsOfPeople(ctx context.Context, run *Run, pass *recordLinkPass) e
 				cardsByName[key] = append(cardsByName[key], card)
 			}
 		}
-		pass.buildAddressIndex(cardsByID)
+		pass.buildAddressIndex(cardsById)
 		pagesNamed := pagesByName(pass.people)
 		hasContactLink := pagesWithContactLink(pass)
 
@@ -428,11 +428,11 @@ func (self *recordLinkPass) ensureAddressIndex(tx db.Transaction) error {
 	if err != nil {
 		return err
 	}
-	cardsByID := make(map[string]*models.Contact, len(cards))
+	cardsById := make(map[string]*models.Contact, len(cards))
 	for _, card := range cards {
-		cardsByID[card.ID] = card
+		cardsById[card.ID] = card
 	}
-	self.buildAddressIndex(cardsByID)
+	self.buildAddressIndex(cardsById)
 	return nil
 }
 
@@ -498,22 +498,22 @@ func linkRecordingTurns(tx db.Transaction, pass *recordLinkPass, recording *mode
 			return err
 		}
 		for _, segment := range segments {
-			identityID := ""
+			identityId := ""
 			if segment.HasUserConfirmedSpeaker {
-				identityID = segment.EffectiveSpeakerIdentityID
+				identityId = segment.EffectiveSpeakerIdentityID
 			}
-			if pageByIdentity[identityID] == nil {
+			if pageByIdentity[identityId] == nil {
 				current = nil
 				continue
 			}
-			if current != nil && current.identityID == identityID && current.transcriptRunID == segment.RecordingTranscriptRunID &&
+			if current != nil && current.identityID == identityId && current.transcriptRunID == segment.RecordingTranscriptRunID &&
 				segment.SegmentStartMS-current.endMS <= recordLinksTurnGapMS {
 				if segment.SegmentEndMS > current.endMS {
 					current.endMS = segment.SegmentEndMS
 				}
 				continue
 			}
-			current = &turnOfSegments{identityID: identityID, transcriptRunID: segment.RecordingTranscriptRunID,
+			current = &turnOfSegments{identityID: identityId, transcriptRunID: segment.RecordingTranscriptRunID,
 				startMS: segment.SegmentStartMS, endMS: segment.SegmentEndMS}
 			turns = append(turns, current)
 		}

@@ -104,12 +104,12 @@ func runRecordingAction(ctx context.Context, command *cli.Command) error {
 			inputFields[fieldName] = command.String(flagName)
 		}
 	}
-	argumentsJSON, err := json.Marshal(inputFields)
+	argumentsJson, err := json.Marshal(inputFields)
 	if err != nil {
 		return err
 	}
 	var arguments client.RecordingActionArguments
-	if err := json.Unmarshal(argumentsJSON, &arguments); err != nil {
+	if err := json.Unmarshal(argumentsJson, &arguments); err != nil {
 		return err
 	}
 	operationName, variables, err := client.RecordingAction(arguments)

@@ -66,7 +66,7 @@ func roundToTenth(degrees float64) string {
 // day that is over, the forecast for today. The place is rounded to a tenth of
 // a degree before it is sent. A day the service has no values for yet (the
 // archive lags a few days behind) is an error, so that it is asked again.
-func FetchWeather(ctx context.Context, client *http.Client, baseURLs WeatherURLs, latitude, longitude float64, day, timeZone string, isToday bool) (*models.JournalWeather, error) {
+func FetchWeather(ctx context.Context, client *http.Client, baseUrls WeatherURLs, latitude, longitude float64, day, timeZone string, isToday bool) (*models.JournalWeather, error) {
 	if _, err := ParseDay(day); err != nil {
 		return nil, err
 	}
@@ -76,9 +76,9 @@ func FetchWeather(ctx context.Context, client *http.Client, baseURLs WeatherURLs
 	if client == nil {
 		client = safefetch.Client()
 	}
-	base := baseURLs.ArchiveURL
+	base := baseUrls.ArchiveURL
 	if isToday {
-		base = baseURLs.ForecastURL
+		base = baseUrls.ForecastURL
 	}
 	target, err := url.Parse(base)
 	if err != nil {

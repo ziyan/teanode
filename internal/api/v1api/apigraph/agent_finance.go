@@ -1622,7 +1622,7 @@ func (self *graph) FinanceTransactions(ctx context.Context, arguments FinanceTra
 // of the rows but the id when the id is all that is selected of them, as
 // Select all reads them. A query whose fields cannot be followed gets
 // everything.
-func financeTransactionsSelection(ctx context.Context) (shouldCountTotal bool, shouldReadIDsOnly bool) {
+func financeTransactionsSelection(ctx context.Context) (shouldCountTotal bool, shouldReadIdsOnly bool) {
 	fieldNames, isKnown := graphapi.SelectedFieldNames(ctx)
 	if !isKnown {
 		return true, false
@@ -1632,10 +1632,10 @@ func financeTransactionsSelection(ctx context.Context) (shouldCountTotal bool, s
 	if !isKnown {
 		return shouldCountTotal, false
 	}
-	shouldReadIDsOnly = !slices.ContainsFunc(rowFieldNames, func(fieldName string) bool {
+	shouldReadIdsOnly = !slices.ContainsFunc(rowFieldNames, func(fieldName string) bool {
 		return fieldName != "id" && fieldName != "__typename"
 	})
-	return shouldCountTotal, shouldReadIDsOnly
+	return shouldCountTotal, shouldReadIdsOnly
 }
 
 func (self *graph) FinanceTrades(ctx context.Context, arguments FinanceTradesArguments) (*FinanceTradePageView, error) {

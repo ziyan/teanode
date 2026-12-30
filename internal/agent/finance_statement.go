@@ -408,8 +408,8 @@ func StatementFilesOf(headers []string, body []byte) []*StatementFile {
 		if err != nil {
 			return nil
 		}
-		isNamedOFX := statementFileExtensions[strings.ToLower(filepath.Ext(fileName))]
-		if !isNamedOFX && !ofx.IsOFX(content) {
+		isNamedOfx := statementFileExtensions[strings.ToLower(filepath.Ext(fileName))]
+		if !isNamedOfx && !ofx.IsOFX(content) {
 			return nil
 		}
 		if fileName == "" {

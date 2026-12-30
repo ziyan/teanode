@@ -121,7 +121,7 @@ func (self *component) start(response http.ResponseWriter, request *http.Request
 	// Where to land afterwards: a path on this site and nothing else, so
 	// the sign-in cannot be used to send somebody elsewhere.
 	returnTo := safeReturn(request.URL.Query().Get("return"))
-	authURL, cookie, err := self.service.Begin(request.Context(), *provider, self.redirectURL(request, provider.ID), returnTo)
+	authUrl, cookie, err := self.service.Begin(request.Context(), *provider, self.redirectURL(request, provider.ID), returnTo)
 	if err != nil {
 		log.Errorf("cannot start single sign-on with %q: %s", provider.ID, err)
 		http.Error(response, "the identity provider could not be reached", http.StatusBadGateway)
@@ -142,7 +142,7 @@ func (self *component) start(response http.ResponseWriter, request *http.Request
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
 	})
-	http.Redirect(response, request, authURL, http.StatusFound)
+	http.Redirect(response, request, authUrl, http.StatusFound)
 }
 
 func (self *component) callback(response http.ResponseWriter, request *http.Request) {

@@ -59,11 +59,11 @@ type relayComponent struct {
 
 	// buildAPNs makes the client that reaches Apple; a test points it at a
 	// server of its own.
-	buildAPNs func(keyID, teamID, topic, keyPEM string) (*push.APNs, error)
+	buildAPNs func(keyId, teamId, topic, keyPem string) (*push.APNs, error)
 
 	// buildFCM makes the client that reaches Firebase from the service
 	// account's JSON; a test points it at a server of its own.
-	buildFCM func(serviceAccountJSON string) (*push.FCM, error)
+	buildFCM func(serviceAccountJson string) (*push.FCM, error)
 
 	mutex sync.Mutex
 	// relay is built from the configuration it was built for, and rebuilt

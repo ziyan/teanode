@@ -90,11 +90,11 @@ func (self *graph) ReadRecordingTranscriptTimeline(ctx context.Context, argument
 // it was merged into: the list is on every page, and a long recording's merges
 // would otherwise be found only by reading every passage for one.
 func labelMergedTemporarySpeakers(temporarySpeakers []*models.RecordingTemporarySpeaker) {
-	labelsByID := map[string]string{}
+	labelsById := map[string]string{}
 	for _, temporarySpeaker := range temporarySpeakers {
-		labelsByID[temporarySpeaker.ID] = temporarySpeaker.SpeakerLabel
+		labelsById[temporarySpeaker.ID] = temporarySpeaker.SpeakerLabel
 	}
 	for _, temporarySpeaker := range temporarySpeakers {
-		temporarySpeaker.MergedIntoSpeakerLabel = labelsByID[temporarySpeaker.MergedIntoTemporarySpeakerID]
+		temporarySpeaker.MergedIntoSpeakerLabel = labelsById[temporarySpeaker.MergedIntoTemporarySpeakerID]
 	}
 }

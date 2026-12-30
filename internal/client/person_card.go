@@ -233,21 +233,21 @@ func ReadPersonCard(ctx context.Context, connection Executor, userId, addressBoo
 // FindCirclePersonID turns what the command line speaks in, a username or an
 // account's identifier, into the identifier the schema takes, from everybody
 // the signed-in account shares a circle with.
-func FindCirclePersonID(ctx context.Context, connection Executor, usernameOrID string) (string, error) {
-	usernameOrID = strings.TrimSpace(usernameOrID)
+func FindCirclePersonID(ctx context.Context, connection Executor, usernameOrId string) (string, error) {
+	usernameOrId = strings.TrimSpace(usernameOrId)
 	people, err := ListCirclePeople(ctx, connection)
 	if err != nil {
 		return "", err
 	}
 	for _, person := range people {
-		if strings.EqualFold(person.Username, usernameOrID) {
+		if strings.EqualFold(person.Username, usernameOrId) {
 			return person.UserID, nil
 		}
 	}
 	for _, person := range people {
-		if person.UserID == usernameOrID {
+		if person.UserID == usernameOrId {
 			return person.UserID, nil
 		}
 	}
-	return "", fmt.Errorf("client: nobody called %q shares a circle with you", usernameOrID)
+	return "", fmt.Errorf("client: nobody called %q shares a circle with you", usernameOrId)
 }

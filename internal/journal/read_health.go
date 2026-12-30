@@ -185,12 +185,12 @@ func stepsByHour(samples []*models.HealthSample, location *time.Location) []int 
 }
 
 // metadataNumber reads one number out of a reading's metadata.
-func metadataNumber(metadataJSON, key string) (float64, bool) {
-	if metadataJSON == "" {
+func metadataNumber(metadataJson, key string) (float64, bool) {
+	if metadataJson == "" {
 		return 0, false
 	}
 	var metadata map[string]any
-	if err := json.Unmarshal([]byte(metadataJSON), &metadata); err != nil {
+	if err := json.Unmarshal([]byte(metadataJson), &metadata); err != nil {
 		return 0, false
 	}
 	value, isNumber := metadata[key].(float64)

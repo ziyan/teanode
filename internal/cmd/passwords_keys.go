@@ -208,22 +208,22 @@ func loadPasswordsKnownKeys(command *cli.Command) (*passwordsKnownKeys, error) {
 }
 
 // lookup is what is known of a person, nil if nothing.
-func (self *passwordsKnownKeys) lookup(userID string) *passwordsKnownKey {
-	return self.file.Servers[self.server][userID]
+func (self *passwordsKnownKeys) lookup(userId string) *passwordsKnownKey {
+	return self.file.Servers[self.server][userId]
 }
 
 // knownKey is the key this computer uses for somebody, empty if it has seen
 // none.
-func (self *passwordsKnownKeys) knownKey(userID string) string {
-	if known := self.lookup(userID); known != nil {
+func (self *passwordsKnownKeys) knownKey(userId string) string {
+	if known := self.lookup(userId); known != nil {
 		return known.PublicKey
 	}
 	return ""
 }
 
 // isCompared is whether the person marked the key used for somebody as compared.
-func (self *passwordsKnownKeys) isCompared(userID string) bool {
-	known := self.lookup(userID)
+func (self *passwordsKnownKeys) isCompared(userId string) bool {
+	known := self.lookup(userId)
 	return known != nil && known.PublicKey != "" && known.ComparedAt != nil
 }
 
@@ -242,12 +242,12 @@ const (
 // rememberKey records the key the server hands out for somebody: the first one
 // seen is kept, and a different one replaces it (and clears the mark that the
 // old one was compared). It says which of the three happened.
-func (self *passwordsKnownKeys) rememberKey(userID, username, name, publicKey string) (keyOutcome, error) {
-	if self.knownKey(userID) == publicKey {
+func (self *passwordsKnownKeys) rememberKey(userId, username, name, publicKey string) (keyOutcome, error) {
+	if self.knownKey(userId) == publicKey {
 		return keyUnchanged, nil
 	}
 	outcome := keyFirstSeen
-	err := self.update(userID, func(known *passwordsKnownKey) {
+	err := self.update(userId, func(known *passwordsKnownKey) {
 		moment := time.Now().Truncate(time.Second)
 		outcome = keyFirstSeen
 		if known.PublicKey != "" {
@@ -272,8 +272,8 @@ func (self *passwordsKnownKeys) rememberKey(userID, username, name, publicKey st
 
 // markCompared records that the person compared the safety code of this key
 // with the other person. The key becomes the one used for them.
-func (self *passwordsKnownKeys) markCompared(userID, username, name, publicKey string) error {
-	return self.update(userID, func(known *passwordsKnownKey) {
+func (self *passwordsKnownKeys) markCompared(userId, username, name, publicKey string) error {
+	return self.update(userId, func(known *passwordsKnownKey) {
 		moment := time.Now().Truncate(time.Second)
 		if username != "" {
 			known.Username = username
@@ -289,8 +289,8 @@ func (self *passwordsKnownKeys) markCompared(userID, username, name, publicKey s
 
 // item is what this computer remembers of an item the person owns, a copy
 // that is empty if nothing is.
-func (self *passwordsKnownKeys) item(itemID string) passwordsKnownItem {
-	if known := self.file.Items[self.server][itemID]; known != nil {
+func (self *passwordsKnownKeys) item(itemId string) passwordsKnownItem {
+	if known := self.file.Items[self.server][itemId]; known != nil {
 		copied := *known
 		copied.SealedForUserIDs = slices.Clone(known.SealedForUserIDs)
 		return copied
@@ -300,9 +300,9 @@ func (self *passwordsKnownKeys) item(itemID string) passwordsKnownItem {
 
 // updateItem changes what is remembered of one item. Nothing is written when
 // the change leaves it as it was.
-func (self *passwordsKnownKeys) updateItem(itemID string, change func(known *passwordsKnownItem)) error {
-	before := self.item(itemID)
-	after := self.item(itemID)
+func (self *passwordsKnownKeys) updateItem(itemId string, change func(known *passwordsKnownItem)) error {
+	before := self.item(itemId)
+	after := self.item(itemId)
 	change(&after)
 	if reflect.DeepEqual(before, after) {
 		return nil
@@ -311,25 +311,25 @@ func (self *passwordsKnownKeys) updateItem(itemID string, change func(known *pas
 		if current.Items[self.server] == nil {
 			current.Items[self.server] = map[string]*passwordsKnownItem{}
 		}
-		known := current.Items[self.server][itemID]
+		known := current.Items[self.server][itemId]
 		if known == nil {
 			known = &passwordsKnownItem{}
-			current.Items[self.server][itemID] = known
+			current.Items[self.server][itemId] = known
 		}
 		change(known)
 	})
 }
 
 // update changes one person's record.
-func (self *passwordsKnownKeys) update(userID string, change func(known *passwordsKnownKey)) error {
+func (self *passwordsKnownKeys) update(userId string, change func(known *passwordsKnownKey)) error {
 	return self.mutate(func(current *passwordsKnownKeysFile) {
 		if current.Servers[self.server] == nil {
 			current.Servers[self.server] = map[string]*passwordsKnownKey{}
 		}
-		known := current.Servers[self.server][userID]
+		known := current.Servers[self.server][userId]
 		if known == nil {
 			known = &passwordsKnownKey{}
-			current.Servers[self.server][userID] = known
+			current.Servers[self.server][userId] = known
 		}
 		change(known)
 	})
@@ -526,7 +526,7 @@ func (self *passwordsSession) recordOwnerKey(view *client.PasswordItemView) {
 // key the device opened (the item view's itemKey), which the server compares
 // with the item's current one when keys are added to an item; a re-key, whose
 // keys are sealed from the new key in the same call, passes none.
-func (self *passwordsSession) sealItemKeyFor(itemID string, itemKey []byte, sealedItemKey string, recipient *client.PasswordRecipientView) (*client.PasswordItemShareKeyInput, error) {
+func (self *passwordsSession) sealItemKeyFor(itemId string, itemKey []byte, sealedItemKey string, recipient *client.PasswordRecipientView) (*client.PasswordItemShareKeyInput, error) {
 	known, err := self.knownKeys()
 	if err != nil {
 		return nil, err
@@ -538,16 +538,16 @@ func (self *passwordsSession) sealItemKeyFor(itemID string, itemKey []byte, seal
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", recipient.Username, err)
 	}
-	ownerID, err := self.currentUserID()
+	ownerId, err := self.currentUserID()
 	if err != nil {
 		return nil, err
 	}
-	sealed, err := passwords.SealForKeyPair(self.keys.KeyPair, publicKey, itemKey, passwords.ShareData(itemID, ownerID, recipient.UserID))
+	sealed, err := passwords.SealForKeyPair(self.keys.KeyPair, publicKey, itemKey, passwords.ShareData(itemId, ownerId, recipient.UserID))
 	if err != nil {
 		return nil, fmt.Errorf("cannot seal for %s: %w", recipient.Username, err)
 	}
 	return &client.PasswordItemShareKeyInput{
-		ItemID: itemID, RecipientUserID: recipient.UserID, ItemKeyByRecipientKey: sealed.String(), RecipientPublicKey: recipient.PublicKey,
+		ItemID: itemId, RecipientUserID: recipient.UserID, ItemKeyByRecipientKey: sealed.String(), RecipientPublicKey: recipient.PublicKey,
 		ItemKey: sealedItemKey,
 	}, nil
 }

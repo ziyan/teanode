@@ -266,11 +266,11 @@ func (self *graph) callerOf(request *http.Request) mcpCaller {
 	if name == "" {
 		name = "a program"
 	}
-	programID := token.ID
+	programId := token.ID
 	if token.ClientID != "" {
-		programID = token.ClientID
+		programId = token.ClientID
 	}
-	return mcpCaller{name: name, isProgramHeld: token.ClientID != "", programID: programID}
+	return mcpCaller{name: name, isProgramHeld: token.ClientID != "", programID: programId}
 }
 
 // originOf is the address a request reached this server by: https behind a

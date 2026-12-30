@@ -68,8 +68,8 @@ type RelayClient struct {
 
 // NewRelayClient sends to the relay at baseURL, such as
 // https://mail.teanode.com.
-func NewRelayClient(baseURL string) *RelayClient {
-	return &RelayClient{baseURL: baseURL, http: &http.Client{Timeout: 30 * time.Second}}
+func NewRelayClient(baseUrl string) *RelayClient {
+	return &RelayClient{baseURL: baseUrl, http: &http.Client{Timeout: 30 * time.Second}}
 }
 
 // Send asks the relay to deliver a notification.

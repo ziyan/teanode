@@ -40,8 +40,8 @@ var AAGUID = [16]byte{
 
 // NewPasskey makes the credential id and the key of a new passkey. The private
 // key is PKCS#8 DER, which is how it is kept in a login.
-func NewPasskey() (credentialID, privateKey []byte, err error) {
-	credentialID, err = randomBytes(CredentialIDLength)
+func NewPasskey() (credentialId, privateKey []byte, err error) {
+	credentialId, err = randomBytes(CredentialIDLength)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -53,7 +53,7 @@ func NewPasskey() (credentialID, privateKey []byte, err error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("passwords: encode passkey: %w", err)
 	}
-	return credentialID, privateKey, nil
+	return credentialId, privateKey, nil
 }
 
 // passkeyFromScalar is a passkey private key from its 32 byte scalar, so the
@@ -71,8 +71,8 @@ func parsePasskeyPrivateKey(privateKey []byte) (*ecdsa.PrivateKey, error) {
 	if err != nil {
 		return nil, fmt.Errorf("passwords: read passkey: %w", err)
 	}
-	key, isECDSA := parsed.(*ecdsa.PrivateKey)
-	if !isECDSA || key.Curve != elliptic.P256() {
+	key, isEcdsa := parsed.(*ecdsa.PrivateKey)
+	if !isEcdsa || key.Curve != elliptic.P256() {
 		return nil, errors.New("passwords: a passkey is an ES256 (P-256) key")
 	}
 	return key, nil
@@ -119,20 +119,20 @@ func COSEPublicKey(privateKey []byte) ([]byte, error) {
 // AAGUID, the credential id and the COSE public key. The flags are 0x5D (user
 // present, user verified, backup eligible, backup state, attested credential
 // data) when the person was verified, 0x59 when not.
-func RegistrationAuthenticatorData(relyingPartyID string, credentialID, cosePublicKey []byte, isVerified bool) ([]byte, error) {
-	if len(credentialID) == 0 || len(credentialID) > maximumCredentialIDLength {
+func RegistrationAuthenticatorData(relyingPartyId string, credentialId, cosePublicKey []byte, isVerified bool) ([]byte, error) {
+	if len(credentialId) == 0 || len(credentialId) > maximumCredentialIDLength {
 		return nil, errors.New("passwords: a credential id is 1 to 1023 bytes")
 	}
 	flags := flagUserPresent | flagBackupEligible | flagBackupState | flagAttestedCredential
 	if isVerified {
 		flags |= flagUserVerified
 	}
-	relyingPartyHash := sha256.Sum256([]byte(relyingPartyID))
+	relyingPartyHash := sha256.Sum256([]byte(relyingPartyId))
 	authenticatorData := append([]byte(nil), relyingPartyHash[:]...)
 	authenticatorData = append(authenticatorData, flags, 0, 0, 0, 0)
 	authenticatorData = append(authenticatorData, AAGUID[:]...)
-	authenticatorData = append(authenticatorData, byte(len(credentialID)>>8), byte(len(credentialID)))
-	authenticatorData = append(authenticatorData, credentialID...)
+	authenticatorData = append(authenticatorData, byte(len(credentialId)>>8), byte(len(credentialId)))
+	authenticatorData = append(authenticatorData, credentialId...)
 	authenticatorData = append(authenticatorData, cosePublicKey...)
 	return authenticatorData, nil
 }
@@ -156,12 +156,12 @@ func AttestationObject(authenticatorData []byte) []byte {
 // SHA-256 of the relying party id, the flags and a sign count of 0, 37 bytes.
 // The flags are 0x1D (user present, user verified, backup eligible, backup
 // state) when the person was verified, 0x19 when not.
-func AssertionAuthenticatorData(relyingPartyID string, isVerified bool) []byte {
+func AssertionAuthenticatorData(relyingPartyId string, isVerified bool) []byte {
 	flags := flagUserPresent | flagBackupEligible | flagBackupState
 	if isVerified {
 		flags |= flagUserVerified
 	}
-	relyingPartyHash := sha256.Sum256([]byte(relyingPartyID))
+	relyingPartyHash := sha256.Sum256([]byte(relyingPartyId))
 	authenticatorData := append([]byte(nil), relyingPartyHash[:]...)
 	return append(authenticatorData, flags, 0, 0, 0, 0)
 }

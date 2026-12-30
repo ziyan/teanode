@@ -330,7 +330,7 @@ func journalMoodLine(mood *client.JournalMoodView) string {
 
 // journalWeatherLine is the weather as one line: its kind, the lows and
 // highs in the units the person reads, and the rain.
-func journalWeatherLine(weather *client.JournalWeatherView, isUSUnits bool) string {
+func journalWeatherLine(weather *client.JournalWeatherView, isUsUnits bool) string {
 	if weather == nil {
 		return ""
 	}
@@ -339,7 +339,7 @@ func journalWeatherLine(weather *client.JournalWeatherView, isUSUnits bool) stri
 		kind = weather.WeatherKind
 	}
 	low, high, unit := weather.LowCelsius, weather.HighCelsius, "C"
-	if isUSUnits {
+	if isUsUnits {
 		low, high, unit = models.FahrenheitFromCelsius(low), models.FahrenheitFromCelsius(high), "F"
 	}
 	line := fmt.Sprintf("%s, %.0f to %.0f°%s", kind, low, high, unit)
@@ -660,21 +660,21 @@ func runJournalDay(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(view)
 	}
-	isUSUnits := view.Weather != nil && usesUSUnits(ctx, connection)
-	printJournalDay(view, isUSUnits)
+	isUsUnits := view.Weather != nil && usesUSUnits(ctx, connection)
+	printJournalDay(view, isUsUnits)
 	return nil
 }
 
 // printJournalDay prints a day: its mood, weather and numbers, your words,
 // the story, what was chosen and pinned, each source in a line or a few, and
 // the moments in the order they happened.
-func printJournalDay(view *client.JournalDayView, isUSUnits bool) {
+func printJournalDay(view *client.JournalDayView, isUsUnits bool) {
 	fmt.Println(forTerminal(journalDayLabel(view.Day, view.IsToday)))
 	fields := [][2]string{}
 	if line := journalMoodLine(view.Mood); line != "" {
 		fields = append(fields, [2]string{"mood", line})
 	}
-	if line := journalWeatherLine(view.Weather, isUSUnits); line != "" {
+	if line := journalWeatherLine(view.Weather, isUsUnits); line != "" {
 		fields = append(fields, [2]string{"weather", line})
 	}
 	if line := journalFactsLine(view.Facts); line != "" {

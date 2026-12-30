@@ -17,7 +17,7 @@ func NormalizedHost(site string) string {
 }
 
 // hostOf is the host of a site, with its leading "www." dropped or kept.
-func hostOf(site string, shouldDropWWW bool) string {
+func hostOf(site string, shouldDropWww bool) string {
 	text := strings.TrimSpace(site)
 	if strings.IndexFunc(text, isBackslashOrControl) >= 0 {
 		return ""
@@ -58,7 +58,7 @@ func hostOf(site string, shouldDropWWW bool) string {
 	}
 	host := strings.ToLower(text)
 	host = strings.TrimRight(host, ".")
-	if shouldDropWWW && strings.HasPrefix(host, "www.") && strings.Contains(host[len("www."):], ".") {
+	if shouldDropWww && strings.HasPrefix(host, "www.") && strings.Contains(host[len("www."):], ".") {
 		host = host[len("www."):]
 	}
 	if host == "" || strings.ContainsAny(host, " \t\r\n") {
@@ -139,8 +139,8 @@ func IsHostOfSites(sites []string, page string) bool {
 // domain or a name between it and the host). A passkey for "example.com" is
 // used on "login.example.com" but not on "example.com.evil.test", and no
 // passkey is used on a host by way of a public suffix such as "com".
-func IsRelyingPartyOfHost(relyingPartyID, page string) bool {
-	relyingParty := strings.TrimRight(strings.ToLower(strings.TrimSpace(relyingPartyID)), ".")
+func IsRelyingPartyOfHost(relyingPartyId, page string) bool {
+	relyingParty := strings.TrimRight(strings.ToLower(strings.TrimSpace(relyingPartyId)), ".")
 	host := strings.TrimRight(hostOf(page, false), ".")
 	if relyingParty == "" || host == "" {
 		return false

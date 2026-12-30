@@ -20,7 +20,7 @@ import (
 // is read by that reader exactly as a source without a type is -- the
 // type is how it was added and what its form shows -- and any other is
 // read by running the type on the source's computer.
-func (self *graph) applySourceType(ctx context.Context, tx db.Transaction, source *models.AgentKnowledgeSource, name string, settingsJSON json.RawMessage) error {
+func (self *graph) applySourceType(ctx context.Context, tx db.Transaction, source *models.AgentKnowledgeSource, name string, settingsJson json.RawMessage) error {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if name == "" {
 		name = source.Specification.Type
@@ -36,7 +36,7 @@ func (self *graph) applySourceType(ctx context.Context, tx db.Transaction, sourc
 	if err != nil {
 		return errorprefix.Errorf("apigraph: the installed %s cannot be read: %w", name, err)
 	}
-	given := settingsJSON
+	given := settingsJson
 	if len(bytes.TrimSpace(given)) == 0 || string(bytes.TrimSpace(given)) == "null" {
 		// Settings not given keep what the source had, for its own type.
 		given = nil

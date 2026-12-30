@@ -50,19 +50,19 @@ const answerSegmentsAtOnce = 4
 const cueSegmentsAtOnce = 3
 
 // isCueSegment says a piece is one of the client's cues, by its id.
-func isCueSegment(answerSegmentID string) bool {
-	return strings.HasPrefix(answerSegmentID, "cue-") || strings.HasPrefix(answerSegmentID, "backchannel-")
+func isCueSegment(answerSegmentId string) bool {
+	return strings.HasPrefix(answerSegmentId, "cue-") || strings.HasPrefix(answerSegmentId, "backchannel-")
 }
 
 // hasRoomToSpeak says whether another piece may be spoken beside those
 // being spoken: answer pieces and cues each within their own bound.
-func hasRoomToSpeak(answerSegmentID string, speakingIDs []string) bool {
+func hasRoomToSpeak(answerSegmentId string, speakingIds []string) bool {
 	sameKindCount, sameKindLimit := 0, answerSegmentsAtOnce
-	if isCueSegment(answerSegmentID) {
+	if isCueSegment(answerSegmentId) {
 		sameKindLimit = cueSegmentsAtOnce
 	}
-	for _, speakingID := range speakingIDs {
-		if isCueSegment(speakingID) == isCueSegment(answerSegmentID) {
+	for _, speakingId := range speakingIds {
+		if isCueSegment(speakingId) == isCueSegment(answerSegmentId) {
 			sameKindCount++
 		}
 	}
@@ -485,29 +485,29 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 	}
 	var speakingMutex sync.Mutex
 	speaking := map[string]*speakingPiece{}
-	speak := func(answerSegmentID, answerText string) {
+	speak := func(answerSegmentId, answerText string) {
 		// Dictation puts words in a box; nothing answers it.
 		if isDictation {
-			_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentID, ErrorMessage: "dictation has no answers to read"})
+			_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentId, ErrorMessage: "dictation has no answers to read"})
 			return
 		}
 		speechContext, piece := func() (context.Context, *speakingPiece) {
 			speakingMutex.Lock()
 			defer speakingMutex.Unlock()
-			speakingIDs := make([]string, 0, len(speaking))
-			for speakingID := range speaking {
-				speakingIDs = append(speakingIDs, speakingID)
+			speakingIds := make([]string, 0, len(speaking))
+			for speakingId := range speaking {
+				speakingIds = append(speakingIds, speakingId)
 			}
-			if _, isSpeaking := speaking[answerSegmentID]; isSpeaking || answerSegmentID == "" || !hasRoomToSpeak(answerSegmentID, speakingIDs) {
+			if _, isSpeaking := speaking[answerSegmentId]; isSpeaking || answerSegmentId == "" || !hasRoomToSpeak(answerSegmentId, speakingIds) {
 				return nil, nil
 			}
 			speechContext, cancelSpeech := context.WithCancel(ctx)
 			piece := &speakingPiece{cancel: cancelSpeech}
-			speaking[answerSegmentID] = piece
+			speaking[answerSegmentId] = piece
 			return speechContext, piece
 		}()
 		if piece == nil {
-			_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentID, ErrorMessage: "too many pieces of an answer at once"})
+			_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentId, ErrorMessage: "too many pieces of an answer at once"})
 			return
 		}
 		go func() {
@@ -518,12 +518,12 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 				defer speakingMutex.Unlock()
 				// Unless a cancellation already let it go, and the id was
 				// asked for again since.
-				if speaking[answerSegmentID] == piece {
-					delete(speaking, answerSegmentID)
+				if speaking[answerSegmentId] == piece {
+					delete(speaking, answerSegmentId)
 				}
 			}()
 			if err := requireBudget(); err != nil {
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentID, ErrorMessage: errorprefix.ForPerson(err)})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentId, ErrorMessage: errorprefix.ForPerson(err)})
 				return
 			}
 			// The person's voice as it is now: they may change it mid-call.
@@ -535,7 +535,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 			})
 			pieceSettings.SpeechVoice = speechVoiceOf(self.config.Current(), current)
 			usage, err := voice.Speak(speechContext, &pieceSettings, answerText, func(pcm []byte) error {
-				return socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudio, AnswerSegmentID: answerSegmentID, AnswerAudio: pcm})
+				return socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudio, AnswerSegmentID: answerSegmentId, AnswerAudio: pcm})
 			})
 			if usage == nil && speechContext.Err() != nil {
 				// Cut short, the provider says nothing of what it cost, and
@@ -550,21 +550,21 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 				// Cancelled: the drawer has moved on and wants nothing more.
 			case err != nil:
 				log.Warningf("%s's answer could not be spoken: %s", username, err)
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentID, ErrorMessage: errorprefix.ForPerson(err)})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentId, ErrorMessage: errorprefix.ForPerson(err)})
 			default:
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioDone, AnswerSegmentID: answerSegmentID})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioDone, AnswerSegmentID: answerSegmentId})
 			}
 		}()
 	}
-	cancelSpeaking := func(answerSegmentIDs []string) {
+	cancelSpeaking := func(answerSegmentIds []string) {
 		speakingMutex.Lock()
 		defer speakingMutex.Unlock()
-		for _, answerSegmentID := range answerSegmentIDs {
-			if piece, isSpeaking := speaking[answerSegmentID]; isSpeaking {
+		for _, answerSegmentId := range answerSegmentIds {
+			if piece, isSpeaking := speaking[answerSegmentId]; isSpeaking {
 				piece.cancel()
 				// Its room is free now, not when its request gives up: the
 				// pieces of the next answer come at once.
-				delete(speaking, answerSegmentID)
+				delete(speaking, answerSegmentId)
 			}
 		}
 	}

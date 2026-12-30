@@ -78,8 +78,8 @@ func (self *graph) SetUpAssistant(ctx context.Context, arguments SetUpAssistantA
 		return nil, fmt.Errorf("%w: choose openai, anthropic or gemini; a model server of your own is openai with its address", api.ErrInvalidArguments)
 	}
 	apiKey := strings.TrimSpace(valueOf(arguments.APIKey))
-	baseURL := strings.TrimSpace(valueOf(arguments.BaseURL))
-	isOwnServer := baseURL != ""
+	baseUrl := strings.TrimSpace(valueOf(arguments.BaseURL))
+	isOwnServer := baseUrl != ""
 	if !isOwnServer && apiKey == "" {
 		return nil, fmt.Errorf("%w: the service needs its API key", api.ErrInvalidArguments)
 	}
@@ -87,7 +87,7 @@ func (self *graph) SetUpAssistant(ctx context.Context, arguments SetUpAssistantA
 	if isOwnServer {
 		name = "local"
 	}
-	provider := config.AgentProvider{Name: name, Kind: kind, BaseURL: baseURL, APIKey: apiKey}
+	provider := config.AgentProvider{Name: name, Kind: kind, BaseURL: baseUrl, APIKey: apiKey}
 
 	// The key is checked by listing what it reaches, which is also what the
 	// model is chosen from. A refusal changes nothing.

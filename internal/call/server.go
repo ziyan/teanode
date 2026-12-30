@@ -256,12 +256,12 @@ func (self *Server) roomOf(callId string, isMade bool) (*room, error) {
 // moved to another device, or this one connected again. shouldTellSpeaker
 // says the device is to be told who is speaking; a device that does not read
 // such signals is not sent them.
-func (self *Server) Join(callId, userId, offerSDP string, shouldTellSpeaker bool, signal func(Signal)) (string, error) {
+func (self *Server) Join(callId, userId, offerSdp string, shouldTellSpeaker bool, signal func(Signal)) (string, error) {
 	room, err := self.roomOf(callId, true)
 	if err != nil {
 		return "", err
 	}
-	return room.join(userId, offerSDP, shouldTellSpeaker, signal)
+	return room.join(userId, offerSdp, shouldTellSpeaker, signal)
 }
 
 // Feature sets whose camera the person's device is sent whole: the person
@@ -299,7 +299,7 @@ func (self *Server) SpeakingUserID(callId string) string {
 }
 
 // Answer is a device's answer to the server's latest offer.
-func (self *Server) Answer(callId, userId, answerSDP string) error {
+func (self *Server) Answer(callId, userId, answerSdp string) error {
 	room, err := self.roomOf(callId, false)
 	if err != nil {
 		return err
@@ -307,7 +307,7 @@ func (self *Server) Answer(callId, userId, answerSDP string) error {
 	if room == nil {
 		return ErrNotOnCall
 	}
-	return room.answer(userId, answerSDP)
+	return room.answer(userId, answerSdp)
 }
 
 // Leave takes the person's device off a call.
@@ -410,7 +410,7 @@ type forwardedTrack struct {
 	publisher *webrtc.PeerConnection
 }
 
-func (self *room) join(userId, offerSDP string, shouldTellSpeaker bool, signal func(Signal)) (string, error) {
+func (self *room) join(userId, offerSdp string, shouldTellSpeaker bool, signal func(Signal)) (string, error) {
 	self.leave(userId)
 	connection, err := self.server.api.NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
@@ -437,7 +437,7 @@ func (self *room) join(userId, offerSDP string, shouldTellSpeaker bool, signal f
 			}
 		}
 	})
-	if err := connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offerSDP}); err != nil {
+	if err := connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offerSdp}); err != nil {
 		_ = connection.Close()
 		return "", fmt.Errorf("call: cannot read the offer: %w", err)
 	}
@@ -446,7 +446,7 @@ func (self *room) join(userId, offerSDP string, shouldTellSpeaker bool, signal f
 		_ = connection.Close()
 		return "", err
 	}
-	answerSDP, err := setLocalAndGather(connection, answer)
+	answerSdp, err := setLocalAndGather(connection, answer)
 	if err != nil {
 		_ = connection.Close()
 		return "", err
@@ -458,7 +458,7 @@ func (self *room) join(userId, offerSDP string, shouldTellSpeaker bool, signal f
 	if shouldTellSpeaker && speaker != "" {
 		go signal(Signal{SpeakingUserID: speaker})
 	}
-	return answerSDP, nil
+	return answerSdp, nil
 }
 
 // admit puts a device in the room. It says whether an offer is owed to it, and
@@ -652,11 +652,11 @@ func (self *room) negotiate(to *participant) {
 		if err != nil {
 			return err
 		}
-		offerSDP, err := setLocalAndGather(to.connection, offer)
+		offerSdp, err := setLocalAndGather(to.connection, offer)
 		if err != nil {
 			return err
 		}
-		to.signal(Signal{OfferSDP: offerSDP})
+		to.signal(Signal{OfferSDP: offerSdp})
 		return nil
 	}); err != nil {
 		log.Warningf("cannot offer the changes of call %q to %q: %s", self.callId, to.userId, err)
@@ -692,12 +692,12 @@ func (self *participant) finishNegotiation() bool {
 	return self.isNegotiationOwed
 }
 
-func (self *room) answer(userId, answerSDP string) error {
+func (self *room) answer(userId, answerSdp string) error {
 	to := self.participantOf(userId)
 	if to == nil {
 		return ErrNotOnCall
 	}
-	if err := to.connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answerSDP}); err != nil {
+	if err := to.connection.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answerSdp}); err != nil {
 		return fmt.Errorf("call: cannot read the answer: %w", err)
 	}
 	if to.finishNegotiation() {
