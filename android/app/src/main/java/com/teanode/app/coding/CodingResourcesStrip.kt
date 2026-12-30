@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.teanode.app.R
 import com.teanode.app.feed.feedEpochMS
+import com.teanode.app.ui.theme.warningColor
+import com.teanode.app.ui.theme.warningTextColor
 import com.teanode.kit.coding.TeamAccount
 import com.teanode.kit.coding.TeamComputer
 import kotlin.math.roundToInt
@@ -102,7 +104,6 @@ private fun CodingAccountRing(account: TeamAccount, accountText: String, modifie
     val shortLeft = if (short?.hasReset == true) 100 else short?.leftPercent ?: 0
     val weekLeft = if (week?.hasReset == true) 100 else week?.leftPercent ?: 0
     val lesser = minOf(shortLeft, weekLeft)
-    val warningColor = MaterialTheme.colorScheme.tertiary
     val normalColor = MaterialTheme.colorScheme.primary
     val isWarned = account.isUsageLow || account.isUsedUp
     val outerColor = if (isWarned && weekLeft <= shortLeft) warningColor else normalColor
@@ -140,10 +141,10 @@ private fun CodingAccountRing(account: TeamAccount, accountText: String, modifie
             if (timeText != null) {
                 val spokenTime = stringResource(R.string.coding_status_back_at, timeText)
                 Text(stringResource(R.string.coding_status_back), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall, color = warningColor)
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.warningTextColor)
                 Text(timeText, Modifier.fillMaxWidth().semantics { contentDescription = spokenTime }, maxLines = 3,
                     overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall, color = warningColor)
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.warningTextColor)
             }
         }
     }
