@@ -6,6 +6,18 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.16] - 2026-12-30
+
+### Fixed
+
+- In Coding, a reopened iPhone session shows the latest turn right away. On Android, loading the conversation no longer moves a question or clears an answer you started typing. (#1016)
+
+## [0.263.15] - 2026-12-30
+
+### Changed
+
+- Tapping a GitHub pull request or issue on the iPhone opens it in GitHub's app when that is installed. (#1028)
+
 ## [0.263.14] - 2026-12-30
 
 ### Changed

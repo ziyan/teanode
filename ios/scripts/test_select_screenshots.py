@@ -168,6 +168,16 @@ class SelectScreenshotsTests(unittest.TestCase):
                          {row["screen"] for shard in shards for row in shard})
         self.assertTrue(all(selector.picture_kind(row["screen"]) == "ipad" for row in shards[-1]))
 
+    def test_slow_ipad_does_not_add_phone_jobs(self):
+        rows = [
+            {"screen": "conversation-light", "quiet_seconds": "20", "loaded_seconds": "20"},
+            {"screen": "ipad-conversation-light", "quiet_seconds": "1500", "loaded_seconds": "1500"},
+        ]
+        shards, _, _ = selector.assign(rows)
+        self.assertEqual(2, len(shards))
+        self.assertEqual("conversation-light", shards[0][0]["screen"])
+        self.assertEqual("ipad-conversation-light", shards[1][0]["screen"])
+
     def test_required_app_build_does_not_need_selector(self):
         workflow = (ROOT / ".github/workflows/ios.yml").read_text()
         app = workflow.split("\n  app:\n", 1)[1].split("\n  screenshots:\n", 1)[0]

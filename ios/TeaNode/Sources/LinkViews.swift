@@ -16,11 +16,17 @@ struct WebLink: Identifiable, Equatable {
 /// full) has no root view free to present from while the sheet is up.
 @MainActor
 enum InAppBrowser {
-    /// Opens a link the way LinkOpening says: a web page here, anything else
-    /// with the system.
+    /// Opens a link the way LinkOpening says: a web page here, a page whose
+    /// site has its own app there when it is installed, anything else with
+    /// the system.
     static func open(_ address: URL) {
         switch LinkOpening.way(for: address) {
         case .inApp: present(address)
+        case .siteApp:
+            // Safari's view never hands a page to another app, so the app is asked for first.
+            UIApplication.shared.open(address, options: [.universalLinksOnly: true]) { isOpened in
+                if !isOpened { present(address) }
+            }
         case .system: UIApplication.shared.open(address)
         }
     }
@@ -51,7 +57,7 @@ struct InAppBrowserPresenter: ViewModifier {
             .onChange(of: app.openedWebLink) { _, link in
                 guard let link else { return }
                 app.openedWebLink = nil
-                InAppBrowser.present(link.address)
+                InAppBrowser.open(link.address)
             }
     }
 }

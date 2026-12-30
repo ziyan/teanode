@@ -182,12 +182,13 @@ def assign(chosen):
         for row in sorted(phone, key=lambda row: max(seconds(row, "quiet_seconds"), seconds(row, "loaded_seconds")), reverse=True):
             shard = min(shards, key=lambda items: sum(max(seconds(item, "quiet_seconds"), seconds(item, "loaded_seconds")) for item in items))
             shard.append(row)
-        quiet = max(8 + sum(seconds(row, "quiet_seconds") for row in shard) / 60 for shard in shards)
-        loaded = max(8.4 + sum(seconds(row, "loaded_seconds") for row in shard) / 60 for shard in shards)
+        phone_quiet = max(8 + sum(seconds(row, "quiet_seconds") for row in shard) / 60 for shard in shards)
+        phone_loaded = max(8.4 + sum(seconds(row, "loaded_seconds") for row in shard) / 60 for shard in shards)
+        quiet, loaded = phone_quiet, phone_loaded
         if ipad:
             quiet = max(quiet, 13.5 + sum(seconds(row, "quiet_seconds") for row in ipad) / 60)
             loaded = max(loaded, 14.5 + sum(seconds(row, "loaded_seconds") for row in ipad) / 60)
-        if max(quiet, loaded) <= 23 or shard_count == 3:
+        if max(phone_quiet, phone_loaded) <= 23 or shard_count == 3:
             break
     if ipad:
         shards.append(ipad)

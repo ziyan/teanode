@@ -3,12 +3,15 @@ package com.teanode.app.coding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.teanode.app.chats.Dictation
 import org.robolectric.RuntimeEnvironment
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,10 +20,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import com.teanode.app.demo.DemoHost
+import com.teanode.app.demo.DemoServer
 import com.teanode.app.screenshots.Look
 import com.teanode.app.screenshots.PHONE_QUALIFIERS
 import com.teanode.app.screenshots.WithFontScale
 import com.teanode.app.screenshots.photograph
+import com.teanode.app.session.LocalConnection
+import com.teanode.kit.Connection
+import com.teanode.kit.HTTPRequest
+import com.teanode.kit.HTTPResponse
+import com.teanode.kit.HTTPTransport
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,6 +64,34 @@ class CodingScreenshotTest {
         composeRule.onNodeWithContentDescription("Coding actions").performClick()
         composeRule.waitForIdle()
         composeRule.photograph("coding-list-menu-light")
+    }
+
+    @Test fun `the question stays in place while the turns load`() {
+        val demo = DemoServer.transport()
+        val historyRequested = CompletableDeferred<Unit>()
+        val releaseHistory = CompletableDeferred<Unit>()
+        val connection = Connection(DemoServer.account, object : HTTPTransport {
+            override suspend fun send(request: HTTPRequest): HTTPResponse {
+                if ("ReadAgentHerdrSession" in request.body?.decodeToString().orEmpty()) {
+                    historyRequested.complete(Unit)
+                    releaseHistory.await()
+                }
+                return demo.send(request)
+            }
+        })
+        draw(Look.Light) {
+            CompositionLocalProvider(LocalConnection provides connection) { CodingSessionScreen("laptop/p2", {}) }
+        }
+        composeRule.waitUntil { historyRequested.isCompleted }
+        val option = composeRule.onNodeWithText("Plain text link")
+        composeRule.photograph("coding-session-asking-loading-light")
+        val answer = composeRule.onNode(hasSetTextAction())
+        answer.performTextInput("Use the simpler link")
+        val before = option.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        releaseHistory.complete(Unit)
+        composeRule.onNodeWithText("Add it to the header too.").assertIsDisplayed()
+        assertEquals(before, option.assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
+        answer.assertTextContains("Use the simpler link")
     }
 
     @Test fun `session asking light`() { draw(Look.Light) { CodingSessionScreen("laptop/p2", {}) }; composeRule.photograph("coding-session-asking-light") }

@@ -585,7 +585,7 @@ internal fun CodingSessionScreen(initialId: String, onBack: () -> Unit, initialP
             when {
                 isClosed -> Box(Modifier.fillMaxSize())
                 session != null -> Column(Modifier.weight(1f)) {
-                    key(initialId, readGeneration, history.codingSessionId) {
+                    key(initialId, readGeneration, history.codingSessionId.ifEmpty { session.codingSessionId }) {
                         when (part) {
                             CodingPart.Turns -> CodingTranscript(
                                 session, history, isRead, onShowEarlier = { readEarlier(session) },
@@ -719,10 +719,12 @@ private fun CodingTranscript(
     onWantToolDetail: (HerdrTurn) -> Unit,
     onAnswer: (CodingQuestion, List<CodingQuestion.Option>, String?) -> Unit,
 ) {
-    val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val turns = history.turns
     val itemCount = turns.size + 2 + if (history.canReadEarlier) 1 else 0
+    // The question is already usable while the turns above it are still on the way.
+    val hasQuestion = session.isAsking && session.question != null
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = if (hasQuestion) itemCount - 1 else 0)
     var hasShownTranscript by remember { mutableStateOf(false) }
     var lastQuestionFingerprint by remember { mutableStateOf<String?>(null) }
     // The turn whose words were held, and the words opened to select part of them: the sheets are the list's, not a
@@ -741,7 +743,11 @@ private fun CodingTranscript(
         lastQuestionFingerprint = questionFingerprint
     }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().testTag("coding-transcript"), state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(
+            Modifier.fillMaxSize().testTag("coding-transcript"), state = listState,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, if (hasQuestion) Alignment.Bottom else Alignment.Top),
+        ) {
             if (history.canReadEarlier) {
                 item(key = "earlier-turns") {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -767,6 +773,7 @@ private fun CodingTranscript(
                 CodingTurnView(turn, onWantToolDetail = { onWantToolDetail(turn) }, onHold = { held -> holdingTurn = held })
             }
             item {
+                if (!isRead && hasQuestion) LoadingState()
                 if (session.isWorking && isRead) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -780,9 +787,9 @@ private fun CodingTranscript(
                     )
                 }
             }
-            item { CodingQuestionCard(session, onAnswer) }
+            item(key = "question") { CodingQuestionCard(session, onAnswer) }
         }
-        if (!isRead) LoadingState()
+        if (!isRead && !hasQuestion) LoadingState()
     }
     holdingTurn?.let { turn -> CodingTurnActionsSheet(turn, onSelect = { text -> selectingText = text }, onDismiss = { holdingTurn = null }) }
     selectingText?.let { text -> SelectTextSheet(text, onDismiss = { selectingText = null }) }

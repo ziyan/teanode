@@ -268,21 +268,31 @@ func TestSanitizeKeepsHeadSheetsInOrder(t *testing.T) {
 	}
 }
 
-// A part made of many style elements in the head costs time in proportion to
-// their number. Looking the body up once per element made it the square, and a
-// part at the size limit took minutes on every open.
+// A body lookup or prepend for every head sheet makes the work grow quadratically.
 func TestSanitizeManyHeadSheetsIsFast(t *testing.T) {
-	t.Parallel()
-
-	input := "<head>" + strings.Repeat("<style>a{}</style>", 32_000) + "</head><body>x</body>"
-
-	started := time.Now()
-	sanitized, _ := sanitizeHtml(input)
-	if elapsed := time.Since(started); elapsed > 10*time.Second {
-		t.Errorf("sanitizing took %s", elapsed)
+	measure := func(sheetCount int) time.Duration {
+		input := "<head>" + strings.Repeat("<style>a{}</style>", sheetCount) + "</head><body>x</body>"
+		var bestDuration time.Duration
+		for range 3 {
+			started := time.Now()
+			sanitized, _ := sanitizeHtml(input)
+			elapsedDuration := time.Since(started)
+			if !strings.Contains(sanitized, "x") {
+				t.Fatal("the body should survive")
+			}
+			if bestDuration == 0 || elapsedDuration < bestDuration {
+				bestDuration = elapsedDuration
+			}
+		}
+		return bestDuration
 	}
-	if !strings.Contains(sanitized, "x") {
-		t.Errorf("the body should survive")
+
+	smallDuration := measure(1_000)
+	largeDuration := measure(8_000)
+	growthRatio := float64(largeDuration) / float64(smallDuration)
+	t.Logf("head sheet growth: %.2f (1,000: %s; 8,000: %s)", growthRatio, smallDuration, largeDuration)
+	if growthRatio > 30 {
+		t.Errorf("head sheet growth is %.2f, want at most 30", growthRatio)
 	}
 }
 
