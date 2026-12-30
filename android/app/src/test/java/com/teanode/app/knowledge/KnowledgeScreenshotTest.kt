@@ -63,6 +63,23 @@ class KnowledgeScreenshotTest {
 
     @Test fun `documents dark`() { draw(Look.Dark) { DocumentsScreen() }; composeRule.photograph("knowledge-documents-dark") }
 
+    @Test fun `documents results dark`() {
+        draw(Look.Dark) { DocumentsScreen() }
+        composeRule.onNodeWithText("Words").performTextInput("garden")
+        composeRule.onNodeWithText("Search").performClick()
+        composeRule.waitForIdle()
+        composeRule.photograph("knowledge-documents-results-dark")
+    }
+
+    @Test fun `documents partial dark`() {
+        draw(Look.Dark) { DocumentsScreen() }
+        composeRule.onNodeWithText("Words").performTextInput("seed tray")
+        composeRule.onNodeWithText("Search").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("This search looked at part of the matching passages. Narrow the source or use more specific words.").assertExists()
+        composeRule.photograph("knowledge-documents-partial-dark")
+    }
+
     @Test fun `document reader light`() { draw(Look.Light) { DocumentReaderScreen("doc-1") }; composeRule.photograph("knowledge-document-light") }
 
     @Test fun `shared page light`() { draw(Look.Light) { SharedKnowledgePageScreen("user-2", "people/sam-example") }; composeRule.photograph("knowledge-shared-light") }

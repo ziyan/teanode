@@ -45252,6 +45252,22 @@
         }
       }
     },
+    "This search looked at part of the matching passages. Narrow the source or use more specific words.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この検索では一致する文章の一部だけを調べました。ソースを絞るか、より具体的な語句を使ってください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此次搜索只查看了部分匹配段落。请缩小来源范围或使用更具体的词语。"
+          }
+        }
+      }
+    },
     "This server": {
       "localizations": {
         "ja": {

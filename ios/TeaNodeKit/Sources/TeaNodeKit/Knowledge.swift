@@ -263,6 +263,7 @@ public struct DocumentSearch: Codable, Hashable, Sendable {
     public let meaningful: Bool
     public let moreCount: Int
     public let isMoreCountLowerBound: Bool
+    public let isSearchPartial: Bool?
     public let nextOffset: Int
 }
 
@@ -443,6 +444,16 @@ extension Documents {
             passages { documentId externalId title author source happenedAt number text }
             definitions { symbol kind documentId title }
             directories { directory sourceId source passageCount }
+            meaningful moreCount isMoreCountLowerBound isSearchPartial nextOffset
+          }
+        }
+        """
+    public static let searchDocumentsBeforePartial = """
+        query ($query: String!, $first: Int, $offset: Int, $sourceId: String, $directory: String) {
+          SearchAgentDocuments(query: $query, first: $first, offset: $offset, sourceId: $sourceId, directory: $directory) {
+            passages { documentId externalId title author source happenedAt number text }
+            definitions { symbol kind documentId title }
+            directories { directory sourceId source passageCount }
             meaningful moreCount isMoreCountLowerBound nextOffset
           }
         }
@@ -586,7 +597,12 @@ extension Connection {
         var variables: [String: JSONValue] = ["query": .string(words), "first": .number(Double(first)), "offset": .number(Double(offset))]
         if let sourceId, !sourceId.isEmpty { variables["sourceId"] = .string(sourceId) }
         if let directory, !directory.isEmpty { variables["directory"] = .string(directory) }
-        return try await execute(Documents.searchDocuments, variables: variables, as: Answer.self).SearchAgentDocuments
+        do {
+            return try await execute(Documents.searchDocuments, variables: variables, as: Answer.self).SearchAgentDocuments
+        } catch TeaNodeError.refused(let errorMessage)
+            where errorMessage.contains("Cannot query field") && errorMessage.contains("isSearchPartial") {
+            return try await execute(Documents.searchDocumentsBeforePartial, variables: variables, as: Answer.self).SearchAgentDocuments
+        }
     }
 
     /// A slice of a document from a character on; nil when it is no longer

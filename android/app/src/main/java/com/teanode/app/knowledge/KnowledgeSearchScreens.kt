@@ -169,6 +169,9 @@ fun DocumentsScreen() {
                 if (!read.meaningful) {
                     item { Text(stringResource(R.string.knowledge_found_by_words_alone), modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
+                if (read.isSearchPartial) {
+                    item { Text(stringResource(R.string.knowledge_search_partial), modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
                 val definitions = read.definitions.filterNotNull()
                 if (definitions.isNotEmpty()) {
                     item(key = "definitions-header") { TeaNodeSectionHeader(stringResource(R.string.knowledge_defined_in)) }
