@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.264.1] - 2026-12-30
+
+### Changed
+
+- Improved memory recall latency without changing results. (#1064)
+
 ## [0.264.0] - 2026-12-30
 
 ### Added
