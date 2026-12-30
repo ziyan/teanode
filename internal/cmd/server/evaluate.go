@@ -24,6 +24,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -140,7 +141,7 @@ func runEvaluateScenario(ctx context.Context, command *cli.Command) error {
 			}); err != nil {
 				failed.Lock()
 				defer failed.Unlock()
-				failures = append(failures, path+": "+err.Error())
+				failures = append(failures, path+": "+errorprefix.ForPerson(err))
 			}
 		}()
 	}
@@ -405,7 +406,7 @@ func runEvaluateAskAgain(ctx context.Context, command *cli.Command) error {
 			}); err != nil {
 				failed.Lock()
 				defer failed.Unlock()
-				failures = append(failures, path+": "+err.Error())
+				failures = append(failures, path+": "+errorprefix.ForPerson(err))
 			}
 		}()
 	}
