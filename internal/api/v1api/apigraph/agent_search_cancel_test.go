@@ -47,7 +47,7 @@ func slowKnowledgeSearch(test *testing.T) (*httptest.Server, db.Database) {
 		}
 	})
 	dbtest.Exec(test, database, `ALTER TABLE "agent_chunk" RENAME TO "fixture_search_chunks"`)
-	dbtest.Exec(test, database, `CREATE FUNCTION fixture_search_delay() RETURNS boolean LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(5); RETURN true; END $$`)
+	dbtest.Exec(test, database, `CREATE FUNCTION fixture_search_delay() RETURNS boolean LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(40); RETURN true; END $$`)
 	dbtest.Exec(test, database, `CREATE VIEW "agent_chunk" AS SELECT * FROM "fixture_search_chunks" WHERE fixture_search_delay()`)
 	component, err := New(database, endpoint.config, nil, nil, nil, nil, nil, nil, nil, endpoint.settings)
 	if err != nil {
@@ -113,7 +113,9 @@ func activeKnowledgeSearchCount(test *testing.T, database db.Database) string {
 
 func waitForSearchCount(test *testing.T, database db.Database, wanted string) {
 	test.Helper()
-	deadline := time.NewTimer(3 * time.Second)
+	// A cancel that arrives between two statements is lost, and the search then
+	// ends once the driver hangs up, 15 seconds later.
+	deadline := time.NewTimer(20 * time.Second)
 	defer deadline.Stop()
 	tick := time.NewTicker(10 * time.Millisecond)
 	defer tick.Stop()
