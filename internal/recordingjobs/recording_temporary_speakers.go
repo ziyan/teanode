@@ -1,4 +1,4 @@
-package agent
+package recordingjobs
 
 import (
 	"bytes"
@@ -16,11 +16,11 @@ import (
 )
 
 const (
-	// recordingTemporaryCurationRuns is how many of a capture's latest
+	// TemporaryCurationRuns is how many of a capture's latest
 	// transcripts one curation looks at. Curation runs after every piece, so
 	// earlier ones were looked at already; looking at all of them would make a
 	// long capture slower with every piece.
-	recordingTemporaryCurationRuns = 6
+	TemporaryCurationRuns = 6
 
 	// recordingTemporaryCandidates is how many of a speaker's passages are
 	// tried for a clean sample before leaving that speaker for a later piece.
@@ -35,10 +35,10 @@ const (
 // one that already has a temporary label. A speaker with no clean passage yet
 // is left for a later piece; not finding one is not an error. Then each new
 // label is checked once against the earlier ones it may be another label for.
-func (self *Agent) curateRecordingTemporarySpeakers(ctx context.Context, userId, recordingId string, files storage.StreamFiles) error {
+func (self *Worker) curateRecordingTemporarySpeakers(ctx context.Context, userId, recordingId string, files storage.StreamFiles) error {
 	var source *models.Recording
 	var runs []*models.RecordingTranscriptRun
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		source, err = transaction.GetRecording(userId, recordingId)
 		if err != nil || source.RecordingOrigin != models.RecordingOriginCapture {
 			return err
@@ -60,7 +60,7 @@ func (self *Agent) curateRecordingTemporarySpeakers(ctx context.Context, userId,
 		}
 		seenMediaIds[transcriptRun.RecordingMediaID] = true
 		latestRuns = append(latestRuns, transcriptRun)
-		if len(latestRuns) == recordingTemporaryCurationRuns {
+		if len(latestRuns) == TemporaryCurationRuns {
 			break
 		}
 	}
@@ -72,11 +72,11 @@ func (self *Agent) curateRecordingTemporarySpeakers(ctx context.Context, userId,
 	return self.checkRecordingTemporarySpeakerMerges(ctx, userId, recordingId, latestRuns, files)
 }
 
-func (self *Agent) curateRecordingTemporarySpeakersOfRun(ctx context.Context, userId string, transcriptRun *models.RecordingTranscriptRun, files storage.StreamFiles) error {
+func (self *Worker) curateRecordingTemporarySpeakersOfRun(ctx context.Context, userId string, transcriptRun *models.RecordingTranscriptRun, files storage.StreamFiles) error {
 	var attempts []*models.RecordingTranscriptionAttempt
 	var segments []*models.RecordingTranscriptSegment
 	var chunks []*models.RecordingAudioChunk
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		attempts, err = transaction.ListRecordingTranscriptionAttempts(userId, transcriptRun.ID)
 		if err != nil {
 			return err
@@ -138,13 +138,13 @@ func (self *Agent) curateRecordingTemporarySpeakersOfRun(ctx context.Context, us
 // speaker's longest passages and keeps it as a new temporary speaker. The
 // reservation commits before the bytes, so a failed write leaves a reference
 // for the cleanup to find, and the next curation writes the bytes again.
-func (self *Agent) createRecordingTemporarySpeaker(ctx context.Context, userId string, transcriptRun *models.RecordingTranscriptRun, attempt *models.RecordingTranscriptionAttempt, audioChunk *models.RecordingAudioChunk, localSpeakerId string, passages []*models.RecordingTranscriptSegment, files storage.StreamFiles) error {
+func (self *Worker) createRecordingTemporarySpeaker(ctx context.Context, userId string, transcriptRun *models.RecordingTranscriptRun, attempt *models.RecordingTranscriptionAttempt, audioChunk *models.RecordingAudioChunk, localSpeakerId string, passages []*models.RecordingTranscriptSegment, files storage.StreamFiles) error {
 	maximumAccountBytes := int64(config.MaxRecordingAccountBytes)
 	sort.SliceStable(passages, func(left, right int) bool {
 		return passages[left].SegmentEndMS-passages[left].SegmentStartMS > passages[right].SegmentEndMS-passages[right].SegmentStartMS
 	})
 	var audioBlob *models.RecordingBlob
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		audioBlob, err = transaction.GetRecordingBlob(userId, audioChunk.RecordingBlobID)
 		return err
 	}); err != nil {
@@ -163,7 +163,7 @@ func (self *Agent) createRecordingTemporarySpeaker(ctx context.Context, userId s
 			continue
 		}
 		var hasOverlap bool
-		if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+		if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 			hasOverlap, err = transaction.HasRecordingSpeakerOverlap(userId, transcriptRun.ID, attempt.ID, localSpeakerId, clipStartMS-200, clipEndMS+200)
 			return err
 		}); err != nil {
@@ -181,11 +181,11 @@ func (self *Agent) createRecordingTemporarySpeaker(ctx context.Context, userId s
 		if !isCleanRecordingVoice(samples) {
 			continue
 		}
-		waveBytes := recordingReferenceWave(samples)
+		waveBytes := ReferenceWave(samples)
 		digest := sha256.Sum256(waveBytes)
 		blob := &models.RecordingBlob{BlobSHA256: hex.EncodeToString(digest[:]), BlobSizeBytes: int64(len(waveBytes))}
 		var temporarySpeaker *models.RecordingTemporarySpeaker
-		err = self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+		err = self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 			temporarySpeaker, err = transaction.CreateRecordingTemporarySpeaker(userId, &models.RecordingTemporarySpeaker{RecordingID: transcriptRun.RecordingID, SourceAttemptID: attempt.ID, SourceLocalSpeakerID: localSpeakerId, PassageStartMS: clipStartMS, PassageEndMS: clipEndMS}, blob, int64(maximumAccountBytes))
 			return err
 		})
@@ -195,7 +195,7 @@ func (self *Agent) createRecordingTemporarySpeaker(ctx context.Context, userId s
 		if err != nil {
 			return err
 		}
-		return self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+		return self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 			sampleBlob, err := transaction.GetRecordingBlob(userId, temporarySpeaker.RecordingBlobID)
 			if err != nil {
 				return err
@@ -211,7 +211,7 @@ func (self *Agent) createRecordingTemporarySpeaker(ctx context.Context, userId s
 	}
 	// No passage gave a clean sample: the speaker still gets a label, so the
 	// conversation shows "Speaker N" for every voice and each can be named.
-	err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		_, err := transaction.CreateRecordingTemporarySpeaker(userId, &models.RecordingTemporarySpeaker{RecordingID: transcriptRun.RecordingID, SourceAttemptID: attempt.ID, SourceLocalSpeakerID: localSpeakerId}, nil, int64(maximumAccountBytes))
 		return err
 	})

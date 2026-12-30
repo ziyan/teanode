@@ -1,4 +1,4 @@
-package agent
+package recordingjobs
 
 import (
 	"context"
@@ -47,9 +47,8 @@ func (self *recordingKnowledgeJobTransaction) SyncRecordingKnowledgeStep(userId,
 	return database.sliceCountOfPass == database.slicesPerPass, nil
 }
 
-func newRecordingKnowledgeJob(database *recordingKnowledgeJobDatabase) (*Agent, *Run) {
-	settings := &Settings{Database: database}
-	return &Agent{settings: settings}, &Run{Job: &models.AgentJob{SubjectID: "fixture-recording"}, Agent: &models.Agent{UserID: "fixture-owner"}, settings: settings}
+func newRecordingKnowledgeJob(database *recordingKnowledgeJobDatabase) (*Worker, *Run) {
+	return &Worker{database: database}, &Run{Job: &models.AgentJob{SubjectID: "fixture-recording"}, Agent: &models.Agent{UserID: "fixture-owner"}}
 }
 
 // The job reads the recording one slice per transaction until the pass is finished.
@@ -57,7 +56,7 @@ func TestRecordingKnowledgeJobReadsEverySlice(test *testing.T) {
 	test.Parallel()
 	database := &recordingKnowledgeJobDatabase{slicesPerPass: 12}
 	worker, run := newRecordingKnowledgeJob(database)
-	if err := worker.runRecordingKnowledge(test.Context(), run); err != nil {
+	if err := worker.SyncKnowledge(test.Context(), run); err != nil {
 		test.Fatal(err)
 	}
 	if database.passCount != 1 || database.sliceCount != 12 {
@@ -71,7 +70,7 @@ func TestRecordingKnowledgeJobReadsAgainWhenTheRecordingChanged(test *testing.T)
 	test.Parallel()
 	database := &recordingKnowledgeJobDatabase{slicesPerPass: 3, generationAfterSliceCount: 2}
 	worker, run := newRecordingKnowledgeJob(database)
-	if err := worker.runRecordingKnowledge(test.Context(), run); err != nil {
+	if err := worker.SyncKnowledge(test.Context(), run); err != nil {
 		test.Fatal(err)
 	}
 	if database.passCount != 2 {
@@ -106,8 +105,8 @@ func (self *recordingKnowledgeSweepTransaction) QueueRecordingKnowledgeSync(user
 func TestRecordingKnowledgeSweepQueuesEveryRecordingThatIsBehind(test *testing.T) {
 	test.Parallel()
 	database := &recordingKnowledgeSweepDatabase{}
-	worker := &Agent{settings: &Settings{Database: database}}
-	worker.queueRecordingKnowledgeSync(test.Context())
+	worker := &Worker{database: database}
+	worker.QueueKnowledgeSync(test.Context())
 	if len(database.queuedRecordingIds) != 2 || database.queuedRecordingIds[0] != "fixture-recording-one" {
 		test.Fatal("recordings that are behind were not queued", database.queuedRecordingIds)
 	}

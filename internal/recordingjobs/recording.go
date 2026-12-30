@@ -1,4 +1,4 @@
-package agent
+package recordingjobs
 
 import (
 	"bytes"
@@ -20,13 +20,13 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-const recordingLongest = 40 * time.Minute
+const TranscriptionTimeout = 40 * time.Minute
 const recordingMaximumDurationMS int64 = 7 * 24 * 60 * 60 * 1000
 
 // RecordingTranscriptionAvailability checks current admission without creating work or a model call.
-func (self *Agent) RecordingTranscriptionAvailability(transaction db.Transaction, userId string) (bool, string, error) {
-	configuration := self.settings.Configuration()
-	if !configuration.Agent.Enabled || configuration.Agent.Models.Transcription == "" || self.settings.Registry == nil {
+func (self *Worker) RecordingTranscriptionAvailability(transaction db.Transaction, userId string) (bool, string, error) {
+	configuration := self.configuration()
+	if !configuration.Agent.Enabled || configuration.Agent.Models.Transcription == "" || self.registry == nil {
 		return false, "Recording transcription is off. An operator can choose a model with speaker attribution.", nil
 	}
 	assistant, err := transaction.GetAgentByUser(userId)
@@ -37,13 +37,12 @@ func (self *Agent) RecordingTranscriptionAvailability(transaction db.Transaction
 		return false, "Turn on your personal assistant to process recordings.", nil
 	}
 	if err := self.recordingAuthority(transaction, &Run{Agent: assistant}, configuration.Agent.Models.Transcription, false); err != nil {
-		var deferral *Deferral
-		if errors.As(err, &deferral) {
-			return false, deferral.Reason, nil
+		if reason, isDeferred := self.jobs.DeferralReason(err); isDeferred {
+			return false, reason, nil
 		}
 		return false, "", err
 	}
-	if _, err := self.settings.Registry.TranscribingFor(configuration.Agent.Models.Transcription, true, false); err != nil {
+	if _, err := self.registry.TranscribingFor(configuration.Agent.Models.Transcription, true, false); err != nil {
 		return false, "The configured recording model is unavailable or lacks speaker attribution and timestamps.", nil
 	}
 	return true, "", nil
@@ -51,24 +50,24 @@ func (self *Agent) RecordingTranscriptionAvailability(transaction db.Transaction
 
 // QueueRecordingTranscription retains the requested version and job atomically.
 // Initial uploads have one stable version; explicit reprocessing names a new key.
-func (self *Agent) QueueRecordingTranscription(transaction db.Transaction, userId, mediaId, clientRunId string, isReprocessingRequested bool) (*models.RecordingTranscriptRun, error) {
-	configuration := self.settings.Configuration()
-	if !configuration.Agent.Enabled || self.settings.Registry == nil {
-		return nil, ErrUnavailable
+func (self *Worker) QueueRecordingTranscription(transaction db.Transaction, userId, mediaId, clientRunId string, isReprocessingRequested bool) (*models.RecordingTranscriptRun, error) {
+	configuration := self.configuration()
+	if !configuration.Agent.Enabled || self.registry == nil {
+		return nil, self.jobs.Unavailable
 	}
 	permissions, err := transaction.EffectivePermissions(userId)
 	if err != nil {
 		return nil, err
 	}
 	if !permissions.Has(models.PermissionAgentUse) {
-		return nil, ErrUnavailable
+		return nil, self.jobs.Unavailable
 	}
 	agent, err := transaction.GetAgentByUser(userId)
 	if err != nil {
 		return nil, err
 	}
 	if agent == nil || !agent.Active() {
-		return nil, ErrUnavailable
+		return nil, self.jobs.Unavailable
 	}
 	media, err := transaction.GetRecordingMedia(userId, mediaId)
 	if err != nil {
@@ -78,12 +77,12 @@ func (self *Agent) QueueRecordingTranscription(transaction db.Transaction, userI
 	// transcribed with the voice settings' model, as a voice message is.
 	providerModelName := configuration.Agent.Models.Transcription
 	if media.HasKnownSpeaker() {
-		providerModelName = self.voiceMessageModelName()
+		providerModelName = self.calls.VoiceMessageModelName()
 	}
 	if providerModelName == "" {
-		return nil, ErrUnavailable
+		return nil, self.jobs.Unavailable
 	}
-	if _, err := self.settings.Registry.TranscribingFor(providerModelName, !media.HasKnownSpeaker(), false); err != nil {
+	if _, err := self.registry.TranscribingFor(providerModelName, !media.HasKnownSpeaker(), false); err != nil {
 		return nil, err
 	}
 	transcriptRun, err := transaction.CreateRecordingTranscriptRun(userId, mediaId, agent.ID, clientRunId, providerModelName, isReprocessingRequested)
@@ -108,21 +107,21 @@ func (self *Agent) QueueRecordingTranscription(transaction db.Transaction, userI
 	return transcriptRun, nil
 }
 
-func (self *Agent) queueRecordings(ctx context.Context) {
+func (self *Worker) QueueTranscriptions(ctx context.Context) {
 	// Before the guard below: the words heard live are in the saved
 	// transcript by now, or the saved audio will never be transcribed, and
 	// either way they are not kept.
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		_, err := transaction.DeleteSettledRecordingLiveUtterances(100)
 		return err
 	}); err != nil {
 		log.Warningf("cannot delete the live words of finished recordings: %s", err)
 	}
-	if self.settings.Registry == nil || self.settings.Configuration().Agent.Models.Transcription == "" {
+	if self.registry == nil || self.configuration().Agent.Models.Transcription == "" {
 		return
 	}
 	var candidates []*db.RecordingMediaCandidate
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		candidates, err = transaction.ListRecordingMediaAwaitingTranscription(self.lastRecordingMediaId, 25)
 		return err
 	}); err != nil {
@@ -135,18 +134,18 @@ func (self *Agent) queueRecordings(ctx context.Context) {
 		self.lastRecordingMediaId = candidates[len(candidates)-1].RecordingMediaID
 	}
 	for _, candidate := range candidates {
-		err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+		err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 			_, err := self.QueueRecordingTranscription(transaction, candidate.UserID, candidate.RecordingMediaID, "initial", false)
 			return err
 		})
-		if err != nil && !errors.Is(err, ErrUnavailable) && !errors.Is(err, db.ErrNotFound) && !errors.Is(err, db.ErrAlreadyExists) && !errors.Is(err, db.ErrRecordingDeleted) {
+		if err != nil && !errors.Is(err, self.jobs.Unavailable) && !errors.Is(err, db.ErrNotFound) && !errors.Is(err, db.ErrAlreadyExists) && !errors.Is(err, db.ErrRecordingDeleted) {
 			log.Warningf("cannot queue recording transcription: %s", err)
 		}
 	}
 }
 
-func (self *Agent) recordingAuthority(transaction db.Transaction, run *Run, providerModelName string, shouldCheckBudget bool) error {
-	configuration := self.settings.Configuration()
+func (self *Worker) recordingAuthority(transaction db.Transaction, run *Run, providerModelName string, shouldCheckBudget bool) error {
+	configuration := self.configuration()
 	currentAgent, err := transaction.GetAgent(run.Agent.ID)
 	if err != nil {
 		return err
@@ -160,19 +159,19 @@ func (self *Agent) recordingAuthority(transaction db.Transaction, run *Run, prov
 		return err
 	}
 	if currentAgent == nil || !currentAgent.Active() || owner == nil || owner.Disabled() || !permissions.Has(models.PermissionAgentUse) || !configuration.Agent.Enabled || configuration.Agent.Models.Transcription == "" {
-		return &Deferral{Until: time.Now().Add(time.Minute), Reason: "recording transcription is paused until its account, agent and provider are available"}
+		return self.jobs.Defer(time.Now().Add(time.Minute), "recording transcription is paused until its account, agent and provider are available")
 	}
 	if !configuration.Agent.OffersModel(providerModelName) {
-		return &Deferral{Until: time.Now().Add(time.Minute), Reason: "recording transcription is paused until its account, agent and provider are available"}
+		return self.jobs.Defer(time.Now().Add(time.Minute), "recording transcription is paused until its account, agent and provider are available")
 	}
 	if shouldCheckBudget {
-		return RequireBudget(transaction, configuration, currentAgent, owner, time.Now())
+		return self.calls.RequireBudget(transaction, configuration, currentAgent, owner, time.Now())
 	}
 	return nil
 }
 
-func (self *Agent) recordingProgress(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, processingState models.RecordingProcessingState, errorMessage string, durationMS int64) error {
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+func (self *Worker) recordingProgress(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, processingState models.RecordingProcessingState, errorMessage string, durationMS int64) error {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		return transaction.UpdateRecordingTranscriptProgress(run.Agent.UserID, transcriptRun.ID, db.RecordingWorkerClaim{JobID: run.Job.ID, ClaimID: run.Job.ClaimID}, processingState, errorMessage, durationMS)
 	}); err != nil {
 		return err
@@ -186,20 +185,20 @@ func (self *Agent) recordingProgress(ctx context.Context, run *Run, transcriptRu
 	return nil
 }
 
-func (self *Agent) prepareRecordingAudio(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, selection *llm.TranscriptionSelection, files storage.StreamFiles) error {
+func (self *Worker) PrepareAudio(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, selection *llm.TranscriptionSelection, files storage.StreamFiles) error {
 	if selection.Capabilities.MaximumAudioBytes <= 44 {
-		return errorprefix.Errorf("agent: recording: provider audio size bound is unavailable")
+		return errorprefix.Errorf("recordingjobs: recording: provider audio size bound is unavailable")
 	}
 	chunkDurationMS := min(int64(10*60*1000), (min(selection.Capabilities.MaximumAudioBytes, 600*recording.AudioSampleRateHz*2+44)-44)*1000/(recording.AudioSampleRateHz*2))
 	if chunkDurationMS < 1000 {
-		return errorprefix.Errorf("agent: recording: provider audio size bound is too small")
+		return errorprefix.Errorf("recordingjobs: recording: provider audio size bound is too small")
 	}
 	decoder, err := recording.NewAudioDecoder(ctx)
 	if err != nil {
 		return self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingFailed, errorprefix.ForPerson(err), transcriptRun.DerivedDurationMS)
 	}
 	var media *models.RecordingMedia
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		media, err = transaction.GetRecordingMedia(run.Agent.UserID, transcriptRun.RecordingMediaID)
 		return err
 	}); err != nil {
@@ -214,7 +213,7 @@ func (self *Agent) prepareRecordingAudio(ctx context.Context, run *Run, transcri
 	}
 	defer func() { _ = original.Close() }()
 	digest := sha256.New()
-	if err := recording.New(self.settings.Database, files).CopyRange(ctx, run.Agent.UserID, media.ID, io.MultiWriter(original, digest), 0, media.OriginalSizeBytes); err != nil {
+	if err := recording.New(self.database, files).CopyRange(ctx, run.Agent.UserID, media.ID, io.MultiWriter(original, digest), 0, media.OriginalSizeBytes); err != nil {
 		return err
 	}
 	if hex.EncodeToString(digest.Sum(nil)) != transcriptRun.OriginalSHA256 {
@@ -243,12 +242,12 @@ func (self *Agent) prepareRecordingAudio(ctx context.Context, run *Run, transcri
 // storeRecordingChunk reserves a derived chunk of audio, writes its bytes and
 // verifies them. The reservation commits before the bytes, so a failed write
 // leaves a reference for the cleanup to find.
-func (self *Agent) storeRecordingChunk(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, files storage.StreamFiles, decoded *recording.DecodedAudioChunk, maximumAccountBytes int64) (*models.RecordingAudioChunk, error) {
+func (self *Worker) storeRecordingChunk(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, files storage.StreamFiles, decoded *recording.DecodedAudioChunk, maximumAccountBytes int64) (*models.RecordingAudioChunk, error) {
 	claim := db.RecordingWorkerClaim{JobID: run.Job.ID, ClaimID: run.Job.ClaimID}
 	chunkDigest := sha256.Sum256(decoded.WaveBytes)
 	blob := &models.RecordingBlob{ID: db.RecordingAudioFileID(transcriptRun.ID, decoded.ChunkIndex), BlobSizeBytes: int64(len(decoded.WaveBytes)), BlobSHA256: hex.EncodeToString(chunkDigest[:])}
 	chunk := &models.RecordingAudioChunk{ChunkIndex: decoded.ChunkIndex, TimelineStartMS: decoded.TimelineStartMS, AudioDurationMS: decoded.AudioDurationMS}
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		if err := self.recordingAuthority(transaction, run, transcriptRun.ProviderModelName, false); err != nil {
 			return err
 		}
@@ -257,7 +256,7 @@ func (self *Agent) storeRecordingChunk(ctx context.Context, run *Run, transcript
 	}); err != nil {
 		return nil, err
 	}
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		if _, err := transaction.LockRecording(run.Agent.UserID, transcriptRun.RecordingID); err != nil {
 			return err
 		}
@@ -274,14 +273,14 @@ func (self *Agent) storeRecordingChunk(ctx context.Context, run *Run, transcript
 	return chunk, nil
 }
 
-// runRecording never enters Ask, a conversation, speech synthesis or tool execution.
-func (self *Agent) runRecording(ctx context.Context, run *Run) error {
+// Transcribe never enters Ask, a conversation, speech synthesis or tool execution.
+func (self *Worker) Transcribe(ctx context.Context, run *Run) error {
 	ctx, cancelRecording := context.WithCancelCause(ctx)
 	defer cancelRecording(nil)
-	release := self.holdRunningWork("recording-"+run.Job.SubjectID, cancelRecording)
+	release := self.jobs.HoldRunningWork("recording-"+run.Job.SubjectID, cancelRecording)
 	defer release()
 	var transcriptRun *models.RecordingTranscriptRun
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		transcriptRun, err = transaction.GetRecordingTranscriptRun(run.Agent.UserID, run.Job.SubjectID)
 		return err
 	}); err != nil {
@@ -294,21 +293,21 @@ func (self *Agent) runRecording(ctx context.Context, run *Run) error {
 	case models.RecordingProcessingComplete, models.RecordingProcessingFailed, models.RecordingProcessingCanceled, models.RecordingProcessingUncertain:
 		return nil
 	}
-	files, isStreaming := self.settings.Storage.(storage.StreamFiles)
-	if !isStreaming {
-		return errorprefix.Errorf("agent: recording: streaming storage is unavailable")
+	files := self.files
+	if files == nil {
+		return errorprefix.Errorf("recordingjobs: recording: streaming storage is unavailable")
 	}
-	if self.settings.Registry == nil {
-		return &Deferral{Until: time.Now().Add(time.Minute), Reason: "recording transcription is paused until its account, agent and provider are available"}
+	if self.registry == nil {
+		return self.jobs.Defer(time.Now().Add(time.Minute), "recording transcription is paused until its account, agent and provider are available")
 	}
 	var media *models.RecordingMedia
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		media, err = transaction.GetRecordingMedia(run.Agent.UserID, transcriptRun.RecordingMediaID)
 		return err
 	}); err != nil {
 		return err
 	}
-	selection, err := self.settings.Registry.TranscribingFor(transcriptRun.ProviderModelName, !media.HasKnownSpeaker(), false)
+	selection, err := self.registry.TranscribingFor(transcriptRun.ProviderModelName, !media.HasKnownSpeaker(), false)
 	if err != nil {
 		return self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingFailed, errorprefix.ForPerson(err), transcriptRun.DerivedDurationMS)
 	}
@@ -318,7 +317,7 @@ func (self *Agent) runRecording(ctx context.Context, run *Run) error {
 		}
 	}
 	if transcriptRun.RecordingProcessingState != models.RecordingProcessingTranscribing {
-		if err := self.prepareRecordingAudio(ctx, run, transcriptRun, selection, files); err != nil {
+		if err := self.PrepareAudio(ctx, run, transcriptRun, selection, files); err != nil {
 			return err
 		}
 		if transcriptRun.RecordingProcessingState != models.RecordingProcessingTranscribing {
@@ -326,7 +325,7 @@ func (self *Agent) runRecording(ctx context.Context, run *Run) error {
 		}
 	}
 	var chunks []*models.RecordingAudioChunk
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		chunks, err = transaction.ListRecordingAudioChunks(run.Agent.UserID, transcriptRun.ID)
 		return err
 	}); err != nil {
@@ -335,7 +334,7 @@ func (self *Agent) runRecording(ctx context.Context, run *Run) error {
 	// Every chunk of the job gets the same hint, so it is built once.
 	vocabularyPrompt := self.recordingVocabularyHint(ctx, run.Agent, transcriptRun.RecordingID)
 	for _, chunk := range chunks {
-		shouldContinue, err := self.transcribeRecordingChunk(ctx, run, transcriptRun, selection, files, chunk, vocabularyPrompt, media)
+		shouldContinue, err := self.TranscribeChunk(ctx, run, transcriptRun, selection, files, chunk, vocabularyPrompt, media)
 		if err != nil {
 			return err
 		}
@@ -349,7 +348,7 @@ func (self *Agent) runRecording(ctx context.Context, run *Run) error {
 	if err := self.publishRecordingRun(ctx, run, transcriptRun, selection, files, vocabularyPrompt); err != nil {
 		return err
 	}
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		chunks, err = transaction.ListRecordingAudioChunks(run.Agent.UserID, transcriptRun.ID)
 		return err
 	}); err != nil {
@@ -360,13 +359,13 @@ func (self *Agent) runRecording(ctx context.Context, run *Run) error {
 	// them either way. One person's microphone was heard by the plain model
 	// already.
 	if !media.HasKnownSpeaker() {
-		if err := self.transcribeRecordingAccurateWords(ctx, run, transcriptRun, files, chunks, vocabularyPrompt); err != nil {
+		if err := self.TranscribeAccurateWords(ctx, run, transcriptRun, files, chunks, vocabularyPrompt); err != nil {
 			return err
 		}
 	}
 	var isCaptureFinished bool
 	var chatCallId string
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		if err := transaction.UpdateRecordingTranscriptProgress(run.Agent.UserID, transcriptRun.ID, db.RecordingWorkerClaim{JobID: run.Job.ID, ClaimID: run.Job.ClaimID}, models.RecordingProcessingComplete, "", transcriptRun.DerivedDurationMS); err != nil {
 			return err
 		}
@@ -414,11 +413,11 @@ func (self *Agent) runRecording(ctx context.Context, run *Run) error {
 	// A call's recording, once all of it is transcribed, becomes the summary
 	// in the chat.
 	if chatCallId != "" && isCaptureFinished {
-		self.TranscribeChatCallSoon(chatCallId)
+		self.jobs.TranscribeChatCallSoon(chatCallId)
 	}
 	if isCaptureFinished {
 		// Term correction runs first and queues the naming job when it ends.
-		self.queueRecordingTerms(ctx, run.Agent.UserID, transcriptRun.RecordingID)
+		self.QueueTermsAfterTranscription(ctx, run.Agent.UserID, transcriptRun.RecordingID)
 	}
 	return nil
 }
@@ -434,7 +433,7 @@ func isRecordingCaptureFinished(source *models.Recording) bool {
 // capture to stopped. When some piece is still being transcribed, nothing is
 // done here, because that piece's own completion sees a stopped capture and
 // does the same.
-func (self *Agent) FinishRecordingCapture(transaction db.Transaction, userId, recordingId string) error {
+func (self *Worker) FinishRecordingCapture(transaction db.Transaction, userId, recordingId string) error {
 	hasUnfinishedPiece, err := transaction.HasUnfinishedRecordingTranscription(userId, recordingId)
 	if err != nil || hasUnfinishedPiece {
 		return err
@@ -462,12 +461,12 @@ func (self *Agent) FinishRecordingCapture(transaction db.Transaction, userId, re
 	return self.QueueRecordingSummary(transaction, userId, recordingId)
 }
 
-func (self *Agent) transcribeRecordingChunk(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, selection *llm.TranscriptionSelection, files storage.StreamFiles, chunk *models.RecordingAudioChunk, vocabularyPrompt string, media *models.RecordingMedia) (bool, error) {
+func (self *Worker) TranscribeChunk(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, selection *llm.TranscriptionSelection, files storage.StreamFiles, chunk *models.RecordingAudioChunk, vocabularyPrompt string, media *models.RecordingMedia) (bool, error) {
 	claim := db.RecordingWorkerClaim{JobID: run.Job.ID, ClaimID: run.Job.ClaimID}
 	var attempt *models.RecordingTranscriptionAttempt
 	var blob *models.RecordingBlob
-	configuration := self.settings.Configuration()
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	configuration := self.configuration()
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		attempt, err = transaction.GetLatestRecordingChunkAttempt(run.Agent.UserID, chunk.ID)
 		return err
 	}); err != nil {
@@ -487,7 +486,7 @@ func (self *Agent) transcribeRecordingChunk(ctx context.Context, run *Run, trans
 	var referenceBlobIds []string
 	if !media.HasKnownSpeaker() {
 		var err error
-		if speakerReferences, referenceBlobIds, err = self.recordingSpeakerReferences(ctx, run.Agent.UserID, transcriptRun.RecordingID, selection.Capabilities, files); err != nil {
+		if speakerReferences, referenceBlobIds, err = self.SpeakerReferences(ctx, run.Agent.UserID, transcriptRun.RecordingID, selection.Capabilities, files); err != nil {
 			return false, err
 		}
 	}
@@ -497,7 +496,7 @@ func (self *Agent) transcribeRecordingChunk(ctx context.Context, run *Run, trans
 	if limit := self.heldRecordingProvider(transcriptRun.ProviderModelName); limit != nil {
 		return false, limit
 	}
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		attempt, err = transaction.CreateRecordingTranscriptionAttempt(run.Agent.UserID, transcriptRun.ID, chunk.ID, claim, configuration.Agent.CurrencyOf(), referenceBlobIds)
 		if err != nil {
 			return err
@@ -514,7 +513,7 @@ func (self *Agent) transcribeRecordingChunk(ctx context.Context, run *Run, trans
 		return false, self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingUncertain, "a previous provider request has an unknown outcome and was not repeated", transcriptRun.DerivedDurationMS)
 	}
 	if !blob.IsStoredVerified || blob.BlobSizeBytes > selection.Capabilities.MaximumAudioBytes {
-		return false, errorprefix.Errorf("agent: recording: derived audio is not verified or exceeds the provider bound")
+		return false, errorprefix.Errorf("recordingjobs: recording: derived audio is not verified or exceeds the provider bound")
 	}
 	stream, err := files.OpenFileRange(ctx, blob.ID, 0, blob.BlobSizeBytes)
 	if err != nil {
@@ -527,9 +526,9 @@ func (self *Agent) transcribeRecordingChunk(ctx context.Context, run *Run, trans
 	}
 	digest := sha256.Sum256(audioBytes)
 	if int64(len(audioBytes)) != blob.BlobSizeBytes || hex.EncodeToString(digest[:]) != blob.BlobSHA256 {
-		return false, errorprefix.Errorf("agent: recording: derived audio failed its integrity check")
+		return false, errorprefix.Errorf("recordingjobs: recording: derived audio failed its integrity check")
 	}
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		if err := self.recordingAuthority(transaction, run, transcriptRun.ProviderModelName, true); err != nil {
 			return err
 		}
@@ -539,15 +538,14 @@ func (self *Agent) transcribeRecordingChunk(ctx context.Context, run *Run, trans
 		}
 		if err := transaction.CheckRecordingVoiceReferenceNames(run.Agent.UserID, referenceBlobIds, confirmedNames); err != nil {
 			if errors.Is(err, db.ErrAlreadyExists) {
-				return &Deferral{Until: time.Now().Add(time.Minute), Reason: "speaker references changed before submission"}
+				return self.jobs.Defer(time.Now().Add(time.Minute), "speaker references changed before submission")
 			}
 			return err
 		}
 		return transaction.SubmitRecordingTranscriptionAttempt(run.Agent.UserID, attempt.ID, claim)
 	}); err != nil {
-		var deferral *Deferral
-		if errors.As(err, &deferral) {
-			if progressError := self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingTranscribing, deferral.Reason, transcriptRun.DerivedDurationMS); progressError != nil {
+		if reason, isDeferred := self.jobs.DeferralReason(err); isDeferred {
+			if progressError := self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingTranscribing, reason, transcriptRun.DerivedDurationMS); progressError != nil {
 				return false, progressError
 			}
 		}
@@ -608,22 +606,22 @@ func (self *Agent) transcribeRecordingChunk(ctx context.Context, run *Run, trans
 			segments = append(segments, &models.RecordingTranscriptSegment{LocalSpeakerID: media.SpeakerName, SegmentStartMS: chunk.TimelineStartMS, SegmentEndMS: chunk.TimelineStartMS + chunk.AudioDurationMS, TranscriptText: strings.TrimSpace(response.TranscriptText)})
 		}
 	}
-	completionContext, cancelCompletion := context.WithTimeout(context.WithoutCancel(ctx), jobCompletionTimeout)
+	completionContext, cancelCompletion := context.WithTimeout(context.WithoutCancel(ctx), self.jobs.CompletionTimeout)
 	defer cancelCompletion()
-	if err := self.settings.Database.TransactionContext(completionContext, func(transaction db.Transaction) error {
+	if err := self.database.TransactionContext(completionContext, func(transaction db.Transaction) error {
 		isFirstPublication, err := transaction.FinishRecordingTranscriptionAttempt(run.Agent.UserID, attempt.ID, claim, finished, segments)
 		if err != nil {
 			return err
 		}
 		if isFirstPublication {
-			return RecordUsageIn(transaction, run.Agent.ID, "", transcriptRun.ProviderModelName, string(models.AgentJobRecording), usage)
+			return self.calls.RecordUsageIn(transaction, run.Agent.ID, "", transcriptRun.ProviderModelName, string(models.AgentJobRecording), usage)
 		}
 		return nil
 	}); err != nil {
 		return false, err
 	}
 	var currentRun *models.RecordingTranscriptRun
-	if err := self.settings.Database.TransactionContext(completionContext, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(completionContext, func(transaction db.Transaction) (err error) {
 		currentRun, err = transaction.GetRecordingTranscriptRun(run.Agent.UserID, transcriptRun.ID)
 		return err
 	}); err != nil {
@@ -653,23 +651,23 @@ func isRecordingRequestRefusedBeforeWork(err error) bool {
 
 // heldRecordingProvider is the limit standing in the way of a transcription
 // model, its provider's or its own, or nil when it takes requests.
-func (self *Agent) heldRecordingProvider(providerModelName string) *llm.LimitError {
-	return self.modelLimit(providerModelName)
+func (self *Worker) heldRecordingProvider(providerModelName string) *llm.LimitError {
+	return self.calls.ModelLimit(providerModelName)
 }
 
 // CancelRecordingTranscription stops local work only after its durable state commits.
-func (self *Agent) CancelRecordingTranscription(transaction db.Transaction, userId, runId string) (*models.RecordingTranscriptRun, error) {
+func (self *Worker) CancelRecordingTranscription(transaction db.Transaction, userId, runId string) (*models.RecordingTranscriptRun, error) {
 	transcriptRun, err := transaction.CancelRecordingTranscriptRun(userId, runId)
 	if err != nil {
 		return nil, err
 	}
-	transaction.AfterCommit(func() { self.cancelRunningWork("recording-" + runId) })
+	transaction.AfterCommit(func() { self.jobs.CancelRunningWork("recording-" + runId) })
 	return transcriptRun, nil
 }
 
-func (self *Agent) queueRecordingSpeakerCuration(ctx context.Context) {
+func (self *Worker) QueueSpeakerCuration(ctx context.Context) {
 	var sources []*models.Recording
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		sources, err = transaction.ListRecordingsAwaitingSpeakerCuration(25)
 		return err
 	}); err != nil {
@@ -682,10 +680,10 @@ func (self *Agent) queueRecordingSpeakerCuration(ctx context.Context) {
 }
 
 // RetryRecordingTranscription preserves completed chunks and refuses unknown paid outcomes.
-func (self *Agent) RetryRecordingTranscription(transaction db.Transaction, userId, runId string) (*models.RecordingTranscriptRun, error) {
-	configuration := self.settings.Configuration()
-	if !configuration.Agent.Enabled || self.settings.Registry == nil {
-		return nil, ErrUnavailable
+func (self *Worker) RetryRecordingTranscription(transaction db.Transaction, userId, runId string) (*models.RecordingTranscriptRun, error) {
+	configuration := self.configuration()
+	if !configuration.Agent.Enabled || self.registry == nil {
+		return nil, self.jobs.Unavailable
 	}
 	transcriptRun, err := transaction.GetRecordingTranscriptRun(userId, runId)
 	if err != nil {
@@ -696,14 +694,14 @@ func (self *Agent) RetryRecordingTranscription(transaction db.Transaction, userI
 		return nil, err
 	}
 	if !media.HasKnownSpeaker() && configuration.Agent.Models.Transcription == "" {
-		return nil, ErrUnavailable
+		return nil, self.jobs.Unavailable
 	}
 	assistant, err := transaction.GetAgentByUser(userId)
 	if err != nil {
 		return nil, err
 	}
 	if assistant == nil || !assistant.Active() {
-		return nil, ErrUnavailable
+		return nil, self.jobs.Unavailable
 	}
 	owner, err := transaction.GetUser(userId)
 	if err != nil {
@@ -712,14 +710,14 @@ func (self *Agent) RetryRecordingTranscription(transaction db.Transaction, userI
 	if err := self.recordingAuthority(transaction, &Run{Agent: assistant, Owner: owner}, transcriptRun.ProviderModelName, false); err != nil {
 		return nil, err
 	}
-	if _, err := self.settings.Registry.TranscribingFor(transcriptRun.ProviderModelName, !media.HasKnownSpeaker(), false); err != nil {
+	if _, err := self.registry.TranscribingFor(transcriptRun.ProviderModelName, !media.HasKnownSpeaker(), false); err != nil {
 		return nil, err
 	}
 	transcriptRun, err = transaction.RetryRecordingTranscriptRun(userId, runId, assistant.ID)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := self.Enqueue(transaction, models.AgentJobRecording, assistant.ID, "", transcriptRun.ID); err != nil {
+	if _, err := self.jobs.Enqueue(transaction, models.AgentJobRecording, assistant.ID, "", transcriptRun.ID); err != nil {
 		return nil, err
 	}
 	return transcriptRun, nil

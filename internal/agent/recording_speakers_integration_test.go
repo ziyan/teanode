@@ -11,6 +11,7 @@ import (
 	"io"
 	"math"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/ziyan/teanode/internal/config"
@@ -18,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/recordingjobs"
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
@@ -69,7 +71,7 @@ func newRecordingCurationFixtureWithPassages(test *testing.T, passageCount int, 
 			binary.LittleEndian.PutUint16(samples[sampleIndex*2:], uint16(sample))
 		}
 	}
-	waveBytes := recordingReferenceWave(samples)
+	waveBytes := recordingjobs.ReferenceWave(samples)
 	digest := sha256.Sum256(waveBytes)
 	digestText := hex.EncodeToString(digest[:])
 	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
@@ -174,6 +176,7 @@ func TestRecordingCurationRetriesReservedBytesAndKeepsRevocation(test *testing.T
 		}
 	})
 	worker.settings.Storage = &failingRecordingReferenceStore{Storage: store, StreamFiles: files}
+	worker.registerRecordingJobs()
 	if err := worker.CurateRecordingSpeakers(test.Context(), userId, source.ID); err == nil {
 		test.Fatal("fixture storage failure was not returned")
 	}
@@ -188,6 +191,7 @@ func TestRecordingCurationRetriesReservedBytesAndKeepsRevocation(test *testing.T
 		}
 	})
 	worker.settings.Storage = store
+	worker.registerRecordingJobs()
 	if err := worker.CurateRecordingSpeakers(test.Context(), userId, source.ID); err != nil {
 		test.Fatal(err)
 	}
@@ -250,7 +254,7 @@ func TestRecordingCuratedReferenceSelectionCapsOwnershipAndRevocation(test *test
 		test.Fatal(err)
 	}
 	capabilities := llm.TranscriptionCapabilities{HasSpeakerReferences: true, MaximumSpeakerReferenceCount: 10}
-	selected, blobIds, err := fixture.worker.recordingSpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
+	selected, blobIds, err := fixture.worker.Recordings().SpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
 	if err != nil || len(selected) != 4 || len(blobIds) != 4 {
 		test.Fatal("reference selection exceeded or missed the four-name cap", err, len(selected))
 	}
@@ -264,18 +268,18 @@ func TestRecordingCuratedReferenceSelectionCapsOwnershipAndRevocation(test *test
 		confirmedNames = append(confirmedNames, reference.SpeakerName)
 	}
 	capabilities.MaximumSpeakerReferenceCount = 2
-	smaller, _, err := fixture.worker.recordingSpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
+	smaller, _, err := fixture.worker.Recordings().SpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
 	if err != nil || len(smaller) != 2 {
 		test.Fatal("provider reference limit ignored", err, len(smaller))
 	}
 	capabilities.MaximumSpeakerReferenceCount = 0
-	absent, _, err := fixture.worker.recordingSpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
+	absent, _, err := fixture.worker.Recordings().SpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
 	if err != nil || len(absent) != 0 {
 		test.Fatal("zero model capability admitted references", err)
 	}
 	capabilities.MaximumSpeakerReferenceCount = 4
 	capabilities.HasSpeakerReferences = false
-	absent, _, err = fixture.worker.recordingSpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
+	absent, _, err = fixture.worker.Recordings().SpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
 	if err != nil || len(absent) != 0 {
 		test.Fatal("unsupported model admitted references", err)
 	}
@@ -289,7 +293,7 @@ func TestRecordingCuratedReferenceSelectionCapsOwnershipAndRevocation(test *test
 			test.Fatal(err)
 		}
 	})
-	absent, _, err = fixture.worker.recordingSpeakerReferences(test.Context(), otherUserId, otherSource.ID, capabilities, fixture.files)
+	absent, _, err = fixture.worker.Recordings().SpeakerReferences(test.Context(), otherUserId, otherSource.ID, capabilities, fixture.files)
 	if err != nil || len(absent) != 0 {
 		test.Fatal("other account selected voice evidence", err)
 	}
@@ -356,7 +360,7 @@ func TestRecordingIdentityRenameKeepsCleanSamplesAndExplicitRefusals(test *testi
 		test.Fatal("rename recovery rejected retained clip generation", err)
 	}
 	capabilities := llm.TranscriptionCapabilities{HasSpeakerReferences: true, MaximumSpeakerReferenceCount: 4}
-	selected, blobIds, err := fixture.worker.recordingSpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
+	selected, blobIds, err := fixture.worker.Recordings().SpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
 	if err != nil || len(selected) != 1 || selected[0].SpeakerName != "Renamed Fixture Participant" || blobIds[0] != originalReference.RecordingBlobID {
 		test.Fatal("renamed identity lost its clean sample", err, len(selected))
 	}
@@ -387,8 +391,42 @@ func TestRecordingIdentityRenameKeepsCleanSamplesAndExplicitRefusals(test *testi
 	if err := fixture.worker.CurateRecordingSpeakers(test.Context(), fixture.userId, fixture.source.ID); err != nil {
 		test.Fatal(err)
 	}
-	selected, _, err = fixture.worker.recordingSpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
+	selected, _, err = fixture.worker.Recordings().SpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
 	if err != nil || len(selected) != 0 {
 		test.Fatal("renaming revived an explicitly rejected sample", err)
 	}
+}
+
+type heldCurationDatabase struct {
+	db.Database
+	release chan struct{}
+}
+
+func (self *heldCurationDatabase) TransactionContext(ctx context.Context, _ func(db.Transaction) error) error {
+	<-ctx.Done()
+	<-self.release
+	return ctx.Err()
+}
+
+func TestStopWaitsForRecordingSpeakerCuration(test *testing.T) {
+	test.Parallel()
+	synctest.Test(test, func(test *testing.T) {
+		database := &heldCurationDatabase{release: make(chan struct{})}
+		worker := New(&Settings{Database: database, Storage: &failingRecordingReferenceStore{}})
+		worker.Recordings().WakeRecordingSpeakerCuration("owner", "capture")
+		synctest.Wait()
+		stopped := make(chan struct{})
+		go func() {
+			worker.Stop()
+			close(stopped)
+		}()
+		synctest.Wait()
+		select {
+		case <-stopped:
+			test.Error("Stop returned while speaker curation was in a transaction")
+		default:
+		}
+		close(database.release)
+		<-stopped
+	})
 }

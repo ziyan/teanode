@@ -149,7 +149,7 @@ func (self *graph) ReadRecordingLimits(ctx context.Context) (*RecordingLimitsVie
 	limits.TranscriptionProviderModelName = self.config.Current().Agent.Models.Transcription
 	limits.TranscriptionUnavailableMessage = "Recording transcription is off. An operator can choose a model with speaker attribution."
 	if worker := self.agentWorker(); worker != nil {
-		limits.IsTranscriptionAvailable, limits.TranscriptionUnavailableMessage, err = worker.RecordingTranscriptionAvailability(self.transaction(ctx), owner.ID)
+		limits.IsTranscriptionAvailable, limits.TranscriptionUnavailableMessage, err = worker.Recordings().RecordingTranscriptionAvailability(self.transaction(ctx), owner.ID)
 		if err != nil {
 			return nil, translateError(err)
 		}
@@ -203,7 +203,7 @@ func (self *graph) UpdateRecordingCapture(ctx context.Context, arguments UpdateR
 	}
 	if source.RecordingCaptureState == models.RecordingCaptureStopped && previous.RecordingCaptureState != models.RecordingCaptureStopped {
 		if worker := self.agentWorker(); worker != nil {
-			if err := worker.FinishRecordingCapture(self.transaction(ctx), principal.User.ID, source.ID); err != nil {
+			if err := worker.Recordings().FinishRecordingCapture(self.transaction(ctx), principal.User.ID, source.ID); err != nil {
 				return nil, translateError(err)
 			}
 		}

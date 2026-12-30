@@ -191,7 +191,7 @@ func (self *Agent) recordChatCall(ctx context.Context, chatCall *models.ChatCall
 			return err
 		}
 		for _, each := range kept {
-			if _, err := self.QueueRecordingTranscription(tx, asker.ID, each.media.ID, "initial", false); err != nil &&
+			if _, err := self.Recordings().QueueRecordingTranscription(tx, asker.ID, each.media.ID, "initial", false); err != nil &&
 				!errors.Is(err, db.ErrAlreadyExists) && !errors.Is(err, ErrUnavailable) {
 				return err
 			}

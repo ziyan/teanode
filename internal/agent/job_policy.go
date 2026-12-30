@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/recordingjobs"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
@@ -44,13 +45,13 @@ func jobTimeout(jobKind models.AgentJobKind) time.Duration {
 	case models.AgentJobIngest:
 		return ingestLongest
 	case models.AgentJobRecording:
-		return recordingLongest
+		return recordingjobs.TranscriptionTimeout
 	case models.AgentJobEvaluate:
 		return evaluationLongest
 	case models.AgentJobCategorize:
 		return categorizeLongest
 	case models.AgentJobRecordingSummary:
-		return recordingSummaryLongest
+		return recordingjobs.SummaryTimeout
 	case models.AgentJobJournal:
 		return journalLongest
 	default:

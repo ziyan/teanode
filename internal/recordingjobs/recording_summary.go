@@ -1,4 +1,4 @@
-package agent
+package recordingjobs
 
 import (
 	"context"
@@ -31,10 +31,10 @@ const (
 	// for the combining call.
 	recordingPieceNotesCharacters = 3000
 
-	// recordingSummaryLongest bounds one naming job. A long recording is
+	// SummaryTimeout bounds one naming job. A long recording is
 	// read in many pieces, one model call each, and a job cut off by its
 	// deadline goes back in the queue and starts again from the first piece.
-	recordingSummaryLongest = 45 * time.Minute
+	SummaryTimeout = 45 * time.Minute
 
 	// recordingSummaryPageSize is how many untitled recordings one tick offers to the job queue.
 	recordingSummaryPageSize = 25
@@ -57,8 +57,8 @@ const recordingSummaryAnswerShape = "Answer with one JSON object and nothing els
 const recordingPieceInstructions = "This is one part of a longer recording. Write plain notes on this part in at most six sentences: " +
 	"the subjects, the decisions made, the questions left open and the commitments made, with who said each. Answer with the notes and nothing else."
 
-// recordingSummaryAnswer is what the model is asked for.
-type recordingSummaryAnswer struct {
+// Summary is what the model is asked for.
+type Summary struct {
 	RecordingTitle   string `json:"recordingTitle"`
 	RecordingSummary string `json:"recordingSummary"`
 }
@@ -82,7 +82,8 @@ func plainRecordingText(text string, characters int, isMultiline bool) string {
 	}
 	text = strings.TrimSpace(text)
 	if characters > 0 {
-		text = strings.TrimSpace(cutRunes(text, characters))
+		runes := []rune(text)
+		text = strings.TrimSpace(string(runes[:min(len(runes), characters)]))
 	}
 	return text
 }
@@ -120,24 +121,24 @@ func splitRecordingPieces(lines []string, characters int) []string {
 	return pieces
 }
 
-// summarizeRecordingLines asks the model for the title and summary of a
+// SummarizeLines asks the model for the title and summary of a
 // transcript given as lines of "speaker: words". It reads a long transcript
 // in pieces and combines the notes. Every call is a run of the agent, with a
 // transcript, its usage and its budget accounting like any other. The answer is
 // nil when the model's reply could not be read; an error means the call itself failed.
-func (self *Agent) summarizeRecordingLines(ctx context.Context, run *Run, lines []string) (*recordingSummaryAnswer, error) {
+func (self *Worker) SummarizeLines(ctx context.Context, run *Run, lines []string) (*Summary, error) {
 	ask := func(title, instructions, content string) (string, error) {
-		thinking, err := self.oneShot(ctx, run, title, instructions+"\n\n"+content, models.AgentJobRecordingSummary, config.AgentWorkSummarize)
+		thinking, err := run.OneShot(ctx, title, instructions+"\n\n"+content, models.AgentJobRecordingSummary, config.AgentWorkSummarize)
 		if err != nil {
 			return "", err
 		}
-		return thinking.Text, nil
+		return thinking, nil
 	}
 	pieces := splitRecordingPieces(lines, recordingSummaryPieceCharacters)
 	if len(pieces) == 0 {
 		return nil, nil
 	}
-	content := fenced(pieces[0])
+	content := self.calls.Fenced(pieces[0])
 	instructions := recordingSummaryInstructions + recordingSummaryAnswerShape
 	if len(pieces) > 1 {
 		notes := make([]string, 0, len(pieces))
@@ -145,33 +146,33 @@ func (self *Agent) summarizeRecordingLines(ctx context.Context, run *Run, lines 
 			// Each piece is paid for, so a long recording stops when the
 			// agent's budget runs out rather than after the last piece.
 			if index > 0 {
-				if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
-					return RequireBudget(transaction, self.settings.Configuration(), run.Agent, run.Owner, time.Now())
+				if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
+					return self.calls.RequireBudget(transaction, self.configuration(), run.Agent, run.Owner, time.Now())
 				}); err != nil {
 					return nil, err
 				}
 			}
-			said, err := ask(fmt.Sprintf("Read part %d of %d of a recording", index+1, len(pieces)), recordingSummaryInstructions+recordingPieceInstructions, fmt.Sprintf("Part %d of %d.\n\n%s", index+1, len(pieces), fenced(piece)))
+			said, err := ask(fmt.Sprintf("Read part %d of %d of a recording", index+1, len(pieces)), recordingSummaryInstructions+recordingPieceInstructions, fmt.Sprintf("Part %d of %d.\n\n%s", index+1, len(pieces), self.calls.Fenced(piece)))
 			if err != nil {
 				return nil, err
 			}
 			notes = append(notes, fmt.Sprintf("Part %d of %d:\n%s", index+1, len(pieces), plainRecordingText(said, recordingPieceNotesCharacters, true)))
 		}
 		// The notes were written by a model that read the speech, so they are fenced too.
-		content = "Notes on the parts of one recording, in order.\n\n" + fenced(strings.Join(notes, "\n\n"))
+		content = "Notes on the parts of one recording, in order.\n\n" + self.calls.Fenced(strings.Join(notes, "\n\n"))
 	}
 	said, err := ask("Named a recording", instructions, content)
 	if err != nil {
 		return nil, err
 	}
-	answer := readModelAnswer[recordingSummaryAnswer](said, "recordingSummary")
-	if !answer.IsValid {
-		log.Warningf("cannot read the recording summary the model wrote: %s", answer.Problem)
+	answer, problem := self.calls.ReadSummary(said)
+	if answer == nil {
+		log.Warningf("cannot read the recording summary the model wrote: %s", problem)
 		return nil, nil
 	}
-	summary := &recordingSummaryAnswer{
-		RecordingTitle:   plainRecordingText(strings.Trim(strings.TrimSpace(answer.Value.RecordingTitle), "\"'`"), 0, false),
-		RecordingSummary: plainRecordingText(answer.Value.RecordingSummary, 0, true),
+	summary := &Summary{
+		RecordingTitle:   plainRecordingText(strings.Trim(strings.TrimSpace(answer.RecordingTitle), "\"'`"), 0, false),
+		RecordingSummary: plainRecordingText(answer.RecordingSummary, 0, true),
 	}
 	if summary.RecordingSummary == "" {
 		return nil, nil
@@ -179,12 +180,12 @@ func (self *Agent) summarizeRecordingLines(ctx context.Context, run *Run, lines 
 	return summary, nil
 }
 
-// recordingTranscriptLines reads the latest completed transcript of a
+// TranscriptLines reads the latest completed transcript of a
 // recording as "speaker: words" lines in timeline order, with the person's
 // corrections applied: the confirmed name where the person confirmed one, else
 // the transcript's label prefixed with the word Speaker, because a bare
 // provider label such as "A" reads as a name once it is in a summary.
-func recordingTranscriptLines(transaction db.Transaction, userId, recordingId string) ([]string, error) {
+func TranscriptLines(transaction db.Transaction, userId, recordingId string) ([]string, error) {
 	var lines []string
 	for offset := 0; ; {
 		segments, _, segmentCount, err := transaction.ReadRecordingTranscriptTimelinePage(userId, recordingId, offset, 250)
@@ -219,9 +220,9 @@ func recordingTranscriptLines(transaction db.Transaction, userId, recordingId st
 // QueueRecordingSummary queues the title and summary job for a recording,
 // inside the caller's transaction. It queues nothing, and says nothing, when
 // the person has no active agent or no model is assigned to summaries.
-func (self *Agent) QueueRecordingSummary(transaction db.Transaction, userId, recordingId string) error {
-	configuration := self.settings.Configuration()
-	if !configuration.Agent.Enabled || self.settings.Registry == nil || configuration.Agent.Models.ForWork(config.AgentWorkSummarize) == "" {
+func (self *Worker) QueueRecordingSummary(transaction db.Transaction, userId, recordingId string) error {
+	configuration := self.configuration()
+	if !configuration.Agent.Enabled || self.registry == nil || configuration.Agent.Models.ForWork(config.AgentWorkSummarize) == "" {
 		return nil
 	}
 	assistant, err := transaction.GetAgentByUser(userId)
@@ -231,7 +232,7 @@ func (self *Agent) QueueRecordingSummary(transaction db.Transaction, userId, rec
 	if assistant == nil || !assistant.Active() {
 		return nil
 	}
-	if _, err := self.Enqueue(transaction, models.AgentJobRecordingSummary, assistant.ID, "", recordingId); err != nil {
+	if _, err := self.jobs.Enqueue(transaction, models.AgentJobRecordingSummary, assistant.ID, "", recordingId); err != nil {
 		return err
 	}
 	return transaction.MarkRecordingSummaryQueued(userId, recordingId)
@@ -247,9 +248,9 @@ const recordingSummaryEditDelay = 5 * time.Minute
 // queued to start recordingSummaryEditDelay from now, and one already
 // queued is moved to then. A title the person set is kept; a generated one
 // may change with the summary.
-func (self *Agent) QueueRecordingSummaryAfterEdit(transaction db.Transaction, userId, recordingId string) error {
-	configuration := self.settings.Configuration()
-	if !configuration.Agent.Enabled || self.settings.Registry == nil || configuration.Agent.Models.ForWork(config.AgentWorkSummarize) == "" {
+func (self *Worker) QueueRecordingSummaryAfterEdit(transaction db.Transaction, userId, recordingId string) error {
+	configuration := self.configuration()
+	if !configuration.Agent.Enabled || self.registry == nil || configuration.Agent.Models.ForWork(config.AgentWorkSummarize) == "" {
 		return nil
 	}
 	assistant, err := transaction.GetAgentByUser(userId)
@@ -275,23 +276,23 @@ func (self *Agent) QueueRecordingSummaryAfterEdit(transaction db.Transaction, us
 
 // queueRecordingSummary queues the job once a transcript has completed, in a
 // transaction of its own: a failure to queue is logged and never fails the transcript.
-func (self *Agent) queueRecordingSummary(ctx context.Context, userId, recordingId string) {
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+func (self *Worker) queueRecordingSummary(ctx context.Context, userId, recordingId string) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		return self.QueueRecordingSummary(transaction, userId, recordingId)
 	}); err != nil && ctx.Err() == nil {
 		log.Warningf("cannot queue the summary of recording %q: %s", recordingId, err)
 	}
 }
 
-// queueRecordingSummaries offers the job, once, for recordings that finished
+// QueueSummaries offers the job, once, for recordings that finished
 // transcribing before the server named recordings. Queueing marks a
 // recording, so it is never offered again however the job ends.
-func (self *Agent) queueRecordingSummaries(ctx context.Context) {
-	if self.settings.Registry == nil {
+func (self *Worker) QueueSummaries(ctx context.Context) {
+	if self.registry == nil {
 		return
 	}
 	var candidates []*models.Recording
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 		candidates, err = transaction.ListRecordingsAwaitingSummary(self.lastRecordingSummaryId, recordingSummaryPageSize)
 		return err
 	}); err != nil {
@@ -308,16 +309,16 @@ func (self *Agent) queueRecordingSummaries(ctx context.Context) {
 	}
 }
 
-// runRecordingSummary is the handler for a recording summary job.
-func (self *Agent) runRecordingSummary(ctx context.Context, run *Run) error {
-	configuration := self.settings.Configuration()
-	if self.settings.Registry == nil || configuration.Agent.Models.ForWork(config.AgentWorkSummarize) == "" {
+// Summarize is the handler for a recording summary job.
+func (self *Worker) Summarize(ctx context.Context, run *Run) error {
+	configuration := self.configuration()
+	if self.registry == nil || configuration.Agent.Models.ForWork(config.AgentWorkSummarize) == "" {
 		return nil
 	}
 	var lines []string
 	var startGeneration int64
-	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
-		if err := RequireBudget(transaction, configuration, run.Agent, run.Owner, time.Now()); err != nil {
+	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
+		if err := self.calls.RequireBudget(transaction, configuration, run.Agent, run.Owner, time.Now()); err != nil {
 			return err
 		}
 		source, err := transaction.GetRecording(run.Agent.UserID, run.Job.SubjectID)
@@ -325,7 +326,7 @@ func (self *Agent) runRecordingSummary(ctx context.Context, run *Run) error {
 			return err
 		}
 		startGeneration = source.SourceGeneration
-		lines, err = recordingTranscriptLines(transaction, run.Agent.UserID, run.Job.SubjectID)
+		lines, err = TranscriptLines(transaction, run.Agent.UserID, run.Job.SubjectID)
 		return err
 	}); err != nil {
 		if errors.Is(err, db.ErrNotFound) || errors.Is(err, db.ErrRecordingDeleted) {
@@ -336,7 +337,7 @@ func (self *Agent) runRecordingSummary(ctx context.Context, run *Run) error {
 	if len(lines) == 0 {
 		return nil
 	}
-	answer, err := self.summarizeRecordingLines(ctx, run, lines)
+	answer, err := self.SummarizeLines(ctx, run, lines)
 	if err != nil {
 		return err
 	}
@@ -344,7 +345,7 @@ func (self *Agent) runRecordingSummary(ctx context.Context, run *Run) error {
 		return nil
 	}
 	isChanged := false
-	err = self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
+	err = self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		if err := transaction.StoreGeneratedRecordingSummary(run.Agent.UserID, run.Job.SubjectID, answer.RecordingTitle, answer.RecordingSummary); err != nil {
 			return err
 		}
@@ -362,7 +363,7 @@ func (self *Agent) runRecordingSummary(ctx context.Context, run *Run) error {
 	// wrote; the job, still running, could not be queued again for them, so
 	// it comes back once the person has stopped.
 	if isChanged {
-		return &Deferral{Until: time.Now().Add(recordingSummaryEditDelay), Reason: "the recording changed while it was summarized"}
+		return self.jobs.Defer(time.Now().Add(recordingSummaryEditDelay), "the recording changed while it was summarized")
 	}
 	return nil
 }
