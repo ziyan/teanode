@@ -9,8 +9,8 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
-	"github.com/ziyan/teanode/internal/health"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/health"
 )
 
 func number(value float64) *float64 { return &value }

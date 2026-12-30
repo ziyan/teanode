@@ -15,7 +15,7 @@ import (
 
 const internalImportPrefix = "github.com/ziyan/teanode/internal/"
 const importRulesDocument = "docs/planning/engineering-cleanup-execplan.md, Milestone 3"
-const remainingImportDirectionExceptionCount = 4
+const remainingImportDirectionExceptionCount = 3
 
 // Each row lists the other internal package families this foundation may use.
 var allowedInternalImports = map[string][]string{
@@ -37,7 +37,6 @@ type importDirection struct {
 var importDirectionExceptions = map[importDirection]string{
 	{"db", "calendar"}: "calendar sharing still redacts events in db",
 	{"db", "finance"}:  "finance methods still use finance types and arithmetic",
-	{"db", "health"}:   "health methods still use health types and validation",
 	{"config", "db"}:   "configuration database persistence still lives in config",
 }
 

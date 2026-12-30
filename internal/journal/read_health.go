@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/health"
 	"github.com/ziyan/teanode/internal/models"
+	healthdata "github.com/ziyan/teanode/internal/util/health"
 )
 
 // Health for a day. The numbers come from the summaries the phone worked out
@@ -48,7 +49,7 @@ func HealthMoodLevel(valences []float64) int {
 }
 
 func (self *dayReader) daySummary(healthType string) (*models.HealthPeriodSummary, error) {
-	periods, _, err := self.transaction.ListHealthPeriods(self.user.ID, healthType, self.day.Day, self.day.Day, health.PeriodDay)
+	periods, _, err := self.transaction.ListHealthPeriods(self.user.ID, healthType, self.day.Day, self.day.Day, healthdata.PeriodDay)
 	if err != nil || len(periods) == 0 {
 		return nil, err
 	}
