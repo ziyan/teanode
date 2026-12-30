@@ -16,6 +16,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/models/finance"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // FinanceOperation is a person's finance accounts and finance
@@ -607,7 +608,7 @@ func (self *transaction) RenameFinanceAccount(agentId, financeAccountId string, 
 	if rename.AccountMask != nil {
 		normalized, err := finance.NormalizePersonAccountMask(*rename.AccountMask)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s", ErrInvalidArguments, err)
+			return nil, fmt.Errorf("%w: %s", ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		personAccountMask = normalized
 	}

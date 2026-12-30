@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/aggregate"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 type Settings struct {
@@ -498,7 +499,7 @@ func (self *transaction) AfterCommit(callback func()) {
 
 func (self *transaction) Commit() error {
 	if self.isNested {
-		return fmt.Errorf("cannot commit a nested command transaction")
+		return errorprefix.Errorf("db: cannot commit a nested command transaction")
 	}
 	if err := self.commit(); err != nil {
 		return err
