@@ -10,8 +10,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/budget"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/finance/rates"
@@ -121,8 +121,8 @@ type CurrencyCashFlowMonthView struct {
 
 // SavingsTargetView is a savings target and how it stands.
 type SavingsTargetView struct {
-	SavingsTarget         *models.SavingsTarget        `json:"savingsTarget"`
-	SavingsTargetProgress *agent.SavingsTargetProgress `json:"savingsTargetProgress"`
+	SavingsTarget         *models.SavingsTarget         `json:"savingsTarget"`
+	SavingsTargetProgress *budget.SavingsTargetProgress `json:"savingsTargetProgress"`
 }
 
 // SpendingCategoryArguments name one of the caller's spending categories.
@@ -1156,14 +1156,14 @@ func (self *graph) BudgetStatus(ctx context.Context, arguments BudgetStatusArgum
 		return nil, err
 	}
 	if year != "" {
-		status, err := agent.YearBudgetStatus(ctx, self.transaction(ctx), self.exchangeRateFetcher(), found.ID, year, today)
+		status, err := budget.New(self.exchangeRateFetcher()).YearBudgetStatus(ctx, self.transaction(ctx), found.ID, year, today)
 		return status, financeError(err)
 	}
 	month, err := monthArgument("month", arguments.Month, today[:len("2006-01")])
 	if err != nil {
 		return nil, err
 	}
-	status, err := agent.BudgetStatus(ctx, self.transaction(ctx), self.exchangeRateFetcher(), found.ID, month, today)
+	status, err := budget.New(self.exchangeRateFetcher()).BudgetStatus(ctx, self.transaction(ctx), found.ID, month, today)
 	return status, financeError(err)
 }
 
@@ -1187,10 +1187,10 @@ func (self *graph) SavingSummary(ctx context.Context, arguments SavingSummaryArg
 		return nil, err
 	}
 	if year != "" {
-		summary, err := agent.YearSavingSummary(ctx, tx, self.exchangeRateFetcher(), found.ID, year, today, currencyCode)
+		summary, err := budget.New(self.exchangeRateFetcher()).YearSavingSummary(ctx, tx, found.ID, year, today, currencyCode)
 		return summary, financeError(err)
 	}
-	summary, err := agent.SavingSummary(ctx, tx, self.exchangeRateFetcher(), found.ID, month, today, currencyCode)
+	summary, err := budget.New(self.exchangeRateFetcher()).SavingSummary(ctx, tx, found.ID, month, today, currencyCode)
 	return summary, financeError(err)
 }
 
@@ -1405,7 +1405,7 @@ func (self *graph) CashFlow(ctx context.Context, arguments CashFlowArguments) (*
 
 // savingsTargetView is a savings target with its progress as of today.
 func (self *graph) savingsTargetView(ctx context.Context, tx db.Transaction, principal *api.Principal, agentId string, savingsTarget *models.SavingsTarget) (*SavingsTargetView, error) {
-	progress, err := agent.SavingsTargetProgressOf(ctx, tx, self.exchangeRateFetcher(), agentId, savingsTarget, personToday(principal))
+	progress, err := budget.New(self.exchangeRateFetcher()).SavingsTargetProgressOf(ctx, tx, agentId, savingsTarget, personToday(principal))
 	if err != nil {
 		return nil, financeError(err)
 	}
@@ -1470,7 +1470,7 @@ func (self *graph) recordStartingNetWorth(ctx context.Context, tx db.Transaction
 	if savingsTarget.TargetMeasure != models.TargetMeasureNetWorth || savingsTarget.StartingAmount != "" {
 		return nil
 	}
-	startingAmount, _, err := agent.NetWorthOn(ctx, tx, self.exchangeRateFetcher(), savingsTarget.AgentID, savingsTarget.CurrencyCode, savingsTarget.StartedOn)
+	startingAmount, _, err := budget.New(self.exchangeRateFetcher()).NetWorthOn(ctx, tx, savingsTarget.AgentID, savingsTarget.CurrencyCode, savingsTarget.StartedOn)
 	if err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ziyan/teanode/internal/budget"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/decide"
@@ -306,7 +307,7 @@ func readableAmount(amount string) string {
 	if err != nil {
 		return amount
 	}
-	return displayAmount(amountValue)
+	return budget.DisplayAmount(amountValue)
 }
 
 // decideSpendingCategories asks the decision model about each finance

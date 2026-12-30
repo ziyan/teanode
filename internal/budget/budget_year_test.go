@@ -1,4 +1,4 @@
-package agent
+package budget
 
 import (
 	"fmt"
@@ -289,7 +289,7 @@ func TestProjectIncomeCategoryYearSettlesFromItsFirstMonth(t *testing.T) {
 // expected all year, and the saving summary of the same months; then the
 // same year once it is over, with nothing left to project.
 func TestYearBudgetStatusAndSavingSummary(t *testing.T) {
-	fixture := newFinanceFixture(t, "")
+	fixture := newFinanceFixture(t)
 	agentId := fixture.agent.ID
 	groceriesId := fixture.spendingCategoryIdNamed(t, agentId, finance.SpendingCategoryGroceries)
 	diningId := fixture.spendingCategoryIdNamed(t, agentId, finance.SpendingCategoryDining)
@@ -338,16 +338,16 @@ func TestYearBudgetStatusAndSavingSummary(t *testing.T) {
 				t.Fatalf("SetBudget: %s", err)
 			}
 		}
-		if status, err = YearBudgetStatus(t.Context(), tx, nil, agentId, "2026", "2026-09-15"); err != nil {
+		if status, err = New(nil).YearBudgetStatus(t.Context(), tx, agentId, "2026", "2026-09-15"); err != nil {
 			t.Fatalf("YearBudgetStatus: %s", err)
 		}
-		if summary, err = YearSavingSummary(t.Context(), tx, nil, agentId, "2026", "2026-09-15", "USD"); err != nil {
+		if summary, err = New(nil).YearSavingSummary(t.Context(), tx, agentId, "2026", "2026-09-15", "USD"); err != nil {
 			t.Fatalf("YearSavingSummary: %s", err)
 		}
-		if pastStatus, err = YearBudgetStatus(t.Context(), tx, nil, agentId, "2026", "2027-01-10"); err != nil {
+		if pastStatus, err = New(nil).YearBudgetStatus(t.Context(), tx, agentId, "2026", "2027-01-10"); err != nil {
 			t.Fatalf("YearBudgetStatus: %s", err)
 		}
-		if pastSummary, err = YearSavingSummary(t.Context(), tx, nil, agentId, "2026", "2027-01-10", "USD"); err != nil {
+		if pastSummary, err = New(nil).YearSavingSummary(t.Context(), tx, agentId, "2026", "2027-01-10", "USD"); err != nil {
 			t.Fatalf("YearSavingSummary: %s", err)
 		}
 	})
@@ -440,7 +440,7 @@ func TestYearBudgetStatusAndSavingSummary(t *testing.T) {
 // budgets. Before the budgets are set, the year has none at all and
 // counts every month's income and spending with nothing expected.
 func TestYearSavingSummaryCountsOnlyBudgetedMonths(t *testing.T) {
-	fixture := newFinanceFixture(t, "")
+	fixture := newFinanceFixture(t)
 	agentId := fixture.agent.ID
 	groceriesId := fixture.spendingCategoryIdNamed(t, agentId, finance.SpendingCategoryGroceries)
 	incomeId := fixture.spendingCategoryIdNamed(t, agentId, finance.SpendingCategoryIncome)
@@ -469,7 +469,7 @@ func TestYearSavingSummaryCountsOnlyBudgetedMonths(t *testing.T) {
 				t.Fatalf("SetTransactionCategorization: %s", err)
 			}
 		}
-		if unbudgeted, err = YearSavingSummary(t.Context(), tx, nil, agentId, "2026", "2026-10-15", "USD"); err != nil {
+		if unbudgeted, err = New(nil).YearSavingSummary(t.Context(), tx, agentId, "2026", "2026-10-15", "USD"); err != nil {
 			t.Fatalf("YearSavingSummary: %s", err)
 		}
 		for _, budget := range []*models.Budget{
@@ -481,13 +481,13 @@ func TestYearSavingSummaryCountsOnlyBudgetedMonths(t *testing.T) {
 				t.Fatalf("SetBudget: %s", err)
 			}
 		}
-		if budgeted, err = YearSavingSummary(t.Context(), tx, nil, agentId, "2026", "2026-10-15", "USD"); err != nil {
+		if budgeted, err = New(nil).YearSavingSummary(t.Context(), tx, agentId, "2026", "2026-10-15", "USD"); err != nil {
 			t.Fatalf("YearSavingSummary: %s", err)
 		}
-		if august, err = SavingSummary(t.Context(), tx, nil, agentId, "2026-08", "2026-10-15", "USD"); err != nil {
+		if august, err = New(nil).SavingSummary(t.Context(), tx, agentId, "2026-08", "2026-10-15", "USD"); err != nil {
 			t.Fatalf("SavingSummary: %s", err)
 		}
-		if september, err = SavingSummary(t.Context(), tx, nil, agentId, "2026-09", "2026-10-15", "USD"); err != nil {
+		if september, err = New(nil).SavingSummary(t.Context(), tx, agentId, "2026-09", "2026-10-15", "USD"); err != nil {
 			t.Fatalf("SavingSummary: %s", err)
 		}
 	})
@@ -552,7 +552,7 @@ func TestYearSavingSummaryCountsOnlyBudgetedMonths(t *testing.T) {
 // projection is the three budgeted months rather than a month of dinners
 // carried on into November and December.
 func TestYearBudgetStatusSettlesFromTheFirstBudgetedMonth(t *testing.T) {
-	fixture := newFinanceFixture(t, "")
+	fixture := newFinanceFixture(t)
 	agentId := fixture.agent.ID
 	diningId := fixture.spendingCategoryIdNamed(t, agentId, finance.SpendingCategoryDining)
 	incomeId := fixture.spendingCategoryIdNamed(t, agentId, finance.SpendingCategoryIncome)
@@ -582,10 +582,10 @@ func TestYearBudgetStatusSettlesFromTheFirstBudgetedMonth(t *testing.T) {
 			}
 		}
 		for _, today := range []string{"2026-10-01", "2026-10-03"} {
-			if statusByToday[today], err = YearBudgetStatus(t.Context(), tx, nil, agentId, "2026", today); err != nil {
+			if statusByToday[today], err = New(nil).YearBudgetStatus(t.Context(), tx, agentId, "2026", today); err != nil {
 				t.Fatalf("YearBudgetStatus: %s", err)
 			}
-			if monthStatusByToday[today], err = BudgetStatus(t.Context(), tx, nil, agentId, "2026-10", today); err != nil {
+			if monthStatusByToday[today], err = New(nil).BudgetStatus(t.Context(), tx, agentId, "2026-10", today); err != nil {
 				t.Fatalf("BudgetStatus: %s", err)
 			}
 		}

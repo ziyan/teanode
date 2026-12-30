@@ -1,4 +1,4 @@
-package agent
+package budget
 
 import (
 	"context"
@@ -120,7 +120,7 @@ type budgetYearMonth struct {
 // started). A month whose budget was in another currency is converted at
 // the rate of that month's as-of day; one with no rate is left out, its
 // spending or income reported as unconverted.
-func YearBudgetStatus(ctx context.Context, tx db.Transaction, fetcher *rates.Fetcher, agentId, year, today string) (*models.BudgetStatus, error) {
+func (self *Calculator) YearBudgetStatus(ctx context.Context, tx db.Transaction, agentId, year, today string) (*models.BudgetStatus, error) {
 	frame, err := newBudgetYear(year, today)
 	if err != nil {
 		return nil, err
@@ -157,7 +157,7 @@ func YearBudgetStatus(ctx context.Context, tx db.Transaction, fetcher *rates.Fet
 			}
 			continue
 		}
-		monthStatus, err := BudgetStatus(ctx, tx, fetcher, agentId, month, today)
+		monthStatus, err := self.BudgetStatus(ctx, tx, agentId, month, today)
 		if err != nil {
 			return nil, err
 		}
@@ -173,7 +173,7 @@ func YearBudgetStatus(ctx context.Context, tx db.Transaction, fetcher *rates.Fet
 		}
 	}
 
-	converter := rates.NewConverter(ctx, fetcher, tx)
+	converter := rates.NewConverter(ctx, self.fetcher, tx)
 	for spendingCategoryId, months := range monthsByCategory {
 		currencyCode := yearCurrencyOf(months)
 		if isIncome[spendingCategoryId] {
@@ -403,7 +403,7 @@ func incomeCategoryYearStatus(converter *rates.Converter, frame *budgetYear, mon
 // spending budgets when none has begun), the way
 // ProjectSpendingCategoryYear carries a budget's year on. The counts are
 // of the spending categories with a budget in any month.
-func YearSavingSummary(ctx context.Context, tx db.Transaction, fetcher *rates.Fetcher, agentId, year, today, currencyCode string) (*models.SavingSummary, error) {
+func (self *Calculator) YearSavingSummary(ctx context.Context, tx db.Transaction, agentId, year, today, currencyCode string) (*models.SavingSummary, error) {
 	frame, err := newBudgetYear(year, today)
 	if err != nil {
 		return nil, err
@@ -463,7 +463,7 @@ func YearSavingSummary(ctx context.Context, tx db.Transaction, fetcher *rates.Fe
 		return summary.BudgetedMonthCount == 0 || len(budgetsByMonth[monthNumber]) > 0
 	}
 
-	converter := rates.NewConverter(ctx, fetcher, tx)
+	converter := rates.NewConverter(ctx, self.fetcher, tx)
 	unconverted := map[string]bool{}
 	expectedIncome, expectedSpending := new(big.Rat), new(big.Rat)
 	income, spending, projectedIncome := new(big.Rat), new(big.Rat), new(big.Rat)
@@ -504,7 +504,7 @@ func YearSavingSummary(ctx context.Context, tx db.Transaction, fetcher *rates.Fe
 			}
 			continue
 		}
-		monthSummary, err := SavingSummary(ctx, tx, fetcher, agentId, month, today, currencyCode)
+		monthSummary, err := self.SavingSummary(ctx, tx, agentId, month, today, currencyCode)
 		if err != nil {
 			return nil, err
 		}
