@@ -23,6 +23,7 @@ type Worker struct {
 	tellAgent           func(context.Context, db.Database, string, string, string) error
 	turnRunning         error
 
+	priceCheckMutex   sync.Mutex
 	lastPriceCheck    time.Time
 	checkingPrices    atomic.Bool
 	lastStorageSample time.Time

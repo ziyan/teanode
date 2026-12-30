@@ -59,6 +59,8 @@ var snapshotDateSuffix = regexp.MustCompile(`-\d{4}-\d{2}-\d{2}$`)
 // reads the bill over the network. One at a time; a tick that finds the last
 // still going leaves it.
 func (self *Worker) CheckPricesInBackground(ctx context.Context, now time.Time) {
+	self.priceCheckMutex.Lock()
+	defer self.priceCheckMutex.Unlock()
 	if now.Sub(self.lastPriceCheck) < priceCheckEvery || !self.checkingPrices.CompareAndSwap(false, true) {
 		return
 	}
@@ -82,11 +84,21 @@ func (self *Worker) CheckProviderPrices(ctx context.Context, isForced bool) ([]*
 	return self.checkProviderPricesAt(ctx, time.Now(), isForced)
 }
 
-func (self *Worker) checkProviderPricesAt(ctx context.Context, now time.Time, isForced bool) ([]*models.AgentBillingCheck, error) {
+// A manual check can start while the daily tick is checking the same deadline.
+func (self *Worker) beginPriceCheck(now time.Time, isForced bool) bool {
+	self.priceCheckMutex.Lock()
+	defer self.priceCheckMutex.Unlock()
 	if !isForced && now.Sub(self.lastPriceCheck) < priceCheckEvery {
-		return nil, nil
+		return false
 	}
 	self.lastPriceCheck = now
+	return true
+}
+
+func (self *Worker) checkProviderPricesAt(ctx context.Context, now time.Time, isForced bool) ([]*models.AgentBillingCheck, error) {
+	if !self.beginPriceCheck(now, isForced) {
+		return nil, nil
+	}
 
 	var providerNames []string
 	for _, provider := range self.configuration().Agent.Providers {
