@@ -41,18 +41,13 @@ func (self *AskRun) recallForTurn(ctx context.Context) {
 		return
 	}
 	startedAt := time.Now()
-	var found *graphRecall
-	if self.graphRecalled != nil {
-		// A spoken turn began these with the turn (startGraphRecall).
-		found = <-self.graphRecalled
-	} else {
-		found = self.searchGraphAndLessons(ctx, words)
-	}
+	nodes, facts, sections := self.retrieveFromGraph(ctx, words, self.plan)
+	lessonLines := self.lessonLines(ctx, words)
 	retrievedAt := time.Now()
-	self.writeRecalled(ctx, found.nodes, found.facts, found.sections)
+	self.writeRecalled(ctx, nodes, facts, sections)
 	writtenAt := time.Now()
-	if len(found.lessonLines) > 0 {
-		self.Recall(lessonsHeading + "\n" + strings.Join(found.lessonLines, "\n"))
+	if len(lessonLines) > 0 {
+		self.Recall(lessonsHeading + "\n" + strings.Join(lessonLines, "\n"))
 	}
 	lessonsAt := time.Now()
 	// The knowledge search began with the turn (startKnowledgeRecall);
@@ -70,38 +65,27 @@ func (self *AskRun) recallForTurn(ctx context.Context) {
 		lessonsAt.Sub(writtenAt).Round(time.Millisecond), time.Since(lessonsAt).Round(time.Millisecond))
 }
 
-// graphRecall is what the graph and the lessons gave a turn's words.
-type graphRecall struct {
-	nodes       []*models.AgentNode
-	facts       []*models.AgentFact
-	sections    map[string]string
-	lessonLines []string
-}
-
-// searchGraphAndLessons searches the graph, with the turn's retrieval
-// plan, and the lessons for the turn's words.
-func (self *AskRun) searchGraphAndLessons(ctx context.Context, words string) *graphRecall {
-	nodes, facts, sections := self.retrieveFromGraph(ctx, words, self.plan)
-	return &graphRecall{nodes: nodes, facts: facts, sections: sections, lessonLines: self.lessonLines(ctx, words)}
-}
-
-// startGraphRecall begins a spoken turn's search of the graph and the
-// lessons as the turn begins, beside the knowledge search: a spoken turn
-// is not judged, so there is no retrieval plan to wait for, and what the
-// searches cost is felt as a pause on the call.
+// Start the message search beside the depth judgement. Only the extra
+// searches and the way results are combined depend on its answer.
 func (self *AskRun) startGraphRecall(ctx context.Context) {
 	words := self.recallWords()
 	if words == "" {
 		return
 	}
-	found := make(chan *graphRecall, 1)
-	self.graphRecalled = found
+	self.messageSearch = self.startGraphSearch(ctx, words, self.recallCandidateCount())
+}
+
+func (self *AskRun) startGraphSearch(ctx context.Context, words string, limit int) <-chan *graphSearch {
+	result := make(chan *graphSearch, 1)
+	self.agent.waitGroup.Add(1)
 	go func() {
+		defer self.agent.waitGroup.Done()
 		defer deferutil.Recover()
-		recalled := &graphRecall{}
-		defer func() { found <- recalled }()
-		recalled = self.searchGraphAndLessons(ctx, words)
+		found := &graphSearch{sections: map[string]string{}}
+		defer func() { result <- found }()
+		found = self.searchGraph(ctx, words, limit)
 	}()
+	return result
 }
 
 // recallWords are the words a turn recalls by: what the person said and
@@ -207,7 +191,12 @@ const recallLinkedPages = 5
 func (self *AskRun) retrieveFromGraph(ctx context.Context, words string, plan *RetrievalPlan) ([]*models.AgentNode, []*models.AgentFact, map[string]string) {
 	explanation := self.explanation
 	candidates := self.recallCandidateCount()
-	message := self.searchGraph(ctx, words, candidates)
+	var message *graphSearch
+	if self.messageSearch != nil {
+		message = <-self.messageSearch
+	} else {
+		message = self.searchGraph(ctx, words, candidates)
+	}
 	pageLists, factLists := message.lists(RecallQueryMessage)
 	explanation.explainQuery(&RecallQuery{QueryID: RecallQueryMessage, QueryKind: RecallQueryMessage, QueryText: words}, pageLists, factLists)
 	if plan.isEmpty() {
@@ -283,7 +272,7 @@ const broadAreaNote = "This message asks about a whole area, and what is recalle
 func (self *AskRun) linkedPages(ctx context.Context, page *models.AgentNode) []*models.AgentNode {
 	agentId := self.settings.Agent.ID
 	var linked []*models.AgentNode
-	if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.agent.recallDatabase(ctx).TransactionContext(ctx, func(tx db.Transaction) error {
 		edges, err := tx.ListAgentEdges(agentId, page.ID)
 		if err != nil {
 			return err
@@ -337,7 +326,7 @@ func (self *AskRun) knowledgeLines(ctx, searchContext context.Context, words str
 	go func() {
 		defer deferutil.Recover()
 		defer waitGroup.Done()
-		if err := self.agent.settings.Database.TransactionContext(searchContext, func(tx db.Transaction) (err error) {
+		if err := self.agent.recallDatabase(searchContext).TransactionContext(searchContext, func(tx db.Transaction) (err error) {
 			byWords, err = tx.SearchAgentChunksMostWords(self.settings.Agent.ID, words, recallChunks*4)
 			return err
 		}); err != nil {
@@ -363,7 +352,7 @@ func (self *AskRun) knowledgeLines(ctx, searchContext context.Context, words str
 		return nil
 	}
 	var lines []string
-	if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.agent.recallDatabase(ctx).TransactionContext(ctx, func(tx db.Transaction) error {
 		ids := make([]string, 0, len(chunks))
 		for _, chunk := range chunks {
 			ids = append(ids, chunk.DocumentID)
@@ -465,7 +454,7 @@ func (self *AskRun) searchGraph(ctx context.Context, words string, limit int) *g
 	go func() {
 		defer wordSearch.Done()
 		defer deferutil.Recover()
-		if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		if err := self.agent.recallDatabase(ctx).TransactionContext(ctx, func(tx db.Transaction) (err error) {
 			found.wordNodes, found.wordFacts, err = tx.SearchAgentGraph(agentId, words, limit)
 			return err
 		}); err != nil {
@@ -513,7 +502,7 @@ func (self *AskRun) pagesOfNearestSections(ctx context.Context, question *meanin
 		order = append(order, nodeId)
 	}
 	var nodes []*models.AgentNode
-	if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.agent.recallDatabase(ctx).TransactionContext(ctx, func(tx db.Transaction) error {
 		found, err := tx.GetAgentNodes(agentId, order)
 		if err != nil {
 			return err
@@ -962,7 +951,7 @@ func reflectionsToShow(considered, hit []*models.AgentFact) []*models.AgentFact 
 // writeRecalled expands what was found into the overlay the next round
 // sees, and marks what it carried as used.
 func (self *AskRun) writeRecalled(ctx context.Context, nodes []*models.AgentNode, facts []*models.AgentFact, sections map[string]string) {
-	if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.agent.recallDatabase(ctx).TransactionContext(ctx, func(tx db.Transaction) error {
 		blocks, err := self.chooseRecalled(tx, nodes, facts, sections)
 		if err != nil {
 			return err
@@ -1064,9 +1053,9 @@ func (self *Agent) recallForQuestion(ctx context.Context, found *models.Agent, o
 		settings:       &AskSettings{Agent: found, Owner: owner, Message: words},
 		promptMemories: map[string]bool{},
 		explanation:    explanation,
-		ctx:            ctx,
+		ctx:            self.withRecallDatabase(ctx),
 	}
-	return run.recalledPages(ctx, plan)
+	return run.recalledPages(run.ctx, plan)
 }
 
 func (self *AskRun) recalledPages(ctx context.Context, plan *RetrievalPlan) ([]*RecalledPage, error) {
@@ -1091,7 +1080,7 @@ func (self *AskRun) recalledPages(ctx context.Context, plan *RetrievalPlan) ([]*
 	}
 	nodes, facts, sections := self.retrieveFromGraph(ctx, self.settings.Message, plan)
 	var blocks []*recalledBlock
-	if err := self.agent.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.agent.recallDatabase(ctx).TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		blocks, err = self.chooseRecalled(tx, nodes, facts, sections)
 		return err
 	}); err != nil {

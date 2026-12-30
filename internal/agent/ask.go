@@ -589,9 +589,8 @@ type AskRun struct {
 	// chat found, once it has (startKnowledgeRecall).
 	knowledgeRecalled chan []string
 
-	// graphRecalled is what a spoken turn's search of the graph and the
-	// lessons found, once it has (startGraphRecall).
-	graphRecalled chan *graphRecall
+	// The message search needs no retrieval plan.
+	messageSearch <-chan *graphSearch
 
 	// firstWordsAt is when the model's first words of this round came,
 	// for the log.
@@ -706,7 +705,7 @@ func (self *Agent) Ask(settings *AskSettings) (*AskRun, error) {
 		loaded:        map[string]bool{},
 		done:          make(chan struct{}),
 	}
-	run.ctx, run.cancel = context.WithCancel(self.ctx)
+	run.ctx, run.cancel = context.WithCancel(self.withRecallDatabase(self.ctx))
 	if settings.recordingEvidenceSafety != nil {
 		run.ctx = context.WithValue(run.ctx, recordingEvidenceSafetyKey{}, settings.recordingEvidenceSafety)
 	}
@@ -1227,12 +1226,9 @@ func (self *AskRun) loop() {
 		self.emit(Event{Kind: EventDone})
 		return
 	}
-	// The search of the person's files and chat needs nothing the depth
-	// judgement decides: begun now, it runs while the judgement does.
 	self.startKnowledgeRecall(self.ctx)
-	// Nor, on a spoken turn, which is not judged, does the graph's.
+	self.startGraphRecall(self.ctx)
 	if isSpokenSurface(self.settings.Surface) {
-		self.startGraphRecall(self.ctx)
 		self.markSpoken()
 	}
 	self.chooseDepth()

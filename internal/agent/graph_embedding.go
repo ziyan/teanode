@@ -78,7 +78,7 @@ func (self *Agent) embedOrError(ctx context.Context, agentId, kind string, texts
 	vectors, usage, err := embedder.Embed(ctx, llm.EmbedRequest{
 		Model: model, Inputs: texts, Dimensions: dimensions,
 	})
-	RecordUsage(self.settings.Database, agentId, "", modelName, kind, usage)
+	RecordUsage(self.recallDatabase(ctx), agentId, "", modelName, kind, usage)
 	if err != nil {
 		return nil, modelName, err
 	}
