@@ -3,7 +3,10 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The graph from a terminal: pages addressed by path, the facts on them,
@@ -302,6 +305,7 @@ type AgentDocumentSearch struct {
 	// the offset that reads them; zero is the last page.
 	MoreCount             int  `json:"moreCount"`
 	IsMoreCountLowerBound bool `json:"isMoreCountLowerBound"`
+	IsSearchPartial       bool `json:"isSearchPartial"`
 	NextOffset            int  `json:"nextOffset"`
 }
 
@@ -464,12 +468,16 @@ const (
 	DocumentSaveAgentKnowledgeSource  = `mutation ($sourceId: String, $kind: String, $name: String, $computer: String, $path: String, $format: String, $rootPath: String, $cron: String, $enabled: Boolean, $mailboxId: String, $readEveryCheckout: Boolean, $commitsPerPass: Int, $ownCommitsAtLeast: Int, $type: String, $settings: JSON) {
 		SaveAgentKnowledgeSource(type: $type, settings: $settings, sourceId: $sourceId, kind: $kind, name: $name, computer: $computer, path: $path, format: $format, rootPath: $rootPath, cron: $cron, enabled: $enabled, mailboxId: $mailboxId, readEveryCheckout: $readEveryCheckout, commitsPerPass: $commitsPerPass, ownCommitsAtLeast: $ownCommitsAtLeast) ` + sourceFields + `
 	}`
-	DocumentSearchAgentDocuments = `query ($query: String!, $first: Int, $offset: Int, $sourceId: String, $directory: String, $computerName: String) {
+	documentSearchAgentDocumentsFields = `query ($query: String!, $first: Int, $offset: Int, $sourceId: String, $directory: String, $computerName: String) {
 		SearchAgentDocuments(query: $query, first: $first, offset: $offset, sourceId: $sourceId, directory: $directory, computerName: $computerName) {
 			passages ` + passageFields + `
 			definitions { symbol kind line documentId externalId title }
 			directories { directory sourceId source passageCount }
-			meaningful moreCount isMoreCountLowerBound nextOffset
+			meaningful moreCount isMoreCountLowerBound `
+	DocumentSearchAgentDocuments = documentSearchAgentDocumentsFields + `isSearchPartial nextOffset
+		}
+	}`
+	documentSearchAgentDocumentsBeforePartial = documentSearchAgentDocumentsFields + `nextOffset
 		}
 	}`
 	DocumentReadAgentDocument = `query ($documentId: String!, $from: Int, $first: Int) {
@@ -813,7 +821,12 @@ func SearchAgentDocuments(ctx context.Context, connection *Client, query *AgentD
 		}
 	}
 	if err := connection.Execute(ctx, DocumentSearchAgentDocuments, variables, &result); err != nil {
-		return nil, err
+		if !strings.Contains(errorprefix.ForPerson(err), `Cannot query field "isSearchPartial"`) {
+			return nil, err
+		}
+		if err := connection.Execute(ctx, documentSearchAgentDocumentsBeforePartial, variables, &result); err != nil {
+			return nil, err
+		}
 	}
 	return result.SearchAgentDocuments, nil
 }

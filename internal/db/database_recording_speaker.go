@@ -15,11 +15,11 @@ import (
 
 // RecordingSpeakerOperation keeps confirmed labels separate from generated evidence.
 type RecordingSpeakerOperation interface {
-	ReadRecordingTranscriptPassageOffset(userId, runId string, passageStartMS, passageEndMS int64) (int, error)
+	ReadRecordingTranscriptPassageOffset(userId, runId string, passageStartMs, passageEndMs int64) (int, error)
 	ProjectRecordingSpeakerCorrections(userId string, segments []*models.RecordingTranscriptSegment) error
 	CheckRecordingVoiceReferenceNames(userId string, referenceBlobIds, confirmedNames []string) error
 	GetRecordingSpeakerEvidence(userId, recordingId, attemptId string) (*models.RecordingTranscriptRun, *models.RecordingTranscriptionAttempt, error)
-	HasRecordingSpeakerOverlap(userId, runId, attemptId, localSpeakerId string, passageStartMS, passageEndMS int64) (bool, error)
+	HasRecordingSpeakerOverlap(userId, runId, attemptId, localSpeakerId string, passageStartMs, passageEndMs int64) (bool, error)
 	ListRecordingsAwaitingSpeakerCuration(pageSize int) ([]*models.Recording, error)
 	MarkRecordingSpeakerCuration(userId, recordingId string, sourceGeneration int64) error
 	QueueRecordingSpeakerCuration(userId, recordingId string) error
@@ -364,12 +364,12 @@ func (self *transaction) correctRecordingSpeakerLocked(userId string, source *mo
 	}
 	createdAt := time.Now().UTC().Truncate(time.Microsecond)
 	rows := make([]*recordingSpeakerCorrectionModel, 0, len(intervals))
-	intervalStartsMS := make([]int64, 0, len(intervals))
-	intervalEndsMS := make([]int64, 0, len(intervals))
+	intervalStartsMs := make([]int64, 0, len(intervals))
+	intervalEndsMs := make([]int64, 0, len(intervals))
 	for _, interval := range intervals {
 		rows = append(rows, &recordingSpeakerCorrectionModel{ID: newId(), RecordingID: source.ID, RecordingMediaID: transcriptRun.RecordingMediaID, RecordingTranscriptionAttemptID: attempt.ID, SpeakerIdentityID: identity.ID, ClientCorrectionID: correction.ClientCorrectionID, LocalSpeakerID: correction.LocalSpeakerID, PassageStartMS: interval[0], PassageEndMS: interval[1], SourceGeneration: source.SourceGeneration + 1, CreatedAt: createdAt})
-		intervalStartsMS = append(intervalStartsMS, interval[0])
-		intervalEndsMS = append(intervalEndsMS, interval[1])
+		intervalStartsMs = append(intervalStartsMs, interval[0])
+		intervalEndsMs = append(intervalEndsMs, interval[1])
 	}
 	if err := self.tx.CreateInBatches(rows, 500).Error; err != nil {
 		return nil, err
@@ -378,7 +378,7 @@ func (self *transaction) correctRecordingSpeakerLocked(userId string, source *mo
 	// a group of thousands of passages is one correction request.
 	overlapCondition := "recording_media_id = ? AND EXISTS (SELECT 1 FROM unnest(?::bigint[], ?::bigint[]) AS span(start_ms, end_ms) WHERE recording_voice_reference.passage_start_ms < span.end_ms AND recording_voice_reference.passage_end_ms > span.start_ms)"
 	var affectedReferenceRows []*recordingVoiceReferenceModel
-	if err := self.tx.Where("NOT is_revoked AND "+overlapCondition, transcriptRun.RecordingMediaID, pq.Array(intervalStartsMS), pq.Array(intervalEndsMS)).Find(&affectedReferenceRows).Error; err != nil {
+	if err := self.tx.Where("NOT is_revoked AND "+overlapCondition, transcriptRun.RecordingMediaID, pq.Array(intervalStartsMs), pq.Array(intervalEndsMs)).Find(&affectedReferenceRows).Error; err != nil {
 		return nil, err
 	}
 	affectedReferences := make([]*models.RecordingVoiceReference, 0, len(affectedReferenceRows))
@@ -389,7 +389,7 @@ func (self *transaction) correctRecordingSpeakerLocked(userId string, source *mo
 		return nil, err
 	}
 	if len(affectedReferences) > 0 {
-		if err := self.tx.Model(&recordingVoiceReferenceModel{}).Where(overlapCondition, transcriptRun.RecordingMediaID, pq.Array(intervalStartsMS), pq.Array(intervalEndsMS)).Update("is_revoked", true).Error; err != nil {
+		if err := self.tx.Model(&recordingVoiceReferenceModel{}).Where(overlapCondition, transcriptRun.RecordingMediaID, pq.Array(intervalStartsMs), pq.Array(intervalEndsMs)).Update("is_revoked", true).Error; err != nil {
 			return nil, err
 		}
 	}
@@ -1011,14 +1011,14 @@ func (self *transaction) GetRecordingSpeakerEvidence(userId, recordingId, attemp
 	}
 	return transcriptRun, recordingAttemptFromModel(&attempt), nil
 }
-func (self *transaction) HasRecordingSpeakerOverlap(userId, runId, attemptId, localSpeakerId string, passageStartMS, passageEndMS int64) (bool, error) {
+func (self *transaction) HasRecordingSpeakerOverlap(userId, runId, attemptId, localSpeakerId string, passageStartMs, passageEndMs int64) (bool, error) {
 	transcriptRun, err := self.GetRecordingTranscriptRun(userId, runId)
 	if err != nil {
 		return false, err
 	}
 	var isAmbiguousPassage bool
 	err = self.tx.Raw(`SELECT COUNT(*) > 1 OR COALESCE(BOOL_OR(recording_transcription_attempt_id <> ? OR local_speaker_id <> ?),false)
-		FROM recording_transcript_segment WHERE recording_transcript_run_id = ? AND segment_start_ms < ? AND segment_end_ms > ?`, attemptId, localSpeakerId, transcriptRun.ID, passageEndMS, passageStartMS).Scan(&isAmbiguousPassage).Error
+		FROM recording_transcript_segment WHERE recording_transcript_run_id = ? AND segment_start_ms < ? AND segment_end_ms > ?`, attemptId, localSpeakerId, transcriptRun.ID, passageEndMs, passageStartMs).Scan(&isAmbiguousPassage).Error
 	return isAmbiguousPassage, err
 }
 

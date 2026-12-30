@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep the recorded test sleeps exact and prevent their count from growing."""
+"""Keep the recorded test sleeps exact and explain the ones left."""
 
 import os
 from pathlib import Path
@@ -43,7 +43,10 @@ def previous_sleep_count() -> int:
 def main() -> int:
     recorded = {}
     for line in MANIFEST.read_text().splitlines():
-        path, count = line.split("\t")
+        path, count, reason = line.split("\t")
+        if not reason.strip():
+            print(f"test sleep has no reason: {path}", file=sys.stderr)
+            return 1
         recorded[path] = int(count)
     actual = sleep_counts()
     if recorded != actual:

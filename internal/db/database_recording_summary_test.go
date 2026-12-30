@@ -159,7 +159,7 @@ func TestRecordingImportDurationFollowsTheLastVerifiedOriginal(test *testing.T) 
 	originalBytes := []byte("fixture-audio")
 	digest := sha256.Sum256(originalBytes)
 	digestText := hex.EncodeToString(digest[:])
-	complete := func(origin models.RecordingOrigin, clientRecordingId string, timelineStartMS, mediaDurationMS int64) string {
+	complete := func(origin models.RecordingOrigin, clientRecordingId string, timelineStartMs, mediaDurationMs int64) string {
 		var recordingId string
 		dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 			source, err := transaction.CreateRecording(&models.Recording{UserID: userId, ClientRecordingID: clientRecordingId, RecordingOrigin: origin})
@@ -167,7 +167,7 @@ func TestRecordingImportDurationFollowsTheLastVerifiedOriginal(test *testing.T) 
 				test.Fatal(err)
 			}
 			recordingId = source.ID
-			media, err := transaction.CreateRecordingMedia(userId, &models.RecordingMedia{RecordingID: source.ID, ClientMediaID: "media-" + clientRecordingId, OriginalFilename: "fixture.wav", OriginalContentType: "audio/wav", OriginalSizeBytes: int64(len(originalBytes)), OriginalSHA256: digestText, TimelineStartMS: timelineStartMS, MediaDurationMS: mediaDurationMS}, 1024, 4096)
+			media, err := transaction.CreateRecordingMedia(userId, &models.RecordingMedia{RecordingID: source.ID, ClientMediaID: "media-" + clientRecordingId, OriginalFilename: "fixture.wav", OriginalContentType: "audio/wav", OriginalSizeBytes: int64(len(originalBytes)), OriginalSHA256: digestText, TimelineStartMS: timelineStartMs, MediaDurationMS: mediaDurationMs}, 1024, 4096)
 			if err != nil {
 				test.Fatal(err)
 			}
@@ -181,21 +181,21 @@ func TestRecordingImportDurationFollowsTheLastVerifiedOriginal(test *testing.T) 
 		return recordingId
 	}
 	durationOf := func(recordingId string) int64 {
-		var timelineDurationMS int64
+		var timelineDurationMs int64
 		dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
 			source, err := transaction.GetRecording(userId, recordingId)
 			if err != nil {
 				test.Fatal(err)
 			}
-			timelineDurationMS = source.TimelineDurationMS
+			timelineDurationMs = source.TimelineDurationMS
 		})
-		return timelineDurationMS
+		return timelineDurationMs
 	}
-	if durationMS := durationOf(complete(models.RecordingOriginAudioImport, "imported", 2000, 60000)); durationMS != 62000 {
-		test.Fatalf("an import is as long as the end of its original on the timeline: %d", durationMS)
+	if durationMs := durationOf(complete(models.RecordingOriginAudioImport, "imported", 2000, 60000)); durationMs != 62000 {
+		test.Fatalf("an import is as long as the end of its original on the timeline: %d", durationMs)
 	}
-	if durationMS := durationOf(complete(models.RecordingOriginCapture, "captured", 0, 60000)); durationMS != 0 {
-		test.Fatalf("a capture reports its own length: %d", durationMS)
+	if durationMs := durationOf(complete(models.RecordingOriginCapture, "captured", 0, 60000)); durationMs != 0 {
+		test.Fatalf("a capture reports its own length: %d", durationMs)
 	}
 }
 

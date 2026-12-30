@@ -1332,7 +1332,7 @@ func (self *graph) createFinanceSource(tx db.Transaction, worker *agent.Agent, f
 		Specification: models.AgentKnowledgeSpecification{Type: providerKind, Settings: encoded},
 		Cron:          models.FinanceSourceCron, NextRunAt: &now,
 	}
-	saved, err := tx.PutAgentSource(source)
+	saved, err := tx.PutGeneratedAgentSource(source)
 	if err != nil {
 		return nil, financeError(err)
 	}

@@ -96,12 +96,22 @@ func (self *previewLookup) spendingCategoryFor(idOrName string) *client.Spending
 			}
 		}
 	}
+	name := strings.TrimSpace(idOrName)
 	for _, spendingCategory := range self.spendingCategories {
-		if strings.EqualFold(strings.TrimSpace(spendingCategory.SpendingCategoryName), strings.TrimSpace(idOrName)) {
+		if strings.TrimSpace(spendingCategory.SpendingCategoryName) == name {
 			return spendingCategory
 		}
 	}
-	return nil
+	var folded *client.SpendingCategory
+	for _, spendingCategory := range self.spendingCategories {
+		if strings.EqualFold(strings.TrimSpace(spendingCategory.SpendingCategoryName), name) {
+			if folded != nil {
+				return nil
+			}
+			folded = spendingCategory
+		}
+	}
+	return folded
 }
 
 // isTransferSpendingCategory says the spending category is the transfer

@@ -61,7 +61,7 @@ func TestTheSecondPassReplacesTheWordsOfEachTurnAndKeepsSpeakersAndTimes(test *t
 	fixture.transcribe(fixture.addPiece(20000, 0))
 	segments := fixture.timeline()
 	expected := []struct {
-		startMS, endMS int64
+		startMs, endMs int64
 		text           string
 		firstText      string
 	}{
@@ -74,7 +74,7 @@ func TestTheSecondPassReplacesTheWordsOfEachTurnAndKeepsSpeakersAndTimes(test *t
 		test.Fatalf("the timeline has %d passages", len(segments))
 	}
 	for index, want := range expected {
-		if segments[index].SegmentStartMS != want.startMS || segments[index].SegmentEndMS != want.endMS {
+		if segments[index].SegmentStartMS != want.startMs || segments[index].SegmentEndMS != want.endMs {
 			test.Fatalf("passage %d moved to %d-%d", index, segments[index].SegmentStartMS, segments[index].SegmentEndMS)
 		}
 		if segments[index].EffectiveTranscriptText != want.text {

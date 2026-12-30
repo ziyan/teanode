@@ -74,7 +74,7 @@ func (self *transaction) EnsurePhotoSource(agentId string) (*models.AgentKnowled
 			return source, nil
 		}
 	}
-	return self.PutAgentSource(&models.AgentKnowledgeSource{
+	return self.PutGeneratedAgentSource(&models.AgentKnowledgeSource{
 		AgentID: agentId, Kind: models.SourcePhoto, Name: "photos", Enabled: true,
 	})
 }

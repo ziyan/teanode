@@ -42,7 +42,7 @@ const (
 	// stops on a tick of its own clock, so one stopped at two minutes can
 	// hold a few frames more, and refusing it would throw away a message
 	// the person was told was in time.
-	overrunMS int64 = 1000
+	overrunMs int64 = 1000
 
 	// waveformSampleRateHz is the rate the waveform is measured at: enough
 	// for the peaks of speech, and little to hold in memory.
@@ -189,8 +189,8 @@ func Prepare(ctx context.Context, content []byte) (*Prepared, error) {
 	if codecName == "" {
 		return nil, refusal("That file has no sound in it.")
 	}
-	if durationMS, isKnown := durationOf(input); isKnown {
-		if err := checkDuration(durationMS); err != nil {
+	if durationMs, isKnown := durationOf(input); isKnown {
+		if err := checkDuration(durationMs); err != nil {
 			return nil, err
 		}
 	}
@@ -207,7 +207,7 @@ func Prepare(ctx context.Context, content []byte) (*Prepared, error) {
 	} else {
 		arguments = append(arguments, "-ac", "1", "-c:a", "aac", "-b:a", "48k")
 	}
-	arguments = append(arguments, "-t", strconv.FormatFloat(float64(LongestMS+overrunMS+1000)/1000, 'f', 3, 64),
+	arguments = append(arguments, "-t", strconv.FormatFloat(float64(LongestMS+overrunMs+1000)/1000, 'f', 3, 64),
 		"-movflags", "+faststart", "-f", "ipod", "-y", outputPath)
 	if err := runFFmpeg(ctx, decoder.FFmpegPath(), arguments, inputPath, nil); err != nil {
 		return nil, refuseUnreadable(ctx)
@@ -226,18 +226,18 @@ func Prepare(ctx context.Context, content []byte) (*Prepared, error) {
 	}
 	// The length of the sound that was decoded is what plays, so it is the
 	// fallback when the container does not say.
-	durationMS, isKnown := durationOf(output)
+	durationMs, isKnown := durationOf(output)
 	if !isKnown {
-		durationMS = int64(sampleCount) * 1000 / waveformSampleRateHz
+		durationMs = int64(sampleCount) * 1000 / waveformSampleRateHz
 	}
-	if err := checkDuration(durationMS); err != nil {
+	if err := checkDuration(durationMs); err != nil {
 		return nil, err
 	}
 	prepared, err := os.ReadFile(outputPath)
 	if err != nil {
 		return nil, err
 	}
-	return &Prepared{Content: prepared, DurationMS: durationMS, Waveform: waveformOf(peaks)}, nil
+	return &Prepared{Content: prepared, DurationMS: durationMs, Waveform: waveformOf(peaks)}, nil
 }
 
 func refuseUnreadable(ctx context.Context) error {
@@ -247,8 +247,8 @@ func refuseUnreadable(ctx context.Context) error {
 	return refusal("That recording could not be read as sound.")
 }
 
-func checkDuration(durationMS int64) error {
-	if durationMS < ShortestMS || durationMS > LongestMS+overrunMS {
+func checkDuration(durationMs int64) error {
+	if durationMs < ShortestMS || durationMs > LongestMS+overrunMs {
 		return refusal("A voice message is between half a second and two minutes long.")
 	}
 	return nil
@@ -312,7 +312,7 @@ func runFFmpeg(ctx context.Context, ffmpegPath string, arguments []string, input
 func measurePeaks(ctx context.Context, ffmpegPath, path string) ([]int, int, error) {
 	// The decode is bounded: what Prepare made is at most a little over
 	// LongestMS, so more than that is not read.
-	maximumBytes := (LongestMS + overrunMS + 2000) * waveformSampleRateHz * 2 / 1000
+	maximumBytes := (LongestMS + overrunMs + 2000) * waveformSampleRateHz * 2 / 1000
 	output := &boundedBuffer{maximumBytes: int(maximumBytes)}
 	arguments := []string{"-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "1"}
 	arguments = append(arguments, recording.MediaDescriptorArguments()...)

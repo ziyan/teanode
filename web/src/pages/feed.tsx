@@ -1096,7 +1096,7 @@ function FeedCard({
           <>
             {hasCardMedia && layout?.kind !== 'project' && <FeedMediaGallery cardMedia={cardMedia} />}
             {layout ? (
-              <FeedLayoutContent layout={layout} rowMediaByIndex={rowMediaByIndex} cardMedia={cardMedia} body={item.body} />
+              <FeedLayoutContent layout={layout} postedAt={item.postedAt} rowMediaByIndex={rowMediaByIndex} cardMedia={cardMedia} body={item.body} />
             ) : (
               item.body && (
                 <div className="feed-body">

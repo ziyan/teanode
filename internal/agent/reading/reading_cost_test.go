@@ -177,12 +177,18 @@ func TestReadingWithNoPricesSaysNothingAboutMoney(test *testing.T) {
 // writeDocuments files documents for an agent, read or waiting.
 func writeDocuments(test *testing.T, tx db.Transaction, agentId string, count int, read bool) {
 	test.Helper()
-	source, err := tx.PutAgentSource(&models.AgentKnowledgeSource{
-		AgentID: agentId, Name: "notes", Kind: models.SourceComputer,
-		Specification: models.AgentKnowledgeSpecification{Path: "/notes", Computer: "laptop"},
-	})
+	source, err := tx.GetAgentSourceByExactName(agentId, "notes")
 	if err != nil {
-		test.Fatalf("PutAgentSource: %s", err)
+		test.Fatalf("GetAgentSourceByExactName: %s", err)
+	}
+	if source == nil {
+		source, err = tx.PutAgentSource(&models.AgentKnowledgeSource{
+			AgentID: agentId, Name: "notes", Kind: models.SourceComputer,
+			Specification: models.AgentKnowledgeSpecification{Path: "/notes", Computer: "laptop"},
+		})
+		if err != nil {
+			test.Fatalf("PutAgentSource: %s", err)
+		}
 	}
 	for number := 0; number < count; number++ {
 		metadata := map[string]any{}

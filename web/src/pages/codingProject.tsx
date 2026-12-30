@@ -19,7 +19,8 @@ import {
   type TeamWorkItem,
 } from '../components/codingTeam'
 import { AssignWorkDialog, CodingProjectDialog, CodingPromptsDialog, type AssignStart } from '../components/codingTeamDialogs'
-import { ProjectActivityGraph, ProjectPicture, ProjectProgress, ProjectSteps } from '../components/codingStatus'
+import { ProjectPicture, ProjectProgress, ProjectSteps } from '../components/codingStatus'
+import { ProjectActivityGraph } from '../components/projectActivity'
 import { isCodingProjectVisitActive, rememberedCodingProject, rememberedCodingTeam, rememberCodingProject } from '../components/codingProjectCache'
 import { Tag } from '../components/common'
 import { codingPagePath, HerdrOpenDialog } from '../components/herdrSessions'

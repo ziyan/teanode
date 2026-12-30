@@ -94,13 +94,13 @@ func ListAgentRecordLinks(ctx context.Context, connection *Client, path string, 
 
 // ReadRecordMemoryLinks is the pages that link to one record; for a
 // passage of a recording, the range narrows it to the passages that overlap.
-func ReadRecordMemoryLinks(ctx context.Context, connection *Client, recordKind, recordId string, startMS, endMS int64) ([]*AgentRecordLink, error) {
+func ReadRecordMemoryLinks(ctx context.Context, connection *Client, recordKind, recordId string, startMs, endMs int64) ([]*AgentRecordLink, error) {
 	var result struct {
 		ReadRecordMemoryLinks []*AgentRecordLink `json:"ReadRecordMemoryLinks"`
 	}
 	variables := map[string]any{"recordKind": recordKind, "recordId": recordId}
-	if startMS != 0 || endMS != 0 {
-		variables["passageStartMS"], variables["passageEndMS"] = startMS, endMS
+	if startMs != 0 || endMs != 0 {
+		variables["passageStartMS"], variables["passageEndMS"] = startMs, endMs
 	}
 	if err := connection.Execute(ctx, DocumentReadRecordMemoryLinks, variables, &result); err != nil {
 		return nil, err
@@ -109,13 +109,13 @@ func ReadRecordMemoryLinks(ctx context.Context, connection *Client, recordKind, 
 }
 
 // LinkAgentRecord joins a page to a record of the person's own, stated.
-func LinkAgentRecord(ctx context.Context, connection *Client, path, recordKind, recordId, recordRelation string, startMS, endMS int64, transcriptRunId, note string) (*AgentRecordLink, error) {
+func LinkAgentRecord(ctx context.Context, connection *Client, path, recordKind, recordId, recordRelation string, startMs, endMs int64, transcriptRunId, note string) (*AgentRecordLink, error) {
 	var result struct {
 		LinkAgentRecord *AgentRecordLink `json:"LinkAgentRecord"`
 	}
 	variables := map[string]any{"path": path, "recordKind": recordKind, "recordId": recordId, "recordRelation": recordRelation}
-	if startMS != 0 || endMS != 0 {
-		variables["passageStartMS"], variables["passageEndMS"] = startMS, endMS
+	if startMs != 0 || endMs != 0 {
+		variables["passageStartMS"], variables["passageEndMS"] = startMs, endMs
 	}
 	if transcriptRunId != "" {
 		variables["transcriptRunId"] = transcriptRunId
@@ -131,7 +131,7 @@ func LinkAgentRecord(ctx context.Context, connection *Client, path, recordKind, 
 
 // UnlinkAgentRecord takes a page's links to a record away, and says
 // whether there were any. No relation is every relation.
-func UnlinkAgentRecord(ctx context.Context, connection *Client, path, recordKind, recordId, recordRelation string, startMS, endMS int64) (bool, error) {
+func UnlinkAgentRecord(ctx context.Context, connection *Client, path, recordKind, recordId, recordRelation string, startMs, endMs int64) (bool, error) {
 	var result struct {
 		UnlinkAgentRecord bool `json:"UnlinkAgentRecord"`
 	}
@@ -139,8 +139,8 @@ func UnlinkAgentRecord(ctx context.Context, connection *Client, path, recordKind
 	if recordRelation != "" {
 		variables["recordRelation"] = recordRelation
 	}
-	if startMS != 0 || endMS != 0 {
-		variables["passageStartMS"], variables["passageEndMS"] = startMS, endMS
+	if startMs != 0 || endMs != 0 {
+		variables["passageStartMS"], variables["passageEndMS"] = startMs, endMs
 	}
 	if err := connection.Execute(ctx, DocumentUnlinkAgentRecord, variables, &result); err != nil {
 		return false, err
@@ -160,7 +160,7 @@ func SetAgentNodeContact(ctx context.Context, connection *Client, path, contactI
 // ConfirmAgentRecord states the agent's guesses at a page's links to a
 // record, every passage of a recording at once unless a range names one,
 // and says how many. No relation is every relation.
-func ConfirmAgentRecord(ctx context.Context, connection *Client, path, recordKind, recordId, recordRelation string, startMS, endMS int64) (int, error) {
+func ConfirmAgentRecord(ctx context.Context, connection *Client, path, recordKind, recordId, recordRelation string, startMs, endMs int64) (int, error) {
 	var result struct {
 		ConfirmAgentRecord int `json:"ConfirmAgentRecord"`
 	}
@@ -168,8 +168,8 @@ func ConfirmAgentRecord(ctx context.Context, connection *Client, path, recordKin
 	if recordRelation != "" {
 		variables["recordRelation"] = recordRelation
 	}
-	if startMS != 0 || endMS != 0 {
-		variables["passageStartMS"], variables["passageEndMS"] = startMS, endMS
+	if startMs != 0 || endMs != 0 {
+		variables["passageStartMS"], variables["passageEndMS"] = startMs, endMs
 	}
 	if err := connection.Execute(ctx, DocumentConfirmAgentRecord, variables, &result); err != nil {
 		return 0, err

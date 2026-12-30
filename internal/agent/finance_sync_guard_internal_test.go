@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/financejobs"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 type echoingLinker struct {
@@ -19,7 +19,7 @@ type echoingLinker struct {
 
 func (self echoingLinker) CreateLinkToken(_ context.Context, _, credential string) (string, error) {
 	if self.isError {
-		return "", fmt.Errorf("cannot repair %s", credential)
+		return "", errorprefix.Errorf("agent: cannot repair %s", credential)
 	}
 	return credential, nil
 }
@@ -29,10 +29,10 @@ func TestFinanceSyncKeepsAnEchoedCredentialOutOfTheSourceError(t *testing.T) {
 	fixture.provider.result = &finance.SyncResult{Accounts: []finance.Account{inventedAccount()}, NextCursor: "saved"}
 	fixture.sync(t)
 	fixture.provider.result.NextCursor = "next"
-	fixture.provider.err = fmt.Errorf("cannot sync %s: %w", financeFixtureCredential, context.Canceled)
+	fixture.provider.err = errorprefix.Errorf("agent: cannot sync %s: %w", financeFixtureCredential, context.Canceled)
 	interrupted := fixture.sync(t)
-	if interrupted.LastError == "" || strings.Contains(interrupted.LastError, financeFixtureCredential) {
-		t.Fatal("the source needs an error without the bank credential")
+	if interrupted.LastError != "cannot sync the credential: context canceled" {
+		t.Fatalf("the stored source error changed: %q", interrupted.LastError)
 	}
 	if interrupted.Cursor[models.FinanceCursorProviderCursor] != "saved" {
 		t.Fatal("an interrupted read advanced the cursor")
@@ -58,6 +58,9 @@ func TestFinanceSyncKeepsAnEchoedCredentialOutOfTheSourceError(t *testing.T) {
 			})
 			if token != "" || err == nil || strings.Contains(err.Error(), financeFixtureCredential) {
 				t.Error("repair must reject a credential echoed in a token or error")
+			}
+			if isError && err != nil && err.Error() != "cannot repair the credential" {
+				t.Errorf("the repair error changed: %q", err.Error())
 			}
 		}
 		return tx.PutAgentSourceSecret(fixture.agent.ID, &models.AgentSourceSecret{SourceID: source.ID, Key: models.FinanceCredentialSecretKey, Value: sealed})

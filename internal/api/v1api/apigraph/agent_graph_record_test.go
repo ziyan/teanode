@@ -464,11 +464,11 @@ func TestAPageListsARecordingOnceHoweverManyPassagesLinkIt(t *testing.T) {
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		world := aRecordWorld(t, tx)
 		ctx := world.ownContext(tx)
-		put := func(recordId string, relation models.AgentRecordRelation, status models.AgentEdgeStatus, startMS int64) {
+		put := func(recordId string, relation models.AgentRecordRelation, status models.AgentEdgeStatus, startMs int64) {
 			t.Helper()
 			if _, err := tx.PutAgentRecordLink(&models.AgentRecordLink{
 				AgentID: world.agent.ID, NodeID: world.page.ID, RecordKind: models.RecordRecordingPassage, RecordID: recordId,
-				RecordRelation: relation, LinkStatus: status, PassageStartMS: startMS, PassageEndMS: startMS + 500,
+				RecordRelation: relation, LinkStatus: status, PassageStartMS: startMs, PassageEndMS: startMs + 500,
 				Evidence: []models.Evidence{{Kind: models.EvidencePerson}},
 			}); err != nil {
 				t.Fatal(err)

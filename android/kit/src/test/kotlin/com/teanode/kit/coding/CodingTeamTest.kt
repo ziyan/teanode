@@ -1,5 +1,10 @@
 package com.teanode.kit.coding
 
+import com.teanode.kit.Account
+import com.teanode.kit.Connection
+import com.teanode.kit.FakeServer
+import com.teanode.kit.ServerAddress
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -10,6 +15,23 @@ import org.junit.jupiter.api.Test
 import java.util.Locale
 
 class CodingTeamTest {
+    @Test
+    fun projectRetriesWithoutMergeDetailsOnAnOlderServer() = runBlocking {
+        val fake = FakeServer { request ->
+            if (String(request.body!!).contains("mergedItems")) {
+                200 to """{"errors":[{"message":"Cannot query field mergedItems on ProjectActivity"}]}"""
+            } else {
+                200 to """{"data":{"GetCodingProject":{"activity":{"mergedAts":["2030-01-01T02:00:00Z"]}}}}"""
+            }
+        }
+        val account = Account(ServerAddress.parse("assistant.example.com"), "test-client", "tnt_test", "", Long.MAX_VALUE / 4, "reader")
+        val project = Connection(account, fake).codingProject("garden", null)
+        assertEquals(2, fake.sent.size)
+        assertTrue(String(fake.sent.last().body!!).contains("mergedAts"))
+        assertEquals(1, project.activity?.mergedAts?.size)
+        assertTrue(project.activity!!.mergedItems.isEmpty())
+    }
+
     @Test
     fun projectStatusDecodesWithAbsentOlderFields() {
         val old = codingTeamJson.decodeFromString(CodingTeam.serializer(), """{"projects":[{"project":{"id":"garden"}}]}""")

@@ -197,6 +197,7 @@ data class DocumentSearch(
     val meaningful: Boolean,
     val moreCount: Int,
     val isMoreCountLowerBound: Boolean,
+    val isSearchPartial: Boolean = false,
     val nextOffset: Int,
 ) {
     @Serializable

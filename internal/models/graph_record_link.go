@@ -234,17 +234,17 @@ func (self *AgentRecordLink) Reference() string {
 
 // FormatRecordReference is a record named in one word: kind, colon,
 // identifier, and for a passage "@start-end" in milliseconds.
-func FormatRecordReference(recordKind AgentRecordKind, recordId string, startMS, endMS int64) string {
+func FormatRecordReference(recordKind AgentRecordKind, recordId string, startMs, endMs int64) string {
 	reference := string(recordKind) + ":" + recordId
 	if recordKind == RecordRecordingPassage {
-		reference += fmt.Sprintf("@%d-%d", startMS, endMS)
+		reference += fmt.Sprintf("@%d-%d", startMs, endMs)
 	}
 	return reference
 }
 
 // ParseRecordReference is the inverse of FormatRecordReference. A passage
 // without a range is the whole recording, 0 to 0.
-func ParseRecordReference(reference string) (recordKind AgentRecordKind, recordId string, startMS, endMS int64, err error) {
+func ParseRecordReference(reference string) (recordKind AgentRecordKind, recordId string, startMs, endMs int64, err error) {
 	kindText, rest, found := cutOnce(reference, ':')
 	recordKind = AgentRecordKind(kindText)
 	if !found || rest == "" || !IsAgentRecordKind(recordKind) {
@@ -254,12 +254,12 @@ func ParseRecordReference(reference string) (recordKind AgentRecordKind, recordI
 	if recordKind == RecordRecordingPassage {
 		if identifier, rangeText, hasRange := cutOnce(rest, '@'); hasRange {
 			recordId = identifier
-			if _, scanErr := fmt.Sscanf(rangeText, "%d-%d", &startMS, &endMS); scanErr != nil {
+			if _, scanErr := fmt.Sscanf(rangeText, "%d-%d", &startMs, &endMs); scanErr != nil {
 				return "", "", 0, 0, errorprefix.Errorf("models: %q is not a range; write START-END in milliseconds", rangeText)
 			}
 		}
 	}
-	return recordKind, recordId, startMS, endMS, nil
+	return recordKind, recordId, startMs, endMs, nil
 }
 
 func cutOnce(text string, separator byte) (string, string, bool) {
@@ -284,6 +284,6 @@ func joinRecordKinds() string {
 
 // RecordLinkKey is the unique key of a link as one string, for a set of
 // links a pass has already seen or the person has dismissed.
-func RecordLinkKey(nodeId string, recordKind AgentRecordKind, recordId string, recordRelation AgentRecordRelation, startMS, endMS int64) string {
-	return fmt.Sprintf("%s|%s|%s|%s|%d|%d", nodeId, recordKind, recordId, recordRelation, startMS, endMS)
+func RecordLinkKey(nodeId string, recordKind AgentRecordKind, recordId string, recordRelation AgentRecordRelation, startMs, endMs int64) string {
+	return fmt.Sprintf("%s|%s|%s|%s|%d|%d", nodeId, recordKind, recordId, recordRelation, startMs, endMs)
 }

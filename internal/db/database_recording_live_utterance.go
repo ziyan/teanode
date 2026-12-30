@@ -43,7 +43,7 @@ const (
 
 	// recordingLiveUtterancesEndToleranceMS is how far short of the capture's
 	// length the originals may end and still be taken as all of it.
-	recordingLiveUtterancesEndToleranceMS = 2000
+	recordingLiveUtterancesEndToleranceMs = 2000
 
 	// recordingLiveUtterancesStaleAfter is how long after its last change a
 	// stopped capture keeps its live words when its audio is never
@@ -150,7 +150,7 @@ func (self *transaction) DeleteSettledRecordingLiveUtterances(limit int) (int64,
 				SELECT 1 FROM recording_media WHERE recording_media.recording_id = recording.id
 				AND NOT EXISTS (SELECT 1 FROM recording_transcript_run WHERE recording_transcript_run.recording_media_id = recording_media.id AND recording_transcript_run.recording_processing_state = ?))))
 		AND EXISTS (SELECT 1 FROM recording_live_utterance WHERE recording_live_utterance.recording_id = recording.id)
-		LIMIT ?)`, models.RecordingCaptureStopped, time.Now().Add(-recordingLiveUtterancesStaleAfter).UTC(), recordingLiveUtterancesEndToleranceMS, models.RecordingProcessingComplete, limit)
+		LIMIT ?)`, models.RecordingCaptureStopped, time.Now().Add(-recordingLiveUtterancesStaleAfter).UTC(), recordingLiveUtterancesEndToleranceMs, models.RecordingProcessingComplete, limit)
 	return result.RowsAffected, result.Error
 }
 

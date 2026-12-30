@@ -433,6 +433,25 @@ func CodingProjectText(page *CodingProjectPage) string {
 			text.WriteString("  " + teamWorkItemText(item) + "\n")
 		}
 	}
+	if page.Activity != nil && len(page.Activity.MergedAts) > 0 {
+		fmt.Fprintf(&text, "\n%d merged in the last 24 hours.\n", len(page.Activity.MergedAts))
+		// More recent changes are already under MERGED SINCE.
+		shown := 0
+		for index, item := range page.Activity.MergedItems {
+			if item.MergedAt.After(page.SinceAt) {
+				continue
+			}
+			if shown == 0 {
+				text.WriteString("Earlier changes in that day:\n")
+			}
+			if shown == teamWorkItemsMost {
+				fmt.Fprintf(&text, "  and %d more\n", len(page.Activity.MergedItems)-index)
+				break
+			}
+			fmt.Fprintf(&text, "  %s %s %s %s\n", item.MergedAt.Local().Format("Mon 15:04"), item.ItemLabel, oneLine(item.ItemTitle, 90), item.ItemURL)
+			shown++
+		}
+	}
 	for _, failure := range page.WorkFailures {
 		fmt.Fprintf(&text, "\nWhat is left could not be read: %s\n", failure)
 	}

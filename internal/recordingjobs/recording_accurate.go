@@ -17,11 +17,11 @@ const (
 	// recordingTurnLongestMS bounds the audio of one second-pass request, so
 	// a long monologue is several requests and each one gets the end of the
 	// one before it as its prompt.
-	recordingTurnLongestMS int64 = 30000
+	recordingTurnLongestMs int64 = 30000
 	// recordingTurnShortestMS is the shortest turn worth a second request.
 	// Under it the audio holds a word or two, which the model hears worse
 	// alone than the speaker-separating model did in context.
-	recordingTurnShortestMS int64 = 1000
+	recordingTurnShortestMs int64 = 1000
 	// recordingTurnContextCharacters is how much of the turn before is sent
 	// as the prompt, so a sentence that continues across a turn is spelled
 	// the same way.
@@ -38,8 +38,8 @@ type recordingTurn struct {
 	Chunk    *models.RecordingAudioChunk
 }
 
-func (self *recordingTurn) startMS() int64 { return self.Segments[0].SegmentStartMS }
-func (self *recordingTurn) endMS() int64   { return self.Segments[len(self.Segments)-1].SegmentEndMS }
+func (self *recordingTurn) startMs() int64 { return self.Segments[0].SegmentStartMS }
+func (self *recordingTurn) endMs() int64   { return self.Segments[len(self.Segments)-1].SegmentEndMS }
 
 // recordingTurnsOf groups the passages of a run into turns: consecutive
 // passages of the same speaker in the same chunk, at most 30 seconds long.
@@ -65,7 +65,7 @@ func recordingTurnsOf(segments []*models.RecordingTranscriptSegment, chunks []*m
 			current = nil
 			continue
 		}
-		if current != nil && current.Chunk == chunk && current.Segments[0].LocalSpeakerID == segment.LocalSpeakerID && segment.SegmentEndMS-current.startMS() <= recordingTurnLongestMS {
+		if current != nil && current.Chunk == chunk && current.Segments[0].LocalSpeakerID == segment.LocalSpeakerID && segment.SegmentEndMS-current.startMs() <= recordingTurnLongestMs {
 			current.Segments = append(current.Segments, segment)
 			continue
 		}
@@ -125,7 +125,7 @@ func (self *Worker) TranscribeAccurateWords(ctx context.Context, run *Run, trans
 			previousText = joinedAccurateTurnText(turn.Segments)
 			continue
 		}
-		if turn.endMS()-turn.startMS() < recordingTurnShortestMS || len(strings.Fields(firstText)) == 0 {
+		if turn.endMs()-turn.startMs() < recordingTurnShortestMs || len(strings.Fields(firstText)) == 0 {
 			previousText = firstText
 			continue
 		}
@@ -220,7 +220,7 @@ func (self *Worker) transcribeRecordingTurn(ctx context.Context, run *Run, trans
 	if tail := recordingTurnContext(previousText, recordingTurnContextCharacters); tail != "" {
 		prompt = strings.TrimSpace(prompt + "\n" + tail)
 	}
-	response, err := selection.Transcriber.Transcribe(ctx, &llm.TranscriptionRequest{Model: selection.Model, MediaFilename: "turn.wav", MediaContentType: "audio/wav", MediaBytes: audioBytes, MediaDurationMS: turn.endMS() - turn.startMS(), VocabularyPrompt: prompt})
+	response, err := selection.Transcriber.Transcribe(ctx, &llm.TranscriptionRequest{Model: selection.Model, MediaFilename: "turn.wav", MediaContentType: "audio/wav", MediaBytes: audioBytes, MediaDurationMS: turn.endMs() - turn.startMs(), VocabularyPrompt: prompt})
 	if err != nil {
 		return "", false, err
 	}
@@ -259,8 +259,8 @@ func (self *Worker) recordingTurnAudio(ctx context.Context, userId string, files
 	if !blob.IsStoredVerified {
 		return nil, errorprefix.New("recordingjobs: recording: derived audio is not verified")
 	}
-	lengthBytes := (turn.endMS() - turn.startMS()) * recordingPCMBytesPerMS
-	samples, err := readRecordingPcm(ctx, files, blob, 44+(turn.startMS()-turn.Chunk.TimelineStartMS)*recordingPCMBytesPerMS, lengthBytes)
+	lengthBytes := (turn.endMs() - turn.startMs()) * recordingPcmBytesPerMs
+	samples, err := readRecordingPcm(ctx, files, blob, 44+(turn.startMs()-turn.Chunk.TimelineStartMS)*recordingPcmBytesPerMs, lengthBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -344,8 +344,8 @@ func splitRecordingTurnText(accurateText string, segments []*models.RecordingTra
 		return nil
 	}
 	alignedCuts := alignedRecordingCuts(tokens, segments)
-	turnStartMS := segments[0].SegmentStartMS
-	turnDurationMS := float64(segments[len(segments)-1].SegmentEndMS - turnStartMS)
+	turnStartMs := segments[0].SegmentStartMS
+	turnDurationMs := float64(segments[len(segments)-1].SegmentEndMS - turnStartMs)
 	// cuts[index] is the token index where passage index+1 begins.
 	cuts := make([]int, 0, len(segments)-1)
 	previousCut := 0
@@ -357,8 +357,8 @@ func splitRecordingTurnText(accurateText string, segments []*models.RecordingTra
 			continue
 		}
 		share := 0.0
-		if turnDurationMS > 0 {
-			share = float64(segments[index].SegmentEndMS-turnStartMS) / turnDurationMS
+		if turnDurationMs > 0 {
+			share = float64(segments[index].SegmentEndMS-turnStartMs) / turnDurationMs
 		} else {
 			share = float64(index+1) / float64(len(segments))
 		}

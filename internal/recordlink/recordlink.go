@@ -105,7 +105,7 @@ func ValidateTranscriptRun(transaction db.Transaction, userId, recordingId, tran
 
 // ResolveRecord is Resolve for a record named without a link: the record
 // a person asks to link, or that a fact's evidence names.
-func ResolveRecord(transaction db.Transaction, reader Reader, recordKind models.AgentRecordKind, recordId string, detail models.AgentRecordDetail, startMS, endMS int64) (*Resolved, error) {
+func ResolveRecord(transaction db.Transaction, reader Reader, recordKind models.AgentRecordKind, recordId string, detail models.AgentRecordDetail, startMs, endMs int64) (*Resolved, error) {
 	resolved := &Resolved{RecordKind: recordKind, RecordID: recordId}
 	if reader.UserID == "" || reader.AgentID == "" {
 		return nil, fmt.Errorf("recordlink: a reader needs the person and their agent")
@@ -127,7 +127,7 @@ func ResolveRecord(transaction db.Transaction, reader Reader, recordKind models.
 	case models.RecordFinanceReceipt:
 		err = resolveFinanceReceipt(transaction, reader, resolved)
 	case models.RecordRecordingPassage:
-		err = resolveRecording(transaction, reader, resolved, detail, startMS, endMS)
+		err = resolveRecording(transaction, reader, resolved, detail, startMs, endMs)
 	case models.RecordPhoto:
 		err = resolvePhoto(transaction, reader, resolved)
 	case models.RecordPlaceVisit:
@@ -400,7 +400,7 @@ func resolveFinanceReceipt(transaction db.Transaction, reader Reader, resolved *
 	return nil
 }
 
-func resolveRecording(transaction db.Transaction, reader Reader, resolved *Resolved, detail models.AgentRecordDetail, startMS, endMS int64) error {
+func resolveRecording(transaction db.Transaction, reader Reader, resolved *Resolved, detail models.AgentRecordDetail, startMs, endMs int64) error {
 	// A recording is the person's own, and the agent is theirs: no
 	// separate grant, as with the recording tool. The lookup is scoped to
 	// the person, so another person's recording is never found.
@@ -417,9 +417,9 @@ func resolveRecording(transaction db.Transaction, reader Reader, resolved *Resol
 	if detail.TranscriptRunID != "" {
 		query.Set("version", detail.TranscriptRunID)
 	}
-	if startMS != 0 || endMS != 0 {
-		query.Set("startMS", fmt.Sprint(startMS))
-		query.Set("endMS", fmt.Sprint(endMS))
+	if startMs != 0 || endMs != 0 {
+		query.Set("startMS", fmt.Sprint(startMs))
+		query.Set("endMS", fmt.Sprint(endMs))
 	}
 	if len(query) > 0 {
 		path += "?" + query.Encode()

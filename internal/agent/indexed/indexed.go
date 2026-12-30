@@ -194,6 +194,7 @@ type Found struct {
 	// search stopped counting there and there are at least that many.
 	MoreCount             int  `json:"moreCount"`
 	IsMoreCountLowerBound bool `json:"isMoreCountLowerBound"`
+	IsSearchPartial       bool `json:"isSearchPartial"`
 
 	// NextOffset is the offset that reads the passages after these, and
 	// zero where there are none.
@@ -277,11 +278,12 @@ func Search(ctx context.Context, tx db.Transaction, meaning Meaning, agentId str
 		}
 		sourceIds, documentPrefix = []string{source.ID}, prefix
 	}
-	ordered, isComplete, meaningful, err := findChunks(ctx, tx, meaning, agentId, sourceIds, documentPrefix, words, offset+limit*2)
+	ordered, isComplete, meaningful, isPartial, err := findChunks(ctx, tx, meaning, agentId, sourceIds, documentPrefix, words, offset+limit*2)
 	if err != nil {
 		return nil, err
 	}
 	found.Meaningful = meaningful
+	found.IsSearchPartial = isPartial
 	if found.Directories, err = directoriesOf(tx, agentId, sources, ordered); err != nil {
 		return nil, err
 	}
@@ -410,17 +412,20 @@ type scored struct {
 // could repeat what the page before showed or skip what it did not; a
 // round is ranked from lists of a fixed depth whatever page is asked for,
 // so every page is a slice of one list.
-func findChunks(ctx context.Context, tx db.Transaction, meaning Meaning, agentId string, sourceIds []string, documentPrefix string, words string, wanted int) ([]*scored, bool, bool, error) {
+func findChunks(ctx context.Context, tx db.Transaction, meaning Meaning, agentId string, sourceIds []string, documentPrefix string, words string, wanted int) ([]*scored, bool, bool, bool, error) {
 	var ordered []*scored
 	seen := map[string]bool{}
 	isMeaningful := false
+	deadline := time.Now().Add(60 * time.Second)
+	isPartial := false
 	for round := 0; ; round++ {
 		wordsDepth := wordsPoolFirst << round
 		meaningDepth := meaningPoolFirst << round
-		byWords, err := tx.SearchAgentChunks(agentId, sourceIds, documentPrefix, words, wordsDepth)
+		byWords, partial, err := tx.SearchAgentChunks(agentId, sourceIds, documentPrefix, words, wordsDepth, deadline)
 		if err != nil {
-			return nil, false, false, err
+			return nil, false, false, false, err
 		}
+		isPartial = isPartial || partial
 		// A list shorter than was asked for is all there is. For the
 		// meaning that includes what the similarity floor left out, which
 		// no deeper read would bring back either.
@@ -446,7 +451,7 @@ func findChunks(ctx context.Context, tx db.Transaction, meaning Meaning, agentId
 			}
 		}
 		if isComplete || len(ordered) >= wanted {
-			return ordered, isComplete, isMeaningful, nil
+			return ordered, isComplete, isMeaningful, isPartial, nil
 		}
 	}
 }

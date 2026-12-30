@@ -44,6 +44,7 @@
     <string name="knowledge_forget_page_question">Forget this page?</string>
     <string name="knowledge_forgotten">Forgotten</string>
     <string name="knowledge_found_by_words_alone">Found by words alone, not by meaning.</string>
+    <string name="knowledge_search_partial">This search looked at part of the matching passages. Narrow the source or use more specific words.</string>
     <string name="knowledge_happened_format">A year, a month or a day: 2023, 2023-06 or 2023-06-14.</string>
     <string name="knowledge_history">History</string>
     <string name="knowledge_in_a_directory">In a directory (optional)</string>

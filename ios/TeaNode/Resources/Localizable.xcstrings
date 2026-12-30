@@ -13,10 +13,64 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "处理器：过去1小时；下方为内存" } }
       }
     },
+    "No reading": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "記録なし" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无读数" } }
+      }
+    },
     "No readings yet": {
       "localizations": {
         "ja": { "stringUnit": { "state": "translated", "value": "まだ測定値がありません" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无读数" } }
+      }
+    },
+    "now": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "現在" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "当前" } }
+      }
+    },
+    "at the end": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "終了時" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "结束时" } }
+      }
+    },
+    "24 hours until %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%@ までの24時間" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "截至%@的24小时" } }
+      }
+    },
+    "on average": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "平均" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "平均" } }
+      }
+    },
+    "in this hour": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "この時間" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "此小时内" } }
+      }
+    },
+    "in 24 hours": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "24時間で" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "过去24小时" } }
+      }
+    },
+    "Merged %@": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%@ にマージ" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%@ 合并" } }
+      }
+    },
+    "%@, sessions at work: %@, merged: %lld": {
+      "localizations": {
+        "ja": { "stringUnit": { "state": "translated", "value": "%@、作業中のセッション：%@、マージ：%lld" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%@，工作中的会话：%@，已合并：%lld" } }
       }
     },
     "Sessions at work": {
@@ -45194,6 +45248,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "这只说明有邮件客户端请求了这封邮件里的图片，并不等于有人读过。Apple Mail 会在人打开之前就拉取全部图片，而大多数客户端在读信人主动要求前一张也不拉。请把它当作带有误报的下限，而不是阅读人数。"
+          }
+        }
+      }
+    },
+    "This search looked at part of the matching passages. Narrow the source or use more specific words.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この検索では一致する文章の一部だけを調べました。ソースを絞るか、より具体的な語句を使ってください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此次搜索只查看了部分匹配段落。请缩小来源范围或使用更具体的词语。"
           }
         }
       }

@@ -170,13 +170,13 @@ func linkedContactLines(tx db.Transaction, run tools.Run, node *models.AgentNode
 // backlinksAction lists the pages that link to a record. It names pages of
 // the agent's own memory and nothing of the record, so it needs no grant.
 func backlinksAction(ctx context.Context, run tools.Run, arguments *memoryArguments) (*tools.Result, error) {
-	recordKind, recordId, startMS, endMS, err := models.ParseRecordReference(strings.TrimSpace(arguments.Record))
+	recordKind, recordId, startMs, endMs, err := models.ParseRecordReference(strings.TrimSpace(arguments.Record))
 	if err != nil {
 		return nil, err
 	}
 	var links []*models.AgentRecordLink
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		links, err = tx.ListAgentRecordBacklinks(run.Agent().ID, recordKind, recordId, startMS, endMS, searchLimit*5)
+		links, err = tx.ListAgentRecordBacklinks(run.Agent().ID, recordKind, recordId, startMs, endMs, searchLimit*5)
 		return err
 	}); err != nil {
 		return nil, err
@@ -234,7 +234,7 @@ func recordLinkAction(ctx context.Context, run tools.Run, arguments *memoryArgum
 	if path == "" {
 		return nil, errorprefix.Errorf("memory: link which page? give a path, like people/alice-chen")
 	}
-	recordKind, recordId, startMS, endMS, err := models.ParseRecordReference(strings.TrimSpace(arguments.Record))
+	recordKind, recordId, startMs, endMs, err := models.ParseRecordReference(strings.TrimSpace(arguments.Record))
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +242,7 @@ func recordLinkAction(ctx context.Context, run tools.Run, arguments *memoryArgum
 	link := &models.AgentRecordLink{
 		AgentID: run.Agent().ID, RecordKind: recordKind, RecordID: recordId, RecordRelation: recordRelation,
 		RecordDetail:   models.AgentRecordDetail{TranscriptRunID: strings.TrimSpace(arguments.TranscriptRun)},
-		PassageStartMS: startMS, PassageEndMS: endMS,
+		PassageStartMS: startMs, PassageEndMS: endMs,
 		LinkStatus: models.EdgeProposed, Note: strings.TrimSpace(arguments.Text),
 		Evidence: []models.Evidence{conversationEvidence(run, path+" "+string(recordRelation)+" "+arguments.Record)},
 	}
@@ -279,7 +279,7 @@ func recordLinkAction(ctx context.Context, run tools.Run, arguments *memoryArgum
 		// Only what the agent could read anyway. A link to a record it
 		// cannot open is a way to learn that the record is there, and
 		// to be shown it by a page later.
-		resolved, err := recordlink.ResolveRecord(tx, recordLinkReader(run), recordKind, recordId, link.RecordDetail, startMS, endMS)
+		resolved, err := recordlink.ResolveRecord(tx, recordLinkReader(run), recordKind, recordId, link.RecordDetail, startMs, endMs)
 		if err != nil {
 			return err
 		}
@@ -328,7 +328,7 @@ func recordUnlinkAction(ctx context.Context, run tools.Run, arguments *memoryArg
 	if path == "" {
 		return nil, errorprefix.Errorf("memory: unlink which page? give a path, like people/alice-chen")
 	}
-	recordKind, recordId, startMS, endMS, err := models.ParseRecordReference(strings.TrimSpace(arguments.Record))
+	recordKind, recordId, startMs, endMs, err := models.ParseRecordReference(strings.TrimSpace(arguments.Record))
 	if err != nil {
 		return nil, err
 	}
@@ -350,8 +350,8 @@ func recordUnlinkAction(ctx context.Context, run tools.Run, arguments *memoryArg
 		for _, link := range links {
 			isMatch := link.RecordKind == recordKind && link.RecordID == recordId &&
 				(recordRelation == "" || link.RecordRelation == recordRelation) &&
-				(recordKind != models.RecordRecordingPassage || (startMS == 0 && endMS == 0) ||
-					(link.PassageStartMS == startMS && link.PassageEndMS == endMS))
+				(recordKind != models.RecordRecordingPassage || (startMs == 0 && endMs == 0) ||
+					(link.PassageStartMS == startMs && link.PassageEndMS == endMs))
 			hasStated = hasStated || (isMatch && !link.Proposed())
 		}
 		if hasStated {
@@ -368,9 +368,9 @@ func recordUnlinkAction(ctx context.Context, run tools.Run, arguments *memoryArg
 		// not the person turning it down, so the dream may propose it again.
 		// A card the page names goes with its is_contact link.
 		if hasStated {
-			removed, err = tx.DeleteAgentRecordLink(run.Agent().ID, node.ID, recordKind, recordId, recordRelation, startMS, endMS)
+			removed, err = tx.DeleteAgentRecordLink(run.Agent().ID, node.ID, recordKind, recordId, recordRelation, startMs, endMs)
 		} else {
-			removed, err = tx.WithdrawAgentRecordLink(run.Agent().ID, node.ID, recordKind, recordId, recordRelation, startMS, endMS)
+			removed, err = tx.WithdrawAgentRecordLink(run.Agent().ID, node.ID, recordKind, recordId, recordRelation, startMs, endMs)
 		}
 		return err
 	}); err != nil {

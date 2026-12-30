@@ -40,17 +40,17 @@ func TestTheProvidersWordsAreCleanedBeforeTheyAreKept(t *testing.T) {
 func TestLiveTimesAreBoundedByTheAudioSent(t *testing.T) {
 	t.Parallel()
 	for _, example := range []struct {
-		startMS, endMS, previousEndMS, appendedMS, streamStartMS int64
-		wantStartMS, wantEndMS                                   int64
+		startMs, endMs, previousEndMs, appendedMs, streamStartMs int64
+		wantStartMs, wantEndMs                                   int64
 	}{
 		{500, 2500, 0, 4000, 60000, 60500, 62500},
 		{0, 0, 1200, 4000, 60000, 61200, 64000},
 		{3000, 2000, 0, 4000, 0, 3000, 4000},
 		{1000, 9000000, 0, 4000, 0, 1000, 9000},
 	} {
-		startMS, endMS := recordingLiveTimes(example.startMS, example.endMS, example.previousEndMS, example.appendedMS, example.streamStartMS)
-		if startMS != example.wantStartMS || endMS != example.wantEndMS {
-			t.Errorf("%+v: %d to %d", example, startMS, endMS)
+		startMs, endMs := recordingLiveTimes(example.startMs, example.endMs, example.previousEndMs, example.appendedMs, example.streamStartMs)
+		if startMs != example.wantStartMs || endMs != example.wantEndMs {
+			t.Errorf("%+v: %d to %d", example, startMs, endMs)
 		}
 	}
 }

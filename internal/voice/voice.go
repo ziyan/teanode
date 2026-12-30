@@ -223,8 +223,8 @@ func Open(ctx context.Context, settings *Settings) (*Session, error) {
 				firstRefusal = event.errorMessage()
 				// Said once a call, so an operator learns that calls end
 				// a turn on a pause rather than on the words, and why.
-				log.Noticef("the provider cannot judge from the words when somebody has finished, so this call ends a turn after a %d ms pause: %s", fallbackSilenceMS, firstRefusal)
-				if err := session.send(configuration(settings, turnDetection(fallbackSilenceMS, settings.Eagerness))); err != nil {
+				log.Noticef("the provider cannot judge from the words when somebody has finished, so this call ends a turn after a %d ms pause: %s", fallbackSilenceMs, firstRefusal)
+				if err := session.send(configuration(settings, turnDetection(fallbackSilenceMs, settings.Eagerness))); err != nil {
 					_ = connection.Close()
 					return nil, err
 				}
@@ -245,15 +245,15 @@ const (
 
 // fallbackSilenceMS is the pause that ends a turn when the provider cannot
 // judge from the words.
-const fallbackSilenceMS = 500
+const fallbackSilenceMs = 500
 
 // turnDetection is how the provider tells that somebody has finished: from
 // what they said when silenceMS is zero, otherwise after a pause that long.
 // Judging from the words, "medium" waits at most four seconds on somebody
 // who seems to be in the middle of a sentence, less than the six seconds of
 // silence a muted drawer sends, so muting still ends what was being said.
-func turnDetection(silenceMS int, eagerness string) map[string]any {
-	if silenceMS <= 0 {
+func turnDetection(silenceMs int, eagerness string) map[string]any {
+	if silenceMs <= 0 {
 		switch eagerness {
 		case EagernessLow, EagernessHigh:
 		default:
@@ -261,7 +261,7 @@ func turnDetection(silenceMS int, eagerness string) map[string]any {
 		}
 		return map[string]any{"type": "semantic_vad", "eagerness": eagerness}
 	}
-	return map[string]any{"type": "server_vad", "threshold": 0.5, "prefix_padding_ms": 300, "silence_duration_ms": silenceMS}
+	return map[string]any{"type": "server_vad", "threshold": 0.5, "prefix_padding_ms": 300, "silence_duration_ms": silenceMs}
 }
 
 // configuration is the session's settings as the provider takes them.
@@ -419,23 +419,23 @@ type utteranceOrder struct {
 
 	// startedMS and stoppedMS are where the provider heard each utterance
 	// begin and end, by its id, until it is released.
-	startedMS map[string]int64
-	stoppedMS map[string]int64
+	startedMs map[string]int64
+	stoppedMs map[string]int64
 }
 
 func (self *utteranceOrder) translate(event *providerEvent) []*Event {
 	if self.finished == nil {
 		self.finished = map[string]*Event{}
 		self.released = map[string]bool{}
-		self.startedMS = map[string]int64{}
-		self.stoppedMS = map[string]int64{}
+		self.startedMs = map[string]int64{}
+		self.stoppedMs = map[string]int64{}
 	}
 	switch event.Type {
 	case "input_audio_buffer.speech_started":
-		self.startedMS[event.ItemID] = event.AudioStartMS
+		self.startedMs[event.ItemID] = event.AudioStartMS
 		return []*Event{{VoiceEvent: EventSpeechStarted, UtteranceID: event.ItemID, UtteranceStartMS: event.AudioStartMS}}
 	case "input_audio_buffer.speech_stopped":
-		self.stoppedMS[event.ItemID] = event.AudioEndMS
+		self.stoppedMs[event.ItemID] = event.AudioEndMS
 		return []*Event{{VoiceEvent: EventSpeechStopped, UtteranceID: event.ItemID, UtteranceEndMS: event.AudioEndMS}}
 	case "input_audio_buffer.committed":
 		self.commit(event.ItemID, event.PreviousItemID)
@@ -497,10 +497,10 @@ func (self *utteranceOrder) release() []*Event {
 		}
 		self.sequence++
 		next.UtteranceSequence = self.sequence
-		next.UtteranceStartMS = self.startedMS[self.committed[0]]
-		next.UtteranceEndMS = self.stoppedMS[self.committed[0]]
-		delete(self.startedMS, self.committed[0])
-		delete(self.stoppedMS, self.committed[0])
+		next.UtteranceStartMS = self.startedMs[self.committed[0]]
+		next.UtteranceEndMS = self.stoppedMs[self.committed[0]]
+		delete(self.startedMs, self.committed[0])
+		delete(self.stoppedMs, self.committed[0])
 		told = append(told, next)
 		self.released[self.committed[0]] = true
 		delete(self.finished, self.committed[0])

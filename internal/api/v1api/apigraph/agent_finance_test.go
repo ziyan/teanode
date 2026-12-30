@@ -918,3 +918,25 @@ func TestFinanceNotOfferedStillReadsWhatIsStored(test *testing.T) {
 		}
 	})
 }
+
+func TestTwoLinksAtOneBankKeepDistinctSourceNames(test *testing.T) {
+	fixture := newFinanceFixture(test, true)
+	for index, publicToken := range []string{"first-invented-link", "second-invented-link"} {
+		wanted := "Invented Savings Bank"
+		if index == 1 {
+			wanted += " (2)"
+		}
+		fixture.as(test, fixture.owner, func(ctx context.Context, transaction db.Transaction) {
+			linked, err := fixture.resolver.CompleteFinanceLink(ctx, CompleteFinanceLinkArguments{
+				PublicToken: publicToken, InstitutionID: "institution-invented", InstitutionName: "Invented Savings Bank",
+			})
+			if err != nil || linked == nil || linked.Name != wanted || linked.InstitutionName != "Invented Savings Bank" {
+				test.Fatalf("link %s: %v, %v; want %q", publicToken, linked, err, wanted)
+			}
+			selected, err := transaction.GetAgentSourceByName(fixture.ownerAgent.ID, wanted)
+			if err != nil || selected == nil || selected.ID != linked.ID {
+				test.Fatalf("%q selected %v, %v", wanted, selected, err)
+			}
+		})
+	}
+}

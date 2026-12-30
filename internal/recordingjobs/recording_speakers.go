@@ -111,11 +111,11 @@ func (self *Worker) CurateRecordingSpeakers(ctx context.Context, userId, recordi
 		if selectedRun == nil || selectedAttempt == nil || selectedRun.RecordingProcessingState != models.RecordingProcessingComplete || selectedAttempt.RecordingAttemptState != models.RecordingAttemptComplete {
 			continue
 		}
-		clipStartMS := correction.PassageStartMS + 200
-		clipEndMS := min(correction.PassageEndMS-200, clipStartMS+6000)
+		clipStartMs := correction.PassageStartMS + 200
+		clipEndMs := min(correction.PassageEndMS-200, clipStartMs+6000)
 		canReuseVerifiedReference := false
 		for _, existingReference := range references {
-			if existingReference.IsRevoked || existingReference.RecordingBlobID == "" || existingReference.RecordingSpeakerCorrectionID != correction.ID || existingReference.PassageStartMS != clipStartMS || existingReference.PassageEndMS != clipEndMS {
+			if existingReference.IsRevoked || existingReference.RecordingBlobID == "" || existingReference.RecordingSpeakerCorrectionID != correction.ID || existingReference.PassageStartMS != clipStartMs || existingReference.PassageEndMS != clipEndMs {
 				continue
 			}
 			if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
@@ -138,7 +138,7 @@ func (self *Worker) CurateRecordingSpeakers(ctx context.Context, userId, recordi
 		var chunks []*models.RecordingAudioChunk
 		hasOverlap := false
 		if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
-			hasOverlap, err = transaction.HasRecordingSpeakerOverlap(userId, selectedRun.ID, selectedAttempt.ID, correction.LocalSpeakerID, clipStartMS-200, clipEndMS+200)
+			hasOverlap, err = transaction.HasRecordingSpeakerOverlap(userId, selectedRun.ID, selectedAttempt.ID, correction.LocalSpeakerID, clipStartMs-200, clipEndMs+200)
 			if err != nil {
 				return err
 			}
@@ -152,7 +152,7 @@ func (self *Worker) CurateRecordingSpeakers(ctx context.Context, userId, recordi
 		}
 		var audioChunk *models.RecordingAudioChunk
 		for _, chunk := range chunks {
-			if chunk.ID == selectedAttempt.RecordingAudioChunkID && clipStartMS >= chunk.TimelineStartMS && clipEndMS <= chunk.TimelineStartMS+chunk.AudioDurationMS {
+			if chunk.ID == selectedAttempt.RecordingAudioChunkID && clipStartMs >= chunk.TimelineStartMS && clipEndMs <= chunk.TimelineStartMS+chunk.AudioDurationMS {
 				audioChunk = chunk
 				break
 			}
@@ -170,8 +170,8 @@ func (self *Worker) CurateRecordingSpeakers(ctx context.Context, userId, recordi
 		if !audioBlob.IsStoredVerified {
 			continue
 		}
-		sampleOffsetBytes := 44 + (clipStartMS-audioChunk.TimelineStartMS)*recording.AudioSampleRateHz*2/1000
-		clipSizeBytes := (clipEndMS - clipStartMS) * recording.AudioSampleRateHz * 2 / 1000
+		sampleOffsetBytes := 44 + (clipStartMs-audioChunk.TimelineStartMS)*recording.AudioSampleRateHz*2/1000
+		clipSizeBytes := (clipEndMs - clipStartMs) * recording.AudioSampleRateHz * 2 / 1000
 		samples, err := readRecordingPcm(ctx, files, audioBlob, sampleOffsetBytes, clipSizeBytes)
 		if err != nil {
 			return err
@@ -181,7 +181,7 @@ func (self *Worker) CurateRecordingSpeakers(ctx context.Context, userId, recordi
 		}
 		waveBytes := ReferenceWave(samples)
 		digest := sha256.Sum256(waveBytes)
-		reference := &models.RecordingVoiceReference{RecordingID: recordingId, RecordingMediaID: correction.RecordingMediaID, RecordingTranscriptRunID: selectedRun.ID, RecordingSpeakerCorrectionID: correction.ID, SpeakerIdentityID: correction.SpeakerIdentityID, PassageStartMS: clipStartMS, PassageEndMS: clipEndMS, SourceGeneration: source.SourceGeneration}
+		reference := &models.RecordingVoiceReference{RecordingID: recordingId, RecordingMediaID: correction.RecordingMediaID, RecordingTranscriptRunID: selectedRun.ID, RecordingSpeakerCorrectionID: correction.ID, SpeakerIdentityID: correction.SpeakerIdentityID, PassageStartMS: clipStartMs, PassageEndMS: clipEndMs, SourceGeneration: source.SourceGeneration}
 		if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
 			reference, err = transaction.CreateRecordingVoiceReference(userId, reference, &models.RecordingBlob{BlobSHA256: hex.EncodeToString(digest[:]), BlobSizeBytes: int64(len(waveBytes))}, int64(maximumAccountBytes))
 			return err

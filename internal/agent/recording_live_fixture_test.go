@@ -52,7 +52,7 @@ type fakeTranscriptionRequest struct {
 
 // fakeMergeCheckClipLimitMS is the longest request that counts as a merge check
 // when the fake is told to expect them: a sample clip is at most six seconds.
-const fakeMergeCheckClipLimitMS = 6200
+const fakeMergeCheckClipLimitMs = 6200
 
 // fakeTranscriptionProvider speaks the file-transcription protocol of the
 // speaker-separating model, so the whole job runs against the real client.
@@ -127,7 +127,7 @@ func newFakeTranscriptionProvider(test *testing.T) *fakeTranscriptionProvider {
 		func() {
 			provider.lock.Lock()
 			defer provider.lock.Unlock()
-			received.IsMergeCheck = provider.hasMergeChecks && strings.Contains(received.Model, "diarize") && received.AudioDurationMS <= fakeMergeCheckClipLimitMS
+			received.IsMergeCheck = provider.hasMergeChecks && strings.Contains(received.Model, "diarize") && received.AudioDurationMS <= fakeMergeCheckClipLimitMs
 			requestIndex = len(provider.requests)
 			plainIndex = 0
 			for _, earlier := range provider.requests {
@@ -254,7 +254,7 @@ type liveRecordingFixture struct {
 	owner         *models.User
 	assistant     *models.Agent
 	source        *models.Recording
-	nextStartMS   int64
+	nextStartMs   int64
 	pieceCount    int
 	configuration *config.Configuration
 	claimedJobs   map[string]*models.AgentJob // by run
@@ -318,8 +318,8 @@ func newLiveRecordingFixture(test *testing.T) *liveRecordingFixture {
 
 // liveSpeechWave is mono 16 kHz speech-like audio: a tone with a short silence
 // every second, which passes the screening a voice sample goes through.
-func liveSpeechWave(durationMS int64, toneStep float64) []byte {
-	samples := make([]byte, durationMS*32)
+func liveSpeechWave(durationMs int64, toneStep float64) []byte {
+	samples := make([]byte, durationMs*32)
 	for sampleIndex := 0; sampleIndex < len(samples)/2; sampleIndex++ {
 		if sampleIndex%16000 > 2000 {
 			binary.LittleEndian.PutUint16(samples[sampleIndex*2:], uint16(int16(4000*math.Sin(float64(sampleIndex)*toneStep))))
@@ -330,19 +330,19 @@ func liveSpeechWave(durationMS int64, toneStep float64) []byte {
 
 // addPiece uploads the next piece of the capture, starting gapMS after the
 // previous one ended, and returns its media.
-func (self *liveRecordingFixture) addPiece(durationMS, gapMS int64) *models.RecordingMedia {
+func (self *liveRecordingFixture) addPiece(durationMs, gapMs int64) *models.RecordingMedia {
 	self.test.Helper()
-	self.nextStartMS += gapMS
+	self.nextStartMs += gapMs
 	self.pieceCount++
 	// Each piece has its own tone, so a test can tell whose audio it was sent.
-	waveBytes := liveSpeechWave(durationMS, 0.05+0.03*float64(self.pieceCount))
+	waveBytes := liveSpeechWave(durationMs, 0.05+0.03*float64(self.pieceCount))
 	self.pieceWaves = append(self.pieceWaves, waveBytes)
 	digest := sha256.Sum256(waveBytes)
 	digestText := hex.EncodeToString(digest[:])
 	var media *models.RecordingMedia
 	dbtest.RunTransactionOn(self.test, self.database, func(transaction db.Transaction) {
 		var err error
-		media, err = transaction.CreateRecordingMedia(self.userId, &models.RecordingMedia{RecordingID: self.source.ID, ClientMediaID: "piece-" + string(rune('a'+self.pieceCount)), OriginalFilename: "piece.wav", OriginalContentType: "audio/wav", OriginalSizeBytes: int64(len(waveBytes)), OriginalSHA256: digestText, TimelineStartMS: self.nextStartMS, MediaDurationMS: durationMS}, 16<<20, 64<<20)
+		media, err = transaction.CreateRecordingMedia(self.userId, &models.RecordingMedia{RecordingID: self.source.ID, ClientMediaID: "piece-" + string(rune('a'+self.pieceCount)), OriginalFilename: "piece.wav", OriginalContentType: "audio/wav", OriginalSizeBytes: int64(len(waveBytes)), OriginalSHA256: digestText, TimelineStartMS: self.nextStartMs, MediaDurationMS: durationMs}, 16<<20, 64<<20)
 		if err != nil {
 			self.test.Fatal(err)
 		}
@@ -354,7 +354,7 @@ func (self *liveRecordingFixture) addPiece(durationMS, gapMS int64) *models.Reco
 	if _, _, err := mediaStore.Complete(self.test.Context(), self.userId, media.ID); err != nil {
 		self.test.Fatal(err)
 	}
-	self.nextStartMS += durationMS
+	self.nextStartMs += durationMs
 	return media
 }
 

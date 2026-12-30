@@ -149,7 +149,9 @@ func holdCircleThenSavePasswords(test *testing.T, database db.Database, world *s
 			}
 			close(started)
 			<-leaving
-			time.Sleep(500 * time.Millisecond)
+			if !waitForLockWaiter(test, database) {
+				return fmt.Errorf("db: circle leave never waited for the first step")
+			}
 			_, err := tx.SavePasswordItem(&models.PasswordItem{
 				ID: passwordItemIdOf(1), OwnerUserID: world.ada.ID, ItemKind: models.PasswordItemKindLogin,
 				EncryptedFields: `{"sealed":"fields"}`, ItemKeyByAccountKey: `{"sealed":"key"}`,

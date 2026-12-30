@@ -32,6 +32,8 @@ struct CodingProjectScreen: View {
                             .accessibilityIdentifier("coding-project-placeholder")
                         ProgressView().frame(maxWidth: .infinity)
                     }
+                } else if Self.isShownAlone("coding-project-activity") || Self.isShownAlone("coding-project-activity-selected") {
+                    if let activity = read?.activity { CodingProjectActivityView(activity: activity) }
                 } else if Self.isShownAlone("coding-project-sessions") {
                     sessionsSection(teamProject)
                 } else if Self.isShownAlone("coding-project-work") {
@@ -43,9 +45,7 @@ struct CodingProjectScreen: View {
                             .accessibilityIdentifier("coding-project-content")
                     }
                     if let activity = read?.activity {
-                        Section(activity.mergedAts.isEmpty ? "Sessions at work" : "Sessions at work, and what was merged") {
-                            CodingProjectActivityView(activity: activity)
-                        }
+                        CodingProjectActivityView(activity: activity)
                     }
                     waitingSection(teamProject)
                     sessionsSection(teamProject)

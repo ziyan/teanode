@@ -33,7 +33,7 @@ import (
 
 // recordingLiveStreamStartMaximumMS bounds where on the timeline a stream
 // may say it begins: the longest a recording can be.
-const recordingLiveStreamStartMaximumMS int64 = 7 * 24 * 60 * 60 * 1000
+const recordingLiveStreamStartMaximumMs int64 = 7 * 24 * 60 * 60 * 1000
 
 // recordingLiveTextBytesMaximum bounds the words of one utterance kept and
 // told; the provider's words are somebody else's, and a limit is cheaper
@@ -42,7 +42,7 @@ const recordingLiveTextBytesMaximum = 4096
 
 // recordingLiveBeyondAudioMS is how far past the audio it was given the
 // provider may place an utterance before its times are not believed.
-const recordingLiveBeyondAudioMS int64 = 5000
+const recordingLiveBeyondAudioMs int64 = 5000
 
 // recordingLiveCleanText makes the provider's words safe to keep and show:
 // valid UTF-8, no control characters, at most recordingLiveTextBytesMaximum
@@ -74,13 +74,13 @@ func recordingLiveCleanText(text string, isPartial bool) string {
 // recordingLiveTimes places an utterance on the recording's timeline from
 // the session-relative times the provider gave, or from the audio handed to
 // it when it gave none. previousEndMS is where the last utterance ended.
-func recordingLiveTimes(startMS, endMS, previousEndMS, appendedMS, streamStartMS int64) (int64, int64) {
-	if endMS <= 0 || endMS < startMS {
-		startMS, endMS = max(startMS, previousEndMS), appendedMS
+func recordingLiveTimes(startMs, endMs, previousEndMs, appendedMs, streamStartMs int64) (int64, int64) {
+	if endMs <= 0 || endMs < startMs {
+		startMs, endMs = max(startMs, previousEndMs), appendedMs
 	}
-	endMS = min(endMS, appendedMS+recordingLiveBeyondAudioMS)
-	startMS = max(0, min(startMS, endMS))
-	return streamStartMS + startMS, streamStartMS + endMS
+	endMs = min(endMs, appendedMs+recordingLiveBeyondAudioMs)
+	startMs = max(0, min(startMs, endMs))
+	return streamStartMs + startMs, streamStartMs + endMs
 }
 
 // recordingLiveView is the websocket a capture streams its microphone to.
@@ -120,7 +120,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 		refuse("the first message says hello")
 		return
 	}
-	if hello.StreamStartMS < 0 || hello.StreamStartMS > recordingLiveStreamStartMaximumMS {
+	if hello.StreamStartMS < 0 || hello.StreamStartMS > recordingLiveStreamStartMaximumMs {
 		refuse("the stream starts somewhere on the recording's timeline")
 		return
 	}
@@ -198,7 +198,7 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 	// timeline, and each transcription is paid for from the agent's day like
 	// any model call.
 	usageModel := provider.Name + ":" + model
-	var previousEndMS int64
+	var previousEndMs int64
 	read := make(chan error, 1)
 	go func() {
 		defer deferutil.Recover()
@@ -213,9 +213,9 @@ func (self *graph) recordingLiveView(response http.ResponseWriter, request *http
 					event.UtteranceEndMS += hello.StreamStartMS
 				case voice.EventTranscriptFinal:
 					event.TranscriptText = recordingLiveCleanText(event.TranscriptText, false)
-					startMS, endMS := recordingLiveTimes(event.UtteranceStartMS, event.UtteranceEndMS, previousEndMS, session.AppendedMS(), hello.StreamStartMS)
-					previousEndMS = endMS - hello.StreamStartMS
-					event.UtteranceStartMS, event.UtteranceEndMS = startMS, endMS
+					startMs, endMs := recordingLiveTimes(event.UtteranceStartMS, event.UtteranceEndMS, previousEndMs, session.AppendedMS(), hello.StreamStartMS)
+					previousEndMs = endMs - hello.StreamStartMS
+					event.UtteranceStartMS, event.UtteranceEndMS = startMs, endMs
 					if event.TranscriptText != "" {
 						self.saveRecordingLiveUtterance(username, owner.ID, recordingId, event)
 					}

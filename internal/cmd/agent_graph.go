@@ -1038,7 +1038,7 @@ func runAgentGraphLinkRecord(ctx context.Context, command *cli.Command, referenc
 	if !command.IsSet("relation") {
 		return fmt.Errorf("what is the page to the record? give --relation, one of %s", joinRecordRelations())
 	}
-	recordKind, recordId, startMS, endMS, err := models.ParseRecordReference(reference)
+	recordKind, recordId, startMs, endMs, err := models.ParseRecordReference(reference)
 	if err != nil {
 		return err
 	}
@@ -1047,7 +1047,7 @@ func runAgentGraphLinkRecord(ctx context.Context, command *cli.Command, referenc
 		return err
 	}
 	path := command.Args().First()
-	link, err := client.LinkAgentRecord(ctx, connection, path, string(recordKind), recordId, command.String("relation"), startMS, endMS, command.String("transcript-run"), command.String("note"))
+	link, err := client.LinkAgentRecord(ctx, connection, path, string(recordKind), recordId, command.String("relation"), startMs, endMs, command.String("transcript-run"), command.String("note"))
 	if err != nil {
 		return describeError(command, err)
 	}
@@ -1068,10 +1068,10 @@ func runAgentGraphConfirmRecords(ctx context.Context, command *cli.Command) erro
 	}
 	var recordKind models.AgentRecordKind
 	var recordId string
-	var startMS, endMS int64
+	var startMs, endMs int64
 	if reference != "" {
 		var err error
-		if recordKind, recordId, startMS, endMS, err = models.ParseRecordReference(reference); err != nil {
+		if recordKind, recordId, startMs, endMs, err = models.ParseRecordReference(reference); err != nil {
 			return err
 		}
 	}
@@ -1101,7 +1101,7 @@ func runAgentGraphConfirmRecords(ctx context.Context, command *cli.Command) erro
 				continue
 			}
 			if isPassage {
-				passageCount, err := client.ConfirmAgentRecord(ctx, connection, path, link.RecordKind, link.RecordID, link.RecordRelation, startMS, endMS)
+				passageCount, err := client.ConfirmAgentRecord(ctx, connection, path, link.RecordKind, link.RecordID, link.RecordRelation, startMs, endMs)
 				if err != nil {
 					return describeError(command, err)
 				}
@@ -1172,7 +1172,7 @@ func runAgentGraphUnlink(ctx context.Context, command *cli.Command) error {
 		if command.Args().Len() != 1 {
 			return fmt.Errorf("unlink which page? teanode agent memory unlink people/alice-chen --record contact:<id>")
 		}
-		recordKind, recordId, startMS, endMS, err := models.ParseRecordReference(reference)
+		recordKind, recordId, startMs, endMs, err := models.ParseRecordReference(reference)
 		if err != nil {
 			return err
 		}
@@ -1185,7 +1185,7 @@ func runAgentGraphUnlink(ctx context.Context, command *cli.Command) error {
 			return err
 		}
 		path := command.Args().First()
-		wasLinked, err := client.UnlinkAgentRecord(ctx, connection, path, string(recordKind), recordId, relation, startMS, endMS)
+		wasLinked, err := client.UnlinkAgentRecord(ctx, connection, path, string(recordKind), recordId, relation, startMs, endMs)
 		if err != nil {
 			return describeError(command, err)
 		}
@@ -1244,7 +1244,7 @@ func runAgentGraphRecordLinks(ctx context.Context, command *cli.Command) error {
 }
 
 func runAgentGraphRecordBacklinks(ctx context.Context, command *cli.Command) error {
-	recordKind, recordId, startMS, endMS, err := models.ParseRecordReference(command.String("record"))
+	recordKind, recordId, startMs, endMs, err := models.ParseRecordReference(command.String("record"))
 	if err != nil {
 		return err
 	}
@@ -1252,7 +1252,7 @@ func runAgentGraphRecordBacklinks(ctx context.Context, command *cli.Command) err
 	if err != nil {
 		return err
 	}
-	links, err := client.ReadRecordMemoryLinks(ctx, connection, string(recordKind), recordId, startMS, endMS)
+	links, err := client.ReadRecordMemoryLinks(ctx, connection, string(recordKind), recordId, startMs, endMs)
 	if err != nil {
 		return describeError(command, err)
 	}
@@ -1562,6 +1562,9 @@ func runKnowledgeSearch(ctx context.Context, command *cli.Command) error {
 	if found.NextOffset > 0 {
 		_, _ = fmt.Fprintf(command.Writer, "… %s; search again with --offset %d\n",
 			countMore(found.MoreCount, found.IsMoreCountLowerBound, "passages"), found.NextOffset)
+	}
+	if found.IsSearchPartial {
+		_, _ = fmt.Fprintln(command.Writer, "This search looked at part of the matching passages. Narrow it to one source or use more specific words.")
 	}
 	return nil
 }
