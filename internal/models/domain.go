@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // DefaultSpamFilterScoreThreshold is the score at which mail is rejected for
@@ -174,7 +176,7 @@ func (self *Domain) Validate() error {
 		if self.DKIM.PrivateKey == "" {
 			errors.add("dkim.privateKey", "required when a selector is set")
 		} else if _, err := self.DKIM.Signer(); err != nil {
-			errors.add("dkim.privateKey", "cannot be used: %s", err)
+			errors.add("dkim.privateKey", "cannot be used: %s", errorprefix.ForPerson(err))
 		}
 	}
 	return errors.ErrOrNil()

@@ -11,6 +11,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Who may have an item is written down twice. The server keeps a list of
@@ -281,7 +282,7 @@ func (self *passwordsSession) tellKnownKeysCannotBeUsed(err error) {
 		return
 	}
 	self.isKnownKeysFaultTold = true
-	fmt.Fprintf(os.Stderr, "note: the file of known keys cannot be used, so an old copy of an item's sharing would not be noticed: %s\n", forTerminal(err.Error()))
+	fmt.Fprintf(os.Stderr, "note: the file of known keys cannot be used, so an old copy of an item's sharing would not be noticed: %s\n", forTerminal(errorprefix.ForPerson(err)))
 }
 
 // updateRemembered changes what is written down of an item, and tells the
@@ -293,7 +294,7 @@ func (self *passwordsSession) updateRemembered(itemId string, change func(rememb
 		return
 	}
 	if err := known.updateItem(itemId, change); err != nil {
-		fmt.Fprintf(os.Stderr, "note: could not write down what is known of %s: %s\n", forTerminal(itemId), forTerminal(err.Error()))
+		fmt.Fprintf(os.Stderr, "note: could not write down what is known of %s: %s\n", forTerminal(itemId), forTerminal(errorprefix.ForPerson(err)))
 	}
 }
 

@@ -3,7 +3,6 @@ package photo
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Albums are named sets of the library's photos. The operations call the ones
@@ -51,7 +51,7 @@ func albumRow(album *models.PhotoAlbum, location *time.Location) map[string]any 
 func albumIdOf(asked *arguments, operation string) (string, error) {
 	albumId := strings.TrimSpace(asked.AlbumID)
 	if albumId == "" {
-		return "", fmt.Errorf("%s needs album_id; album-list gives them", operation)
+		return "", errorprefix.Errorf("photo: %s needs album_id; album-list gives them", operation)
 	}
 	return albumId, nil
 }
@@ -137,7 +137,7 @@ func albumRead(ctx context.Context, current tools.Run, asked *arguments) (*tools
 func albumCreate(ctx context.Context, current tools.Run, asked *arguments) (*tools.Result, error) {
 	albumTitle := strings.TrimSpace(asked.AlbumTitle)
 	if albumTitle == "" {
-		return nil, errors.New("album-create needs album_title")
+		return nil, errorprefix.New("photo: album-create needs album_title")
 	}
 	var photoIds []string
 	if len(asked.PhotoIDs) > 0 || strings.TrimSpace(asked.PhotoID) != "" {
@@ -171,7 +171,7 @@ func albumRename(ctx context.Context, executor client.Executor, asked *arguments
 		return nil, err
 	}
 	if strings.TrimSpace(asked.AlbumTitle) == "" {
-		return nil, errors.New("album-rename needs album_title")
+		return nil, errorprefix.New("photo: album-rename needs album_title")
 	}
 	album, err := client.RenamePhotoAlbum(ctx, executor, albumId, asked.AlbumTitle)
 	if err != nil {
@@ -189,7 +189,7 @@ func albumCover(ctx context.Context, executor client.Executor, asked *arguments)
 	}
 	photoId := strings.TrimSpace(asked.PhotoID)
 	if photoId == "" {
-		return nil, errors.New("album-cover needs photo_id, a photo that is in the album; list with album_id gives them")
+		return nil, errorprefix.New("photo: album-cover needs photo_id, a photo that is in the album; list with album_id gives them")
 	}
 	album, err := client.SetPhotoAlbumCover(ctx, executor, albumId, photoId)
 	if err != nil {
@@ -337,7 +337,7 @@ func circleNamed(ctx context.Context, executor tools.Operations, typed string) (
 	}
 	switch len(named) {
 	case 0:
-		return "", "", fmt.Errorf("%q is not a circle the person is in; circle list gives them", typed)
+		return "", "", errorprefix.Errorf("photo: %q is not a circle the person is in; circle list gives them", typed)
 	case 1:
 		return named[0].ID, named[0].Name, nil
 	}
@@ -356,7 +356,7 @@ func personNamed(ctx context.Context, executor client.Executor, typed string) (s
 			return person.UserID, person.Username, nil
 		}
 	}
-	return "", "", fmt.Errorf("%q does not share a circle with the person; circle_people gives the people they can share with", typed)
+	return "", "", errorprefix.Errorf("photo: %q does not share a circle with the person; circle_people gives the people they can share with", typed)
 }
 
 // albumShare shares one of the person's albums. The card that asked first says
@@ -372,7 +372,7 @@ func albumShare(ctx context.Context, current tools.Run, asked *arguments) (*tool
 		shareLevel = string(models.PhotoAlbumShareLevelView)
 	}
 	if !models.PhotoAlbumShareLevel(shareLevel).IsValid() {
-		return nil, fmt.Errorf("share_level is view or contribute, not %q", asked.ShareLevel)
+		return nil, errorprefix.Errorf("photo: share_level is view or contribute, not %q", asked.ShareLevel)
 	}
 	grantee, err := tools.ResolveGrantee(ctx, current.Operations(), asked.With)
 	if err != nil {
@@ -416,7 +416,7 @@ func settingsAfter(share *client.PhotoAlbumShare, asked *arguments) (shareSettin
 	after := settingsOf(share)
 	if shareLevel := strings.ToLower(strings.TrimSpace(asked.ShareLevel)); shareLevel != "" {
 		if !models.PhotoAlbumShareLevel(shareLevel).IsValid() {
-			return after, fmt.Errorf("share_level is view or contribute, not %q", asked.ShareLevel)
+			return after, errorprefix.Errorf("photo: share_level is view or contribute, not %q", asked.ShareLevel)
 		}
 		after.shareLevel = shareLevel
 	}
@@ -440,7 +440,7 @@ func shareOf(ctx context.Context, executor client.Executor, albumId, shareId str
 			return share, nil
 		}
 	}
-	return nil, fmt.Errorf("the album has no share %q; album-shares gives the shares of an album", shareId)
+	return nil, errorprefix.Errorf("photo: the album has no share %q; album-shares gives the shares of an album", shareId)
 }
 
 // granteeText is who a share is with, as the person knows them. Names are
@@ -518,10 +518,10 @@ func albumShareUpdate(ctx context.Context, executor client.Executor, asked *argu
 	}
 	shareId := strings.TrimSpace(asked.ShareID)
 	if shareId == "" {
-		return nil, errors.New("album-share-update needs share_id; album-shares gives them")
+		return nil, errorprefix.New("photo: album-share-update needs share_id; album-shares gives them")
 	}
 	if strings.TrimSpace(asked.ShareLevel) == "" && asked.IsLocationIncluded == nil && asked.IsFaceNamesIncluded == nil {
-		return nil, errors.New("album-share-update needs share_level (view or contribute), is_location_included, is_face_names_included, or any of them: it changes only what is named")
+		return nil, errorprefix.New("photo: album-share-update needs share_level (view or contribute), is_location_included, is_face_names_included, or any of them: it changes only what is named")
 	}
 	share, err := shareOf(ctx, executor, albumId, shareId)
 	if err != nil {
@@ -529,7 +529,7 @@ func albumShareUpdate(ctx context.Context, executor client.Executor, asked *argu
 	}
 	after, err := settingsAfter(share, asked)
 	if err != nil {
-		return nil, fmt.Errorf("album-share-update: %w", err)
+		return nil, errorprefix.Errorf("photo: album-share-update: %w", err)
 	}
 	if after == settingsOf(share) {
 		result := tools.TextResult("nothing changed: the share with %s already has share_level %s, is_location_included %t and is_face_names_included %t", granteeText(share), after.shareLevel, after.isLocationIncluded, after.isFaceNamesIncluded)
@@ -559,7 +559,7 @@ func albumShareUpdate(ctx context.Context, executor client.Executor, asked *argu
 func albumUnshare(ctx context.Context, executor client.Executor, asked *arguments) (*tools.Result, error) {
 	shareId := strings.TrimSpace(asked.ShareID)
 	if shareId == "" {
-		return nil, errors.New("album-unshare needs share_id; album-shares gives them")
+		return nil, errorprefix.New("photo: album-unshare needs share_id; album-shares gives them")
 	}
 	if err := client.RemovePhotoAlbumShare(ctx, executor, shareId); err != nil {
 		return nil, err
@@ -614,7 +614,7 @@ func saveShared(ctx context.Context, executor client.Executor, asked *arguments)
 	for _, photoId := range photoIds {
 		saved, err := client.SavePhotoToLibrary(ctx, executor, photoId)
 		if err != nil {
-			rows = append(rows, photoId+": "+err.Error())
+			rows = append(rows, photoId+": "+errorprefix.ForPerson(err))
 			continue
 		}
 		savedCount++

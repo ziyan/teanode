@@ -31,7 +31,7 @@
             case "coding-project", "coding-project-lead", "coding-project-work", "coding-project-sessions", "coding-project-loading", "coding-project-return": .project("garden")
             case "coding-agents": .agents("garden")
             case "coding-waiting": .waiting
-            case "coding-question": .questions(projectId: nil, firstId: nil)
+            case "coding-question": .questions(.waiting, firstId: nil)
             case "coding-accounts": .accounts
             case "coding-computers": .computers
             case "coding-prompts": .prompts("garden")
@@ -187,6 +187,13 @@
                 "progressFraction": 0.72, "progressChange": NSNull(), "changeSinceAt": NSNull(), "isPaused": true, "pausedUntil": ago(-55),
                 "changeCounts": ["mergedTodayCount": 0, "openCount": 2, "failingCount": 0], "pictureUrl": "",
             ]
+            if screen == "coding-last-question" {
+                var project = garden
+                project["shownQuestions"] = [questions[0]]
+                project["sessions"] = [sessions[0]]
+                project["laterQuestionCount"] = 0
+                return [project]
+            }
             return [garden, kitchen, workshop]
         }
 

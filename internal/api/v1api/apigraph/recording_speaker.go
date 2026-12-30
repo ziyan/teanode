@@ -246,7 +246,7 @@ func (self *graph) CorrectRecordingSpeaker(ctx context.Context, arguments Correc
 	}
 	self.transaction(ctx).AfterCommit(func() {
 		if worker := self.agentWorker(); worker != nil {
-			worker.WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
+			worker.Recordings().WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
 		}
 	})
 	return self.ReadRecordingSpeakers(ctx, RecordingArguments{RecordingID: arguments.RecordingID})
@@ -276,7 +276,7 @@ func (self *graph) NameRecordingTemporarySpeaker(ctx context.Context, arguments 
 	}
 	self.transaction(ctx).AfterCommit(func() {
 		if worker := self.agentWorker(); worker != nil {
-			worker.WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
+			worker.Recordings().WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
 		}
 	})
 	return true, nil
@@ -301,7 +301,7 @@ func (self *graph) SeparateRecordingTemporarySpeaker(ctx context.Context, argume
 	}
 	self.transaction(ctx).AfterCommit(func() {
 		if worker := self.agentWorker(); worker != nil {
-			worker.WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
+			worker.Recordings().WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
 		}
 	})
 	return true, nil
@@ -320,7 +320,7 @@ func (self *graph) RenameRecordingSpeaker(ctx context.Context, arguments RenameR
 	}
 	self.transaction(ctx).AfterCommit(func() {
 		if worker := self.agentWorker(); worker != nil {
-			worker.WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
+			worker.Recordings().WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
 		}
 	})
 	return self.ReadRecordingSpeakers(ctx, RecordingArguments{RecordingID: arguments.RecordingID})
@@ -363,7 +363,7 @@ func (self *graph) RemoveRecordingSpeakerCorrection(ctx context.Context, argumen
 	}
 	self.transaction(ctx).AfterCommit(func() {
 		if worker := self.agentWorker(); worker != nil {
-			worker.WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
+			worker.Recordings().WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
 		}
 	})
 	return self.ReadRecordingSpeakers(ctx, RecordingArguments{RecordingID: arguments.RecordingID})
@@ -387,7 +387,7 @@ func (self *graph) UndoRecordingSpeakerNaming(ctx context.Context, arguments Rem
 	}
 	self.transaction(ctx).AfterCommit(func() {
 		if worker := self.agentWorker(); worker != nil {
-			worker.WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
+			worker.Recordings().WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
 		}
 	})
 	return self.ReadRecordingSpeakers(ctx, RecordingArguments{RecordingID: arguments.RecordingID})
@@ -409,7 +409,7 @@ func (self *graph) DeleteRecordingVoiceReference(ctx context.Context, arguments 
 	}
 	self.transaction(ctx).AfterCommit(func() {
 		if worker := self.agentWorker(); worker != nil {
-			worker.WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
+			worker.Recordings().WakeRecordingSpeakerCuration(userId, arguments.RecordingID)
 		}
 	})
 	return self.ReadRecordingSpeakers(ctx, RecordingArguments{RecordingID: arguments.RecordingID})
@@ -421,7 +421,7 @@ func (self *graph) DeleteRecordingVoiceReference(ctx context.Context, arguments 
 // be queued: a failure is logged, never answered.
 func (self *graph) queueRecordingSummaryAfterEdit(ctx context.Context, userId, recordingId string) error {
 	if worker := self.agentWorker(); worker != nil {
-		if err := worker.QueueRecordingSummaryAfterEdit(self.transaction(ctx), userId, recordingId); err != nil {
+		if err := worker.Recordings().QueueRecordingSummaryAfterEdit(self.transaction(ctx), userId, recordingId); err != nil {
 			log.Warningf("cannot queue the summary of recording %q after an edit: %s", recordingId, err)
 		}
 	}

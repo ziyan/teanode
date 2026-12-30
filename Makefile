@@ -83,8 +83,8 @@ check-secrets: ## Fail if a secret or private reference is in a tracked file
 check-config-docs: ## Fail if a configuration field is not documented
 	@scripts/check-config-docs.bash
 
-check-test-sleeps: ## Keep sleeps out of new test files
-	@LC_ALL=C git grep -lE 'time[.]Sleep[[:space:]]*[(]' -- 'cmd/*_test.go' 'internal/*_test.go' | diff -u scripts/tests-with-sleeps.txt -
+check-test-sleeps: ## Keep test sleep counts from growing
+	@python3 scripts/check-test-sleeps.py
 
 lint-ci: check check-secrets check-catalogs check-config-docs check-test-sleeps check-link-buttons check-button-colors check-row-symbols check-row-taps check-presentations check-title-menus ## Run the linters CI runs
 	@set -e; \
@@ -108,7 +108,13 @@ check-error-text-clean: ## Keep error text clean at package output boundaries
 	@output="$$( $(GO) run scripts/audit-error-text.go -check-clean ./scripts/testdata/error-text 2>&1 || true )"; \
 		echo "$$output" | grep -q 'error becomes text without errorprefix.ForPerson'
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/api/v1api/apigraph ./internal/finance ./internal/agent/tools/finance ./internal/photo
-	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/agent
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/client ./internal/dav ./internal/dns ./internal/models ./internal/mx
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/avatar ./internal/bimi ./internal/decide ./internal/faces ./internal/imap ./internal/mailbox ./internal/mailer ./internal/mcp ./internal/passwords ./internal/push ./internal/skills
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/cmd/...
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/agent/tools/...
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/agent ./internal/financejobs
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/db
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/llm
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/sources
 
 # The naming, receiver and error-prefix conventions this project writes down,

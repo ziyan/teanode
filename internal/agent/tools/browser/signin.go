@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	passwordstool "github.com/ziyan/teanode/internal/agent/tools/passwords"
 	devtools "github.com/ziyan/teanode/internal/browser"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Signing in with Passwords: fill_login, fill_one_time_code and
@@ -63,7 +63,7 @@ func refusal(words string) error {
 // note are scrubbed; a picture is not text.
 func scrubbed(filled *devtools.FilledValues, result *tools.Result, err error) (*tools.Result, error) {
 	if err != nil {
-		if hidden := filled.Scrub(err.Error()); hidden != err.Error() {
+		if hidden := filled.Scrub(errorprefix.ForPerson(err)); hidden != errorprefix.ForPerson(err) {
 			return result, errors.New(hidden)
 		}
 		return result, err
@@ -85,7 +85,7 @@ func (self signInSecrets) hide(err error) error {
 	if err == nil {
 		return nil
 	}
-	words := err.Error()
+	words := errorprefix.ForPerson(err)
 	for _, secret := range self {
 		if secret != "" {
 			words = strings.ReplaceAll(words, secret, "[hidden]")
@@ -99,21 +99,21 @@ func (self signInSecrets) hide(err error) error {
 func pageHostOf(pageUrl string) (string, error) {
 	host := passwords.NormalizedHost(pageUrl)
 	if host == "" {
-		return "", errors.New("the page has no site to sign in to; open the site's sign-in page first")
+		return "", errorprefix.New("browser: the page has no site to sign in to; open the site's sign-in page first")
 	}
 	parsed, err := url.Parse(pageUrl)
 	if err != nil {
-		return "", errors.New("the page's address cannot be read")
+		return "", errorprefix.New("browser: the page's address cannot be read")
 	}
 	switch strings.ToLower(parsed.Scheme) {
 	case "https":
 	case "http":
 		hostname := strings.ToLower(parsed.Hostname())
 		if hostname != "localhost" && hostname != "127.0.0.1" && hostname != "::1" {
-			return "", fmt.Errorf("%s is not an https page, and a password is not typed into a page that is not; nothing was filled", host)
+			return "", errorprefix.Errorf("browser: %s is not an https page, and a password is not typed into a page that is not; nothing was filled", host)
 		}
 	default:
-		return "", errors.New("the page is not a web page to sign in to; open the site's sign-in page first")
+		return "", errorprefix.New("browser: the page is not a web page to sign in to; open the site's sign-in page first")
 	}
 	return host, nil
 }
@@ -140,7 +140,7 @@ func prepareSignIn(ctx context.Context, run tools.Run, itemId, pageUrl string, s
 		return nil, err
 	}
 	if shouldMatchSites && !passwords.IsOriginOfSites(login.Sites, pageUrl) {
-		return nil, fmt.Errorf("the page is on %s, which is not one of that login's sites (the same host and the same port), so nothing was filled; a page that asks for this login anywhere else is not the site it is for", host)
+		return nil, errorprefix.Errorf("browser: the page is on %s, which is not one of that login's sites (the same host and the same port), so nothing was filled; a page that asks for this login anywhere else is not the site it is for", host)
 	}
 	return &signInTarget{login: login, host: host, port: passwords.EffectivePort(pageUrl)}, nil
 }
@@ -158,15 +158,15 @@ func loginName(login *passwords.LoginFields) string {
 // passed on.
 func codeOf(login *passwords.LoginFields) (string, time.Duration, error) {
 	if strings.TrimSpace(login.OneTimeCodeURI) == "" {
-		return "", 0, errors.New("that login has no one-time code saved")
+		return "", 0, errorprefix.New("browser: that login has no one-time code saved")
 	}
 	oneTimeCode, err := passwords.ParseOneTimeCodeURI(login.OneTimeCodeURI)
 	if err != nil {
-		return "", 0, errors.New("the one-time code saved on that login cannot be read")
+		return "", 0, errorprefix.New("browser: the one-time code saved on that login cannot be read")
 	}
 	code, err := oneTimeCode.CodeAt(time.Now())
 	if err != nil {
-		return "", 0, errors.New("the one-time code saved on that login cannot be made")
+		return "", 0, errorprefix.New("browser: the one-time code saved on that login cannot be made")
 	}
 	return code, time.Duration(oneTimeCode.PeriodSeconds) * time.Second, nil
 }
@@ -176,13 +176,13 @@ func codeOf(login *passwords.LoginFields) (string, time.Duration, error) {
 func (self *signInTarget) whatIsFilled(arguments *browserArguments) (isUserName, isPassword bool, err error) {
 	isUserName, isPassword = arguments.UserNameReference > 0, arguments.PasswordReference > 0
 	if !isUserName && !isPassword {
-		return false, false, errors.New("say which fields, by the refs of a snapshot: user_name_ref for the user name, password_ref for the password")
+		return false, false, errorprefix.New("browser: say which fields, by the refs of a snapshot: user_name_ref for the user name, password_ref for the password")
 	}
 	if isUserName && self.login.UserName == "" {
-		return false, false, errors.New("that login has no user name saved, so leave user_name_ref out")
+		return false, false, errorprefix.New("browser: that login has no user name saved, so leave user_name_ref out")
 	}
 	if isPassword && self.login.Password == "" {
-		return false, false, errors.New("that login has no password saved, so leave password_ref out")
+		return false, false, errorprefix.New("browser: that login has no password saved, so leave password_ref out")
 	}
 	return isUserName, isPassword, nil
 }
@@ -214,7 +214,7 @@ func runPasswordAction(ctx context.Context, run tools.Run, page *devtools.Contex
 	// A page the agent ran script in is not filled: the script may have left
 	// a listener or changed a form that sends what is typed elsewhere.
 	if err := page.CheckNotScripted(ctx); err != nil {
-		return nil, refusal(err.Error())
+		return nil, refusal(errorprefix.ForPerson(err))
 	}
 	switch arguments.Action {
 	case "fill_login":
@@ -239,12 +239,12 @@ func runPasswordAction(ctx context.Context, run tools.Run, page *devtools.Contex
 		}
 		if isUserName {
 			if err := page.FillSecret(ctx, devtools.FillRequest{Reference: arguments.UserNameReference, Host: target.host, Port: target.port, Kind: devtools.FieldKindUserName, Text: target.login.UserName}); err != nil {
-				return nil, secrets.hide(fmt.Errorf("the user name was not filled: %w", err))
+				return nil, secrets.hide(errorprefix.Errorf("browser: the user name was not filled: %w", err))
 			}
 		}
 		if isPassword {
 			if err := page.FillSecret(ctx, devtools.FillRequest{Reference: arguments.PasswordReference, Host: target.host, Port: target.port, Kind: devtools.FieldKindPassword, Text: target.login.Password}); err != nil {
-				return nil, secrets.hide(fmt.Errorf("the password was not filled: %w", err))
+				return nil, secrets.hide(errorprefix.Errorf("browser: the password was not filled: %w", err))
 			}
 		}
 		return filledWords(userNameAndPassword(isUserName, isPassword), target.host, target.login), nil
@@ -254,7 +254,7 @@ func runPasswordAction(ctx context.Context, run tools.Run, page *devtools.Contex
 			return nil, err
 		}
 		if arguments.Reference <= 0 {
-			return nil, errors.New("say which field, by the ref of a snapshot")
+			return nil, errorprefix.New("browser: say which field, by the ref of a snapshot")
 		}
 		code, period, err := codeOf(target.login)
 		if err != nil {
@@ -267,13 +267,13 @@ func runPasswordAction(ctx context.Context, run tools.Run, page *devtools.Contex
 		page.Filled().RememberSecretHost("", target.host)
 		page.PrepareToFill(ctx)
 		if err := page.FillSecret(ctx, devtools.FillRequest{Reference: arguments.Reference, Host: target.host, Port: target.port, Kind: devtools.FieldKindOneTimeCode, Text: code}); err != nil {
-			return nil, signInSecrets{code}.hide(fmt.Errorf("the one-time code was not filled: %w", err))
+			return nil, signInSecrets{code}.hide(errorprefix.Errorf("browser: the one-time code was not filled: %w", err))
 		}
 		return filledWords("one-time code", target.host, target.login), nil
 	case "passkey_sign_in":
 		return runPasskeySignIn(ctx, run, page, arguments, pageUrl)
 	}
-	return nil, fmt.Errorf("%q is not a way to sign in", arguments.Action)
+	return nil, errorprefix.Errorf("browser: %q is not a way to sign in", arguments.Action)
 }
 
 // runPasskeySignIn gives the headless page a virtual authenticator that holds
@@ -288,7 +288,7 @@ func runPasskeySignIn(ctx context.Context, run tools.Run, page *devtools.Context
 		return nil, err
 	}
 	if len(target.login.Passkeys) == 0 {
-		return nil, errors.New("that login has no passkey saved")
+		return nil, errorprefix.New("browser: that login has no passkey saved")
 	}
 	var chosen *passwords.LoginPasskey
 	for index := range target.login.Passkeys {
@@ -302,7 +302,7 @@ func runPasskeySignIn(ctx context.Context, run tools.Run, page *devtools.Context
 		}
 	}
 	if chosen == nil {
-		return nil, fmt.Errorf("that login has no passkey for %s, so nothing was set up", target.host)
+		return nil, errorprefix.Errorf("browser: that login has no passkey for %s, so nothing was set up", target.host)
 	}
 	if err := passwordstool.RecordSignIn(ctx, run, arguments.ItemID, target.host); err != nil {
 		return nil, err
@@ -310,7 +310,7 @@ func runPasskeySignIn(ctx context.Context, run tools.Run, page *devtools.Context
 	if err := page.AddPasskey(ctx, devtools.Passkey{
 		CredentialID: chosen.CredentialID, RelyingPartyID: chosen.RelyingPartyID, UserHandle: chosen.UserHandle, PrivateKey: chosen.PrivateKey,
 	}); err != nil {
-		return nil, signInSecrets{string(chosen.PrivateKey)}.hide(fmt.Errorf("the passkey could not be set up: %w", err))
+		return nil, signInSecrets{string(chosen.PrivateKey)}.hide(errorprefix.Errorf("browser: the passkey could not be set up: %w", err))
 	}
 	return tools.TextResult("Ready to sign in to %s with the passkey from %s. Click the site's sign-in button now (or the passkey option on its sign-in page) and the page signs in; the passkey is taken away after the page's next navigation, or in a minute.", target.host, loginName(target.login)), nil
 }
@@ -386,7 +386,7 @@ func runPasswordActionOnTab(ctx context.Context, run tools.Run, tab tools.Tab, a
 		return filledWords(userNameAndPassword(isUserName, isPassword), target.host, target.login), nil
 	case "fill_one_time_code":
 		if arguments.Reference <= 0 {
-			return nil, errors.New("say which field, by the ref of a snapshot")
+			return nil, errorprefix.New("browser: say which field, by the ref of a snapshot")
 		}
 		code, period, err := codeOf(target.login)
 		if err != nil {
@@ -402,7 +402,7 @@ func runPasswordActionOnTab(ctx context.Context, run tools.Run, tab tools.Tab, a
 		}
 		return filledWords("one-time code", target.host, target.login), nil
 	}
-	return nil, fmt.Errorf("%q is not a way to sign in", arguments.Action)
+	return nil, errorprefix.Errorf("browser: %q is not a way to sign in", arguments.Action)
 }
 
 // askTabToFill records the use, sends the extension the arguments and checks
@@ -425,7 +425,7 @@ func askTabToFill(ctx context.Context, run tools.Run, tab tools.Tab, arguments *
 		CommitCount int64  `json:"commitCount"`
 	}
 	if json.Unmarshal(data, &answer) != nil || !answer.IsFilled {
-		return errors.New("the TeaNode extension did not fill the fields; take a snapshot to see the page and try again")
+		return errorprefix.New("browser: the TeaNode extension did not fill the fields; take a snapshot to see the page and try again")
 	}
 	if isSecret {
 		tabKey := tab.CurrentTabID()

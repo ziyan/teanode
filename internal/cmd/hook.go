@@ -17,6 +17,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The hooks a coding tool runs: Claude Code and Codex call `teanode hook
@@ -588,7 +589,7 @@ func runHookInstall(ctx context.Context, command *cli.Command) error {
 	}
 	_, _ = fmt.Fprintf(command.Root().Writer, "Installed in %s: %s\n", file, hookCommand)
 	if skillFile, err := installTeamSkill(tool); err != nil {
-		_, _ = fmt.Fprintf(command.Root().Writer, "The skill for working in a team is not installed: %s\n", err)
+		_, _ = fmt.Fprintf(command.Root().Writer, "The skill for working in a team is not installed: %s\n", errorprefix.ForPerson(err))
 	} else {
 		_, _ = fmt.Fprintf(command.Root().Writer, "Installed the skill for working in a team in %s\n", skillFile)
 	}

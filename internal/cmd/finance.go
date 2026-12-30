@@ -1079,7 +1079,7 @@ func runFinanceImportTransactions(ctx context.Context, command *cli.Command) err
 	decoder.DisallowUnknownFields()
 	var rows transactionRowsFile
 	if err := decoder.Decode(&rows); err != nil {
-		return usage("the file is not the rows import-transactions reads: " + err.Error())
+		return usage("the file is not the rows import-transactions reads: " + errorprefix.ForPerson(err))
 	}
 	// Checked here first, the way the server checks it, so a set that
 	// does not add up is refused before it is sent, naming the row. The

@@ -17,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/bootstrap"
 	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/cmd/server"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/version"
 )
 
@@ -60,7 +61,7 @@ func main() {
 	defer stop()
 
 	if err := command.Run(ctx, os.Args); err != nil {
-		fmt.Fprintf(os.Stderr, "%s\n", err)
+		fmt.Fprintf(os.Stderr, "%s\n", errorprefix.ForPerson(err))
 		os.Exit(1)
 	}
 }

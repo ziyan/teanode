@@ -1380,7 +1380,7 @@ func (self *transaction) SetPhotoFile(userId, photoId string, file *models.Photo
 	}).Create(&row).Error; err != nil {
 		// The foreign key to the blob: cleanup deleted it after the bytes
 		// were stored and before this file was recorded.
-		if strings.Contains(err.Error(), "23503") {
+		if strings.Contains(err.Error(), "23503") { // error-text-audit: matches PostgreSQL foreign-key code
 			return false, ErrPhotoBlobGone
 		}
 		return false, err

@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/secretbox"
 )
 
@@ -36,7 +37,7 @@ func (permissions) Permissions() *models.EffectivePermissions {
 }
 
 func (permissions) Execute(context.Context, string, map[string]any, any) error {
-	panic("the passwords tool does not use the API")
+	panic("passwords: the passwords tool does not use the API")
 }
 
 // fakeRun is a run of ada's agent with a database.
@@ -495,7 +496,7 @@ func TestARunThatContentStartedUsesNothing(test *testing.T) {
 			}
 		}
 		err := CheckSignInHere(run)
-		if err == nil || !strings.Contains(err.Error(), "content started") {
+		if err == nil || !strings.Contains(errorprefix.ForPerson(err), "content started") {
 			test.Errorf("%q signs in: %v", surface, err)
 		}
 	}
@@ -557,7 +558,7 @@ func TestARunOfAnAgentsGoalIsToldHowThePersonOpensIt(test *testing.T) {
 		}
 	}
 	err := CheckSignInHere(run)
-	if err == nil || !strings.Contains(err.Error(), wanted) {
+	if err == nil || !strings.Contains(errorprefix.ForPerson(err), wanted) {
 		test.Errorf("sign in: %v", err)
 	}
 	// A run that content started, which no schedule woke, keeps the general words.
@@ -582,7 +583,7 @@ func TestAnItemWhoseSealedRecordDoesNotAllowTheAgentIsRefused(test *testing.T) {
 		test.Error("a refused read was recorded as a use")
 	}
 	_, err := OpenLoginToSignIn(context.Background(), run, found.unmarkedLogin)
-	if err == nil || !strings.HasPrefix(err.Error(), "This item is not one you may use.") || strings.Contains(err.Error(), "club-password") {
+	if err == nil || errorprefix.ForPerson(err) != notUsableWords || strings.Contains(errorprefix.ForPerson(err), "club-password") {
 		test.Errorf("sign in: %v", err)
 	}
 }
@@ -614,7 +615,7 @@ func TestTheOwnerMustStillHoldThePasswordsPermissionAtTheMomentOfUse(test *testi
 		test.Fatal("a refused read was recorded")
 	}
 	_, err := OpenLoginToSignIn(context.Background(), run, found.grantedLogin)
-	if err == nil || !strings.Contains(err.Error(), "not allowed to use Passwords") {
+	if err == nil || !strings.Contains(errorprefix.ForPerson(err), "not allowed to use Passwords") {
 		test.Fatalf("OpenLoginToSignIn: %v", err)
 	}
 }

@@ -14,6 +14,8 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/call"
+	"github.com/ziyan/teanode/internal/codingteam"
+	"github.com/ziyan/teanode/internal/recordingjobs"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -144,34 +146,32 @@ type Agent struct {
 
 	// operations makes the API as a person, for runs nobody started from
 	// a request; lastScavenge is when old rows were last swept.
-	operations                           OperationsFactory
-	lastScavenge                         time.Time
-	lastRecordingSummaryId               string
-	lastRecordingMediaId                 string
-	lastRecordingReferenceReconciliation time.Time
-	lastDescribe                         time.Time
-	lastQuietCompaction                  time.Time
-	lastPriceCheck                       time.Time
-	lastStorageSample                    time.Time
-	lastPlaceNaming                      time.Time
-	lastRemember                         time.Time
-	lastIngest                           time.Time
-	lastDream                            time.Time
-	lastSpeak                            time.Time
-	tripLooks                            map[string]*tripLook
-	tripLooksMutex                       sync.Mutex
-	lastWatch                            time.Time
-	lastFollowUpSweep                    time.Time
-	lastFollowUpBackfill                 time.Time
-	lastLocationJournal                  time.Time
-	lastPhotoReading                     time.Time
-	lastPhotoDocumentBackfill            time.Time
-	photoDocumentBackfills               map[string]*photoDocumentBackfillProgress
-	lastJournalRefresh                   time.Time
-	lastJournalEveningQuestion           time.Time
-	lastVoiceMessageSweep                time.Time
-	lastVoiceMessageHold                 time.Time
-	lastCatchUpSweep                     time.Time
+	operations                 OperationsFactory
+	lastScavenge               time.Time
+	recordings                 *recordingjobs.Worker
+	lastDescribe               time.Time
+	lastQuietCompaction        time.Time
+	lastPriceCheck             time.Time
+	lastStorageSample          time.Time
+	lastPlaceNaming            time.Time
+	lastRemember               time.Time
+	lastIngest                 time.Time
+	lastDream                  time.Time
+	lastSpeak                  time.Time
+	tripLooks                  map[string]*tripLook
+	tripLooksMutex             sync.Mutex
+	lastWatch                  time.Time
+	lastFollowUpSweep          time.Time
+	lastFollowUpBackfill       time.Time
+	lastLocationJournal        time.Time
+	lastPhotoReading           time.Time
+	lastPhotoDocumentBackfill  time.Time
+	photoDocumentBackfills     map[string]*photoDocumentBackfillProgress
+	lastJournalRefresh         time.Time
+	lastJournalEveningQuestion time.Time
+	lastVoiceMessageSweep      time.Time
+	lastVoiceMessageHold       time.Time
+	lastCatchUpSweep           time.Time
 
 	// journalWeather asks the weather service for a day's weather: Open-Meteo,
 	// through the server's safe outbound client. A test hands in its own.
@@ -271,27 +271,7 @@ type Agent struct {
 	computersMutex sync.Mutex
 	computers      map[string]map[string]*attachedComputer
 
-	// teamReports is what each computer last said of its coding sessions,
-	// teamWork the open work of each repository, both by agent, and
-	// tendingTeams says the tick's look at them is under way.
-	teamMutex     sync.Mutex
-	teamReports   map[string]*keptTeamReport
-	teamWork      map[string]*keptTeamWork
-	tendingTeams  atomic.Bool
-	lastLeadLook  time.Time
-	lastWatchLook time.Time
-	// computerSamples is the last hour of each computer's processor, by the
-	// keys of teamReports, teamWorkRefreshedAt when the work of an agent's
-	// projects was last read behind a page, both under teamMutex, and
-	// lastProjectSamples when an agent's projects were last noted, which only
-	// the tick touches.
-	computerSamples     map[string][]*ComputerSample
-	teamWorkRefreshedAt map[string]time.Time
-	lastProjectSamples  map[string]time.Time
-
-	// assignMutex is held while work is typed into sessions, so that no line is
-	// typed twice.
-	assignMutex sync.Mutex
+	team *codingteam.Team
 
 	// The background commands and work that ended and have a turn still
 	// to come, by id, and what each conversation has waiting to wake it.
@@ -389,6 +369,8 @@ func New(settings *Settings) *Agent {
 		self.presence = NewPresence()
 	}
 	self.ctx, self.cancel = context.WithCancel(context.Background())
+	bridge := teamBridge{worker: self}
+	self.team = codingteam.New(self.ctx, &self.waitGroup, settings.Database, bridge, bridge)
 	if self.phones = settings.Phones; self.phones == nil {
 		self.phones = NewPhoneNotifier(&PhoneNotifierSettings{
 			Database:      settings.Database,
@@ -414,10 +396,7 @@ func New(settings *Settings) *Agent {
 	self.Register(models.AgentJobExtract, self.runExtract)
 	self.Register(models.AgentJobRemember, self.runRemember)
 	self.Register(models.AgentJobIngest, self.runIngest)
-	self.Register(models.AgentJobRecording, self.runRecording)
-	self.Register(models.AgentJobRecordingSummary, self.runRecordingSummary)
-	self.Register(models.AgentJobRecordingTerms, self.runRecordingTerms)
-	self.Register(models.AgentJobRecordingKnowledge, self.runRecordingKnowledge)
+	self.registerRecordingJobs()
 	self.Register(models.AgentJobDream, self.runDream)
 	self.Register(models.AgentJobSpeakFirst, self.runSpeakFirst)
 	self.Register(models.AgentJobEvaluate, self.runEvaluation)
@@ -601,7 +580,7 @@ func (self *Agent) tick(ctx context.Context) error {
 
 func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	configuration := self.settings.Configuration()
-	self.reconcileRecordingReferences(ctx, now)
+	self.recordings.ReconcileReferences(ctx, now)
 	// Places are named whether or not the agent is on: they are the
 	// person's, and naming them asks a provider, not a model.
 	self.namePlacesInBackground(ctx, now)
@@ -631,10 +610,10 @@ func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	self.checkPricesInBackground(ctx, now)
 	self.queueRemembering(ctx, now)
 	self.queueIngestion(ctx, now)
-	self.queueRecordings(ctx)
-	self.queueRecordingSummaries(ctx)
-	self.queueRecordingSpeakerCuration(ctx)
-	self.queueRecordingKnowledgeSync(ctx)
+	self.recordings.QueueTranscriptions(ctx)
+	self.recordings.QueueSummaries(ctx)
+	self.recordings.QueueSpeakerCuration(ctx)
+	self.recordings.QueueKnowledgeSync(ctx)
 	self.queueDreaming(ctx, now)
 	self.queueSpeakingFirst(ctx, now)
 	self.queueWatching(ctx, now)
@@ -646,7 +625,7 @@ func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	self.queuePhotoDocumentBackfills(ctx, now)
 	self.refreshJournals(ctx, now)
 	self.askJournalEveningQuestions(ctx, now)
-	self.tendCodingTeams(ctx, now)
+	self.team.Tick(ctx, now)
 	self.queueEvaluating(ctx, now)
 	self.sweepBackgroundWork(ctx, now)
 	self.sweepSkillShareCalls(ctx, now)

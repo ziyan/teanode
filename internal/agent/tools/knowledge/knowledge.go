@@ -186,7 +186,7 @@ func runKnowledge(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 	case "shape":
 		return shapeAction()
 	}
-	return nil, fmt.Errorf("%q is not an action of knowledge", arguments.Action)
+	return nil, errorprefix.Errorf("knowledge: %q is not an action of knowledge", arguments.Action)
 }
 
 // searchAction finds passages.
@@ -196,7 +196,7 @@ func runKnowledge(ctx context.Context, call *tools.Call) (*tools.Result, error) 
 func searchAction(ctx context.Context, run tools.Run, arguments *knowledgeArguments) (*tools.Result, error) {
 	query := strings.TrimSpace(arguments.Query)
 	if query == "" {
-		return nil, fmt.Errorf("search for what? give some words")
+		return nil, errorprefix.Errorf("knowledge: search for what? give some words")
 	}
 	agentId := run.Agent().ID
 
@@ -210,7 +210,7 @@ func searchAction(ctx context.Context, run tools.Run, arguments *knowledgeArgume
 			return nil, err
 		}
 		if source == nil {
-			return nil, fmt.Errorf("there is no source called %q; use action sources to see them", named)
+			return nil, errorprefix.Errorf("knowledge: there is no source called %q; use action sources to see them", named)
 		}
 		sourceIds = []string{source.ID}
 	}
@@ -336,7 +336,7 @@ func searchMore(found *indexed.Found, limit int, directory string) string {
 func readAction(ctx context.Context, run tools.Run, arguments *knowledgeArguments) (*tools.Result, error) {
 	id := strings.TrimSpace(arguments.ID)
 	if id == "" {
-		return nil, fmt.Errorf("read which? give the identifier from a search result")
+		return nil, errorprefix.Errorf("knowledge: read which? give the identifier from a search result")
 	}
 	var extract *indexed.Extract
 	budget := tools.ResultCharactersOf(run)
@@ -360,7 +360,7 @@ func readAction(ctx context.Context, run tools.Run, arguments *knowledgeArgument
 		return nil, err
 	}
 	if extract == nil {
-		return nil, fmt.Errorf("there is no document %q", id)
+		return nil, errorprefix.Errorf("knowledge: there is no document %q", id)
 	}
 
 	var builder strings.Builder
@@ -448,10 +448,10 @@ func addAction(ctx context.Context, run tools.Run, arguments *knowledgeArguments
 		kind = models.SourceComputer
 	}
 	if !models.IsAgentKnowledgeKind(kind) {
-		return nil, fmt.Errorf("%q is not a kind of source", arguments.Kind)
+		return nil, errorprefix.Errorf("knowledge: %q is not a kind of source", arguments.Kind)
 	}
 	if kind.IsMadeByLinking() {
-		return nil, fmt.Errorf("a %s source is linked with the finance tool, not added here", kind)
+		return nil, errorprefix.Errorf("knowledge: a %s source is linked with the finance tool, not added here", kind)
 	}
 	name := strings.TrimSpace(arguments.Name)
 	if name == "" {
@@ -479,7 +479,7 @@ func addAction(ctx context.Context, run tools.Run, arguments *knowledgeArguments
 		},
 	}
 	if kind == models.SourceArchive && format == models.FormatFiles && arguments.Type == "" {
-		return nil, fmt.Errorf("an archive needs a format: %s or %s", models.FormatJournal, models.FormatRecords)
+		return nil, errorprefix.Errorf("knowledge: an archive needs a format: %s or %s", models.FormatJournal, models.FormatRecords)
 	}
 	if typeName := strings.TrimSpace(arguments.Type); typeName != "" {
 		// A source of a type is its settings: a mailbox given beside them
@@ -533,7 +533,7 @@ func addAction(ctx context.Context, run tools.Run, arguments *knowledgeArguments
 			return err
 		}
 		if existing != nil {
-			return fmt.Errorf("there is already a source called %q", name)
+			return errorprefix.Errorf("knowledge: there is already a source called %q", name)
 		}
 		// Due now: the person just said yes, so the first pass should
 		// start rather than wait for three in the morning.
@@ -604,18 +604,18 @@ func specifyType(ctx context.Context, run tools.Run, source *models.AgentKnowled
 		return err
 	}
 	if installed == nil {
-		return fmt.Errorf("no source type called %q is installed; `types` lists them, and nothing was added", typeName)
+		return errorprefix.Errorf("knowledge: no source type called %q is installed; `types` lists them, and nothing was added", typeName)
 	}
 	parsed, err := sources.Parse([]byte(installed.Content))
 	if err != nil {
-		return fmt.Errorf("the installed %s cannot be read: %w", typeName, err)
+		return errorprefix.Errorf("knowledge: the installed %s cannot be read: %w", typeName, err)
 	}
 	values, err := sources.DecodeSettings(settings)
 	if err != nil {
 		return err
 	}
 	if err := parsed.Specify(source, values); err != nil {
-		return fmt.Errorf("%s; nothing was added", errorprefix.ForPerson(err))
+		return errorprefix.Errorf("knowledge: %s; nothing was added", errorprefix.ForPerson(err))
 	}
 	if parsed.Reader == sources.ReaderSent {
 		mailboxId, err := grantedMailbox(ctx, run, source.Specification.MailboxID)
@@ -688,9 +688,9 @@ func grantedMailbox(ctx context.Context, run tools.Run, nameOrId string) (string
 		}
 	}
 	if len(names) == 0 {
-		return "", fmt.Errorf("the person has not given you any mailbox, so there is no sent mail to read; nothing was added")
+		return "", errorprefix.Errorf("knowledge: the person has not given you any mailbox, so there is no sent mail to read; nothing was added")
 	}
-	return "", fmt.Errorf("no mailbox they have given you is called %q; they have %s; nothing was added", nameOrId, strings.Join(names, ", "))
+	return "", errorprefix.Errorf("knowledge: no mailbox they have given you is called %q; they have %s; nothing was added", nameOrId, strings.Join(names, ", "))
 }
 
 // shapeAction is the record shape and the refresh contract, in words the
@@ -865,7 +865,7 @@ func syncAction(ctx context.Context, run tools.Run, arguments *knowledgeArgument
 			return err
 		}
 		if current == nil {
-			return fmt.Errorf("the source was removed")
+			return errorprefix.Errorf("knowledge: the source was removed")
 		}
 		source = current
 		now := time.Now()
@@ -906,7 +906,7 @@ func setEnabled(ctx context.Context, run tools.Run, arguments *knowledgeArgument
 			return err
 		}
 		if current == nil {
-			return fmt.Errorf("the source was removed")
+			return errorprefix.Errorf("knowledge: the source was removed")
 		}
 		source = current
 		source.Enabled = enabled
@@ -951,7 +951,7 @@ func removeAction(ctx context.Context, run tools.Run, arguments *knowledgeArgume
 func sourceNamed(ctx context.Context, run tools.Run, name string) (*models.AgentKnowledgeSource, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return nil, fmt.Errorf("which source? use action sources to see them")
+		return nil, errorprefix.Errorf("knowledge: which source? use action sources to see them")
 	}
 	var source *models.AgentKnowledgeSource
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -961,12 +961,12 @@ func sourceNamed(ctx context.Context, run tools.Run, name string) (*models.Agent
 		return nil, err
 	}
 	if source == nil {
-		return nil, fmt.Errorf("there is no source called %q", name)
+		return nil, errorprefix.Errorf("knowledge: there is no source called %q", name)
 	}
 	// Syncing, switching and deleting a finance source are the finance
 	// tool's, which ends it at its provider before deleting it.
 	if !source.Kind.IsDocumentKind() {
-		return nil, fmt.Errorf("%q is a %s source; use the finance tool for it", name, source.Kind)
+		return nil, errorprefix.Errorf("knowledge: %q is a %s source; use the finance tool for it", name, source.Kind)
 	}
 	return source, nil
 }
@@ -1011,12 +1011,12 @@ func lookBeforeAdding(ctx context.Context, run tools.Run, computerName, path, fo
 	}
 	if _, err := device.Ask(ctx, "scan", &computer.ScanArguments{Root: path, Format: computer.FormatProbe, Most: 1}, 30*time.Second); err != nil {
 		switch {
-		case strings.Contains(err.Error(), "allowed for scanning"):
+		case strings.Contains(errorprefix.ForPerson(err), "allowed for scanning"):
 			// A daemon from before the list of scannable folders was
 			// dropped still keeps one.
-			return fmt.Errorf("%s runs an older teanode, which scans only folders on a list of its own; update teanode there and ask again; nothing was added", device.Name())
-		case strings.Contains(err.Error(), "no such file") || strings.Contains(err.Error(), "not a directory"):
-			return fmt.Errorf("%s has no folder %s (%s); nothing was added", device.Name(), path, err)
+			return errorprefix.Errorf("knowledge: %s runs an older teanode, which scans only folders on a list of its own; update teanode there and ask again; nothing was added", device.Name())
+		case strings.Contains(errorprefix.ForPerson(err), "no such file") || strings.Contains(errorprefix.ForPerson(err), "not a directory"):
+			return errorprefix.Errorf("knowledge: %s has no folder %s (%s); nothing was added", device.Name(), path, errorprefix.ForPerson(err))
 		}
 		// An older daemon that does not know the probe: not this check's
 		// to decide.
@@ -1044,7 +1044,7 @@ func lookBeforeAdding(ctx context.Context, run tools.Run, computerName, path, fo
 		}
 		names = append(names, entry.Name)
 	}
-	return fmt.Errorf("%s is not a records folder: no records script, no refresh script and no .jsonl files, only %s. It is an export with a shape of its own. Ask `shape`, look at what the files hold, and make a records folder of its own beside it (for example %s-records) holding a `records` script that reads these files where they are -- printing the names of its files with no argument, and one file's records when given a name -- so nothing is copied; then add that folder as the source; nothing was added", path, strings.Join(names, ", "), strings.TrimRight(path, "/"))
+	return errorprefix.Errorf("knowledge: %s is not a records folder: no records script, no refresh script and no .jsonl files, only %s. It is an export with a shape of its own. Ask `shape`, look at what the files hold, and make a records folder of its own beside it (for example %s-records) holding a `records` script that reads these files where they are -- printing the names of its files with no argument, and one file's records when given a name -- so nothing is copied; then add that folder as the source; nothing was added", path, strings.Join(names, ", "), strings.TrimRight(path, "/"))
 }
 
 // recordsFolderLooksReady says whether a listing is of a records folder:

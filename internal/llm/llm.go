@@ -60,7 +60,7 @@ func IsOutOfCreditError(err error) bool {
 	if err == nil {
 		return false
 	}
-	message := err.Error()
+	message := err.Error() // error-text-audit: compares provider refusal words
 	var apiError *APIError
 	if errors.As(err, &apiError) {
 		// Payment required, where a provider uses it. Most answer 429
@@ -88,7 +88,7 @@ func IsPolicyRefusal(err error) bool {
 	if err == nil {
 		return false
 	}
-	message := err.Error()
+	message := err.Error() // error-text-audit: compares provider refusal words
 	var apiError *APIError
 	if errors.As(err, &apiError) {
 		message = apiError.Message
@@ -109,7 +109,7 @@ func IsContextLengthError(err error) bool {
 	// The provider's own message where there is one; the words of the
 	// error otherwise, since a turn that failed on it is reported as text
 	// by the loop and still has to be told apart from a model being down.
-	message := err.Error()
+	message := err.Error() // error-text-audit: compares provider refusal words
 	var apiError *APIError
 	if errors.As(err, &apiError) {
 		message = apiError.Message

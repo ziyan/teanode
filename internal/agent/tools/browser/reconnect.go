@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/op/go-logging"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 var log = logging.MustGetLogger("agent")
@@ -68,15 +68,15 @@ func askTab(ctx context.Context, run tools.Run, tab tools.Tab, action string, ar
 // while an action that changes things was under way.
 func droppedMidAction(action string, hasReconnected bool) error {
 	if hasReconnected {
-		return fmt.Errorf("the connection to the person's browser dropped while %s was under way, so whether it happened is not known, and it was not sent again; the browser has connected again: read the page with snapshot, or tabs, to see whether it took effect before trying it again", action)
+		return errorprefix.Errorf("browser: the connection to the person's browser dropped while %s was under way, so whether it happened is not known, and it was not sent again; the browser has connected again: read the page with snapshot, or tabs, to see whether it took effect before trying it again", action)
 	}
-	return fmt.Errorf("the connection to the person's browser dropped while %s was under way, so whether it happened is not known, and it was not sent again; it usually reconnects on its own within seconds: in a moment, read the page with snapshot, or tabs, to see whether it took effect before trying it again. Only if the browser stays away, ask the person to check the TeaNode extension and attach the tab again", action)
+	return errorprefix.Errorf("browser: the connection to the person's browser dropped while %s was under way, so whether it happened is not known, and it was not sent again; it usually reconnects on its own within seconds: in a moment, read the page with snapshot, or tabs, to see whether it took effect before trying it again. Only if the browser stays away, ask the person to check the TeaNode extension and attach the tab again", action)
 }
 
 // droppedAndGone is what the model is told when the connection went and
 // did not come back while the request waited.
 func droppedAndGone() error {
-	return fmt.Errorf("the connection to the person's browser dropped and did not come back within %s; it usually reconnects on its own within seconds: try again in a moment, starting with snapshot or tabs to see where things stand. Only if the browser stays away, ask the person to check the TeaNode extension and attach the tab again", browserReconnectWait)
+	return errorprefix.Errorf("browser: the connection to the person's browser dropped and did not come back within %s; it usually reconnects on its own within seconds: try again in a moment, starting with snapshot or tabs to see where things stand. Only if the browser stays away, ask the person to check the TeaNode extension and attach the tab again", browserReconnectWait)
 }
 
 // agentIdOf is the run's agent, for the log, or a dash.

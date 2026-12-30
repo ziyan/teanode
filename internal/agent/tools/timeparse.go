@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Times as a person writes them and as a tool answers them: the person's
@@ -51,7 +52,7 @@ var durationPattern = regexp.MustCompile(`^\s*(-?)(\d+)\s*(w|d|h|m|s)\s*`)
 func ParseDuration(value string) (time.Duration, error) {
 	value = strings.TrimSpace(strings.ToLower(value))
 	if value == "" {
-		return 0, fmt.Errorf("no duration")
+		return 0, errorprefix.Errorf("tools: no duration")
 	}
 	if duration, err := time.ParseDuration(value); err == nil {
 		return duration, nil
@@ -63,7 +64,7 @@ func ParseDuration(value string) (time.Duration, error) {
 	for rest != "" {
 		match := durationPattern.FindStringSubmatch(rest)
 		if match == nil {
-			return 0, fmt.Errorf("%q is not a duration; write 3d, 2h30m or -1w", value)
+			return 0, errorprefix.Errorf("tools: %q is not a duration; write 3d, 2h30m or -1w", value)
 		}
 		amount, _ := strconv.Atoi(match[2])
 		unit := map[string]time.Duration{"w": 7 * 24 * time.Hour, "d": 24 * time.Hour, "h": time.Hour, "m": time.Minute, "s": time.Second}[match[3]]
@@ -103,7 +104,7 @@ var clockPattern = regexp.MustCompile(`(?i)\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b
 func ParsePhrase(text string, location *time.Location, now time.Time) (time.Time, error) {
 	phrase := strings.ToLower(strings.TrimSpace(text))
 	if phrase == "" {
-		return time.Time{}, fmt.Errorf("nothing to parse")
+		return time.Time{}, errorprefix.Errorf("tools: nothing to parse")
 	}
 	local := now.In(location)
 	day := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, location)
@@ -141,7 +142,7 @@ func ParsePhrase(text string, location *time.Location, now time.Time) (time.Time
 			day = moment
 			rest = rest[10:]
 		} else {
-			return time.Time{}, fmt.Errorf("cannot read %q; write an ISO date, today, tomorrow, next Monday, or in 3 days", text)
+			return time.Time{}, errorprefix.Errorf("tools: cannot read %q; write an ISO date, today, tomorrow, next Monday, or in 3 days", text)
 		}
 	}
 clock:
@@ -151,7 +152,7 @@ clock:
 	}
 	match := clockPattern.FindStringSubmatch(rest)
 	if match == nil {
-		return time.Time{}, fmt.Errorf("cannot read the time in %q", text)
+		return time.Time{}, errorprefix.Errorf("tools: cannot read the time in %q", text)
 	}
 	hour, _ := strconv.Atoi(match[1])
 	minute := 0

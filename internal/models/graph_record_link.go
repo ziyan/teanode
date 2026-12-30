@@ -3,6 +3,8 @@ package models
 import (
 	"fmt"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Record links: how the person's own records join the graph.
@@ -188,10 +190,10 @@ type AgentRecordLink struct {
 // that fits it, a record named, and a range only where it means something.
 func (self *AgentRecordLink) Validate() error {
 	if !IsAgentRecordKind(self.RecordKind) {
-		return fmt.Errorf("%q is not a kind of record", self.RecordKind)
+		return errorprefix.Errorf("models: %q is not a kind of record", self.RecordKind)
 	}
 	if !IsAgentRecordRelation(self.RecordRelation) {
-		return fmt.Errorf("%q is not a relation to a record", self.RecordRelation)
+		return errorprefix.Errorf("models: %q is not a relation to a record", self.RecordRelation)
 	}
 	fits := false
 	for _, known := range recordRelationsOf[self.RecordKind] {
@@ -200,20 +202,20 @@ func (self *AgentRecordLink) Validate() error {
 		}
 	}
 	if !fits {
-		return fmt.Errorf("a page cannot be %q to a record of kind %q", self.RecordRelation, self.RecordKind)
+		return errorprefix.Errorf("models: a page cannot be %q to a record of kind %q", self.RecordRelation, self.RecordKind)
 	}
 	if self.RecordID == "" || len(self.RecordID) > 128 {
-		return fmt.Errorf("a link needs the record's identifier")
+		return errorprefix.Errorf("models: a link needs the record's identifier")
 	}
 	if self.LinkStatus != "" && self.LinkStatus != EdgeStated && self.LinkStatus != EdgeProposed {
-		return fmt.Errorf("%q is not a link status", self.LinkStatus)
+		return errorprefix.Errorf("models: %q is not a link status", self.LinkStatus)
 	}
 	if self.RecordKind == RecordRecordingPassage {
 		if self.PassageStartMS < 0 || self.PassageEndMS < self.PassageStartMS {
-			return fmt.Errorf("a passage needs a start that is not after its end")
+			return errorprefix.Errorf("models: a passage needs a start that is not after its end")
 		}
 	} else if self.PassageStartMS != 0 || self.PassageEndMS != 0 {
-		return fmt.Errorf("only a passage of a recording has a range")
+		return errorprefix.Errorf("models: only a passage of a recording has a range")
 	}
 	return nil
 }
@@ -246,14 +248,14 @@ func ParseRecordReference(reference string) (recordKind AgentRecordKind, recordI
 	kindText, rest, found := cutOnce(reference, ':')
 	recordKind = AgentRecordKind(kindText)
 	if !found || rest == "" || !IsAgentRecordKind(recordKind) {
-		return "", "", 0, 0, fmt.Errorf("%q is not a record; write kind:id, with kind one of %s", reference, joinRecordKinds())
+		return "", "", 0, 0, errorprefix.Errorf("models: %q is not a record; write kind:id, with kind one of %s", reference, joinRecordKinds())
 	}
 	recordId = rest
 	if recordKind == RecordRecordingPassage {
 		if identifier, rangeText, hasRange := cutOnce(rest, '@'); hasRange {
 			recordId = identifier
 			if _, scanErr := fmt.Sscanf(rangeText, "%d-%d", &startMS, &endMS); scanErr != nil {
-				return "", "", 0, 0, fmt.Errorf("%q is not a range; write START-END in milliseconds", rangeText)
+				return "", "", 0, 0, errorprefix.Errorf("models: %q is not a range; write START-END in milliseconds", rangeText)
 			}
 		}
 	}

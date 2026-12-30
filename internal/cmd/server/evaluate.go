@@ -482,7 +482,7 @@ func scenarioSignInOf(command *cli.Command, configuration *config.Configuration)
 		defer keeping.Unlock()
 		kept.RefreshToken = refreshToken
 		if err := writeScenarioSignIn(signInFile, kept); err != nil {
-			_, _ = fmt.Fprintf(command.ErrWriter, "cannot keep the rotated sign-in in %s: %s\n", signInFile, err)
+			_, _ = fmt.Fprintf(command.ErrWriter, "cannot keep the rotated sign-in in %s: %s\n", signInFile, errorprefix.ForPerson(err))
 		}
 	}, nil
 }

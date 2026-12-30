@@ -3,8 +3,9 @@ package client
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Mail is a message the server has handled, as the list shows it.
@@ -264,7 +265,7 @@ func SendMailWithSubmission(ctx context.Context, connection *Client, domainId, s
 		return nil, err
 	}
 	if response.SendMail == nil {
-		return nil, fmt.Errorf("server returned no submission")
+		return nil, errorprefix.Errorf("client: server returned no submission")
 	}
 	return response.SendMail, nil
 }

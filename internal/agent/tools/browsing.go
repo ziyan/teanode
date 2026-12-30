@@ -3,10 +3,10 @@ package tools
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"time"
 
 	"github.com/ziyan/teanode/internal/browser"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Browsing is what a run offers the browser tool: a page of its own in
@@ -39,7 +39,7 @@ type Rendering interface {
 // ErrDeviceDetached is a device's connection ending while a request to it
 // was open, or before the request could be sent: whether the device did
 // what it was asked is not known.
-var ErrDeviceDetached = errors.New("was detached")
+var ErrDeviceDetached = errorprefix.New("tools: was detached")
 
 // Tab is a person's attached browser tab as the tool drives it.
 type Tab interface {

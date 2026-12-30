@@ -230,7 +230,7 @@ func (self *codex) isNoReasoningRefusal(request *ChatRequest, err error) bool {
 	if errors.As(err, &refusal) && refusal.Parameter != "" {
 		return refusal.Parameter == "reasoning.effort"
 	}
-	return strings.Contains(strings.ToLower(err.Error()), "reasoning.effort")
+	return strings.Contains(strings.ToLower(err.Error()), "reasoning.effort") // error-text-audit: compares provider refusal words
 }
 
 // encodeAndPost sends a conversation, asking again with low reasoning

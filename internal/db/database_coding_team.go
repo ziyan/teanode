@@ -193,7 +193,7 @@ func codingProjectModelOf(value *models.CodingProject) *codingProjectModel {
 		FactsPublishedAt:              value.FactsPublishedAt,
 		ProgressFraction:              value.ProgressFraction,
 		HeadlineText:                  value.HeadlineText,
-		ProjectSteps:                  projectStepsJSON(value.ProjectSteps),
+		ProjectSteps:                  projectStepsJson(value.ProjectSteps),
 		NextText:                      value.NextText,
 		PictureAttachmentID:           value.PictureAttachmentID,
 		UploadingPictureAttachmentID:  value.UploadingPictureAttachmentID,
@@ -422,7 +422,7 @@ func projectStepsOf(stored []byte) []models.CodingProjectStep {
 	return steps
 }
 
-func projectStepsJSON(steps []models.CodingProjectStep) []byte {
+func projectStepsJson(steps []models.CodingProjectStep) []byte {
 	if len(steps) == 0 {
 		return []byte("[]")
 	}

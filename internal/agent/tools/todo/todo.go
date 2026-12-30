@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -120,7 +121,7 @@ func runTodo(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	// file items nobody would ever see again.
 	conversationId := tools.ConversationIDOf(run)
 	if conversationId == "" {
-		return nil, fmt.Errorf("a to-do list belongs to a conversation, and this call is not part of one")
+		return nil, errorprefix.Errorf("todo: a to-do list belongs to a conversation, and this call is not part of one")
 	}
 	listed := func(extra map[string]any) (*tools.Result, error) {
 		var todos []*models.AgentTodo
@@ -170,7 +171,7 @@ func runTodo(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return listed(map[string]any{"prunedCount": pruned})
 	case "batch":
 		if len(arguments.Items) == 0 {
-			return nil, fmt.Errorf("a batch needs at least one change")
+			return nil, errorprefix.Errorf("todo: a batch needs at least one change")
 		}
 		// Each change is its own: one that is refused says why and the
 		// rest still happen, as the result shows item by item.
@@ -183,14 +184,14 @@ func runTodo(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 				result["id"] = id
 			}
 			if err != nil {
-				result["errorMessage"] = err.Error()
+				result["errorMessage"] = errorprefix.ForPerson(err)
 				failed++
 			}
 			results = append(results, result)
 		}
 		return listed(map[string]any{"results": results, "succeededCount": len(results) - failed, "failedCount": failed})
 	}
-	return nil, fmt.Errorf("%q is not an action of todo: batch, list or prune", arguments.Action)
+	return nil, errorprefix.Errorf("todo: %q is not an action of todo: batch, list or prune", arguments.Action)
 }
 
 // applyTodo makes one change of a batch, and answers the item it touched.
@@ -201,7 +202,7 @@ func applyTodo(ctx context.Context, database db.Database, conversationId string,
 		switch item.Op {
 		case "add":
 			if text == "" {
-				return fmt.Errorf("a step needs text")
+				return errorprefix.Errorf("todo: a step needs text")
 			}
 			created, err := tx.CreateAgentTodo(&models.AgentTodo{ConversationID: conversationId, Text: text})
 			if err != nil {
@@ -211,11 +212,11 @@ func applyTodo(ctx context.Context, database db.Database, conversationId string,
 			return nil
 		case "update", "complete", "reopen":
 			if item.Op == "update" && text == "" {
-				return fmt.Errorf("an update needs the new text")
+				return errorprefix.Errorf("todo: an update needs the new text")
 			}
 			updated, err := tx.UpdateAgentTodo(item.ID, func(todo *models.AgentTodo) error {
 				if todo.ConversationID != conversationId {
-					return fmt.Errorf("there is no step %q", item.ID)
+					return errorprefix.Errorf("todo: there is no step %q", item.ID)
 				}
 				switch item.Op {
 				case "update":
@@ -232,7 +233,7 @@ func applyTodo(ctx context.Context, database db.Database, conversationId string,
 				return err
 			}
 			if updated == nil {
-				return fmt.Errorf("there is no step %q", item.ID)
+				return errorprefix.Errorf("todo: there is no step %q", item.ID)
 			}
 			touched = updated.ID
 			return nil
@@ -250,12 +251,12 @@ func applyTodo(ctx context.Context, database db.Database, conversationId string,
 					return tx.DeleteAgentTodo(conversationId, item.ID)
 				}
 			}
-			return fmt.Errorf("there is no step %q", item.ID)
+			return errorprefix.Errorf("todo: there is no step %q", item.ID)
 		}
-		return fmt.Errorf("%q is not a change: add, update, complete, reopen or delete", item.Op)
+		return errorprefix.Errorf("todo: %q is not a change: add, update, complete, reopen or delete", item.Op)
 	})
 	if errors.Is(err, db.ErrNotFound) {
-		return "", fmt.Errorf("there is no step %q", item.ID)
+		return "", errorprefix.Errorf("todo: there is no step %q", item.ID)
 	}
 	return touched, err
 }

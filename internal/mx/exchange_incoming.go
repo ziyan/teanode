@@ -6,6 +6,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
@@ -211,7 +212,7 @@ func (self *exchange) authenticateIncoming(ctx context.Context, envelope *mailpa
 	authenticationResults, results, err := authenticator.wait()
 	if err == nil {
 		if err = fromMailServersVerdict(authenticationResults); err != nil {
-			authenticationResults.Errors = append(authenticationResults.Errors, err.Error())
+			authenticationResults.Errors = append(authenticationResults.Errors, errorprefix.ForPerson(err))
 		}
 	}
 	mail.AuthenticationResults = authenticationResults

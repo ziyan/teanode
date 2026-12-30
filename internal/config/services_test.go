@@ -1,13 +1,12 @@
 package config
 
 import (
-	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"testing"
 )
 
 func TestHostedServiceDefaultsPreserveOldConfigurations(test *testing.T) {
-	configuration, err := FromRows(&db.ConfigurationRows{Settings: map[string]string{}}, nil)
+	configuration, err := FromRows(&models.ConfigurationRows{Settings: map[string]string{}}, nil)
 	if err != nil {
 		test.Fatal(err)
 	}

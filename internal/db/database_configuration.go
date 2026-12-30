@@ -6,6 +6,8 @@ import (
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+
+	"github.com/ziyan/teanode/internal/models"
 )
 
 // The configuration table holds the server's settings: one row per section,
@@ -29,28 +31,11 @@ type ConfigurationOperation interface {
 
 	// LoadConfiguration reads every section, and the version they were read
 	// at.
-	LoadConfiguration() (*ConfigurationRows, error)
+	LoadConfiguration() (*models.ConfigurationRows, error)
 
 	// SaveConfiguration replaces the sections, refusing when the caller's
 	// copy is stale, and returns the new version.
-	SaveConfiguration(rows *ConfigurationRows) (int64, error)
-}
-
-// ConfigurationRows is the settings as stored.
-type ConfigurationRows struct {
-	// Version is what the configuration was when it was read. Passing it
-	// back to SaveConfiguration is how a write refuses to overwrite somebody
-	// else's.
-	Version int64
-
-	// Settings holds each section as a YAML document, keyed by section name.
-	//
-	// YAML rather than JSON, and not because of taste: a secret is raw
-	// bytes, and encoding/json replaces a byte that is not valid UTF-8 with
-	// the replacement character. A server secret that came back changed
-	// would invalidate every SMTP password on the server, silently. YAML
-	// writes such a string as !!binary.
-	Settings map[string]string
+	SaveConfiguration(rows *models.ConfigurationRows) (int64, error)
 }
 
 type configurationModel struct {
@@ -78,8 +63,8 @@ func (self *database) ConfigurationVersion() (int64, error) {
 	return version.Version, nil
 }
 
-func (self *database) LoadConfiguration() (*ConfigurationRows, error) {
-	rows := &ConfigurationRows{Settings: map[string]string{}}
+func (self *database) LoadConfiguration() (*models.ConfigurationRows, error) {
+	rows := &models.ConfigurationRows{Settings: map[string]string{}}
 	if err := self.db.Transaction(func(tx *gorm.DB) error {
 		var version configurationVersionModel
 		if err := tx.First(&version, 1).Error; err != nil {
@@ -106,7 +91,7 @@ func (self *database) LoadConfiguration() (*ConfigurationRows, error) {
 // settings at the same moment take turns rather than overwriting each other,
 // and a caller whose copy went stale in between is told so instead of
 // silently erasing the other change.
-func (self *database) SaveConfiguration(rows *ConfigurationRows) (int64, error) {
+func (self *database) SaveConfiguration(rows *models.ConfigurationRows) (int64, error) {
 	var saved int64
 	if err := self.db.Transaction(func(tx *gorm.DB) error {
 		var version configurationVersionModel

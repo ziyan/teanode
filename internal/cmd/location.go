@@ -13,6 +13,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // NewLocationCommand is `teanode location`: where you are and have been, the
@@ -316,7 +317,7 @@ func locationMoment(command *cli.Command, name string) (*time.Time, error) {
 	}
 	moment, err := momentIn(given, time.Local)
 	if err != nil {
-		return nil, usage(fmt.Sprintf("--%s: %s", name, err))
+		return nil, usage(fmt.Sprintf("--%s: %s", name, errorprefix.ForPerson(err)))
 	}
 	return &moment, nil
 }
@@ -685,7 +686,7 @@ func locationEndFromFlags(command *cli.Command) (*time.Time, error) {
 	case command.IsSet("for"):
 		duration, err := parsePauseLength(command.String("for"))
 		if err != nil {
-			return nil, usage("--for: " + err.Error())
+			return nil, usage("--for: " + errorprefix.ForPerson(err))
 		}
 		moment := time.Now().Add(duration)
 		return &moment, nil

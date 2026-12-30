@@ -17,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools/operator"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -169,10 +170,10 @@ func runConversation(ctx context.Context, call *tools.Call) (*tools.Result, erro
 	heldToChat := tools.HeldToChat(run)
 	if heldToChat != "" {
 		if arguments.Action != "read" {
-			return nil, fmt.Errorf("in this turn you can only read the chat you are in (action read, leave conversation_id out); %s is closed to you", arguments.Action)
+			return nil, errorprefix.Errorf("conversation: in this turn you can only read the chat you are in (action read, leave conversation_id out); %s is closed to you", arguments.Action)
 		}
 		if id := strings.TrimSpace(arguments.ConversationID); id != "" && id != heldToChat {
-			return nil, fmt.Errorf("there is no conversation %q", id)
+			return nil, errorprefix.Errorf("conversation: there is no conversation %q", id)
 		}
 		arguments.ConversationID = heldToChat
 	}
@@ -191,7 +192,7 @@ func runConversation(ctx context.Context, call *tools.Call) (*tools.Result, erro
 			}
 			words := strings.TrimSpace(arguments.Query)
 			if words == "" {
-				return fmt.Errorf("searching needs words to look for")
+				return errorprefix.Errorf("conversation: searching needs words to look for")
 			}
 			if found, err = tx.SearchAgentConversations(agentId, words, offset+limit+1, false); err != nil {
 				return err
@@ -252,7 +253,7 @@ func runConversation(ctx context.Context, call *tools.Call) (*tools.Result, erro
 	case "read":
 		id := strings.TrimSpace(arguments.ConversationID)
 		if id == "" {
-			return nil, fmt.Errorf("reading needs the conversation_id, which search and list give")
+			return nil, errorprefix.Errorf("conversation: reading needs the conversation_id, which search and list give")
 		}
 		var conversation *models.AgentConversation
 		var messages []*models.AgentMessage
@@ -293,7 +294,7 @@ func runConversation(ctx context.Context, call *tools.Call) (*tools.Result, erro
 		// Somebody else's conversation is not theirs to read, and an id
 		// that is not a conversation reads the same way from here.
 		if conversation == nil || conversation.AgentID != agentId {
-			return nil, fmt.Errorf("there is no conversation %q", id)
+			return nil, errorprefix.Errorf("conversation: there is no conversation %q", id)
 		}
 		said := make([]map[string]any, 0, len(messages))
 		// firstMessageOf says, for each entry of said, which of messages it
@@ -497,7 +498,7 @@ func runConversation(ctx context.Context, call *tools.Call) (*tools.Result, erro
 	if isChatAction(arguments.Action) {
 		return runChatAction(ctx, run, arguments)
 	}
-	return nil, fmt.Errorf("%q is not search, list, read, read_attachment, react, send or one of %s", arguments.Action, strings.Join(append(append([]string{}, chatActions...), callActions...), ", "))
+	return nil, errorprefix.Errorf("conversation: %q is not search, list, read, read_attachment, react, send or one of %s", arguments.Action, strings.Join(append(append([]string{}, chatActions...), callActions...), ", "))
 }
 
 // cardPreview is the card for the calls that ask: a send, a reaction to a
@@ -593,13 +594,13 @@ func send(ctx context.Context, arguments conversationArguments) (*tools.Result, 
 	replyToMessageId := strings.TrimSpace(arguments.ReplyToMessageID)
 	switch {
 	case conversationId == "":
-		return nil, fmt.Errorf("sending needs the conversation_id of an existing chat, which list gives; direct or group start one")
+		return nil, errorprefix.Errorf("conversation: sending needs the conversation_id of an existing chat, which list gives; direct or group start one")
 	case text == "":
-		return nil, fmt.Errorf("sending needs the text to say")
+		return nil, errorprefix.Errorf("conversation: sending needs the text to say")
 	case authorKind != "" && authorKind != string(models.ChatAuthorAgent) && authorKind != string(models.ChatAuthorPerson):
-		return nil, fmt.Errorf("author_kind is agent or person, not %q", authorKind)
+		return nil, errorprefix.Errorf("conversation: author_kind is agent or person, not %q", authorKind)
 	case replyToMessageId != "" && !isAsPerson(arguments):
-		return nil, fmt.Errorf("reply_to_message_id answers a message as the person (author_kind person); as yourself, say what it answers in the words")
+		return nil, errorprefix.Errorf("conversation: reply_to_message_id answers a message as the person (author_kind person); as yourself, say what it answers in the words")
 	}
 	operation, document := "SayInChatAsAgent", `mutation ($conversationId: String!, $message: String!) {
 		SayInChatAsAgent(conversationId: $conversationId, message: $message) { id createdAt authorName }
@@ -641,14 +642,14 @@ func react(ctx context.Context, run tools.Run, arguments conversationArguments) 
 	// A run is the agent's work with nobody present: nobody sees an emoji
 	// there, and one reacted inside a subagent's instructions was wasted.
 	if conversation := run.Conversation(); conversation != nil && conversation.Kind == models.AgentConversationRun {
-		return nil, fmt.Errorf("there is no person here to see a reaction: this is a background run")
+		return nil, errorprefix.Errorf("conversation: there is no person here to see a reaction: this is a background run")
 	}
 	agentId := run.Agent().ID
 	here := tools.ConversationIDOf(run)
 	messageId := strings.TrimSpace(arguments.MessageID)
 	chatMessageId := strings.TrimSpace(arguments.ChatMessageID)
 	if messageId != "" && chatMessageId != "" {
-		return nil, fmt.Errorf("give message_id for a message of the person's own conversations, or chat_message_id for a message of a chat, not both")
+		return nil, errorprefix.Errorf("conversation: give message_id for a message of the person's own conversations, or chat_message_id for a message of a chat, not both")
 	}
 	var conversationId string
 	isChanged := false
@@ -662,19 +663,19 @@ func react(ctx context.Context, run tools.Run, arguments conversationArguments) 
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
 		if messageId == "" {
 			if here == "" {
-				return fmt.Errorf("reacting outside a conversation needs the message_id (or the chat_message_id of a message of a chat), which read gives")
+				return errorprefix.Errorf("conversation: reacting outside a conversation needs the message_id (or the chat_message_id of a message of a chat), which read gives")
 			}
 			if current, err := tx.GetAgentConversation(here); err != nil {
 				return err
 			} else if current.IsChat() {
-				return fmt.Errorf("a chat has several people to react to: give the chat_message_id of the message, which read gives")
+				return errorprefix.Errorf("conversation: a chat has several people to react to: give the chat_message_id of the message, which read gives")
 			}
 			var err error
 			if messageId, err = tx.LastAgentPersonMessageID(here); err != nil {
 				return err
 			}
 			if messageId == "" {
-				return fmt.Errorf("the person has said nothing in this conversation to react to")
+				return errorprefix.Errorf("conversation: the person has said nothing in this conversation to react to")
 			}
 		}
 		message, err := tx.GetAgentMessage(messageId)
@@ -687,17 +688,17 @@ func react(ctx context.Context, run tools.Run, arguments conversationArguments) 
 		// like a message that does not exist, as does somebody else's
 		// message, as their conversation does to read.
 		if message == nil {
-			return fmt.Errorf("there is no message %q", messageId)
+			return errorprefix.Errorf("conversation: there is no message %q", messageId)
 		}
 		conversation, err := tx.GetAgentConversation(message.ConversationID)
 		if err != nil {
 			return err
 		}
 		if conversation == nil || conversation.AgentID != agentId {
-			return fmt.Errorf("there is no message %q", messageId)
+			return errorprefix.Errorf("conversation: there is no message %q", messageId)
 		}
 		if reactionEmoji != "" && !message.CanBeReactedToBy(models.ReactorAgent) {
-			return fmt.Errorf("you react to what the person said, not to your own messages or a %s message", message.Role)
+			return errorprefix.Errorf("conversation: you react to what the person said, not to your own messages or a %s message", message.Role)
 		}
 		conversationId = conversation.ID
 		if isChanged, err = tx.SetAgentMessageReaction(agentId, conversationId, messageId, models.ReactorAgent, reactionEmoji); err != nil {
@@ -736,10 +737,10 @@ func reactInChat(ctx context.Context, messageId, reactionEmoji string) (*tools.R
 	}`, map[string]any{"messageId": messageId, "emoji": reactionEmoji}); err != nil {
 		// A message the person cannot read, or in a chat they are not in,
 		// reads exactly like one that does not exist.
-		if strings.Contains(err.Error(), "not found") {
-			return nil, fmt.Errorf("there is no message %q", messageId)
+		if strings.Contains(errorprefix.ForPerson(err), "not found") {
+			return nil, errorprefix.Errorf("conversation: there is no message %q", messageId)
 		}
-		return nil, fmt.Errorf("cannot react to %q: %w", messageId, err)
+		return nil, errorprefix.Errorf("conversation: cannot react to %q: %w", messageId, err)
 	}
 	result, err := tools.JSONResult(map[string]any{"chat_message_id": messageId, "emoji": reactionEmoji})
 	if err != nil {

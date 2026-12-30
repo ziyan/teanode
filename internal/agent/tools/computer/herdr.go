@@ -3,7 +3,6 @@ package computer
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -14,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	deviceComputer "github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/llm"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The person's herdr sessions: the Claude Code and Codex sessions they keep
@@ -217,11 +217,11 @@ const herdrWait = 30 * time.Second
 func herdrComputers(run tools.Run) ([]tools.Computer, error) {
 	computing, ok := run.(tools.Computing)
 	if !ok || !computing.ComputersAllowed() || !tools.FeatureAllowed(run.Configuration(), "computer") {
-		return nil, errors.New("attaching a computer is off on this server")
+		return nil, errorprefix.New("computer: attaching a computer is off on this server")
 	}
 	attached := computing.AttachedComputers()
 	if len(attached) == 0 {
-		return nil, errors.New("no computer is attached; ask the person to run `teanode computer start` on it")
+		return nil, errorprefix.New("computer: no computer is attached; ask the person to run `teanode computer start` on it")
 	}
 	var watching []tools.Computer
 	for _, one := range attached {
@@ -230,7 +230,7 @@ func herdrComputers(run tools.Run) ([]tools.Computer, error) {
 		}
 	}
 	if len(watching) == 0 {
-		return nil, fmt.Errorf("the program on %s is too old for herdr; ask the person to update teanode there and restart it", names(attached))
+		return nil, errorprefix.Errorf("computer: the program on %s is too old for herdr; ask the person to update teanode there and restart it", names(attached))
 	}
 	return watching, nil
 }
@@ -247,14 +247,14 @@ func herdrComputerOf(run tools.Run, name string) (tools.Computer, error) {
 		if len(watching) == 1 {
 			return watching[0], nil
 		}
-		return nil, fmt.Errorf("several computers run herdr (%s); say which in computer", names(watching))
+		return nil, errorprefix.Errorf("computer: several computers run herdr (%s); say which in computer", names(watching))
 	}
 	attached, err := computerOf(run, name)
 	if err != nil {
 		return nil, err
 	}
 	if holder, ok := attached.(tools.FeatureHolder); !ok || !holder.HasFeature(deviceComputer.FeatureHerdr) {
-		return nil, fmt.Errorf("the program on %s is too old for herdr; ask the person to update teanode there and restart it", attached.Name())
+		return nil, errorprefix.Errorf("computer: the program on %s is too old for herdr; ask the person to update teanode there and restart it", attached.Name())
 	}
 	return attached, nil
 }
@@ -288,7 +288,7 @@ func runHerdr(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return readHerdrTurns(ctx, run, attached, asked, wait)
 	case "subagents":
 		if holder, ok := attached.(tools.FeatureHolder); !ok || !holder.HasFeature(deviceComputer.FeatureHerdrSubagents) {
-			return nil, fmt.Errorf("the program on %s is too old to show a session's agents; ask the person to update teanode there and restart it", attached.Name())
+			return nil, errorprefix.Errorf("computer: the program on %s is too old to show a session's agents; ask the person to update teanode there and restart it", attached.Name())
 		}
 		asked.Offset = arguments.Offset
 		note = "looked at the agents of the coding session in " + asked.PaneID
@@ -302,7 +302,7 @@ func runHerdr(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		note = "typed into " + asked.PaneID + ": " + shorten(arguments.Text, 40)
 		if len(arguments.Files) > 0 {
 			if holder, ok := attached.(tools.FeatureHolder); !ok || !holder.HasFeature(deviceComputer.FeatureHerdrFiles) {
-				return nil, fmt.Errorf("the program on %s is too old to send files with; ask the person to update teanode there and restart it", attached.Name())
+				return nil, errorprefix.Errorf("computer: the program on %s is too old to send files with; ask the person to update teanode there and restart it", attached.Name())
 			}
 			asked.HerdrFiles, err = tools.HerdrFilesOf(ctx, run.Database(), run.Storage(), run.Agent().ID, tools.ConversationIDOf(run), arguments.Files)
 			if err != nil {
@@ -319,12 +319,12 @@ func runHerdr(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		asked.QuestionFingerprint, asked.OptionNumbers, asked.OptionLabels, asked.FreeText =
 			arguments.QuestionFingerprint, arguments.OptionNumbers, arguments.OptionLabels, arguments.FreeText
 		if len(arguments.OptionNumbers) > 0 && len(arguments.OptionLabels) != len(arguments.OptionNumbers) {
-			return nil, errors.New("answer needs option_labels, one for each of option_numbers, exactly as list gave them")
+			return nil, errorprefix.New("computer: answer needs option_labels, one for each of option_numbers, exactly as list gave them")
 		}
 		note = "answered the question in " + asked.PaneID
 	case "watch":
 		if !tools.CanLeaveRunning(run) || tools.ConversationIDOf(run) == "" {
-			return nil, errors.New("this run has no conversation to wake when the session finishes; use wait instead")
+			return nil, errorprefix.New("computer: this run has no conversation to wake when the session finishes; use wait instead")
 		}
 		origin, err := json.Marshal(tools.BackgroundOrigin{AgentID: run.Agent().ID, ConversationID: tools.ConversationIDOf(run)})
 		if err != nil {
@@ -338,7 +338,7 @@ func runHerdr(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		wait = 90 * time.Second
 		if asked.PaneID != "" {
 			if holder, ok := attached.(tools.FeatureHolder); !ok || !holder.HasFeature(deviceComputer.FeatureHerdrOpenBeside) {
-				return nil, fmt.Errorf("the program on %s is too old to open a tab beside a session; ask the person to update teanode there and restart it", attached.Name())
+				return nil, errorprefix.Errorf("computer: the program on %s is too old to open a tab beside a session; ask the person to update teanode there and restart it", attached.Name())
 			}
 			note = "opened a new session beside " + asked.PaneID
 		} else {
@@ -360,7 +360,7 @@ func runHerdr(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		asked.IsRemoval = arguments.IsRemoval
 		note = "set up the hooks on " + attached.Name()
 	default:
-		return nil, fmt.Errorf("%q is not one of %s", arguments.Action, strings.Join(herdrToolActions(), ", "))
+		return nil, errorprefix.Errorf("computer: %q is not one of %s", arguments.Action, strings.Join(herdrToolActions(), ", "))
 	}
 	return carry(ctx, attached, "herdr_"+action, asked, wait, note)
 }
@@ -377,7 +377,7 @@ func PrepareHerdrInterrupt(ctx context.Context, attached tools.Computer, asked *
 		return err
 	}
 	if session.HerdrSessionState != deviceComputer.HerdrSessionStateWorking || session.CurrentTurnID == "" || (expectedTurnId != "" && expectedTurnId != session.CurrentTurnID) {
-		return errors.New("cannot confirm the same turn is working, so nothing was interrupted")
+		return errorprefix.New("computer: cannot confirm the same turn is working, so nothing was interrupted")
 	}
 	asked.PaneID, asked.ExpectedTurnID = session.PaneID, session.CurrentTurnID
 	return nil
@@ -393,7 +393,7 @@ const herdrPictureMostBytes = 4 << 20
 func readHerdrTurns(ctx context.Context, run tools.Run, attached tools.Computer, asked *deviceComputer.HerdrArguments, wait time.Duration) (*tools.Result, error) {
 	if asked.HerdrTurnFilter != "" || asked.BeforeTurnID != "" {
 		if holder, ok := attached.(tools.FeatureHolder); !ok || !holder.HasFeature(deviceComputer.FeatureHerdrHistoryPages) {
-			return nil, fmt.Errorf("update teanode on %s to read filtered coding history", attached.Name())
+			return nil, errorprefix.Errorf("computer: update teanode on %s to read filtered coding history", attached.Name())
 		}
 	}
 	pageJson, err := attached.Ask(ctx, "herdr_read", asked, wait)
@@ -431,10 +431,10 @@ func readHerdrFile(ctx context.Context, attached tools.Computer, asked *deviceCo
 		return &tools.Result{Content: string(answer), Untrusted: true, Note: "found " + file.FileName}, nil
 	}
 	if holder, ok := attached.(tools.FeatureHolder); !ok || !holder.HasFeature(deviceComputer.FeatureHerdrTurnFiles) {
-		return nil, fmt.Errorf("the program on %s is too old to show a session's files; ask the person to update teanode there and restart it", attached.Name())
+		return nil, errorprefix.Errorf("computer: the program on %s is too old to show a session's files; ask the person to update teanode there and restart it", attached.Name())
 	}
 	if strings.TrimSpace(fileReference) == "" {
-		return nil, errors.New("file needs file_reference, a herdrFileReference read gave")
+		return nil, errorprefix.New("computer: file needs file_reference, a herdrFileReference read gave")
 	}
 	asked.HerdrFileReference = strings.TrimSpace(fileReference)
 	read := func() (*deviceComputer.HerdrFileResult, error) {
@@ -444,7 +444,7 @@ func readHerdrFile(ctx context.Context, attached tools.Computer, asked *deviceCo
 		}
 		var file deviceComputer.HerdrFileResult
 		if err := json.Unmarshal(data, &file); err != nil {
-			return nil, fmt.Errorf("the program on %s answered what this server cannot read: %w", attached.Name(), err)
+			return nil, errorprefix.Errorf("computer: the program on %s answered what this server cannot read: %w", attached.Name(), err)
 		}
 		return &file, nil
 	}
@@ -541,12 +541,12 @@ func listHerdr(ctx context.Context, run tools.Run, name string, limit, offset in
 	for _, one := range asked {
 		answer, err := one.Ask(ctx, "herdr_list", &deviceComputer.HerdrArguments{}, herdrWait)
 		if err != nil {
-			failures[one.Name()] = err.Error()
+			failures[one.Name()] = errorprefix.ForPerson(err)
 			continue
 		}
 		var listed []*deviceComputer.HerdrSession
 		if err := json.Unmarshal(answer, &listed); err != nil {
-			failures[one.Name()] = "its program answered what this server cannot read: " + err.Error()
+			failures[one.Name()] = "its program answered what this server cannot read: " + errorprefix.ForPerson(err)
 			continue
 		}
 		for _, session := range listed {

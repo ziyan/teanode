@@ -14,7 +14,7 @@ answered. This page is about what is built on that.
 | Where | What |
 | --- | --- |
 | `internal/computer/team*.go` | what a computer reports: load, disks, accounts, and for each session its task, goal, last words, background commands and pull requests |
-| `internal/agent/team*.go` | the overview, opening and retiring sessions, questions, assignments, watches, status updates and permission prompts |
+| `internal/codingteam` | the overview, opening and retiring sessions, questions, assignments, watches, status updates and permission prompts |
 | `internal/db/database_coding_team.go` | projects, questions, assignments, answered prompts and watches |
 | `internal/api/v1api/apigraph/agent_team.go` | the operations every surface uses |
 | `internal/agent/tools/team`, `internal/cmd/team.go` | the `team` tool, also reached over the Model Context Protocol, and `teanode team` |

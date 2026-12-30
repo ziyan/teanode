@@ -1,10 +1,11 @@
 package models
 
 import (
-	"fmt"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Pronoun is how a person is described: he, she or they. A person says it of
@@ -225,7 +226,7 @@ func ParseRelationshipTerm(word string) (RelationshipTerm, error) {
 		known = append(known, each.Term)
 	}
 	sort.Strings(known)
-	return RelationshipTerm{}, fmt.Errorf("%q is not a relationship; say one of %s", strings.TrimSpace(word), strings.Join(known, ", "))
+	return RelationshipTerm{}, errorprefix.Errorf("models: %q is not a relationship; say one of %s", strings.TrimSpace(word), strings.Join(known, ", "))
 }
 
 // RelationshipNoticeInterval is how often one person tells another about a

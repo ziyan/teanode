@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The errors a caller can act on, as opposed to the ones it can only print.
@@ -37,7 +39,7 @@ type ConnectionError struct {
 }
 
 func (self *ConnectionError) Error() string {
-	return fmt.Sprintf("client: cannot reach %s: %s", self.URL, self.Cause)
+	return fmt.Sprintf("client: cannot reach %s: %s", self.URL, errorprefix.ForPerson(self.Cause))
 }
 
 func (self *ConnectionError) Unwrap() error {
@@ -56,7 +58,7 @@ type StatusError struct {
 
 func (self *StatusError) Error() string {
 	if self.Cause != nil {
-		return fmt.Sprintf("client: %s answered with something that is not a GraphQL reply (HTTP %d): %s", self.URL, self.StatusCode, self.Cause)
+		return fmt.Sprintf("client: %s answered with something that is not a GraphQL reply (HTTP %d): %s", self.URL, self.StatusCode, errorprefix.ForPerson(self.Cause))
 	}
 	return fmt.Sprintf("client: %s answered HTTP %d", self.URL, self.StatusCode)
 }

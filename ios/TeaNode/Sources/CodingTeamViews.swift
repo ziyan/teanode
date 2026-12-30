@@ -17,7 +17,7 @@ enum CodingTeamRoute: Hashable {
     case waiting
     /// The questions one after another, of one project or of all, the one
     /// named first.
-    case questions(projectId: String?, firstId: String?)
+    case questions(CodingQuestionRoute, firstId: String?)
     case accounts
     case computers
     case work(projectId: String, teamWorkState: String)
@@ -571,6 +571,7 @@ struct CodingChangeLinks: View {
 /// while it is shown.
 struct CodingTeamDestination: View {
     let route: CodingTeamRoute
+    @Binding var path: NavigationPath
     let model: CodingTeamModel
     @Binding var sheet: CodingTeamSheet?
     @Binding var doneText: String?
@@ -609,8 +610,8 @@ struct CodingTeamDestination: View {
             CodingOtherSessionsScreen(model: model, sheet: $sheet, doneText: $doneText, problemText: $problemText)
         case .waiting:
             CodingWaitingScreen(model: model)
-        case .questions(let projectId, let firstId):
-            CodingQuestionsScreen(projectId: projectId, firstId: firstId, model: model, doneText: $doneText, problemText: $problemText)
+        case .questions(let origin, let firstId):
+            CodingQuestionsScreen(origin: origin, firstId: firstId, path: $path, model: model, doneText: $doneText, problemText: $problemText)
         case .accounts:
             CodingAccountsScreen(model: model)
         case .computers:
@@ -636,7 +637,7 @@ struct CodingWaitingScreen: View {
                 let questions = model.shownQuestions(projectId: nil)
                 if questions.count > 1 {
                     Section {
-                        NavigationLink(value: CodingTeamRoute.questions(projectId: nil, firstId: nil)) {
+                        NavigationLink(value: CodingTeamRoute.questions(.waiting, firstId: nil)) {
                             Text("Go through them one by one")
                         }
                     }
@@ -652,7 +653,7 @@ struct CodingWaitingScreen: View {
                     let shown = model.shownQuestions(projectId: teamProject.id)
                     if !shown.isEmpty || teamProject.laterQuestionCount > 0 {
                         Section {
-                            CodingQuestionLinks(questions: shown, projectId: nil)
+                            CodingQuestionLinks(questions: shown, origin: .waiting)
                             if shown.isEmpty {
                                 Text("\(teamProject.laterQuestionCount) held back")
                                     .foregroundStyle(.secondary)
@@ -698,12 +699,11 @@ struct CodingLaterText: View {
 /// question with its answers.
 struct CodingQuestionLinks: View {
     let questions: [CodingProjectQuestion]
-    /// The project the answering stays in; nil goes on with every project's.
-    let projectId: String?
+    let origin: CodingQuestionRoute
 
     var body: some View {
         ForEach(questions) { question in
-            NavigationLink(value: CodingTeamRoute.questions(projectId: projectId, firstId: question.id)) {
+            NavigationLink(value: CodingTeamRoute.questions(origin, firstId: question.id)) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(MarkdownView.inline(question.question.questionText))
                         .lineLimit(3)
@@ -745,26 +745,30 @@ struct CodingScreenQuestionLink: View {
 /// offered as rows, an answer in the person's own words, and later. The next
 /// one follows an answer; after the last the screen closes.
 struct CodingQuestionsScreen: View {
-    let projectId: String?
+    let origin: CodingQuestionRoute
+    @Binding var path: NavigationPath
     let model: CodingTeamModel
     @Binding var doneText: String?
     @Binding var problemText: String?
     @Environment(AppModel.self) private var app
-    @Environment(\.dismiss) private var dismiss
+    @State private var isVisible = false
     @State private var shownId: String?
     @State private var replyText = ""
     @State private var isBusy = false
     @State private var answeredCount = 0
 
-    init(projectId: String?, firstId: String?, model: CodingTeamModel, doneText: Binding<String?>, problemText: Binding<String?>) {
-        self.projectId = projectId
+    init(origin: CodingQuestionRoute, firstId: String?, path: Binding<NavigationPath>, model: CodingTeamModel,
+        doneText: Binding<String?>, problemText: Binding<String?>)
+    {
+        self.origin = origin
+        _path = path
         self.model = model
         _doneText = doneText
         _problemText = problemText
         _shownId = State(initialValue: firstId)
     }
 
-    private var questions: [CodingProjectQuestion] { model.shownQuestions(projectId: projectId) }
+    private var questions: [CodingProjectQuestion] { model.shownQuestions(projectId: origin.projectId) }
     private var shown: CodingProjectQuestion? { questions.first { $0.id == shownId } ?? questions.first }
 
     var body: some View {
@@ -779,6 +783,8 @@ struct CodingQuestionsScreen: View {
                 ContentUnavailableView("All answered", systemImage: "checkmark.circle", description: Text("Nothing waits on you."))
             }
         }
+        .onAppear { isVisible = true }
+        .onDisappear { isVisible = false }
         .sensoryFeedback(.success, trigger: answeredCount)
     }
 
@@ -859,6 +865,7 @@ struct CodingQuestionsScreen: View {
 
     /// Runs what deals with the question, then shows the next one.
     private func run(_ shown: CodingProjectQuestion, isPostponed: Bool = false, _ operation: () async throws -> Void) async {
+        let submittedPath = path
         isBusy = true
         defer { isBusy = false }
         do {
@@ -866,11 +873,13 @@ struct CodingQuestionsScreen: View {
             if isPostponed { model.postponeQuestion(id: shown.id) }
             else { model.doneQuestionIds.insert(shown.id) }
             shownId = nil
-            await model.load()
-            if questions.isEmpty { dismiss() }
+            let pages = origin.pagesToRemove(
+                isCurrent: isVisible && path == submittedPath, hasMoreQuestions: !questions.isEmpty,
+                hasAskingSessions: model.team?.askingSessions.isEmpty == false, laterQuestionCount: model.team?.laterQuestionCount ?? 0)
+            if pages > 0 { path.removeLast(min(pages, path.count)) }
+            Task { await model.load() }
         } catch {
             problemText = app.describe(error)
-            await model.load()
         }
     }
 }

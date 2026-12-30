@@ -24,14 +24,15 @@ import (
 
 	goimap "github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapserver"
-
 	"github.com/op/go-logging"
+
 	"github.com/ziyan/teanode/internal/access"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/mx"
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/ratelimit"
 )
 
@@ -226,7 +227,7 @@ func (self *boundedListener) Accept() (net.Conn, error) {
 // to be refused anyway.
 const bytesAllowedBeforeSignIn = 128 * 1024
 
-var errTooMuchBeforeSignIn = errors.New("too much data before signing in")
+var errTooMuchBeforeSignIn = errorprefix.New("imap: too much data before signing in")
 
 // boundedConnection gives its place back once, however many times it is closed, and
 // refuses to read more than bytesAllowedBeforeSignIn until the session says

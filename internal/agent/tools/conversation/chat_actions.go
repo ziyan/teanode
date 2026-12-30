@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools/operator"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // What a person does with their chats, as the dashboard, the command line and
@@ -135,7 +136,7 @@ func chatResult(operationResult map[string]any, operation, note string) (*tools.
 	}
 	var answered chatAnswer
 	if err := json.Unmarshal(encoded, &answered); err != nil {
-		return nil, fmt.Errorf("the answer to %s is not a conversation: %w", operation, err)
+		return nil, errorprefix.Errorf("conversation: the answer to %s is not a conversation: %w", operation, err)
 	}
 	answer := map[string]any{"conversation_id": answered.ID, "kind": "chat", "title": answered.Title}
 	// The same shape as read's: by username too, which remove_member and
@@ -212,7 +213,7 @@ func peopleNamed(ctx context.Context, usernames []string) ([]person, error) {
 		seen[key] = true
 		listedPerson, isKnown := people[key]
 		if !isKnown {
-			return nil, fmt.Errorf("the person shares no circle with %q; the circle tool's people action lists who they do", strings.TrimSpace(username))
+			return nil, errorprefix.Errorf("conversation: the person shares no circle with %q; the circle tool's people action lists who they do", strings.TrimSpace(username))
 		}
 		found = append(found, listedPerson)
 	}
@@ -235,7 +236,7 @@ func userIdsOf(people []person) []string {
 func chatConversation(ctx context.Context, run tools.Run, conversationId string) (*models.AgentConversation, error) {
 	conversationId = strings.TrimSpace(conversationId)
 	if conversationId == "" {
-		return nil, fmt.Errorf("this needs the conversation_id of a chat, which list gives")
+		return nil, errorprefix.Errorf("conversation: this needs the conversation_id of a chat, which list gives")
 	}
 	var conversation *models.AgentConversation
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -251,7 +252,7 @@ func chatConversation(ctx context.Context, run tools.Run, conversationId string)
 		return nil, err
 	}
 	if conversation == nil || conversation.Chat == nil {
-		return nil, fmt.Errorf("there is no chat %q", conversationId)
+		return nil, errorprefix.Errorf("conversation: there is no chat %q", conversationId)
 	}
 	return conversation, nil
 }
@@ -266,7 +267,7 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 			return nil, err
 		}
 		if len(people) != 1 {
-			return nil, fmt.Errorf("a direct chat needs the username of the one person to chat with")
+			return nil, errorprefix.Errorf("conversation: a direct chat needs the username of the one person to chat with")
 		}
 		result, err := operator.Execute(ctx, documentOpenDirectChat, map[string]any{"userId": people[0].UserID})
 		if err != nil {
@@ -280,7 +281,7 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 			return nil, err
 		}
 		if len(people) == 0 {
-			return nil, fmt.Errorf("a group chat needs the usernames of the people to put in it, besides the person")
+			return nil, errorprefix.Errorf("conversation: a group chat needs the usernames of the people to put in it, besides the person")
 		}
 		result, err := operator.Execute(ctx, documentCreateGroupChat, map[string]any{"title": strings.TrimSpace(arguments.Title), "userIds": userIdsOf(people)})
 		if err != nil {
@@ -291,7 +292,7 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 	case "rename":
 		title := strings.TrimSpace(arguments.Title)
 		if conversationId == "" || title == "" {
-			return nil, fmt.Errorf("renaming needs the conversation_id of a group chat and the new title")
+			return nil, errorprefix.Errorf("conversation: renaming needs the conversation_id of a group chat and the new title")
 		}
 		result, err := operator.Execute(ctx, documentRenameChat, map[string]any{"conversationId": conversationId, "title": title})
 		if err != nil {
@@ -305,7 +306,7 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 			return nil, err
 		}
 		if len(people) == 0 {
-			return nil, fmt.Errorf("adding needs the usernames of the people to add")
+			return nil, errorprefix.Errorf("conversation: adding needs the usernames of the people to add")
 		}
 		conversation, err := chatConversation(ctx, run, conversationId)
 		if err != nil {
@@ -355,7 +356,7 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 
 	case "leave":
 		if conversationId == "" {
-			return nil, fmt.Errorf("leaving needs the conversation_id of a group chat")
+			return nil, errorprefix.Errorf("conversation: leaving needs the conversation_id of a group chat")
 		}
 		if _, err := operator.Execute(ctx, documentLeaveChat, map[string]any{"conversationId": conversationId}); err != nil {
 			return nil, err
@@ -364,7 +365,7 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 
 	case "notifications":
 		if conversationId == "" {
-			return nil, fmt.Errorf("notifications needs the conversation_id of a chat")
+			return nil, errorprefix.Errorf("conversation: notifications needs the conversation_id of a chat")
 		}
 		notificationLevel := strings.ToLower(strings.TrimSpace(arguments.NotificationLevel))
 		note, isKnown := map[string]string{
@@ -373,7 +374,7 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 			"off":      "the person's phone is told of nothing in this chat",
 		}[notificationLevel]
 		if !isKnown {
-			return nil, fmt.Errorf("notification_level is all, mentions or off")
+			return nil, errorprefix.Errorf("conversation: notification_level is all, mentions or off")
 		}
 		result, err := operator.Execute(ctx, documentSetChatNotifications, map[string]any{"conversationId": conversationId, "notificationLevel": notificationLevel})
 		if err != nil {
@@ -407,7 +408,7 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 	case "edit":
 		chatMessageId, text := strings.TrimSpace(arguments.ChatMessageID), strings.TrimSpace(arguments.Text)
 		if chatMessageId == "" || text == "" {
-			return nil, fmt.Errorf("editing needs the chat_message_id of the person's own message, which read gives, and the text it should say now")
+			return nil, errorprefix.Errorf("conversation: editing needs the chat_message_id of the person's own message, which read gives, and the text it should say now")
 		}
 		if _, err := operator.Execute(ctx, documentEditChatMessage, map[string]any{"messageId": chatMessageId, "message": text}); err != nil {
 			return nil, err
@@ -417,7 +418,7 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 	case "delete_message":
 		chatMessageId := strings.TrimSpace(arguments.ChatMessageID)
 		if chatMessageId == "" {
-			return nil, fmt.Errorf("deleting needs the chat_message_id of the message, which read gives")
+			return nil, errorprefix.Errorf("conversation: deleting needs the chat_message_id of the message, which read gives")
 		}
 		if _, err := operator.Execute(ctx, documentDeleteChatMessage, map[string]any{"messageId": chatMessageId}); err != nil {
 			return nil, err
@@ -427,7 +428,7 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 	case "transcribe":
 		chatMessageId := strings.TrimSpace(arguments.ChatMessageID)
 		if chatMessageId == "" {
-			return nil, fmt.Errorf("transcribing needs the chat_message_id of a voice message, which read gives")
+			return nil, errorprefix.Errorf("conversation: transcribing needs the chat_message_id of a voice message, which read gives")
 		}
 		result, err := operator.Execute(ctx, documentTranscribeVoice, map[string]any{"messageId": chatMessageId})
 		if err != nil {
@@ -445,10 +446,10 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 
 	case "remember", "others_may_ask":
 		if conversationId == "" {
-			return nil, fmt.Errorf("this needs the conversation_id of a chat")
+			return nil, errorprefix.Errorf("conversation: this needs the conversation_id of a chat")
 		}
 		if arguments.IsOn == nil {
-			return nil, fmt.Errorf("say is_on: true to turn it on, false to turn it off")
+			return nil, errorprefix.Errorf("conversation: say is_on: true to turn it on, false to turn it off")
 		}
 		if arguments.Action == "remember" {
 			result, err := operator.Execute(ctx, documentSetChatAgentReading, map[string]any{"conversationId": conversationId, "isAgentReading": *arguments.IsOn})
@@ -471,7 +472,7 @@ func runChatAction(ctx context.Context, run tools.Run, arguments conversationArg
 		}
 		return chatResult(result, "SetChatAgentAskableByOthers", note)
 	}
-	return nil, fmt.Errorf("%q is not an action on a chat", arguments.Action)
+	return nil, errorprefix.Errorf("conversation: %q is not an action on a chat", arguments.Action)
 }
 
 // memberOf is the member of a chat with this account, or nil.
@@ -490,7 +491,7 @@ func memberOf(chat *models.ChatView, userId string) *models.ChatMember {
 func memberNamed(conversation *models.AgentConversation, text string) (*models.ChatMember, error) {
 	key := usernameOf(text)
 	if key == "" {
-		return nil, fmt.Errorf("whom to take out? give their username, which read shows for each person in the chat")
+		return nil, errorprefix.Errorf("conversation: whom to take out? give their username, which read shows for each person in the chat")
 	}
 	var byName []*models.ChatMember
 	for _, member := range conversation.Chat.Members {
@@ -508,9 +509,9 @@ func memberNamed(conversation *models.AgentConversation, text string) (*models.C
 	case 1:
 		return byName[0], nil
 	case 0:
-		return nil, fmt.Errorf("%q is not in this chat; read shows who is", strings.TrimSpace(text))
+		return nil, errorprefix.Errorf("conversation: %q is not in this chat; read shows who is", strings.TrimSpace(text))
 	}
-	return nil, fmt.Errorf("more than one person in this chat is called %q; give the username, which read shows", strings.TrimSpace(text))
+	return nil, errorprefix.Errorf("conversation: more than one person in this chat is called %q; give the username, which read shows", strings.TrimSpace(text))
 }
 
 // newestChatMessageID is the newest message of a chat that people said, as

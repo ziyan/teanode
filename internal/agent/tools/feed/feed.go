@@ -8,13 +8,13 @@ package feed
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/agent/tools/operator"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -215,7 +215,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	case "stack":
 		stackKey := strings.TrimSpace(asked.StackKey)
 		if stackKey == "" {
-			return nil, fmt.Errorf("which stack? give stack_key, the feedStackKey list gave")
+			return nil, errorprefix.Errorf("feed: which stack? give stack_key, the feedStackKey list gave")
 		}
 		variables := map[string]any{"feedStackKey": stackKey, "first": 30}
 		if after := strings.TrimSpace(asked.After); after != "" {
@@ -224,19 +224,19 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return operate(ctx, client.DocumentListAgentFeedStack, variables, "ListAgentFeedStack", pageNote)
 	case "show":
 		if feedItemId == "" {
-			return nil, fmt.Errorf("which card? give feed_item_id, from list")
+			return nil, errorprefix.Errorf("feed: which card? give feed_item_id, from list")
 		}
 		return operate(ctx, client.DocumentGetAgentFeedItem, map[string]any{"feedItemId": feedItemId}, "GetAgentFeedItem", "")
 	case "choose", "like", "unlike", "less", "read":
 		return answer(ctx, current, action, feedItemId, &asked)
 	case "withdraw":
 		if feedItemId == "" {
-			return nil, fmt.Errorf("which card? give feed_item_id, from list")
+			return nil, errorprefix.Errorf("feed: which card? give feed_item_id, from list")
 		}
 		return operate(ctx, client.DocumentWithdrawAgentFeedItem, map[string]any{"feedItemId": feedItemId}, "WithdrawAgentFeedItem", "withdrawn")
 	case "resolve", "unresolve":
 		if feedItemId == "" {
-			return nil, fmt.Errorf("which card? give feed_item_id, from list")
+			return nil, errorprefix.Errorf("feed: which card? give feed_item_id, from list")
 		}
 		variables := map[string]any{"feedItemId": feedItemId}
 		// A goal's own turn names its conversation, so the card says which
@@ -263,12 +263,12 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 			variables["isEveryReadCard"] = true
 		}
 		if len(variables) != 1 {
-			return nil, fmt.Errorf("which cards? give exactly one of feed_item_ids, stack_key or every_read")
+			return nil, errorprefix.Errorf("feed: which cards? give exactly one of feed_item_ids, stack_key or every_read")
 		}
 		return operate(ctx, client.DocumentDismissAgentFeedItems, variables, "DismissAgentFeedItems", "closed")
 	case "restore":
 		if len(asked.FeedItemIDs) == 0 {
-			return nil, fmt.Errorf("which cards? give feed_item_ids")
+			return nil, errorprefix.Errorf("feed: which cards? give feed_item_ids")
 		}
 		return operate(ctx, client.DocumentRestoreAgentFeedItems, map[string]any{"feedItemIds": asked.FeedItemIDs}, "RestoreAgentFeedItems", "brought back")
 	case "post", "update":
@@ -278,11 +278,11 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 		if action == "update" {
 			if feedItemId == "" {
-				return nil, fmt.Errorf("which card? give feed_item_id, from list")
+				return nil, errorprefix.Errorf("feed: which card? give feed_item_id, from list")
 			}
 			variables["feedItemId"] = feedItemId
 		} else if strings.TrimSpace(asked.Title) == "" {
-			return nil, fmt.Errorf("a card needs a title, the headline")
+			return nil, errorprefix.Errorf("feed: a card needs a title, the headline")
 		}
 		// Where it came from, read off the turn that posts, so that the card
 		// can say which goal it is and the info sheet can link there.
@@ -303,7 +303,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 		return operate(ctx, client.DocumentPostAgentFeedItem, variables, "PostAgentFeedItem", note)
 	}
-	return nil, fmt.Errorf("%q is not post, update, resolve, unresolve, withdraw, dismiss, restore, list, show, stack, choose, like, unlike, less or read", asked.Action)
+	return nil, errorprefix.Errorf("feed: %q is not post, update, resolve, unresolve, withdraw, dismiss, restore, list, show, stack, choose, like, unlike, less or read", asked.Action)
 }
 
 // pageNote is said with a page of cards, for the pages after it.
@@ -315,19 +315,19 @@ const pageNote = "when nextCursor is not empty there are more cards: pass it as 
 func answer(ctx context.Context, current tools.Run, action, feedItemId string, asked *arguments) (*tools.Result, error) {
 	if action == "read" {
 		if len(asked.FeedItemIDs) == 0 {
-			return nil, fmt.Errorf("which cards? give feed_item_ids")
+			return nil, errorprefix.Errorf("feed: which cards? give feed_item_ids")
 		}
 		return operate(ctx, client.DocumentMarkAgentFeedRead, map[string]any{"feedItemIds": asked.FeedItemIDs}, "MarkAgentFeedRead", "marked read")
 	}
 	if feedItemId == "" {
-		return nil, fmt.Errorf("which card? give feed_item_id, from list")
+		return nil, errorprefix.Errorf("feed: which card? give feed_item_id, from list")
 	}
 	variables := map[string]any{"feedItemId": feedItemId}
 	switch action {
 	case "choose":
 		choiceKey := strings.TrimSpace(asked.ChoiceKey)
 		if choiceKey == "" {
-			return nil, fmt.Errorf("which choice? give choice_key, from the card's choices")
+			return nil, errorprefix.Errorf("feed: which choice? give choice_key, from the card's choices")
 		}
 		variables["choiceKey"] = choiceKey
 		// This turn carries an action out itself: the answer is recorded on
@@ -383,7 +383,7 @@ func postVariables(asked *arguments) (map[string]any, error) {
 		// the model wrote them and are checked there, with the field named.
 		var chartBlocks []any
 		if err := json.Unmarshal(asked.ChartBlocks, &chartBlocks); err != nil {
-			return nil, fmt.Errorf("chart_blocks is a list of charts, at most two: %w", err)
+			return nil, errorprefix.Errorf("feed: chart_blocks is a list of charts, at most two: %w", err)
 		}
 		variables["chartBlocks"] = chartBlocks
 	}

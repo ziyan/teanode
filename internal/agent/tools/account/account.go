@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"sort"
 	"strings"
 
@@ -17,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/avatar"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -97,7 +97,7 @@ func init() {
 						}
 					}
 					if len(variables) == 1 {
-						return nil, fmt.Errorf("nothing to change")
+						return nil, errorprefix.Errorf("account: nothing to change")
 					}
 					if _, err := operator.Execute(ctx, `mutation ($userId: String!, $name: String, $email: String, $locale: String, $timezone: String, $timezoneMode: String, $measurementSystem: String, $pronoun: String) { UpdateUser(userId: $userId, name: $name, email: $email, locale: $locale, timezone: $timezone, timezoneMode: $timezoneMode, measurementSystem: $measurementSystem, pronoun: $pronoun) { id } }`, variables); err != nil {
 						return nil, err
@@ -127,7 +127,7 @@ func init() {
 					}
 					attachmentId := strings.TrimSpace(arguments.AttachmentID)
 					if attachmentId == "" {
-						return nil, fmt.Errorf("the attachment_id is needed")
+						return nil, errorprefix.Errorf("account: the attachment_id is needed")
 					}
 					var attachment *models.AgentAttachment
 					if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -140,10 +140,10 @@ func init() {
 					// ids of files in other conversations are readable.
 					if attachment == nil || attachment.AgentID != run.Agent().ID ||
 						(attachment.ConversationID != "" && attachment.ConversationID != tools.ConversationIDOf(run)) {
-						return nil, fmt.Errorf("there is no attachment %q in this conversation", attachmentId)
+						return nil, errorprefix.Errorf("account: there is no attachment %q in this conversation", attachmentId)
 					}
 					if attachment.Size > avatar.MaxInputBytes {
-						return nil, fmt.Errorf("the picture is %d bytes; a picture may be at most %d", attachment.Size, avatar.MaxInputBytes)
+						return nil, errorprefix.Errorf("account: the picture is %d bytes; a picture may be at most %d", attachment.Size, avatar.MaxInputBytes)
 					}
 					content, err := run.Storage().GetFile(ctx, attachment.ID)
 					if err != nil {
@@ -262,7 +262,7 @@ func init() {
 						}
 						return tools.TextResult("revoked the token"), nil
 					}
-					return nil, fmt.Errorf("%q is not an action of token_manage", arguments.Action)
+					return nil, errorprefix.Errorf("account: %q is not an action of token_manage", arguments.Action)
 				},
 			},
 			{
@@ -354,7 +354,7 @@ func init() {
 							return nil, err
 						}
 						if strings.TrimSpace(arguments.Name) == "" {
-							return nil, fmt.Errorf("an app password needs a name: the program it is for")
+							return nil, errorprefix.Errorf("account: an app password needs a name: the program it is for")
 						}
 						result, err := operator.Execute(ctx, `mutation ($mailboxId: String!, $name: String!) { CreateMailboxAppPassword(mailboxId: $mailboxId, name: $name) { password username appPassword { id name } } }`, map[string]any{"mailboxId": view.Mailbox.ID, "name": arguments.Name})
 						if err != nil {
@@ -372,7 +372,7 @@ func init() {
 						}
 						return tools.TextResult("removed the app password"), nil
 					}
-					return nil, fmt.Errorf("%q is not an action of app_password_manage", arguments.Action)
+					return nil, errorprefix.Errorf("account: %q is not an action of app_password_manage", arguments.Action)
 				},
 			},
 			{

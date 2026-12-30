@@ -3,7 +3,6 @@ package llm
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"sort"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/decide"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // What a provider that refuses for want of allowance is held back for, when
@@ -119,7 +119,7 @@ func limitFor(provider string, model string, err error, now time.Time) *LimitErr
 // is refused after every reset, so held as a limit it would be sent again for
 // ever, and hold back the model each time.
 func isLargerThanRateLimit(err error) bool {
-	message := err.Error()
+	message := err.Error() // error-text-audit: compares provider refusal words
 	var apiError *APIError
 	if errors.As(err, &apiError) {
 		message = apiError.Message
@@ -231,7 +231,7 @@ func (self *providerHold) check(provider string, model string, now time.Time) (u
 		Until:         self.until,
 		ResetsAt:      self.resetsAt,
 		IsOutOfCredit: self.isOutOfCredit,
-		Err:           fmt.Errorf("the provider is held back, it last said: %s", self.errorMessage),
+		Err:           errorprefix.Errorf("llm: the provider is held back, it last said: %s", self.errorMessage),
 	}
 }
 
@@ -315,7 +315,7 @@ func (self *providerHold) extend(limit *LimitError, err error) bool {
 	self.isHeld = true
 	self.setCount++
 	self.isOutOfCredit = limit.IsOutOfCredit
-	self.errorMessage = err.Error()
+	self.errorMessage = errorprefix.ForPerson(err)
 	return true
 }
 

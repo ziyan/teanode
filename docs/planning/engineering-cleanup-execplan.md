@@ -33,7 +33,7 @@ Four rules hold for every step:
 - The server job of CI takes about 25 minutes, most of it one `go test -race`
   over everything on one runner. `apigraph`, `agent`, `db` and `cmd` take
   almost all of it. About 5 percent of the tests in `agent` and `db` run in
-  parallel. 95 test files sleep.
+  parallel. At the first count, 95 test files slept.
 - The "Vector database" job runs all of `db` and `agent` a second time.
 - `.gogolint.yaml` has 159 lines, among them struct tags nothing uses, two
   rules that are switched on with nothing to do or off, and a target that does
@@ -143,14 +143,18 @@ server is deployed and looked at, since a move breaks what no test covers.
     cheap password hash in tests, and the slowest tests do less. `agent`,
     `db`, `apigraph` and `cmd` took 2,611 seconds one after another on one
     8 processor machine, and take 817 with the same 3,348 tests.
-  - [ ] Step 6: sleeps.
+  - [ ] Step 6: sleeps. The check now records exact call counts and refuses
+    increases against the base branch. The first three files are free of sleeps:
+    `internal/db/database_chat_test.go`, `internal/browser/passwords_test.go`,
+    and `internal/browser/scripted_site_test.go`. The list is 127 calls in 83
+    files, down from 151 calls in 86 files at the recount.
 - [ ] Milestone 2.
   - [x] Both linter configurations hold only what has an effect, `make
     check-naming` first proves that each rule can fail, and the exceptions for
     linters that never ran are gone.
   - [x] Every goroutine has a panic guard (`recover`, 111), and the loops that
     run as long as the server guard each step.
-  - [ ] The other findings, a rule at a time. There were 4,470: `errorprefix` 1,926,
+  - [ ] The other findings, a rule at a time. The initial 4,470 were: `errorprefix` 1,926,
     `naming` 1,482, `deferunlock` 599, `abbreviation` 241, `recover` 111,
     `singleletter` 110, `receiver` 1.
   - [x] (2026-12-29) The `receiver` finding is gone: `tokenKindAndCount` names its
@@ -171,15 +175,37 @@ server is deployed and looked at, since a move breaks what no test covers.
   - [x] The `errorprefix` trial prefixes errors made by `internal/computer`.
     Its relay, scan and command output keeps the same text, including
     the missing-hashes reply understood by older servers.
+  - [x] The server and computer locks were moved into short scopes in
+    [the server locking change](https://github.com/ziyan/teanode/pull/942).
+    Three releases remain manual because another function hands them the lock.
+    [The remaining locking batch](https://github.com/ziyan/teanode/pull/978)
+    cleared 264 findings in its trial. Two later `internal/agent` sites now
+    release by defer in helpers, leaving work after the release outside the lock.
+  - [ ] The naming batches leave 262 unit findings and
+    `recordingPCMBytesPerMS`, which waits for the unit rule. The other two
+    names added after the inventory are corrected here.
 - [ ] Milestone 3.
   - [x] `internal/imports_test.go` checks the allowed imports, rejects new
     exceptions and reports obsolete ones.
   - [x] Step 1. Move build information, Health types and periods, and calendar
     redaction into packages shared with `db`.
-  - [ ] Step 1 remaining. Separate the finance sync and receipt types, exchange
-    rate errors and provider rules that `db` uses along with the arithmetic.
+  - [x] Step 1. The database shares finance records, errors, calculations
+    and provider rules through `internal/models/finance`. It now imports only
+    models, utilities and its migrations within the project.
+  - [x] Step 2. Server startup and local commands open the database store in
+    `internal/configstore`. The configuration package has no database import.
 - [ ] Milestone 4.
-- [ ] Milestone 5.
+  - [x] Move budget projections, savings, candidate rules and their tests to
+    `internal/budget`. The agent handles rate updates, mutes and queueing.
+  - [x] Move the coding team and its tests to `internal/codingteam`. The agent
+    supplies the computers, feed, notifications and shutdown lifetime.
+  - [x] Move bank sync, spending categories, statements, receipts and tax documents
+    to `internal/financejobs`. The agent checks budgets and records model usage.
+  - [x] Move recording jobs to `internal/recordingjobs`. The agent keeps
+    dream evidence checks, tool restrictions and the original job lifecycle.
+- [x] Milestone 5. `TestProjectStructure` checks the Go package list in both
+  directions. The table in `CONTRIBUTING.md` names the check for each rule
+  and says which parts need review.
 
 ## Surprises & Discoveries
 
@@ -205,7 +231,7 @@ server is deployed and looked at, since a move breaks what no test covers.
   that reads as a real one; `deferutil.Protect` answers it as an error. Around a
   loop it ends the loop: outgoing mail and the messages between instances would
   have stopped until the next restart. And a lock released without `defer` stays
-  held, which makes `deferunlock` the next rule to clear.
+  held. The locking changes above cleared the historical `deferunlock` count.
 - `internal/util/periodic` ended the process when a run panicked.
 - On a small build box, the default temporary filesystem filled while the
   pinned linter checked every package. An on-disk temporary directory lets the
@@ -224,6 +250,13 @@ server is deployed and looked at, since a move breaks what no test covers.
 
 ## Decision Log
 
+- Do the Milestone 4 package moves before Milestone 3 steps 3 and 4, then
+  give each step its own pull request. Moving work out of the agent first
+  reduces the number of tool dependencies to untangle. At the decision,
+  27 production files in 18 tool packages imported `internal/client` and
+  16 of those files referenced 55 client types. Recount after the moves.
+  The client program still opens the database for local sign-in, hook
+  installation and offline `dkim show`.
 - A test stays serial when it, or a helper it calls, sets the environment, the
   working folder or a package variable, or bounds the time something takes.
   The 457 that do run first, by themselves.

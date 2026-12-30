@@ -189,7 +189,7 @@ struct CodingProjectScreen: View {
                 ForEach(teamProject.askingSessions) { session in
                     CodingScreenQuestionLink(session: session)
                 }
-                CodingQuestionLinks(questions: shown, projectId: projectId)
+                CodingQuestionLinks(questions: shown, origin: .project(projectId))
             } header: {
                 Text("Waiting on you")
             } footer: {

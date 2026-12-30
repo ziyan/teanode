@@ -1,7 +1,7 @@
 # Project structure
 
-What each package is for and which way the dependencies point. For how a
-message moves through the system, see `AGENTS.md`.
+Start with [local development](local-development.md) for a build or
+[AGENTS.md](../../AGENTS.md) to follow a message through the server.
 
 ## Layout
 
@@ -15,288 +15,242 @@ message moves through the system, see `AGENTS.md`.
 
 ## Packages
 
-**`internal/config`** — the configuration itself. Typed structs, a validator
-that reports every problem at once with the path of each, and the `Store`
-interface, which hands out immutable snapshots and applies changes as a whole.
-Everything an operator can set lives here. Depends on nothing but utilities,
-so any package may import it — which is why the store that persists to
-PostgreSQL is not in here.
+Each row names one Go package by its directory from the repository root.
+When you add, move or remove a package, update its row and run
+`go test ./internal -run TestProjectStructure`. Include test-only packages.
+Fixtures, standalone scripts and third-party dependencies have no row.
 
-**`internal/db`** — PostgreSQL, through GORM: one interface per model —
-domains with their aliases and credentials, users, roles, groups, mailboxes
-with their folders and items, identities, mail, deliveries, reports,
-templates — each change to an administrative object audited in the same
-transaction, and the `configuration` table, which holds settings only. The
-domain table's secrets are sealed with the server secret. Migrations live in
-`internal/db/migrations`, forward and reverse.
+### Programs and server startup
 
-**`internal/access`** — who may do what. Seeds the roles and groups a new
-server starts with, resolves a user's effective permissions from their
-groups, keeps every account's mailbox, signs a mail program in with an app
-password, binds an identity-provider subject to an account and reconciles
-the groups the provider claims, and is the rescue path when nobody can sign
-in.
+| Package | Purpose |
+| --- | --- |
+| `cmd/teanode` | Starts the command-line client. |
+| `cmd/teanode-server` | Starts the mail server and its administration commands. |
+| `internal` | Tests package dependencies and the package list on this page. |
+| `internal/cmd` | Implements client commands, profiles, sign-in and terminal output. |
+| `internal/cmd/server` | Runs the server and the commands that administer its database directly. |
+| `internal/client` | Calls the server's GraphQL API and reads its schema for the command line. |
+| `internal/bootstrap` | Reads the environment needed to reach the database and initialize a server. |
+| `internal/config` | Defines settings, validates changes and publishes configuration snapshots. |
+| `internal/configstore` | Loads and saves the server configuration in PostgreSQL. |
+| `internal/access` | Resolves permissions, provisions accounts and handles sign-in and recovery. |
+| `internal/sso` | Signs people in through an OpenID Connect identity provider. |
+| `internal/version` | Reports the running program's version and commit. |
+| `internal/upgrade` | Checks for newer server releases and applies upgrades. |
+| `internal/appupdate` | Reports the latest mobile app version on each distribution channel. |
 
-**`internal/imap`** — mailboxes to mail programs, over `go-imap/v2`. A
-folder's UIDs and modseqs are its own, flags are the item's, the message is
-read from storage when asked for, and an idling session is woken by the
-database's `folder_changed` notification. Nothing is held in memory that
-another instance would need.
+### HTTP and the dashboard
 
-**`internal/addressbook`** implements authorized contact save and delete commands.
-It merges fields through the vCard package and keeps contact writes on the
-caller's transaction, with ownership checks and rollback scopes.
+| Package | Purpose |
+| --- | --- |
+| `internal/web` | Runs the HTTP server, routes requests and applies middleware. |
+| `internal/frontend` | Serves the dashboard embedded in the binary. |
+| `internal/api` | Defines the errors and request handling shared by API versions. |
+| `internal/api/v1api` | Mounts the versioned endpoints under /api/v1. |
+| `internal/api/v1api/apigraph` | Serves GraphQL operations, subscriptions and file uploads. |
+| `internal/api/v1api/apimail` | Serves stored messages and attachments in their original form. |
+| `internal/api/v1api/apimedia` | Stores and serves images used in mail templates. |
+| `internal/api/v1api/apioauth` | Publishes OAuth discovery information for clients seeking access. |
+| `internal/api/v1api/apipush` | Relays requests for mobile push notifications. |
+| `internal/api/v1api/apisend` | Accepts authenticated requests to send templated mail. |
+| `internal/api/v1api/apisso` | Starts browser sign-in and handles the identity provider's callback. |
 
-**`internal/contacts`** — the vCard format, and nothing else: parsing a card,
-writing one out, and naming a version of one with an ETag. It writes cards
-itself rather than through the vendored encoder, which does not quote a
-parameter value that needs quoting and does not fold; what it writes is a
-fixed point, which is what lets the ETag be taken over the stored text.
+### Records and storage
 
-**`internal/avatar`**: a person's picture, and nothing else: whatever PNG or
-JPEG somebody uploads is decoded, turned upright, cropped to a square and
-encoded again as a 512 pixel PNG, and a smaller one on request. Encoding again
-from the decoded pixels is what leaves every metadata block behind, a photo's
-location included; the decoder refuses a file whose declared size would take
-too much memory before it reads a pixel.
+| Package | Purpose |
+| --- | --- |
+| `internal/models` | Defines records shared by the database, API and mail server. |
+| `internal/models/calendarfile` | Encodes calendar data with the fields a reader may see. |
+| `internal/models/finance` | Shares financial records, amounts, exchange rates and provider rules across packages. |
+| `internal/models/privateturn` | Identifies private conversation turns from the tools they used. |
+| `internal/db` | Queries PostgreSQL and commits changes, audits and queued work together. |
+| `internal/db/dbtest` | Gives each database test a separate database from a migrated template. |
+| `internal/db/migrations` | Embeds, pairs and orders forward and reverse SQL migrations. |
+| `internal/storage` | Reads and writes blobs on disk or in S3. |
+| `internal/storageusage` | Measures database and blob usage and estimates when a disk will fill. |
 
-**`internal/linkpreview`**: what the page behind a link says about itself, for
-the card under a message. It reads the page's Open Graph, Twitter and title
-tags from at most 512 KB of HTML in 5 seconds, and makes a stored picture from
-its image: at most 2 MB and 16 million pixels by its header, scaled to 600 pixels wide and encoded again as a JPEG.
-Every fetch goes through `util/safefetch`, so an address inside the network is
-refused; `util/linkclean` is the other half, taking tracking parameters out of
-a link and shortening it for display. What is read is cached in the
-`link_preview` table by `apigraph` (`ReadLinkPreviews`).
+### Mail and calendars
 
-**`internal/calendar`** — the iCalendar format, and nothing else: parsing an
-event, writing one out, expanding a recurrence into the times it happens, and
-describing a time zone as the offsets themselves rather than as a name. Unlike
-the vCard side it uses the vendored encoder as it stands, which was measured
-against the cases that destroy a vCard and survives them; what it adds is line
-folding, which the library does not do.
+| Package | Purpose |
+| --- | --- |
+| `internal/mx` | Accepts SMTP mail, checks sender authentication and routes, stores or relays messages. |
+| `internal/mailer` | Renders localized templates and submits outgoing messages to the mail server. |
+| `internal/mailbox` | Applies authorized mailbox and folder changes. |
+| `internal/imap` | Serves mailboxes and reports folder changes to connected mail programs. |
+| `internal/dns` | Checks the records published for configured mail domains and reports omissions. |
+| `internal/bimi` | Retrieves the logo a sending domain publishes for its mail. |
+| `internal/spamfilter` | Defines the spam scoring interface and connects to SpamAssassin. |
+| `internal/strainer` | Scores mail locally using message signals, block lists, training and rules. |
+| `internal/addressbook` | Checks access and applies contact edits and deletions in a transaction. |
+| `internal/contacts` | Parses and writes vCards and computes their ETags. |
+| `internal/calendar` | Parses iCalendar events, expands recurrences and handles time zones. |
+| `internal/calendar/commands` | Checks access and applies calendar and event changes. |
+| `internal/dav` | Serves address books over CardDAV and calendars over CalDAV. |
+| `internal/scheduling` | Processes incoming meeting invitations and sends responses by mail. |
+| `internal/notes` | Parses and writes the format used to synchronize notes through a mailbox. |
 
-**`internal/calendar/commands`** owns authorized calendar metadata and event
-changes with command rollback. It preserves agent sharing during metadata
-changes and joins event persistence to notification acceptance. Format handling
-stays in the parent calendar package.
+### Shared services and personal data
 
-**`internal/dav`** — a person's address book and their calendar to their phone
-and their desktop, over CardDAV and CalDAV. Signs in with a mailbox address and
-an app password exactly as IMAP does, serves every card and every event from
-the stored bytes rather than by re-encoding them, answers a calendar-query's
-time range from the index of when things happen, and mounts at `/dav` with no
-route that can be answered by a redirect, because a redirect turns a `PROPFIND`
-into a `GET`. `docs/subsystems/contacts.md` and `docs/subsystems/calendar.md`
-say how each fits together.
+| Package | Purpose |
+| --- | --- |
+| `internal/chat` | Delivers chat events across instances and decides which agents should answer. |
+| `internal/call` | Routes audio and video between participants in a chat call. |
+| `internal/push` | Delivers notifications to mobile devices. |
+| `internal/voice` | Streams speech between a person and their agent. |
+| `internal/voicemessage` | Converts a voice message to playable audio and measures its waveform. |
+| `internal/recording` | Stores recordings, transcripts and related evidence separately from chat commands. |
+| `internal/recordingjobs` | Transcribes recordings, curates speakers and prepares summaries and knowledge for the agent. |
+| `internal/linkpreview` | Reads page metadata and prepares the image for a link card. |
+| `internal/avatar` | Crops uploaded profile pictures and removes metadata. |
+| `internal/picture` | Decodes, orients, resizes and encodes images. |
+| `internal/photo` | Stores, processes and organizes photos and videos. |
+| `internal/faces` | Runs face detection and compares face vectors to group pictures by person. |
+| `internal/place` | Finds the nearest city to a photo from local data. |
+| `internal/travel` | Infers how a person traveled between visits. |
+| `internal/travel/rebuild` | Reconstructs and saves trips from stored visits and positions. |
+| `internal/health` | Formats health readings for people and agents. |
+| `internal/journal` | Assembles the events and entries of a person's day. |
+| `internal/finance` | Talks to financial data providers and downloads exchange rates. |
+| `internal/finance/ofx` | Reads bank and card statements in OFX, QFX and QBO files. |
+| `internal/finance/rates` | Updates stored exchange rates and converts amounts between currencies. |
+| `internal/financejobs` | Syncs bank accounts, categorizes spending and processes statements, receipts and tax documents. |
+| `internal/budget` | Projects spending, income and savings and records candidates for budget alerts. |
+| `internal/passwords` | Implements the shared password vault format, passkeys, one-time codes and imports. |
+| `internal/search` | Searches across the records a person may read. |
+| `internal/recordlink` | Reads the records linked to a memory page. |
 
-**`internal/scheduling`** — invitations by mail, in both directions. Delivery
-notes a message and this reads it afterwards, because working out whether one
-carries an invitation means fetching it from storage and that inside the SMTP
-transaction is a slow disk turning into refused mail.
+### Agent and integrations
 
-**`internal/sso`** — signing in through an OpenID Connect provider: the
-authorization-code flow with PKCE, a signed and expiring state, and a client
-that will not talk to a private address. `internal/api/v1api/apisso` is the
-two HTTP paths the browser passes through.
+| Package | Purpose |
+| --- | --- |
+| `internal/agent` | Runs the job queue, conversation turns, memory work and mail automation. |
+| `internal/agent/feedback` | Records corrections for later agent work. |
+| `internal/agent/indexed` | Searches and reads documents and passages from indexed sources. |
+| `internal/agent/reading` | Measures how much indexed material the agent has read. |
+| `internal/decide` | Chooses from a fixed set of answers to a question. |
+| `internal/llm` | Selects models and handles provider requests, streaming, tool calls and structured replies. |
+| `internal/sources` | Interprets source definitions that tell the agent how to read external material. |
+| `internal/skills` | Verifies signed skills and runs the tools they declare. |
+| `internal/mcp` | Discovers and calls tools on connected Model Context Protocol servers. |
+| `internal/mcpserve` | Exposes TeaNode tools to Model Context Protocol clients. |
+| `internal/computer` | Connects a person's computer to the server and executes requests there. |
+| `internal/codingteam` | Coordinates projects and coding sessions across computers. |
+| `internal/browser` | Drives an isolated Chrome session through the DevTools protocol. |
 
-**`internal/bootstrap`** — what the environment says: how to reach the
-database, which instance this process is, and — on a first run against an
-empty database — what kind of server to create. Small on purpose. Anything
-here is per-process and needs a restart to change, where anything in the
-database is shared and does not.
+### Agent tools
 
-**`internal/spamfilter`** — the seam between the mail path and whatever
-scores a message. Two things satisfy it: an adapter for an external
-SpamAssassin daemon, and the filter below. `Message` carries what the server
-already established — the authentication results, the confirmed reverse DNS
-name, the parsed message — so that a filter reads them rather than working
-them out again.
+| Package | Purpose |
+| --- | --- |
+| `internal/agent/tools` | Defines tool schemas, registration, permissions and execution. |
+| `internal/agent/tools/account` | Manages the person's profile, tokens, sessions and app passwords. |
+| `internal/agent/tools/agentprofile` | Changes the agent's name, language and instructions. |
+| `internal/agent/tools/all` | Registers the complete catalog by importing the tool packages. |
+| `internal/agent/tools/artifact` | Creates material the person can open alongside the conversation. |
+| `internal/agent/tools/askuser` | Asks the person a question and waits for an answer. |
+| `internal/agent/tools/browser` | Opens, reads and interacts with pages in the agent's browser. |
+| `internal/agent/tools/calendar` | Looks up and changes calendars and events. |
+| `internal/agent/tools/circle` | Manages circles, membership and invitations. |
+| `internal/agent/tools/coding` | Assigns work to a coding agent on a connected computer. |
+| `internal/agent/tools/computer` | Runs commands and works with files on a connected computer. |
+| `internal/agent/tools/connected` | Lists and connects external tool servers. |
+| `internal/agent/tools/contact` | Reads and updates address book entries. |
+| `internal/agent/tools/conversation` | Finds earlier conversations and reads their messages. |
+| `internal/agent/tools/datetime` | Interprets dates and calculates times, durations and time zone conversions. |
+| `internal/agent/tools/domain` | Administers mail domains, aliases and delivery settings. |
+| `internal/agent/tools/feed` | Posts and manages cards in the person's feed. |
+| `internal/agent/tools/finance` | Reads and manages financial accounts and transactions. |
+| `internal/agent/tools/folder` | Lists and manages mailbox folders. |
+| `internal/agent/tools/goal` | Reports progress toward a conversation's standing goal. |
+| `internal/agent/tools/health` | Reads the person's health data. |
+| `internal/agent/tools/idea` | Keeps track of ideas the agent can suggest to the person. |
+| `internal/agent/tools/journal` | Reads and updates journal entries. |
+| `internal/agent/tools/knowledge` | Manages sources and reads the material indexed from them. |
+| `internal/agent/tools/location` | Looks up places, visits and shared positions. |
+| `internal/agent/tools/mailact` | Marks messages, moves them to folders and handles junk and trash. |
+| `internal/agent/tools/mailaudit` | Searches the mail audit and inspects message delivery. |
+| `internal/agent/tools/mailbox` | Shares mailbox, folder and message lookups across mail tools. |
+| `internal/agent/tools/mailboxsettings` | Changes a mailbox name or signature. |
+| `internal/agent/tools/mailcomposehelp` | Prepares reply text without saving a draft. |
+| `internal/agent/tools/maildraft` | Writes and discards drafts for the person. |
+| `internal/agent/tools/mailread` | Reads a message or mail thread as text. |
+| `internal/agent/tools/mailsearch` | Finds mail by text, meaning or the agent's decisions. |
+| `internal/agent/tools/mailsend` | Sends a draft with the person's authorization. |
+| `internal/agent/tools/memory` | Reads and updates memory pages, facts and links. |
+| `internal/agent/tools/memorycheck` | Asks the person to verify remembered facts and records corrections. |
+| `internal/agent/tools/note` | Reads and updates notes. |
+| `internal/agent/tools/openpage` | Opens a dashboard page for the person in the current conversation. |
+| `internal/agent/tools/operator` | Shares API calls and domain lookups across administration tools. |
+| `internal/agent/tools/passwords` | Works with the password vault under the person's permissions. |
+| `internal/agent/tools/people` | Manages accounts, groups, roles and access. |
+| `internal/agent/tools/phone` | Lists phones and manages and tests their notifications. |
+| `internal/agent/tools/photo` | Finds and manages pictures, videos and albums. |
+| `internal/agent/tools/recording` | Imports, reads and shares recordings and their transcripts. |
+| `internal/agent/tools/reminder` | Lists and changes reminders. |
+| `internal/agent/tools/replyqueue` | Reviews and manages replies awaiting delivery. |
+| `internal/agent/tools/resultmore` | Reads the next part of a long tool result. |
+| `internal/agent/tools/rule` | Lists and edits mailbox rules. |
+| `internal/agent/tools/searcheverything` | Searches the person's records across features in one call. |
+| `internal/agent/tools/server` | Reads server status and administers settings. |
+| `internal/agent/tools/share` | Attaches a file to the conversation for the person to open. |
+| `internal/agent/tools/shopping` | Reads and updates shopping lists. |
+| `internal/agent/tools/subscription` | Manages mailing list subscriptions for a mailbox. |
+| `internal/agent/tools/team` | Coordinates coding sessions and tracks their progress. |
+| `internal/agent/tools/todo` | Keeps a task list for the current conversation. |
+| `internal/agent/tools/toolsearch` | Loads additional tool definitions on demand. |
+| `internal/agent/tools/webfetch` | Fetches a page as text through the server or a connected computer. |
+| `internal/agent/tools/websearch` | Queries the configured web search service. |
 
-**`internal/strainer`** — the built-in spam filter. Named for the thing that
-holds the leaves back when you pour; it is not SpamAssassin and does not
-claim to be. Four sources, each switchable: the signals the server already
-has, public block lists over ordinary DNS, a classifier trained on this
-server's own mail, and the published pattern rules.
+### Protocols and utilities
 
-    strainer.go             the checks that read what the server already knows
-    dns.go                  block list lookups, cached, and their refusal codes
-    bayes.go                the classifier, and teaching it
-    rules.go                the published rule format, parsed and evaluated
-    meta.go                 the expression language rules combine each other in
-    ruleload.go             keeping the parsed rules in step with the database
-
-**`internal/mx`** — the mail path, and the only package that decides what
-happens to a message.
-
-    exchange.go             wiring, and HandleEnvelope which picks the path
-    exchange_incoming.go    inbound: authenticate, store, match aliases
-    exchange_outgoing.go    submission from an authenticated credential
-    exchange_delivery.go    one delivery attempt, retries, bounces on failure
-    exchange_bounce.go      delivery status notifications arriving back
-    exchange_dmarc.go       aggregate DMARC reports arriving back
-    exchange_usage.go       in-memory counters flushed to the database
-    exchange_utils.go       header formatting, the parallel authenticator
-
-**`internal/db`** is described above. One file per entity, each defining a GORM
-model separate from the shared struct in `internal/models`, so the storage
-shape can change without changing the API.
-
-**`internal/api`** — what every API version shares: error values, the request
-context, and the paths. Deliberately depends on almost nothing, so the
-versioned packages and `internal/web` can all import it.
-
-**`internal/api/v1api`** — version 1, mounted at `/api/v1`. A composition of
-three parts:
-
-    apigraph/   the GraphQL endpoint, which is the whole management API,
-                and the two multipart routes that put files on a draft.
-                Generated from Go types by reflection in internal/util/graphapi.
-                Queries read the database; mutations that change configuration
-                go through config.Store and end up in the configuration
-                tables, where every instance sees them.
-    apisend/    POST /api/v1/send/{domain}/{template}, authenticated with an
-                SMTP credential, for an application that would rather not
-                speak SMTP. Takes "locale" beside "variables", and renders
-                the closest translation the template has.
-    apimail/    the raw .eml of a stored message and its attachments, which
-                are files rather than JSON and so are not GraphQL.
-
-**`internal/client`** — the other side of that API, used by the command line
-client: one file per resource with the queries written out, and
-`introspect.go`, which reads the schema from the server and builds a query
-for any operation — how `teanode api` reaches all of them without a hand
-written command each.
-
-**`internal/cmd`** — the client's subcommands, one file per group, and the
-helpers both programs share: reaching a server (`client.go`), the saved
-profiles (`profile.go`), the browser sign-in (`loopback.go`), tables and
-prompts. `internal/cmd/server` is the server's own subcommands: `run`, and
-the few operations that write the database directly. See
-`docs/reference/command-line.md`, and `docs/decisions/20260903-two-binaries.md`
-for why they are two programs.
-
-**`internal/web`** — HTTP server, routing and middlewares. Knows nothing about
-mail.
-
-**`internal/dns`** — periodically checks that each configured domain's DNS
-records are published, and reports what is missing. Advisory only; see
-`docs/decisions/20260818-dns-verification-is-advisory.md`.
-
-**`internal/mailer`** — renders templates and sends mail on the server's own
-behalf: a message composed in the dashboard, a template rendered for the send
-endpoint. `Render` chooses a translation by locale and fills a template in;
-`Send` assembles a message from text, HTML and attachments and hands it to
-`mx` as outgoing mail from the domain.
-
-**`internal/llm`** — talking to language models, knowing nothing about mail:
-provider-neutral chat types with tool calls and streaming; clients for the
-OpenAI-compatible API (which is also Ollama, vLLM, OpenRouter and the rest),
-Anthropic's and Gemini's, over `net/http`; a registry built from the `agent`
-section that resolves `provider:model` names and picks a model per kind of
-work; `Extract`, which turns a model's answer into a typed value after
-repairing the JSON. Nothing is constructed when agents are off: `Open`
-returns nil.
-
-**`internal/agent`** — the personal agent. A queue of jobs in the database
-claimed with `SKIP LOCKED` and a worker that runs them: triage (`triage.go`),
-summaries, drafts, the reply that answers on the person's behalf and the
-send that follows the hold, embeddings for search by meaning, backfills. The
-delivery hook (`mx.AgentHook`) only queues; no model is ever called in the
-SMTP path. `ask.go` is the loop that talks to the person: the prompt in
-layers, overlays rebuilt each round, compaction, and the confirmation pause
-that a destructive or outward tool never gets past on its own. The tools
-live under `agent/tools/`: the kit (`tools`) says what a tool is — a
-family, a risk class, a schema, a run reached through the context — and
-holds the catalog, filtered by the person's permissions and the operator's
-policy; every tool is a package of its own beside it (`tools/datetime`,
-`tools/mailread`, `tools/browser`, one per family where the tools share a
-body, such as `tools/rule` and `tools/domain`), registering from its
-`init`; `tools/all` imports them all. Tools reach the server only through
-`Operations`, which the API package implements by executing its own
-operations as the person. The adapter that makes tools of a connected
-server's tools stays in `agent`, since it is not a tool but a bridge to
-many. Prompts are templates under `prompts/`, with golden files in
-`testdata/prompts`. How each part actually works — the loop and its rounds,
-the prompt's layers, compaction, the event feed and what crosses instances,
-memory and its vectors, the budgets — is written down in
-`docs/subsystems/`.
-
-**`internal/chat`**: what happens in a chat, carried to the people in it. The
-hub (`hub.go`) is the feed of every member's chat conversation: it publishes an
-event to the members who are in the chat, relays it to the other instances of
-the server through the database, and tells the phones of those who are not
-looking (`notify.go`). `agents.go` decides which agents a message starts: no
-database, only the author, the addressed agents and who is in the room. It
-exists whatever the agent configuration is, so a household with no language
-model still has live chats; the agent publishes into the same hub when it takes
-part in one. The chat's storage is in `internal/db`, and the operations are
-`internal/api/v1api/apigraph/chat.go`; see `docs/subsystems/conversations.md`.
-
-**`internal/skills`** — skills: a file of declarations fetched from a registry
-that signs what it publishes, read here and carried out here. `registry.go`
-checks an entry's Ed25519 signature against a key embedded from `keys/` and
-the file against the hash that was signed; `skill.go` reads the header and
-refuses anything it could not carry out; `run.go` is the interpreter —
-templates, selection from an answer, a workflow's steps, and conditions. Its
-requests go through `util/safefetch`; its commands go to an attached computer
-through a `Shell` the caller hands in, never to this server. The tools it
-declares reach the catalog through `agent/tools_skill.go`.
-
-**`internal/mcp`** — a client for servers that speak the Model Context
-Protocol: JSON-RPC over streamable HTTP or a subprocess's standard streams,
-tool discovery and calls, and OAuth 2.1 with PKCE for the servers that want
-a person's authorization. Only tools are consumed; what a server answers is
-data. Tests speak to in-process servers.
-
-**`internal/computer`** — the person's own computer as their agent reaches
-it: the program `teanode computer` runs there, which signs in with the
-person's token, keeps a websocket to the server and answers the shell and
-filesystem tools' requests as that person, anywhere on the machine; The server applies no rule over what a
-command looks like: a list of dangerous-looking shapes was tried here and
-removed, because it could not name everything dangerous and read as a
-promise that it did. The program runs what it is sent, the way a terminal
-does what the person at it types. It is their own
-assistant on their own computer, so it is not confined to a sandbox; the
-guard is the card they answer, not a directory. Tests speak to a fake
-connection. `docs/subsystems/devices.md` has the protocol and the rules.
-
-**`internal/browser`** — a DevTools client for the Chrome the operator runs
-beside the server: an isolated context per run, the page read as a tree the
-model can point into, click, type, scroll, wait, screenshot, with every
-navigation and request through the same address guard as fetching a page
-and downloads refused. Nothing launches Chrome; tests speak to a fake.
-
-**`internal/models`** — plain structs shared between `db`, `api` and `mx`. No
-behavior beyond enum helpers.
-
-**`internal/util`** — protocol implementations, each independently testable and
-free of project-specific assumptions:
-
-    smtpd       SMTP server: the conversation, STARTTLS, AUTH, limits
-    smtpc       SMTP client used for delivery
-    mailparse   splitting, header decoding, address signing
-    dkim        DomainKeys Identified Mail signing and verification
-    spf         Sender Policy Framework evaluation
-    dmarc       DMARC policy lookup and aggregate report parsing
-    arc         Authenticated Received Chain, which survives forwarding
-    authres     Authentication-Results header formatting and parsing
-    dsn         delivery status notification parsing
-    autoacme    ACME client with http-01, tls-alpn-01 and dns-01 solvers
-    resolver    DNS resolver with caching
-    clamav      optional virus scanning
-    spamc       optional SpamAssassin scoring
-    geoip       optional sender geolocation
-    place       names for the places people go to, from OpenStreetMap or the cities table
-    dropper     connection drop list
-    graphapi    GraphQL schema generation from Go types
-    atomicfile  write-to-temp-then-rename, used for every sensitive file
-    security    identifiers, credential encoding, signing
-    periodic    a loop that runs a function on an interval
+| Package | Purpose |
+| --- | --- |
+| `internal/util/aggregate` | Describes filters, sorting and facets for list queries. |
+| `internal/util/arc` | Validates and signs Authenticated Received Chain headers. |
+| `internal/util/atomicfile` | Replaces a file atomically through a temporary file and a rename. |
+| `internal/util/authres` | Parses and formats Authentication-Results headers. |
+| `internal/util/autoacme` | Obtains and renews TLS certificates through ACME. |
+| `internal/util/bufferpool` | Reuses byte buffers across operations. |
+| `internal/util/buildinfo` | Holds the version and commit supplied by the linker. |
+| `internal/util/ceremony` | Keeps challenge state between the steps of an authentication exchange. |
+| `internal/util/clamav` | Sends content to ClamAV for virus scanning. |
+| `internal/util/commentparse` | Collects Go source comments for use at runtime. |
+| `internal/util/connctx` | Sets connection deadlines and responds to context cancellation. |
+| `internal/util/debugutil` | Serves debugging and profiling endpoints. |
+| `internal/util/deferutil` | Recovers and logs panics in goroutines. |
+| `internal/util/dkim` | Signs messages and verifies DKIM signatures. |
+| `internal/util/dmarc` | Evaluates DMARC policy and reads aggregate reports. |
+| `internal/util/dropper` | Checks connecting addresses against the IP drop list. |
+| `internal/util/dropper/trie` | Indexes network prefixes for address lookups. |
+| `internal/util/dsn` | Builds delivery status notifications. |
+| `internal/util/emoji` | Detects emoji-only text and splits it into individual emoji. |
+| `internal/util/errorprefix` | Marks internal errors and removes package names from text shown to people. |
+| `internal/util/geoip` | Looks up IP locations in a local MaxMind database. |
+| `internal/util/graphapi` | Builds a GraphQL schema from Go types. |
+| `internal/util/health` | Defines health data types, their display names and how daily readings combine. |
+| `internal/util/linkclean` | Removes tracking parameters and shortens links for display. |
+| `internal/util/mailparse` | Parses messages, decodes headers and normalizes addresses. |
+| `internal/util/periodic` | Runs a handler at regular intervals. |
+| `internal/util/qrcode` | Renders text as a QR code. |
+| `internal/util/ratelimit` | Limits requests with a token bucket. |
+| `internal/util/resolver` | Caches DNS lookups. |
+| `internal/util/safefetch` | Checks destinations and redirects when fetching untrusted URLs. |
+| `internal/util/secretbox` | Seals and opens stored secrets. |
+| `internal/util/security` | Generates identifiers and handles credentials and signatures. |
+| `internal/util/signingkey` | Loads the public keys shipped with the program. |
+| `internal/util/smtpc` | Sends mail over SMTP. |
+| `internal/util/smtpd` | Handles incoming SMTP sessions, authentication and STARTTLS. |
+| `internal/util/spamc` | Sends messages to SpamAssassin for scoring. |
+| `internal/util/spf` | Checks senders against published SPF policies. |
+| `internal/util/templating` | Renders templates with inherited layouts. |
+| `internal/util/testmail` | Builds synthetic messages and keys for tests. |
 
 ## Dependency direction
 
-`internal/cmd/server` depends on everything. `config` depends on `db`, for
-the settings store, and `db` on `models`; `access`, `mx`, `imap`, `sso` and
-the API depend on `db` and `config` and not on each other, except that `mx`
-and the API both use `access` for the checks they share.
+The client reaches the server through `internal/client`. The server wires services
+together in `internal/cmd/server`. Handlers and tools call those services, which
+use the database and blob store. Shared record types and protocol helpers stay
+below the services that use them.
+
+[TestImportDirections](../../internal/imports_test.go) lists the permitted imports
+for each package family it checks. See [package boundaries](../../CONTRIBUTING.md#package-boundaries)
+for how to choose an owner for a change.

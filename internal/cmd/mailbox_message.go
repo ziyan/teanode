@@ -15,6 +15,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/client"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -220,10 +221,10 @@ func runMessageList(ctx context.Context, command *cli.Command) error {
 		}
 	}
 	if options.Since, err = parseSince(command.String("since")); err != nil {
-		return usage("--since: " + err.Error())
+		return usage("--since: " + errorprefix.ForPerson(err))
 	}
 	if options.Before, err = parseSince(command.String("before")); err != nil {
-		return usage("--before: " + err.Error())
+		return usage("--before: " + errorprefix.ForPerson(err))
 	}
 	page, err := client.ListMailboxItems(ctx, connection, options)
 	if err != nil {
@@ -387,7 +388,7 @@ func showThread(ctx context.Context, command *cli.Command, connection *client.Cl
 		// One message whose text is gone must not hide the rest of the
 		// conversation.
 		if err := printMessage(command, entry.Item, content); errors.Is(err, errMessageNotStored) {
-			fmt.Printf("id: %s\n(%s)\n", entry.Item.ID, err)
+			fmt.Printf("id: %s\n(%s)\n", entry.Item.ID, errorprefix.ForPerson(err))
 		} else if err != nil {
 			return err
 		}

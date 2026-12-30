@@ -14,6 +14,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // target is where a command is sent and how it authenticates there.
@@ -155,7 +156,7 @@ type describedError struct {
 }
 
 func (self *describedError) Error() string {
-	return self.err.Error()
+	return errorprefix.ForPerson(self.err)
 }
 
 func (self *describedError) Unwrap() error {

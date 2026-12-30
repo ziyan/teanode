@@ -25,6 +25,7 @@ import (
 	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/dkim"
 	"github.com/ziyan/teanode/internal/util/dmarc"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 	"github.com/ziyan/teanode/internal/util/spf"
 )
@@ -325,7 +326,7 @@ func (self *authenticator) wait() (models.AuthenticationResults, []authres.Resul
 			if err == nil {
 				err = returnValue.err
 			}
-			authenticationResults.Errors = append(authenticationResults.Errors, returnValue.err.Error())
+			authenticationResults.Errors = append(authenticationResults.Errors, errorprefix.ForPerson(returnValue.err))
 		}
 	}
 	return authenticationResults, results, err

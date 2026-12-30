@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The agent finds the installed types and the settings each asks for,
@@ -54,7 +55,7 @@ records:
 	if err != nil || !strings.Contains(listed, "invented-chat") || !strings.Contains(listed, "setting team (string, required)") || !strings.Contains(listed, "chattool") {
 		t.Fatalf("types: %q, %v", listed, err)
 	}
-	if _, err := call(`{"action":"add","type":"invented-chat","computer":"laptop","settings":{"team":"Not A Team"}}`); err == nil || err.Error() != `the setting team: "Not A Team" does not match ^[a-z]+$; nothing was added` {
+	if _, err := call(`{"action":"add","type":"invented-chat","computer":"laptop","settings":{"team":"Not A Team"}}`); err == nil || errorprefix.ForPerson(err) != `the setting team: "Not A Team" does not match ^[a-z]+$; nothing was added` {
 		t.Fatalf("a setting off its pattern: %v", err)
 	}
 	if _, err := call(`{"action":"add","type":"not-installed","computer":"laptop","settings":{}}`); err == nil || !strings.Contains(err.Error(), "nothing was added") {

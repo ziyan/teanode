@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The person talking to their agent, from a terminal or a script.
@@ -413,16 +413,16 @@ func uploadAgentAttachment(ctx context.Context, connection *Client, path, filena
 		Error       string             `json:"error"`
 	}
 	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("%s answered HTTP %d", connection.url, response.StatusCode)
+		return nil, errorprefix.Errorf("client: %s answered HTTP %d", connection.url, response.StatusCode)
 	}
 	if response.StatusCode != http.StatusOK {
 		if result.Error != "" {
 			return nil, errors.New(result.Error)
 		}
-		return nil, fmt.Errorf("%s answered HTTP %d", connection.url, response.StatusCode)
+		return nil, errorprefix.Errorf("client: %s answered HTTP %d", connection.url, response.StatusCode)
 	}
 	if len(result.Attachments) == 0 {
-		return nil, errors.New("the server stored nothing")
+		return nil, errorprefix.New("client: the server stored nothing")
 	}
 	return result.Attachments[0], nil
 }

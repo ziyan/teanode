@@ -89,6 +89,8 @@ errorPrefix:
     # The command line prints its errors as they are, to a person who does not
     # care which package one came from.
     - internal/cmd/
+    # This test proves an older unmarked wrapper keeps its visible prefix.
+    - internal/util/errorprefix/errorprefix_test.go
 
 packageLog:
   # It makes a package that logs nothing declare a logger.

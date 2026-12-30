@@ -8,6 +8,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/recordingjobs"
 )
 
 // fiveVoiceCapture runs a capture in which the provider never sees a voice it
@@ -254,7 +255,7 @@ func TestALabelFromAnOlderPieceIsStillAskedAbout(test *testing.T) {
 		slices.Sort(names)
 		return []fakeTranscriptionSegment{{SpeakerLabel: names[0], StartMS: 200, EndMS: 4200, Text: "The first voice."}, {SpeakerLabel: names[1], StartMS: 4300, EndMS: 7400, Text: "The second voice."}}
 	})
-	for range recordingTemporaryCurationRuns {
+	for range recordingjobs.TemporaryCurationRuns {
 		fixture.transcribe(fixture.addPiece(8000, 0))
 		fixture.curate()
 	}
