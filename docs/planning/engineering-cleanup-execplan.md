@@ -199,6 +199,8 @@ server is deployed and looked at, since a move breaks what no test covers.
     `internal/budget`. The agent handles rate updates, mutes and queueing.
   - [x] Move the coding team and its tests to `internal/codingteam`. The agent
     supplies the computers, feed, notifications and shutdown lifetime.
+  - [x] Move bank sync, spending categories, statements, receipts and tax documents
+    to `internal/financejobs`. The agent checks budgets and records model usage.
   - [x] Move recording jobs to `internal/recordingjobs`. The agent keeps
     dream evidence checks, tool restrictions and the original job lifecycle.
 - [x] Milestone 5. `TestProjectStructure` checks the Go package list in both

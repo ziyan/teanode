@@ -1,4 +1,4 @@
-package agent
+package financejobs
 
 import (
 	"context"
@@ -6,17 +6,12 @@ import (
 	"math/big"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/ziyan/teanode/internal/budget"
-	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
-	"github.com/ziyan/teanode/internal/decide"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
-	"github.com/ziyan/teanode/internal/util/deferutil"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
@@ -47,48 +42,9 @@ const (
 	// instructions are paid for once per many, few enough that a small
 	// model keeps track of the ids.
 	categorizeBatchSize = 50
-
-	// categorizeLongest bounds the job. Within the ten minutes a job that
-	// is not a dream, an ingest or background work may hold its claim.
-	categorizeLongest = 10 * time.Minute
-
-	// categorizeAgain is how soon the job comes back when more finance
-	// transactions wait than one run takes.
-	categorizeAgain = time.Minute
-
-	// categorizeQuestion is the one question the decision model is asked.
-	categorizeQuestion = "spending_category"
 )
 
-// categorizeModels is what the categorize model resolves to: a decider
-// when it names a decision model, and the chat model to ask about what is
-// left, when there is one. A variable so a test can hand in a decider that
-// answers to order.
-var categorizeModels = func(self *Agent, configuration *config.Configuration) (llm.Decider, string) {
-	registry := self.settings.Registry
-	if registry == nil {
-		return nil, ""
-	}
-	modelSettings := &configuration.Agent.Models
-	name := modelSettings.CategorizeModel()
-	if name == "" {
-		return nil, ""
-	}
-	if decider, _, err := registry.DecidingFor(name); err == nil {
-		// The decider takes the answer where it is sure; for the rest, the
-		// chat model the bulk work runs on.
-		chatName := modelSettings.ForWork(config.AgentWorkScan)
-		if _, _, err := registry.ForModel(chatName); err != nil {
-			chatName = ""
-		}
-		return decider, chatName
-	}
-	if _, _, err := registry.ForModel(name); err != nil {
-		log.Warningf("the categorize model %q is neither a decision model nor a chat model: %s", name, err)
-		return nil, ""
-	}
-	return nil, name
-}
+var ErrMoreTransactions = errorprefix.New("financejobs: more finance transactions wait to be categorized")
 
 // categorizeItem is one finance transaction as the categorize model sees
 // it.
@@ -97,15 +53,15 @@ type categorizeItem struct {
 	transactionLine      string
 }
 
-// runCategorize is the handler for a categorize job; its subject is the
+// RunCategorize is the handler for a categorize job; its subject is the
 // agent.
-func (self *Agent) runCategorize(ctx context.Context, run *Run) error {
-	configuration := run.Configuration()
+func (self *Service) RunCategorize(ctx context.Context, run *Run) error {
+	configuration := self.configuration()
 	agentId := run.Agent.ID
 	var spendingCategories []*models.SpendingCategory
 	var financeTransactions []*models.FinanceTransaction
 	accountKindById := map[string]models.FinanceAccountKind{}
-	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if spendingCategories, err = tx.ListSpendingCategories(agentId); err != nil {
 			return err
 		}
@@ -139,13 +95,27 @@ func (self *Agent) runCategorize(ctx context.Context, run *Run) error {
 		})
 	}
 
-	decider, chatModelName := categorizeModels(self, configuration)
-	if decider == nil && chatModelName == "" {
+	instructions := "Which of the person's spending categories does this finance transaction belong to?"
+	for _, name := range choices {
+		if strings.HasSuffix(name, otherChoiceSuffix) {
+			instructions += " One that fits none of the others belongs in the one marked for that."
+			break
+		}
+	}
+	lines := make([]string, len(items))
+	for index, item := range items {
+		lines[index] = item.transactionLine
+	}
+	decisions, chatModelName, err := run.Model.Categorize(ctx, configuration, lines, instructions, choices)
+	if err != nil {
+		return err
+	}
+	if decisions == nil && chatModelName == "" {
 		// No model at all: they stay uncategorized, for the person, a
 		// spending rule, or a model configured later.
 		return nil
 	}
-	isChatAsked := chatModelName != "" && self.canThink(configuration)
+	isChatAsked := chatModelName != ""
 	categorizedCount := 0
 	// What a model answered and did not place, which is not asked about
 	// again until it changes. A call that failed is not an answer: what it
@@ -156,11 +126,11 @@ func (self *Agent) runCategorize(ctx context.Context, run *Run) error {
 	// it said so is kept, and the job waits for the reset instead of ending
 	// with the rest uncategorized.
 	var limitError error
-	if decider != nil {
+	if decisions != nil {
 		var decided []categorizeAnswer
 		var unanswered map[string]bool
 		var decidedLimit *llm.LimitError
-		decided, unsure, unanswered, decidedLimit = decideSpendingCategories(ctx, decider, items, choices)
+		decided, unsure, unanswered, decidedLimit = decideSpendingCategories(decisions, items, choices)
 		if decidedLimit != nil {
 			limitError = decidedLimit
 		}
@@ -210,7 +180,7 @@ func (self *Agent) runCategorize(ctx context.Context, run *Run) error {
 	}
 	markedCount := 0
 	if len(unplacedIds) > 0 {
-		if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 			markedCount, err = tx.MarkCategorizeAttempted(agentId, unplacedIds)
 			return err
 		}); err != nil {
@@ -225,7 +195,7 @@ func (self *Agent) runCategorize(ctx context.Context, run *Run) error {
 	// did neither would ask the same again, forever, by a job that brought
 	// itself back.
 	if isMoreWaiting && categorizedCount+markedCount > 0 {
-		return &Deferral{Until: time.Now().Add(categorizeAgain), Reason: "more finance transactions wait to be categorized"}
+		return ErrMoreTransactions
 	}
 	return nil
 }
@@ -286,7 +256,7 @@ func financeTransactionLine(financeTransaction *models.FinanceTransaction, accou
 	if description := strings.TrimSpace(financeTransaction.Description); description != "" {
 		parts = append(parts, "description: "+description)
 	}
-	parts = append(parts, "amount: "+readableAmount(financeTransaction.Amount)+" "+financeTransaction.CurrencyCode)
+	parts = append(parts, "amount: "+ReadableAmount(financeTransaction.Amount)+" "+financeTransaction.CurrencyCode)
 	if accountKind != "" {
 		parts = append(parts, "account kind: "+string(accountKind))
 	}
@@ -300,9 +270,9 @@ func financeTransactionLine(financeTransaction *models.FinanceTransaction, accou
 	return strings.Join(parts, "; ")
 }
 
-// readableAmount is a stored amount with two places, "-42.17" for
+// ReadableAmount is a stored amount with two places, "-42.17" for
 // "-42.1700": the places the columns keep are not a fact about the charge.
-func readableAmount(amount string) string {
+func ReadableAmount(amount string) string {
 	amountValue, err := finance.ParseAmount(amount)
 	if err != nil {
 		return amount
@@ -310,81 +280,32 @@ func readableAmount(amount string) string {
 	return budget.DisplayAmount(amountValue)
 }
 
-// decideSpendingCategories asks the decision model about each finance
-// transaction, a few at a time, and splits them into what it answered
-// sure enough and what goes to the chat model: an answer below the floor,
-// one off the list, and a call that failed. The last are also named in
-// the map, since a call that failed is not the model failing to place
-// the finance transaction. The last return is a refusal for want of
-// allowance, when any call met one.
-func decideSpendingCategories(ctx context.Context, decider llm.Decider, items []categorizeItem, choices map[string]string) ([]categorizeAnswer, []categorizeItem, map[string]bool, *llm.LimitError) {
-	type verdict struct {
-		answer     *categorizeAnswer
-		isUnsure   bool
-		isAnswered bool
-	}
-	verdicts := make([]verdict, len(items))
-	instructions := "Which of the person's spending categories does this finance transaction belong to?"
-	for _, name := range choices {
-		if strings.HasSuffix(name, otherChoiceSuffix) {
-			instructions += " One that fits none of the others belongs in the one marked for that."
-			break
-		}
-	}
-	gate := make(chan struct{}, decidersAtOnce)
-	var waiting sync.WaitGroup
-	var limitMutex sync.Mutex
-	var limit *llm.LimitError
-	for index, item := range items {
-		waiting.Add(1)
-		go func(index int, item categorizeItem) {
-			defer deferutil.Recover()
-			defer waiting.Done()
-			gate <- struct{}{}
-			defer func() { <-gate }()
-			verdicts[index] = verdict{isUnsure: true}
-			if ctx.Err() != nil {
-				return
-			}
-			answers, err := decider.Decide(ctx, item.transactionLine, map[string]decide.Question{
-				categorizeQuestion: {
-					Instructions: instructions,
-					Choices:      choices,
-				},
-			})
-			if err != nil {
-				if refusal, isLimit := llm.LimitOf(err); isLimit {
-					func() {
-						limitMutex.Lock()
-						defer limitMutex.Unlock()
-						limit = refusal
-					}()
-				}
-				log.Debugf("the decision model could not categorize finance transaction %q: %s", item.financeTransactionId, err)
-				return
-			}
-			verdicts[index].isAnswered = true
-			answer := answers[categorizeQuestion]
-			if _, isChoice := choices[answer.Choice]; !isChoice || answer.Confidence < categorizeFloor {
-				return
-			}
-			categorizationConfidence := answer.Confidence
-			verdicts[index] = verdict{answer: &categorizeAnswer{financeTransactionId: item.financeTransactionId, spendingCategoryId: answer.Choice, categorizationConfidence: &categorizationConfidence}, isAnswered: true}
-		}(index, item)
-	}
-	waiting.Wait()
+// A failed call leaves the transaction for another run. An uncertain
+// answer can still go to the chat model.
+func decideSpendingCategories(decisions []CategoryDecision, items []categorizeItem, choices map[string]string) ([]categorizeAnswer, []categorizeItem, map[string]bool, *llm.LimitError) {
 	var decided []categorizeAnswer
 	var unsure []categorizeItem
 	unanswered := map[string]bool{}
-	for index, itemVerdict := range verdicts {
-		if !itemVerdict.isAnswered {
-			unanswered[items[index].financeTransactionId] = true
+	var limit *llm.LimitError
+	for index, decision := range decisions {
+		item := items[index]
+		if decision.Err != nil {
+			if refusal, isLimit := llm.LimitOf(decision.Err); isLimit {
+				limit = refusal
+			}
+			log.Debugf("the decision model could not categorize finance transaction %q: %s", item.financeTransactionId, decision.Err)
 		}
-		if itemVerdict.isUnsure {
-			unsure = append(unsure, items[index])
+		if decision.Answer == nil {
+			unanswered[item.financeTransactionId] = true
+			unsure = append(unsure, item)
 			continue
 		}
-		decided = append(decided, *itemVerdict.answer)
+		answer := decision.Answer
+		if _, isChoice := choices[answer.Choice]; !isChoice || answer.Confidence < categorizeFloor {
+			unsure = append(unsure, item)
+			continue
+		}
+		decided = append(decided, categorizeAnswer{financeTransactionId: item.financeTransactionId, spendingCategoryId: answer.Choice, categorizationConfidence: &answer.Confidence})
 	}
 	return decided, unsure, unanswered, limit
 }
@@ -403,7 +324,7 @@ type categorizeChatAnswer struct {
 // whose spending category is one of the person's. Anything else in the
 // answer -- an id invented, another agent's -- is dropped here, before it
 // can reach the database.
-func (self *Agent) askSpendingCategories(ctx context.Context, run *Run, modelName string, batch []categorizeItem, spendingCategories []*models.SpendingCategory) ([]categorizeAnswer, error) {
+func (self *Service) askSpendingCategories(ctx context.Context, run *Run, modelName string, batch []categorizeItem, spendingCategories []*models.SpendingCategory) ([]categorizeAnswer, error) {
 	choices := spendingCategoryChoices(spendingCategories)
 	// Short labels rather than the stored ids, which a model copies back
 	// wrong more often than "t12".
@@ -422,22 +343,22 @@ func (self *Agent) askSpendingCategories(ctx context.Context, run *Run, modelNam
 			isOtherOffered = isOtherOffered || spendingCategory.IsOther
 		}
 	}
-	prompt, err := render("categorize.txt", map[string]any{
-		"PersonName":         personName(run.Owner),
+	prompt, err := run.Render("categorize.txt", map[string]any{
+		"PersonName":         run.PersonName,
 		"SpendingCategories": choiceLines,
 		"IsOtherOffered":     isOtherOffered,
-		"Transactions":       fenced(strings.Join(lines, "\n")),
+		"Transactions":       run.Fenced(strings.Join(lines, "\n")),
 	})
 	if err != nil {
 		return nil, err
 	}
-	thinking, err := self.oneShotOn(ctx, run, fmt.Sprintf("Categorizing %d finance transaction(s)", len(batch)), prompt, models.AgentJobCategorize, modelName)
+	thinking, err := run.Model.Ask(ctx, fmt.Sprintf("Categorizing %d finance transaction(s)", len(batch)), prompt, nil, models.AgentJobCategorize, "", modelName)
 	if err != nil {
 		return nil, err
 	}
-	answer := readModelAnswer[categorizeChatAnswer](thinking.Text, "categorizations")
+	answer := llm.ReadModelAnswer[categorizeChatAnswer](thinking.Text, "categorizations")
 	if !answer.IsValid {
-		return nil, errorprefix.Errorf("agent: the answer could not be read: %s", answer.Problem)
+		return nil, errorprefix.Errorf("financejobs: the answer could not be read: %s", answer.Problem)
 	}
 	var answers []categorizeAnswer
 	isAnswered := map[string]bool{}
@@ -450,19 +371,19 @@ func (self *Agent) askSpendingCategories(ctx context.Context, run *Run, modelNam
 		isAnswered[financeTransactionId] = true
 		answers = append(answers, categorizeAnswer{financeTransactionId: financeTransactionId, spendingCategoryId: spendingCategoryId})
 	}
-	self.retitle(ctx, run, thinking.Conversation, fmt.Sprintf("Categorized %d of %d finance transaction(s)", len(answers), len(batch)))
+	run.Model.Retitle(ctx, thinking.Conversation, fmt.Sprintf("Categorized %d of %d finance transaction(s)", len(answers), len(batch)))
 	return answers, nil
 }
 
 // writeCategorizations writes the answers as the categorize model's, and
 // says which finance transactions were written. One the person or a
 // spending rule got to first is left as it is.
-func (self *Agent) writeCategorizations(ctx context.Context, run *Run, answers []categorizeAnswer) ([]string, error) {
+func (self *Service) writeCategorizations(ctx context.Context, run *Run, answers []categorizeAnswer) ([]string, error) {
 	if len(answers) == 0 {
 		return nil, nil
 	}
 	var writtenIds []string
-	err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		writtenIds = nil
 		for _, answer := range answers {
 			current, err := tx.GetFinanceTransaction(run.Agent.ID, answer.financeTransactionId)

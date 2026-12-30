@@ -1,4 +1,4 @@
-package agent
+package financejobs
 
 import (
 	"context"
@@ -20,15 +20,15 @@ import (
 
 // QueueStatementReading queues the job that reads the transactions of an
 // uploaded picture or PDF and imports them.
-func (self *Agent) QueueStatementReading(tx db.Transaction, agentId, attachmentId string) (*models.AgentJob, error) {
-	return self.Enqueue(tx, models.AgentJobStatementPhoto, agentId, "", attachmentId)
+func (self *Service) QueueStatementReading(tx db.Transaction, agentId, attachmentId string) (*models.AgentJob, error) {
+	return self.jobs.Enqueue(tx, models.AgentJobStatementPhoto, agentId, "", attachmentId)
 }
 
 // rowAccounts are the agent's accounts rows are matched against when
 // nobody says which they are of: those of imported statements, and those a
 // provider syncs.
-func (self *Agent) rowAccounts(ctx context.Context, agentId string) (statementAccounts, providerAccounts []finance.ExistingStatementAccount, err error) {
-	err = self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+func (self *Service) rowAccounts(ctx context.Context, agentId string) (statementAccounts, providerAccounts []finance.ExistingStatementAccount, err error) {
+	err = self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		sources, err := tx.ListAgentSources(agentId)
 		if err != nil {
 			return err
@@ -72,7 +72,7 @@ func syncedAccountWhy(like []*finance.ExistingStatementAccount) string {
 // started from: the one account of imported statements at the
 // institution, of the kind and currency. Otherwise it says, for the
 // person, why nothing is imported.
-func (self *Agent) chooseHandedInAccount(ctx context.Context, agentId string, input *finance.TransactionRowsInput) (string, error) {
+func (self *Service) chooseHandedInAccount(ctx context.Context, agentId string, input *finance.TransactionRowsInput) (string, error) {
 	statementAccounts, providerAccounts, err := self.rowAccounts(ctx, agentId)
 	if err != nil {
 		return "", err
@@ -96,7 +96,7 @@ func (self *Agent) chooseHandedInAccount(ctx context.Context, agentId string, in
 // refuseRowsOfASyncedAccount refuses rows that would start an account of
 // imported statements beside one a provider already syncs, which they are
 // likely of: the same transactions would be counted in both.
-func (self *Agent) refuseRowsOfASyncedAccount(ctx context.Context, agentId string, check *finance.TransactionRowsCheck) error {
+func (self *Service) refuseRowsOfASyncedAccount(ctx context.Context, agentId string, check *finance.TransactionRowsCheck) error {
 	_, providerAccounts, err := self.rowAccounts(ctx, agentId)
 	if err != nil {
 		return err
@@ -109,7 +109,7 @@ func (self *Agent) refuseRowsOfASyncedAccount(ctx context.Context, agentId strin
 
 // postStatementReading posts to the person's feed what came of reading a
 // statement they handed in: the import, or why nothing was imported.
-func (self *Agent) postStatementReading(ctx context.Context, run *Run, attachment *models.AgentAttachment, imported *models.FinanceStatementImport, whyNothing string) error {
+func (self *Service) postStatementReading(ctx context.Context, run *Run, attachment *models.AgentAttachment, imported *models.FinanceStatementImport, whyNothing string) error {
 	card := &models.AgentFeedItem{
 		FeedItemKind: models.FeedItemUpdate, FeedSourceKind: models.FeedSourceAgent,
 		PictureSymbol: "list.bullet.rectangle", CoalesceKey: "statement:" + attachment.ID,
@@ -127,7 +127,7 @@ func (self *Agent) postStatementReading(ctx context.Context, run *Run, attachmen
 		card.Body = statementReadingDetails(imported)
 		card.FeedUrgency = models.FeedUrgencyToday
 	}
-	if _, _, err := self.PostFeedItem(ctx, &FeedPost{AgentID: run.Agent.ID, Item: card}); err != nil {
+	if err := run.Documents.Post(ctx, card); err != nil {
 		return err
 	}
 	log.Noticef("agent %q read the statement %q it was handed, and said what came of it in the feed", run.Agent.ID, attachment.ID)

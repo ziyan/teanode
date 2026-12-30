@@ -1,4 +1,4 @@
-package agent
+package financejobs
 
 import (
 	"context"
@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
@@ -155,127 +154,63 @@ const taxDocumentPdfPageCount = 4
 // everyPDFPage asks renderPDFPages for every page of a PDF.
 const everyPdfPage = math.MaxInt32
 
-// documentSource is what a job reading an uploaded document reads: the
+// DocumentSource is what a job reading an uploaded document reads: the
 // upload, and the text or the pictures to show the model, or why it
 // cannot.
-type documentSource struct {
-	attachment    *models.AgentAttachment
-	documentText  string
-	pictures      []llm.ContentPart
-	unreadableWhy string
+type DocumentSource struct {
+	IsImage       bool
+	Attachment    *models.AgentAttachment
+	DocumentText  string
+	Pictures      []llm.ContentPart
+	UnreadableWhy string
 }
 
-// readDocumentSource reads a job's upload out of storage: a picture as it
-// is, a PDF's text (its first pdfPageCount pages as pictures when it has
-// none), a text file's text. Nil when the upload is gone or not the
-// agent's.
-func (self *Agent) readDocumentSource(ctx context.Context, run *Run, attachmentId string, pdfPageCount int) (*documentSource, error) {
-	var attachment *models.AgentAttachment
-	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		attachment, err = tx.GetAgentAttachment(attachmentId)
-		return err
-	}); err != nil {
-		return nil, err
-	}
-	if attachment == nil || attachment.AgentID != run.Agent.ID {
-		return nil, nil
-	}
-	source := &documentSource{attachment: attachment}
-	if run.Storage() == nil {
-		return nil, errorprefix.Errorf("agent: there is no storage to read the document from")
-	}
-	content, err := run.Storage().GetFile(ctx, attachment.ID)
-	if err != nil {
-		return nil, errorprefix.Errorf("agent: the document cannot be read yet: %w", err)
-	}
-	switch {
-	case IsImageAttachment(attachment.ContentType):
-		if len(content) > attachmentImageBytes {
-			source.unreadableWhy = fmt.Sprintf("the picture is %s, larger than a model takes", formatBytes(int64(len(content))))
-			return source, nil
-		}
-		source.pictures = []llm.ContentPart{{Type: "image", MediaType: attachment.ContentType, Data: content}}
-	case isPdfContent(content):
-		text, err := readPdfText(ctx, content)
-		if errors.Is(err, ErrPDFReaderMissing) {
-			source.unreadableWhy = "this server cannot read PDFs, so upload a photo or a screenshot of it"
-			return source, nil
-		}
-		if err != nil {
-			source.unreadableWhy = "the PDF could not be read: " + errorprefix.ForPerson(err)
-			return source, nil
-		}
-		if strings.TrimSpace(text) != "" {
-			source.documentText = text
-			return source, nil
-		}
-		pages, err := renderPdfPages(ctx, content, pdfPageCount)
-		if err != nil {
-			source.unreadableWhy = "the PDF has no text and could not be rendered: " + errorprefix.ForPerson(err)
-			return source, nil
-		}
-		for _, page := range pages {
-			if len(page) <= attachmentImageBytes {
-				source.pictures = append(source.pictures, llm.ContentPart{Type: "image", MediaType: "image/png", Data: page})
-			}
-		}
-		if len(source.pictures) == 0 {
-			source.unreadableWhy = "the PDF has no text, and no page of it renders to a picture small enough for a model"
-		}
-	case utf8.Valid(content) && IsTextAttachment(attachment.Name, attachment.ContentType):
-		source.documentText = string(content)
-	default:
-		source.unreadableWhy = "it is not a PDF, a picture or a text file"
-	}
-	return source, nil
-}
-
-// runReadTaxDocument is the handler for a tax document job.
-func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
-	if unreadableWhy := self.receiptModelReady(run.Configuration()); unreadableWhy != "" {
+// RunReadTaxDocument is the handler for a tax document job.
+func (self *Service) RunReadTaxDocument(ctx context.Context, run *Run) error {
+	if unreadableWhy := run.Model.ReceiptModelReady(self.configuration()); unreadableWhy != "" {
 		return noteTaxDocumentRun(ctx, run, "the document", unreadableWhy)
 	}
-	source, err := self.readDocumentSource(ctx, run, run.Job.SubjectID, taxDocumentPdfPageCount)
+	source, err := run.Documents.ReadDocumentSource(ctx, run.Job.SubjectID, taxDocumentPdfPageCount)
 	if err != nil {
 		return err
 	}
 	if source == nil {
 		return nil // the upload is gone
 	}
-	sourceName := finance.MaskTaxpayerNumbers(source.attachment.Name)
-	if source.unreadableWhy != "" {
-		if err := self.postTaxReadingNothing(ctx, run, source.attachment, sourceName, source.unreadableWhy); err != nil {
+	sourceName := finance.MaskTaxpayerNumbers(source.Attachment.Name)
+	if source.UnreadableWhy != "" {
+		if err := self.postTaxReadingNothing(ctx, run, source.Attachment, sourceName, source.UnreadableWhy); err != nil {
 			return err
 		}
-		return noteTaxDocumentRun(ctx, run, sourceName, source.unreadableWhy)
+		return noteTaxDocumentRun(ctx, run, sourceName, source.UnreadableWhy)
 	}
-	prompt, err := render("read_tax_document.txt", map[string]any{
-		"PersonName": personName(run.Owner),
-		"IsPicture":  len(source.pictures) > 0,
-		"Document":   fenced(finance.MaskTaxpayerNumbers(source.documentText)),
+	prompt, err := run.Render("read_tax_document.txt", map[string]any{
+		"PersonName": run.PersonName,
+		"IsPicture":  len(source.Pictures) > 0,
+		"Document":   run.Fenced(finance.MaskTaxpayerNumbers(source.DocumentText)),
 	})
 	if err != nil {
 		return err
 	}
-	thinking, err := self.thinkAbout(ctx, run, "Reading the tax document "+sourceName, prompt, source.pictures, noTools, 1,
-		models.AgentJobTaxDocument, config.AgentWorkScan)
+	thinking, err := run.Model.Ask(ctx, "Reading the tax document "+sourceName, prompt, source.Pictures,
+		models.AgentJobTaxDocument, config.AgentWorkScan, "")
 	if err != nil {
 		return err
 	}
 	// The model read a picture's number unmasked and may have written it
 	// down; the run keeps no more of it than its last four digits.
 	if thinking.Conversation != nil {
-		if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 			_, err := tx.RedactAgentConversationMessages(thinking.Conversation.ID, finance.MaskTaxpayerNumbers)
 			return err
 		}); err != nil {
 			return err
 		}
 	}
-	answer := readModelAnswer[taxDocumentAnswer](thinking.Text, "documentKind")
+	answer := llm.ReadModelAnswer[taxDocumentAnswer](thinking.Text, "documentKind")
 	if !answer.IsValid {
-		self.retitle(ctx, run, thinking.Conversation, finance.MaskTaxpayerNumbers(fmt.Sprintf("Read %s, and could not tell what the answer said: %s", sourceName, answer.Problem)))
-		return self.postTaxReadingNothing(ctx, run, source.attachment, sourceName, "the reading could not be understood")
+		run.Model.Retitle(ctx, thinking.Conversation, finance.MaskTaxpayerNumbers(fmt.Sprintf("Read %s, and could not tell what the answer said: %s", sourceName, answer.Problem)))
+		return self.postTaxReadingNothing(ctx, run, source.Attachment, sourceName, "the reading could not be understood")
 	}
 	// whyNothing is why nothing was recorded, empty when something was.
 	var title, whyNothing string
@@ -283,8 +218,8 @@ func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
 	case documentKind == "statement":
 		// A statement of an account's transactions handed in as a tax
 		// document is imported as the statement it is.
-		if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
-			_, err := self.QueueStatementReading(tx, run.Agent.ID, source.attachment.ID)
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+			_, err := self.QueueStatementReading(tx, run.Agent.ID, source.Attachment.ID)
 			return err
 		}); err != nil {
 			return err
@@ -292,7 +227,7 @@ func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
 		title = fmt.Sprintf("Read %s: a statement of transactions, not a tax document, so it was handed on to be imported", sourceName)
 	case documentKind == "paystub" && answer.Value.Paystub != nil:
 		paystub := answer.Value.Paystub.paystub()
-		paystub.AgentAttachmentID = source.attachment.ID
+		paystub.AgentAttachmentID = source.Attachment.ID
 		// Nobody is here to ask whether a paystub that does not add up
 		// should be kept, so it is kept, marked for the person to see.
 		recorded, err := self.RecordPaystub(ctx, run.Agent, paystub, true)
@@ -307,7 +242,7 @@ func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
 		title = paystubRunTitle(recorded)
 	case (documentKind == "w2" || documentKind == "w-2" || documentKind == "w2c" || documentKind == "w-2c") && answer.Value.TaxForm != nil:
 		taxForm := answer.Value.TaxForm.taxForm()
-		taxForm.AgentAttachmentID, taxForm.AgentJobID = source.attachment.ID, run.Job.ID
+		taxForm.AgentAttachmentID, taxForm.AgentJobID = source.Attachment.ID, run.Job.ID
 		recorded, err := self.RecordTaxForm(ctx, run.Agent, taxForm)
 		if isTaxDocumentRefusal(err) {
 			reason := errorprefix.ForPerson(err)
@@ -319,8 +254,8 @@ func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
 		}
 		title = taxFormRunTitle(recorded)
 		// A file read as a W-2 holds no 1099s any more.
-		if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
-			return tx.DeleteFinanceTaxFormsOfAttachment(run.Agent.ID, source.attachment.ID, []models.TaxFormKind{recorded.TaxFormKind})
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+			return tx.DeleteFinanceTaxFormsOfAttachment(run.Agent.ID, source.Attachment.ID, []models.TaxFormKind{recorded.TaxFormKind})
 		}); err != nil {
 			return err
 		}
@@ -337,7 +272,7 @@ func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
 				continue
 			}
 			taxForm := formAnswer.taxForm()
-			taxForm.AgentAttachmentID, taxForm.AgentJobID = source.attachment.ID, run.Job.ID
+			taxForm.AgentAttachmentID, taxForm.AgentJobID = source.Attachment.ID, run.Job.ID
 			// One file keeps one form of each kind: a statement of two
 			// accounts with a 1099-DIV each keeps the first, and says so,
 			// rather than the second quietly taking its place.
@@ -361,8 +296,8 @@ func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
 		// reading a file again replaces what was read out of it; when
 		// nothing could be recorded, what was there stays.
 		if len(keptKinds) > 0 {
-			if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
-				return tx.DeleteFinanceTaxFormsOfAttachment(run.Agent.ID, source.attachment.ID, keptKinds)
+			if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+				return tx.DeleteFinanceTaxFormsOfAttachment(run.Agent.ID, source.Attachment.ID, keptKinds)
 			}); err != nil {
 				return err
 			}
@@ -379,9 +314,9 @@ func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
 		title = fmt.Sprintf("Read %s: not a paystub, a W-2, a 1099 or a 1098, so nothing was recorded (%s)", sourceName, finance.MaskTaxpayerNumbers(why))
 		whyNothing = "it is not a paystub, a W-2, a 1099 or a 1098: " + why
 	}
-	self.retitle(ctx, run, thinking.Conversation, finance.MaskTaxpayerNumbers(title))
+	run.Model.Retitle(ctx, thinking.Conversation, finance.MaskTaxpayerNumbers(title))
 	if whyNothing != "" {
-		return self.postTaxReadingNothing(ctx, run, source.attachment, sourceName, whyNothing)
+		return self.postTaxReadingNothing(ctx, run, source.Attachment, sourceName, whyNothing)
 	}
 	return nil
 }
@@ -391,7 +326,7 @@ func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
 // were told it shows under taxes once read, and are waiting to see it. A
 // copy of a backed-up photo was nobody's handing in, and is only noted in
 // its run.
-func (self *Agent) postTaxReadingNothing(ctx context.Context, run *Run, attachment *models.AgentAttachment, sourceName, whyNothing string) error {
+func (self *Service) postTaxReadingNothing(ctx context.Context, run *Run, attachment *models.AgentAttachment, sourceName, whyNothing string) error {
 	if attachment.PhotoID != "" {
 		return nil
 	}
@@ -401,7 +336,7 @@ func (self *Agent) postTaxReadingNothing(ctx context.Context, run *Run, attachme
 		Title: "Nothing was recorded from " + sourceName,
 		Body:  finance.MaskTaxpayerNumbers(upperFirst(strings.TrimSuffix(strings.TrimSpace(whyNothing), ".")) + "."),
 	}
-	if _, _, err := self.PostFeedItem(ctx, &FeedPost{AgentID: run.Agent.ID, Item: card}); err != nil {
+	if err := run.Documents.Post(ctx, card); err != nil {
 		return err
 	}
 	log.Noticef("agent %q recorded nothing from the tax document %q it was handed, and said so in the feed", run.Agent.ID, attachment.ID)
@@ -417,10 +352,7 @@ func isTaxDocumentRefusal(err error) bool {
 // noteTaxDocumentRun records a tax document job that read nothing, saying
 // why.
 func noteTaxDocumentRun(ctx context.Context, run *Run, sourceName, unreadableWhy string) error {
-	return run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
-		_, err := noteRun(tx, run, fmt.Sprintf("Did not read %s: %s", sourceName, unreadableWhy))
-		return err
-	})
+	return run.Documents.Note(ctx, fmt.Sprintf("Did not read %s: %s", sourceName, unreadableWhy))
 }
 
 // paystubRunTitle says in a line what a tax document job recorded.

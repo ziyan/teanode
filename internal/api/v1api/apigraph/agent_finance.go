@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/finance/rates"
+	"github.com/ziyan/teanode/internal/financejobs"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/graphapi"
@@ -1052,20 +1053,6 @@ func ownFinanceSource(tx db.Transaction, found *models.Agent, sourceId string) (
 	return source, nil
 }
 
-// financeCredentialOf opens a finance source's credential.
-func (self *graph) financeCredentialOf(tx db.Transaction, worker *agent.Agent, source *models.AgentKnowledgeSource) (string, error) {
-	secrets, err := tx.ListAgentSourceSecrets(source.ID)
-	if err != nil {
-		return "", err
-	}
-	for _, secret := range secrets {
-		if secret.Key == models.FinanceCredentialSecretKey && secret.Value != "" {
-			return worker.OpenSecret(secret.Value)
-		}
-	}
-	return "", fmt.Errorf("%w: this finance source has no credential; delete it and link the institution again", api.ErrInvalidArguments)
-}
-
 func (self *graph) CreateFinanceLinkToken(ctx context.Context, arguments CreateFinanceLinkTokenArguments) (*FinanceLinkTokenView, error) {
 	_, found, err := self.requireAgentPerson(ctx)
 	if err != nil {
@@ -1075,7 +1062,7 @@ func (self *graph) CreateFinanceLinkToken(ctx context.Context, arguments CreateF
 		return nil, err
 	}
 	configuration := self.config.Current()
-	credentialForRepair := ""
+	var linkToken string
 	sourceId := strings.TrimSpace(arguments.SourceID)
 	if sourceId != "" {
 		tx := self.writing(ctx)
@@ -1090,19 +1077,25 @@ func (self *graph) CreateFinanceLinkToken(ctx context.Context, arguments CreateF
 		if worker == nil {
 			return nil, agent.ErrUnavailable
 		}
-		if credentialForRepair, err = self.financeCredentialOf(tx, worker, source); err != nil {
+		linkToken, err = worker.RepairFinanceLinkToken(ctx, tx, source, func() (financejobs.Linker, error) {
+			return newFinanceLinker(configuration)
+		})
+		if errors.Is(err, financejobs.ErrMissingCredential) {
+			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
+		}
+		if err != nil {
 			return nil, err
 		}
-	}
-	linker, err := newFinanceLinker(configuration)
-	if err != nil {
-		return nil, err
-	}
-	// The agent's id is the person reference Plaid is given: stable, and
-	// saying nothing about who the person is.
-	linkToken, err := linker.CreateLinkToken(ctx, found.ID, credentialForRepair)
-	if err != nil {
-		return nil, err
+	} else {
+		linker, err := newFinanceLinker(configuration)
+		if err != nil {
+			return nil, err
+		}
+		// The agent's id is stable and says nothing about the person.
+		linkToken, err = linker.CreateLinkToken(ctx, found.ID, "")
+		if err != nil {
+			return nil, err
+		}
 	}
 	return &FinanceLinkTokenView{LinkToken: linkToken, SourceID: sourceId}, nil
 }
@@ -1158,7 +1151,7 @@ func (self *graph) CompleteFinanceLink(ctx context.Context, arguments CompleteFi
 		removeContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), financeRemoveTimeout)
 		defer cancel()
 		if removeErr := linker.Remove(removeContext, credential); removeErr != nil {
-			log.Warningf("a Plaid link for agent %q could not be kept and could not be ended at Plaid: %s", found.ID, removeErr)
+			log.Warningf("a Plaid link for agent %q could not be kept and could not be ended at Plaid: %s", found.ID, strings.ReplaceAll(removeErr.Error(), credential, "the credential"))
 		}
 		return nil, err
 	}

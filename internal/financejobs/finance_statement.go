@@ -1,4 +1,4 @@
-package agent
+package financejobs
 
 import (
 	"context"
@@ -24,7 +24,6 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
-	"github.com/ziyan/teanode/internal/util/security"
 )
 
 // Imported statements: OFX files a person mails to their statement import
@@ -57,10 +56,6 @@ const (
 	// statementSourceName is what the statement finance source is called.
 	statementSourceName = "Imported statements"
 
-	// statementNoticeRetry is how long a statement's notice waits when a
-	// turn is running in the conversation it is told in.
-	statementNoticeRetry = time.Minute
-
 	// statementMailImportsKept is how many mailed imports the statement
 	// source remembers by the message they came from: enough for every
 	// job whose notice is still waiting, and small enough to keep in the
@@ -87,7 +82,7 @@ type StatementFile struct {
 }
 
 // errStatementImportOff is the statement source switched off.
-var errStatementImportOff = errorprefix.New("agent: importing statements is switched off; switch the Imported statements source on to import again")
+var errStatementImportOff = errorprefix.New("financejobs: importing statements is switched off; switch the Imported statements source on to import again")
 
 // IsStatementSource says a source is the finance source of imported
 // statements.
@@ -95,8 +90,8 @@ func IsStatementSource(source *models.AgentKnowledgeSource) bool {
 	return source != nil && source.Kind == models.SourceFinance && source.Specification.Type == string(finance.ProviderKindStatement)
 }
 
-// findStatementSource is the agent's statement source, or nil.
-func findStatementSource(tx db.Transaction, agentId string) (*models.AgentKnowledgeSource, error) {
+// FindStatementSource is the agent's statement source, or nil.
+func FindStatementSource(tx db.Transaction, agentId string) (*models.AgentKnowledgeSource, error) {
 	sources, err := tx.ListAgentSources(agentId)
 	if err != nil {
 		return nil, err
@@ -122,11 +117,11 @@ func newStatementToken() (string, error) {
 // import token and account key the first time it is asked for, in a
 // transaction of its own so it is there for whatever asks next. Two asking
 // at once make one: the second finds the first's.
-func (self *Agent) EnsureStatementSource(ctx context.Context, agentRow *models.Agent) (*models.AgentKnowledgeSource, error) {
+func (self *Service) EnsureStatementSource(ctx context.Context, agentRow *models.Agent) (*models.AgentKnowledgeSource, error) {
 	var source *models.AgentKnowledgeSource
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		var err error
-		if source, err = findStatementSource(tx, agentRow.ID); err != nil || source != nil {
+		if source, err = FindStatementSource(tx, agentRow.ID); err != nil || source != nil {
 			return err
 		}
 		token, err := newStatementToken()
@@ -137,11 +132,11 @@ func (self *Agent) EnsureStatementSource(ctx context.Context, agentRow *models.A
 		if _, err := rand.Read(accountKey); err != nil {
 			return err
 		}
-		sealedToken, err := self.SealSecret(token)
+		sealedToken, err := self.secrets.SealSecret(token)
 		if err != nil {
 			return err
 		}
-		sealedAccountKey, err := self.SealSecret(statementTokenEncoding.EncodeToString(accountKey))
+		sealedAccountKey, err := self.secrets.SealSecret(statementTokenEncoding.EncodeToString(accountKey))
 		if err != nil {
 			return err
 		}
@@ -169,8 +164,8 @@ func (self *Agent) EnsureStatementSource(ctx context.Context, agentRow *models.A
 	// Made by somebody else between the look and the insert: the unique
 	// index on the agent's statement source refused the second.
 	var found *models.AgentKnowledgeSource
-	if readErr := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		found, err = findStatementSource(tx, agentRow.ID)
+	if readErr := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		found, err = FindStatementSource(tx, agentRow.ID)
 		return err
 	}); readErr == nil && found != nil {
 		return found, nil
@@ -178,23 +173,27 @@ func (self *Agent) EnsureStatementSource(ctx context.Context, agentRow *models.A
 	return nil, err
 }
 
+func (self *Service) StatementToken(tx db.Transaction, source *models.AgentKnowledgeSource) (string, error) {
+	return self.statementSecret(tx, source, models.FinanceStatementTokenSecretKey)
+}
+
 // statementSecret opens one of the statement source's secrets.
-func (self *Agent) statementSecret(tx db.Transaction, source *models.AgentKnowledgeSource, key string) (string, error) {
+func (self *Service) statementSecret(tx db.Transaction, source *models.AgentKnowledgeSource, key string) (string, error) {
 	secrets, err := tx.ListAgentSourceSecrets(source.ID)
 	if err != nil {
 		return "", err
 	}
 	for _, secret := range secrets {
 		if secret.Key == key && secret.Value != "" {
-			return self.OpenSecret(secret.Value)
+			return self.secrets.OpenSecret(secret.Value)
 		}
 	}
-	return "", errorprefix.Errorf("agent: the statement source has no %s; delete it and it is made again", key)
+	return "", errorprefix.Errorf("financejobs: the statement source has no %s; delete it and it is made again", key)
 }
 
 // statementAccountKey is the key the statement source's account
 // identifiers are hashed with.
-func (self *Agent) statementAccountKey(tx db.Transaction, source *models.AgentKnowledgeSource) ([]byte, error) {
+func (self *Service) statementAccountKey(tx db.Transaction, source *models.AgentKnowledgeSource) ([]byte, error) {
 	encoded, err := self.statementSecret(tx, source, models.FinanceStatementAccountKeySecretKey)
 	if err != nil {
 		return nil, err
@@ -207,8 +206,8 @@ func (self *Agent) statementAccountKey(tx db.Transaction, source *models.AgentKn
 // statements- and the token, at that address's domain. Empty when the
 // person has no mailbox with an address, since there is then nothing for
 // the address to be delivered into.
-func (self *Agent) StatementImportAddress(tx db.Transaction, owner *models.User, source *models.AgentKnowledgeSource) (string, error) {
-	token, err := self.statementSecret(tx, source, models.FinanceStatementTokenSecretKey)
+func (self *Service) StatementImportAddress(tx db.Transaction, owner *models.User, source *models.AgentKnowledgeSource) (string, error) {
+	token, err := self.StatementToken(tx, source)
 	if err != nil {
 		return "", err
 	}
@@ -258,9 +257,9 @@ func lockStatementAccount(tx db.Transaction, agentId, financeAccountId string) (
 // RenameStatementAccount gives an account of imported statements the
 // person's own name, the last digits of its number, or both, which later
 // imports keep.
-func (self *Agent) RenameStatementAccount(ctx context.Context, agentRow *models.Agent, financeAccountId string, rename db.FinanceAccountRename) (*models.FinanceAccount, error) {
+func (self *Service) RenameStatementAccount(ctx context.Context, agentRow *models.Agent, financeAccountId string, rename db.FinanceAccountRename) (*models.FinanceAccount, error) {
 	var renamed *models.FinanceAccount
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		account, err := lockStatementAccount(tx, agentRow.ID, financeAccountId)
 		if err != nil {
 			return err
@@ -277,9 +276,9 @@ func (self *Agent) RenameStatementAccount(ctx context.Context, agentRow *models.
 // the other side is paired with what remains, or given the provider
 // category mapping and the spending rules again, and left to the
 // categorize job when nothing places it.
-func (self *Agent) DeleteStatementAccount(ctx context.Context, agentRow *models.Agent, financeAccountId string) (*db.FinanceAccountDeleted, error) {
+func (self *Service) DeleteStatementAccount(ctx context.Context, agentRow *models.Agent, financeAccountId string) (*db.FinanceAccountDeleted, error) {
 	var deleted *db.FinanceAccountDeleted
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		account, err := lockStatementAccount(tx, agentRow.ID, financeAccountId)
 		if err != nil {
 			return err
@@ -307,7 +306,7 @@ func (self *Agent) DeleteStatementAccount(ctx context.Context, agentRow *models.
 		if err != nil || len(uncategorized) == 0 {
 			return err
 		}
-		_, err = self.Enqueue(tx, models.AgentJobCategorize, agentRow.ID, "", agentRow.ID)
+		_, err = self.jobs.Enqueue(tx, models.AgentJobCategorize, agentRow.ID, "", agentRow.ID)
 		return err
 	})
 	return deleted, err
@@ -315,7 +314,7 @@ func (self *Agent) DeleteStatementAccount(ctx context.Context, agentRow *models.
 
 // RegenerateStatementImportToken gives the statement source a new token,
 // which ends the old import address at once.
-func (self *Agent) RegenerateStatementImportToken(ctx context.Context, agentRow *models.Agent) (*models.AgentKnowledgeSource, error) {
+func (self *Service) RegenerateStatementImportToken(ctx context.Context, agentRow *models.Agent) (*models.AgentKnowledgeSource, error) {
 	source, err := self.EnsureStatementSource(ctx, agentRow)
 	if err != nil {
 		return nil, err
@@ -324,11 +323,11 @@ func (self *Agent) RegenerateStatementImportToken(ctx context.Context, agentRow 
 	if err != nil {
 		return nil, err
 	}
-	sealed, err := self.SealSecret(token)
+	sealed, err := self.secrets.SealSecret(token)
 	if err != nil {
 		return nil, err
 	}
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		if _, err := tx.LockAgentSource(agentRow.ID, source.ID); err != nil {
 			return err
 		}
@@ -344,22 +343,22 @@ func (self *Agent) RegenerateStatementImportToken(ctx context.Context, agentRow 
 // the agent is on, finance is offered, the person's agent is active and
 // their statement source is switched on. Asked inside the delivery
 // transaction, so it reads and decides and nothing more.
-func (self *Agent) IsStatementImportToken(tx db.Transaction, mailbox *models.Mailbox, token string) bool {
+func (self *Service) IsStatementImportToken(tx db.Transaction, mailbox *models.Mailbox, token string) bool {
 	token = strings.ToLower(strings.TrimSpace(token))
 	if mailbox == nil || token == "" {
 		return false
 	}
 	// Statements need nothing of the operator's own, and ride on finance
 	// being offered at all.
-	configuration := self.settings.Configuration()
-	if !configuration.Agent.Enabled || !isFinanceOffered(configuration) {
+	configuration := self.configuration()
+	if !configuration.Agent.Enabled || !IsFinanceOffered(configuration) {
 		return false
 	}
 	agentRow, err := tx.GetAgentByUser(mailbox.UserID)
 	if err != nil || agentRow == nil || !agentRow.Active() {
 		return false
 	}
-	source, err := findStatementSource(tx, agentRow.ID)
+	source, err := FindStatementSource(tx, agentRow.ID)
 	if err != nil || source == nil || !source.Enabled {
 		return false
 	}
@@ -373,13 +372,13 @@ func (self *Agent) IsStatementImportToken(tx db.Transaction, mailbox *models.Mai
 // OnStatementDelivery is the delivery hook for a message that reached a
 // statement import address, already filed: it queues the import, in the
 // delivery transaction, and does nothing else there.
-func (self *Agent) OnStatementDelivery(tx db.Transaction, mailbox *models.Mailbox, item *models.MailboxItem, mail *models.Mail) {
+func (self *Service) OnStatementDelivery(tx db.Transaction, mailbox *models.Mailbox, item *models.MailboxItem, mail *models.Mail) {
 	agentRow, err := tx.GetAgentByUser(mailbox.UserID)
 	if err != nil || agentRow == nil {
 		log.Warningf("cannot find the agent to import the statement in message %q: %v", mail.ID, err)
 		return
 	}
-	if _, err := self.Enqueue(tx, models.AgentJobStatementImport, agentRow.ID, mailbox.ID, mail.ID); err != nil {
+	if _, err := self.jobs.Enqueue(tx, models.AgentJobStatementImport, agentRow.ID, mailbox.ID, mail.ID); err != nil {
 		log.Warningf("cannot queue the import of the statement in message %q: %s", mail.ID, err)
 	}
 }
@@ -478,7 +477,7 @@ func (self whitespaceDroppingReader) Read(buffer []byte) (int, error) {
 // the import job to know it has done this one already, and agentJobId the
 // job importing them, remembered on the transactions it inserts; empty
 // for a person's own upload.
-func (self *Agent) ImportStatementFiles(ctx context.Context, agentRow *models.Agent, owner *models.User, files []*StatementFile, origin models.StatementImportOrigin, mailId, agentJobId string) (*models.FinanceStatementImport, error) {
+func (self *Service) ImportStatementFiles(ctx context.Context, agentRow *models.Agent, owner *models.User, files []*StatementFile, origin models.StatementImportOrigin, mailId, agentJobId string) (*models.FinanceStatementImport, error) {
 	source, err := self.EnsureStatementSource(ctx, agentRow)
 	if err != nil {
 		return nil, err
@@ -542,7 +541,7 @@ func (self *Agent) ImportStatementFiles(ctx context.Context, agentRow *models.Ag
 // rows at once cannot both find them new. A refusal the second time is
 // returned as the first is, and leaves the source's last import as it
 // was.
-func (self *Agent) ImportTransactionRows(ctx context.Context, agentRow *models.Agent, owner *models.User, check *finance.TransactionRowsCheck, agentJobId string) (*models.FinanceStatementImport, error) {
+func (self *Service) ImportTransactionRows(ctx context.Context, agentRow *models.Agent, owner *models.User, check *finance.TransactionRowsCheck, agentJobId string) (*models.FinanceStatementImport, error) {
 	if _, err := self.PreviewTransactionRows(ctx, agentRow, owner, check); err != nil {
 		return nil, err
 	}
@@ -550,11 +549,16 @@ func (self *Agent) ImportTransactionRows(ctx context.Context, agentRow *models.A
 	if err != nil {
 		return nil, err
 	}
+	return self.ImportPreviewedTransactionRows(ctx, agentRow, owner, source, check, agentJobId)
+}
+
+// ImportPreviewedTransactionRows checks the plan again under the source lock.
+func (self *Service) ImportPreviewedTransactionRows(ctx context.Context, agentRow *models.Agent, owner *models.User, source *models.AgentKnowledgeSource, check *finance.TransactionRowsCheck, agentJobId string) (*models.FinanceStatementImport, error) {
 	result := &models.FinanceStatementImport{
 		ImportedAt: time.Now(), StatementImportOrigin: models.StatementImportOriginTransactionRows, StatementFileNames: []string{},
 		FinanceAccountIDs: []string{}, FinanceAccountNames: []string{},
 	}
-	location := Location(owner)
+	location := self.jobs.Location(owner)
 	builds := []statementBuild{{statementName: "the transactions", build: func(tx db.Transaction, locked *models.AgentKnowledgeSource, accountKey []byte, existingAccounts []finance.ExistingStatementAccount) (*finance.StatementImport, error) {
 		plan, err := planTransactionRows(tx, agentRow.ID, locked, accountKey, existingAccounts, check, location)
 		if err != nil {
@@ -574,10 +578,10 @@ var previewAccountKey = []byte("transaction rows preview")
 // same rows, writing nothing: not even the statement source is made. A
 // refusal of the account, or of the source switched off, wraps
 // finance.ErrTransactionRowsRefused.
-func (self *Agent) PreviewTransactionRows(ctx context.Context, agentRow *models.Agent, owner *models.User, check *finance.TransactionRowsCheck) (*finance.TransactionRowsPlan, error) {
+func (self *Service) PreviewTransactionRows(ctx context.Context, agentRow *models.Agent, owner *models.User, check *finance.TransactionRowsCheck) (*finance.TransactionRowsPlan, error) {
 	var plan *finance.TransactionRowsPlan
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-		source, err := findStatementSource(tx, agentRow.ID)
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		source, err := FindStatementSource(tx, agentRow.ID)
 		if err != nil {
 			return err
 		}
@@ -594,7 +598,7 @@ func (self *Agent) PreviewTransactionRows(ctx context.Context, agentRow *models.
 				return err
 			}
 		}
-		plan, err = planTransactionRows(tx, agentRow.ID, source, accountKey, existingAccounts, check, Location(owner))
+		plan, err = planTransactionRows(tx, agentRow.ID, source, accountKey, existingAccounts, check, self.jobs.Location(owner))
 		return err
 	})
 	return plan, err
@@ -733,18 +737,18 @@ type statementBuild struct {
 // importStatements writes each statement into the statement source under
 // its lock, records the import in the source's cursor (and by mailId, for
 // a mailed one), and runs what follows a sync.
-func (self *Agent) importStatements(ctx context.Context, agentRow *models.Agent, owner *models.User, source *models.AgentKnowledgeSource,
+func (self *Service) importStatements(ctx context.Context, agentRow *models.Agent, owner *models.User, source *models.AgentKnowledgeSource,
 	result *models.FinanceStatementImport, failures []string, builds []statementBuild, mailId, agentJobId string) (*models.FinanceStatementImport, error) {
-	today := time.Now().In(Location(owner)).Format(time.DateOnly)
+	today := time.Now().In(self.jobs.Location(owner)).Format(time.DateOnly)
 	merged := &db.FinanceSyncApplied{FinanceTransactionIDsToCategorize: []string{}, InsertedFinanceTransactionIDs: []string{}}
 	isImported := false
-	err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		locked, err := tx.LockAgentSource(agentRow.ID, source.ID)
 		if err != nil {
 			return err
 		}
 		if locked == nil {
-			return errorprefix.New("agent: the statement source was deleted while importing")
+			return errorprefix.New("financejobs: the statement source was deleted while importing")
 		}
 		source = locked
 		cursor := map[string]any{}
@@ -852,8 +856,8 @@ func (self *Agent) importStatements(ctx context.Context, agentRow *models.Agent,
 		// rules, the provider category mapping, the categorize job and
 		// budget alert candidates. Failing here leaves the rows written,
 		// and the next import repeats it.
-		run := &Run{Agent: agentRow, Owner: owner, settings: self.settings}
-		if err := self.afterFinanceSync(ctx, run, source, merged, today, true, false); err != nil {
+		run := &Run{Agent: agentRow, Owner: owner}
+		if err := self.AfterFinanceSync(ctx, run, source, merged, today, true, false); err != nil {
 			log.Warningf("statements were imported for agent %q, but what follows an import failed: %s", agentRow.ID, err)
 		}
 	}
@@ -942,41 +946,35 @@ func decodeStatementImport(value any) *models.FinanceStatementImport {
 	return result
 }
 
-// runStatementImport is the job a message at the import address queues:
-// read its OFX files, import them, and tell the person what came of it.
-func (self *Agent) runStatementImport(ctx context.Context, run *Run) error {
+func (self *Service) ImportStatementMail(ctx context.Context, run *Run) (*models.FinanceStatementImport, error) {
 	mailId := run.Job.SubjectID
 	var mail *models.Mail
 	var source *models.AgentKnowledgeSource
-	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if mail, err = tx.GetMail(mailId, nil); err != nil {
 			return err
 		}
-		source, err = findStatementSource(tx, run.Agent.ID)
+		source, err = FindStatementSource(tx, run.Agent.ID)
 		return err
 	}); err != nil {
-		return err
+		return nil, err
 	}
 	if mail == nil || source == nil {
-		return nil
+		return nil, nil
 	}
 	result := statementMailImport(source, mailId)
 	if result == nil {
-		headers, body, err := run.Storage().Get(ctx, mailId)
+		headers, body, err := self.files.Get(ctx, mailId)
 		if err != nil {
 			// The message is stored just after the delivery commits; a
 			// job that runs first tries again on the ladder.
-			return errorprefix.Errorf("agent: the message with the statement cannot be read yet: %w", err)
+			return nil, errorprefix.Errorf("financejobs: the message with the statement cannot be read yet: %w", err)
 		}
 		if result, err = self.ImportStatementFiles(ctx, run.Agent, run.Owner, StatementFilesOf(headers, body), models.StatementImportOriginMail, mailId, run.Job.ID); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	err := self.tellStatementImport(ctx, run, result)
-	if errors.Is(err, errTurnRunning) {
-		return &Deferral{Until: time.Now().Add(statementNoticeRetry), Reason: "a turn is running in the conversation the statement's notice goes to"}
-	}
-	return err
+	return result, nil
 }
 
 // StatementImportSummary is what an import did, in a sentence for the
@@ -1017,62 +1015,4 @@ func countOf(count int, singular, plural string) string {
 		return "1 " + singular
 	}
 	return fmt.Sprintf("%d %s", count, plural)
-}
-
-// tellStatementImport says what a mailed statement's import did, in the
-// person's main conversation, the way an alert is said: a line marking it
-// as the agent's own and the sentence after it, written while no turn
-// runs, then heard by the drawer as a turn's events would be. Not through
-// the alert decision, which may stay quiet: the person sent the statement
-// and is waiting to hear whether it arrived.
-func (self *Agent) tellStatementImport(ctx context.Context, run *Run, result *models.FinanceStatementImport) error {
-	checkIn := models.AlertMarker + " A statement arrived at " + personName(run.Owner) + "'s statement import address and was read; you told them what came of it. This is not the person speaking. What you said follows."
-	return self.tellMailImport(ctx, run, checkIn, StatementImportSummary(result))
-}
-
-// tellMailImport says what came of files mailed to one of the person's
-// import addresses, as tellStatementImport says it: checkIn marks it as
-// the agent's own, and summary is what the person reads.
-func (self *Agent) tellMailImport(ctx context.Context, run *Run, checkIn, summary string) error {
-	return self.tellAgent(ctx, run.Database(), run.Agent.ID, checkIn, summary)
-}
-
-// tellAgent appends a pair of messages to the main conversation of an agent
-// and publishes them: checkIn, an alert-marked user line saying why the
-// agent is speaking, and summary, what the agent says. It is written while
-// no turn runs, errTurnRunning when one does.
-func (self *Agent) tellAgent(ctx context.Context, database db.Database, agentId, checkIn, summary string) error {
-	var conversation *models.AgentConversation
-	if err := database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		conversation, err = personsConversation(tx, agentId, "")
-		return err
-	}); err != nil {
-		return err
-	}
-	isWritten, err := self.whileNoTurnRuns(conversation.ID, func() error {
-		return database.TransactionContext(ctx, func(tx db.Transaction) error {
-			if _, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: conversation.ID, Role: "user", Content: checkIn}); err != nil {
-				return err
-			}
-			_, err := tx.AppendAgentMessage(&models.AgentMessage{ConversationID: conversation.ID, Role: "assistant", Content: summary})
-			return err
-		})
-	})
-	if err != nil {
-		return err
-	}
-	if !isWritten {
-		return errTurnRunning
-	}
-	runId := security.NewULID()
-	at := time.Now()
-	for sequence, event := range []Event{
-		{Kind: EventAsked, Text: checkIn, Note: alertSurface},
-		{Kind: EventMessage, Text: summary},
-		{Kind: EventDone},
-	} {
-		event.RunID, event.ConversationID, event.Sequence, event.At = runId, conversation.ID, sequence, at
-		self.publish(event, true)
-	}
-	return nil
 }

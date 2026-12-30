@@ -162,8 +162,8 @@ func TestReceiptJobReadsPDFAsText(t *testing.T) {
 	if err != nil || !strings.Contains(text, "TOOTHPASTE 6.99 T") {
 		t.Fatalf("ReadAttachmentText reads the PDF from storage: %q %v", text, err)
 	}
-	source, err := fixture.worker.readReceiptSource(t.Context(), fixture.receiptJobRun(nil, attachment.ID), attachment.ID)
-	if err != nil || source == nil || source.unreadableWhy != "" || len(source.pictures) != 0 || !strings.Contains(source.receiptText, "TOOTHPASTE 6.99 T") {
+	source, err := fixture.worker.financeRun(fixture.receiptJobRun(nil, attachment.ID)).Documents.ReadReceiptSource(t.Context(), attachment.ID)
+	if err != nil || source == nil || source.UnreadableWhy != "" || len(source.Pictures) != 0 || !strings.Contains(source.ReceiptText, "TOOTHPASTE 6.99 T") {
 		t.Fatalf("the PDF is read as text, not pictures: %+v %v", source, err)
 	}
 	if err := fixture.worker.runReadReceipt(t.Context(), fixture.receiptJobRun(nil, attachment.ID)); err != nil {
@@ -193,8 +193,8 @@ func TestReceiptJobShowsAScannedPDFAsPictures(t *testing.T) {
 	if err := fixture.worker.settings.Storage.PutFile(t.Context(), attachment.ID, content); err != nil {
 		t.Fatalf("PutFile: %s", err)
 	}
-	source, err := fixture.worker.readReceiptSource(t.Context(), fixture.receiptJobRun(nil, attachment.ID), attachment.ID)
-	if err != nil || source == nil || source.unreadableWhy != "" || len(source.pictures) != 1 || source.pictures[0].MediaType != "image/png" {
+	source, err := fixture.worker.financeRun(fixture.receiptJobRun(nil, attachment.ID)).Documents.ReadReceiptSource(t.Context(), attachment.ID)
+	if err != nil || source == nil || source.UnreadableWhy != "" || len(source.Pictures) != 1 || source.Pictures[0].MediaType != "image/png" {
 		t.Fatalf("the scan is shown as one picture: %+v %v", source, err)
 	}
 }
