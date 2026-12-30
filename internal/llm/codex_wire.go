@@ -253,7 +253,9 @@ func codexContentOf(message *ChatMessage) ([]codexContent, error) {
 				ImageURL: "data:" + part.MediaType + ";base64," + base64.StdEncoding.EncodeToString(part.Data),
 			})
 		default:
-			content = append(content, codexContent{Type: "input_text", Text: part.Text})
+			if part.Text != "" {
+				content = append(content, codexContent{Type: "input_text", Text: part.Text})
+			}
 		}
 	}
 	return content, nil
