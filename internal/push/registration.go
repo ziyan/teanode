@@ -59,7 +59,7 @@ const registrationLabel = "teanode push relay: registrations"
 
 // Sealer seals and opens registrations.
 type Sealer struct {
-	keyID string
+	keyId string
 	box   *secretbox.Box
 }
 
@@ -90,7 +90,7 @@ func NewSealerFromSecret(keyId string, secret []byte) (*Sealer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Sealer{keyID: keyId, box: box}, nil
+	return &Sealer{keyId: keyId, box: box}, nil
 }
 
 // Seal writes a registration as the opaque text a phone hands its server.
@@ -103,7 +103,7 @@ func (self *Sealer) Seal(registration *Registration) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return self.keyID + "." + sealed, nil
+	return self.keyId + "." + sealed, nil
 }
 
 // Open reads a sealed registration. One sealed under another key, or past
@@ -114,7 +114,7 @@ func (self *Sealer) Open(sealed string, now time.Time) (*Registration, error) {
 	if !isFound {
 		return nil, fmt.Errorf("%w: that is not a registration", ErrRefused)
 	}
-	if keyId != self.keyID {
+	if keyId != self.keyId {
 		return nil, fmt.Errorf("%w: the registration was made with a key the relay no longer uses", ErrGone)
 	}
 	plain, err := self.box.Open(rest)

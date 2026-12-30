@@ -73,7 +73,7 @@ func ParseList(headers []string, from string) ListInfo {
 		return ListInfo{}
 	}
 
-	info := ListInfo{Unsubscribe: unsubscribeURLs(unsubscribe), Stripped: stripped}
+	info := ListInfo{Unsubscribe: unsubscribeUrls(unsubscribe), Stripped: stripped}
 	info.Key, info.Name = listIdentity(listId)
 	if info.Key == "" {
 		// No identity of its own, so the sender is the subscription. The
@@ -159,10 +159,10 @@ func listIdentity(value string) (key, name string) {
 	return key, DecodeHeaderValue(name)
 }
 
-// unsubscribeURLs reads the angle-bracketed list. Anything that is not a way
+// unsubscribeUrls reads the angle-bracketed list. Anything that is not a way
 // to leave — a javascript: URL, a bare word — is dropped rather than stored
 // for something later to act on.
-func unsubscribeURLs(value string) []string {
+func unsubscribeUrls(value string) []string {
 	urls := make([]string, 0, 2)
 	for index := 0; index < len(value); {
 		open := strings.Index(value[index:], "<")

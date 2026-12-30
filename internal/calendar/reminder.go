@@ -147,12 +147,12 @@ func BuildReminder(previous []byte, fields *ReminderFields) (*Reminder, error) {
 	}
 	if cal == nil {
 		cal = ical.NewCalendar()
-		cal.Props.SetText(ical.PropProductID, productID)
+		cal.Props.SetText(ical.PropProductID, productId)
 		cal.Props.SetText(ical.PropVersion, "2.0")
 	}
 	if todo == nil {
 		todo = ical.NewComponent(ical.CompToDo)
-		todo.Props.SetText(ical.PropUID, newUID())
+		todo.Props.SetText(ical.PropUID, newUid())
 		todo.Props.SetDateTime(ical.PropCreated, time.Now().UTC())
 		todo.Props.SetText(ical.PropStatus, "NEEDS-ACTION")
 		cal.Children = append(cal.Children, todo)

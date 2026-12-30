@@ -160,11 +160,11 @@ type Context struct {
 	filledWatch chan struct{}
 	isWatching  bool
 	// commitCount numbers the main frame's commits since the watch began,
-	// and currentEntryID and knownEntryIDs are the navigation history's
+	// and currentEntryId and knownEntryIds are the navigation history's
 	// entries, by which a new page is told from a move back or forward.
 	commitCount    int64
-	currentEntryID int
-	knownEntryIDs  map[int]bool
+	currentEntryId int
+	knownEntryIds  map[int]bool
 	// historyWait, when set, replaces historyAfterCommitWait. Tests only.
 	historyWait time.Duration
 
@@ -312,8 +312,8 @@ func (self *Context) replacePage(opened *openedPage) (pageParts, chan struct{}, 
 	self.filledWatch = make(chan struct{})
 	self.isWatching = false
 	self.commitCount = 0
-	self.currentEntryID = 0
-	self.knownEntryIDs = nil
+	self.currentEntryId = 0
+	self.knownEntryIds = nil
 	self.heldPasskey = nil
 	self.lastAt = time.Now()
 	return old, self.pageDone, true
@@ -826,7 +826,7 @@ func (self *Context) Back(ctx context.Context) (*Location, error) {
 		deadline := time.Now().Add(backCommitWait)
 		for time.Now().Before(deadline) {
 			entries, err := self.history(ctx)
-			if err == nil && entries.currentID != before.currentID {
+			if err == nil && entries.currentId != before.currentId {
 				break
 			}
 			select {

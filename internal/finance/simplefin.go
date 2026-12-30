@@ -470,9 +470,9 @@ func (self *SimpleFIN) do(request *http.Request) ([]byte, int, error) {
 // the newer answer.
 type simpleFinAccumulator struct {
 	accounts             []Account
-	accountIndexByID     map[string]int
+	accountIndexById     map[string]int
 	transactions         []Transaction
-	transactionIndexByID map[string]int
+	transactionIndexById map[string]int
 	institutionName      string
 	warnings             []string
 	isWarningSeen        map[string]bool
@@ -488,8 +488,8 @@ func newSimpleFinAccumulator(location *time.Location) *simpleFinAccumulator {
 		location = time.UTC
 	}
 	return &simpleFinAccumulator{
-		accountIndexByID:     map[string]int{},
-		transactionIndexByID: map[string]int{},
+		accountIndexById:     map[string]int{},
+		transactionIndexById: map[string]int{},
 		isWarningSeen:        map[string]bool{},
 		location:             location,
 
@@ -537,10 +537,10 @@ func (self *simpleFinAccumulator) add(accountSet *simpleFinAccountSet, now time.
 		if balanceSeconds, err := decoded.BalanceDate.Int64(); err == nil && balanceSeconds > 0 {
 			account.BalanceAt = time.Unix(balanceSeconds, 0).UTC()
 		}
-		if index, isSeen := self.accountIndexByID[account.ProviderAccountID]; isSeen {
+		if index, isSeen := self.accountIndexById[account.ProviderAccountID]; isSeen {
 			self.accounts[index] = account
 		} else {
-			self.accountIndexByID[account.ProviderAccountID] = len(self.accounts)
+			self.accountIndexById[account.ProviderAccountID] = len(self.accounts)
 			self.accounts = append(self.accounts, account)
 		}
 		if decoded.Organization.Name != "" {
@@ -560,10 +560,10 @@ func (self *simpleFinAccumulator) add(accountSet *simpleFinAccountSet, now time.
 				self.newestPostedSecondsByAccount[decoded.ID] = postedSeconds
 			}
 			key := transaction.ProviderAccountID + "\x00" + transaction.ProviderTransactionID
-			if index, isSeen := self.transactionIndexByID[key]; isSeen {
+			if index, isSeen := self.transactionIndexById[key]; isSeen {
 				self.transactions[index] = transaction
 			} else {
-				self.transactionIndexByID[key] = len(self.transactions)
+				self.transactionIndexById[key] = len(self.transactions)
 				self.transactions = append(self.transactions, transaction)
 			}
 		}

@@ -27,7 +27,7 @@ type anthropic struct {
 }
 
 const (
-	anthropicDefaultBaseURL = "https://api.anthropic.com"
+	anthropicDefaultBaseUrl = "https://api.anthropic.com"
 	anthropicVersion        = "2023-06-01"
 
 	// anthropicLargestMaxTokens is sent as max_tokens when the caller left
@@ -44,7 +44,7 @@ const (
 
 func newAnthropic(baseUrl, apiKey string, client *http.Client) *anthropic {
 	if baseUrl == "" {
-		baseUrl = anthropicDefaultBaseURL
+		baseUrl = anthropicDefaultBaseUrl
 	}
 	return &anthropic{baseUrl: strings.TrimRight(baseUrl, "/"), apiKey: apiKey, client: client}
 }
@@ -199,7 +199,7 @@ type anthropicResponse struct {
 
 func (self *anthropic) Chat(ctx context.Context, request *ChatRequest) (*ChatResponse, error) {
 	var response anthropicResponse
-	if err := doJSON(ctx, self.client, http.MethodPost, self.baseUrl+"/v1/messages", self.headers(), self.encode(ctx, request, false), &response); err != nil {
+	if err := doJson(ctx, self.client, http.MethodPost, self.baseUrl+"/v1/messages", self.headers(), self.encode(ctx, request, false), &response); err != nil {
 		return nil, err
 	}
 	result := &ChatResponse{ID: response.ID, Model: response.Model, FinishReason: normalizeFinish(response.StopReason)}
@@ -378,7 +378,7 @@ func (self *anthropic) ListModels(ctx context.Context) ([]ModelInformation, erro
 			HasMore bool   `json:"has_more"`
 			LastID  string `json:"last_id"`
 		}
-		if err := doJSON(ctx, self.client, http.MethodGet, address, self.headers(), nil, &response); err != nil {
+		if err := doJson(ctx, self.client, http.MethodGet, address, self.headers(), nil, &response); err != nil {
 			return nil, err
 		}
 		for _, model := range response.Data {

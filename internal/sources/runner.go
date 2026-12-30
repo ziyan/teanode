@@ -1578,7 +1578,7 @@ func (self *Runner) LoadContainers() ([]Container, error) {
 // container, one JSON line a record, by identifier.
 type recordStore struct {
 	path       string
-	byID       map[string]Record
+	byId       map[string]Record
 	order      []string
 	hasChanged bool
 }
@@ -1586,7 +1586,7 @@ type recordStore struct {
 func (self *Runner) openStore(container string, readingIndex int) (*recordStore, error) {
 	store := &recordStore{
 		path: filepath.Join(self.State, "store", cacheName(container, strconv.Itoa(readingIndex))+".jsonl"),
-		byID: map[string]Record{},
+		byId: map[string]Record{},
 	}
 	file, err := os.Open(store.path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -1604,10 +1604,10 @@ func (self *Runner) openStore(container string, readingIndex int) (*recordStore,
 			continue
 		}
 		id := text(record["id"])
-		if _, seen := store.byID[id]; !seen {
+		if _, seen := store.byId[id]; !seen {
 			store.order = append(store.order, id)
 		}
-		store.byID[id] = record
+		store.byId[id] = record
 	}
 	return store, scanner.Err()
 }
@@ -1615,10 +1615,10 @@ func (self *Runner) openStore(container string, readingIndex int) (*recordStore,
 func (self *recordStore) merge(records []Record) {
 	for _, record := range records {
 		id := text(record["id"])
-		if _, seen := self.byID[id]; !seen {
+		if _, seen := self.byId[id]; !seen {
 			self.order = append(self.order, id)
 		}
-		self.byID[id] = record
+		self.byId[id] = record
 		self.hasChanged = true
 	}
 }
@@ -1626,7 +1626,7 @@ func (self *recordStore) merge(records []Record) {
 func (self *recordStore) records() []Record {
 	records := make([]Record, 0, len(self.order))
 	for _, id := range self.order {
-		records = append(records, self.byID[id])
+		records = append(records, self.byId[id])
 	}
 	return records
 }

@@ -115,7 +115,7 @@ func ParseCSV(reader io.Reader) (*CSVImport, error) {
 		}
 		switch format {
 		case CSVFormatChrome:
-			csvImport.Items = append(csvImport.Items, loginFromCSV(csvLogin{
+			csvImport.Items = append(csvImport.Items, loginFromCsv(csvLogin{
 				name:     cell("name"),
 				sites:    []string{cell("url")},
 				userName: cell("username"),
@@ -123,7 +123,7 @@ func ParseCSV(reader io.Reader) (*CSVImport, error) {
 				notes:    cell("note"),
 			}))
 		case CSVFormatApple:
-			csvImport.Items = append(csvImport.Items, loginFromCSV(csvLogin{
+			csvImport.Items = append(csvImport.Items, loginFromCsv(csvLogin{
 				name:        cell("title"),
 				sites:       []string{cell("url")},
 				userName:    cell("username"),
@@ -139,7 +139,7 @@ func ParseCSV(reader io.Reader) (*CSVImport, error) {
 				if customFields := strings.TrimSpace(cell("fields")); customFields != "" {
 					notes = strings.TrimSpace(notes + "\n" + customFields)
 				}
-				csvImport.Items = append(csvImport.Items, loginFromCSV(csvLogin{
+				csvImport.Items = append(csvImport.Items, loginFromCsv(csvLogin{
 					name:        name,
 					sites:       strings.Split(cell("login_uri"), "\n"),
 					userName:    cell("login_username"),
@@ -181,7 +181,7 @@ type csvLogin struct {
 	folder      string
 }
 
-func loginFromCSV(row csvLogin) ImportedItem {
+func loginFromCsv(row csvLogin) ImportedItem {
 	login := &LoginFields{
 		Name:     strings.TrimSpace(row.name),
 		UserName: strings.TrimSpace(row.userName),
@@ -201,7 +201,7 @@ func loginFromCSV(row csvLogin) ImportedItem {
 		login.Name = login.UserName
 	}
 	if oneTimeCode := strings.TrimSpace(row.oneTimeCode); oneTimeCode != "" {
-		login.OneTimeCodeURI = oneTimeCodeURI(oneTimeCode, login.Name)
+		login.OneTimeCodeURI = oneTimeCodeUri(oneTimeCode, login.Name)
 		if login.OneTimeCodeURI == "" {
 			// Not a code this importer can use (a Steam code, say): keep the
 			// text rather than lose it.
@@ -211,10 +211,10 @@ func loginFromCSV(row csvLogin) ImportedItem {
 	return ImportedItem{ItemKind: ItemKindLogin, Login: login}
 }
 
-// oneTimeCodeURI is the otpauth address for what a CSV column holds: the
+// oneTimeCodeUri is the otpauth address for what a CSV column holds: the
 // address itself, or a bare base32 secret, which gets an address made around
 // it. It is empty for anything else.
-func oneTimeCodeURI(text, name string) string {
+func oneTimeCodeUri(text, name string) string {
 	address, err := OneTimeCodeURIFromText(text, name)
 	if err != nil {
 		return ""

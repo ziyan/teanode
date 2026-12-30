@@ -66,12 +66,12 @@ func cleanTaxDocumentText(what string, text *string) error {
 	return nil
 }
 
-// cleanBusinessTaxID normalizes an employer's identification number as
+// cleanBusinessTaxId normalizes an employer's identification number as
 // printed (12-3456789, or masked as XXXXX6789), refusing one written as a
 // person's taxpayer number is (123-45-6789) and anything but digits, X, a
 // dash and spaces: what a person's number put in its place would look
 // like.
-func cleanBusinessTaxID(what, text string) (string, error) {
+func cleanBusinessTaxId(what, text string) (string, error) {
 	text = strings.Join(strings.Fields(normalization.NFKC.String(text)), " ")
 	if text == "" {
 		return "", nil
@@ -143,10 +143,10 @@ func CheckPaystub(paystub *models.FinancePaystub) (models.PaystubCheckState, str
 			return "", "", err
 		}
 	}
-	if paystub.EmployerTaxID, err = cleanBusinessTaxID("the employer's identification number", paystub.EmployerTaxID); err != nil {
+	if paystub.EmployerTaxID, err = cleanBusinessTaxId("the employer's identification number", paystub.EmployerTaxID); err != nil {
 		return "", "", err
 	}
-	if paystub.EmployeeTaxIDMask, err = taxIDMask("the employee's taxpayer number", paystub.EmployeeTaxIDMask, refuseTaxDocument); err != nil {
+	if paystub.EmployeeTaxIDMask, err = taxIdMask("the employee's taxpayer number", paystub.EmployeeTaxIDMask, refuseTaxDocument); err != nil {
 		return "", "", err
 	}
 	if _, err := cleanTaxDocumentDay("the pay date", &paystub.PayDate, true); err != nil {

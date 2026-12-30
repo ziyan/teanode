@@ -24,14 +24,14 @@ import (
 	"github.com/ziyan/teanode/internal/util/signingkey"
 )
 
-// OfficialIndex is the registry this server knows, and publicKeyPEM the
+// OfficialIndex is the registry this server knows, and publicKeyPem the
 // half of its signing key that checks what it publishes. The key is built
 // in rather than fetched: a key taken from the same place as the thing it
 // vouches for proves nothing, since whoever can serve one can serve both.
 const OfficialIndex = "https://raw.githubusercontent.com/teanode/teanode-skills/main/index.json"
 
 //go:embed keys/teanode-skills-ed25519-public.pem
-var publicKeyPEM []byte
+var publicKeyPem []byte
 
 const (
 	// indexBytes and skillBytes are the most that is read of either, and
@@ -108,7 +108,7 @@ func (self *Registry) key() (ed25519.PublicKey, error) {
 
 // BuiltinKey is the official registry's signing key, as shipped.
 func BuiltinKey() (ed25519.PublicKey, error) {
-	key, err := signingkey.Parse(publicKeyPEM)
+	key, err := signingkey.Parse(publicKeyPem)
 	if err != nil {
 		return nil, fmt.Errorf("skills: the built-in key: %w", err)
 	}

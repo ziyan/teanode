@@ -178,7 +178,7 @@ func TestAResponsesStreamIsCutOnlyWhenItGoesSilent(test *testing.T) {
 	}))
 	defer server.Close()
 	defer close(release)
-	provider := newOpenAI(server.URL, "a-key", server.Client())
+	provider := newOpenAi(server.URL, "a-key", server.Client())
 	provider.speaksResponses = true
 	request := &ChatRequest{Model: "gpt-5.6-terra", ReasoningEffort: EffortHigh, Messages: []ChatMessage{{Role: RoleUser, Content: "read"}}}
 

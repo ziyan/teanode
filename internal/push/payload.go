@@ -303,7 +303,7 @@ func (self *Delivery) voipNotification(now time.Time) (*Notification, error) {
 // waits for the phone to wake is late.
 func (self *Delivery) fcmMessage(pushType string, now time.Time) (*FCMMessage, error) {
 	if pushType == PushTypeLiveActivity {
-		return self.turnFCMMessage(now)
+		return self.turnFcmMessage(now)
 	}
 	lifetime, lifetimeMost, pushKind := deliveryLifetime, deliveryLifetimeMost, FCMPushKindNotification
 	if pushType == PushTypeVoIP {
@@ -330,11 +330,11 @@ func (self *Delivery) fcmMessage(pushType string, now time.Time) (*FCMMessage, e
 	return message, nil
 }
 
-// turnFCMMessage is the delivery as Firebase takes it for an Android phone's
+// turnFcmMessage is the delivery as Firebase takes it for an Android phone's
 // Live Activity registration: the one word of the turn's state, as a Live
 // Activity is told, and nothing else. Only the newest state matters, so a
 // state that has not been delivered yet is replaced by the next.
-func (self *Delivery) turnFCMMessage(now time.Time) (*FCMMessage, error) {
+func (self *Delivery) turnFcmMessage(now time.Time) (*FCMMessage, error) {
 	if self.Sealed != "" || self.ThreadID != "" || self.CollapseID != "" {
 		return nil, fmt.Errorf("%w: a turn is told a state and nothing else", ErrRefused)
 	}

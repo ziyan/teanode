@@ -87,7 +87,7 @@ func NewProvider(kind, baseUrl, apiKey string) (Service, error) {
 	client := &http.Client{}
 	switch kind {
 	case config.AgentProviderKindOpenAI:
-		return newOpenAI(baseUrl, apiKey, client), nil
+		return newOpenAi(baseUrl, apiKey, client), nil
 	case config.AgentProviderKindAnthropic:
 		return newAnthropic(baseUrl, apiKey, client), nil
 	case config.AgentProviderKindGemini:
@@ -110,10 +110,10 @@ func NewSignedInProvider(kind, baseUrl, refreshToken, account string) (Provider,
 	return nil, fmt.Errorf("llm: %q is not a provider kind that signs in", kind)
 }
 
-// doJSON posts a JSON body and decodes a JSON answer, turning a non-2xx
+// doJson posts a JSON body and decodes a JSON answer, turning a non-2xx
 // status into an APIError carrying whatever message the provider wrote. The
 // whole call is bounded by plainRequestTimeout.
-func doJSON(ctx context.Context, client *http.Client, method, url string, headers map[string]string, body any, result any) error {
+func doJson(ctx context.Context, client *http.Client, method, url string, headers map[string]string, body any, result any) error {
 	var reader io.Reader
 	if body != nil {
 		encoded, err := json.Marshal(body)

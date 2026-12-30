@@ -186,7 +186,7 @@ func found(signedIn *session, contact *models.Contact, etag, length, data bool) 
 		held.AddressData = contact.Card
 	}
 	return davResponse{
-		Href:     encodeHref(contactPath(signedIn.userID, contact.AddressBookID, contact.ID)),
+		Href:     encodeHref(contactPath(signedIn.userId, contact.AddressBookID, contact.ID)),
 		PropStat: []propStat{{Prop: held, Status: statusLine(http.StatusOK)}},
 	}
 }

@@ -425,7 +425,7 @@ func (self *run) shellStep(ctx context.Context, name string, command []string, s
 }
 
 func (self *run) httpStep(ctx context.Context, step *Step) (map[string]any, error) {
-	address, err := self.fillURL(step.URL)
+	address, err := self.fillUrl(step.URL)
 	if err != nil {
 		return nil, err
 	}
@@ -686,13 +686,13 @@ func scrubbed(value string) string {
 	return strings.ReplaceAll(value, "\x00", "")
 }
 
-// fillURL writes the values into an address, escaping each one as it goes:
+// fillUrl writes the values into an address, escaping each one as it goes:
 // a place name with a space in it would otherwise make a request no server
 // answers, and a value carrying a ? or an & would add to the address
 // rather than sit in it. A template that is one reference and nothing else
 // is the address itself -- a step passing on a link an earlier step found
 // -- and is left exactly as it came.
-func (self *run) fillURL(text string) (string, error) {
+func (self *run) fillUrl(text string) (string, error) {
 	text = hideDoubled(text)
 	if whole := strings.TrimSpace(text); reference.FindString(whole) == whole {
 		return self.fill(showDoubled(whole))
@@ -711,17 +711,17 @@ func (self *run) fillURL(text string) (string, error) {
 				failure = err
 				return ""
 			}
-			return escapeInURL(string(written))
+			return escapeInUrl(string(written))
 		}
-		return escapeInURL(scrubbed(asText(value)))
+		return escapeInUrl(scrubbed(asText(value)))
 	})
 	return showDoubled(filled), failure
 }
 
-// escapeInURL percent-encodes what cannot sit in an address literally, and
+// escapeInUrl percent-encodes what cannot sit in an address literally, and
 // what would change its shape, and leaves the rest: a comma and a slash go
 // through, because skills put coordinates and paths in addresses.
-func escapeInURL(value string) string {
+func escapeInUrl(value string) string {
 	var written strings.Builder
 	for _, letter := range []byte(value) {
 		if letter <= 0x20 || letter >= 0x7f || strings.IndexByte("\"<>{}|\\^`#?&", letter) >= 0 {
