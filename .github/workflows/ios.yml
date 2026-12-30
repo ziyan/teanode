@@ -1112,6 +1112,12 @@ jobs:
           xcrun simctl install "$device" "$app"
           xcrun simctl ui "$device" appearance dark
           xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
+          source scripts/screenshots.sh
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          ready="$(xcrun simctl get_app_container "$device" "$bundle" data)/tmp/screenshot-ready"
+          warm_simulator required
+          wait_for_quiet_simulator
+          xcrun simctl terminate "$device" "$bundle"
           mkdir -p "$RUNNER_TEMP/tap-results"
           xcodebuild test-without-building -xctestrun build/Build/Products/*.xctestrun \
             -resultBundlePath "$RUNNER_TEMP/tap-results/TeaNodeTurn.xcresult" \
