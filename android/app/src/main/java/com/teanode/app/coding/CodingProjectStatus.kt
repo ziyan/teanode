@@ -28,10 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,11 +38,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.teanode.app.R
 import com.teanode.app.feed.FeedMediaImage
-import com.teanode.kit.coding.CodingProjectActivity
 import com.teanode.kit.coding.CodingProjectStep
 import com.teanode.kit.coding.TeamProject
 import kotlin.math.roundToInt
-import kotlin.math.floor
 
 /** The part of a project status shared by its card and its own page. */
 @Composable
@@ -146,51 +142,4 @@ internal fun CodingProjectSteps(steps: List<CodingProjectStep>) {
             }
         }
     }
-}
-
-/** A day of session activity, with one marker for each merged change. */
-@Composable
-internal fun CodingProjectActivityGraph(activity: CodingProjectActivity) {
-    val values = activity.workingSessionCounts
-    if (values.isEmpty()) return
-    val lineColor = MaterialTheme.colorScheme.primary
-    val background = MaterialTheme.colorScheme.surfaceContainerHighest
-    val peak = maxOf(1.0, values.filterNotNull().maxOrNull() ?: 1.0)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(if (activity.mergedAts.isEmpty()) R.string.coding_status_activity_sessions else R.string.coding_status_activity), style = MaterialTheme.typography.titleSmall)
-        Canvas(Modifier.fillMaxWidth().height(90.dp)) {
-            drawRect(background)
-            val stepWidth = size.width / maxOf(1, values.size - 1)
-            values.zipWithNext().forEachIndexed { index, pair ->
-                val first = pair.first ?: return@forEachIndexed
-                val second = pair.second ?: return@forEachIndexed
-                val firstX = stepWidth * index
-                val secondX = stepWidth * (index + 1)
-                val firstY = size.height * (1f - (first / peak).toFloat())
-                val secondY = size.height * (1f - (second / peak).toFloat())
-                drawPath(Path().apply { moveTo(firstX, size.height); lineTo(firstX, firstY); lineTo(secondX, secondY); lineTo(secondX, size.height); close() }, lineColor.copy(alpha = 0.16f))
-                drawLine(lineColor, Offset(firstX, firstY), Offset(secondX, secondY), strokeWidth = 3.dp.toPx())
-            }
-            activity.mergedAts.forEach { mergedAt ->
-                if (activity.activityStepMinutes <= 0) return@forEach
-                val start = runCatching { java.time.Instant.parse(activity.activityStartsAt).toEpochMilli() }.getOrNull() ?: return@forEach
-                val merge = runCatching { java.time.Instant.parse(mergedAt).toEpochMilli() }.getOrNull() ?: return@forEach
-                val index = (merge - start).toDouble() / (activity.activityStepMinutes * 60_000.0)
-                val level = activityLevelAt(values, index) ?: return@forEach
-                val x = (index / maxOf(1, values.size - 1) * size.width).toFloat()
-                val y = size.height * (1f - (level / peak).toFloat().coerceIn(0f, 1f))
-                drawLine(lineColor.copy(alpha = 0.45f), Offset(x, y), Offset(x, size.height), 1.dp.toPx())
-                drawCircle(lineColor, radius = 4.dp.toPx(), center = Offset(x, y))
-            }
-        }
-    }
-}
-
-internal fun activityLevelAt(values: List<Double?>, index: Double): Double? {
-    if (!index.isFinite() || index < 0 || index > values.lastIndex.toDouble()) return null
-    val beforeIndex = floor(index).toInt()
-    val before = values[beforeIndex] ?: return null
-    if (index == beforeIndex.toDouble()) return before
-    val after = values.getOrNull(beforeIndex + 1) ?: return null
-    return before + (after - before) * (index - beforeIndex)
 }

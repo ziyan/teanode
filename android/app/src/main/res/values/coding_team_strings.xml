@@ -8,7 +8,14 @@
     <string name="coding_status_step_working">In progress</string>
     <string name="coding_status_step_waiting">Waiting for you</string>
     <string name="coding_status_step_not_started">Not started</string>
-    <string name="coding_status_activity">Sessions at work, and what was merged</string>
+    <string name="coding_activity_day">Last 24 hours</string>
+    <string name="coding_activity_hour">%1$s, %2$s to %3$s</string>
+    <string name="coding_activity_now">%1$s now</string>
+    <string name="coding_activity_average">%1$s on average</string>
+    <string name="coding_activity_merged">Merged</string>
+    <string name="coding_activity_total">%1$d in 24 hours</string>
+    <string name="coding_activity_hourly">%1$d in this hour</string>
+    <string name="coding_activity_items">Merged %1$s to %2$s</string>
     <string name="coding_status_activity_sessions">Sessions at work</string>
     <string name="coding_status_ring_hint">left: week outside, 5 hours inside</string>
     <string name="coding_status_computer_hint">processor, last hour; memory below</string>

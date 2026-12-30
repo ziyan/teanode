@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -251,15 +252,36 @@ type CodingAssignment struct {
 	CreatedAt        time.Time `json:"createdAt"`
 }
 
+// ProjectActivity is how many of a project's sessions were at work over a past
+// day, and when its changes were merged.
+type ProjectActivity struct {
+	ActivityStartsAt    time.Time `json:"activityStartsAt"`
+	ActivityStepMinutes int       `json:"activityStepMinutes"`
+	// WorkingSessionCounts are the average of each step, nil where nobody
+	// looked.
+	WorkingSessionCounts []*float64           `json:"workingSessionCounts"`
+	MergedAts            []time.Time          `json:"mergedAts"`
+	MergedItems          []*ProjectMergedItem `json:"mergedItems"`
+}
+
+// ProjectMergedItem identifies one change on the graph, even before the last visit.
+type ProjectMergedItem struct {
+	ItemLabel string    `json:"itemLabel"`
+	ItemTitle string    `json:"itemTitle"`
+	ItemURL   string    `json:"itemUrl"`
+	MergedAt  time.Time `json:"mergedAt"`
+}
+
 // CodingProjectPage is one project whole.
 type CodingProjectPage struct {
-	TeamProject         *TeamProject    `json:"teamProject"`
-	SinceAt             time.Time       `json:"sinceAt"`
-	WorkItems           []*TeamWorkItem `json:"workItems"`
-	WorkFailures        []string        `json:"workFailures"`
-	IsWorkTruncated     bool            `json:"isWorkTruncated"`
-	MetGoalSessionNames []string        `json:"metGoalSessionNames"`
-	AnsweredPromptCount int             `json:"answeredPromptCount"`
+	Activity            *ProjectActivity `json:"activity"`
+	TeamProject         *TeamProject     `json:"teamProject"`
+	SinceAt             time.Time        `json:"sinceAt"`
+	WorkItems           []*TeamWorkItem  `json:"workItems"`
+	WorkFailures        []string         `json:"workFailures"`
+	IsWorkTruncated     bool             `json:"isWorkTruncated"`
+	MetGoalSessionNames []string         `json:"metGoalSessionNames"`
+	AnsweredPromptCount int              `json:"answeredPromptCount"`
 }
 
 // TeamWorkItem is a pull request, a merge request or a ticket.
@@ -335,11 +357,15 @@ const (
     computerHealth { loadAverage coreCount cpuUsedPercent memoryUsedBytes memoryTotalBytes temperatureCelsius disks { mountPath freeBytes totalBytes } } computerSamples { sampledAt cpuUsedPercent } }
   projects ` + teamProjectFields + ` otherSessions ` + teamSessionFields + ` suggestedProjects { projectName repositoryMatch sessionCount } assignments ` + codingAssignmentFields + ` waitingQuestionCount } }`
 
-	DocumentGetCodingProject = `query ($project: String!, $since: DateTime) { GetCodingProject(project: $project, since: $since) {
+	mergedItemFields = `mergedItems { itemLabel itemTitle itemUrl mergedAt }`
+	projectReadStart = `query ($project: String!, $since: DateTime) { GetCodingProject(project: $project, since: $since) {
   teamProject ` + teamProjectFields + ` sinceAt
+  activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts `
+	projectReadEnd = ` }
   workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict changeChecksState updatedAt mergedAt sessionName computerName }
   workFailures isWorkTruncated metGoalSessionNames answeredPromptCount } }`
 
+	DocumentGetCodingProject    = projectReadStart + mergedItemFields + projectReadEnd
 	DocumentListCodingQuestions = `query ($project: String, $questionStatus: String, $limit: Int) {
   ListCodingQuestions(project: $project, questionStatus: $questionStatus, limit: $limit) ` + teamQuestionFields + ` }`
 
@@ -436,7 +462,19 @@ func GetCodingTeam(ctx context.Context, executor Executor) (*CodingTeam, error) 
 }
 
 func GetCodingProject(ctx context.Context, executor Executor, project string) (*CodingProjectPage, error) {
-	return executeTeam[*CodingProjectPage](ctx, executor, "GetCodingProject", map[string]any{"project": project})
+	variables := map[string]any{"project": project}
+	page, err := executeTeam[*CodingProjectPage](ctx, executor, "GetCodingProject", variables)
+	if err == nil {
+		return page, nil
+	}
+	// Older servers know the merge times but not the items.
+	problem := errorprefix.ForPerson(err)
+	if !strings.Contains(problem, "Cannot query field") || !strings.Contains(problem, "mergedItems") {
+		return nil, err
+	}
+	var response struct{ GetCodingProject *CodingProjectPage }
+	err = executor.Execute(ctx, projectReadStart+projectReadEnd, variables, &response)
+	return response.GetCodingProject, err
 }
 
 func ListCodingQuestions(ctx context.Context, executor Executor, project, questionStatus string, limit int) ([]*TeamQuestion, error) {

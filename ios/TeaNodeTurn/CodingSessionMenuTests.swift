@@ -71,6 +71,41 @@ final class CodingSessionMenuTests: XCTestCase {
     }
 
     @MainActor
+    func testProjectActivityByHour() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let latestTitle = "Keep the pond filter running at night"
+        for tab in ["feed", "coding"] {
+            app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                                   "-TeaNodeDemo", "-TeaNodeTab", tab, "-TeaNodeScreen", "\(tab)-project-activity"]
+            app.launch()
+            let hour = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "merged: 5")).firstMatch
+            XCTAssertTrue(hour.waitForExistence(timeout: Self.firstScreenTimeout))
+            hour.tap()
+            XCTAssertTrue(hour.wait(for: \.isSelected, toEqual: true, timeout: 5))
+            let latest = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", latestTitle)).firstMatch
+            if tab == "coding" {
+                for _ in 0..<3 where !latest.exists { app.swipeUp() }
+                XCTAssertTrue(latest.exists)
+            } else {
+                XCTAssertFalse(latest.exists)
+                hour.tap()
+                XCTAssertTrue(hour.wait(for: \.isSelected, toEqual: false, timeout: 5))
+                XCTAssertTrue(app.staticTexts["Last 24 hours"].exists)
+                let start = hour.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -100, dy: 0)))
+                let other = app.buttons.matching(NSPredicate(format: "label CONTAINS 'merged:' AND selected == YES")).firstMatch
+                XCTAssertTrue(other.waitForExistence(timeout: 5))
+                XCTAssertFalse(hour.isSelected)
+                let before = hour.frame.midY
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)))
+                XCTAssertTrue(!hour.exists || hour.frame.midY < before - 40)
+                app.terminate()
+            }
+        }
+    }
+
+    @MainActor
     func testReturningToProjectKeepsMergedWorkSinceFirstLook() {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",

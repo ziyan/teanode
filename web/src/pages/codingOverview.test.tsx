@@ -3,8 +3,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { graphql } from '../api'
-import { CodingAccountsOverview, ProjectActivityGraph } from '../components/codingStatus'
-import { CODING_TEAM_DOCUMENTS } from '../components/codingTeam'
+import { CodingAccountsOverview } from '../components/codingStatus'
+import { activityHours, ProjectActivityGraph } from '../components/projectActivity'
+import { CODING_TEAM_DOCUMENTS, runOnTeam } from '../components/codingTeam'
 import { HERDR_DOCUMENTS } from '../components/herdrSessions'
 import { ToastProvider } from '../components/toast'
 import { TranslationProvider } from '../i18n/i18n'
@@ -63,23 +64,82 @@ it.each([
   expect(label.textContent).toBe('back ' + recovery.toLocaleTimeString('en', { ...day, hour: 'numeric' }))
 })
 
-it('places two merges in the final half hour at their respective times', () => {
-  const { container } = render(
-    <TranslationProvider>
-      <ProjectActivityGraph
-        activity={{
-          activityStartsAt: new Date(0).toISOString(),
-          activityStepMinutes: 30,
-          workingSessionCounts: Array(48).fill(2),
-          mergedAts: [1414, 1436].map((minutes) => new Date(minutes * 60_000).toISOString()),
-        }}
-      />
-    </TranslationProvider>,
-  )
-  const markers = container.querySelectorAll<HTMLElement>('.project-status-merge')
-  expect(markers).toHaveLength(2)
-  expect(parseFloat(markers[0].style.left)).toBeCloseTo((1414 / 1440) * 100)
-  expect(parseFloat(markers[1].style.left)).toBeCloseTo((1436 / 1440) * 100)
+it('reads the same project without merge details from an older server', async () => {
+  const read = vi.mocked(graphql).mockRejectedValueOnce(new Error('Cannot query field "mergedItems" on type "ProjectActivity".'))
+    .mockResolvedValueOnce({ GetCodingProject: { activity } })
+  const variables = { project: 'garden' }
+  expect(await runOnTeam('GetCodingProject', variables)).toEqual({ activity })
+  expect(read).toHaveBeenLastCalledWith(expect.stringMatching(/mergedAts\s*}/), variables)
+})
+
+const activity = {
+  activityStartsAt: '2026-01-01T00:00:00Z',
+  activityStepMinutes: 30,
+  workingSessionCounts: [2, null, 4, 8, null, null, 1],
+  mergedAts: ['2026-01-01T01:00:00Z', '2026-01-01T01:12:00Z'],
+}
+
+it('counts every merge on a boundary once, even at equal times, and includes the partial hour', () => {
+  vi.stubEnv('TZ', 'UTC')
+  try {
+    const hours = activityHours({ ...activity, mergedAts: [...Array(99).fill(activity.mergedAts[0]), '2026-01-01T03:12:00Z'] })
+    expect(hours.map((hour) => hour.mergeCount)).toEqual([0, 99, 0, 1])
+    expect(hours.map((hour) => hour.average)).toEqual([2, 6, null, 1])
+    expect(hours[3].width).toBeCloseTo(1 / 7)
+  } finally { vi.unstubAllEnvs() }
+})
+
+it('includes the current half hour in a full day of readings', () => {
+  const finalAt = '2026-01-02T00:12:00Z'
+  const hours = activityHours({ ...activity, workingSessionCounts: [...Array(48).fill(null), 3], mergedAts: [finalAt] })
+  expect(hours).toHaveLength(25)
+  expect(hours[24]).toMatchObject({ mergeCount: 1, average: 3 })
+})
+
+it.each([
+  ['Asia/Kolkata', '2026-01-01T00:00:00Z', [2, 4, 8, 1]],
+  ['America/New_York', '2026-11-01T05:00:00Z', [2, 6, null, 1]],
+] as const)('uses distinct clock hours and local six-hour ticks in %s', (timeZone, activityStartsAt, averages) => {
+  vi.stubEnv('TZ', timeZone)
+  try {
+    const hours = activityHours({ ...activity, activityStartsAt })
+    expect(hours.map((hour) => hour.average)).toEqual(averages)
+    if (timeZone === 'Asia/Kolkata') expect(hours.map((hour) => hour.isTick)).toEqual([false, true, false, false])
+    else {
+      expect(hours.slice(0, 2).map(({ hour }) => new Date(hour).getHours())).toEqual([1, 1])
+      expect(hours[0].hour).not.toBe(hours[1].hour)
+    }
+  } finally { vi.unstubAllEnvs() }
+})
+
+it('keeps the chosen hour, lists newest merges first, and moves by keyboard', () => {
+  const mergedItems = activity.mergedAts.map((mergedAt, index) => ({
+    itemLabel: '#' + index, itemTitle: 'Garden path', itemUrl: 'https://example.org/' + index, mergedAt,
+  }))
+  const { container } = render(<TranslationProvider>
+    <ProjectActivityGraph showItems activity={{ ...activity, mergedItems }} />
+  </TranslationProvider>)
+  expect(container.querySelectorAll('polyline')).toHaveLength(3)
+  expect(container.querySelectorAll('.activity-bar')).toHaveLength(1)
+  const button = screen.getByRole('button', { name: /Merged 2/ })
+  fireEvent.click(button)
+  fireEvent.pointerLeave(button)
+  expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['#1', '#0'])
+  fireEvent.keyDown(button, { key: 'ArrowRight' })
+  expect(screen.getByText('0 in this hour')).toBeTruthy()
+  expect(screen.queryByRole('link')).toBeNull()
+  fireEvent.click(document.activeElement!)
+  expect(screen.getByText('2 in 24 hours')).toBeTruthy()
+})
+
+it('keeps Feed presses in the graph and omits the merge plot with no changes', () => {
+  const open = vi.fn()
+  const { container } = render(<TranslationProvider>
+    <div onClick={open}><ProjectActivityGraph activity={{ ...activity, mergedAts: [] }} /></div>
+  </TranslationProvider>)
+  expect(container.querySelector('.activity-bars')).toBeNull()
+  fireEvent.click(screen.getAllByRole('button')[0])
+  expect(open).not.toHaveBeenCalled()
 })
 
 it('returns to the project cards from a session opened there', async () => {

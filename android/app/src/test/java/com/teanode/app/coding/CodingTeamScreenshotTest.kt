@@ -1,6 +1,13 @@
 package com.teanode.app.coding
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasText
@@ -173,6 +180,37 @@ class CodingTeamScreenshotTest {
         composeRule.onNodeWithContentDescription("Progress: 60%, Writing the tests").performScrollTo()
         composeRule.photograph("coding-project-progress-largest-text-light")
     }
+
+    private fun projectActivity(look: Look, name: String, fontScale: Float = 1f) {
+        draw(look, fontScale) { CodingProjectScreen("seedling", {}) }
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("activity")
+        composeRule.onNodeWithText("45 in 24 hours").assertExists()
+        composeRule.photograph("coding-activity-$name")
+        val plot = composeRule.onNodeWithTag("project-activity")
+        plot.performTouchInput { click(percentOffset(17.5f / 24, 0.5f)) }
+        composeRule.onNodeWithText("5 in this hour").assertExists()
+        composeRule.onNodeWithText("Keep the pond filter running at night").assertExists()
+        composeRule.photograph("coding-activity-selected-$name")
+        plot.performTouchInput { click(percentOffset(17.5f / 24, 0.5f)) }
+        composeRule.onNodeWithText("45 in 24 hours").assertExists()
+    }
+
+    @Test fun `project activity lets the page scroll after a horizontal drag`() {
+        draw(Look.Light) { CodingProjectScreen("seedling", {}) }
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("activity")
+        val plot = composeRule.onNodeWithTag("project-activity")
+        composeRule.onAllNodesWithContentDescription("in this hour", substring = true).assertCountEquals(24)
+        plot.performTouchInput { swipe(percentOffset(0.4f, 0.5f), percentOffset(17.5f / 24, 0.5f)) }
+        composeRule.onNodeWithText("5 in this hour").assertExists()
+        val top = plot.getUnclippedBoundsInRoot().top
+        plot.performTouchInput { swipeUp(durationMillis = 800) }
+        assertTrue(plot.getUnclippedBoundsInRoot().top < top)
+        composeRule.onNodeWithText("5 in this hour").assertExists()
+    }
+
+    @Test fun `project activity light`() = projectActivity(Look.Light, "light")
+    @Test fun `project activity dark`() = projectActivity(Look.Dark, "dark")
+    @Test fun `project activity at the largest text`() = projectActivity(Look.Light, "largest-text", 2f)
 
     private fun project(look: Look, name: String) {
         draw(look) { CodingProjectScreen("seedling", {}) }

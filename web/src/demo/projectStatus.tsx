@@ -142,6 +142,27 @@ const herdrSession = {
   tabId: 'tab', tabLabel: 'Greenhouse', tabNumber: 1, isTabFocused: true,
 }
 
+const halfHour = 30 * 60_000
+const activityStart = new Date((Math.floor(now.getTime() / halfHour) - 48) * halfHour)
+const firstHour = activityStart.getTime() - activityStart.getMinutes() * 60_000
+const titles = ['Keep the pond filter running at night', 'Seed list for spring', 'Fix the gate latch',
+  'Label the greenhouse beds', 'Quieter pump']
+const mergedItems = [2, 3, 1, 2, 4, 1, 0, 2, 3, 1, 0, 0, 1, 2, 0, 3, 4, 2, 5, 2, 1, 3, 2, 1].flatMap((mergeCount, index) =>
+  Array.from({ length: mergeCount }, (_, offset) => {
+    const itemNumber = 100 + index * 5 + offset
+    const mergedAt = new Date(firstHour + (index * 60 + 59 - offset * 5) * 60_000)
+    return {
+      itemLabel: `#${itemNumber}`, itemTitle: titles[offset], itemUrl: `https://git.example.com/garden/${itemNumber}`,
+      mergedAt: new Date(Math.min(mergedAt.getTime(), now.getTime())).toISOString(),
+    }
+  }))
+const activity = {
+  activityStartsAt: activityStart.toISOString(), activityStepMinutes: 30,
+  workingSessionCounts: [5, 5, 5.5, 6, 6, 4.5, 4, 4, 4.5, 5, 5.5, 3.5, 2, 2, 3, 4, 5, 5.5, 5, 4.5, 4, 3, 1.5, 1, 1,
+    1.5, 3, 4.5, 5, 6, 6.5, 7, 6.5, 5.5, 5, 4.5, 5, 6, 6.5, 6, 5, 4, 4.5, 5.5, 6, 6.5, 6, 5.5, 6],
+  mergedAts: mergedItems.map((item) => item.mergedAt), mergedItems,
+}
+
 const originalFetch = window.fetch.bind(window)
 window.fetch = async (input, options) => {
   if (input !== '/api/v1/graphql' || !options?.body) return originalFetch(input, options)
@@ -152,8 +173,7 @@ window.fetch = async (input, options) => {
   else if (query.includes('GetCodingProject')) data = { GetCodingProject: {
     teamProject: garden, sinceAt: since, workItems, workFailures: [], isWorkTruncated: false,
     metGoalSessionNames: [], answeredPromptCount: 0,
-    activity: { activityStartsAt: since, activityStepMinutes: 30,
-      workingSessionCounts: [1, 1, 2, 2, 3, 2, 3], mergedAts: [now.toISOString()] },
+    activity,
   } }
   else if (query.includes('ListAgentHerdrSessions')) data = { ListAgentHerdrSessions: {
     computerNames: ['desk'], failedComputerNames: [], shownQuestionCount: 0,
@@ -175,8 +195,7 @@ const feedLayout: FeedLayout = { kind: 'project', project: {
   projectSteps: garden.project.projectSteps as { stepLabel: string; stepState: string }[],
   nextText: garden.project.nextText,
   finishedItems: [{ itemLabel: '#41', itemTitle: 'The paths are laid and open', itemUrl: '' }],
-  finishedCount: 2, activity: { activityStartsAt: since, activityStepMinutes: 30,
-    workingSessionCounts: [1, 1, 2, 2, 3, 2, 3], mergedAts: [now.toISOString()] },
+  finishedCount: 2, activity,
   question: { questionId: 'question-1', questionLabel: 'G-1',
     questionText: 'Keep the old gate, or order a new one?',
     suggestedAnswer: 'Order a new one', answerOptions: ['Order a new one', 'Keep it'] },

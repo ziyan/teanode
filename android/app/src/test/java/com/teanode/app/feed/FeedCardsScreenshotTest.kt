@@ -1,5 +1,9 @@
 package com.teanode.app.feed
 
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -28,6 +32,21 @@ class FeedCardsScreenshotTest {
         composeRule.setContent { DemoHost(appearance = look.appearance) { WithFontScale(fontScale) { FeedCardHost(feedItemId) } } }
         composeRule.waitForIdle()
     }
+
+    private fun projectActivity(look: Look, name: String, fontScale: Float = 1f) {
+        drawCard(FeedDemoIDs.PROJECT_STATUS, look, fontScale)
+        val plot = composeRule.onNodeWithTag("project-activity")
+        composeRule.onNodeWithText("Keep the old gate, or order a new one?").performScrollTo()
+        composeRule.photograph("feed-project-activity-$name")
+        plot.performTouchInput { click(percentOffset(17.5f / 24, 0.5f)) }
+        composeRule.onNodeWithText("5 in this hour").assertExists()
+        composeRule.onNodeWithText("Keep the pond filter running at night").assertDoesNotExist()
+        composeRule.photograph("feed-project-activity-selected-$name")
+    }
+
+    @Test fun `project activity light`() = projectActivity(Look.Light, "light")
+    @Test fun `project activity dark`() = projectActivity(Look.Dark, "dark")
+    @Test fun `project activity at the largest text`() = projectActivity(Look.Light, "largest-text", 2f)
 
     @Test fun `project status light`() {
         drawCard(FeedDemoIDs.PROJECT_STATUS, Look.Light)

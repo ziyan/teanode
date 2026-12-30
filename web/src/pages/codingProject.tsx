@@ -19,7 +19,8 @@ import {
   type TeamWorkItem,
 } from '../components/codingTeam'
 import { AssignWorkDialog, CodingProjectDialog, CodingPromptsDialog, type AssignStart } from '../components/codingTeamDialogs'
-import { ProjectActivityGraph, ProjectPicture, ProjectProgress, ProjectSteps } from '../components/codingStatus'
+import { ProjectPicture, ProjectProgress, ProjectSteps } from '../components/codingStatus'
+import { ProjectActivityGraph } from '../components/projectActivity'
 import { isCodingProjectVisitActive, rememberedCodingProject, rememberedCodingTeam, rememberCodingProject } from '../components/codingProjectCache'
 import { Tag } from '../components/common'
 import { codingPagePath, HerdrOpenDialog } from '../components/herdrSessions'
@@ -367,7 +368,7 @@ export function CodingProjectPage() {
         <ProjectSteps steps={project.projectSteps} />
         <ProjectPicture pictureUrl={teamProject.pictureUrl} />
         {project.nextText ? <p>{t('coding.nextText', { text: project.nextText })}</p> : null}
-        <ProjectActivityGraph activity={projectRead.activity} />
+        <ProjectActivityGraph showItems activity={projectRead.activity} />
       </section>
       {screenQuestions.length > 0 || teamProject.shownQuestions.length > 0 || teamProject.laterQuestionCount > 0 ? (
         <section className="card coding-card" aria-label={t('coding.waitingOnYou')}>

@@ -1,0 +1,48 @@
+package client
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+)
+
+type projectReader struct {
+	hasItems  bool
+	documents []string
+}
+
+func (self *projectReader) Execute(_ context.Context, document string, _ map[string]any, response any) error {
+	self.documents = append(self.documents, document)
+	fields := ""
+	if strings.Contains(document, "mergedItems") {
+		if !self.hasItems {
+			return errors.New(`Cannot query field "mergedItems" on type "ProjectActivity".`)
+		}
+		fields = `,"mergedItems":[{"itemLabel":"#9","itemTitle":"Repaint the gate","itemUrl":"https://example.org/pull/9","mergedAt":"2025-06-08T12:00:00Z"}]`
+	}
+	return json.Unmarshal([]byte(`{"GetCodingProject":{"teamProject":{"project":{}},"sinceAt":"2025-06-08T13:00:00Z",
+    "activity":{"mergedAts":["2025-06-08T12:00:00Z"]`+fields+`}}}`), response)
+}
+
+func TestProjectActivityWithAndWithoutMergedItems(t *testing.T) {
+	t.Parallel()
+	for _, hasItems := range []bool{true, false} {
+		reader := &projectReader{hasItems: hasItems}
+		page, err := GetCodingProject(t.Context(), reader, "garden")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if page.Activity == nil || len(page.Activity.MergedAts) != 1 || !strings.Contains(reader.documents[0], mergedItemFields) {
+			t.Fatalf("missing activity: %+v", page)
+		}
+		if hasItems {
+			if len(reader.documents) != 1 || !strings.Contains(CodingProjectText(page), "#9 Repaint the gate https://example.org/pull/9") {
+				t.Fatalf("missing change: %s", CodingProjectText(page))
+			}
+		} else if len(reader.documents) != 2 || !strings.Contains(reader.documents[1], "mergedAts") || len(page.Activity.MergedItems) != 0 {
+			t.Fatalf("older server: %v", reader.documents)
+		}
+	}
+}

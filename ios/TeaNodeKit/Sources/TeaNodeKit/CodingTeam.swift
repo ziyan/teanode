@@ -193,6 +193,14 @@ public struct CodingProjectActivity: Decodable, Hashable, Sendable {
     public let activityStepMinutes: Int
     public let workingSessionCounts: [Double?]
     public let mergedAts: [String]
+    public let mergedItems: [MergedItem]?
+
+    public struct MergedItem: Decodable, Hashable, Sendable {
+        public let itemLabel: String
+        public let itemTitle: String
+        public let itemUrl: String
+        public let mergedAt: String
+    }
 }
 
 public struct CodingProjectQuestion: Decodable, Hashable, Sendable, Identifiable {
@@ -513,7 +521,7 @@ extension Documents {
             teamProject { \(codingTeamProjectFields) } sinceAt
             workItems { teamWorkState itemLabel itemTitle itemUrl isDraft hasConflict changeChecksState updatedAt mergedAt sessionName }
             workFailures isWorkTruncated metGoalSessionNames answeredPromptCount
-            activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts }
+            activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts mergedItems { itemLabel itemTitle itemUrl mergedAt } }
           }
         }
         """
@@ -530,7 +538,8 @@ extension Documents {
             .replacingOccurrences(of: "activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts }", with: "")
     }
     public static let getCodingTeamBeforeStatus = withoutProjectStatusFields(getCodingTeam)
-    public static let getCodingProjectBeforeStatus = withoutProjectStatusFields(getCodingProject)
+    public static let getCodingProjectBeforeMergedItems = getCodingProject.replacingOccurrences(of: " mergedItems { itemLabel itemTitle itemUrl mergedAt }", with: "")
+    public static let getCodingProjectBeforeStatus = withoutProjectStatusFields(getCodingProjectBeforeMergedItems)
     public static let listCodingPrompts = """
         query ($project: String!, $limit: Int, $offset: Int) {
           ListCodingPrompts(project: $project, limit: $limit, offset: $offset) { totalCount prompts { computerName paneName promptText createdAt } }
@@ -586,6 +595,9 @@ extension Connection {
         do {
             return try await execute(Documents.getCodingProject, variables: variables, as: Answer.self).GetCodingProject
         } catch TeaNodeError.refused(let errorMessage) where errorMessage.contains("Cannot query field") || errorMessage.contains("Unknown argument") {
+            if errorMessage.contains("mergedItems") {
+                return try await execute(Documents.getCodingProjectBeforeMergedItems, variables: variables, as: Answer.self).GetCodingProject
+            }
             variables.removeValue(forKey: "isKeptWorkEnough")
             return try await execute(Documents.getCodingProjectBeforeStatus, variables: variables, as: Answer.self).GetCodingProject
         }

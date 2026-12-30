@@ -343,6 +343,7 @@ data class CodingProjectActivity(
     val activityStepMinutes: Int = 30,
     val workingSessionCounts: List<Double?> = emptyList(),
     val mergedAts: List<String> = emptyList(),
+    val mergedItems: List<TeamWorkItem> = emptyList(),
 )
 
 @Serializable
@@ -533,7 +534,7 @@ object CodingTeamDocuments {
             "  attentionCount shownQuestions { questionLabel projectName question { id questionText questionDetail suggestedAnswer answerOptions isUrgent\n" +
             "  askerName askerComputerName createdAt } } laterQuestionCount } sinceAt workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict\n" +
             "      changeChecksState updatedAt mergedAt sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount\n" +
-            "      activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts } } }"
+            "      activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts mergedItems { itemLabel itemTitle itemUrl mergedAt } } } }"
     const val LIST_CODING_PROMPTS =
         "query (\$project: String!, \$limit: Int, \$offset: Int) {\n" +
             "    ListCodingPrompts(project: \$project, limit: \$limit, offset: \$offset) { totalCount\n" +
@@ -626,7 +627,12 @@ suspend fun Connection.codingProject(projectId: String, since: String?, isKeptWo
         teamField(CodingTeamDocuments.GET_CODING_PROJECT, "GetCodingProject", serializer(), variables)
     } catch (error: Throwable) {
         if (!error.isMissingCodingField()) throw error
-        teamField(legacyCodingDocument(CodingTeamDocuments.GET_CODING_PROJECT), "GetCodingProject", serializer(), variables - "isKeptWorkEnough")
+        val document = CodingTeamDocuments.GET_CODING_PROJECT.replace(" mergedItems { itemLabel itemTitle itemUrl mergedAt }", "")
+        if (error is TeaNodeError.Refused && error.reason.contains("mergedItems")) {
+            teamField(document, "GetCodingProject", serializer(), variables)
+        } else {
+            teamField(legacyCodingDocument(document), "GetCodingProject", serializer(), variables - "isKeptWorkEnough")
+        }
     }
 }
 

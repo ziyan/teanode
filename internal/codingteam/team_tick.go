@@ -231,6 +231,8 @@ func (self *Team) postStatus(ctx context.Context, view *teamView, project *model
 			return err
 		}
 		activity = activityOf(samples, workItems, now)
+		// The Feed only draws counts. Avoid storing every title and link in each card.
+		activity.MergedItems = nil
 		one = self.teamProjectOf(view, project, questions, midnightOf(owner, now))
 		return fillProgressChange(tx, one, since)
 	}); err != nil {
