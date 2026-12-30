@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.1] - 2026-12-30
+
+### Fixed
+
+- Watching a pull or merge request no longer repeats a conflict alert from a single cached result after a push. (#994)
+
 ## [0.263.0] - 2026-12-30
 
 ### Added
