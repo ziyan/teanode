@@ -19,13 +19,14 @@ const remainingImportDirectionExceptionCount = 0
 
 // Each row lists the other internal package families this foundation may use.
 var allowedInternalImports = map[string][]string{
-	"models":   {"util"},
-	"db":       {"models", "util"},
-	"config":   {"models", "util"},
-	"storage":  {"util"},
-	"llm":      {"config", "decide", "util"},
-	"computer": {"passwords", "picture", "sources", "util"},
-	"util":     {},
+	"memoryjobs": {"config", "db", "llm", "models", "util"},
+	"models":     {"util"},
+	"db":         {"models", "util"},
+	"config":     {"models", "util"},
+	"storage":    {"util"},
+	"llm":        {"config", "decide", "util"},
+	"computer":   {"passwords", "picture", "sources", "util"},
+	"util":       {},
 }
 
 type importDirection struct {

@@ -55,11 +55,3 @@ type SupersededFact struct {
 	Quote     string `json:"quote"`
 	MessageID string `json:"message_id"`
 }
-
-// parseRememberAnswer reads the filing run's answer. One that is not an
-// object, was cut off, or has no `facts` is not valid, and is not taken
-// for an answer that found nothing: that moved the conversation's mark
-// past a window nobody had read, and nothing ever came back for it.
-func parseRememberAnswer(responseText string) modelAnswer[RememberAnswer] {
-	return readModelAnswer[RememberAnswer](responseText, "facts")
-}

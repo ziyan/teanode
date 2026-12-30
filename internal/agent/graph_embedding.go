@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/ziyan/teanode/internal/llm"
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -35,10 +36,7 @@ func (self *Agent) embedderFor() (embedder llm.Embedder, model, modelName string
 // and whatever rows that transaction has locked -- for as long as the
 // provider takes to answer, which on a bad minute is the whole request
 // timeout, once per fact, on a run that files fifteen of them.
-type meaning struct {
-	ModelName string
-	Vector    []float32
-}
+type meaning = memoryjobs.Meaning
 
 // meaningOf is one embedding call for one piece of text. Nil where there
 // is no embedding model, or the call failed, or there was nothing to

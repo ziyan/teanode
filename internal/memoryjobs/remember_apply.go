@@ -11,19 +11,19 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-// whatWasFiled is what a filing run kept, and what the evidence check
+// Filing is what a filing run kept, and what the evidence check
 // took off it on the way.
 //
 // The two counts are the measure of how often the model quotes something
 // nobody said. They go in the run's own row rather than a log line,
 // so the person reading the dream log can assess what the model retained.
-type whatWasFiled struct {
+type Filing struct {
 	Filed           int
 	WithoutQuote    int
 	WithoutEvidence int
 
 	// FromSharedPage is the facts refused because the only thing behind them
-	// was text from a page another person shared (sharedPageRefusal). They
+	// was text from a page another person shared (self.calls.SharedPageRefusal). They
 	// are not in Filed: they were not written.
 	FromSharedPage int
 }
@@ -31,7 +31,7 @@ type whatWasFiled struct {
 // Describe is what the check did, for the end of a run's title. Empty
 // when every quote was where it was said to be, which is the usual case
 // and does not need saying.
-func (self *whatWasFiled) Describe() string {
+func (self *Filing) Describe() string {
 	var parts []string
 	if self.WithoutQuote > 0 {
 		parts = append(parts, fmt.Sprintf("%d without their quote", self.WithoutQuote))
@@ -81,7 +81,7 @@ type preparedFact struct {
 	PagePath  string
 	PageKind  models.AgentNodeKind
 	PageName  string
-	PageSense *meaning
+	PageSense *Meaning
 
 	// Node is that page once it has been opened.
 	Node *models.AgentNode
@@ -90,13 +90,13 @@ type preparedFact struct {
 	// and there is nothing to write. Such an item still counts as filed:
 	// the run did its job with it, and it turned out to be nothing new.
 	Fact  *models.AgentFact
-	Sense *meaning
+	Sense *Meaning
 
 	// Outcome is what the evidence check made of the citation.
 	Outcome evidenceOutcome
 }
 
-// fileWhatWasLearned writes the run's answer onto the graph and says how
+// File writes the run's answer onto the graph and says how
 // much it kept.
 //
 // What the model was shown is handed in by id -- the batch's messages, or
@@ -118,17 +118,8 @@ type preparedFact struct {
 //
 // Facts, links, replacements and the read marker commit together. Page creation
 // and contact binding happen earlier and may remain after a later failure.
-func (self *Agent) fileWhatWasLearned(ctx context.Context, run *Run, answer *RememberAnswer, theirWords map[string]bool, evidenceKind models.EvidenceKind, shown map[string]string, finish func(tx db.Transaction, filed whatWasFiled) error) (whatWasFiled, error) {
-	return self.fileWhatWasLearnedFrom(ctx, run, answer, theirWords, evidenceKind, shown, nil, finish)
-}
-
-// fileWhatWasLearnedFrom is fileWhatWasLearned for a reading that may have
-// been shown text from pages other people shared, which it refuses to file
-// (sharedPageRefusal). A conversation can have read such text; the dream
-// cannot, because it does not read shared pages at all, and so files through
-// the call above with nothing shared.
-func (self *Agent) fileWhatWasLearnedFrom(ctx context.Context, run *Run, answer *RememberAnswer, theirWords map[string]bool, evidenceKind models.EvidenceKind, shown map[string]string, shared *sharedWords, finish func(tx db.Transaction, filed whatWasFiled) error) (whatWasFiled, error) {
-	tally := whatWasFiled{}
+func (self *Worker) File(ctx context.Context, run *Run, answer *RememberAnswer, theirWords map[string]bool, evidenceKind models.EvidenceKind, shown map[string]string, shared SharedCheck, finish func(tx db.Transaction, filed Filing) error) (Filing, error) {
+	tally := Filing{}
 	if answer == nil {
 		answer = &RememberAnswer{}
 	}
@@ -137,7 +128,7 @@ func (self *Agent) fileWhatWasLearnedFrom(ctx context.Context, run *Run, answer 
 	// somebody else: its aliases carry every name they have been found
 	// under, which the account's own name need not.
 	var selfPage *models.AgentNode
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		selfPage, err = tx.GetAgentNode(agentId, models.PathSelf)
 		return err
 	}); err != nil {
@@ -171,8 +162,8 @@ func (self *Agent) fileWhatWasLearnedFrom(ctx context.Context, run *Run, answer 
 	tally = self.prepareRememberedEvidence(ctx, agentId, prepared, evidenceKind, shown)
 	tally.FromSharedPage = refusedCount
 
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-		if err := checkRecordingEvidence(ctx, tx, run); err != nil {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		if err := run.CheckRecordingEvidence(ctx, tx); err != nil {
 			return err
 		}
 		if err := self.applyRememberedFacts(tx, run, answer, prepared, opened, selfPage, shown, theirWords); err != nil {
@@ -183,7 +174,7 @@ func (self *Agent) fileWhatWasLearnedFrom(ctx context.Context, run *Run, answer 
 		}
 		return finish(tx, tally)
 	}); err != nil {
-		return whatWasFiled{}, err
+		return Filing{}, err
 	}
 	return tally, nil
 }
@@ -205,11 +196,11 @@ func linkWhatWasLearned(tx db.Transaction, agentId string, links []RememberedLin
 		}
 		fromNode, err := pageOfLinkEnd(tx, agentId, from, opened)
 		if err != nil {
-			return errorprefix.Errorf("agent: reading %q: %w", from, err)
+			return errorprefix.Errorf("memoryjobs: reading %q: %w", from, err)
 		}
 		toNode, err := pageOfLinkEnd(tx, agentId, to, opened)
 		if err != nil {
-			return errorprefix.Errorf("agent: reading %q: %w", to, err)
+			return errorprefix.Errorf("memoryjobs: reading %q: %w", to, err)
 		}
 		if fromNode == nil || toNode == nil {
 			continue
@@ -227,7 +218,7 @@ func linkWhatWasLearned(tx db.Transaction, agentId string, links []RememberedLin
 			AgentID: agentId, FromID: fromNode.ID, ToID: toNode.ID, Relation: relation,
 			Note: strings.TrimSpace(link.Note),
 		}); err != nil {
-			return errorprefix.Errorf("agent: linking %s to %s: %w", from, to, err)
+			return errorprefix.Errorf("memoryjobs: linking %s to %s: %w", from, to, err)
 		}
 	}
 	return nil
@@ -255,10 +246,10 @@ func pageOfLinkEnd(tx db.Transaction, agentId, path string, opened map[string]*m
 	return tx.GetAgentNode(agentId, path)
 }
 
-func (self *Agent) openRememberedPages(ctx context.Context, run *Run, prepared []*preparedFact) error {
+func (self *Worker) openRememberedPages(ctx context.Context, run *Run, prepared []*preparedFact) error {
 	agentId := run.Agent.ID
-	return self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-		if err := checkRecordingEvidence(ctx, tx, run); err != nil {
+	return self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+		if err := run.CheckRecordingEvidence(ctx, tx); err != nil {
 			return err
 		}
 		tx.AsActor(models.ActorRemember)
@@ -266,9 +257,9 @@ func (self *Agent) openRememberedPages(ctx context.Context, run *Run, prepared [
 			// The page this belongs on, which is the one already there
 			// under any of its names rather than a second one beside it.
 			// This keeps aliases from fragmenting facts across separate pages.
-			node, err := self.resolvePage(tx, agentId, ready.PagePath, ready.PageKind, ready.PageName, ready.PageSense)
+			node, err := self.graph.ResolvePage(tx, agentId, ready.PagePath, ready.PageKind, ready.PageName, ready.PageSense)
 			if err != nil {
-				return errorprefix.Errorf("agent: opening the page for %q: %w", ready.Text, err)
+				return errorprefix.Errorf("memoryjobs: opening the page for %q: %w", ready.Text, err)
 			}
 			if node == nil {
 				continue
@@ -293,7 +284,7 @@ func (self *Agent) openRememberedPages(ctx context.Context, run *Run, prepared [
 
 // applyRememberedFacts uses the caller's transaction so the read marker and
 // transcript title commit with facts, links and replacements.
-func (self *Agent) applyRememberedFacts(tx db.Transaction, run *Run, answer *RememberAnswer, prepared []*preparedFact, opened map[string]*models.AgentNode, selfPage *models.AgentNode, shown map[string]string, theirWords map[string]bool) error {
+func (self *Worker) applyRememberedFacts(tx db.Transaction, run *Run, answer *RememberAnswer, prepared []*preparedFact, opened map[string]*models.AgentNode, selfPage *models.AgentNode, shown map[string]string, theirWords map[string]bool) error {
 	agentId := run.Agent.ID
 	tx.AsActor(models.ActorRemember)
 	// What each of the answer's facts became on its page, by its place in
@@ -310,25 +301,25 @@ func (self *Agent) applyRememberedFacts(tx db.Transaction, run *Run, answer *Rem
 		// not is its evidence, and that goes on the fact that is
 		// there. See whatThePageAlreadySays for why this is asked
 		// before the row is written rather than after.
-		standing, err := whatThePageAlreadySays(tx, agentId, ready.Node, ready.Fact)
+		standing, err := self.graph.AlreadySays(tx, agentId, ready.Node, ready.Fact)
 		if err != nil {
-			return errorprefix.Errorf("agent: reading what %q already says: %w", ready.Node.Path, err)
+			return errorprefix.Errorf("memoryjobs: reading what %q already says: %w", ready.Node.Path, err)
 		}
 		if standing != nil {
-			kept, err := takeTheEvidenceOf(tx, standing, ready.Fact)
+			kept, err := self.graph.TakeEvidence(tx, standing, ready.Fact)
 			if err != nil {
-				return errorprefix.Errorf("agent: giving what %q brought to the fact that says it: %w", ready.Text, err)
+				return errorprefix.Errorf("memoryjobs: giving what %q brought to the fact that says it: %w", ready.Text, err)
 			}
 			filed[ready.AnswerIndex] = kept
 			continue
 		}
 		written, err := tx.AddAgentFact(ready.Fact)
 		if err != nil {
-			return errorprefix.Errorf("agent: filing %q: %w", ready.Text, err)
+			return errorprefix.Errorf("memoryjobs: filing %q: %w", ready.Text, err)
 		}
-		became, err := self.foldIntoWhatThePageSays(tx, written, ready.Node, ready.Sense)
+		became, err := self.graph.Fold(tx, written, ready.Node, ready.Sense)
 		if err != nil {
-			return errorprefix.Errorf("agent: folding %q into the page: %w", ready.Text, err)
+			return errorprefix.Errorf("memoryjobs: folding %q into the page: %w", ready.Text, err)
 		}
 		filed[ready.AnswerIndex] = became
 	}

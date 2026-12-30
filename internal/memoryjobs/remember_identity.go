@@ -31,40 +31,6 @@ func whenHappened(run *Run, said string) (*time.Time, string) {
 	return nil, ""
 }
 
-// kindOfPath guesses what a page is about from where it was filed.
-func kindOfPath(path string) models.AgentNodeKind {
-	switch strings.Split(path, "/")[0] {
-	case models.PathPeople:
-		return models.NodePerson
-	case "organizations":
-		return models.NodeOrganization
-	case models.PathProjects:
-		return models.NodeProject
-	case models.PathPlaces:
-		return models.NodePlace
-	case models.PathThings:
-		return models.NodeThing
-	case models.PathTime:
-		return models.NodePeriod
-	case models.PathSelf:
-		return models.NodeSelf
-	}
-	return models.NodeTopic
-}
-
-// nameFromSlug is a path segment as a name.
-func nameFromSlug(slug string) string {
-	words := strings.Split(strings.ReplaceAll(slug, "-", " "), " ")
-	for index, word := range words {
-		if word == "" {
-			continue
-		}
-		runes := []rune(word)
-		words[index] = strings.ToUpper(string(runes[0])) + string(runes[1:])
-	}
-	return strings.Join(words, " ")
-}
-
 // firstWordsOf is the opening of a sentence, for naming a page nobody
 // named.
 func firstWordsOf(text string, count int) string {

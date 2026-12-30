@@ -7,6 +7,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -20,10 +21,10 @@ func TestALateCorrectionRetiresWhatItCorrects(t *testing.T) {
 	weekLater, weekEarlier := monday.AddDate(0, 0, 7), monday.AddDate(0, 0, -7)
 	later := &models.AgentFact{ID: "new", NodeID: "page", Kind: models.FactEvent, HappenedAt: &weekLater, Confidence: 1}
 	earlier := &models.AgentFact{ID: "new", NodeID: "page", Kind: models.FactEvent, HappenedAt: &weekEarlier, Confidence: 1}
-	if !replacementHolds(retiring, later) {
+	if !memoryjobs.ReplacementHolds(retiring, later) {
 		t.Errorf("a correction a week later replaces the line")
 	}
-	if replacementHolds(retiring, earlier) {
+	if memoryjobs.ReplacementHolds(retiring, earlier) {
 		t.Errorf("a correction about an earlier day does not replace a newer line")
 	}
 }
