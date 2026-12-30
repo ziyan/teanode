@@ -13,7 +13,7 @@ import (
 // holdTransaction runs the first step in a transaction that stays open (its
 // locks held) until release is closed, then runs the second in another and
 // answers both errors. The second is started once the first holds its locks,
-// and given half a second to wait behind them.
+// and observed waiting behind them before the first is released.
 func holdTransaction(test *testing.T, database db.Database, first, second func(tx db.Transaction) error) (firstErr, secondErr error) {
 	test.Helper()
 	holding := make(chan struct{})
@@ -35,7 +35,9 @@ func holdTransaction(test *testing.T, database db.Database, first, second func(t
 	go func() {
 		secondDone <- database.Transaction(second)
 	}()
-	time.Sleep(500 * time.Millisecond)
+	if !waitForLockWaiter(test, database) {
+		test.Fatal("the second transaction never waited for the first")
+	}
 	close(release)
 	for _, wait := range []struct {
 		name string
@@ -312,7 +314,9 @@ func TestRenamingACircleAndThenSavingPasswordsDoesNotDeadlockWithLeaving(test *t
 			}
 			close(renamed)
 			<-leaving
-			time.Sleep(500 * time.Millisecond)
+			if !waitForLockWaiter(test, database) {
+				return errors.New("db: circle leave never waited for the rename")
+			}
 			_, err := tx.SavePasswordItem(&models.PasswordItem{
 				ID: passwordItemIdOf(1), OwnerUserID: world.ada.ID, ItemKind: models.PasswordItemKindLogin,
 				EncryptedFields: `{"sealed":"fields"}`, ItemKeyByAccountKey: `{"sealed":"key"}`,
