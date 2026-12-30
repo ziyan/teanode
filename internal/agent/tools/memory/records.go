@@ -33,7 +33,7 @@ func recordLinkReader(run tools.Run) recordlink.Reader {
 func linksAction(ctx context.Context, run tools.Run, arguments *memoryArguments) (*tools.Result, error) {
 	path := ownPath(run, arguments.Path)
 	if path == "" {
-		return nil, fmt.Errorf("links of which page? give a path, like people/alice-chen")
+		return nil, errorprefix.Errorf("memory: links of which page? give a path, like people/alice-chen")
 	}
 	offset := max(arguments.LinkOffset, 0)
 	var lines []string
@@ -46,7 +46,7 @@ func linksAction(ctx context.Context, run tools.Run, arguments *memoryArguments)
 			return err
 		}
 		if node == nil {
-			return fmt.Errorf("there is no page at %s", path)
+			return errorprefix.Errorf("memory: there is no page at %s", path)
 		}
 		stored, err := tx.ListAgentRecordLinks(run.Agent().ID, node.ID)
 		if err != nil {
@@ -232,7 +232,7 @@ func isPersonsWord(ctx context.Context, run tools.Run, quote string) (bool, erro
 func recordLinkAction(ctx context.Context, run tools.Run, arguments *memoryArguments) (*tools.Result, error) {
 	path := ownPath(run, arguments.Path)
 	if path == "" {
-		return nil, fmt.Errorf("link which page? give a path, like people/alice-chen")
+		return nil, errorprefix.Errorf("memory: link which page? give a path, like people/alice-chen")
 	}
 	recordKind, recordId, startMS, endMS, err := models.ParseRecordReference(strings.TrimSpace(arguments.Record))
 	if err != nil {
@@ -247,10 +247,10 @@ func recordLinkAction(ctx context.Context, run tools.Run, arguments *memoryArgum
 		Evidence: []models.Evidence{conversationEvidence(run, path+" "+string(recordRelation)+" "+arguments.Record)},
 	}
 	if recordRelation == "" {
-		return nil, fmt.Errorf("what is the page to the record? relation is one of %s", relationNamesFor(recordKind))
+		return nil, errorprefix.Errorf("memory: what is the page to the record? relation is one of %s", relationNamesFor(recordKind))
 	}
 	if err := link.Validate(); err != nil {
-		return nil, fmt.Errorf("%s; for a %s the relation is one of %s", errorprefix.ForPerson(err), recordKind, relationNamesFor(recordKind))
+		return nil, errorprefix.Errorf("memory: %s; for a %s the relation is one of %s", errorprefix.ForPerson(err), recordKind, relationNamesFor(recordKind))
 	}
 	switch strings.ToLower(strings.TrimSpace(arguments.LinkStatus)) {
 	case "", string(models.EdgeProposed):
@@ -260,12 +260,12 @@ func recordLinkAction(ctx context.Context, run tools.Run, arguments *memoryArgum
 			return nil, err
 		}
 		if !isTheirs {
-			return nil, fmt.Errorf("a link is stated only on the person's own words: quote what they just asked for in quote, and it has to be in their last message. Without that, link it as proposed (the default), which reads as a guess")
+			return nil, errorprefix.Errorf("memory: a link is stated only on the person's own words: quote what they just asked for in quote, and it has to be in their last message. Without that, link it as proposed (the default), which reads as a guess")
 		}
 		link.LinkStatus = models.EdgeStated
 		link.Evidence[0].Quote = tools.FirstWords(arguments.Quote, 20)
 	default:
-		return nil, fmt.Errorf("link_status is stated or proposed")
+		return nil, errorprefix.Errorf("memory: link_status is stated or proposed")
 	}
 	var node *models.AgentNode
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
@@ -274,7 +274,7 @@ func recordLinkAction(ctx context.Context, run tools.Run, arguments *memoryArgum
 			return err
 		}
 		if node == nil {
-			return fmt.Errorf("there is no page at %s", path)
+			return errorprefix.Errorf("memory: there is no page at %s", path)
 		}
 		// Only what the agent could read anyway. A link to a record it
 		// cannot open is a way to learn that the record is there, and
@@ -285,9 +285,9 @@ func recordLinkAction(ctx context.Context, run tools.Run, arguments *memoryArgum
 		}
 		switch {
 		case resolved.IsUnavailable:
-			return fmt.Errorf("there is no %s %q among the person's records", recordKind, recordId)
+			return errorprefix.Errorf("memory: there is no %s %q among the person's records", recordKind, recordId)
 		case resolved.IsWithheld:
-			return fmt.Errorf("the person has not shared that %s with you, so you cannot link a page to it", recordKind)
+			return errorprefix.Errorf("memory: the person has not shared that %s with you, so you cannot link a page to it", recordKind)
 		}
 		if recordKind == models.RecordRecordingPassage {
 			if err := recordlink.ValidateTranscriptRun(tx, run.Agent().UserID, recordId, link.RecordDetail.TranscriptRunID); err != nil {
@@ -326,7 +326,7 @@ func relationNamesFor(recordKind models.AgentRecordKind) string {
 func recordUnlinkAction(ctx context.Context, run tools.Run, arguments *memoryArguments) (*tools.Result, error) {
 	path := ownPath(run, arguments.Path)
 	if path == "" {
-		return nil, fmt.Errorf("unlink which page? give a path, like people/alice-chen")
+		return nil, errorprefix.Errorf("memory: unlink which page? give a path, like people/alice-chen")
 	}
 	recordKind, recordId, startMS, endMS, err := models.ParseRecordReference(strings.TrimSpace(arguments.Record))
 	if err != nil {
@@ -340,7 +340,7 @@ func recordUnlinkAction(ctx context.Context, run tools.Run, arguments *memoryArg
 			return err
 		}
 		if node == nil {
-			return fmt.Errorf("there is no page at %s", path)
+			return errorprefix.Errorf("memory: there is no page at %s", path)
 		}
 		links, err := tx.ListAgentRecordLinks(run.Agent().ID, node.ID)
 		if err != nil {
@@ -360,7 +360,7 @@ func recordUnlinkAction(ctx context.Context, run tools.Run, arguments *memoryArg
 				return err
 			}
 			if !isTheirs {
-				return fmt.Errorf("the person stated that link, so it goes only on their own words: quote what they just asked for in quote")
+				return errorprefix.Errorf("memory: the person stated that link, so it goes only on their own words: quote what they just asked for in quote")
 			}
 		}
 		// Only a link the person stated is theirs to have removed, and is
