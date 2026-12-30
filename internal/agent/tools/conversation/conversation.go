@@ -17,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools/operator"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -736,7 +737,7 @@ func reactInChat(ctx context.Context, messageId, reactionEmoji string) (*tools.R
 	}`, map[string]any{"messageId": messageId, "emoji": reactionEmoji}); err != nil {
 		// A message the person cannot read, or in a chat they are not in,
 		// reads exactly like one that does not exist.
-		if strings.Contains(err.Error(), "not found") {
+		if strings.Contains(errorprefix.ForPerson(err), "not found") {
 			return nil, fmt.Errorf("there is no message %q", messageId)
 		}
 		return nil, fmt.Errorf("cannot react to %q: %w", messageId, err)

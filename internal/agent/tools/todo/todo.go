@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -183,7 +184,7 @@ func runTodo(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 				result["id"] = id
 			}
 			if err != nil {
-				result["errorMessage"] = err.Error()
+				result["errorMessage"] = errorprefix.ForPerson(err)
 				failed++
 			}
 			results = append(results, result)

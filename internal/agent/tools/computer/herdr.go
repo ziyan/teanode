@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	deviceComputer "github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/llm"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The person's herdr sessions: the Claude Code and Codex sessions they keep
@@ -541,12 +542,12 @@ func listHerdr(ctx context.Context, run tools.Run, name string, limit, offset in
 	for _, one := range asked {
 		answer, err := one.Ask(ctx, "herdr_list", &deviceComputer.HerdrArguments{}, herdrWait)
 		if err != nil {
-			failures[one.Name()] = err.Error()
+			failures[one.Name()] = errorprefix.ForPerson(err)
 			continue
 		}
 		var listed []*deviceComputer.HerdrSession
 		if err := json.Unmarshal(answer, &listed); err != nil {
-			failures[one.Name()] = "its program answered what this server cannot read: " + err.Error()
+			failures[one.Name()] = "its program answered what this server cannot read: " + errorprefix.ForPerson(err)
 			continue
 		}
 		for _, session := range listed {

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 )
 
@@ -233,7 +234,7 @@ func Discover(ctx context.Context, settings *OAuthSettings) (*Metadata, error) {
 		return &metadata, nil
 	}
 	if lastErr == nil {
-		lastErr = fmt.Errorf("no authorization endpoints published")
+		lastErr = errorprefix.Errorf("mcp: no authorization endpoints published")
 	}
 	return nil, fmt.Errorf("mcp: cannot discover the authorization server of %s: %w", settings.ServerURL, lastErr)
 }
@@ -349,7 +350,7 @@ func fetchJson[T any](ctx context.Context, client *http.Client, address string) 
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
-		return value, fmt.Errorf("%s answered %d", address, response.StatusCode)
+		return value, errorprefix.Errorf("mcp: %s answered %d", address, response.StatusCode)
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&value); err != nil {
 		return value, err

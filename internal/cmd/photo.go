@@ -23,6 +23,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Photos: the library of pictures and videos. The same operations as the
@@ -670,7 +671,7 @@ func runPhotoUpload(ctx context.Context, command *cli.Command) error {
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}
-				report(&photoUploadResult{Path: path, Outcome: photoOutcomeFailed, ErrorMessage: err.Error()})
+				report(&photoUploadResult{Path: path, Outcome: photoOutcomeFailed, ErrorMessage: errorprefix.ForPerson(err)})
 				continue
 			}
 			if file.sizeBytes == 0 {
@@ -701,7 +702,7 @@ func runPhotoUpload(ctx context.Context, command *cli.Command) error {
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}
-				report(&photoUploadResult{Path: file.path, Outcome: photoOutcomeFailed, ErrorMessage: err.Error()})
+				report(&photoUploadResult{Path: file.path, Outcome: photoOutcomeFailed, ErrorMessage: errorprefix.ForPerson(err)})
 				continue
 			}
 			known[file.sha256] = true
@@ -974,7 +975,7 @@ func runPhotoSetDate(ctx context.Context, command *cli.Command) error {
 func parsePhotoTakenAt(text string) (time.Time, error) {
 	takenAt, err := client.ParsePhotoTakenAt(text)
 	if err != nil {
-		return time.Time{}, usage(err.Error())
+		return time.Time{}, usage(errorprefix.ForPerson(err))
 	}
 	return takenAt, nil
 }

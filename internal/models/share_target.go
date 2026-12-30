@@ -1,10 +1,11 @@
 package models
 
 import (
-	"errors"
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // ShareablePerson is somebody the signed-in account shares a circle with, as
@@ -36,7 +37,7 @@ type ShareTarget struct {
 // nobody and no circle. The caller words the refusal for its own surface,
 // because what to run next differs; a name that matches several things is
 // worded here, once, so every surface says the same.
-var ErrNoShareTarget = errors.New("neither a person nor a circle")
+var ErrNoShareTarget = errorprefix.New("models: neither a person nor a circle")
 
 // PeopleCountWords says how many people a circle has: "1 person", "4 people".
 func PeopleCountWords(count int) string {
@@ -59,7 +60,7 @@ func DescribeCircleChoices(circles []ShareableCircle) string {
 // AmbiguousCircleNameError is the refusal for a circle name that more than
 // one circle has.
 func AmbiguousCircleNameError(typed string, circles []ShareableCircle) error {
-	return fmt.Errorf("%q is the name of more than one circle you are in: %s; give the id of the one you mean",
+	return errorprefix.Errorf("models: %q is the name of more than one circle you are in: %s; give the id of the one you mean",
 		typed, DescribeCircleChoices(circles))
 }
 

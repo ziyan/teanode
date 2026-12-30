@@ -14,6 +14,7 @@ import (
 	passwordstool "github.com/ziyan/teanode/internal/agent/tools/passwords"
 	devtools "github.com/ziyan/teanode/internal/browser"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Signing in with Passwords: fill_login, fill_one_time_code and
@@ -63,7 +64,7 @@ func refusal(words string) error {
 // note are scrubbed; a picture is not text.
 func scrubbed(filled *devtools.FilledValues, result *tools.Result, err error) (*tools.Result, error) {
 	if err != nil {
-		if hidden := filled.Scrub(err.Error()); hidden != err.Error() {
+		if hidden := filled.Scrub(errorprefix.ForPerson(err)); hidden != errorprefix.ForPerson(err) {
 			return result, errors.New(hidden)
 		}
 		return result, err
@@ -85,7 +86,7 @@ func (self signInSecrets) hide(err error) error {
 	if err == nil {
 		return nil
 	}
-	words := err.Error()
+	words := errorprefix.ForPerson(err)
 	for _, secret := range self {
 		if secret != "" {
 			words = strings.ReplaceAll(words, secret, "[hidden]")
@@ -214,7 +215,7 @@ func runPasswordAction(ctx context.Context, run tools.Run, page *devtools.Contex
 	// A page the agent ran script in is not filled: the script may have left
 	// a listener or changed a form that sends what is typed elsewhere.
 	if err := page.CheckNotScripted(ctx); err != nil {
-		return nil, refusal(err.Error())
+		return nil, refusal(errorprefix.ForPerson(err))
 	}
 	switch arguments.Action {
 	case "fill_login":

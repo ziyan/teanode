@@ -8,6 +8,8 @@ import (
 	"net"
 	"strconv"
 	"strings"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // SetupProfile is what an iPhone or a Mac needs to read a mailbox in its own
@@ -58,13 +60,13 @@ type SetupProfile struct {
 // device installs.
 func (self *SetupProfile) Plist() ([]byte, error) {
 	if self.Address == "" || self.Password == "" || (!self.IsSyncOnly && (self.IMAPHost == "" || self.SubmissionHost == "")) {
-		return nil, fmt.Errorf("a setup profile needs an address, a password and the mail hosts")
+		return nil, errorprefix.Errorf("mailbox: a setup profile needs an address, a password and the mail hosts")
 	}
 	if self.Identifier == "" {
-		return nil, fmt.Errorf("a setup profile needs an identifier")
+		return nil, errorprefix.Errorf("mailbox: a setup profile needs an identifier")
 	}
 	if (self.DAVUsername == "") != (self.DAVPassword == "") {
-		return nil, fmt.Errorf("collection sync needs both its username and password")
+		return nil, errorprefix.Errorf("mailbox: collection sync needs both its username and password")
 	}
 	davUsername, davPassword := self.DAVUsername, self.DAVPassword
 	if davUsername == "" {
@@ -148,7 +150,7 @@ func (self *SetupProfile) Plist() ([]byte, error) {
 	}
 	payloads = filtered
 	if len(payloads) == 0 {
-		return nil, fmt.Errorf("a setup profile needs at least one enabled service")
+		return nil, errorprefix.Errorf("mailbox: a setup profile needs at least one enabled service")
 	}
 	description := "Adds " + self.Address + " to Mail"
 	if self.IsSyncOnly {
@@ -229,7 +231,7 @@ func writePlistValue(written *bytes.Buffer, value any, depth int) error {
 			written.WriteString(indent + "<false/>\n")
 		}
 	default:
-		return fmt.Errorf("a setup profile cannot hold a %T", value)
+		return errorprefix.Errorf("mailbox: a setup profile cannot hold a %T", value)
 	}
 	return nil
 }

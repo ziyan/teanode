@@ -22,6 +22,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -68,7 +69,7 @@ func (self *Client) CaptureRecording(ctx context.Context, pcm io.Reader, options
 	if options.IsLiveTranscriptionWanted {
 		var err error
 		if live, err = self.openRecordingLiveStream(ctx, recording.ID, 0, options); err != nil {
-			problem(options, "live words are off: "+err.Error())
+			problem(options, "live words are off: "+errorprefix.ForPerson(err))
 		}
 	}
 	policy := &RecordingCutPolicy{}
@@ -205,7 +206,7 @@ func newRecordingPieceUploads(client *Client, recordingId string, options Record
 			})
 			uploads.release(len(piece.pcm))
 			if err != nil {
-				problem(options, fmt.Sprintf("piece %d was not uploaded: %s", piece.pieceIndex+1, err))
+				problem(options, fmt.Sprintf("piece %d was not uploaded: %s", piece.pieceIndex+1, errorprefix.ForPerson(err)))
 				if firstError == nil {
 					firstError = err
 				}
@@ -292,7 +293,7 @@ func (self *recordingPieceUploads) uploadWithRetry(piece recordingPiece) (int64,
 		if time.Since(startedAt)+delay > recordingPieceRetryWindow {
 			return 0, err
 		}
-		problem(self.options, fmt.Sprintf("piece %d was not uploaded, trying again in %s: %s", piece.pieceIndex+1, delay, err))
+		problem(self.options, fmt.Sprintf("piece %d was not uploaded, trying again in %s: %s", piece.pieceIndex+1, delay, errorprefix.ForPerson(err)))
 		time.Sleep(delay)
 		delay = min(delay*2, recordingPieceRetryLongest)
 	}
@@ -494,7 +495,7 @@ func (self *Client) refreshRecordingLiveStream(ctx context.Context, live *record
 	live.close()
 	reopened, err := self.openRecordingLiveStream(ctx, recordingId, timelineMS, options)
 	if err != nil {
-		problem(options, "live words are still off: "+err.Error())
+		problem(options, "live words are still off: "+errorprefix.ForPerson(err))
 		live.restartReopenWait()
 		return live
 	}

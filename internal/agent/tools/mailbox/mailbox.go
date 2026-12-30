@@ -11,6 +11,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // MailboxView is a mailbox as ListMailboxes returns it.
@@ -232,7 +233,7 @@ func GetThreadOrByID(ctx context.Context, operations tools.Operations, itemId, t
 		GetMailboxThread *ThreadView `json:"GetMailboxThread"`
 	}
 	if err := operations.Execute(ctx, DocumentGetThread, variables, &result); err != nil {
-		if strings.Contains(err.Error(), "not found") {
+		if strings.Contains(errorprefix.ForPerson(err), "not found") {
 			return nil, fmt.Errorf("there is no message %q; item ids change when a message is moved, so search again", name)
 		}
 		return nil, err

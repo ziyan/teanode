@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/place"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The documents the actions send, as the person. They ask for what an answer
@@ -527,7 +528,7 @@ func runNow(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 				}
 				return untrusted(result, nil)
 			}
-			liveNote = askErr.Error()
+			liveNote = errorprefix.ForPerson(askErr)
 		}
 	}
 
