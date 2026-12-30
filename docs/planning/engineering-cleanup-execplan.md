@@ -105,9 +105,10 @@ exceptions; the list may only get shorter.
 2. `config` no longer reads its own database: the store is handed in where the
    server starts.
 3. The client program reaches a running server only through `internal/client`.
-   Server-only database openers belong to `internal/cmd/server`. The client
-   keeps narrow reads in `internal/localserver`: its local profile mints a
-   loopback token, `teanode dkim show` works before the server starts, and
+   Shared local database openers belong to `internal/configstore`; server
+   commands call them there. The client keeps narrow reads in
+   `internal/localserver`: its local profile mints a loopback token,
+   `teanode dkim show` works before the server starts, and
    `teanode hook install` detects the local server. Those first-run commands
    and their names remain available. `internal/cmd` and `internal/client`
    import no `db`, `configstore` or `bootstrap`.
@@ -199,9 +200,10 @@ server is deployed and looked at, since a move breaks what no test covers.
     models, utilities and its migrations within the project.
   - [x] Step 2. Server startup and local commands open the database store in
     `internal/configstore`. The configuration package has no database import.
-  - [x] Step 3. Server commands own their database openers; the client uses
-    narrow local reads for its existing first-run console and otherwise calls
-    the server through `internal/client`.
+  - [x] Step 3. `internal/configstore` owns local database openers; server
+    commands call them, and the client uses narrow local reads for its
+    existing first-run console and otherwise calls the server through
+    `internal/client`.
 - [ ] Milestone 4.
   - [x] Move budget projections, savings, candidate rules and their tests to
     `internal/budget`. The agent handles rate updates, mutes and queueing.
@@ -263,9 +265,9 @@ server is deployed and looked at, since a move breaks what no test covers.
   16 of those files referenced 55 client types. Recount after the moves.
   The client program still opens the database for local sign-in, hook
   installation and offline `dkim show`.
-- Keep those three local client behaviors. The server program owns its general
-  database openers; `internal/localserver` exposes only the two reads the
-  client needs. The import guard names both packages and their reasons.
+- Keep those three local client behaviors. `internal/configstore` owns the
+  shared local database openers; `internal/localserver` exposes only the two
+  reads the client needs. The import guard names both packages and their reasons.
 - A test stays serial when it, or a helper it calls, sets the environment, the
   working folder or a package variable, or bounds the time something takes.
   The 457 that do run first, by themselves.

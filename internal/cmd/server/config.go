@@ -312,7 +312,7 @@ func runConfigInit(ctx context.Context, command *cli.Command) error {
 	// against a running container as often as anything here.
 	upgrade.ExecStagedBeforeMigrating(bootstrapped.UpgradeDirectory, version.Version())
 
-	database, closeDatabase, err := openBootstrapDatabase(bootstrapped)
+	database, closeDatabase, err := configstore.OpenBootstrapDatabase(bootstrapped)
 	if err != nil {
 		return err
 	}
@@ -376,7 +376,7 @@ func newConfigValidateCommand() *cli.Command {
 				return nil
 			}
 
-			configuration, err := loadLocalConfiguration()
+			configuration, err := configstore.LoadLocalConfiguration()
 			if err != nil {
 				return err
 			}
@@ -400,7 +400,7 @@ func newConfigShowCommand() *cli.Command {
 			},
 		},
 		Action: func(ctx context.Context, command *cli.Command) error {
-			configuration, err := loadLocalConfiguration()
+			configuration, err := configstore.LoadLocalConfiguration()
 			if err != nil {
 				return err
 			}
@@ -450,7 +450,7 @@ func newConfigExportCommand() *cli.Command {
 				return fmt.Errorf("%s already exists; pass --force to overwrite it", filename)
 			}
 
-			configuration, err := loadLocalConfiguration()
+			configuration, err := configstore.LoadLocalConfiguration()
 			if err != nil {
 				return err
 			}

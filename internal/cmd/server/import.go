@@ -102,7 +102,7 @@ func runConfigImport(ctx context.Context, command *cli.Command) error {
 		return fmt.Errorf("cannot import without a database")
 	}
 
-	database, closeDatabase, err := openBootstrapDatabase(bootstrapped)
+	database, closeDatabase, err := configstore.OpenBootstrapDatabase(bootstrapped)
 	if err != nil {
 		return err
 	}

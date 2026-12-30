@@ -33,7 +33,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/localserver` | Reads local configuration and domains for console sign-in, offline DKIM output and hook installation. |
 | `internal/bootstrap` | Reads the environment needed to reach the database and initialize a server. |
 | `internal/config` | Defines settings, validates changes and publishes configuration snapshots. |
-| `internal/configstore` | Loads and saves the server configuration in PostgreSQL. |
+| `internal/configstore` | Opens the local database and loads and saves the server configuration in PostgreSQL. |
 | `internal/access` | Resolves permissions, provisions accounts and handles sign-in and recovery. |
 | `internal/sso` | Signs people in through an OpenID Connect identity provider. |
 | `internal/version` | Reports the running program's version and commit. |

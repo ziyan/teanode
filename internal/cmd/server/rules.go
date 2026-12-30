@@ -8,6 +8,7 @@ import (
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/ziyan/teanode/internal/configstore"
 	"github.com/ziyan/teanode/internal/strainer"
 )
 
@@ -83,7 +84,7 @@ func runConfigRulesImport(ctx context.Context, command *cli.Command) error {
 		version = time.Now().UTC().Format("20060102150405")
 	}
 
-	database, closeDatabase, err := openLocalDatabase()
+	database, closeDatabase, err := configstore.OpenLocalDatabase()
 	if err != nil {
 		return err
 	}
@@ -113,7 +114,7 @@ func newConfigRulesShowCommand() *cli.Command {
 }
 
 func runConfigRulesShow(ctx context.Context, command *cli.Command) error {
-	database, closeDatabase, err := openLocalDatabase()
+	database, closeDatabase, err := configstore.OpenLocalDatabase()
 	if err != nil {
 		return err
 	}
