@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A conversation that outgrows what a round should carry is compacted:
@@ -371,7 +372,7 @@ func (self *AskRun) compact(ctx context.Context, provider llm.Provider, model, m
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			return nil, errors.New("the model wrote no note")
+			return nil, errorprefix.New("agent: the model wrote no note")
 		}
 		// Each part's note is kept as it is written, with the last message
 		// it stands in for, so a compaction cut short by a restart or a
@@ -492,7 +493,7 @@ func withSharedNotices(note string, read []llm.ChatMessage) string {
 // errCompactionSuperseded says another compaction of the conversation moved
 // its mark since this one began, so what this one has is older than what is
 // stored.
-var errCompactionSuperseded = errors.New("another compaction moved the conversation's mark")
+var errCompactionSuperseded = errorprefix.New("agent: another compaction moved the conversation's mark")
 
 // keepCompaction stores a note and the last message it stands in for. The
 // parts of one compaction share one stored note, written over as each part

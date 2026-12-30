@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // dreamDigest works through what arrived and files what it taught.
@@ -442,7 +443,7 @@ func (self *Agent) digestShown(ctx context.Context, run *Run, documents []*model
 		return 0, false
 	}
 	if err != nil {
-		self.retitle(ctx, run, thinking.Conversation, fmt.Sprintf("Read %d documents, and the answer could not be read: %s", len(documents), cutRunes(err.Error(), 160)))
+		self.retitle(ctx, run, thinking.Conversation, fmt.Sprintf("Read %d documents, and the answer could not be read: %s", len(documents), cutRunes(errorprefix.ForPerson(err), 160)))
 		return 0, self.givingUpOn(ctx, run, documents) && completeDigestWithoutFacts(ctx, run, documents, complete)
 	}
 	// Evidence points at the document rather than at a conversation:

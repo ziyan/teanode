@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Whether a command a skill runs on the person's own computer asks first.
@@ -124,7 +125,7 @@ func (self *Agent) judgeCallText(ctx context.Context, agentName, person, call st
 		Messages: []llm.ChatMessage{{Role: llm.RoleUser, Content: prompt}},
 	})
 	if err != nil {
-		return callRiskDestructive, "could not judge: " + err.Error(), llm.Usage{}, false
+		return callRiskDestructive, "could not judge: " + errorprefix.ForPerson(err), llm.Usage{}, false
 	}
 	callRisk, riskReason := readCallRisk(response.Message.Content)
 	return callRisk, riskReason, response.Usage, true

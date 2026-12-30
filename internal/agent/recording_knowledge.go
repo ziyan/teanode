@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // SyncRecordingKnowledge publishes passive evidence to existing source ingestion.
@@ -110,7 +110,7 @@ func (self *Agent) runRecordingIngest(ctx context.Context, run *Run, source *mod
 		RecordingID string `json:"recordingId"`
 	}
 	if err := json.Unmarshal(source.Specification.Settings, &specification); err != nil || specification.RecordingID == "" {
-		return fmt.Errorf("recording source is missing its recording identifier")
+		return errorprefix.Errorf("agent: recording source is missing its recording identifier")
 	}
 	if err := self.ReconcileRecordingReferenceInvalidations(ctx, run.Owner.ID, specification.RecordingID); err != nil {
 		return err

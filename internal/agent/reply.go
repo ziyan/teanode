@@ -13,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/mx"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
@@ -87,12 +88,12 @@ const autoReplyWithin = 2 * 24 * time.Hour
 // A refusal is a reason, never an error.
 // errAlreadyHeld is a reply that lost the race to another of the same
 // conversation.
-var errAlreadyHeld = errors.New("a reply to this conversation is already held")
+var errAlreadyHeld = errorprefix.New("agent: a reply to this conversation is already held")
 
 func (self *Agent) replyRefusal(tx db.Transaction, run *Run, policy *models.AgentAutoReply, mail *models.Mail, item *models.MailboxItem, recipient string, insight *models.MailInsight, now time.Time, atSend bool) (string, error) {
 	mailbox := run.Mailbox
 	if self.settings.Exchange == nil {
-		return "", fmt.Errorf("no mail exchange to ask")
+		return "", errorprefix.Errorf("agent: no mail exchange to ask")
 	}
 	reason, err := self.settings.Exchange.AutoReplyRefusal(tx, mailbox, recipient, item, mail, now)
 	if err != nil || reason != "" {
@@ -316,10 +317,10 @@ func (self *Agent) runReply(ctx context.Context, run *Run) error {
 	}
 	registry := run.Registry()
 	if registry == nil || self.settings.Mailer == nil {
-		return fmt.Errorf("no model registry or mailer")
+		return errorprefix.Errorf("agent: no model registry or mailer")
 	}
 	if !self.canThink(configuration) {
-		return fmt.Errorf("no way to act as the person")
+		return errorprefix.Errorf("agent: no way to act as the person")
 	}
 	policy := run.Source.AutoReply
 	mailbox := run.Mailbox
@@ -450,7 +451,7 @@ func (self *Agent) runReply(ctx context.Context, run *Run) error {
 		return err
 	}
 	if transcript == nil {
-		return fmt.Errorf("the answering run for %q did not end with the object", mail.ID)
+		return errorprefix.Errorf("agent: the answering run for %q did not end with the object", mail.ID)
 	}
 	answer := *written
 	text := ""
@@ -563,7 +564,7 @@ func (self *Agent) storeDraft(ctx context.Context, tx db.Transaction, mailbox *m
 		return nil, err
 	}
 	if drafts == nil {
-		return nil, fmt.Errorf("the mailbox has no Drafts folder")
+		return nil, errorprefix.Errorf("agent: the mailbox has no Drafts folder")
 	}
 	_, domainName := mailparse.SplitAddress(from)
 	domain, err := tx.GetDomainByName(domainName)
@@ -571,7 +572,7 @@ func (self *Agent) storeDraft(ctx context.Context, tx db.Transaction, mailbox *m
 		return nil, err
 	}
 	if domain == nil {
-		return nil, fmt.Errorf("the domain of %q is gone", from)
+		return nil, errorprefix.Errorf("agent: the domain of %q is gone", from)
 	}
 	threadId, err := mx.ThreadIDFor(tx, composed.Headers)
 	if err != nil {

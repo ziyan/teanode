@@ -7,6 +7,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A run of the memory check grades the agent against every question the
@@ -120,7 +121,7 @@ func (self *Agent) QueueEvaluation(tx db.Transaction, agent *models.Agent) (*mod
 		return nil, err
 	}
 	if !isLocked {
-		return nil, fmt.Errorf("a run of the memory check is being queued for agent %q; try again", agent.ID)
+		return nil, errorprefix.Errorf("agent: a run of the memory check is being queued for agent %q; try again", agent.ID)
 	}
 	jobs, err := tx.ListAgentJobs(&db.AgentJobFilter{
 		AgentID:  agent.ID,
@@ -189,7 +190,7 @@ answering:
 				}
 				// One question that cannot be answered does not end the
 				// run: it is ungraded, and counts as nothing.
-				answer.AnswerVerdict, answer.VerdictReason = AnswerUngraded, err.Error()
+				answer.AnswerVerdict, answer.VerdictReason = AnswerUngraded, errorprefix.ForPerson(err)
 			} else {
 				answer.AnswerVerdict, answer.VerdictReason, answer.AnswerText, answer.Cost = evaluated.AnswerVerdict, evaluated.VerdictReason, evaluated.AnswerText, evaluated.Cost
 			}

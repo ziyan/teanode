@@ -2,10 +2,10 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Thinking harder: a turn starts on a small, fast model, the operator's
@@ -42,10 +42,10 @@ func runThinkHarder(ctx context.Context, call *Call) (*Result, error) {
 	}
 	run, isTurn := tools.MustRun(ctx).(*AskRun)
 	if !isTurn {
-		return nil, fmt.Errorf("only a turn of the agent can hand itself to a larger model")
+		return nil, errorprefix.Errorf("agent: only a turn of the agent can hand itself to a larger model")
 	}
 	if run.isThinkingHarder.Swap(true) {
-		return nil, fmt.Errorf("you are the larger model already: answer the question yourself")
+		return nil, errorprefix.Errorf("agent: you are the larger model already: answer the question yourself")
 	}
 	log.Infof("%q's turn goes to the larger model: %s", run.settings.Owner.Username, strings.TrimSpace(arguments.Reason))
 	content := "From here the larger model answers. You are that model now: answer the person's question carefully, with tools where they help."

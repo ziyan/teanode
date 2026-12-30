@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -10,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // fileComputerPage returns continuation only after every entry was recorded.
@@ -17,7 +17,7 @@ import (
 func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *models.AgentKnowledgeSource, result ingestPage, fetchAttachment func(computer.ScanEntry) blobFetcher) (string, db.SourceCounts, error) {
 	counts := db.SourceCounts{}
 	if result.IsComplete != (result.NextCursor == "") {
-		return "", counts, fmt.Errorf("source page completion disagrees with its cursor")
+		return "", counts, errorprefix.Errorf("agent: source page completion disagrees with its cursor")
 	}
 	if err := self.checkSourceRead(ctx, source); err != nil {
 		return "", counts, err
@@ -84,7 +84,7 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 			filed, err := self.fileAttachment(ctx, run, source, entry,
 				fetchAttachment(entry))
 			if err != nil {
-				return "", counts, fmt.Errorf("filing source entry %q: %w", entry.ExternalID, err)
+				return "", counts, errorprefix.Errorf("agent: filing source entry %q: %w", entry.ExternalID, err)
 			}
 			if filed {
 				counts.Documents++
@@ -109,7 +109,7 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 		}
 		chunks, err := self.fileDocument(ctx, run, source, entry, "")
 		if err != nil {
-			return "", counts, fmt.Errorf("filing source entry %q: %w", entry.ExternalID, err)
+			return "", counts, errorprefix.Errorf("agent: filing source entry %q: %w", entry.ExternalID, err)
 		}
 		counts.Documents++
 		counts.Chunks += chunks
@@ -145,7 +145,7 @@ func (self *Agent) fileComputerPage(ctx context.Context, run *Run, source *model
 			_, err := tx.RetitleAgentDocuments(source.ID, renamed)
 			return err
 		}); err != nil {
-			return "", counts, fmt.Errorf("recording what %s still has of %s: %w", source.Specification.Computer, source.Specification.Path, err)
+			return "", counts, errorprefix.Errorf("agent: recording what %s still has of %s: %w", source.Specification.Computer, source.Specification.Path, err)
 		}
 	}
 	return result.NextCursor, counts, nil

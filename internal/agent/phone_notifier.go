@@ -17,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/push"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/secretbox"
 )
 
@@ -121,7 +122,7 @@ func (self *PhoneNotifier) NotifyPhone(ctx context.Context, phone *models.AgentP
 	isGone := errors.Is(sendError, push.ErrGone)
 	errorText := ""
 	if sendError != nil {
-		errorText = sendError.Error()
+		errorText = errorprefix.ForPerson(sendError)
 	}
 	if err := self.settings.Database.TransactionContext(context.WithoutCancel(ctx), func(tx db.Transaction) error {
 		return tx.NoteAgentPhoneDelivery(phone.ID, time.Now(), errorText, isGone)

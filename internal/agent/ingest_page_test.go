@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 
@@ -10,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func ingestionPageFixture(test *testing.T) (db.Database, *Agent, *Run, *models.AgentKnowledgeSource) {
@@ -66,7 +66,7 @@ func TestIngestionAttachmentMetadataFailureDoesNotCompletePage(test *testing.T) 
 	test.Parallel()
 	database, worker, run, source := ingestionPageFixture(test)
 	dbtest.Exec(test, database, `ALTER TABLE agent_document ADD CONSTRAINT fixture_attachment_refusal CHECK (external_id <> 'attachment')`)
-	failure := errors.New("fixture attachment unavailable")
+	failure := errorprefix.New("agent: fixture attachment unavailable")
 	page := ingestPage{NextCursor: "next-page", Entries: []computer.ScanEntry{{ExternalID: "attachment", Kind: computer.KindAttachment, Hash: strings.Repeat("a", 64), Size: 10}}}
 	next, _, err := worker.fileComputerPage(test.Context(), run, source, page, func(computer.ScanEntry) blobFetcher {
 		return func(context.Context) ([]byte, error) { return nil, failure }

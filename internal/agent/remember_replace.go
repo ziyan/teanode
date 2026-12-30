@@ -1,11 +1,11 @@
 package agent
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // supersedeWhatWasReplaced strikes the facts an answer says it has
@@ -28,14 +28,14 @@ func supersedeWhatWasReplaced(tx db.Transaction, agentId string, supersedes []Su
 		}
 		node, err := tx.GetAgentNode(agentId, path)
 		if err != nil {
-			return fmt.Errorf("reading %q: %w", path, err)
+			return errorprefix.Errorf("agent: reading %q: %w", path, err)
 		}
 		if node == nil {
 			continue
 		}
 		fact, err := tx.GetAgentFact(agentId, node.ID, superseded.Number)
 		if err != nil {
-			return fmt.Errorf("reading %s#%d: %w", path, superseded.Number, err)
+			return errorprefix.Errorf("agent: reading %s#%d: %w", path, superseded.Number, err)
 		}
 		if fact == nil {
 			continue
@@ -77,7 +77,7 @@ func supersedeWhatWasReplaced(tx db.Transaction, agentId string, supersedes []Su
 		// trace of having done it, and a judgement the person cannot
 		// see is one they cannot undo.
 		if _, err := tx.StrikeAgentFact(agentId, fact.ID, "a later conversation replaced it"); err != nil {
-			return fmt.Errorf("superseding %s#%d: %w", path, superseded.Number, err)
+			return errorprefix.Errorf("agent: superseding %s#%d: %w", path, superseded.Number, err)
 		}
 	}
 	return nil

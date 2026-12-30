@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // backgroundWorkListCount is how many pieces of work the tool lists.
@@ -58,7 +59,7 @@ func (self *Agent) runBackgroundWorkTool(ctx context.Context, call *Call) (*Resu
 	agentId := run.Agent().ID
 	workId := strings.TrimSpace(arguments.ID)
 	if arguments.Action != "list" && workId == "" {
-		return nil, fmt.Errorf("say which: the backgroundWorkId the start answered with")
+		return nil, errorprefix.Errorf("agent: say which: the backgroundWorkId the start answered with")
 	}
 	switch arguments.Action {
 	case "list":
@@ -88,7 +89,7 @@ func (self *Agent) runBackgroundWorkTool(ctx context.Context, call *Call) (*Resu
 			return nil, err
 		}
 		if work == nil {
-			return nil, fmt.Errorf("there is no background work %q", workId)
+			return nil, errorprefix.Errorf("agent: there is no background work %q", workId)
 		}
 		result, err := tools.JSONResult(backgroundWorkForTool(work, true))
 		if err != nil {
@@ -114,7 +115,7 @@ func (self *Agent) runBackgroundWorkTool(ctx context.Context, call *Call) (*Resu
 		result.Note = backgroundWorkOutcome(work)
 		return result, nil
 	}
-	return nil, fmt.Errorf("the action is list, read or stop")
+	return nil, errorprefix.Errorf("agent: the action is list, read or stop")
 }
 
 // backgroundWorkForTool is a piece of work as the tool answers it, with

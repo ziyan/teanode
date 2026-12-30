@@ -3,13 +3,13 @@ package agent
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The bounds.
@@ -277,9 +277,9 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 				midway := partWayThroughTree(cursor)
 				isAttached := self.computerNamed(source.AgentID, waiting.name) != nil
 				when := waitedUntil(waiting, isAttached, source.More || midway, self.nextRunOf(source, run.Owner), time.Now())
-				return self.markSource(ctx, source, cursor, counts, source.More || midway, waiting.Error(), when)
+				return self.markSource(ctx, source, cursor, counts, source.More || midway, errorprefix.ForPerson(waiting), when)
 			}
-			failure = err.Error()
+			failure = errorprefix.ForPerson(err)
 			more = true
 			break
 		}
@@ -295,7 +295,7 @@ func (self *Agent) runIngest(ctx context.Context, run *Run) error {
 				return nil
 			}
 			if err != nil {
-				failure = err.Error()
+				failure = errorprefix.ForPerson(err)
 				more = true
 				break
 			}
@@ -508,7 +508,7 @@ func (self *Agent) readOnePass(ctx context.Context, run *Run, source *models.Age
 	case models.SourceChat:
 		return self.readChat(ctx, run, source, cursor)
 	}
-	return "", db.SourceCounts{}, fmt.Errorf("reading a %q source is not built yet", source.Kind)
+	return "", db.SourceCounts{}, errorprefix.Errorf("agent: reading a %q source is not built yet", source.Kind)
 }
 
 // languageNames is the language a file extension means, for the ones

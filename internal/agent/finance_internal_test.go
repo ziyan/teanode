@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -319,7 +318,7 @@ func TestDueFinanceSourceIsQueuedWithKnowledgeOff(t *testing.T) {
 // set the provider is not called again.
 func TestFinanceSyncStopsWhileSignInIsRequired(t *testing.T) {
 	fixture := newFinanceFixture(t, "")
-	fixture.provider.err = fmt.Errorf("finance: %w", finance.ErrSignInRequired)
+	fixture.provider.err = errorprefix.Errorf("agent: finance: %w", finance.ErrSignInRequired)
 	source := fixture.sync(t)
 	if !source.IsFinanceSignInRequired() || source.LastError != financeSignInRequiredError {
 		t.Fatalf("a sign-in required is flagged and said: %+v %q", source.Cursor, source.LastError)
@@ -338,7 +337,7 @@ func TestFinanceSyncStopsWhileSignInIsRequired(t *testing.T) {
 // rather than as a sign-in, and the provider is not called again.
 func TestFinanceSyncSaysARefusedCredentialNeedsLinkingAgain(t *testing.T) {
 	fixture := newFinanceFixture(t, "")
-	fixture.provider.err = fmt.Errorf("finance: %w", finance.ErrCredentialRefused)
+	fixture.provider.err = errorprefix.Errorf("agent: finance: %w", finance.ErrCredentialRefused)
 	source := fixture.sync(t)
 	if source.IsFinanceSignInRequired() || !source.IsFinanceCredentialRefused() || source.LastError != financeCredentialRefusedError {
 		t.Fatalf("a refused credential says to link again and is flagged as refused: %+v %q", source.Cursor, source.LastError)
@@ -402,14 +401,14 @@ type scriptedCategorizer struct {
 
 func (self *scriptedCategorizer) Decide(_ context.Context, state string, questions map[string]decide.Question) (decide.Answers, error) {
 	if _, isAsked := questions[categorizeQuestion]; !isAsked {
-		return nil, errors.New("asked something else")
+		return nil, errorprefix.New("agent: asked something else")
 	}
 	for merchant, answer := range self.answerByMerchant {
 		if strings.Contains(state, "merchant: "+merchant) {
 			return decide.Answers{categorizeQuestion: answer}, nil
 		}
 	}
-	return nil, errors.New("the service is down")
+	return nil, errorprefix.New("agent: the service is down")
 }
 
 // With a decision model, an answer above the floor is written with its

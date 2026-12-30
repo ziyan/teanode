@@ -74,15 +74,15 @@ var (
 	// the caller to use: the share is gone, the two no longer share a
 	// circle, the tool is not one shared, or the skill is not installed. They
 	// are not told apart, so that asking is not a way to learn which.
-	ErrSharedUnavailable = errors.New("this shared tool is not available any more (it may have been taken back, or the owner is away); tell the person and do not retry")
+	ErrSharedUnavailable = errorprefix.New("agent: this shared tool is not available any more (it may have been taken back, or the owner is away); tell the person and do not retry")
 
 	// ErrSharedOwnerAway is the owner's agent being switched off, so that
 	// their computer cannot be reached.
-	ErrSharedOwnerAway = errors.New("the owner's agent is switched off, so their computer cannot be reached")
+	ErrSharedOwnerAway = errorprefix.New("agent: the owner's agent is switched off, so their computer cannot be reached")
 
 	// ErrCallNotWaiting is an answer to a call that is not waiting any more:
 	// it was answered, or it ran out of time.
-	ErrCallNotWaiting = errors.New("that call is not waiting for an answer any more")
+	ErrCallNotWaiting = errorprefix.New("agent: that call is not waiting for an answer any more")
 )
 
 // sharedSkill is what a call of a shared tool needs of the world, read once.
@@ -317,7 +317,7 @@ func (self *Agent) RunShared(ctx context.Context, request *SharedCall) (*SharedO
 	}
 	arguments := sharedArguments(shared, request.Arguments)
 	if encoded, err := json.Marshal(arguments); err != nil || len(encoded) > sharedArgumentsBytes {
-		return nil, fmt.Errorf("those arguments are too large for a shared tool")
+		return nil, errorprefix.Errorf("agent: those arguments are too large for a shared tool")
 	}
 
 	// What would be decided, to see whether the owner's computer is needed
@@ -521,7 +521,7 @@ func (self *Agent) ownerComputerReady(ctx context.Context, shared *sharedSkill) 
 		_, err = computer.ForReach(run, reach)
 	}
 	if err != nil {
-		return fmt.Errorf("%s's computer is not connected, so this cannot run now: %w", sharedOwnerLabel(shared.share), err)
+		return errorprefix.Errorf("agent: %s's computer is not connected, so this cannot run now: %w", sharedOwnerLabel(shared.share), err)
 	}
 	return nil
 }
@@ -1071,7 +1071,7 @@ func (self *Agent) sharedRunner(shareId, toolName string) func(context.Context, 
 		// A turn another member of a chat started is held to what everybody
 		// in the chat may see; what it can spend is not that.
 		if tools.HeldToChat(run) != "" {
-			return nil, fmt.Errorf("a shared tool is not used in a turn somebody else in a chat started")
+			return nil, errorprefix.Errorf("agent: a shared tool is not used in a turn somebody else in a chat started")
 		}
 		reason, _ := arguments[sharedRequestReason].(string)
 		outcome, err := self.RunShared(ctx, &SharedCall{

@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Sessions that come to a project and leave it. The person opens one without
@@ -285,7 +286,7 @@ func (self *Agent) retireSession(ctx context.Context, view *teamView, assignment
 		return
 	}
 	if _, err := self.CloseHerdrSession(ctx, assignment.AgentID, session.ComputerName, session.PaneID); err != nil {
-		self.finishRetiring(ctx, assignment, models.CodingAssignmentRetireFailed, err.Error())
+		self.finishRetiring(ctx, assignment, models.CodingAssignmentRetireFailed, errorprefix.ForPerson(err))
 		return
 	}
 	self.finishRetiring(ctx, assignment, models.CodingAssignmentRetired, "")

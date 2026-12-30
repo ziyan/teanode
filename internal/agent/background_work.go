@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Background work: a survey or a subagent the agent started and did not
@@ -63,7 +64,7 @@ const (
 
 // errBackgroundWorkStopped is the cause a piece of work is cancelled with
 // when somebody stopped it.
-var errBackgroundWorkStopped = errors.New("stopped")
+var errBackgroundWorkStopped = errorprefix.New("agent: stopped")
 
 // QueueBackgroundWork records a piece of work and queues the job that
 // runs it, in the caller's transaction.
@@ -90,7 +91,7 @@ func (self *Agent) CanSurvey() bool {
 // run of its own, such as a night's, has no conversation to wake.
 func (self *Agent) startBackgroundWork(ctx context.Context, parent *AskRun, work *models.AgentBackgroundWork) (*models.AgentBackgroundWork, error) {
 	if parent.settings.Conversation == nil || parent.settings.Conversation.Kind == models.AgentConversationRun {
-		return nil, fmt.Errorf("this run has no conversation to be woken in when it finishes; set background to false and wait for it")
+		return nil, errorprefix.Errorf("agent: this run has no conversation to be woken in when it finishes; set background to false and wait for it")
 	}
 	work.ConversationID, work.IsPersonPresent = parent.settings.Conversation.ID, !parent.settings.Headless
 	var started *models.AgentBackgroundWork
@@ -111,7 +112,7 @@ func (self *Agent) startBackgroundWork(ctx context.Context, parent *AskRun, work
 func (self *Agent) StopBackgroundWork(tx db.Transaction, agentId, workId string) (*models.AgentBackgroundWork, error) {
 	work, err := tx.StopAgentBackgroundWork(agentId, workId, time.Now())
 	if errors.Is(err, db.ErrNotFound) {
-		return nil, fmt.Errorf("there is no background work %q", workId)
+		return nil, errorprefix.Errorf("agent: there is no background work %q", workId)
 	}
 	if err != nil {
 		return nil, err
@@ -211,7 +212,7 @@ func (self *Agent) runBackgroundWork(ctx context.Context, run *Run) error {
 	case isStopped:
 		work.WorkStatus = models.BackgroundWorkStopped
 	case err != nil:
-		work.WorkStatus, work.ErrorMessage = models.BackgroundWorkFailed, err.Error()
+		work.WorkStatus, work.ErrorMessage = models.BackgroundWorkFailed, errorprefix.ForPerson(err)
 	default:
 		work.WorkStatus = models.BackgroundWorkDone
 	}
@@ -277,7 +278,7 @@ func (self *Agent) carryOutBackgroundWork(ctx context.Context, run *Run, work *m
 	case models.BackgroundWorkSubagent:
 		return self.backgroundSubagent(ctx, run, work)
 	}
-	return "", nil, fmt.Errorf("%q is not a kind of background work", work.WorkKind)
+	return "", nil, errorprefix.Errorf("agent: %q is not a kind of background work", work.WorkKind)
 }
 
 // backgroundSubagent runs a subagent with the tools fixed when it was
@@ -340,7 +341,7 @@ func (self *Agent) backgroundSubagentOperations(ctx context.Context, owner *mode
 	}
 	operations, err := self.operations(ctx, owner)
 	if err != nil {
-		return nil, fmt.Errorf("cannot act as %q: %w", owner.Username, err)
+		return nil, errorprefix.Errorf("agent: cannot act as %q: %w", owner.Username, err)
 	}
 	return narrowOperations(operations, request.StartingTurnPermissions), nil
 }

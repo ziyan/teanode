@@ -1,13 +1,12 @@
 package agent
 
 import (
-	"errors"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // What the person does with the agent's list of follow-ups: reads it, adds
@@ -60,27 +59,27 @@ type NewFollowUp struct {
 func AddFollowUp(tx db.Transaction, agentId string, input NewFollowUp) (*models.AgentFollowUp, error) {
 	kind := models.AgentFollowUpKind(strings.ToLower(strings.TrimSpace(string(input.FollowUpKind))))
 	if !kind.IsValid() {
-		return nil, fmt.Errorf("%q is not bill, parcel, deadline or event", input.FollowUpKind)
+		return nil, errorprefix.Errorf("agent: %q is not bill, parcel, deadline or event", input.FollowUpKind)
 	}
 	title := cut(strings.TrimSpace(input.FollowUpTitle), 200)
 	if title == "" {
-		return nil, errors.New("say what to follow: a title")
+		return nil, errorprefix.New("agent: say what to follow: a title")
 	}
 	dueOn := ""
 	if text := strings.TrimSpace(input.DueOn); text != "" {
 		day, err := time.Parse(time.DateOnly, text)
 		if err != nil {
-			return nil, fmt.Errorf("%q is not a day written YYYY-MM-DD", text)
+			return nil, errorprefix.Errorf("agent: %q is not a day written YYYY-MM-DD", text)
 		}
 		dueOn = day.Format(time.DateOnly)
 	}
 	if dueOn == "" && kind != models.AgentFollowUpParcel {
-		return nil, fmt.Errorf("a %s needs a day, written YYYY-MM-DD", kind)
+		return nil, errorprefix.Errorf("agent: a %s needs a day, written YYYY-MM-DD", kind)
 	}
 	amount := ""
 	if kind == models.AgentFollowUpBill {
 		if amount = parseFollowUpAmount(input.Amount); amount == "" {
-			return nil, errors.New("a bill needs an amount")
+			return nil, errorprefix.New("agent: a bill needs an amount")
 		}
 	}
 	payee := cut(strings.TrimSpace(input.Payee), 200)
@@ -107,7 +106,7 @@ func AddFollowUp(tx db.Transaction, agentId string, input NewFollowUp) (*models.
 	}
 	followUpKey := FollowUpKeyOf(kind, key)
 	if followUpKey == "" {
-		return nil, errors.New("say what to follow: a title")
+		return nil, errorprefix.New("agent: say what to follow: a title")
 	}
 
 	kept, _, err := tx.UpsertAgentFollowUp(&models.AgentFollowUp{

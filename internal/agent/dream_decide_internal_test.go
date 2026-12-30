@@ -2,11 +2,11 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"testing"
 
 	"github.com/ziyan/teanode/internal/decide"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A decider that answers from a script, for asking what this path does
@@ -32,7 +32,7 @@ func (self *scriptedDecider) Decide(_ context.Context, state string, _ map[strin
 	}
 	yes, ok := self.answers[state]
 	if !ok {
-		return nil, errors.New("nothing scripted for that state")
+		return nil, errorprefix.New("agent: nothing scripted for that state")
 	}
 	return decide.Answers{"worth_opening": {Yes: yes}}, nil
 }
@@ -83,7 +83,7 @@ func TestWhatIsWorthOpeningIsDecidedAboveTheMiddle(test *testing.T) {
 func TestOneFailureSendsTheWholeBatchToAModel(test *testing.T) {
 	test.Parallel()
 
-	decider := &scriptedDecider{err: errors.New("the service is down")}
+	decider := &scriptedDecider{err: errorprefix.New("agent: the service is down")}
 	chosen, answered := decideWith(context.Background(), decider, []string{"a", "b", "c"})
 	if answered {
 		test.Error("a failure was reported as a decision")
@@ -97,7 +97,7 @@ func TestOneFailureSendsTheWholeBatchToAModel(test *testing.T) {
 type panickingDecider struct{}
 
 func (panickingDecider) Decide(context.Context, string, map[string]decide.Question) (decide.Answers, error) {
-	panic("a bug")
+	panic("agent: a bug")
 }
 
 // A judgement that crashed is not a judgement that the file is furniture.

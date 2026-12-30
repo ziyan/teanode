@@ -2,13 +2,13 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The agent speaks first: a turn in the main conversation that nobody
@@ -275,7 +275,7 @@ func (self *Agent) whileNoTurnRuns(conversationId string, work func() error) (bo
 // line. One already queued or running is left to run.
 func (self *Agent) SpeakFirstNow(tx db.Transaction, agent *models.Agent, reason string) error {
 	if _, ok := self.speakFirstReasonNamed(reason); !ok {
-		return fmt.Errorf("the agent speaks first for %s, %s, %s, %s, %s or %s, not %q", SpeakFirstOnboarding, SpeakFirstPhoneTour, SpeakFirstTrip, SpeakFirstMemoryCheck, SpeakFirstIdea, SpeakFirstMailOrganize, reason)
+		return errorprefix.Errorf("agent: the agent speaks first for %s, %s, %s, %s, %s or %s, not %q", SpeakFirstOnboarding, SpeakFirstPhoneTour, SpeakFirstTrip, SpeakFirstMemoryCheck, SpeakFirstIdea, SpeakFirstMailOrganize, reason)
 	}
 	open, err := tx.CountAgentJobs(&db.AgentJobFilter{
 		AgentID:  agent.ID,
@@ -302,7 +302,7 @@ func (self *Agent) runSpeakFirst(ctx context.Context, run *Run) error {
 		return nil
 	}
 	if self.operations == nil {
-		return fmt.Errorf("no way to act as the person")
+		return errorprefix.Errorf("agent: no way to act as the person")
 	}
 	operations, err := self.operations(ctx, run.Owner)
 	if err != nil {

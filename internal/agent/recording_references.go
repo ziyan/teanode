@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"slices"
 	"sort"
@@ -14,6 +13,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // recordingReferenceCandidate is a voice sample that may be sent with a
@@ -177,7 +177,7 @@ func (self *Agent) readRecordingSpeakerSample(ctx context.Context, userId, blobI
 	}
 	digest := sha256.Sum256(content)
 	if int64(len(content)) != blob.BlobSizeBytes || hex.EncodeToString(digest[:]) != blob.BlobSHA256 {
-		return nil, false, fmt.Errorf("recording voice reference failed its integrity check")
+		return nil, false, errorprefix.Errorf("agent: recording voice reference failed its integrity check")
 	}
 	return content, true, nil
 }

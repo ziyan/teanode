@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 type sentIngestStorage struct {
@@ -92,7 +93,7 @@ func TestSentIngestionRetainsPageAfterReadAndWriteFailures(test *testing.T) {
 	test.Parallel()
 	database, worker, run, source, store := sentPageFixture(test, 1)
 	cursor := map[string]any{"before": "2031-01-01T00:00:00Z"}
-	store.readError = errors.New("fixture storage unavailable")
+	store.readError = errorprefix.New("agent: fixture storage unavailable")
 	if next, _, err := worker.readSentMail(test.Context(), run, source, cursor); !errors.Is(err, store.readError) || next != "" {
 		test.Fatalf("failed read=%q, %v", next, err)
 	}
@@ -131,7 +132,7 @@ func TestSentIngestionNeverFilesAMissingBodyPlaceholder(test *testing.T) {
 		test.Run(fmt.Sprint(messageCount), func(test *testing.T) {
 			database, worker, run, source, store := sentPageFixture(test, messageCount)
 			cursor := map[string]any{"before": "2031-01-01T00:00:00Z"}
-			store.readError = fmt.Errorf("fixture object missing: %w", storage.ErrNotFound)
+			store.readError = errorprefix.Errorf("agent: fixture object missing: %w", storage.ErrNotFound)
 			store.allowedReadCount = messageCount - 1
 			next, counts, err := worker.readSentMail(test.Context(), run, source, cursor)
 			if !errors.Is(err, storage.ErrNotFound) || next != "" || counts.Documents != messageCount-1 {

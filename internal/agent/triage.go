@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Triage: one message in, one insight out, and then the rules that were
@@ -195,7 +196,7 @@ func (self *Agent) runTriage(ctx context.Context, run *Run) error {
 		return nil
 	}
 	if !self.canThink(configuration) {
-		return fmt.Errorf("no way to act as the person")
+		return errorprefix.Errorf("agent: no way to act as the person")
 	}
 
 	var mail *models.Mail
@@ -277,7 +278,7 @@ func (self *Agent) runTriage(ctx context.Context, run *Run) error {
 		return err
 	}
 	if insight == nil {
-		return fmt.Errorf("the sorting run for %q did not end with the object", mail.ID)
+		return errorprefix.Errorf("agent: the sorting run for %q did not end with the object", mail.ID)
 	}
 	return self.fileInsight(ctx, run, mail, insight, transcript)
 }

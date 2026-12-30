@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/skills"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 )
 
@@ -244,7 +245,7 @@ func (self *Agent) skillRunner(skill *skills.Skill, settled, toolName string) fu
 				attached, err = computer.ForReach(run, set)
 			}
 			if err != nil {
-				return nil, fmt.Errorf("the %s skill: %w", skill.Name, err)
+				return nil, errorprefix.Errorf("agent: the %s skill: %w", skill.Name, err)
 			}
 			if attached != nil {
 				running.Client = computer.HTTPClient(attached)
@@ -466,7 +467,7 @@ func (self *Agent) skillSecrets(ctx context.Context, run tools.Run, skill *skill
 	}
 	agent := run.Agent()
 	if agent == nil {
-		return nil, fmt.Errorf("this skill needs a value of the person's own and there is nobody to ask")
+		return nil, errorprefix.Errorf("agent: this skill needs a value of the person's own and there is nobody to ask")
 	}
 	var stored []*models.AgentSkillSecret
 	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -481,7 +482,7 @@ func (self *Agent) skillSecrets(ctx context.Context, run tools.Run, skill *skill
 		}
 		opened, err := self.OpenSecret(secret.Value)
 		if err != nil {
-			return nil, fmt.Errorf("the stored value of %s cannot be read: %w", secret.Key, err)
+			return nil, errorprefix.Errorf("agent: the stored value of %s cannot be read: %w", secret.Key, err)
 		}
 		filled[secret.Key] = opened
 	}
@@ -498,7 +499,7 @@ func (self *Agent) skillSecrets(ctx context.Context, run tools.Run, skill *skill
 		}
 	}
 	if len(waiting) > 0 {
-		return nil, fmt.Errorf("%s needs the person's own %s; they set it on their agent page, or with `teanode agent skill secret set %s %s`",
+		return nil, errorprefix.Errorf("agent: %s needs the person's own %s; they set it on their agent page, or with `teanode agent skill secret set %s %s`",
 			skill.Name, strings.Join(waiting, " and "), skill.Name, waiting[0])
 	}
 	return filled, nil
@@ -526,10 +527,10 @@ func (self *computerShell) Run(ctx context.Context, command string, timeout time
 	}
 	var printed deviceComputer.ShellResult
 	if err := json.Unmarshal(answer, &printed); err != nil {
-		return "", fmt.Errorf("%s answered something unreadable: %w", self.attached.Name(), err)
+		return "", errorprefix.Errorf("agent: %s answered something unreadable: %w", self.attached.Name(), err)
 	}
 	if printed.TimedOut {
-		return "", fmt.Errorf("the command was stopped at its timeout on %s", self.attached.Name())
+		return "", errorprefix.Errorf("agent: the command was stopped at its timeout on %s", self.attached.Name())
 	}
 	// Plenty of programs end non-zero with something worth reading -- git
 	// diff when there are differences, grep when there are none -- so the
