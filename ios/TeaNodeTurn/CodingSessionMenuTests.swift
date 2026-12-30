@@ -176,6 +176,42 @@ final class CodingSessionMenuTests: XCTestCase {
     }
 
     @MainActor
+    func testPastePictureFollowsSelectedCodingSession() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-TeaNodeDemo", "-TeaNodeTab", "coding", "-TeaNodeScreen", "coding-session-paste-switch"]
+        app.launch()
+
+        let actions = app.buttons["Actions"]
+        let stop = app.buttons["Stop session"]
+        let remove = app.buttons["Remove"]
+        XCTAssertTrue(stop.waitForExistence(timeout: Self.firstScreenTimeout))
+
+        func switchTab() {
+            actions.tap()
+            app.buttons["New tab"].tap()
+            app.buttons["Claude Code"].tap()
+        }
+
+        switchTab()
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
+        app.buttons["Add files"].tap()
+        let paste = app.buttons["Paste picture"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5))
+        paste.tap()
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+
+        switchTab()
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        XCTAssertFalse(remove.exists)
+
+        switchTab()
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testHidesAndRestoresToolCallsWhileTheSessionWorks() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -336,7 +336,13 @@ struct CodingScreen: View {
                         if let route = CodingTeamRoute.demo(DemoServer.screen) { path.append(route) }
                         if DemoServer.screen == "coding-session" {
                             path.append(CodingTarget(computer: "laptop", paneId: "p2"))
-                        } else if ["coding-session-working", "coding-session-agents", "coding-session-files", "coding-session-keys"].contains(DemoServer.screen ?? "") {
+                        } else if ["coding-session-working", "coding-session-agents", "coding-session-files", "coding-session-keys", "coding-session-paste-switch"].contains(DemoServer.screen ?? "") {
+                            if DemoServer.screen == "coding-session-paste-switch" {
+                                UIPasteboard.general.image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { context in
+                                    UIColor.green.setFill()
+                                    context.cgContext.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+                                }
+                            }
                             path.append(CodingTarget(computer: "laptop", paneId: "p1"))
                         } else if DemoServer.screen == "coding-session-suggested" {
                             path.append(CodingTarget(computer: "desk", paneId: "p4"))
@@ -785,6 +791,8 @@ private struct CodingPartMenuButton: View, Equatable {
             }
             .pickerStyle(.inline)
         } label: {
+            // The circle stays 44 points, so the symbol stops growing at the
+            // largest sizes rather than spilling out of it.
             Image(systemName: part.systemImage)
                 .font(.body.weight(.medium))
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -822,6 +830,8 @@ private struct CodingSessionMenuButton: View, Equatable {
             } label: {
                 Label("New tab", systemImage: "plus")
             }
+            // A computer program too old to say where the pane is cannot
+            // open beside it.
             .disabled(!options.canOpenTab)
             Button(options.isShowingToolCalls ? LocalizedStringKey("Hide tool calls") : "Show tool calls",
                    systemImage: options.isShowingToolCalls ? "eye.slash" : "eye", action: onToggleToolCalls)
@@ -1311,6 +1321,7 @@ struct CodingSessionView: View {
     private func composer(_ session: HerdrSession) -> some View {
         let sessionId = session.id
         return CodingComposer(
+            sessionId: sessionId,
             draft: Binding(get: { drafts[sessionId] ?? "" }, set: { drafts[sessionId] = $0 }),
             pendingFiles: Binding(get: { pendingFilesBySession[sessionId] ?? [] }, set: { pendingFilesBySession[sessionId] = $0 }),
             isSending: isSending, isDisabled: session.isAsking, isWorking: session.isWorking,
@@ -1929,6 +1940,7 @@ struct CodingAnswerCard: View {
 }
 
 private struct CodingAttachmentMenuButton: View, Equatable {
+    let sessionId: String
     let isDisabled: Bool
     let canUseCamera: Bool
     let hasPasteImages: Bool
@@ -1938,7 +1950,8 @@ private struct CodingAttachmentMenuButton: View, Equatable {
     let onPaste: () -> Void
 
     nonisolated static func == (left: CodingAttachmentMenuButton, right: CodingAttachmentMenuButton) -> Bool {
-        left.isDisabled == right.isDisabled && left.canUseCamera == right.canUseCamera && left.hasPasteImages == right.hasPasteImages
+        left.sessionId == right.sessionId && left.isDisabled == right.isDisabled
+            && left.canUseCamera == right.canUseCamera && left.hasPasteImages == right.hasPasteImages
     }
 
     var body: some View {
@@ -1972,6 +1985,7 @@ private struct CodingAttachmentMenuButton: View, Equatable {
 /// beside sending dictates into the field, as in a conversation, when the
 /// server offers voice.
 struct CodingComposer: View {
+    let sessionId: String
     @Binding var draft: String
     @Binding var pendingFiles: [PendingFile]
     let isSending: Bool
@@ -2053,6 +2067,7 @@ struct CodingComposer: View {
                 }
                 HStack(spacing: 4) {
                     CodingAttachmentMenuButton(
+                        sessionId: sessionId,
                         isDisabled: isDisabled,
                         canUseCamera: UIImagePickerController.isSourceTypeAvailable(.camera),
                         hasPasteImages: hasPasteImages,

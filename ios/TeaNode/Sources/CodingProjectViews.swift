@@ -545,9 +545,9 @@ struct CodingSessionLinks: View {
                 },
                 onGiveWork: { sheet = .assign(CodingAssignStart(targetSessionId: session.id)) },
                 onHandoff: { sheet = .assign(CodingAssignStart(isHandoff: true, sourceSessionId: session.id)) },
-                onClearGoal: { if let current = model.session(id: session.id) { Task { await clearGoal(current) } } },
-                onRetire: { retired = model.session(id: session.id) },
-                onKeepOpen: { if let current = model.session(id: session.id) { Task { await keepOpen(current) } } })
+                onClearGoal: { Task { await clearGoal(model.session(id: session.id) ?? session) } },
+                onRetire: { retired = model.session(id: session.id) ?? session },
+                onKeepOpen: { Task { await keepOpen(model.session(id: session.id) ?? session) } })
         }
     }
 

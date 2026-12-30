@@ -499,6 +499,10 @@
             if query.contains("AnswerAgentHerdrQuestion") {
                 return #"{"data":{"AnswerAgentHerdrQuestion":{"herdrSession":"# + named + #","isAnswerAccepted":true,"answeredWith":"Plain text link"}}}"#
             }
+            if query.contains("OpenAgentHerdrSession"), screen == "coding-session-paste-switch" {
+                let opened = paneId == "p1" ? sessions[2] : sessions[0]
+                return #"{"data":{"OpenAgentHerdrSession":"# + opened + "}}"
+            }
             // Send, focus, watch, open and close answer with the session.
             for name in ["SendAgentHerdrSession", "InterruptAgentHerdrSession", "FocusAgentHerdrSession", "WatchAgentHerdrSession", "OpenAgentHerdrSession", "CloseAgentHerdrSession"]
             where query.contains(name) {
