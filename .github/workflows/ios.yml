@@ -1110,11 +1110,21 @@ jobs:
           xcrun simctl install "$device" "$app"
           xcrun simctl ui "$device" appearance dark
           xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
+          mkdir -p "$RUNNER_TEMP/tap-results"
           xcodebuild test-without-building -xctestrun build/Build/Products/*.xctestrun \
+            -resultBundlePath "$RUNNER_TEMP/tap-results/TeaNodeTurn.xcresult" \
             -destination "id=$device" -parallel-testing-enabled NO \
             -only-testing:TeaNodeTurn/CodingSessionMenuTests \
             -only-testing:TeaNodeTurn/ConversationTests \
             -only-testing:TeaNodeTurn/SearchPlaceNavigationTests CODE_SIGNING_ALLOWED=NO
+
+      - name: Keep failed tap tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tap-results-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tap-results
+          retention-days: 7
 
   # Signs the app and uploads it to App Store Connect, where it appears in
   # TestFlight once Apple has processed it (usually 10 to 30 minutes).
