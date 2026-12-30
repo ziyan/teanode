@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/journal"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Writing a journal day: the narrative and the headline the agent makes for
@@ -702,7 +703,7 @@ func askJournalAnswer[Answer any, Result any](ctx context.Context, ask journalAs
 		if attempt == 1 {
 			return none, refusedCount, refusal
 		}
-		prompt += "\n\nYour earlier answer was refused: " + refusal.Error() + ". Answer again with the whole JSON object, and mention or choose only what the lists above give."
+		prompt += "\n\nYour earlier answer was refused: " + errorprefix.ForPerson(refusal) + ". Answer again with the whole JSON object, and mention or choose only what the lists above give."
 	}
 }
 

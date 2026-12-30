@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/ziyan/teanode/internal/config"
@@ -12,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recording"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const (
@@ -267,7 +267,7 @@ func (self *Agent) publishRecordingRun(ctx context.Context, run *Run, transcript
 		return err
 	}
 	if attempt == nil || attempt.RecordingAttemptState != models.RecordingAttemptComplete {
-		return fmt.Errorf("recording: the second look at the cut has no transcript")
+		return errorprefix.Errorf("agent: recording: the second look at the cut has no transcript")
 	}
 	return publish(&db.RecordingHandoffPublication{HandoffStartMS: handoffChunk.TimelineStartMS, HandoffEndMS: handoffChunk.TimelineStartMS + handoffChunk.AudioDurationMS, HandoffAttemptID: attempt.ID})
 }

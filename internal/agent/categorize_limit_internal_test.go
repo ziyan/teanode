@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/decide"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/llm"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // limitedCategorizer answers for one merchant and is out of allowance for the
@@ -25,7 +25,7 @@ func (self *limitedCategorizer) Decide(_ context.Context, state string, question
 	if strings.Contains(state, "merchant: "+self.answeredMerchant) {
 		return decide.Answers{categorizeQuestion: self.answer}, nil
 	}
-	return nil, &llm.LimitError{Provider: "p", Until: self.until, Err: errors.New("rate limit reached")}
+	return nil, &llm.LimitError{Provider: "p", Until: self.until, Err: errorprefix.New("agent: rate limit reached")}
 }
 
 // A decision model that is out of allowance ends the run with the LimitError,

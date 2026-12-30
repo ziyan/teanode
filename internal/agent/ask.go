@@ -21,11 +21,11 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
-	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
 	"github.com/ziyan/teanode/internal/version"
 
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Ask is the person talking to their agent: a conversation kept in the
@@ -1815,7 +1815,7 @@ func (self *AskRun) turn() error {
 				continue
 			}
 			if llm.IsPolicyRefusal(err) {
-				return fmt.Errorf("the model refused this request as against its usage policy, twice: %w", err)
+				return errorprefix.Errorf("agent: the model refused this request as against its usage policy, twice: %w", err)
 			}
 			if errors.Is(err, context.Canceled) && response != nil && strings.TrimSpace(response.Message.Content) != "" {
 				// Stopped mid-sentence: the words that had come stay in
@@ -1825,7 +1825,7 @@ func (self *AskRun) turn() error {
 					return err
 				})
 			}
-			return fmt.Errorf("asking the model: %w", err)
+			return errorprefix.Errorf("agent: asking the model: %w", err)
 		}
 		retryNotice = ""
 		answer := response.Message
@@ -2307,7 +2307,7 @@ func (self *AskRun) chat(ctx context.Context, provider llm.Provider, request *ll
 		}
 	}
 	if response == nil {
-		return nil, fmt.Errorf("the stream ended without a response")
+		return nil, errorprefix.Errorf("agent: the stream ended without a response")
 	}
 	if response.Message.Content == "" {
 		response.Message.Content = text.String()
@@ -2443,7 +2443,7 @@ func (self *AskRun) runBatch(ctx context.Context, configuration *config.Configur
 			select {
 			case slots <- struct{}{}:
 			case <-ctx.Done():
-				outcomes[index] = toolOutcome{content: self.toolAnswer(toolCall, fmt.Sprintf(`{"error": %q}`, ctx.Err().Error()))}
+				outcomes[index] = toolOutcome{content: self.toolAnswer(toolCall, fmt.Sprintf(`{"error": %q}`, errorprefix.ForPerson(ctx.Err())))}
 				return
 			}
 			defer func() { <-slots }()
@@ -2698,7 +2698,7 @@ func (self *AskRun) confirmWaiting(ctx context.Context, tool *Tool, call *Call, 
 		if interaction != nil {
 			return false, self.leaveCardOpen()
 		}
-		return false, fmt.Errorf("the person did not answer within %s", wait)
+		return false, errorprefix.Errorf("agent: the person did not answer within %s", wait)
 	case <-ctx.Done():
 		if self.isStoppedByPerson.Load() {
 			self.claimInteraction(interaction, models.InteractionStopped)
@@ -3429,7 +3429,7 @@ func (self *AskRun) waitForPerson(ctx context.Context, card *models.AgentInterac
 		if interaction != nil {
 			return "", self.leaveCardOpen()
 		}
-		return "", fmt.Errorf("the person did not answer within %s", wait)
+		return "", errorprefix.Errorf("agent: the person did not answer within %s", wait)
 	case <-ctx.Done():
 		if self.isStoppedByPerson.Load() {
 			self.claimInteraction(interaction, models.InteractionStopped)

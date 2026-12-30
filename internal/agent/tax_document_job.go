@@ -182,11 +182,11 @@ func (self *Agent) readDocumentSource(ctx context.Context, run *Run, attachmentI
 	}
 	source := &documentSource{attachment: attachment}
 	if run.Storage() == nil {
-		return nil, fmt.Errorf("there is no storage to read the document from")
+		return nil, errorprefix.Errorf("agent: there is no storage to read the document from")
 	}
 	content, err := run.Storage().GetFile(ctx, attachment.ID)
 	if err != nil {
-		return nil, fmt.Errorf("the document cannot be read yet: %w", err)
+		return nil, errorprefix.Errorf("agent: the document cannot be read yet: %w", err)
 	}
 	switch {
 	case IsImageAttachment(attachment.ContentType):
@@ -202,7 +202,7 @@ func (self *Agent) readDocumentSource(ctx context.Context, run *Run, attachmentI
 			return source, nil
 		}
 		if err != nil {
-			source.unreadableWhy = "the PDF could not be read: " + err.Error()
+			source.unreadableWhy = "the PDF could not be read: " + errorprefix.ForPerson(err)
 			return source, nil
 		}
 		if strings.TrimSpace(text) != "" {
@@ -211,7 +211,7 @@ func (self *Agent) readDocumentSource(ctx context.Context, run *Run, attachmentI
 		}
 		pages, err := renderPDFPages(ctx, content, pdfPageCount)
 		if err != nil {
-			source.unreadableWhy = "the PDF has no text and could not be rendered: " + err.Error()
+			source.unreadableWhy = "the PDF has no text and could not be rendered: " + errorprefix.ForPerson(err)
 			return source, nil
 		}
 		for _, page := range pages {

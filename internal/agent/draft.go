@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A draft is a reply the person asked for and will read before it goes:
@@ -208,12 +209,12 @@ func (self *Agent) DraftReply(ctx context.Context, request *models.AgentDraftReq
 	thinking, err := self.oneShot(ctx, self.runFor(request.Agent, request.Owner, mailbox, mail.ID),
 		fmt.Sprintf("Drafted a reply to %q", mail.Subject), messages[1].Content, models.AgentJobDraft, config.AgentWorkReply)
 	if err != nil {
-		return nil, fmt.Errorf("asking the model: %w", err)
+		return nil, errorprefix.Errorf("agent: asking the model: %w", err)
 	}
 	modelName := self.settings.Registry.Configuration().Models.ForWork(config.AgentWorkReply)
 	text := thinking.Text
 	if text == "" {
-		return nil, fmt.Errorf("the model answered with nothing")
+		return nil, errorprefix.Errorf("agent: the model answered with nothing")
 	}
 	return &models.AgentDraft{Text: text, Model: modelName, RunID: thinking.Conversation.ID}, nil
 }

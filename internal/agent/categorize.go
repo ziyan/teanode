@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The categorize job: spending categories for the finance transactions
@@ -435,7 +436,7 @@ func (self *Agent) askSpendingCategories(ctx context.Context, run *Run, modelNam
 	}
 	answer := readModelAnswer[categorizeChatAnswer](thinking.Text, "categorizations")
 	if !answer.IsValid {
-		return nil, fmt.Errorf("the answer could not be read: %s", answer.Problem)
+		return nil, errorprefix.Errorf("agent: the answer could not be read: %s", answer.Problem)
 	}
 	var answers []categorizeAnswer
 	isAnswered := map[string]bool{}

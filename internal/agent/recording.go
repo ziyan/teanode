@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -18,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recording"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const recordingLongest = 40 * time.Minute
@@ -188,15 +188,15 @@ func (self *Agent) recordingProgress(ctx context.Context, run *Run, transcriptRu
 
 func (self *Agent) prepareRecordingAudio(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, selection *llm.TranscriptionSelection, files storage.StreamFiles) error {
 	if selection.Capabilities.MaximumAudioBytes <= 44 {
-		return fmt.Errorf("recording: provider audio size bound is unavailable")
+		return errorprefix.Errorf("agent: recording: provider audio size bound is unavailable")
 	}
 	chunkDurationMS := min(int64(10*60*1000), (min(selection.Capabilities.MaximumAudioBytes, 600*recording.AudioSampleRateHz*2+44)-44)*1000/(recording.AudioSampleRateHz*2))
 	if chunkDurationMS < 1000 {
-		return fmt.Errorf("recording: provider audio size bound is too small")
+		return errorprefix.Errorf("agent: recording: provider audio size bound is too small")
 	}
 	decoder, err := recording.NewAudioDecoder(ctx)
 	if err != nil {
-		return self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingFailed, err.Error(), transcriptRun.DerivedDurationMS)
+		return self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingFailed, errorprefix.ForPerson(err), transcriptRun.DerivedDurationMS)
 	}
 	var media *models.RecordingMedia
 	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) (err error) {
@@ -230,7 +230,7 @@ func (self *Agent) prepareRecordingAudio(ctx context.Context, run *Run, transcri
 		if publicationError != nil || ctx.Err() != nil {
 			return err
 		}
-		return self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingFailed, err.Error(), transcriptRun.DerivedDurationMS)
+		return self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingFailed, errorprefix.ForPerson(err), transcriptRun.DerivedDurationMS)
 	}
 	if err := self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingTranscribing, "", durationMS); err != nil {
 		return err
@@ -296,7 +296,7 @@ func (self *Agent) runRecording(ctx context.Context, run *Run) error {
 	}
 	files, isStreaming := self.settings.Storage.(storage.StreamFiles)
 	if !isStreaming {
-		return fmt.Errorf("recording: streaming storage is unavailable")
+		return errorprefix.Errorf("agent: recording: streaming storage is unavailable")
 	}
 	if self.settings.Registry == nil {
 		return &Deferral{Until: time.Now().Add(time.Minute), Reason: "recording transcription is paused until its account, agent and provider are available"}
@@ -310,7 +310,7 @@ func (self *Agent) runRecording(ctx context.Context, run *Run) error {
 	}
 	selection, err := self.settings.Registry.TranscribingFor(transcriptRun.ProviderModelName, !media.HasKnownSpeaker(), false)
 	if err != nil {
-		return self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingFailed, err.Error(), transcriptRun.DerivedDurationMS)
+		return self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingFailed, errorprefix.ForPerson(err), transcriptRun.DerivedDurationMS)
 	}
 	if transcriptRun.RecordingProcessingState == models.RecordingProcessingQueued {
 		if err := self.waitForRecordingWindow(ctx, run.Job, run.Agent.UserID, media); err != nil {
@@ -514,7 +514,7 @@ func (self *Agent) transcribeRecordingChunk(ctx context.Context, run *Run, trans
 		return false, self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingUncertain, "a previous provider request has an unknown outcome and was not repeated", transcriptRun.DerivedDurationMS)
 	}
 	if !blob.IsStoredVerified || blob.BlobSizeBytes > selection.Capabilities.MaximumAudioBytes {
-		return false, fmt.Errorf("recording: derived audio is not verified or exceeds the provider bound")
+		return false, errorprefix.Errorf("agent: recording: derived audio is not verified or exceeds the provider bound")
 	}
 	stream, err := files.OpenFileRange(ctx, blob.ID, 0, blob.BlobSizeBytes)
 	if err != nil {
@@ -527,7 +527,7 @@ func (self *Agent) transcribeRecordingChunk(ctx context.Context, run *Run, trans
 	}
 	digest := sha256.Sum256(audioBytes)
 	if int64(len(audioBytes)) != blob.BlobSizeBytes || hex.EncodeToString(digest[:]) != blob.BlobSHA256 {
-		return false, fmt.Errorf("recording: derived audio failed its integrity check")
+		return false, errorprefix.Errorf("agent: recording: derived audio failed its integrity check")
 	}
 	if err := self.settings.Database.TransactionContext(ctx, func(transaction db.Transaction) error {
 		if err := self.recordingAuthority(transaction, run, transcriptRun.ProviderModelName, true); err != nil {

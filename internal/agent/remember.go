@@ -12,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The bounds.
@@ -92,7 +93,7 @@ func (self *Agent) runRemember(ctx context.Context, run *Run) error {
 		return nil
 	}
 	if !self.canThink(configuration) {
-		return fmt.Errorf("no way to act as the person")
+		return errorprefix.Errorf("agent: no way to act as the person")
 	}
 
 	var conversation *models.AgentConversation
@@ -271,7 +272,7 @@ func (self *Agent) readLessonsOf(ctx context.Context, run *Run, conversation *mo
 			conversation.ID, keptCount, len(unread), err)
 		return unread[:keptCount], unread[keptCount-1], backlog + len(unread) - keptCount, nil
 	}
-	return nil, nil, 0, fmt.Errorf("reading the lessons: %w", err)
+	return nil, nil, 0, errorprefix.Errorf("agent: reading the lessons: %w", err)
 }
 
 // lessonWindowOf is every message the filing above covered, tool calls
@@ -331,7 +332,7 @@ const unreadableRememberAnswer = "the filing run's answer could not be read"
 func (self *Agent) anUnreadableAnswer(ctx context.Context, run *Run, conversation, transcript *models.AgentConversation, read *models.AgentMessage, messageCount int, problem string) error {
 	if !strings.HasPrefix(run.Job.Error, unreadableRememberAnswer) {
 		self.retitle(ctx, run, transcript, fmt.Sprintf("Filing %s: the answer could not be read, to be tried again", chatName(conversation)))
-		return fmt.Errorf("%s: %s", unreadableRememberAnswer, problem)
+		return errorprefix.Errorf("agent: %s: %s", unreadableRememberAnswer, problem)
 	}
 	log.Warningf("skipping %d messages of conversation %s: the answer could not be read twice: %s", messageCount, conversation.ID, problem)
 	self.retitle(ctx, run, transcript, fmt.Sprintf("Skipped %d messages of %s: the answer could not be read twice (%s)",

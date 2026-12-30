@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"sort"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Search by meaning: each message of a mailbox that searches this way gets
@@ -84,10 +84,10 @@ func (self *Agent) runEmbed(ctx context.Context, run *Run) error {
 	modelName := selection.Name
 	RecordUsage(run.Database(), run.Agent.ID, run.Mailbox.ID, modelName, string(models.AgentJobEmbed), usage)
 	if err != nil {
-		return fmt.Errorf("embedding: %w", err)
+		return errorprefix.Errorf("agent: embedding: %w", err)
 	}
 	if len(vectors) == 0 || len(vectors[0]) == 0 {
-		return fmt.Errorf("the model answered with no vector")
+		return errorprefix.Errorf("agent: the model answered with no vector")
 	}
 	return run.Database().TransactionContext(ctx, func(tx db.Transaction) error {
 		return tx.PutMailEmbedding(run.Mailbox.ID, mail.ID, modelName, vectors[0])
@@ -157,7 +157,7 @@ func (self *Agent) meaningSearch(ctx context.Context, agent *models.Agent, mailb
 		RecordUsage(self.settings.Database, agent.ID, mailboxId, modelName, "search", usage)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("embedding the query: %w", err)
+		return nil, errorprefix.Errorf("agent: embedding the query: %w", err)
 	}
 	if len(vectors) == 0 {
 		return nil, nil

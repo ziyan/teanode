@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -12,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/push"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The agent's feed: what it says without being asked, as cards the person
@@ -21,7 +21,7 @@ import (
 // ErrFeedRefused is wrapped by every refusal of a post or a choice that the
 // caller can fix: a card with no headline, a link already in an open card, a
 // choice already made.
-var ErrFeedRefused = errors.New("the feed refuses this")
+var ErrFeedRefused = errorprefix.New("agent: the feed refuses this")
 
 // feedRefused is a refusal that says only what is wrong, and is
 // ErrFeedRefused to errors.Is.

@@ -33,6 +33,7 @@ import (
 	"github.com/ziyan/teanode/internal/util/periodic"
 
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 var log = logging.MustGetLogger("agent")
@@ -691,7 +692,7 @@ func (self *Agent) claimJobs(ctx context.Context, now time.Time) error {
 		jobs = claimed
 		return err
 	}); err != nil {
-		return fmt.Errorf("claiming agent jobs: %w", err)
+		return errorprefix.Errorf("agent: claiming agent jobs: %w", err)
 	}
 	for _, job := range jobs {
 		self.slots <- struct{}{}
@@ -785,7 +786,7 @@ func (self *Agent) execute(job *models.AgentJob, now time.Time) {
 	if err == nil {
 		handler := self.handlerFor(job.Kind)
 		if handler == nil {
-			err = fmt.Errorf("no handler for a %s job", job.Kind)
+			err = errorprefix.Errorf("agent: no handler for a %s job", job.Kind)
 		} else {
 			err = handler(ctx, run)
 		}
@@ -833,7 +834,7 @@ func (self *Agent) resolve(ctx context.Context, job *models.AgentJob) (*Run, err
 			return err
 		}
 		if agent == nil {
-			return fmt.Errorf("agent %s no longer exists", job.AgentID)
+			return errorprefix.Errorf("agent: agent %s no longer exists", job.AgentID)
 		}
 		run.Agent = agent
 		if run.Owner, err = tx.GetUser(agent.UserID); err != nil {

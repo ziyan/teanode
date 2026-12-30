@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/picture"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The photo description job: a model looks at a photo's large preview and
@@ -92,7 +93,7 @@ func (self *describedWords) UnmarshalJSON(encoded []byte) error {
 			*self = ""
 			return nil
 		}
-		return fmt.Errorf("visibleText is text, not %s", cutRunes(strings.TrimSpace(string(encoded)), 40))
+		return errorprefix.Errorf("agent: visibleText is text, not %s", cutRunes(strings.TrimSpace(string(encoded)), 40))
 	}
 	*self = describedWords(strings.Join(pieces, "\n"))
 	return nil
@@ -142,14 +143,14 @@ func (self *Agent) runDescribePhoto(ctx context.Context, run *Run) error {
 		}
 		// Previews are made soon after an upload; the job tries again on the
 		// ladder.
-		return fmt.Errorf("the preview of photo %s is not made yet", photoId)
+		return errorprefix.Errorf("agent: the preview of photo %s is not made yet", photoId)
 	}
 	if run.Storage() == nil {
-		return fmt.Errorf("there is no storage to read the picture of the photo from")
+		return errorprefix.Errorf("agent: there is no storage to read the picture of the photo from")
 	}
 	content, err := run.Storage().GetFile(ctx, models.PhotoPreviewFileID(photoId, models.PhotoPreviewLarge))
 	if err != nil {
-		return fmt.Errorf("the picture of photo %s cannot be read yet: %w", photoId, err)
+		return errorprefix.Errorf("agent: the picture of photo %s cannot be read yet: %w", photoId, err)
 	}
 	if len(content) == 0 || len(content) > attachmentImageBytes {
 		return self.refusePhotoDescription(ctx, run, ownerId, photoId, fmt.Sprintf("its picture is %s, which a model cannot be shown", formatBytes(int64(len(content)))))
@@ -289,7 +290,7 @@ func (self *Agent) runDescribePhoto(ctx context.Context, run *Run) error {
 			// The description is kept, and the job is tried again for the
 			// document alone (handOnDocumentLeftOver).
 			self.retitle(ctx, run, thinking.Conversation, title+" (a "+photoDocumentWords(documentKind)+", not handed on yet)")
-			return fmt.Errorf("cannot hand on the %s in photo %s: %w", documentKind, photoId, err)
+			return errorprefix.Errorf("agent: cannot hand on the %s in photo %s: %w", documentKind, photoId, err)
 		}
 		if handedOn != "" {
 			title += " (a " + photoDocumentWords(documentKind) + ", " + handedOn + ")"
@@ -362,7 +363,7 @@ func (self *Agent) handOnDocumentLeftOver(ctx context.Context, run *Run, photo *
 	}
 	content, err := run.Storage().GetFile(ctx, models.PhotoPreviewFileID(photo.ID, models.PhotoPreviewLarge))
 	if err != nil {
-		return fmt.Errorf("the picture of photo %s cannot be read yet: %w", photo.ID, err)
+		return errorprefix.Errorf("agent: the picture of photo %s cannot be read yet: %w", photo.ID, err)
 	}
 	_, err = self.handOnPhotoDocument(ctx, run, photo, photo.PhotoDocumentKind, content, preview.ContentType)
 	return err

@@ -8,6 +8,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const (
@@ -129,11 +130,11 @@ func feedReferenceFiles(ctx context.Context, tx db.Transaction, store storage.St
 			continue
 		}
 		if store == nil {
-			return nil, fmt.Errorf("nowhere to keep the file of a card")
+			return nil, errorprefix.Errorf("agent: nowhere to keep the file of a card")
 		}
 		content, err := store.GetFile(ctx, attachment.ID)
 		if err != nil {
-			return nil, fmt.Errorf("reading the file of a card: %w", err)
+			return nil, errorprefix.Errorf("agent: reading the file of a card: %w", err)
 		}
 		copied, err := tx.CreateAgentAttachment(&models.AgentAttachment{
 			AgentID: agentId, Name: attachment.Name, ContentType: attachment.ContentType, Size: int64(len(content)),

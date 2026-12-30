@@ -3,18 +3,18 @@ package agent
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/mailbox"
 	"github.com/ziyan/teanode/internal/mailer"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 )
 
-var errReplyChanged = errors.New("held reply changed before acceptance")
-var errAutoReplyLimit = errors.New("automatic reply limit reached")
+var errReplyChanged = errorprefix.New("agent: held reply changed before acceptance")
+var errAutoReplyLimit = errorprefix.New("agent: automatic reply limit reached")
 
 // The reply row is the durable send identity. Its Sent state and accepted mail
 // commit together, so a repeated job cannot accept a second message after a crash.
@@ -59,7 +59,7 @@ func (self *Agent) acceptHeldReply(ctx context.Context, transactions mailbox.Tra
 			return err
 		}
 		if accepted == nil || accepted.ID == "" {
-			return fmt.Errorf("reply acceptance returned no stored mail")
+			return errorprefix.Errorf("agent: reply acceptance returned no stored mail")
 		}
 		if err := self.discardDraft(ctx, transaction, reply.DraftItemID); err != nil {
 			return err

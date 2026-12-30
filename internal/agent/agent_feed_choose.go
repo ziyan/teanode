@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // feedOutcomeLines is how long a card's outcome line may be.
@@ -136,7 +137,7 @@ func (self *Agent) chooseAction(ctx context.Context, settings *FeedChoiceSetting
 		IsPersonsTap: settings.IsPersonsTap, IsOperatorActingAsPerson: settings.IsOperatorActingAsPerson,
 	})
 	if err != nil {
-		if outcomeErr := self.writeFeedOutcome(item.ID, "That could not be carried out: "+err.Error()); outcomeErr != nil {
+		if outcomeErr := self.writeFeedOutcome(item.ID, "That could not be carried out: "+errorprefix.ForPerson(err)); outcomeErr != nil {
 			log.Warningf("cannot write the outcome of card %s: %s", item.ID, outcomeErr)
 		}
 		return nil, err

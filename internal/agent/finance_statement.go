@@ -87,7 +87,7 @@ type StatementFile struct {
 }
 
 // errStatementImportOff is the statement source switched off.
-var errStatementImportOff = errors.New("importing statements is switched off; switch the Imported statements source on to import again")
+var errStatementImportOff = errorprefix.New("agent: importing statements is switched off; switch the Imported statements source on to import again")
 
 // IsStatementSource says a source is the finance source of imported
 // statements.
@@ -189,7 +189,7 @@ func (self *Agent) statementSecret(tx db.Transaction, source *models.AgentKnowle
 			return self.OpenSecret(secret.Value)
 		}
 	}
-	return "", fmt.Errorf("the statement source has no %s; delete it and it is made again", key)
+	return "", errorprefix.Errorf("agent: the statement source has no %s; delete it and it is made again", key)
 }
 
 // statementAccountKey is the key the statement source's account
@@ -504,7 +504,7 @@ func (self *Agent) ImportStatementFiles(ctx context.Context, agentRow *models.Ag
 			return nil, ctx.Err()
 		}
 		if err != nil {
-			failures = append(failures, fmt.Sprintf("%s could not be read: %s", file.StatementFileName, strings.TrimPrefix(err.Error(), "ofx: ")))
+			failures = append(failures, fmt.Sprintf("%s could not be read: %s", file.StatementFileName, strings.TrimPrefix(errorprefix.ForPerson(err), "ofx: ")))
 			continue
 		}
 		parsedFiles = append(parsedFiles, parsedFile{statementFileName: file.StatementFileName, document: document})
@@ -585,7 +585,7 @@ func (self *Agent) PreviewTransactionRows(ctx context.Context, agentRow *models.
 		var existingAccounts []finance.ExistingStatementAccount
 		if source != nil {
 			if !source.Enabled {
-				return fmt.Errorf("%w: %s", finance.ErrTransactionRowsRefused, errStatementImportOff)
+				return fmt.Errorf("%w: %s", finance.ErrTransactionRowsRefused, errorprefix.ForPerson(errStatementImportOff))
 			}
 			if accountKey, err = self.statementAccountKey(tx, source); err != nil {
 				return err
@@ -744,7 +744,7 @@ func (self *Agent) importStatements(ctx context.Context, agentRow *models.Agent,
 			return err
 		}
 		if locked == nil {
-			return errors.New("the statement source was deleted while importing")
+			return errorprefix.New("agent: the statement source was deleted while importing")
 		}
 		source = locked
 		cursor := map[string]any{}
@@ -754,9 +754,9 @@ func (self *Agent) importStatements(ctx context.Context, agentRow *models.Agent,
 		isTransactionRows := result.StatementImportOrigin == models.StatementImportOriginTransactionRows
 		if !source.Enabled {
 			if isTransactionRows {
-				return fmt.Errorf("%w: %s", finance.ErrTransactionRowsRefused, errStatementImportOff)
+				return fmt.Errorf("%w: %s", finance.ErrTransactionRowsRefused, errorprefix.ForPerson(errStatementImportOff))
 			}
-			failures = append([]string{errStatementImportOff.Error()}, failures...)
+			failures = append([]string{errorprefix.ForPerson(errStatementImportOff)}, failures...)
 			builds = nil
 		}
 		var accountKey []byte
@@ -966,7 +966,7 @@ func (self *Agent) runStatementImport(ctx context.Context, run *Run) error {
 		if err != nil {
 			// The message is stored just after the delivery commits; a
 			// job that runs first tries again on the ladder.
-			return fmt.Errorf("the message with the statement cannot be read yet: %w", err)
+			return errorprefix.Errorf("agent: the message with the statement cannot be read yet: %w", err)
 		}
 		if result, err = self.ImportStatementFiles(ctx, run.Agent, run.Owner, StatementFilesOf(headers, body), models.StatementImportOriginMail, mailId, run.Job.ID); err != nil {
 			return err

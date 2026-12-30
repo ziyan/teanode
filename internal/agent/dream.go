@@ -2,12 +2,12 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The bounds.
@@ -66,7 +66,7 @@ func (self *Agent) runDream(ctx context.Context, run *Run) error {
 	}
 	registry := run.Registry()
 	if registry == nil {
-		return fmt.Errorf("no model registry")
+		return errorprefix.Errorf("agent: no model registry")
 	}
 
 	// One dream at a time, at the moment of running as well as of

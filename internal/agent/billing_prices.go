@@ -17,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const (
@@ -158,7 +159,7 @@ func (self *Agent) checkProviderPrices(ctx context.Context, tx db.Transaction, n
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		check.ErrorMessage = err.Error()
+		check.ErrorMessage = errorprefix.ForPerson(err)
 		return check, tx.PutAgentBillingCheck(check)
 	}
 
@@ -191,7 +192,7 @@ func (self *Agent) checkProviderPrices(ctx context.Context, tx db.Transaction, n
 			}
 			return nil
 		}); err != nil {
-			return nil, fmt.Errorf("cannot save the prices of the %s provider: %w", providerName, err)
+			return nil, errorprefix.Errorf("agent: cannot save the prices of the %s provider: %w", providerName, err)
 		}
 		for _, model := range changedModelsOf(check.Changed) {
 			before, after := map[string]float64{}, map[string]float64{}

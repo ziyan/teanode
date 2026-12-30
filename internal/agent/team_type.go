@@ -33,5 +33,5 @@ func (self *Agent) typeIntoSession(ctx context.Context, agentId, computerName, p
 		return false, nil
 	}
 	var unanswered *unansweredError
-	return errors.As(err, &unanswered) || strings.Contains(err.Error(), "may not have been typed"), err
+	return errors.As(err, &unanswered) || strings.Contains(err.Error(), "may not have been typed"), err // error-text-audit: raw text decides whether typing may have happened.
 }

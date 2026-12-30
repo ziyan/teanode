@@ -3,13 +3,13 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"math"
 	"strings"
 	"time"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/place"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 var _ tools.Locating = (*AskRun)(nil)
@@ -49,7 +49,7 @@ func (self *AskRun) Locate(ctx context.Context, callId string) (*tools.BrowserLo
 		} else {
 			where = "this turn came through the " + where
 		}
-		return nil, fmt.Errorf("location_unavailable: the location comes from the browser the person chats with you in, and they are not chatting in the dashboard in a browser (%s). Ask them where they are if it matters", where)
+		return nil, errorprefix.Errorf("agent: location_unavailable: the location comes from the browser the person chats with you in, and they are not chatting in the dashboard in a browser (%s). Ask them where they are if it matters", where)
 	}
 	channel := make(chan string, 1)
 	self.awaitLocation(callId, channel)
@@ -64,11 +64,11 @@ func (self *AskRun) Locate(ctx context.Context, callId string) (*tools.BrowserLo
 	select {
 	case said, ok := <-channel:
 		if !ok {
-			return nil, fmt.Errorf("location_unavailable: the turn ended before the browser answered")
+			return nil, errorprefix.Errorf("agent: location_unavailable: the turn ended before the browser answered")
 		}
 		return locationFrom(said)
 	case <-timer.C:
-		return nil, fmt.Errorf("location_unavailable: the browser did not answer within %s; the dashboard may have been closed, or the person has not answered the browser's question whether to share their location. Ask them where they are if it matters", locationWait)
+		return nil, errorprefix.Errorf("agent: location_unavailable: the browser did not answer within %s; the dashboard may have been closed, or the person has not answered the browser's question whether to share their location. Ask them where they are if it matters", locationWait)
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
@@ -116,13 +116,13 @@ func (self *AskRun) takeLocation(callId string) (chan string, bool) {
 func locationFrom(said string) (*tools.BrowserLocation, error) {
 	var answer LocationAnswer
 	if err := json.Unmarshal([]byte(said), &answer); err != nil {
-		return nil, fmt.Errorf("location_unavailable: the browser's answer could not be read")
+		return nil, errorprefix.Errorf("agent: location_unavailable: the browser's answer could not be read")
 	}
 	if message := strings.TrimSpace(answer.ErrorMessage); message != "" {
-		return nil, fmt.Errorf("location_unavailable: the browser could not say where it is (%s). Ask the person where they are if it matters", cutMarked(message, 200))
+		return nil, errorprefix.Errorf("agent: location_unavailable: the browser could not say where it is (%s). Ask the person where they are if it matters", cutMarked(message, 200))
 	}
 	if !place.IsOnEarth(answer.LatitudeDegrees, answer.LongitudeDegrees) || answer.AccuracyMeters < 0 || math.IsNaN(answer.AccuracyMeters) {
-		return nil, fmt.Errorf("location_unavailable: the browser answered with a place that is not on the earth")
+		return nil, errorprefix.Errorf("agent: location_unavailable: the browser answered with a place that is not on the earth")
 	}
 	return &tools.BrowserLocation{
 		LatitudeDegrees:  answer.LatitudeDegrees,

@@ -20,6 +20,7 @@ import (
 	"github.com/ziyan/teanode/internal/recording"
 	"github.com/ziyan/teanode/internal/storage"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A call in a chat that somebody turned transcription on for becomes a
@@ -313,7 +314,7 @@ func uploadRecordingFile(ctx context.Context, store *recording.Store, userId str
 	for partIndex := 0; partIndex < media.PartCount; partIndex++ {
 		content := make([]byte, media.PartSizeBytes(partIndex))
 		if _, err := io.ReadFull(file, content); err != nil {
-			return fmt.Errorf("a call's recording changed while it was kept: %w", err)
+			return errorprefix.Errorf("agent: a call's recording changed while it was kept: %w", err)
 		}
 		digest := sha256.Sum256(content)
 		if _, err := store.PutPart(ctx, userId, media.ID, partIndex, hex.EncodeToString(digest[:]), content); err != nil {

@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -18,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // A scenario is a changing history told in order: records filed as a
@@ -134,20 +134,20 @@ func ReadScenario(path string) (*Scenario, error) {
 	}
 	var scenario Scenario
 	if err := json.Unmarshal(content, &scenario); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, errorprefix.Errorf("agent: %s: %w", path, err)
 	}
 	seen := map[string]bool{}
 	// What a question may name as its evidence: what was filed before it.
 	inputs := map[string]bool{}
 	for index, step := range scenario.Steps {
 		if step.ID == "" || seen[step.ID] {
-			return nil, fmt.Errorf("step %d needs an id of its own", index+1)
+			return nil, errorprefix.Errorf("agent: step %d needs an id of its own", index+1)
 		}
 		seen[step.ID] = true
 		switch step.StepKind {
 		case ScenarioStepRecords:
 			if len(step.Records) == 0 {
-				return nil, fmt.Errorf("step %s files no records", step.ID)
+				return nil, errorprefix.Errorf("agent: step %s files no records", step.ID)
 			}
 			for _, record := range step.Records {
 				var named struct {
@@ -163,28 +163,28 @@ func ReadScenario(path string) (*Scenario, error) {
 			}
 		case ScenarioStepCheckpoint:
 			if len(step.Questions) == 0 {
-				return nil, fmt.Errorf("step %s asks nothing", step.ID)
+				return nil, errorprefix.Errorf("agent: step %s asks nothing", step.ID)
 			}
 			for _, question := range step.Questions {
 				if question.ID == "" || strings.TrimSpace(question.Question) == "" || strings.TrimSpace(question.ExpectedAnswer) == "" {
-					return nil, fmt.Errorf("step %s: every question needs an id, the question and the expected answer", step.ID)
+					return nil, errorprefix.Errorf("agent: step %s: every question needs an id, the question and the expected answer", step.ID)
 				}
 				for _, named := range question.Evidence {
 					if !inputs[named] {
-						return nil, fmt.Errorf("step %s: question %s names %q as evidence, which nothing before it filed", step.ID, question.ID, named)
+						return nil, errorprefix.Errorf("agent: step %s: question %s names %q as evidence, which nothing before it filed", step.ID, question.ID, named)
 					}
 				}
 			}
 		case ScenarioStepConversation:
 			if len(step.Messages) == 0 {
-				return nil, fmt.Errorf("step %s has no messages", step.ID)
+				return nil, errorprefix.Errorf("agent: step %s has no messages", step.ID)
 			}
 			inputs[step.ID] = true
 			for number := range step.Messages {
 				inputs[step.ID+"#"+strconv.Itoa(number+1)] = true
 			}
 		default:
-			return nil, fmt.Errorf("step %s is of kind %q; records, conversation, dream or checkpoint", step.ID, step.StepKind)
+			return nil, errorprefix.Errorf("agent: step %s is of kind %q; records, conversation, dream or checkpoint", step.ID, step.StepKind)
 		}
 	}
 	return &scenario, nil
@@ -326,7 +326,7 @@ func (scenarioOperations) Execute(_ context.Context, document string, _ map[stri
 	if strings.HasPrefix(strings.TrimSpace(document), "query") {
 		return nil
 	}
-	return errors.New("not available in a scenario run")
+	return errorprefix.New("agent: not available in a scenario run")
 }
 
 // RunScenario runs a scenario from the start and reports on it.
@@ -417,7 +417,7 @@ func RunScenario(ctx context.Context, settings *ScenarioSettings) (*ScenarioRepo
 			stepReport.Questions, err = worker.askScenario(ctx, settings, step, owner, found)
 		}
 		if err != nil {
-			return report, fmt.Errorf("step %s: %w", step.ID, err)
+			return report, errorprefix.Errorf("agent: step %s: %w", step.ID, err)
 		}
 		stepReport.DurationMS = time.Since(started).Milliseconds()
 		after, err := scenarioCost(ctx, settings.Database, found.ID)
@@ -525,7 +525,7 @@ func scenarioJobFinished(ctx context.Context, database db.Database, agentId stri
 		return err
 	}
 	for _, job := range failed {
-		return fmt.Errorf("the %s did not finish (%s): %s", name, job.Status, job.Error)
+		return errorprefix.Errorf("agent: the %s did not finish (%s): %s", name, job.Status, job.Error)
 	}
 	return nil
 }
@@ -594,7 +594,7 @@ func (self *Agent) askScenario(ctx context.Context, settings *ScenarioSettings, 
 				// overviews for yet, is an answer that was not given: it is
 				// reported as missed, with why, and the run goes on.
 				if evaluation, err = self.surveyScenario(ctx, found, owner, question); err != nil {
-					evaluation, err = &AnswerEvaluation{AnswerVerdict: AnswerMissed, VerdictReason: "the survey could not run: " + err.Error()}, nil
+					evaluation, err = &AnswerEvaluation{AnswerVerdict: AnswerMissed, VerdictReason: "the survey could not run: " + errorprefix.ForPerson(err)}, nil
 				}
 			} else {
 				evaluation, err = self.EvaluateAnswer(ctx, found, owner, question.Question, question.ExpectedAnswer, question.OutdatedAnswer, answerFrom, plan)
@@ -603,7 +603,7 @@ func (self *Agent) askScenario(ctx context.Context, settings *ScenarioSettings, 
 				// that failed. A run that was stopped still stops, and a
 				// misspelled source was refused before the run began.
 				if err != nil && ctx.Err() == nil {
-					evaluation, err = &AnswerEvaluation{AnswerVerdict: AnswerMissed, VerdictReason: "the answer could not be given: " + err.Error()}, nil
+					evaluation, err = &AnswerEvaluation{AnswerVerdict: AnswerMissed, VerdictReason: "the answer could not be given: " + errorprefix.ForPerson(err)}, nil
 				}
 			}
 			if err != nil {
@@ -868,7 +868,7 @@ func AskScenarioAgain(ctx context.Context, settings *ScenarioSettings) (*Scenari
 		}
 	}
 	if last == nil {
-		return nil, errors.New("the scenario has no checkpoint to ask")
+		return nil, errorprefix.New("agent: the scenario has no checkpoint to ask")
 	}
 	if err := checkScenarioAnswerSources(settings.AnswerSources); err != nil {
 		return nil, err
@@ -893,7 +893,7 @@ func AskScenarioAgain(ctx context.Context, settings *ScenarioSettings) (*Scenari
 	var found *models.Agent
 	if err := settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		if owner, err = tx.GetUserByUsername("scenario"); err != nil || owner == nil {
-			return fmt.Errorf("this database holds no scenario run: %v", err)
+			return errorprefix.Errorf("agent: this database holds no scenario run: %v", errorprefix.ForPerson(err))
 		}
 		found, err = tx.GetAgentByUser(owner.ID)
 		return err

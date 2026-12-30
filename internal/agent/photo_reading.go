@@ -126,7 +126,7 @@ func (self *Agent) handOnPhotoDocument(ctx context.Context, run *Run, photo *mod
 		return "", nil
 	}
 	if run.Storage() == nil {
-		return "", fmt.Errorf("there is no storage to keep the document of photo %s in", photo.ID)
+		return "", errorprefix.Errorf("agent: there is no storage to keep the document of photo %s in", photo.ID)
 	}
 	handedOn := ""
 	err := run.Database().TransactionContext(ctx, func(tx db.Transaction) error {

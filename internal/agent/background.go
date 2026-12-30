@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Background commands: the ones the agent left running on the person's
@@ -333,7 +334,7 @@ func (self *Agent) tryWakeForBackground(conversationId string, wake *backgroundW
 
 	operations, err := self.operations(ctx, owner)
 	if err != nil {
-		return fmt.Errorf("cannot act as %q: %w", owner.Username, err)
+		return errorprefix.Errorf("agent: cannot act as %q: %w", owner.Username, err)
 	}
 	turn, err := self.Ask(&AskSettings{
 		Agent: agent, Owner: owner, Operations: operations, Conversation: conversation,
@@ -627,7 +628,7 @@ func (self *Agent) StopBackgroundCommand(ctx context.Context, agentId, computerN
 	}
 	var status computer.BackgroundStatus
 	if err := json.Unmarshal(answer, &status); err != nil {
-		return nil, fmt.Errorf("%s answered something unreadable: %w", attached.what, err)
+		return nil, errorprefix.Errorf("agent: %s answered something unreadable: %w", attached.what, err)
 	}
 	return backgroundCommandOf(attached, &status), nil
 }
@@ -642,11 +643,11 @@ func readBackground(ctx context.Context, attached *attachedComputer, agentId str
 	}
 	var status computer.BackgroundStatus
 	if err := json.Unmarshal(answer, &status); err != nil {
-		return nil, fmt.Errorf("%s answered something unreadable: %w", attached.what, err)
+		return nil, errorprefix.Errorf("agent: %s answered something unreadable: %w", attached.what, err)
 	}
 	command := backgroundCommandOf(attached, &status)
 	if command.Origin.AgentID != agentId {
-		return nil, fmt.Errorf("there is no background command %q on %s", id, attached.name)
+		return nil, errorprefix.Errorf("agent: there is no background command %q on %s", id, attached.name)
 	}
 	return command, nil
 }
@@ -655,12 +656,12 @@ func (self *Agent) backgroundComputer(agentId, computerName string) (*attachedCo
 	for _, attached := range self.computersFor(agentId) {
 		if strings.EqualFold(attached.name, strings.TrimSpace(computerName)) {
 			if !attached.HasBackground() {
-				return nil, fmt.Errorf("the program on %s does not keep background commands; update teanode there", attached.name)
+				return nil, errorprefix.Errorf("agent: the program on %s does not keep background commands; update teanode there", attached.name)
 			}
 			return attached, nil
 		}
 	}
-	return nil, fmt.Errorf("no computer called %q is attached", computerName)
+	return nil, errorprefix.Errorf("agent: no computer called %q is attached", computerName)
 }
 
 func backgroundCommandOf(attached *attachedComputer, status *computer.BackgroundStatus) *BackgroundCommand {

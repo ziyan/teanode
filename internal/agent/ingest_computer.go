@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/sources"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // readFromComputer asks the device to scan and files what comes back.
@@ -169,7 +169,7 @@ func (self *Agent) readFromComputer(ctx context.Context, run *Run, source *model
 		}, wait)
 	}
 	answer, err := ask(known)
-	if err != nil && !carry && strings.Contains(err.Error(), computer.KnownMissingWireText) {
+	if err != nil && !carry && strings.Contains(err.Error(), computer.KnownMissingWireText) { // error-text-audit: match the exact wire text from older computers.
 		// The daemon was restarted mid-pass, or is an older build that
 		// does not keep the map: send it, this once.
 		if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -195,11 +195,11 @@ func (self *Agent) readFromComputer(ctx context.Context, run *Run, source *model
 		if errors.Is(err, ErrDeviceDetached) {
 			return "", counts, &waitingForDevice{name: source.Specification.Computer}
 		}
-		return "", counts, fmt.Errorf("asking %s to read %s: %w", source.Specification.Computer, source.Specification.Path, err)
+		return "", counts, errorprefix.Errorf("agent: asking %s to read %s: %w", source.Specification.Computer, source.Specification.Path, err)
 	}
 	result, err := decodeIngestPage(answer, after)
 	if err != nil {
-		return "", counts, fmt.Errorf("the computer's answer is not readable: %w", err)
+		return "", counts, errorprefix.Errorf("agent: the computer's answer is not readable: %w", err)
 	}
 	if result.IsUnfinished {
 		// Some of what this pass should have read ran out of time and
@@ -405,12 +405,12 @@ func (self *Agent) typedSourceParts(ctx context.Context, run *Run, source *model
 		return "", nil, nil, err
 	}
 	if installed == nil {
-		return "", nil, nil, fmt.Errorf("the source type %q is not installed on this server", source.Specification.Type)
+		return "", nil, nil, errorprefix.Errorf("agent: the source type %q is not installed on this server", source.Specification.Type)
 	}
 	settings := map[string]any{}
 	if len(source.Specification.Settings) > 0 {
 		if err := json.Unmarshal(source.Specification.Settings, &settings); err != nil {
-			return "", nil, nil, fmt.Errorf("the settings of this source are not readable: %w", err)
+			return "", nil, nil, errorprefix.Errorf("agent: the settings of this source are not readable: %w", err)
 		}
 	}
 	// Checked again against the type as it is now: a type replaced or
@@ -418,17 +418,17 @@ func (self *Agent) typedSourceParts(ctx context.Context, run *Run, source *model
 	// its commands must not run with ones it never checked.
 	parsed, err := sources.Parse([]byte(installed.Content))
 	if err != nil {
-		return "", nil, nil, fmt.Errorf("the installed %s cannot be read: %w", installed.Name, err)
+		return "", nil, nil, errorprefix.Errorf("agent: the installed %s cannot be read: %w", installed.Name, err)
 	}
 	if _, err := parsed.CheckSettings(settings); err != nil {
-		return "", nil, nil, fmt.Errorf("the settings of this source no longer suit %s as installed: %w", installed.Name, err)
+		return "", nil, nil, errorprefix.Errorf("agent: the settings of this source no longer suit %s as installed: %w", installed.Name, err)
 	}
 	// Only what the type declares, and every one it cannot do without.
 	filled := map[string]string{}
 	for _, secret := range stored {
 		opened, err := self.OpenSecret(secret.Value)
 		if err != nil {
-			return "", nil, nil, fmt.Errorf("the stored value of %s cannot be read: %w", secret.Key, err)
+			return "", nil, nil, errorprefix.Errorf("agent: the stored value of %s cannot be read: %w", secret.Key, err)
 		}
 		filled[secret.Key] = opened
 	}
@@ -442,7 +442,7 @@ func (self *Agent) typedSourceParts(ctx context.Context, run *Run, source *model
 		}
 	}
 	if len(missing) > 0 {
-		return "", nil, nil, fmt.Errorf("%s needs %s filled in for this source; set it on the source in the dashboard, or with `teanode agent knowledge secret set %q %s`",
+		return "", nil, nil, errorprefix.Errorf("agent: %s needs %s filled in for this source; set it on the source in the dashboard, or with `teanode agent knowledge secret set %q %s`",
 			parsed.Name, strings.Join(missing, " and "), source.Name, missing[0])
 	}
 	return installed.Content, settings, secrets, nil

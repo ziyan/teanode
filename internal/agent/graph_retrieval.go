@@ -2,13 +2,12 @@ package agent
 
 import (
 	"context"
-	"errors"
-	"fmt"
 
 	"github.com/lib/pq"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // errNotAskedByMeaning is a search by meaning that did not happen: no
@@ -19,7 +18,7 @@ import (
 // but rehearsal cannot, because there "the graph was asked and had
 // nothing" is a gap it writes down and "the graph was never asked" is
 // not. Reported as an error so that a caller has to decide which it is.
-var errNotAskedByMeaning = errors.New("the graph could not be asked by meaning")
+var errNotAskedByMeaning = errorprefix.New("agent: the graph could not be asked by meaning")
 
 // nearestInGraph is the pages and facts nearest in meaning to some words,
 // or why it could not look.
@@ -77,7 +76,7 @@ func (self *Agent) nearestInGraphTo(ctx context.Context, agentId string, questio
 		facts = orderFacts(facts, idsOf(factScores))
 		return nil
 	}); err != nil {
-		return nil, nil, fmt.Errorf("ranking the graph by meaning: %w", err)
+		return nil, nil, errorprefix.Errorf("agent: ranking the graph by meaning: %w", err)
 	}
 	return nodes, facts, nil
 }

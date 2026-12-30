@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // refusingProvider is an OpenAI-shaped server that answers every request with
@@ -55,7 +56,7 @@ func TestRecordingChunkRefusedForWantOfAllowanceIsSentAgain(test *testing.T) {
 		name    string
 		refusal error
 	}{
-		{name: "limit", refusal: &llm.LimitError{Provider: "fixture", Until: time.Now().Add(time.Hour), Err: errors.New("out of allowance")}},
+		{name: "limit", refusal: &llm.LimitError{Provider: "fixture", Until: time.Now().Add(time.Hour), Err: errorprefix.New("agent: out of allowance")}},
 		{name: "too many requests", refusal: &llm.APIError{Status: http.StatusTooManyRequests, Message: "slow down"}},
 		{name: "payment required", refusal: &llm.APIError{Status: http.StatusPaymentRequired, Message: "pay up"}},
 	} {

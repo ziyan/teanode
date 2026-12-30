@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/ziyan/teanode/internal/llm"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // modelAnswer is a model's structured answer as one of three things:
@@ -33,7 +34,7 @@ func readModelAnswer[T any](text string, required ...string) modelAnswer[T] {
 	answer := modelAnswer[T]{}
 	extracted, err := llm.ExtractCompleteJSON(text)
 	if err != nil {
-		answer.Problem = err.Error()
+		answer.Problem = errorprefix.ForPerson(err)
 		return answer
 	}
 	var fields map[string]json.RawMessage
@@ -52,7 +53,7 @@ func readModelAnswer[T any](text string, required ...string) modelAnswer[T] {
 		}
 	}
 	if err := json.Unmarshal([]byte(extracted), &answer.Value); err != nil {
-		answer.Problem = fmt.Sprintf("the answer does not have the shape asked for: %s", err)
+		answer.Problem = fmt.Sprintf("the answer does not have the shape asked for: %s", errorprefix.ForPerson(err))
 		return answer
 	}
 	answer.IsValid = true

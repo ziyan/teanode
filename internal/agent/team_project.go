@@ -13,11 +13,12 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // ErrTeamRefused is wrapped by every refusal about the coding team that the
 // caller can do something about; its words say what.
-var ErrTeamRefused = errors.New("the coding team refuses this")
+var ErrTeamRefused = errorprefix.New("agent: the coding team refuses this")
 
 type teamRefused struct{ message string }
 
@@ -31,7 +32,7 @@ func teamRefusal(format string, arguments ...any) error {
 // teamStorageError keeps the words of what the storage refuses.
 func teamStorageError(err error) error {
 	if errors.Is(err, db.ErrInvalidArguments) {
-		return teamRefusal("%s", strings.TrimPrefix(err.Error(), db.ErrInvalidArguments.Error()+": "))
+		return teamRefusal("%s", strings.TrimPrefix(errorprefix.ForPerson(err), errorprefix.ForPerson(db.ErrInvalidArguments)+": "))
 	}
 	return err
 }
@@ -205,7 +206,7 @@ func (self *Agent) projectWork(ctx context.Context, agentId string, project *mod
 	for index, work := range works {
 		if work == nil {
 			if failures[index] != nil {
-				said = append(said, strings.TrimPrefix(repositories[index], "https://")+": "+failures[index].Error())
+				said = append(said, strings.TrimPrefix(repositories[index], "https://")+": "+errorprefix.ForPerson(failures[index]))
 			}
 			continue
 		}
@@ -249,7 +250,7 @@ func (self *Agent) repositoryWork(ctx context.Context, agentId, repositoryUrl st
 			}
 		}
 	}
-	read := &keptTeamWork{err: errors.New("no computer that answers can read it"), since: since}
+	read := &keptTeamWork{err: errorprefix.New("agent: no computer that answers can read it"), since: since}
 	for _, one := range asked {
 		work, err := askHerdr[computer.RepositoryWork](ctx, one, "herdr_work", &computer.HerdrArguments{RepositoryURL: repositoryUrl, ChangeNumber: changeNumber, MergedSince: &since}, 50*time.Second)
 		if err == nil {
@@ -669,7 +670,7 @@ func (self *Agent) AskCodingLead(ctx context.Context, agentId, projectId, text s
 		return nil, teamRefusal("the lead of %s is not running on %s now", project.ProjectName, project.LeadComputerName)
 	}
 	if _, err := self.SendHerdrSession(ctx, agentId, lead.ComputerName, lead.PaneID, typableText(text), nil); err != nil {
-		return nil, teamRefusal("%s", err)
+		return nil, teamRefusal("%s", errorprefix.ForPerson(err))
 	}
 	self.forgetTeamReports(agentId)
 	return lead, nil

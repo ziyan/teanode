@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/linkpreview"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Shopping lists' work for the agent: matching every receipt to the items a
@@ -548,7 +549,7 @@ func (self *Agent) ReadShoppingList(ctx context.Context, agentRow *models.Agent,
 	for index := range pictures {
 		content, err := self.settings.Storage.GetFile(ctx, string(pictures[index].Data))
 		if err != nil {
-			return nil, fmt.Errorf("the picture of the list cannot be read: %w", err)
+			return nil, errorprefix.Errorf("agent: the picture of the list cannot be read: %w", err)
 		}
 		pictures[index].Data = content
 	}
@@ -563,11 +564,11 @@ func (self *Agent) ReadShoppingList(ctx context.Context, agentRow *models.Agent,
 	thinking, err := self.thinkAbout(ctx, self.runFor(agentRow, owner, nil, ""), "Reading a shopping list", prompt, pictures, noTools, 1,
 		models.AgentJobShoppingImport, config.AgentWorkScan)
 	if err != nil {
-		return nil, fmt.Errorf("asking the model: %w", err)
+		return nil, errorprefix.Errorf("agent: asking the model: %w", err)
 	}
 	answer := readModelAnswer[shoppingImportAnswer](thinking.Text, "shoppingItems")
 	if !answer.IsValid {
-		return nil, fmt.Errorf("could not read the list: %s", answer.Problem)
+		return nil, errorprefix.Errorf("agent: could not read the list: %s", answer.Problem)
 	}
 	items := []*models.ShoppingItem{}
 	for _, read := range answer.Value.ShoppingItems {

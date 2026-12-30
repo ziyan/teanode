@@ -79,7 +79,7 @@ func (self *receiptAmountText) UnmarshalJSON(encoded []byte) error {
 	}
 	var number json.Number
 	if err := json.Unmarshal(encoded, &number); err != nil {
-		return fmt.Errorf("an amount is a decimal, not %s", cutRunes(trimmed, 40))
+		return errorprefix.Errorf("agent: an amount is a decimal, not %s", cutRunes(trimmed, 40))
 	}
 	*self = receiptAmountText(number.String())
 	return nil
@@ -180,7 +180,7 @@ func (self *Agent) readReceiptSource(ctx context.Context, run *Run, sourceId str
 		if err != nil {
 			// The message is stored just after the delivery commits; a job
 			// that runs first tries again on the ladder.
-			return nil, fmt.Errorf("the message with the receipt cannot be read yet: %w", err)
+			return nil, errorprefix.Errorf("agent: the message with the receipt cannot be read yet: %w", err)
 		}
 		return &receiptSource{
 			receipt:     &models.FinanceReceipt{ReceiptSourceKind: models.ReceiptSourceKindMail, MailID: mail.ID},
@@ -215,11 +215,11 @@ func (self *Agent) readReceiptSource(ctx context.Context, run *Run, sourceId str
 			return source, nil
 		}
 		if run.Storage() == nil {
-			return nil, fmt.Errorf("there is no storage to read the picture of the receipt from")
+			return nil, errorprefix.Errorf("agent: there is no storage to read the picture of the receipt from")
 		}
 		content, err := run.Storage().GetFile(ctx, attachment.ID)
 		if err != nil {
-			return nil, fmt.Errorf("the picture of the receipt cannot be read yet: %w", err)
+			return nil, errorprefix.Errorf("agent: the picture of the receipt cannot be read yet: %w", err)
 		}
 		source.pictures = []llm.ContentPart{{Type: "image", MediaType: attachment.ContentType, Data: content}}
 	case strings.TrimSpace(attachment.Text) != "":
@@ -242,11 +242,11 @@ const receiptPDFPageCount = 3
 // read one), else its first pages as pictures, as a scan is.
 func readReceiptPDF(ctx context.Context, run *Run, attachment *models.AgentAttachment, source *receiptSource) error {
 	if run.Storage() == nil {
-		return fmt.Errorf("there is no storage to read the PDF of the receipt from")
+		return errorprefix.Errorf("agent: there is no storage to read the PDF of the receipt from")
 	}
 	content, err := run.Storage().GetFile(ctx, attachment.ID)
 	if err != nil {
-		return fmt.Errorf("the PDF of the receipt cannot be read yet: %w", err)
+		return errorprefix.Errorf("agent: the PDF of the receipt cannot be read yet: %w", err)
 	}
 	if !isPDFContent(content) {
 		source.unreadableWhy = "it is named a PDF but is not one"
@@ -258,7 +258,7 @@ func readReceiptPDF(ctx context.Context, run *Run, attachment *models.AgentAttac
 		return nil
 	}
 	if err != nil {
-		source.unreadableWhy = "the PDF could not be read: " + err.Error()
+		source.unreadableWhy = "the PDF could not be read: " + errorprefix.ForPerson(err)
 		return nil
 	}
 	if text != "" {
@@ -271,7 +271,7 @@ func readReceiptPDF(ctx context.Context, run *Run, attachment *models.AgentAttac
 		return nil
 	}
 	if err != nil {
-		source.unreadableWhy = "the PDF has no text and could not be rendered: " + err.Error()
+		source.unreadableWhy = "the PDF has no text and could not be rendered: " + errorprefix.ForPerson(err)
 		return nil
 	}
 	for _, page := range pages {

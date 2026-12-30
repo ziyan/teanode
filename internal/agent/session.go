@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"io"
 	"strings"
 	"sync"
@@ -13,6 +12,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/security"
 )
 
@@ -200,7 +200,7 @@ func (self *deviceLink) ReadScreen(ctx context.Context, id string) (*tools.Scree
 	}
 	var read computer.SessionScreen
 	if err := json.Unmarshal(answer, &read); err != nil {
-		return nil, fmt.Errorf("%s answered something unreadable: %w", self.what, err)
+		return nil, errorprefix.Errorf("agent: %s answered something unreadable: %w", self.what, err)
 	}
 	return &tools.Screen{
 		Columns: read.Columns, Rows: read.Rows, Text: read.Text,

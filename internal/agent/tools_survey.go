@@ -2,12 +2,12 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // surveyTool is the survey as the agent calls it. Built here rather than
@@ -43,7 +43,7 @@ func (self *Agent) surveyTool() *Tool {
 // question again, and has the first report already or will be woken with
 // it. Starting one in the background does not change what it costs, so
 // it counts the same.
-var errSurveyedThisTurn = errors.New("a survey already ran or was started in this turn; answer from its report, or wait to be woken with it, and ask the person before surveying again in the next turn")
+var errSurveyedThisTurn = errorprefix.New("agent: a survey already ran or was started in this turn; answer from its report, or wait to be woken with it, and ask the person before surveying again in the next turn")
 
 // claimSurvey takes the turn's one survey, and says whether it was free.
 func (self *AskRun) claimSurvey() bool {
@@ -65,11 +65,11 @@ func (self *Agent) runSurvey(ctx context.Context, call *Call) (*Result, error) {
 	}
 	question := strings.TrimSpace(arguments.Question)
 	if question == "" {
-		return nil, fmt.Errorf("say what the survey is to answer")
+		return nil, errorprefix.Errorf("agent: say what the survey is to answer")
 	}
 	parent, isTurn := tools.MustRun(ctx).(*AskRun)
 	if !isTurn {
-		return nil, fmt.Errorf("a survey can only be started from a turn")
+		return nil, errorprefix.Errorf("agent: a survey can only be started from a turn")
 	}
 	// One a turn, claimed before it starts, so two calls in one round do
 	// not both run.
