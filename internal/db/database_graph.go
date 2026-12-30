@@ -1475,19 +1475,21 @@ func (self *transaction) SearchAgentGraphFrom(agentId, query string, offset, lim
 	offset = max(offset, 0)
 	query = SearchText(query)
 	var nodeIds []string
-	if err := self.tx.Raw(
-		`SELECT "id" FROM "agent_node"
-		 WHERE "agent_id" = ? AND "search" @@ `+AnyWord+`
-		 ORDER BY ts_rank("search", `+AnyWord+`) DESC, "importance" DESC, "id" ASC LIMIT ? OFFSET ?`,
-		agentId, query, query, limit, offset).Scan(&nodeIds).Error; err != nil {
-		return nil, nil, err
-	}
 	var factIds []string
-	if err := self.tx.Raw(
-		`SELECT "id" FROM "agent_fact"
-		 WHERE "agent_id" = ? AND NOT "dormant" AND "superseded_by" IS NULL AND "search" @@ `+AnyWord+`
-		 ORDER BY ts_rank("search", `+AnyWord+`) DESC, "modified_at" DESC, "id" ASC LIMIT ? OFFSET ?`,
-		agentId, query, query, limit, offset).Scan(&factIds).Error; err != nil {
+	if err := self.withoutJit(func() error {
+		if err := self.tx.Raw(
+			`SELECT "id" FROM "agent_node"
+			 WHERE "agent_id" = ? AND "search" @@ `+AnyWord+`
+			 ORDER BY ts_rank("search", `+AnyWord+`) DESC, "importance" DESC, "id" ASC LIMIT ? OFFSET ?`,
+			agentId, query, query, limit, offset).Scan(&nodeIds).Error; err != nil {
+			return err
+		}
+		return self.tx.Raw(
+			`SELECT "id" FROM "agent_fact"
+			 WHERE "agent_id" = ? AND NOT "dormant" AND "superseded_by" IS NULL AND "search" @@ `+AnyWord+`
+			 ORDER BY ts_rank("search", `+AnyWord+`) DESC, "modified_at" DESC, "id" ASC LIMIT ? OFFSET ?`,
+			agentId, query, query, limit, offset).Scan(&factIds).Error
+	}); err != nil {
 		return nil, nil, err
 	}
 	nodes, err := self.GetAgentNodes(agentId, nodeIds)
