@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.2] - 2026-12-30
+
+### Fixed
+
+- Coding on web and Android shows which day a low account recovers. Android highlights low accounts in orange and gives the empty message field more room while a turn runs. (#996)
+
 ## [0.263.1] - 2026-12-30
 
 ### Fixed
