@@ -585,6 +585,19 @@ struct FeedList: View {
     #endif
 
     @ViewBuilder
+    private func cardEntry(for item: AgentFeedItem) -> some View {
+        #if DEBUG
+            if demoCardId != nil {
+                entry(for: item).frame(minWidth: 0, maxWidth: .infinity)
+            } else {
+                entry(for: item)
+            }
+        #else
+            entry(for: item)
+        #endif
+    }
+
+    @ViewBuilder
     private func cardStack<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         #if DEBUG
             // Measure the finite demo feed before jumping to a card near its end.
@@ -609,10 +622,7 @@ struct FeedList: View {
                             .transition(.opacity.combined(with: .scale(scale: 0.96)))
                     }
                     ForEach(model.items) { item in
-                        entry(for: item)
-                            #if DEBUG
-                                .frame(minWidth: 0, maxWidth: .infinity)
-                            #endif
+                        cardEntry(for: item)
                             .id(item.feedItemId)
                             .onAppear {
                                 model.noteAppeared(item)

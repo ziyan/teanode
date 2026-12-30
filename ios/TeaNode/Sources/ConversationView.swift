@@ -25,7 +25,6 @@ struct ConversationView: View {
     @AppStorage(TranscriptPreference.showToolCalls) private var isShowingToolCalls = false
     @AppStorage(TranscriptPreference.showUsage) private var isShowingUsage = false
     @AppStorage(TranscriptPreference.showWorkingNotes) private var isShowingWorkingNotes = false
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isAtEnd = true
     /// Where the transcript is scrolled: jumping to its bottom edge works
     /// however far up it is, where scrolling to the last line needs that
@@ -380,30 +379,30 @@ struct ConversationView: View {
         }
     }
 
-    @ViewBuilder
-    private func messageStack<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        // At accessibility sizes the estimated heights of offscreen bubbles can
-        // leave the bottom anchor in empty space, even after scrolling to it again.
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 10, content: content)
-        } else {
-            LazyVStack(alignment: .leading, spacing: 10, content: content)
-        }
-    }
-
     private func messages(_ scroller: ScrollViewProxy) -> some View {
-        messageStack {
-            if model.isLoaded, !model.transcript.lines.isEmpty {
-                EarlierMessagesRow(
-                    situation: earlierRowState, pullDistancePoints: pullDistancePoints, onLoad: { loadEarlier(scroller) })
-            }
-            let items = ConversationItem.items(of: shownLines)
-            let readers = model.chat.map { model.transcript.readers(of: $0.members, ownUserId: model.ownUserId) } ?? [:]
-            ForEach(Array(items.enumerated()), id: \.element.id) { position, item in
-                ConversationItemView(
-                    item: item, previous: position > 0 ? items[position - 1] : nil, readers: readers, model: model,
-                    isShowingUsage: isShowingUsage, isShowingToolCalls: isShowingToolCalls || model.conversation?.jobKind == "mcp")
-                    .id(item.id)
+        let items = ConversationItem.items(of: shownLines)
+        let readers = model.chat.map { model.transcript.readers(of: $0.members, ownUserId: model.ownUserId) } ?? [:]
+        func row(at position: Int, item: ConversationItem) -> some View {
+            ConversationItemView(
+                item: item, previous: position > 0 ? items[position - 1] : nil, readers: readers, model: model,
+                isShowingUsage: isShowingUsage, isShowingToolCalls: isShowingToolCalls || model.conversation?.jobKind == "mcp")
+                .id(item.id)
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            if let last = items.last {
+                // Measure the jump target even when earlier heights are still estimates.
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    if model.isLoaded, !model.transcript.lines.isEmpty {
+                        EarlierMessagesRow(
+                            situation: earlierRowState, pullDistancePoints: pullDistancePoints, onLoad: { loadEarlier(scroller) })
+                    }
+                    ForEach(Array(items.enumerated().dropLast()), id: \.element.id) { position, item in
+                        row(at: position, item: item)
+                    }
+                }
+                // A tall offscreen reply can draw past the lazy stack's estimated end.
+                .clipped()
+                row(at: items.count - 1, item: last)
             }
             if model.isChat {
                 ChatTypingLine(names: model.typing.names(), agentNames: model.typing.agentSpeakers(ownedWords: ChatWords.agentOf))
