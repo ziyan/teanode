@@ -184,7 +184,7 @@ func Discover(ctx context.Context, settings *OAuthSettings) (*Metadata, error) {
 	// The protected resource may name its authorization server.
 	named := map[string]bool{}
 	var resourceScopes []string
-	if resource, err := fetchJSON[struct {
+	if resource, err := fetchJson[struct {
 		AuthorizationServers []string `json:"authorization_servers"`
 		ScopesSupported      []string `json:"scopes_supported"`
 	}](ctx, settings.client(), origin+"/.well-known/oauth-protected-resource"); err == nil {
@@ -206,7 +206,7 @@ func Discover(ctx context.Context, settings *OAuthSettings) (*Metadata, error) {
 		if named[candidate] {
 			fetch = settings.followed()
 		}
-		metadata, err := fetchJSON[Metadata](ctx, fetch, candidate)
+		metadata, err := fetchJson[Metadata](ctx, fetch, candidate)
 		if err != nil {
 			lastErr = err
 			continue
@@ -336,7 +336,7 @@ func Register(ctx context.Context, settings *OAuthSettings, metadata *Metadata) 
 	return registered.ClientID, registered.ClientSecret, nil
 }
 
-func fetchJSON[T any](ctx context.Context, client *http.Client, address string) (T, error) {
+func fetchJson[T any](ctx context.Context, client *http.Client, address string) (T, error) {
 	var value T
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {

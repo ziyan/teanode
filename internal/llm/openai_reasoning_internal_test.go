@@ -33,7 +33,7 @@ func TestReasoningGoesToTheResponsesEndpoint(test *testing.T) {
 		_, _ = io.WriteString(writer, `{"choices":[{"message":{"role":"assistant","content":"Guessed."},"finish_reason":"stop"}]}`)
 	}))
 	defer server.Close()
-	provider := newOpenAI(server.URL, "a-key", server.Client())
+	provider := newOpenAi(server.URL, "a-key", server.Client())
 	provider.speaksResponses = true
 	temperature := 0.2
 	request := &ChatRequest{
@@ -89,7 +89,7 @@ func TestAModelThatMustReasonTakesToolsThroughResponses(test *testing.T) {
 		_, _ = io.WriteString(writer, `{"error":{"message":"Function tools with reasoning_effort are not supported for this model. Set reasoning_effort to 'none'.","param":"reasoning_effort"}}`)
 	}))
 	defer server.Close()
-	provider := newOpenAI(server.URL, "a-key", server.Client())
+	provider := newOpenAi(server.URL, "a-key", server.Client())
 	provider.speaksResponses = true
 	request := &ChatRequest{
 		Model:    "a-model-that-must-reason",

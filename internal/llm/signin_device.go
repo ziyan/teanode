@@ -151,7 +151,7 @@ func beginDeviceSignIn(ctx context.Context, issuer, clientId, tokenUrl string, c
 		Interval     any    `json:"interval"`
 		ExpiresAt    string `json:"expires_at"`
 	}
-	status, err := postDeviceJSON(ctx, client, issuer+"/api/accounts/deviceauth/usercode", map[string]string{"client_id": clientId}, &answer)
+	status, err := postDeviceJson(ctx, client, issuer+"/api/accounts/deviceauth/usercode", map[string]string{"client_id": clientId}, &answer)
 	if err != nil {
 		return nil, err
 	}
@@ -232,7 +232,7 @@ func (self *DeviceSignIn) poll(ctx context.Context) (code, verifier string, err 
 			Code    string `json:"code"`
 		} `json:"error"`
 	}
-	status, err := postDeviceJSON(ctx, self.http, self.issuer+"/api/accounts/deviceauth/token",
+	status, err := postDeviceJson(ctx, self.http, self.issuer+"/api/accounts/deviceauth/token",
 		map[string]string{"device_auth_id": self.deviceAuthId, "user_code": self.UserCode}, &answer)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -254,9 +254,9 @@ func (self *DeviceSignIn) poll(ctx context.Context) (code, verifier string, err 
 	return "", "", &SignInError{Status: status, Said: said}
 }
 
-// postDeviceJSON posts a JSON body and reads a JSON answer, whatever the
+// postDeviceJson posts a JSON body and reads a JSON answer, whatever the
 // status: the service explains a refusal in the body.
-func postDeviceJSON(ctx context.Context, client *http.Client, address string, body any, answer any) (int, error) {
+func postDeviceJson(ctx context.Context, client *http.Client, address string, body any, answer any) (int, error) {
 	encoded, err := json.Marshal(body)
 	if err != nil {
 		return 0, fmt.Errorf("llm: %w", err)

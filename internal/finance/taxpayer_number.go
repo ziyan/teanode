@@ -89,10 +89,10 @@ func isDigitByte(character byte) bool {
 	return character >= '0' && character <= '9'
 }
 
-// taxIDMask reads the last four digits of a taxpayer number however they
+// taxIdMask reads the last four digits of a taxpayer number however they
 // were written (4321, XXX-XX-4321, ***4321), refusing more than four
 // digits, which would be more of the number than is ever kept.
-func taxIDMask(what, text string, refuse func(string, ...any) error) (string, error) {
+func taxIdMask(what, text string, refuse func(string, ...any) error) (string, error) {
 	digits := strings.Map(func(character rune) rune {
 		if character >= '0' && character <= '9' {
 			return character

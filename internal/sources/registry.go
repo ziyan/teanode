@@ -21,11 +21,11 @@ const OfficialIndex = "https://raw.githubusercontent.com/teanode/teanode-sources
 const OfficialPublisher = "github.com/teanode/teanode-sources"
 
 //go:embed keys/teanode-sources-ed25519-public.pem
-var publicKeyPEM []byte
+var publicKeyPem []byte
 
 // BuiltinKey is the official registry's signing key, as shipped.
 func BuiltinKey() (ed25519.PublicKey, error) {
-	key, err := signingkey.Parse(publicKeyPEM)
+	key, err := signingkey.Parse(publicKeyPem)
 	if err != nil {
 		return nil, fmt.Errorf("sources: the built-in key: %w", err)
 	}

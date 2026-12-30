@@ -68,7 +68,7 @@ func Reply(stored []byte, theirs, participation string) ([]byte, error) {
 	}
 
 	answer := ical.NewCalendar()
-	answer.Props.SetText(ical.PropProductID, productID)
+	answer.Props.SetText(ical.PropProductID, productId)
 	answer.Props.SetText(ical.PropVersion, "2.0")
 	answer.Props.SetText(ical.PropMethod, "REPLY")
 

@@ -101,7 +101,7 @@ func (self *media) logoUploadView(response http.ResponseWriter, request *http.Re
 	// the same file silently and the sender will never learn why.
 	logo, err := bimi.ValidateLogo(content)
 	if err != nil {
-		writeJSON(response, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
+		writeJson(response, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
 		return
 	}
 
@@ -140,7 +140,7 @@ func (self *media) logoUploadView(response http.ResponseWriter, request *http.Re
 	removeLogoFile(request.Context(), self.storage, previous)
 
 	log.Noticef("%s published a logo for %q", api.UsernameFromRequest(request), domain.Domain)
-	writeJSON(response, http.StatusOK, map[string]string{
+	writeJson(response, http.StatusOK, map[string]string{
 		"fileId":   publication.FileID,
 		"filename": publication.Filename,
 		"title":    publication.Title,
@@ -251,10 +251,10 @@ func (self *media) serveLogo(response http.ResponseWriter, request *http.Request
 	}
 }
 
-// writeJSON answers with a small object, which is what an upload's caller
+// writeJson answers with a small object, which is what an upload's caller
 // reads: the address to put in the record, or the reason the file was
 // refused.
-func writeJSON(response http.ResponseWriter, status int, value map[string]string) {
+func writeJson(response http.ResponseWriter, status int, value map[string]string) {
 	response.Header().Set("Content-Type", "application/json")
 	response.WriteHeader(status)
 	if err := json.NewEncoder(response).Encode(value); err != nil {

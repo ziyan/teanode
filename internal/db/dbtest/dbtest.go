@@ -56,9 +56,9 @@ func dropDatabase(settings *db.Settings) error {
 	})
 }
 
-// templateLockID is the advisory lock held while the template is made, so that
+// templateLockId is the advisory lock held while the template is made, so that
 // of the test binaries running at once only one makes it.
-const templateLockID = 7236150921
+const templateLockId = 7236150921
 
 var (
 	templateOnce sync.Once
@@ -91,10 +91,10 @@ func acquireTemplate(settings *db.Settings) (string, error) {
 
 func makeTemplate(settings db.Settings, name string) error {
 	return runOnServer(&settings, func(connection *gorm.DB) error {
-		if err := connection.Exec("SELECT pg_advisory_lock(?)", templateLockID).Error; err != nil {
+		if err := connection.Exec("SELECT pg_advisory_lock(?)", templateLockId).Error; err != nil {
 			return err
 		}
-		defer connection.Exec("SELECT pg_advisory_unlock(?)", templateLockID)
+		defer connection.Exec("SELECT pg_advisory_unlock(?)", templateLockId)
 
 		var existingCount int64
 		if err := connection.Raw("SELECT count(*) FROM pg_database WHERE datname = ?", name).Scan(&existingCount).Error; err != nil {

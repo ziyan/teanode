@@ -78,7 +78,7 @@ func (self *SetupProfile) Plist() ([]byte, error) {
 		{"PayloadType", "com.apple.mail.managed"},
 		{"PayloadVersion", 1},
 		{"PayloadIdentifier", self.Identifier + ".mail"},
-		{"PayloadUUID", newUUID()},
+		{"PayloadUUID", newUuid()},
 		{"PayloadDisplayName", "Mail: " + self.Address},
 		{"EmailAccountDescription", name},
 		{"EmailAccountName", name},
@@ -106,7 +106,7 @@ func (self *SetupProfile) Plist() ([]byte, error) {
 				{"PayloadType", "com.apple.caldav.account"},
 				{"PayloadVersion", 1},
 				{"PayloadIdentifier", self.Identifier + ".calendar"},
-				{"PayloadUUID", newUUID()},
+				{"PayloadUUID", newUuid()},
 				{"PayloadDisplayName", "Calendar: " + self.Address},
 				{"CalDAVAccountDescription", name},
 				{"CalDAVHostName", host},
@@ -120,7 +120,7 @@ func (self *SetupProfile) Plist() ([]byte, error) {
 				{"PayloadType", "com.apple.carddav.account"},
 				{"PayloadVersion", 1},
 				{"PayloadIdentifier", self.Identifier + ".contacts"},
-				{"PayloadUUID", newUUID()},
+				{"PayloadUUID", newUuid()},
 				{"PayloadDisplayName", "Contacts: " + self.Address},
 				{"CardDAVAccountDescription", name},
 				{"CardDAVHostName", host},
@@ -164,7 +164,7 @@ func (self *SetupProfile) Plist() ([]byte, error) {
 		{"PayloadType", "Configuration"},
 		{"PayloadVersion", 1},
 		{"PayloadIdentifier", self.Identifier},
-		{"PayloadUUID", newUUID()},
+		{"PayloadUUID", newUuid()},
 		{"PayloadDisplayName", "TeaNode: " + self.Address},
 		{"PayloadDescription", description + "."},
 		{"PayloadOrganization", "TeaNode"},
@@ -248,8 +248,8 @@ func splitHostPort(authority string, fallback int) (string, int) {
 	return host, number
 }
 
-// newUUID is a random version 4 UUID, which every payload needs.
-func newUUID() string {
+// newUuid is a random version 4 UUID, which every payload needs.
+func newUuid() string {
 	var random [16]byte
 	_, _ = rand.Read(random[:])
 	random[6] = random[6]&0x0f | 0x40

@@ -235,7 +235,7 @@ func TestStatementAccountMadeTheEarlierWayIsFoundAgain(test *testing.T) {
 	test.Parallel()
 	madeFrom := inventedCardDocument()
 	statement := madeFrom.Statements[0]
-	legacyId := legacyStatementAccountID(inventedAccountKey, madeFrom.InstitutionID, statement)
+	legacyId := legacyStatementAccountId(inventedAccountKey, madeFrom.InstitutionID, statement)
 	existingAccounts := []ExistingStatementAccount{
 		{ProviderAccountID: "ofx-another-account", ProviderMetadata: json.RawMessage(`{"institutionId":"77777"}`)},
 		{ProviderAccountID: legacyId, ProviderMetadata: json.RawMessage(`{"institutionId":"99999","institutionOrganization":"Invented Card Issuer"}`)},
@@ -263,7 +263,7 @@ func TestStatementAccountMadeTheEarlierWayIsFoundAgain(test *testing.T) {
 
 	// One made from a file with only the ORG is found from a file with the
 	// FID as well.
-	organizationKeyed := legacyStatementAccountID(inventedAccountKey, "invented card issuer", statement)
+	organizationKeyed := legacyStatementAccountId(inventedAccountKey, "invented card issuer", statement)
 	if statementImport, err = NewStatementImport(inventedAccountKey, madeFrom, statement, []ExistingStatementAccount{
 		{ProviderAccountID: organizationKeyed, ProviderMetadata: json.RawMessage(`{"institutionOrganization":"Invented Card Issuer"}`)},
 	}); err != nil {

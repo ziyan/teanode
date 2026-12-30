@@ -152,10 +152,10 @@ func readRecordVersion(raw json.RawMessage) (int, error) {
 	return int(version), nil
 }
 
-// readGranteeID reads one id of a grantee. It returns "" when the key is
+// readGranteeId reads one id of a grantee. It returns "" when the key is
 // missing. A key that is there must be a non-empty JSON string, so null beside
 // the other id is refused as it is in the dashboard and on the iPhone.
-func readGranteeID(raw json.RawMessage) (string, error) {
+func readGranteeId(raw json.RawMessage) (string, error) {
 	if raw == nil {
 		return "", nil
 	}
@@ -185,11 +185,11 @@ func (self *PasswordGrantee) UnmarshalJSON(data []byte) error {
 	if (raw.UserID == nil) == (raw.CircleID == nil) {
 		return errors.New("passwords: a grantee needs exactly one of userId and circleId")
 	}
-	userId, err := readGranteeID(raw.UserID)
+	userId, err := readGranteeId(raw.UserID)
 	if err != nil {
 		return err
 	}
-	circleId, err := readGranteeID(raw.CircleID)
+	circleId, err := readGranteeId(raw.CircleID)
 	if err != nil {
 		return err
 	}

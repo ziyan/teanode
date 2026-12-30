@@ -41,7 +41,7 @@ func parseOutput(shape Parsing, output []byte) (*parsed, error) {
 			if len(line) == 0 {
 				continue
 			}
-			value, err := decodeJSON(line)
+			value, err := decodeJson(line)
 			if err != nil {
 				return nil, fmt.Errorf("a line of what it printed is not JSON: %w", err)
 			}
@@ -76,14 +76,14 @@ func parseOutput(shape Parsing, output []byte) (*parsed, error) {
 		}
 		return &parsed{items: items, response: string(output)}, nil
 	case "json":
-		value, err := decodeJSON(output)
+		value, err := decodeJson(output)
 		if err != nil {
 			return nil, fmt.Errorf("what it printed is not JSON: %w", err)
 		}
 		items, found := itemsAt(value, shape.Items)
 		return &parsed{items: items, response: value, isItemsMissing: !found}, nil
 	case "xml":
-		value, err := decodeXML(output)
+		value, err := decodeXml(output)
 		if err != nil {
 			return nil, fmt.Errorf("what it answered is not XML: %w", err)
 		}
@@ -93,9 +93,9 @@ func parseOutput(shape Parsing, output []byte) (*parsed, error) {
 	return nil, fmt.Errorf("%q is not a way of reading output", shape.Kind)
 }
 
-// decodeJSON keeps numbers as they were written, so an identifier or a
+// decodeJson keeps numbers as they were written, so an identifier or a
 // time in milliseconds is not rounded on the way through.
-func decodeJSON(data []byte) (any, error) {
+func decodeJson(data []byte) (any, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 	var value any
@@ -178,11 +178,11 @@ func asItems(value any) []map[string]any {
 	return nil
 }
 
-// decodeXML turns a document into maps a template can walk: an element
+// decodeXml turns a document into maps a template can walk: an element
 // is its children by name (a list where a name repeats), its attributes
 // by name, and its text, which is the element itself where it has
 // nothing else and "#text" where it has.
-func decodeXML(data []byte) (any, error) {
+func decodeXml(data []byte) (any, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 	decoder.Strict = false
 	decoder.Entity = xml.HTMLEntity

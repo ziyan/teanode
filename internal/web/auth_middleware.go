@@ -107,7 +107,7 @@ func MakeAuthenticationMiddleware(authenticator Authenticator, challengePath str
 					// on a fetch behaves in ways the dashboard does not
 					// want.
 					if path == api.PathAgentMCP {
-						response.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+resourceMetadataURL(request, trustedProxies)+`"`)
+						response.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+resourceMetadataUrl(request, trustedProxies)+`"`)
 					}
 					writeJson(response, http.StatusUnauthorized, map[string]string{"error": "not logged in"})
 					return
@@ -118,13 +118,13 @@ func MakeAuthenticationMiddleware(authenticator Authenticator, challengePath str
 	}
 }
 
-// resourceMetadataURL is where the refusal points: the document naming this
+// resourceMetadataUrl is where the refusal points: the document naming this
 // resource and the server that authorizes it.
 //
 // Built from the address in hand for the same reason the documents
 // themselves are, in internal/api/v1api/apioauth/metadata.go: a client
 // checks that what it reads back matches what it asked for.
-func resourceMetadataURL(request *http.Request, trustedProxies func() []string) string {
+func resourceMetadataUrl(request *http.Request, trustedProxies func() []string) string {
 	var proxies []string
 	if trustedProxies != nil {
 		proxies = trustedProxies()

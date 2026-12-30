@@ -125,7 +125,7 @@ type billingPage struct {
 }
 
 // ReadBilling reads the organization's daily costs and daily completions
-// usage from since until now. baseURL is the provider's API root (the part
+// usage from since until now. baseUrl is the provider's API root (the part
 // before /organization), and billingKey an organization admin key: project
 // and service account keys are refused by these reports.
 func ReadBilling(ctx context.Context, client *http.Client, baseUrl, billingKey string, since time.Time) (*Billing, error) {
@@ -169,7 +169,7 @@ func getBillingPage(ctx context.Context, client *http.Client, pageUrl, billingKe
 	ctx, cancel := context.WithTimeout(ctx, billingRequestTimeout)
 	defer cancel()
 	headers := map[string]string{"Authorization": "Bearer " + billingKey}
-	err := doJSON(ctx, client, http.MethodGet, pageUrl, headers, nil, page)
+	err := doJson(ctx, client, http.MethodGet, pageUrl, headers, nil, page)
 	var apiErr *APIError
 	if errors.As(err, &apiErr) {
 		if apiErr.Status == http.StatusUnauthorized || apiErr.Status == http.StatusForbidden {

@@ -491,7 +491,7 @@ func (self *exchange) checkDmarcSpfDkim(authenticator *authenticator, from strin
 				authenticationResults.DMARC.PolicyDomain = dmarcPolicy.Domain
 			}
 			if dmarcResult == authres.ResultFail {
-				authenticationResults.DMARC.PassedAtForwarderDomain = forwarderThatPassedDMARC(ctx, headers, body, fromDomain, self.resolver)
+				authenticationResults.DMARC.PassedAtForwarderDomain = forwarderThatPassedDmarc(ctx, headers, body, fromDomain, self.resolver)
 			}
 			log.Debugf("found dmarc record for %q at %q: %v, spfPassedAndAligned = %v, dkimPassedAndAligned = %v", fromDomain, dmarcPolicy.Domain, dmarcRecord, spfPassedAndAligned, dkimPassedAndAligned)
 		}
@@ -564,28 +564,28 @@ var trustedForwarderDomains = map[string]bool{
 	"google.com": true,
 }
 
-// forwarderThatPassedDMARC is the domain of the trusted forwarder whose
+// forwarderThatPassedDmarc is the domain of the trusted forwarder whose
 // valid ARC seal records the message passing DMARC for its From domain when
 // it arrived there, or empty when there is none. Only the newest seal is
 // asked: that is the service that handed the message over, and the chain's
 // validity is what makes its record trustworthy.
-func forwarderThatPassedDMARC(ctx context.Context, headers []string, body []byte, fromDomain string, resolver arc.Resolver) string {
+func forwarderThatPassedDmarc(ctx context.Context, headers []string, body []byte, fromDomain string, resolver arc.Resolver) string {
 	validation, err := arc.Validate(ctx, headers, body, resolver)
 	if err != nil || validation.Status != arc.StatusPass || !trustedForwarderDomains[validation.SealerDomain] {
 		return ""
 	}
-	if !sealerFoundDMARCPass(validation.SealerAuthenticationResults, fromDomain) {
+	if !sealerFoundDmarcPass(validation.SealerAuthenticationResults, fromDomain) {
 		return ""
 	}
 	return validation.SealerDomain
 }
 
-// sealerFoundDMARCPass is whether a forwarder's recorded results say DMARC
+// sealerFoundDmarcPass is whether a forwarder's recorded results say DMARC
 // passed for the From domain. A forwarder may name the domain whose policy it
 // applied rather than the From domain itself: Gmail records a sender's
 // subdomain under its organizational domain. So the two are compared by
 // organizational domain, which is also how relaxed alignment compares them.
-func sealerFoundDMARCPass(sealerAuthenticationResults, fromDomain string) bool {
+func sealerFoundDmarcPass(sealerAuthenticationResults, fromDomain string) bool {
 	_, results, err := authres.Parse(sealerAuthenticationResults)
 	if err != nil {
 		return false

@@ -96,12 +96,12 @@ func (self *backend) who(ctx context.Context) *session {
 
 // CurrentUserPrincipal is the person, as a URL.
 func (self *backend) CurrentUserPrincipal(ctx context.Context) (string, error) {
-	return principalPath(self.who(ctx).userID), nil
+	return principalPath(self.who(ctx).userId), nil
 }
 
 // AddressBookHomeSetPath is where their address books live.
 func (self *backend) AddressBookHomeSetPath(ctx context.Context) (string, error) {
-	return homeSetPath(self.who(ctx).userID), nil
+	return homeSetPath(self.who(ctx).userId), nil
 }
 
 // ListAddressBooks is every book this person keeps, and then the books of the
@@ -114,16 +114,16 @@ func (self *backend) ListAddressBooks(ctx context.Context) ([]carddav.AddressBoo
 	signedIn := self.who(ctx)
 	var books []*models.ReachableAddressBook
 	if err := self.component.database.TransactionContext(ctx, func(tx db.Transaction) error {
-		found, err := tx.ListAddressBooks(signedIn.userID)
+		found, err := tx.ListAddressBooks(signedIn.userId)
 		if err != nil {
 			return unexpected(err)
 		}
 		if len(found) == 0 {
-			if _, err := tx.CreateAddressBook(&models.AddressBook{UserID: signedIn.userID, Name: "Contacts"}); err != nil {
+			if _, err := tx.CreateAddressBook(&models.AddressBook{UserID: signedIn.userId, Name: "Contacts"}); err != nil {
 				return unexpected(err)
 			}
 		}
-		books, err = tx.ListReachableAddressBooks(signedIn.userID)
+		books, err = tx.ListReachableAddressBooks(signedIn.userId)
 		return unexpected(err)
 	}); err != nil {
 		return nil, err
@@ -137,7 +137,7 @@ func (self *backend) ListAddressBooks(ctx context.Context) ([]carddav.AddressBoo
 
 func (self *backend) describe(signedIn *session, book *models.AddressBook) carddav.AddressBook {
 	return carddav.AddressBook{
-		Path:        bookPath(signedIn.userID, book.ID),
+		Path:        bookPath(signedIn.userId, book.ID),
 		Name:        book.Name,
 		Description: book.Description,
 		// So that a client knows not to try to send a ten megabyte
@@ -400,7 +400,7 @@ func (self *backend) object(signedIn *session, contact *models.Contact) (*cardda
 	// that does not unescape semicolons, so it read two octets long for
 	// every semicolon in a note.
 	return &carddav.AddressObject{
-		Path:          contactPath(signedIn.userID, contact.AddressBookID, contact.ID),
+		Path:          contactPath(signedIn.userId, contact.AddressBookID, contact.ID),
 		ModTime:       contact.ModifiedAt,
 		ContentLength: int64(len(contact.Card)),
 		ETag:          contact.ETag,
@@ -422,7 +422,7 @@ func (self *backend) bookAt(ctx context.Context, signedIn *session, address stri
 		if book, err = tx.GetAddressBook(segments[2]); err != nil || book == nil {
 			return unexpected(err)
 		}
-		bookAccess, err = tx.AddressBookAccess(signedIn.userID, book)
+		bookAccess, err = tx.AddressBookAccess(signedIn.userId, book)
 		return unexpected(err)
 	}); err != nil {
 		return nil, err

@@ -130,7 +130,7 @@ func (self *Store) PreparePlayback(ctx context.Context, userId, mediaId string, 
 		return nil, err
 	}
 	defer func() { _ = preview.Close() }()
-	waveHeader, err := waveFromPCM(nil)
+	waveHeader, err := waveFromPcm(nil)
 	if err != nil {
 		return nil, err
 	}

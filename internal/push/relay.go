@@ -29,9 +29,9 @@ func NewRelay(apns *APNs, fcm *FCM) (*Relay, error) {
 	var err error
 	switch {
 	case apns != nil:
-		sealer, err = NewSealer(apns.keyID, apns.key)
+		sealer, err = NewSealer(apns.keyId, apns.key)
 	case fcm != nil:
-		sealer, err = NewSealerFromSecret(fcm.keyID(), fcm.secret())
+		sealer, err = NewSealerFromSecret(fcm.keyId(), fcm.secret())
 	default:
 		return nil, fmt.Errorf("push: a relay needs an APNs key, a Firebase service account, or both")
 	}

@@ -44,8 +44,8 @@ const (
 	// ruleFull matches headers and body together.
 	ruleFull
 
-	// ruleURI matches the links in the body.
-	ruleURI
+	// ruleUri matches the links in the body.
+	ruleUri
 )
 
 // rule is one pattern with a name.
@@ -385,7 +385,7 @@ func parseRule(keyword, rest string) (rule, bool) {
 	case "full":
 		parsed.kind = ruleFull
 	case "uri":
-		parsed.kind = ruleURI
+		parsed.kind = ruleUri
 	}
 
 	expression, ok := compilePattern(body)
@@ -607,7 +607,7 @@ func (self *rule) matches(subjects *ruleSubjects) bool {
 		return self.pattern.MatchString(subjects.rawBody)
 	case ruleFull:
 		return self.pattern.MatchString(subjects.full)
-	case ruleURI:
+	case ruleUri:
 		for _, uri := range subjects.uris {
 			if self.pattern.MatchString(uri) {
 				return true

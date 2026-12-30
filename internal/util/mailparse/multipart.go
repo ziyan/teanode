@@ -113,10 +113,10 @@ type Attachment struct {
 
 // inline says whether a part belongs with the body rather than after it.
 func (self *Attachment) inline() bool {
-	return self != nil && (self.Inline || safeContentID(self.ContentID) != "")
+	return self != nil && (self.Inline || safeContentId(self.ContentID) != "")
 }
 
-// safeContentID is a Content-ID that can be written into a header, or the
+// safeContentId is a Content-ID that can be written into a header, or the
 // empty string for one that cannot be made into one.
 //
 // The value ends up between angle brackets in a header this package writes
@@ -125,7 +125,7 @@ func (self *Attachment) inline() bool {
 // name that needs escaping is a name that will not be found anyway. A file
 // called "a\r\nContent-Disposition: attachment" would otherwise be a header
 // of its own, and a filename is somebody's to choose.
-func safeContentID(id string) string {
+func safeContentId(id string) string {
 	kept := strings.Map(func(character rune) rune {
 		switch {
 		case character >= 'a' && character <= 'z',
@@ -184,7 +184,7 @@ func Compose(writer io.Writer, text, html []byte, attachments []*Attachment) ([]
 		if err != nil {
 			return nil, err
 		}
-		return append(headers, unsplitMIMEHeader(header)...), nil
+		return append(headers, unsplitMimeHeader(header)...), nil
 	}
 
 	mixed := multipart.NewWriter(writer)
@@ -332,7 +332,7 @@ func writeAttachment(into *multipart.Writer, attachment *Attachment) error {
 	header.Set("Content-Type", mime.FormatMediaType(contentType, map[string]string{"name": attachment.Filename}))
 	header.Set("Content-Disposition", mime.FormatMediaType(disposition, parameters))
 	header.Set("Content-Transfer-Encoding", "base64")
-	if id := safeContentID(attachment.ContentID); id != "" {
+	if id := safeContentId(attachment.ContentID); id != "" {
 		// Written into the map rather than through Set, which canonicalizes
 		// the name to "Content-Id". Both are the same field to a reader --
 		// header names are case-insensitive -- but every other mail agent
@@ -372,9 +372,9 @@ func writeBase64(writer io.Writer, content []byte) error {
 	return nil
 }
 
-// unsplitMIMEHeader turns a part header into header lines, in a fixed order
+// unsplitMimeHeader turns a part header into header lines, in a fixed order
 // so the output of composing is reproducible.
-func unsplitMIMEHeader(header textproto.MIMEHeader) []string {
+func unsplitMimeHeader(header textproto.MIMEHeader) []string {
 	var lines []string
 	for _, key := range []string{"Content-Type", "Content-Transfer-Encoding"} {
 		if value := header.Get(key); value != "" {

@@ -906,7 +906,7 @@ func ChooseTransactionRowsAccount(accountKey []byte, check *TransactionRowsCheck
 	if check.AccountNumber == "" {
 		return nil, refuseRows("give the account number shown, or the finance account id of the account the rows are of")
 	}
-	keyedProviderAccountId, _ := resolveStatementAccountID(accountKey, transactionRowsStatement(check), existingAccounts)
+	keyedProviderAccountId, _ := resolveStatementAccountId(accountKey, transactionRowsStatement(check), existingAccounts)
 	for index := range existingAccounts {
 		existing := &existingAccounts[index]
 		if existing.ProviderAccountID != keyedProviderAccountId {
