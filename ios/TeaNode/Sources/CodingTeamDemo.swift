@@ -28,7 +28,7 @@
         /// The screen a screenshot asks for, nil when it is not one of these.
         static func demo(_ screen: String?) -> CodingTeamRoute? {
             switch screen {
-            case "coding-project", "coding-project-lead", "coding-project-loading", "coding-project-return": .project("garden")
+            case "coding-project", "coding-project-lead", "coding-project-work", "coding-project-loading", "coding-project-return": .project("garden")
             case "coding-agents": .agents("garden")
             case "coding-waiting": .waiting
             case "coding-question": .questions(projectId: nil, firstId: nil)
@@ -161,8 +161,8 @@
             let garden: [String: Any] = [
                 "project": teamProjectRecord(
                     "garden", "Garden", key: "GAR", lead: ("laptop", "p1"), asker: "lead", shownMost: 3,
-                    facts: isLeadShot ? [] : [("Last release", "Tuesday, 14:10"), ("Test run", "3 min 20 s")]),
-                "sessions": sessions,
+                    facts: isLeadShot || isWorkShot ? [] : [("Last release", "Tuesday, 14:10"), ("Test run", "3 min 20 s")]),
+                "sessions": isWorkShot ? [] : sessions,
                 "projectFolders": [
                     ["computerName": "laptop", "workingDirectory": "~/src/website", "sessionCount": 3] as [String: Any],
                     ["computerName": "desk", "workingDirectory": "~/src/website", "sessionCount": 1],
@@ -171,8 +171,8 @@
                 "progressFraction": 0.6, "progressChange": 0.18, "changeSinceAt": ago(70), "isPaused": false, "pausedUntil": NSNull(),
                 "changeCounts": ["mergedTodayCount": 4, "openCount": 2, "failingCount": 1],
                 "pictureUrl": "/api/v1/feed/items/feed-project-status/media/m1",
-                "shownQuestions": isLeadShot ? [] : questions,
-                "laterQuestionCount": isLeadShot ? 0 : 4,
+                "shownQuestions": isLeadShot || isWorkShot ? [] : questions,
+                "laterQuestionCount": isLeadShot || isWorkShot ? 0 : 4,
             ]
             let kitchen: [String: Any] = [
                 "project": teamProjectRecord("kitchen", "Kitchen", key: "KIT", lead: nil, asker: "session", shownMost: 0),
@@ -305,6 +305,9 @@
 
         /// A project with little above its lead, so a screenshot reaches it.
         private static var isLeadShot: Bool { screen == "coding-project-lead" }
+
+        /// A project with nobody at work, so a screenshot reaches the tables of its work.
+        private static var isWorkShot: Bool { screen == "coding-project-work" }
 
         private static var teamProjectAnswer: [String: Any] {
             [
