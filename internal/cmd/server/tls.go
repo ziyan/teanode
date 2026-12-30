@@ -15,7 +15,6 @@ import (
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/ziyan/teanode/internal/cmd"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/util/atomicfile"
 )
@@ -57,7 +56,7 @@ func NewTLSCommand() *cli.Command {
 }
 
 func runTlsSelfSigned(ctx context.Context, command *cli.Command) error {
-	store, closeDatabase, err := cmd.OpenLocalStore()
+	store, closeDatabase, err := openStore()
 	if err != nil {
 		return err
 	}

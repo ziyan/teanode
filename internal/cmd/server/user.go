@@ -155,7 +155,7 @@ func runUserAdd(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	configuration, err := cmd.LoadLocalConfiguration()
+	configuration, err := loadLocalConfiguration()
 	if err != nil {
 		return err
 	}
@@ -294,7 +294,7 @@ func runUserRescue(ctx context.Context, command *cli.Command) error {
 // names, as the rescue actor: the one path that checks no permission, and so
 // the one most visibly recorded.
 func withLocalTransaction(function func(db.Transaction) error) error {
-	store, closeStore, err := cmd.OpenLocalStore()
+	store, closeStore, err := openStore()
 	if err != nil {
 		return err
 	}
@@ -302,7 +302,7 @@ func withLocalTransaction(function func(db.Transaction) error) error {
 	defer func() {
 		_ = store.Close()
 	}()
-	database, closeDatabase, err := cmd.OpenLocalDatabase()
+	database, closeDatabase, err := openLocalDatabase()
 	if err != nil {
 		return err
 	}

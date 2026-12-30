@@ -30,6 +30,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/cmd` | Implements client commands, profiles, sign-in and terminal output. |
 | `internal/cmd/server` | Runs the server and the commands that administer its database directly. |
 | `internal/client` | Calls the server's GraphQL API and reads its schema for the command line. |
+| `internal/localserver` | Reads local configuration and domains for console sign-in, offline DKIM output and hook installation. |
 | `internal/bootstrap` | Reads the environment needed to reach the database and initialize a server. |
 | `internal/config` | Defines settings, validates changes and publishes configuration snapshots. |
 | `internal/configstore` | Loads and saves the server configuration in PostgreSQL. |

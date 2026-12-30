@@ -1,16 +1,22 @@
-package cmd
+// Package localserver reads the server's database for the client console.
+// It keeps local sign-in, DKIM output before server startup, and hook installation
+// working without giving client commands a general database opener.
+package localserver
 
 import (
-	"fmt"
+	"github.com/op/go-logging"
 
 	"github.com/ziyan/teanode/internal/bootstrap"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/configstore"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-// OpenLocalStore opens the configuration where the server keeps it: the
+var log = logging.MustGetLogger("cmd")
+
+// openStore opens the configuration where the server keeps it: the
 // database named by the environment.
 //
 // This is what "on the server itself, nothing has to be set up first" means
@@ -20,13 +26,13 @@ import (
 //
 // The caller closes the returned store and then calls the returned function,
 // which closes the database under it.
-func OpenLocalStore() (config.Store, func(), error) {
+func openStore() (config.Store, func(), error) {
 	bootstrapped, err := bootstrap.Load()
 	if err != nil {
 		return nil, nil, err
 	}
 
-	database, closeDatabase, err := OpenBootstrapDatabase(bootstrapped)
+	database, closeDatabase, err := openBootstrapDatabase(bootstrapped)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -39,33 +45,33 @@ func OpenLocalStore() (config.Store, func(), error) {
 
 	// Deliberately not migrating. A command line tool that silently changes
 	// the schema of a database a server is running against is a way to be
-	// surprised; "teanode run" and "teanode config init" do it, at a moment
+	// surprised; "teanode-server run" and "teanode-server config init" do it, at a moment
 	// when the operator is expecting a deployment.
 	store, err := configstore.OpenStore(database, bootstrapped.Database, secretFile)
 	if err != nil {
 		closeDatabase()
-		return nil, nil, fmt.Errorf("cannot read the configuration from the database: %w", err)
+		return nil, nil, errorprefix.Errorf("localserver: cannot read the configuration from the database: %w", err)
 	}
 	return store, closeDatabase, nil
 }
 
-// OpenLocalDatabase connects to the database the environment names, for the
-// commands that read and write tables rather than the configuration.
+// openDatabase connects to the database the environment names, for the
+// offline DKIM command that reads domains rather than the configuration.
 //
-// Deliberately not migrating, for the same reason OpenLocalStore does not: a
+// Deliberately not migrating, for the same reason openStore does not: a
 // command line tool that silently changes the schema of a database a server
 // is running against is a way to be surprised.
-func OpenLocalDatabase() (db.Database, func(), error) {
+func openDatabase() (db.Database, func(), error) {
 	bootstrapped, err := bootstrap.Load()
 	if err != nil {
 		return nil, nil, err
 	}
-	return OpenBootstrapDatabase(bootstrapped)
+	return openBootstrapDatabase(bootstrapped)
 }
 
-// OpenBootstrapDatabase connects to the database the environment names,
+// openBootstrapDatabase connects to the database the environment names,
 // without migrating it. The caller calls the returned function to close it.
-func OpenBootstrapDatabase(bootstrapped *bootstrap.Bootstrap) (db.Database, func(), error) {
+func openBootstrapDatabase(bootstrapped *bootstrap.Bootstrap) (db.Database, func(), error) {
 	database, err := db.Open(&db.Settings{
 		Host:     bootstrapped.Database.Host,
 		Port:     bootstrapped.Database.Port,
@@ -79,7 +85,7 @@ func OpenBootstrapDatabase(bootstrapped *bootstrap.Bootstrap) (db.Database, func
 		BackendID:          bootstrapped.InstanceID,
 	})
 	if err != nil {
-		return nil, nil, fmt.Errorf("cannot connect to the database at %s:%d: %w",
+		return nil, nil, errorprefix.Errorf("localserver: cannot connect to the database at %s:%d: %w",
 			bootstrapped.Database.Host, bootstrapped.Database.Port, err)
 	}
 	return database, func() {
@@ -89,10 +95,10 @@ func OpenBootstrapDatabase(bootstrapped *bootstrap.Bootstrap) (db.Database, func
 	}, nil
 }
 
-// LoadLocalConfiguration reads the stored configuration for a command that
+// LoadConfiguration reads the stored configuration for a command that
 // only looks at it.
-func LoadLocalConfiguration() (*config.Configuration, error) {
-	store, closeDatabase, err := OpenLocalStore()
+func LoadConfiguration() (*config.Configuration, error) {
+	store, closeDatabase, err := openStore()
 	if err != nil {
 		return nil, err
 	}
@@ -103,32 +109,10 @@ func LoadLocalConfiguration() (*config.Configuration, error) {
 	return store.Current(), nil
 }
 
-// UpdateLocalConfiguration changes the stored configuration directly, for the
-// commands that have to work when the server will not start or nobody can log
-// in.
-//
-// Writing straight to the database while a server is running used to be the
-// thing that lost a change, back when the server held the whole configuration
-// in memory and rewrote a file from it. It is safe now: the write is checked
-// against the version it was based on, and every running instance notices the
-// new version within seconds and reloads. That is the same path the dashboard
-// takes, one layer lower down.
-func UpdateLocalConfiguration(mutate func(*config.Configuration) error) error {
-	store, closeDatabase, err := OpenLocalStore()
-	if err != nil {
-		return err
-	}
-	defer closeDatabase()
-	defer func() {
-		_ = store.Close()
-	}()
-	return store.Update(mutate)
-}
-
-// LoadLocalDomains reads every domain from the database the environment
+// LoadDomains reads every domain from the database the environment
 // names, for a command that runs where the server does but without it.
-func LoadLocalDomains() ([]*models.Domain, error) {
-	store, closeDatabase, err := OpenLocalStore()
+func LoadDomains() ([]*models.Domain, error) {
+	store, closeDatabase, err := openStore()
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +120,7 @@ func LoadLocalDomains() ([]*models.Domain, error) {
 	defer func() {
 		_ = store.Close()
 	}()
-	database, closeAgain, err := OpenLocalDatabase()
+	database, closeAgain, err := openDatabase()
 	if err != nil {
 		return nil, err
 	}
