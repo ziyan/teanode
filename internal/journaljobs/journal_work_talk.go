@@ -1,4 +1,4 @@
-package agent
+package journaljobs
 
 import (
 	"regexp"
