@@ -21,14 +21,14 @@ import (
 
 // speechLikePCM is a tone at RecordingCaptureSampleRate for durationMS, silent
 // over each given span, so a level pause falls where a sentence would end.
-func speechLikePcm(durationMS int64, silentSpansMS [][2]int64) []byte {
-	sampleCount := durationMS * RecordingCaptureSampleRate / 1000
+func speechLikePcm(durationMs int64, silentSpansMs [][2]int64) []byte {
+	sampleCount := durationMs * RecordingCaptureSampleRate / 1000
 	pcm := make([]byte, sampleCount*2)
 	for sampleIndex := int64(0); sampleIndex < sampleCount; sampleIndex++ {
-		atMS := sampleIndex * 1000 / RecordingCaptureSampleRate
+		atMs := sampleIndex * 1000 / RecordingCaptureSampleRate
 		isSilent := false
-		for _, span := range silentSpansMS {
-			isSilent = isSilent || (atMS >= span[0] && atMS < span[1])
+		for _, span := range silentSpansMs {
+			isSilent = isSilent || (atMs >= span[0] && atMs < span[1])
 		}
 		if !isSilent {
 			// Syllables rise and fall four times a second, as speech does.
@@ -46,19 +46,19 @@ func TestCutPolicyWaitsThenCutsAtAPauseAnUtteranceEndOrTheLimit(test *testing.T)
 	if policy.ObserveFrame(10_000, -60, false) || policy.ObserveUtteranceEnd(15_000, 16_000) {
 		test.Fatal("a piece was cut before it was long enough")
 	}
-	for frameEndMS := int64(10_020); frameEndMS <= 24_000; frameEndMS += 20 {
+	for frameEndMs := int64(10_020); frameEndMs <= 24_000; frameEndMs += 20 {
 		// Speech: loud and soft syllables, never a quarter second near the floor.
 		levelDecibels := -15.0
-		if frameEndMS%200 == 0 {
+		if frameEndMs%200 == 0 {
 			levelDecibels = -45
 		}
-		if policy.ObserveFrame(frameEndMS, levelDecibels, false) {
+		if policy.ObserveFrame(frameEndMs, levelDecibels, false) {
 			test.Fatal("speech was cut")
 		}
 	}
 	isCut := false
-	for frameEndMS := int64(24_020); frameEndMS <= 24_400 && !isCut; frameEndMS += 20 {
-		isCut = policy.ObserveFrame(frameEndMS, -50, false)
+	for frameEndMs := int64(24_020); frameEndMs <= 24_400 && !isCut; frameEndMs += 20 {
+		isCut = policy.ObserveFrame(frameEndMs, -50, false)
 	}
 	if !isCut {
 		test.Fatal("a quarter second of quiet after twenty seconds did not cut")
@@ -161,18 +161,18 @@ func TestCaptureRecordingUploadsPiecesCutAtPausesThenStops(test *testing.T) {
 	if len(pieces) != 3 || len(uploaded) != 3 {
 		test.Fatalf("expected three pieces, got %d uploaded %v", len(pieces), uploaded)
 	}
-	var endMS int64
+	var endMs int64
 	for index, piece := range pieces {
-		if piece.TimelineStartMS != endMS || piece.OriginalContentType != "audio/wav" || piece.VerifiedAt == nil {
+		if piece.TimelineStartMS != endMs || piece.OriginalContentType != "audio/wav" || piece.VerifiedAt == nil {
 			test.Fatalf("piece %d is not placed after the one before it or not verified: %+v", index, piece)
 		}
-		endMS = piece.TimelineStartMS + piece.MediaDurationMS
+		endMs = piece.TimelineStartMS + piece.MediaDurationMS
 	}
 	if pieces[1].TimelineStartMS < 30_000 || pieces[1].TimelineStartMS > 30_600 || pieces[2].TimelineStartMS < 80_000 || pieces[2].TimelineStartMS > 80_600 {
 		test.Fatalf("pieces were not cut at the pauses: %d %d", pieces[1].TimelineStartMS, pieces[2].TimelineStartMS)
 	}
-	if endMS != 120_000 || stopped.RecordingCaptureState != models.RecordingCaptureStopped || stopVariables["recordingCaptureState"] != string(models.RecordingCaptureStopped) {
-		test.Fatalf("the capture was not stopped at its full length: %d %v", endMS, stopVariables)
+	if endMs != 120_000 || stopped.RecordingCaptureState != models.RecordingCaptureStopped || stopVariables["recordingCaptureState"] != string(models.RecordingCaptureStopped) {
+		test.Fatalf("the capture was not stopped at its full length: %d %v", endMs, stopVariables)
 	}
 }
 
@@ -305,7 +305,7 @@ func TestAddingPiecesWaitsWhenTooMuchAudioIsQueued(test *testing.T) {
 // readying it, with the given event, and tells which start each hello asked for.
 func liveServer(test *testing.T, endingEvent string) (*httptest.Server, chan int64) {
 	test.Helper()
-	startsMS := make(chan int64, 8)
+	startsMs := make(chan int64, 8)
 	upgrader := websocket.Upgrader{}
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		connection, err := upgrader.Upgrade(response, request, nil)
@@ -319,12 +319,12 @@ func liveServer(test *testing.T, endingEvent string) (*httptest.Server, chan int
 		if _, message, err := connection.ReadMessage(); err != nil || json.Unmarshal(message, &hello) != nil {
 			return
 		}
-		startsMS <- hello.StreamStartMS
+		startsMs <- hello.StreamStartMS
 		_ = connection.WriteJSON(map[string]any{"voiceEvent": "ready"})
 		_ = connection.WriteJSON(map[string]any{"voiceEvent": endingEvent, "errorMessage": "the session reached its end; stream again"})
 	}))
 	test.Cleanup(server.Close)
-	return server, startsMS
+	return server, startsMs
 }
 
 func waitForBrokenLiveStream(test *testing.T, live *recordingLiveStream) {
@@ -349,7 +349,7 @@ func TestALiveStreamTheServerEndedIsOpenedAgainAtTheCurrentTimeline(test *testin
 	previous := recordingLiveReopenAfter
 	recordingLiveReopenAfter = 0
 	test.Cleanup(func() { recordingLiveReopenAfter = previous })
-	server, startsMS := liveServer(test, "error")
+	server, startsMs := liveServer(test, "error")
 	connection, err := New(Options{URL: server.URL, Token: "fixture-token"})
 	if err != nil {
 		test.Fatal(err)
@@ -358,7 +358,7 @@ func TestALiveStreamTheServerEndedIsOpenedAgainAtTheCurrentTimeline(test *testin
 	if err != nil {
 		test.Fatal(err)
 	}
-	if start := <-startsMS; start != 0 {
+	if start := <-startsMs; start != 0 {
 		test.Fatal("the first session did not start at the beginning", start)
 	}
 	waitForBrokenLiveStream(test, live)
@@ -368,7 +368,7 @@ func TestALiveStreamTheServerEndedIsOpenedAgainAtTheCurrentTimeline(test *testin
 	}
 	defer reopened.close()
 	select {
-	case start := <-startsMS:
+	case start := <-startsMs:
 		if start != 1_800_000 {
 			test.Fatal("the new session did not start at the current timeline", start)
 		}
@@ -382,7 +382,7 @@ func TestARefusedLiveStreamIsNotOpenedAgain(test *testing.T) {
 	previous := recordingLiveReopenAfter
 	recordingLiveReopenAfter = 0
 	test.Cleanup(func() { recordingLiveReopenAfter = previous })
-	server, startsMS := liveServer(test, "refused")
+	server, startsMs := liveServer(test, "refused")
 	connection, err := New(Options{URL: server.URL, Token: "fixture-token"})
 	if err != nil {
 		test.Fatal(err)
@@ -391,13 +391,13 @@ func TestARefusedLiveStreamIsNotOpenedAgain(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	<-startsMS
+	<-startsMs
 	waitForBrokenLiveStream(test, live)
 	if connection.refreshRecordingLiveStream(test.Context(), live, "fixture-recording", 60_000, RecordingCaptureOptions{}) != live {
 		test.Fatal("a refused stream was opened again")
 	}
 	select {
-	case <-startsMS:
+	case <-startsMs:
 		test.Fatal("the server was asked again after it refused")
 	case <-time.After(100 * time.Millisecond):
 	}

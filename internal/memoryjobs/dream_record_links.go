@@ -59,7 +59,7 @@ const (
 
 	// recordLinksTurnGapMS is the longest silence between two passages of
 	// one speaker that still reads as the same turn.
-	recordLinksTurnGapMS = 2000
+	recordLinksTurnGapMs = 2000
 
 	// recordLinksPassageSegmentCount reads a recording this many segments at a
 	// time, the most the database returns.
@@ -483,7 +483,7 @@ func linkRecordingSpeakers(ctx context.Context, run *DreamRun, pass *recordLinkP
 type turnOfSegments struct {
 	identityId      string
 	transcriptRunId string
-	startMS, endMS  int64
+	startMs, endMs  int64
 }
 
 func linkRecordingTurns(tx db.Transaction, pass *recordLinkPass, recording *models.Recording, pageByIdentity map[string]*models.AgentNode) error {
@@ -507,14 +507,14 @@ func linkRecordingTurns(tx db.Transaction, pass *recordLinkPass, recording *mode
 				continue
 			}
 			if current != nil && current.identityId == identityId && current.transcriptRunId == segment.RecordingTranscriptRunID &&
-				segment.SegmentStartMS-current.endMS <= recordLinksTurnGapMS {
-				if segment.SegmentEndMS > current.endMS {
-					current.endMS = segment.SegmentEndMS
+				segment.SegmentStartMS-current.endMs <= recordLinksTurnGapMs {
+				if segment.SegmentEndMS > current.endMs {
+					current.endMs = segment.SegmentEndMS
 				}
 				continue
 			}
 			current = &turnOfSegments{identityId: identityId, transcriptRunId: segment.RecordingTranscriptRunID,
-				startMS: segment.SegmentStartMS, endMS: segment.SegmentEndMS}
+				startMs: segment.SegmentStartMS, endMs: segment.SegmentEndMS}
 			turns = append(turns, current)
 		}
 		offset += len(segments)
@@ -528,18 +528,18 @@ func linkRecordingTurns(tx db.Transaction, pass *recordLinkPass, recording *mode
 		// a new transcription) replaces the link it overlaps, so the page
 		// does not collect one link per version of the same passage.
 		overlapping, err := tx.ListAgentRecordBacklinks(pass.agent.ID, models.RecordRecordingPassage, recording.ID,
-			turn.startMS, turn.endMS, -1)
+			turn.startMs, turn.endMs, -1)
 		if err != nil {
 			return err
 		}
 		written, err := pass.put(tx, &models.AgentRecordLink{
 			NodeID: page.ID, RecordKind: models.RecordRecordingPassage, RecordID: recording.ID,
 			RecordDetail:   models.AgentRecordDetail{TranscriptRunID: turn.transcriptRunId},
-			PassageStartMS: turn.startMS, PassageEndMS: turn.endMS,
+			PassageStartMS: turn.startMs, PassageEndMS: turn.endMs,
 			RecordRelation: models.RecordRelationSpokeIn, LinkStatus: models.EdgeStated,
 			Evidence: []models.Evidence{{
 				Kind: models.EvidenceRecordingPassage, ID: recording.ID, TranscriptRunID: turn.transcriptRunId,
-				StartMS: turn.startMS, EndMS: turn.endMS, Quote: "the person confirmed this speaker is " + page.Name,
+				StartMS: turn.startMs, EndMS: turn.endMs, Quote: "the person confirmed this speaker is " + page.Name,
 			}},
 		})
 		if err != nil {
@@ -548,7 +548,7 @@ func linkRecordingTurns(tx db.Transaction, pass *recordLinkPass, recording *mode
 		if written {
 			for _, older := range overlapping {
 				if older.NodeID != page.ID || older.RecordRelation != models.RecordRelationSpokeIn || older.Proposed() ||
-					(older.PassageStartMS == turn.startMS && older.PassageEndMS == turn.endMS) {
+					(older.PassageStartMS == turn.startMs && older.PassageEndMS == turn.endMs) {
 					continue
 				}
 				// Withdrawn, not removed by the person: the dream may link

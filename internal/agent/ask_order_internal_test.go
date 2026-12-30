@@ -166,7 +166,7 @@ func TestAssistantCallAndUsageAreStoredBeforeItsToolRuns(t *testing.T) {
 		err      error
 	}
 	observed := make(chan observation, 1)
-	var agentID, conversationID string
+	var agentId, conversationId string
 	tool := &Tool{
 		Name: "archive_look", Family: FamilyGeneral, Core: true, Risk: RiskRead,
 		Description: "read an invented archive", Parameters: tools.Object(map[string]any{}),
@@ -174,11 +174,11 @@ func TestAssistantCallAndUsageAreStoredBeforeItsToolRuns(t *testing.T) {
 			var found observation
 			found.err = database.TransactionContext(ctx, func(tx db.Transaction) error {
 				var err error
-				found.messages, err = tx.ListAgentMessages(conversationID, nil)
+				found.messages, err = tx.ListAgentMessages(conversationId, nil)
 				if err != nil {
 					return err
 				}
-				found.usage, err = tx.SumAgentUsage(agentID, time.Now().Add(-time.Hour))
+				found.usage, err = tx.SumAgentUsage(agentId, time.Now().Add(-time.Hour))
 				return err
 			})
 			observed <- found
@@ -190,7 +190,7 @@ func TestAssistantCallAndUsageAreStoredBeforeItsToolRuns(t *testing.T) {
 		saidByModel("Done."),
 	}, tool)
 	defer worker.Stop()
-	agentID, conversationID = run.Agent.ID, conversation.ID
+	agentId, conversationId = run.Agent.ID, conversation.ID
 	turn, err := worker.Ask(&AskSettings{
 		Agent: run.Agent, Owner: run.Owner, Operations: &digestSplitOperations{},
 		Conversation: conversation, Message: "Read the archive", Surface: "cli", Effort: llm.EffortLow,
@@ -282,13 +282,13 @@ func testStreamedWordsOnStop(t *testing.T, isPersonStop bool) {
 	}
 }
 
-func turnOrderConversation(t *testing.T, database db.Database, agentID string) *models.AgentConversation {
+func turnOrderConversation(t *testing.T, database db.Database, agentId string) *models.AgentConversation {
 	t.Helper()
 	var conversation *models.AgentConversation
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		var err error
 		conversation, err = tx.CreateAgentConversation(&models.AgentConversation{
-			AgentID: agentID, Kind: models.AgentConversationMain, LastAt: time.Now(),
+			AgentID: agentId, Kind: models.AgentConversationMain, LastAt: time.Now(),
 		})
 		if err != nil {
 			t.Fatalf("CreateAgentConversation: %s", err)
@@ -297,12 +297,12 @@ func turnOrderConversation(t *testing.T, database db.Database, agentID string) *
 	return conversation
 }
 
-func turnOrderMessages(t *testing.T, database db.Database, conversationID string) []*models.AgentMessage {
+func turnOrderMessages(t *testing.T, database db.Database, conversationId string) []*models.AgentMessage {
 	t.Helper()
 	var messages []*models.AgentMessage
 	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
 		var err error
-		messages, err = tx.ListAgentMessages(conversationID, nil)
+		messages, err = tx.ListAgentMessages(conversationId, nil)
 		if err != nil {
 			t.Fatalf("ListAgentMessages: %s", err)
 		}

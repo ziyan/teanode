@@ -342,26 +342,26 @@ func (self *transaction) syncRecordingKnowledgeSlices(userId, recordingId string
 			continue
 		}
 		// The follower of a piece re-read its last passage, so the piece's own copy is not evidence.
-		segmentLimitMS := int64(math.MaxInt64)
-		if cutoffMS, isCut := handoffCutoffs[transcriptRun.ID]; isCut {
-			segmentLimitMS = cutoffMS
+		segmentLimitMs := int64(math.MaxInt64)
+		if cutoffMs, isCut := handoffCutoffs[transcriptRun.ID]; isCut {
+			segmentLimitMs = cutoffMs
 		}
-		segmentCursorStartMS := int64(-1)
+		segmentCursorStartMs := int64(-1)
 		segmentCursorId := ""
 		if transcriptRun.ID == progress.RunID {
-			segmentCursorStartMS, segmentCursorId = progress.SegmentCursorStartMS, progress.SegmentCursorID
+			segmentCursorStartMs, segmentCursorId = progress.SegmentCursorStartMS, progress.SegmentCursorID
 		}
 		for {
 			if maximumPageCount > 0 && pageCount >= maximumPageCount {
 				progress.RunID, progress.IsRunFinished = transcriptRun.ID, false
-				progress.SegmentCursorStartMS, progress.SegmentCursorID = segmentCursorStartMS, segmentCursorId
+				progress.SegmentCursorStartMS, progress.SegmentCursorID = segmentCursorStartMs, segmentCursorId
 				progress.HasChangedEvidence = hasChangedEvidence
 				return false, nil
 			}
 			pageCount++
 			changedDocumentIds := []string{}
 			var segmentRows []*recordingSegmentModel
-			if err := self.tx.Where("recording_transcript_run_id = ? AND segment_start_ms < ? AND (segment_start_ms > ? OR (segment_start_ms = ? AND id > ?))", transcriptRun.ID, segmentLimitMS, segmentCursorStartMS, segmentCursorStartMS, segmentCursorId).Order("segment_start_ms,id").Limit(recordingKnowledgeSliceSegmentCount).Find(&segmentRows).Error; err != nil {
+			if err := self.tx.Where("recording_transcript_run_id = ? AND segment_start_ms < ? AND (segment_start_ms > ? OR (segment_start_ms = ? AND id > ?))", transcriptRun.ID, segmentLimitMs, segmentCursorStartMs, segmentCursorStartMs, segmentCursorId).Order("segment_start_ms,id").Limit(recordingKnowledgeSliceSegmentCount).Find(&segmentRows).Error; err != nil {
 				return false, err
 			}
 			segments := make([]*models.RecordingTranscriptSegment, 0, len(segmentRows))
@@ -491,7 +491,7 @@ func (self *transaction) syncRecordingKnowledgeSlices(userId, recordingId string
 				break
 			}
 			lastSegment := segmentRows[len(segmentRows)-1]
-			segmentCursorStartMS = lastSegment.SegmentStartMS
+			segmentCursorStartMs = lastSegment.SegmentStartMS
 			segmentCursorId = lastSegment.ID
 		}
 		progress.RunID, progress.IsRunFinished = transcriptRun.ID, true

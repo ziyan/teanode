@@ -21,7 +21,7 @@ import (
 )
 
 const TranscriptionTimeout = 40 * time.Minute
-const recordingMaximumDurationMS int64 = 7 * 24 * 60 * 60 * 1000
+const recordingMaximumDurationMs int64 = 7 * 24 * 60 * 60 * 1000
 
 // RecordingTranscriptionAvailability checks current admission without creating work or a model call.
 func (self *Worker) RecordingTranscriptionAvailability(transaction db.Transaction, userId string) (bool, string, error) {
@@ -170,9 +170,9 @@ func (self *Worker) recordingAuthority(transaction db.Transaction, run *Run, pro
 	return nil
 }
 
-func (self *Worker) recordingProgress(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, processingState models.RecordingProcessingState, errorMessage string, durationMS int64) error {
+func (self *Worker) recordingProgress(ctx context.Context, run *Run, transcriptRun *models.RecordingTranscriptRun, processingState models.RecordingProcessingState, errorMessage string, durationMs int64) error {
 	if err := self.database.TransactionContext(ctx, func(transaction db.Transaction) error {
-		return transaction.UpdateRecordingTranscriptProgress(run.Agent.UserID, transcriptRun.ID, db.RecordingWorkerClaim{JobID: run.Job.ID, ClaimID: run.Job.ClaimID}, processingState, errorMessage, durationMS)
+		return transaction.UpdateRecordingTranscriptProgress(run.Agent.UserID, transcriptRun.ID, db.RecordingWorkerClaim{JobID: run.Job.ID, ClaimID: run.Job.ClaimID}, processingState, errorMessage, durationMs)
 	}); err != nil {
 		return err
 	}
@@ -189,8 +189,8 @@ func (self *Worker) PrepareAudio(ctx context.Context, run *Run, transcriptRun *m
 	if selection.Capabilities.MaximumAudioBytes <= 44 {
 		return errorprefix.Errorf("recordingjobs: recording: provider audio size bound is unavailable")
 	}
-	chunkDurationMS := min(int64(10*60*1000), (min(selection.Capabilities.MaximumAudioBytes, 600*recording.AudioSampleRateHz*2+44)-44)*1000/(recording.AudioSampleRateHz*2))
-	if chunkDurationMS < 1000 {
+	chunkDurationMs := min(int64(10*60*1000), (min(selection.Capabilities.MaximumAudioBytes, 600*recording.AudioSampleRateHz*2+44)-44)*1000/(recording.AudioSampleRateHz*2))
+	if chunkDurationMs < 1000 {
 		return errorprefix.Errorf("recordingjobs: recording: provider audio size bound is too small")
 	}
 	decoder, err := recording.NewAudioDecoder(ctx)
@@ -221,7 +221,7 @@ func (self *Worker) PrepareAudio(ctx context.Context, run *Run, transcriptRun *m
 	}
 	maximumAccountBytes := int64(config.MaxRecordingAccountBytes)
 	var publicationError error
-	durationMS, err := decoder.Decode(ctx, original, media.TimelineStartMS, recordingMaximumDurationMS, chunkDurationMS, func(decoded *recording.DecodedAudioChunk) error {
+	durationMs, err := decoder.Decode(ctx, original, media.TimelineStartMS, recordingMaximumDurationMs, chunkDurationMs, func(decoded *recording.DecodedAudioChunk) error {
 		_, publicationError = self.storeRecordingChunk(ctx, run, transcriptRun, files, decoded, int64(maximumAccountBytes))
 		return publicationError
 	})
@@ -231,10 +231,10 @@ func (self *Worker) PrepareAudio(ctx context.Context, run *Run, transcriptRun *m
 		}
 		return self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingFailed, errorprefix.ForPerson(err), transcriptRun.DerivedDurationMS)
 	}
-	if err := self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingTranscribing, "", durationMS); err != nil {
+	if err := self.recordingProgress(ctx, run, transcriptRun, models.RecordingProcessingTranscribing, "", durationMs); err != nil {
 		return err
 	}
-	transcriptRun.DerivedDurationMS = durationMS
+	transcriptRun.DerivedDurationMS = durationMs
 	transcriptRun.RecordingProcessingState = models.RecordingProcessingTranscribing
 	return nil
 }

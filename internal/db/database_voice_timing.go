@@ -46,15 +46,15 @@ func (self *agentVoiceTurnTimingModel) toModel() *models.AgentVoiceTurnTiming {
 
 // voiceTurnWaitLongestMS bounds a wait a client may report: anything
 // longer is a clock gone wrong, or a turn nobody waited through.
-const voiceTurnWaitLongestMS = 10 * 60 * 1000
+const voiceTurnWaitLongestMs = 10 * 60 * 1000
 
 func (self *transaction) CreateAgentVoiceTurnTiming(timing *models.AgentVoiceTurnTiming) error {
 	if timing.AgentID == "" {
 		return fmt.Errorf("%w: a timing needs its agent", ErrInvalidArguments)
 	}
-	for _, waitMS := range []*int{timing.TranscriptWaitMS, timing.SendWaitMS, timing.FirstWordsWaitMS, timing.SpeechWaitMS, timing.AnswerWaitMS, timing.CueWaitMS} {
-		if waitMS != nil && (*waitMS < 0 || *waitMS > voiceTurnWaitLongestMS) {
-			return fmt.Errorf("%w: a wait of %d ms is not one", ErrInvalidArguments, *waitMS)
+	for _, waitMs := range []*int{timing.TranscriptWaitMS, timing.SendWaitMS, timing.FirstWordsWaitMS, timing.SpeechWaitMS, timing.AnswerWaitMS, timing.CueWaitMS} {
+		if waitMs != nil && (*waitMs < 0 || *waitMs > voiceTurnWaitLongestMs) {
+			return fmt.Errorf("%w: a wait of %d ms is not one", ErrInvalidArguments, *waitMs)
 		}
 	}
 	now := time.Now()

@@ -38,8 +38,8 @@ naming:
     - ISO      # International Organization for Standardization
     - MAC      # Message Authentication Code
     - MCP      # Model Context Protocol
-    - MM       # Millimeters, a unit suffix
-    - MS       # Milliseconds, a unit suffix
+    - MM
+    - MS
     - MTA      # Mail Transfer Agent
     - MX       # Mail Exchange, the DNS record naming a domain's mail servers
     - NS       # Namespace
@@ -64,7 +64,7 @@ naming:
     - SSO      # Single Sign-On
     - SVG      # Scalable Vector Graphics
     - TXT      # the DNS TXT record type
-    - US       # Microseconds, a unit suffix; United States in locale names
+    - US
     - USD      # United States dollar, the ISO currency code
     - UTC      # Coordinated Universal Time
     - VP       # Video Processor, the VP8 codec family

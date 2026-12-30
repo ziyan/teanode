@@ -7,15 +7,15 @@ import (
 )
 
 // ReadRecordingTranscriptPassageOffset locates original evidence without loading transcript bodies.
-func (self *transaction) ReadRecordingTranscriptPassageOffset(userId, runId string, passageStartMS, passageEndMS int64) (int, error) {
-	if passageStartMS < 0 || passageEndMS <= passageStartMS {
+func (self *transaction) ReadRecordingTranscriptPassageOffset(userId, runId string, passageStartMs, passageEndMs int64) (int, error) {
+	if passageStartMs < 0 || passageEndMs <= passageStartMs {
 		return 0, ErrInvalidArguments
 	}
 	if _, err := self.GetRecordingTranscriptRun(userId, runId); err != nil {
 		return 0, err
 	}
 	var firstSegment recordingSegmentModel
-	if err := self.tx.Select("id,segment_start_ms").Where("recording_transcript_run_id = ? AND segment_start_ms < ? AND segment_end_ms > ?", runId, passageEndMS, passageStartMS).Order("segment_start_ms,id").Take(&firstSegment).Error; err != nil {
+	if err := self.tx.Select("id,segment_start_ms").Where("recording_transcript_run_id = ? AND segment_start_ms < ? AND segment_end_ms > ?", runId, passageEndMs, passageStartMs).Order("segment_start_ms,id").Take(&firstSegment).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return 0, ErrNotFound
 		}

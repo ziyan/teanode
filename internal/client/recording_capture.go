@@ -30,7 +30,7 @@ import (
 // RecordingCaptureSampleRate, read in frames of recordingCaptureFrameMS.
 const (
 	RecordingCaptureSampleRate = 16000
-	recordingCaptureFrameMS    = 20
+	recordingCaptureFrameMs    = 20
 	recordingLiveSampleRate    = 24000
 )
 
@@ -40,9 +40,9 @@ type RecordingCaptureOptions struct {
 	// spoken; a refused or broken stream never stops the capture.
 	IsLiveTranscriptionWanted bool
 	// OnUtterance is told each utterance the live transcription finished.
-	OnUtterance func(transcriptText string, utteranceStartMS, utteranceEndMS int64)
+	OnUtterance func(transcriptText string, utteranceStartMs, utteranceEndMs int64)
 	// OnPieceUploaded is told each piece the server has verified.
-	OnPieceUploaded func(pieceIndex int, timelineStartMS, durationMS int64)
+	OnPieceUploaded func(pieceIndex int, timelineStartMs, durationMs int64)
 	// OnProblem is told what went wrong without stopping the capture.
 	OnProblem func(problemText string)
 }
@@ -74,37 +74,37 @@ func (self *Client) CaptureRecording(ctx context.Context, pcm io.Reader, options
 	}
 	policy := &RecordingCutPolicy{}
 	policy.StartPiece(0)
-	frameBytes := RecordingCaptureSampleRate * 2 * recordingCaptureFrameMS / 1000
+	frameBytes := RecordingCaptureSampleRate * 2 * recordingCaptureFrameMs / 1000
 	frame := make([]byte, frameBytes)
 	var piece []byte
-	var pieceStartMS, timelineMS int64
+	var pieceStartMs, timelineMs int64
 	pieceIndex := 0
-	cut := func(cutAtMS int64) {
-		keepBytes := int((cutAtMS - pieceStartMS) * RecordingCaptureSampleRate * 2 / 1000)
+	cut := func(cutAtMs int64) {
+		keepBytes := int((cutAtMs - pieceStartMs) * RecordingCaptureSampleRate * 2 / 1000)
 		keepBytes = min(max(keepBytes, 0), len(piece))
-		uploads.add(pieceIndex, pieceStartMS, append([]byte(nil), piece[:keepBytes]...))
+		uploads.add(pieceIndex, pieceStartMs, append([]byte(nil), piece[:keepBytes]...))
 		piece = append(piece[:0], piece[keepBytes:]...)
 		pieceIndex++
-		pieceStartMS = cutAtMS
-		policy.StartPiece(cutAtMS)
+		pieceStartMs = cutAtMs
+		policy.StartPiece(cutAtMs)
 	}
 	var readError error
 	for ctx.Err() == nil {
 		readBytes, err := io.ReadFull(pcm, frame)
 		if readBytes > 0 {
 			piece = append(piece, frame[:readBytes]...)
-			timelineMS += int64(readBytes) * 1000 / (RecordingCaptureSampleRate * 2)
-			live = self.refreshRecordingLiveStream(ctx, live, recording.ID, timelineMS, options)
+			timelineMs += int64(readBytes) * 1000 / (RecordingCaptureSampleRate * 2)
+			live = self.refreshRecordingLiveStream(ctx, live, recording.ID, timelineMs, options)
 			if live != nil {
 				live.send(frame[:readBytes])
 			}
 			if live != nil {
-				if utteranceEndMS, isEnded := live.takeUtteranceEnd(); isEnded && policy.ObserveUtteranceEnd(utteranceEndMS, timelineMS) {
-					cut(utteranceEndMS)
+				if utteranceEndMs, isEnded := live.takeUtteranceEnd(); isEnded && policy.ObserveUtteranceEnd(utteranceEndMs, timelineMs) {
+					cut(utteranceEndMs)
 				}
 			}
-			if policy.ObserveFrame(timelineMS, recordingLevelDecibels(frame[:readBytes]), live != nil && live.isConnected()) {
-				cut(timelineMS)
+			if policy.ObserveFrame(timelineMs, recordingLevelDecibels(frame[:readBytes]), live != nil && live.isConnected()) {
+				cut(timelineMs)
 			}
 		}
 		if err != nil {
@@ -115,13 +115,13 @@ func (self *Client) CaptureRecording(ctx context.Context, pcm io.Reader, options
 		}
 	}
 	if len(piece) > 0 {
-		uploads.add(pieceIndex, pieceStartMS, piece)
+		uploads.add(pieceIndex, pieceStartMs, piece)
 	}
 	if live != nil {
 		live.close()
 	}
 	uploadError := uploads.wait()
-	stopped, err := self.stopRecordingCapture(context.WithoutCancel(ctx), recording.ID, timelineMS)
+	stopped, err := self.stopRecordingCapture(context.WithoutCancel(ctx), recording.ID, timelineMs)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +138,7 @@ func problem(options RecordingCaptureOptions, problemText string) {
 }
 
 // stopRecordingCapture says the capture ended at timelineDurationMS.
-func (self *Client) stopRecordingCapture(ctx context.Context, recordingId string, timelineDurationMS int64) (*models.Recording, error) {
+func (self *Client) stopRecordingCapture(ctx context.Context, recordingId string, timelineDurationMs int64) (*models.Recording, error) {
 	var view RecordingView
 	if err := RunRecording(ctx, self, "ReadRecording", map[string]any{"recordingId": recordingId}, &view); err != nil {
 		return nil, err
@@ -149,7 +149,7 @@ func (self *Client) stopRecordingCapture(ctx context.Context, recordingId string
 	var stopped models.Recording
 	err := RunRecording(ctx, self, "UpdateRecordingCapture", map[string]any{
 		"recordingId": recordingId, "expectedGeneration": view.Recording.SourceGeneration, "recordingCaptureState": models.RecordingCaptureStopped,
-		"timelineDurationMS": max(timelineDurationMS, view.Recording.TimelineDurationMS), "captureGaps": []any{},
+		"timelineDurationMS": max(timelineDurationMs, view.Recording.TimelineDurationMS), "captureGaps": []any{},
 	}, &stopped)
 	return &stopped, err
 }
@@ -183,7 +183,7 @@ type recordingPieceUploads struct {
 
 type recordingPiece struct {
 	pieceIndex      int
-	timelineStartMS int64
+	timelineStartMs int64
 	pcm             []byte
 }
 
@@ -199,9 +199,9 @@ func newRecordingPieceUploads(client *Client, recordingId string, options Record
 			if !isTaken {
 				break
 			}
-			var durationMS int64
+			var durationMs int64
 			err := deferutil.Protect(func() (err error) {
-				durationMS, err = uploads.uploadWithRetry(piece)
+				durationMs, err = uploads.uploadWithRetry(piece)
 				return err
 			})
 			uploads.release(len(piece.pcm))
@@ -213,7 +213,7 @@ func newRecordingPieceUploads(client *Client, recordingId string, options Record
 				continue
 			}
 			if options.OnPieceUploaded != nil {
-				options.OnPieceUploaded(piece.pieceIndex, piece.timelineStartMS, durationMS)
+				options.OnPieceUploaded(piece.pieceIndex, piece.timelineStartMs, durationMs)
 			}
 		}
 	}()
@@ -248,11 +248,11 @@ func (self *recordingPieceUploads) forget(pieceBytes int) {
 	self.heldBytes -= pieceBytes
 }
 
-func (self *recordingPieceUploads) add(pieceIndex int, timelineStartMS int64, pcm []byte) {
+func (self *recordingPieceUploads) add(pieceIndex int, timelineStartMs int64, pcm []byte) {
 	if len(pcm) == 0 {
 		return
 	}
-	self.queueWhenThereIsRoom(recordingPiece{pieceIndex: pieceIndex, timelineStartMS: timelineStartMS, pcm: pcm})
+	self.queueWhenThereIsRoom(recordingPiece{pieceIndex: pieceIndex, timelineStartMs: timelineStartMs, pcm: pcm})
 	self.changed.Broadcast()
 }
 
@@ -286,9 +286,9 @@ func (self *recordingPieceUploads) uploadWithRetry(piece recordingPiece) (int64,
 	startedAt := time.Now()
 	delay := recordingPieceRetryFirstDelay
 	for {
-		durationMS, err := self.client.uploadRecordingPiece(context.Background(), self.recordingId, piece)
+		durationMs, err := self.client.uploadRecordingPiece(context.Background(), self.recordingId, piece)
 		if err == nil {
-			return durationMS, nil
+			return durationMs, nil
 		}
 		if time.Since(startedAt)+delay > recordingPieceRetryWindow {
 			return 0, err
@@ -303,7 +303,7 @@ func (self *recordingPieceUploads) uploadWithRetry(piece recordingPiece) (int64,
 // recording's timeline, and has the server verify it.
 func (self *Client) uploadRecordingPiece(ctx context.Context, recordingId string, piece recordingPiece) (int64, error) {
 	content := recordingWave(piece.pcm)
-	durationMS := int64(len(piece.pcm)) * 1000 / (RecordingCaptureSampleRate * 2)
+	durationMs := int64(len(piece.pcm)) * 1000 / (RecordingCaptureSampleRate * 2)
 	digest := sha256.Sum256(content)
 	originalSha256 := hex.EncodeToString(digest[:])
 	clientMediaId := fmt.Sprintf("piece-%d", piece.pieceIndex)
@@ -311,7 +311,7 @@ func (self *Client) uploadRecordingPiece(ctx context.Context, recordingId string
 	var media models.RecordingMedia
 	if err := RunRecording(ctx, self, "CreateRecordingMedia", map[string]any{
 		"recordingId": recordingId, "clientMediaId": clientMediaId, "originalFilename": filename, "originalContentType": "audio/wav",
-		"originalSizeBytes": int64(len(content)), "originalSha256": originalSha256, "timelineStartMS": piece.timelineStartMS, "mediaDurationMS": durationMS,
+		"originalSizeBytes": int64(len(content)), "originalSha256": originalSha256, "timelineStartMS": piece.timelineStartMs, "mediaDurationMS": durationMs,
 	}, &media); err != nil {
 		return 0, err
 	}
@@ -328,7 +328,7 @@ func (self *Client) uploadRecordingPiece(ctx context.Context, recordingId string
 	if _, err := self.CompleteRecordingUpload(ctx, &media); err != nil {
 		return 0, err
 	}
-	return durationMS, nil
+	return durationMs, nil
 }
 
 // recordingWave is mono 16-bit PCM at RecordingCaptureSampleRate as a WAV file.
@@ -382,7 +382,7 @@ type recordingLiveStream struct {
 	resampled    float64
 }
 
-func (self *Client) openRecordingLiveStream(ctx context.Context, recordingId string, streamStartMS int64, options RecordingCaptureOptions) (*recordingLiveStream, error) {
+func (self *Client) openRecordingLiveStream(ctx context.Context, recordingId string, streamStartMs int64, options RecordingCaptureOptions) (*recordingLiveStream, error) {
 	address, err := url.Parse(self.url)
 	if err != nil {
 		return nil, err
@@ -401,7 +401,7 @@ func (self *Client) openRecordingLiveStream(ctx context.Context, recordingId str
 	if err != nil {
 		return nil, err
 	}
-	hello, err := json.Marshal(map[string]any{"voiceEvent": "hello", "authorization": "Bearer " + self.token, "streamStartMS": streamStartMS})
+	hello, err := json.Marshal(map[string]any{"voiceEvent": "hello", "authorization": "Bearer " + self.token, "streamStartMS": streamStartMs})
 	if err != nil {
 		_ = connection.Close()
 		return nil, err
@@ -464,10 +464,10 @@ func (self *recordingLiveStream) markReady() {
 	self.isReady = true
 }
 
-func (self *recordingLiveStream) keepUtteranceEnd(utteranceEndMS int64) {
+func (self *recordingLiveStream) keepUtteranceEnd(utteranceEndMs int64) {
 	self.stateMutex.Lock()
 	defer self.stateMutex.Unlock()
-	self.utteranceEnd, self.hasEnded = utteranceEndMS, true
+	self.utteranceEnd, self.hasEnded = utteranceEndMs, true
 }
 
 func (self *recordingLiveStream) markRefused() {
@@ -485,7 +485,7 @@ var recordingLiveReopenAfter = 30 * time.Second
 // refreshRecordingLiveStream is live, or a new stream starting at timelineMS
 // when live has ended without being refused. A capture that began without live
 // words keeps none.
-func (self *Client) refreshRecordingLiveStream(ctx context.Context, live *recordingLiveStream, recordingId string, timelineMS int64, options RecordingCaptureOptions) *recordingLiveStream {
+func (self *Client) refreshRecordingLiveStream(ctx context.Context, live *recordingLiveStream, recordingId string, timelineMs int64, options RecordingCaptureOptions) *recordingLiveStream {
 	if live == nil {
 		return nil
 	}
@@ -493,7 +493,7 @@ func (self *Client) refreshRecordingLiveStream(ctx context.Context, live *record
 		return live
 	}
 	live.close()
-	reopened, err := self.openRecordingLiveStream(ctx, recordingId, timelineMS, options)
+	reopened, err := self.openRecordingLiveStream(ctx, recordingId, timelineMs, options)
 	if err != nil {
 		problem(options, "live words are still off: "+errorprefix.ForPerson(err))
 		live.restartReopenWait()

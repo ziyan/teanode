@@ -190,7 +190,7 @@ type scope struct {
 	run        tools.Run
 	operations tools.Operations
 	where      *time.Location
-	isUSUnits  bool
+	isUsUnits  bool
 	now        time.Time
 }
 
@@ -199,7 +199,7 @@ func scopeOf(ctx context.Context) (*scope, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &scope{run: run, operations: run.Operations(), where: tools.Location(run.Owner()), isUSUnits: run.Owner().UsesUSUnits(), now: time.Now()}, nil
+	return &scope{run: run, operations: run.Operations(), where: tools.Location(run.Owner()), isUsUnits: run.Owner().UsesUSUnits(), now: time.Now()}, nil
 }
 
 // untrusted marks an answer carrying place names, which OpenStreetMap or
@@ -1783,7 +1783,7 @@ type travelTotalData struct {
 // distanceUnit is the unit the person reads a distance in, as the key of an
 // answer says it: kilometers, or miles when their account says US units.
 func (self *scope) distanceUnit() string {
-	if self.isUSUnits {
+	if self.isUsUnits {
 		return "miles"
 	}
 	return "kilometers"
@@ -1791,7 +1791,7 @@ func (self *scope) distanceUnit() string {
 
 // distanceIn is a distance in meters in the person's unit.
 func (self *scope) distanceIn(distanceMeters float64) float64 {
-	if self.isUSUnits {
+	if self.isUsUnits {
 		return models.MilesFromMeters(distanceMeters)
 	}
 	return distanceMeters / 1000

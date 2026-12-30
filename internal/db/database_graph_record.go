@@ -170,22 +170,22 @@ const recordLinkKeyWhere = `"agent_id" = ? AND "node_id" = ? AND "record_kind" =
 // automatic passes then leave off. WithdrawAgentRecordLink takes them off
 // without that memory, for a link nobody asked to be rid of: the agent
 // taking back its own proposal, or a card being swapped for another.
-func (self *transaction) DeleteAgentRecordLink(agentId, nodeId string, recordKind models.AgentRecordKind, recordId string, recordRelation models.AgentRecordRelation, startMS, endMS int64) (int64, error) {
-	return self.removeAgentRecordLinks(agentId, nodeId, recordKind, recordId, recordRelation, startMS, endMS, true)
+func (self *transaction) DeleteAgentRecordLink(agentId, nodeId string, recordKind models.AgentRecordKind, recordId string, recordRelation models.AgentRecordRelation, startMs, endMs int64) (int64, error) {
+	return self.removeAgentRecordLinks(agentId, nodeId, recordKind, recordId, recordRelation, startMs, endMs, true)
 }
 
-func (self *transaction) WithdrawAgentRecordLink(agentId, nodeId string, recordKind models.AgentRecordKind, recordId string, recordRelation models.AgentRecordRelation, startMS, endMS int64) (int64, error) {
-	return self.removeAgentRecordLinks(agentId, nodeId, recordKind, recordId, recordRelation, startMS, endMS, false)
+func (self *transaction) WithdrawAgentRecordLink(agentId, nodeId string, recordKind models.AgentRecordKind, recordId string, recordRelation models.AgentRecordRelation, startMs, endMs int64) (int64, error) {
+	return self.removeAgentRecordLinks(agentId, nodeId, recordKind, recordId, recordRelation, startMs, endMs, false)
 }
 
-func (self *transaction) removeAgentRecordLinks(agentId, nodeId string, recordKind models.AgentRecordKind, recordId string, recordRelation models.AgentRecordRelation, startMS, endMS int64, shouldDismiss bool) (int64, error) {
+func (self *transaction) removeAgentRecordLinks(agentId, nodeId string, recordKind models.AgentRecordKind, recordId string, recordRelation models.AgentRecordRelation, startMs, endMs int64, shouldDismiss bool) (int64, error) {
 	query := self.tx.Where(`"agent_id" = ? AND "node_id" = ? AND "record_kind" = ? AND "record_id" = ?`,
 		agentId, nodeId, string(recordKind), recordId)
 	if recordRelation != "" {
 		query = query.Where(`"record_relation" = ?`, string(recordRelation))
 	}
-	if recordKind == models.RecordRecordingPassage && (startMS != 0 || endMS != 0) {
-		query = query.Where(`"passage_start_ms" = ? AND "passage_end_ms" = ?`, startMS, endMS)
+	if recordKind == models.RecordRecordingPassage && (startMs != 0 || endMs != 0) {
+		query = query.Where(`"passage_start_ms" = ? AND "passage_end_ms" = ?`, startMs, endMs)
 	}
 	var removed []agentRecordLinkModel
 	if err := query.Session(&gorm.Session{}).Find(&removed).Error; err != nil {
@@ -216,7 +216,7 @@ func (self *transaction) removeAgentRecordLinks(agentId, nodeId string, recordKi
 	}
 	if result.RowsAffected > 0 {
 		self.note(agentId, nodeId, models.RevisionUnlinked,
-			map[string]any{"path": models.FormatRecordReference(recordKind, recordId, startMS, endMS), "relation": string(recordRelation)}, nil, "")
+			map[string]any{"path": models.FormatRecordReference(recordKind, recordId, startMs, endMs), "relation": string(recordRelation)}, nil, "")
 	}
 	// A page's card goes with the link that named it, and only that link:
 	// a mail or a note about the same contact does not.
@@ -283,7 +283,7 @@ func (self *transaction) ListAgentRecordLinks(agentId, nodeId string) ([]*models
 	return self.recordLinksOf(agentId, rows, false)
 }
 
-func (self *transaction) ListAgentRecordBacklinks(agentId string, recordKind models.AgentRecordKind, recordId string, startMS, endMS int64, limit int) ([]*models.AgentRecordLink, error) {
+func (self *transaction) ListAgentRecordBacklinks(agentId string, recordKind models.AgentRecordKind, recordId string, startMs, endMs int64, limit int) ([]*models.AgentRecordLink, error) {
 	if limit == 0 {
 		limit = 200
 	}
@@ -291,11 +291,11 @@ func (self *transaction) ListAgentRecordBacklinks(agentId string, recordKind mod
 	// A moment of a recording is asked about by its range, and answered by
 	// every passage that overlaps it; without a range, by every passage of
 	// the recording.
-	if recordKind == models.RecordRecordingPassage && (startMS != 0 || endMS != 0) {
-		if endMS < startMS {
+	if recordKind == models.RecordRecordingPassage && (startMs != 0 || endMs != 0) {
+		if endMs < startMs {
 			return nil, fmt.Errorf("db: a range cannot end before it starts")
 		}
-		query = query.Where(`"passage_start_ms" <= ? AND "passage_end_ms" >= ?`, endMS, startMS)
+		query = query.Where(`"passage_start_ms" <= ? AND "passage_end_ms" >= ?`, endMs, startMs)
 	}
 	var rows []agentRecordLinkModel
 	query = query.Order(`"passage_start_ms" ASC, "record_relation" ASC, "created_at" ASC, "id" ASC`)

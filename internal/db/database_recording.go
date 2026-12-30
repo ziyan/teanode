@@ -31,7 +31,7 @@ type RecordingOperation interface {
 	// from up to but not including until (by recordedAt, else by when it
 	// arrived), earliest first and at most limit, not counting deleted ones.
 	ListRecordingsBetween(userId string, from, until time.Time, limit int) ([]*models.Recording, error)
-	UpdateRecordingCapture(userId, recordingId string, expectedGeneration int64, captureState models.RecordingCaptureState, durationMS int64, gaps []models.RecordingGap) (*models.Recording, error)
+	UpdateRecordingCapture(userId, recordingId string, expectedGeneration int64, captureState models.RecordingCaptureState, durationMs int64, gaps []models.RecordingGap) (*models.Recording, error)
 	CreateRecordingMedia(userId string, media *models.RecordingMedia, maximumMediaBytes, maximumAccountBytes int64) (*models.RecordingMedia, error)
 	GetRecordingMedia(userId, mediaId string) (*models.RecordingMedia, error)
 	ListRecordingMedia(userId, recordingId string) ([]*models.RecordingMedia, error)
@@ -235,7 +235,7 @@ func (self *transaction) ListRecordings(userId, beforeId, searchText string, lim
 	return recordings, nil
 }
 
-func (self *transaction) UpdateRecordingCapture(userId, recordingId string, expectedGeneration int64, captureState models.RecordingCaptureState, durationMS int64, gaps []models.RecordingGap) (*models.Recording, error) {
+func (self *transaction) UpdateRecordingCapture(userId, recordingId string, expectedGeneration int64, captureState models.RecordingCaptureState, durationMs int64, gaps []models.RecordingGap) (*models.Recording, error) {
 	recording, err := self.LockRecording(userId, recordingId)
 	if err != nil {
 		return nil, err
@@ -248,14 +248,14 @@ func (self *transaction) UpdateRecordingCapture(userId, recordingId string, expe
 	default:
 		return nil, ErrInvalidArguments
 	}
-	if durationMS < recording.TimelineDurationMS || len(gaps) > 10000 {
+	if durationMs < recording.TimelineDurationMS || len(gaps) > 10000 {
 		return nil, ErrInvalidArguments
 	}
 	if recording.RecordingOrigin != models.RecordingOriginCapture {
 		if captureState != models.RecordingCaptureImported || len(gaps) != 0 {
 			return nil, ErrInvalidArguments
 		}
-	} else if captureState == models.RecordingCaptureImported || (recording.RecordingCaptureState == models.RecordingCaptureStopped && (captureState != models.RecordingCaptureStopped || durationMS != recording.TimelineDurationMS)) {
+	} else if captureState == models.RecordingCaptureImported || (recording.RecordingCaptureState == models.RecordingCaptureStopped && (captureState != models.RecordingCaptureStopped || durationMs != recording.TimelineDurationMS)) {
 		return nil, ErrInvalidArguments
 	}
 	if len(gaps) < len(recording.CaptureGaps) {
@@ -268,14 +268,14 @@ func (self *transaction) UpdateRecordingCapture(userId, recordingId string, expe
 			return nil, ErrInvalidArguments
 		}
 	}
-	previousEndMS := int64(0)
+	previousEndMs := int64(0)
 	gapIds := map[string]bool{}
 	for _, gap := range gaps {
-		if gap.GapID == "" || len(gap.GapID) > 128 || gapIds[gap.GapID] || gap.GapStartMS < previousEndMS || gap.GapEndMS < gap.GapStartMS || gap.GapEndMS > durationMS || (gap.RecordingGapReason != models.RecordingGapPaused && gap.RecordingGapReason != models.RecordingGapInterrupted) {
+		if gap.GapID == "" || len(gap.GapID) > 128 || gapIds[gap.GapID] || gap.GapStartMS < previousEndMs || gap.GapEndMS < gap.GapStartMS || gap.GapEndMS > durationMs || (gap.RecordingGapReason != models.RecordingGapPaused && gap.RecordingGapReason != models.RecordingGapInterrupted) {
 			return nil, ErrInvalidArguments
 		}
 		gapIds[gap.GapID] = true
-		previousEndMS = gap.GapEndMS
+		previousEndMs = gap.GapEndMS
 	}
 	if gaps == nil {
 		gaps = []models.RecordingGap{}
@@ -290,7 +290,7 @@ func (self *transaction) UpdateRecordingCapture(userId, recordingId string, expe
 	if captureState == models.RecordingCaptureImported || (captureState == models.RecordingCaptureStopped && recording.RecordingCaptureState != models.RecordingCaptureStopped) {
 		sourceGeneration++
 	}
-	row := recordingModel{RecordingCaptureState: captureState, TimelineDurationMS: durationMS, CaptureGaps: gaps, SourceGeneration: sourceGeneration, UpdatedAt: time.Now().UTC().Truncate(time.Microsecond)}
+	row := recordingModel{RecordingCaptureState: captureState, TimelineDurationMS: durationMs, CaptureGaps: gaps, SourceGeneration: sourceGeneration, UpdatedAt: time.Now().UTC().Truncate(time.Microsecond)}
 	if err := self.tx.Model(&recordingModel{}).Where("id = ?", recordingId).Select("recording_capture_state", "timeline_duration_ms", "capture_gaps", "source_generation", "updated_at").Updates(&row).Error; err != nil {
 		return nil, err
 	}
@@ -499,16 +499,16 @@ func (self *transaction) extendImportedRecordingDuration(source *models.Recordin
 	if source.RecordingOrigin == models.RecordingOriginCapture {
 		return nil
 	}
-	var endMS int64
-	if err := self.tx.Model(&recordingMediaModel{}).Where("recording_id = ? AND recording_upload_state = ?", source.ID, models.RecordingUploadComplete).Select("COALESCE(MAX(timeline_start_ms + media_duration_ms), 0)").Scan(&endMS).Error; err != nil {
+	var endMs int64
+	if err := self.tx.Model(&recordingMediaModel{}).Where("recording_id = ? AND recording_upload_state = ?", source.ID, models.RecordingUploadComplete).Select("COALESCE(MAX(timeline_start_ms + media_duration_ms), 0)").Scan(&endMs).Error; err != nil {
 		return err
 	}
-	if endMS <= source.TimelineDurationMS {
+	if endMs <= source.TimelineDurationMS {
 		return nil
 	}
 	// The length is filled in, not edited, so it does not advance the
 	// source generation a person's edit is checked against.
-	return self.tx.Model(&recordingModel{}).Where("id = ?", source.ID).Updates(map[string]any{"timeline_duration_ms": endMS, "updated_at": time.Now().UTC().Truncate(time.Microsecond)}).Error
+	return self.tx.Model(&recordingModel{}).Where("id = ?", source.ID).Updates(map[string]any{"timeline_duration_ms": endMs, "updated_at": time.Now().UTC().Truncate(time.Microsecond)}).Error
 }
 func (self *transaction) DeleteRecording(userId, recordingId string) error {
 	var owner userModel
@@ -656,11 +656,11 @@ func RecordingPartFileID(mediaId string, partIndex int) string {
 // names the length already stored. An import is registered without a length
 // and the server fills it in from the file, so a retry that still says zero
 // is the same registration.
-func sameRecordingMediaDuration(recordingOrigin models.RecordingOrigin, storedDurationMS, requestedDurationMS int64) bool {
-	if storedDurationMS == requestedDurationMS {
+func sameRecordingMediaDuration(recordingOrigin models.RecordingOrigin, storedDurationMs, requestedDurationMs int64) bool {
+	if storedDurationMs == requestedDurationMs {
 		return true
 	}
-	return recordingOrigin != models.RecordingOriginCapture && requestedDurationMS == 0
+	return recordingOrigin != models.RecordingOriginCapture && requestedDurationMs == 0
 }
 
 func (self *transaction) ListRecordingsBetween(userId string, from, until time.Time, limit int) ([]*models.Recording, error) {

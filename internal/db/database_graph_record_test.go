@@ -160,8 +160,8 @@ func TestRecordBacklinksOverlapARecordingRange(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		paths := func(startMS, endMS int64) string {
-			links, err := tx.ListAgentRecordBacklinks(agent.ID, models.RecordRecordingPassage, "recording-1", startMS, endMS, 10)
+		paths := func(startMs, endMs int64) string {
+			links, err := tx.ListAgentRecordBacklinks(agent.ID, models.RecordRecordingPassage, "recording-1", startMs, endMs, 10)
 			if err != nil {
 				t.Fatal(err)
 			}
