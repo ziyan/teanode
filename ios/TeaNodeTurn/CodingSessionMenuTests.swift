@@ -93,10 +93,7 @@ final class CodingSessionMenuTests: XCTestCase {
                 hour.tap()
                 for _ in 0..<3 where !latest.exists { app.swipeUp() }
                 XCTAssertTrue(latest.exists)
-                // A sliver of the graph can be hittable while its center is offscreen.
-                if !hour.exists || hour.frame.midY < app.frame.height * 0.3 { app.swipeDown() }
-                let graphY = hour.frame.midY
-                XCTAssertTrue(hour.isHittable && graphY > app.frame.height * 0.2 && graphY < app.frame.height * 0.8)
+                let graphY = visibleHourCenter(hour, in: app).y
                 let edge = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 1, dy: graphY))
                 edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: app.frame.width * 0.85, dy: 0)))
                 XCTAssertTrue(app.navigationBars["Coding"].waitForExistence(timeout: 5))
@@ -113,13 +110,23 @@ final class CodingSessionMenuTests: XCTestCase {
                 let before = hour.frame.midY
                 start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -140)))
                 XCTAssertTrue(!hour.exists || hour.frame.midY < before - 40)
-                if !hour.isHittable { app.swipeDown() }
-                XCTAssertTrue(hour.isHittable)
-                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -app.frame.width * 0.55, dy: 0)))
+                let center = visibleHourCenter(hour, in: app)
+                let dismissal = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: center.x, dy: center.y))
+                dismissal.press(forDuration: 0.05, thenDragTo: dismissal.withOffset(CGVector(dx: -app.frame.width * 0.55, dy: 0)))
                 XCTAssertTrue(hour.waitForNonExistence(timeout: 5))
                 app.terminate()
             }
         }
+    }
+
+    @MainActor
+    private func visibleHourCenter(_ hour: XCUIElement, in app: XCUIApplication) -> CGPoint {
+        // A sliver can be hittable while the center is behind the navigation bar.
+        let height = app.frame.height
+        if !hour.exists || hour.frame.midY < height * 0.3 { app.swipeDown() }
+        let frame = hour.frame
+        XCTAssertTrue(hour.isHittable && frame.midY > height * 0.2 && frame.midY < height * 0.8, "Hour frame \(frame)")
+        return CGPoint(x: frame.midX, y: frame.midY)
     }
 
     @MainActor
