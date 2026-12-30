@@ -2,6 +2,7 @@ package internal
 
 import (
 	"fmt"
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -73,6 +74,105 @@ func TestImportDirections(test *testing.T) {
 			test.Errorf("remove unused database import exception for internal/%s; see %s", sourcePackage, importRulesDocument)
 		}
 	}
+}
+
+func TestAgentToolsUseNoConcreteClient(test *testing.T) {
+	findings, err := inspectToolClientUse(filepath.Join("agent", "tools"))
+	if err != nil {
+		test.Fatal(err)
+	}
+	for _, finding := range findings {
+		test.Error(finding)
+	}
+}
+
+func TestAgentToolsRejectConcreteClient(test *testing.T) {
+	toolsDirectory := test.TempDir()
+	source := "package sample\nimport remote \"" + internalImportPrefix + "client\"\nvar _ *remote.Client\nfunc open() { remote.New() }\n"
+	if err := os.WriteFile(filepath.Join(toolsDirectory, "forbidden.go"), []byte(source), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	findings, err := inspectToolClientUse(toolsDirectory)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if len(findings) != 2 || !strings.Contains(strings.Join(findings, "\n"), "client.Client") ||
+		!strings.Contains(strings.Join(findings, "\n"), "client.New") ||
+		!strings.Contains(strings.Join(findings, "\n"), importRulesDocument) {
+		test.Fatalf("concrete client use did not name its rule: %v", findings)
+	}
+	if err := os.WriteFile(filepath.Join(toolsDirectory, "dot.go"), []byte("package sample\nimport . \""+internalImportPrefix+"client\"\n"), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	findings, err = inspectToolClientUse(toolsDirectory)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if len(findings) != 3 || !strings.Contains(strings.Join(findings, "\n"), "may not dot-import internal/client") {
+		test.Fatalf("dot import bypassed the concrete client rule: %v", findings)
+	}
+}
+
+func inspectToolClientUse(toolsDirectory string) ([]string, error) {
+	var findings []string
+	fileSet := token.NewFileSet()
+	err := filepath.WalkDir(toolsDirectory, func(filePath string, entry fs.DirEntry, walkError error) error {
+		if walkError != nil {
+			return walkError
+		}
+		if entry.IsDir() {
+			if entry.Name() == "testdata" || strings.HasPrefix(entry.Name(), ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(filePath, ".go") || strings.HasSuffix(filePath, "_test.go") {
+			return nil
+		}
+		file, err := parser.ParseFile(fileSet, filePath, nil, 0)
+		if err != nil {
+			return err
+		}
+		var clientImportName string
+		for _, imported := range file.Imports {
+			importPath, err := strconv.Unquote(imported.Path.Value)
+			if err != nil {
+				return err
+			}
+			if importPath == internalImportPrefix+"client" {
+				clientImportName = "client"
+				if imported.Name != nil {
+					clientImportName = imported.Name.Name
+					if clientImportName == "." {
+						findings = append(findings, fmt.Sprintf("%s: internal/agent/tools may not dot-import internal/client; see %s, step 4", fileSet.Position(imported.Pos()), importRulesDocument))
+					}
+				}
+			}
+		}
+		if clientImportName == "" {
+			return nil
+		}
+		ast.Inspect(file, func(node ast.Node) bool {
+			selector, ok := node.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			packageName, ok := selector.X.(*ast.Ident)
+			if !ok || packageName.Name != clientImportName {
+				return true
+			}
+			if selector.Sel.Name == "Client" || selector.Sel.Name == "New" {
+				findings = append(findings, fmt.Sprintf("%s: internal/agent/tools may not use client.%s; see %s, step 4", fileSet.Position(selector.Pos()), selector.Sel.Name, importRulesDocument))
+			}
+			return true
+		})
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	slices.Sort(findings)
+	return findings, nil
 }
 
 func TestImportDirectionsRejectForbiddenImport(test *testing.T) {
