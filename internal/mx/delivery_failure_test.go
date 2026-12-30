@@ -17,6 +17,7 @@ func TestStoredDeliveryErrorKeepsItsText(t *testing.T) {
 	}{
 		{errorprefix.New("mx: cannot route this letter"), "cannot route this letter"},
 		{errors.New("mx: receiver refused"), "mx: receiver refused"},
+		{&textproto.Error{Code: 550, Msg: "imap: receiver refused"}, "imap: receiver refused"},
 	} {
 		delivery := &models.Delivery{}
 		recordFailure(delivery, testCase.err)

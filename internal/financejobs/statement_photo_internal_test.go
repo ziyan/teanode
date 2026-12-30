@@ -8,7 +8,7 @@ import (
 )
 
 func TestFinanceRowRefusalReasonKeepsTheOldText(test *testing.T) {
-	err := errorprefix.Errorf("finance: %w: a row has no day", finance.ErrTransactionRowsRefused)
+	err := errorprefix.Errorf("financejobs: %w: a row has no day", finance.ErrTransactionRowsRefused)
 	if got := financeRowRefusalReason(err); got != "a row has no day" {
 		test.Fatalf("row refusal reason = %q", got)
 	}

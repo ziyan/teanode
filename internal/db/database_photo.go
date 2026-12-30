@@ -1630,18 +1630,32 @@ func (self *transaction) ListPhotoPreviews(userId string, photoIds []string) ([]
 }
 
 func (self *transaction) DeletePhotoPreview(userId, photoId string, photoPreviewSize models.PhotoPreviewSize) error {
-	if _, err := self.GetPhoto(userId, photoId); err != nil {
-		return err
-	}
-	return self.tx.Where("photo_id = ? AND photo_preview_size = ?", photoId, photoPreviewSize).Delete(&photoPreviewModel{}).Error
+	_, err := self.deletePhotoPreview(userId, photoId, photoPreviewSize, nil)
+	return err
 }
 
 func (self *transaction) DeletePhotoPreviewMadeAt(userId, photoId string, photoPreviewSize models.PhotoPreviewSize, madeAt time.Time) (bool, error) {
-	if _, err := self.GetPhoto(userId, photoId); err != nil {
+	return self.deletePhotoPreview(userId, photoId, photoPreviewSize, &madeAt)
+}
+
+func (self *transaction) deletePhotoPreview(userId, photoId string, photoPreviewSize models.PhotoPreviewSize, madeAt *time.Time) (bool, error) {
+	// Lock the photo before deleting so the repair cannot skip it as busy.
+	photo, err := self.LockPhoto(userId, photoId)
+	if err != nil {
 		return false, err
 	}
-	deleted := self.tx.Where("photo_id = ? AND photo_preview_size = ? AND created_at = ?", photoId, photoPreviewSize, madeAt.UTC()).Delete(&photoPreviewModel{})
-	return deleted.RowsAffected == 1, deleted.Error
+	query := self.tx.Where("photo_id = ? AND photo_preview_size = ?", photoId, photoPreviewSize)
+	if madeAt != nil {
+		query = query.Where("created_at = ?", madeAt.UTC())
+	}
+	deleted := query.Delete(&photoPreviewModel{})
+	if deleted.Error != nil || deleted.RowsAffected == 0 {
+		return false, deleted.Error
+	}
+	if photoPreviewSize == models.PhotoPreviewSmall && photo.PhotoProcessingState == models.PhotoProcessingReady {
+		_, err = self.requeuePhotosWithoutPreviews(1, false, photoId)
+	}
+	return true, err
 }
 
 // photoProcessingBackoffs are the waits after the first, second, third and
@@ -1936,6 +1950,10 @@ func (self *transaction) RenewPhotoProcessingClaim(photoId string, claimedAt, re
 }
 
 func (self *transaction) RequeuePhotosWithoutPreviews(limit int, isLiveVideoIncluded bool) (int, error) {
+	return self.requeuePhotosWithoutPreviews(limit, isLiveVideoIncluded, "")
+}
+
+func (self *transaction) requeuePhotosWithoutPreviews(limit int, isLiveVideoIncluded bool, photoId string) (int, error) {
 	if limit < 1 || limit > 100 {
 		return 0, ErrInvalidArguments
 	}
@@ -1959,6 +1977,10 @@ func (self *transaction) RequeuePhotosWithoutPreviews(limit int, isLiveVideoIncl
 				)
 			)`
 		arguments = append(arguments, models.PhotoPreviewVideo, models.PhotoPreviewSmall, models.PhotoFileRoleLiveVideo)
+	}
+	if photoId != "" {
+		missingPreview = "(" + missingPreview + ") AND photo.id = ?"
+		arguments = append(arguments, photoId)
 	}
 	arguments = append(arguments, []models.PhotoFileRole{models.PhotoFileRoleOriginal, models.PhotoFileRoleEdited}, limit)
 	requeued := self.tx.Exec(`UPDATE photo SET photo_processing_state = ?, processing_attempt_count = 0, processing_outage_count = 0, processing_error_message = '', processing_claimed_at = NULL, processing_not_before = NULL, updated_at = ?
