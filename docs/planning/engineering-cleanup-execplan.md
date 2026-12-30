@@ -195,6 +195,8 @@ server is deployed and looked at, since a move breaks what no test covers.
   - [x] Step 2. Server startup and local commands open the database store in
     `internal/configstore`. The configuration package has no database import.
 - [ ] Milestone 4.
+  - [x] Move conversation filing and its sweep to `internal/memoryjobs`.
+  - [ ] Move dreams into the same package after remembering.
   - [x] Move budget projections, savings, candidate rules and their tests to
     `internal/budget`. The agent handles rate updates, mutes and queueing.
   - [x] Move the coding team and its tests to `internal/codingteam`. The agent

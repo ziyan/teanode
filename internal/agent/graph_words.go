@@ -3,6 +3,8 @@ package agent
 import (
 	"strings"
 	"unicode"
+
+	"github.com/ziyan/teanode/internal/memoryjobs"
 )
 
 // sharesAName says whether two sentences name the same thing: a word that
@@ -88,7 +90,7 @@ func saysItInTheSameWords(left, right string) bool {
 // to share to be the same writing: its words, lowercased, in order,
 // without the punctuation a sentence is written with.
 func statementLikeness(text string) string {
-	words := strings.Fields(evidenceLikeness(text))
+	words := strings.Fields(memoryjobs.EvidenceLikeness(text))
 	kept := make([]string, 0, len(words))
 	for _, word := range words {
 		if trimmed := strings.Trim(word, ".,;:!?()[]{}\"'"); trimmed != "" {

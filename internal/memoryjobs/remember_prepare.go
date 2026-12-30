@@ -1,4 +1,4 @@
-package agent
+package memoryjobs
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 )
 
 // Model calls stay outside the transactions that write pages and facts.
-func (self *Agent) prepareRememberedFacts(ctx context.Context, run *Run, answer *RememberAnswer, theirWords map[string]bool, shown map[string]string, selfPage *models.AgentNode, shared *sharedWords) ([]*preparedFact, int) {
+func (self *Worker) prepareRememberedFacts(ctx context.Context, run *Run, answer *RememberAnswer, theirWords map[string]bool, shown map[string]string, selfPage *models.AgentNode, shared SharedCheck) ([]*preparedFact, int) {
 	agentId := run.Agent.ID
 	// What each fact would say, and what its page would be called.
 	prepared := make([]*preparedFact, 0, len(answer.Facts))
@@ -23,9 +23,9 @@ func (self *Agent) prepareRememberedFacts(ctx context.Context, run *Run, answer 
 		}
 		// Shared knowledge is read where it lives and never copied. Refused
 		// before the fact opens its page.
-		if shared.holds(wanted, shown, theirWords) {
+		if shared != nil && shared(wanted, shown, theirWords) {
 			refusedCount++
-			log.Noticef("not filing %q on %q: %s", firstWordsOf(text, 8), wanted.Path, sharedPageRefusal)
+			log.Noticef("not filing %q on %q: %s", firstWordsOf(text, 8), wanted.Path, self.calls.SharedPageRefusal)
 			continue
 		}
 		kind := models.AgentFactKind(strings.ToLower(strings.TrimSpace(wanted.Kind)))
@@ -47,7 +47,7 @@ func (self *Agent) prepareRememberedFacts(ctx context.Context, run *Run, answer 
 		if models.IsThePerson(path, run.Owner, selfPage) {
 			path = models.PathSelf
 		}
-		pagePath, pageKind, pageName := pageIdentity(path,
+		pagePath, pageKind, pageName := self.graph.PageIdentity(path,
 			models.AgentNodeKind(strings.ToLower(strings.TrimSpace(wanted.NodeKind))),
 			strings.TrimSpace(wanted.NodeName))
 		happened, precision := whenHappened(run, wanted.Happened)
@@ -61,15 +61,15 @@ func (self *Agent) prepareRememberedFacts(ctx context.Context, run *Run, answer 
 			Quote:     strings.TrimSpace(wanted.Quote),
 			Happened:  happened, HappenedPrecision: precision,
 			PagePath: pagePath, PageKind: pageKind, PageName: pageName,
-			PageSense: self.meaningOf(ctx, agentId, "remember", pageName),
+			PageSense: self.graph.MeaningOf(ctx, agentId, "remember", pageName),
 		})
 	}
 
 	return prepared, refusedCount
 }
 
-func (self *Agent) prepareRememberedEvidence(ctx context.Context, agentId string, prepared []*preparedFact, evidenceKind models.EvidenceKind, shown map[string]string) whatWasFiled {
-	tally := whatWasFiled{}
+func (self *Worker) prepareRememberedEvidence(ctx context.Context, agentId string, prepared []*preparedFact, evidenceKind models.EvidenceKind, shown map[string]string) Filing {
+	tally := Filing{}
 	// The rows themselves, with their evidence checked and their meaning
 	// worked out.
 	//
@@ -104,7 +104,7 @@ func (self *Agent) prepareRememberedEvidence(ctx context.Context, agentId string
 		// from this, and a fact with no date of its own still has one.
 		ready.Fact.Evidence[0].At = self.whenSaid(ctx, agentId, evidenceKind, ready.MessageID)
 		ready.Outcome = checkTheEvidence(ready.Fact, shown)
-		ready.Sense = self.meaningOf(ctx, agentId, "remember", factText(ready.Fact, ready.Node.Path, ready.Node.Name))
+		ready.Sense = self.graph.MeaningOf(ctx, agentId, "remember", self.graph.FactText(ready.Fact, ready.Node.Path, ready.Node.Name))
 	}
 
 	// What the run kept, counted before the write so that the caller's
@@ -126,13 +126,13 @@ func (self *Agent) prepareRememberedEvidence(ctx context.Context, agentId string
 // whenSaid is when the item a fact cites was written or said: a
 // document's date, or the time a message of a conversation was stored,
 // which its identifier carries. Nil where neither is known.
-func (self *Agent) whenSaid(ctx context.Context, agentId string, evidenceKind models.EvidenceKind, itemId string) *time.Time {
+func (self *Worker) whenSaid(ctx context.Context, agentId string, evidenceKind models.EvidenceKind, itemId string) *time.Time {
 	if itemId == "" {
 		return nil
 	}
 	if evidenceKind == models.EvidenceDocument {
 		var document *models.AgentDocument
-		if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 			document, err = tx.GetAgentDocument(agentId, itemId)
 			return err
 		}); err != nil || document == nil {

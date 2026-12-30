@@ -1,4 +1,4 @@
-package agent
+package memoryjobs
 
 import "testing"
 
@@ -27,7 +27,7 @@ func TestAQuoteIsMatchedByItsWords(t *testing.T) {
 		{"会議...火曜", false, "a splice of two-character scraps"},
 		{"café au lait", true, "an accent written as its own mark in the text"},
 	} {
-		if holds := quoteOccursIn(check.quote, text); holds != check.holds {
+		if holds := QuoteOccursIn(check.quote, text); holds != check.holds {
 			t.Errorf("%s: %q held %v", check.reason, check.quote, holds)
 		}
 	}

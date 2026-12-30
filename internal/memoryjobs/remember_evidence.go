@@ -1,4 +1,4 @@
-package agent
+package memoryjobs
 
 import (
 	"regexp"
@@ -14,7 +14,7 @@ import (
 // came from may break differently without either being wrong.
 var evidenceSpace = regexp.MustCompile(`\s+`)
 
-// evidenceLikeness is the quote and the text it cites reduced to what
+// EvidenceLikeness is the quote and the text it cites reduced to what
 // they have to share for the quote to be that text's.
 //
 // Case, the width of the whitespace, and which of the several characters
@@ -22,7 +22,7 @@ var evidenceSpace = regexp.MustCompile(`\s+`)
 // inventing anything: a transcript is typed by people and rendered by
 // programs, and a model asked to copy a line out of one will normalize it
 // on the way. What it may not do is write words that are not there.
-func evidenceLikeness(text string) string {
+func EvidenceLikeness(text string) string {
 	text = strings.Map(func(letter rune) rune {
 		switch letter {
 		case '‘', '’', '‛', '`', '´':
@@ -39,7 +39,7 @@ func evidenceLikeness(text string) string {
 	return strings.TrimSpace(evidenceSpace.ReplaceAllString(strings.ToLower(text), " "))
 }
 
-// quoteOccursIn is the whole of the evidence check: did these words
+// QuoteOccursIn is the whole of the evidence check: did these words
 // actually appear in what was read.
 //
 // A string test and not a model call. Whether a sentence occurs in a
@@ -56,12 +56,12 @@ func evidenceLikeness(text string) string {
 // enough (evidenceSpliceWords words, evidenceSpliceLetters letters) that
 // a splice cannot be assembled out of scraps found anywhere. The whole
 // quote is tried first, since "..." is also in text that says it.
-func quoteOccursIn(quote, text string) bool {
-	whole := evidenceWords(quote)
+func QuoteOccursIn(quote, text string) bool {
+	whole := EvidenceWords(quote)
 	if len(whole) == 0 {
 		return true
 	}
-	body := " " + strings.Join(evidenceWords(text), " ") + " "
+	body := " " + strings.Join(EvidenceWords(text), " ") + " "
 	if strings.Contains(body, " "+strings.Join(whole, " ")+" ") {
 		return true
 	}
@@ -71,7 +71,7 @@ func quoteOccursIn(quote, text string) bool {
 	}
 	at := 0
 	for _, piece := range pieces {
-		words := evidenceWords(piece)
+		words := EvidenceWords(piece)
 		if len(words) == 0 {
 			continue
 		}
@@ -100,11 +100,11 @@ const (
 	evidenceSpliceLetters = 4
 )
 
-// evidenceWords is text as the words it says, lowercased, with everything
+// EvidenceWords is text as the words it says, lowercased, with everything
 // between them dropped: punctuation, markup, spacing. A character of a
 // script written without spaces is a word of its own, so a quote of part
 // of a Japanese or Chinese sentence is still found inside it.
-func evidenceWords(text string) []string {
+func EvidenceWords(text string) []string {
 	var words []string
 	var word strings.Builder
 	flush := func() {
@@ -169,23 +169,23 @@ func checkTheEvidence(fact *models.AgentFact, shown map[string]string) evidenceO
 	if !known {
 		fact.Evidence = nil
 		fact.Inferred = true
-		fact.Confidence = evidenceInferredConfidence
+		fact.Confidence = EvidenceInferredConfidence
 		return evidenceCitesNothing
 	}
-	if source == "" || quoteOccursIn(fact.Evidence[0].Quote, source) {
+	if source == "" || QuoteOccursIn(fact.Evidence[0].Quote, source) {
 		return evidenceHolds
 	}
 	fact.Evidence[0].Quote = ""
 	fact.Inferred = true
-	fact.Confidence = evidenceInferredConfidence
+	fact.Confidence = EvidenceInferredConfidence
 	return evidenceQuoteNotFound
 }
 
-// evidenceInferredConfidence is what a fact is worth once the check has
+// EvidenceInferredConfidence is what a fact is worth once the check has
 // taken its evidence off it: the agent's own reading of something, which
 // is worth having and worth ranking under what somebody said. One
 // constant, so that a guard found too strict is loosened in one place.
-const evidenceInferredConfidence = 0.5
+const EvidenceInferredConfidence = 0.5
 
 // saidByThePerson says whether a message identifier names something the
 // person themselves wrote.
