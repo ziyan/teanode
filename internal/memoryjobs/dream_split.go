@@ -14,35 +14,35 @@ import (
 )
 
 const (
-	// splitAbove is how many facts a page holds before the night divides
+	// SplitAbove is how many facts a page holds before the night divides
 	// it. A turn reads twenty facts of a page and the tool shows sixty; a
 	// page of two hundred is an inventory again, whatever its opening says.
-	splitAbove = 40
+	SplitAbove = 40
 
 	// splitLeast is the fewest facts that make a page of their own.
 	splitLeast = 3
 )
 
-// dreamSplit divides a page that has outgrown itself into children by
+// DreamSplit divides a page that has outgrown itself into children by
 // theme, one call per page, moving the facts and leaving the parent with
 // its opening and its links.
-func (self *Agent) dreamSplit(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget) {
-	if !budget.left() {
+func (self *Worker) DreamSplit(ctx context.Context, run *DreamRun, record *models.AgentDream, budget *DreamBudget) {
+	if !budget.Left() {
 		return
 	}
 	var crowded []*models.AgentNode
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		crowded, err = tx.ListAgentNodesCrowded(run.Agent.ID, splitAbove, 0)
+		crowded, err = tx.ListAgentNodesCrowded(run.Agent.ID, SplitAbove, 0)
 		return err
 	}); err != nil {
 		log.Warningf("cannot list the pages that have outgrown themselves: %s", err)
 		return
 	}
 	for _, page := range crowded {
-		if ctx.Err() != nil || !budget.left() {
+		if ctx.Err() != nil || !budget.Left() {
 			return
 		}
-		moved, err := self.splitPage(ctx, run, budget, page)
+		moved, err := self.SplitPage(ctx, run, budget, page)
 		record.Moved += moved
 		if err != nil {
 			log.Warningf("cannot divide %q: %s", page.Path, err)
@@ -51,7 +51,7 @@ func (self *Agent) dreamSplit(ctx context.Context, run *Run, record *models.Agen
 	}
 }
 
-func (self *Agent) splitPage(ctx context.Context, run *Run, budget *dreamBudget, page *models.AgentNode) (int, error) {
+func (self *Worker) SplitPage(ctx context.Context, run *DreamRun, budget *DreamBudget, page *models.AgentNode) (int, error) {
 	var facts []*models.AgentFact
 	var children []*models.AgentNode
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
@@ -79,7 +79,7 @@ func (self *Agent) splitPage(ctx context.Context, run *Run, budget *dreamBudget,
 		existing[slug] = true
 		line := fmt.Sprintf("%s — %s", slug, child.Name)
 		if summary := strings.TrimSpace(child.Summary); summary != "" {
-			line += ": " + cutRunes(summary, 160)
+			line += ": " + self.calls.CutRunes(summary, 160)
 		}
 		childLines = append(childLines, line)
 	}
@@ -87,15 +87,15 @@ func (self *Agent) splitPage(ctx context.Context, run *Run, budget *dreamBudget,
 	lines := make([]string, 0, len(facts))
 	for _, fact := range facts {
 		byNumber[fact.Number] = fact
-		lines = append(lines, fmt.Sprintf("#%d %s", fact.Number, cutRunes(fact.Text, 300)))
+		lines = append(lines, fmt.Sprintf("#%d %s", fact.Number, self.calls.CutRunes(fact.Text, 300)))
 	}
-	prompt, err := render("split.txt", map[string]any{
-		"KnowledgeLanguage": languageName(KnowledgeLanguage(run.Agent, run.Owner)),
-		"PersonName":        personName(run.Owner),
+	prompt, err := self.calls.Render("split.txt", map[string]any{
+		"KnowledgeLanguage": self.calls.KnowledgeLanguage(run.Agent, run.Owner),
+		"PersonName":        self.calls.PersonName(run.Owner),
 		"Path":              page.Path,
 		"Name":              page.Name,
 		"Kind":              string(page.Kind),
-		"Opening":           cutRunes(page.Summary, 600),
+		"Opening":           self.calls.CutRunes(page.Summary, 600),
 		"Facts":             lines,
 		"Children":          childLines,
 		"Self":              page.Path == models.PathSelf,
@@ -103,7 +103,7 @@ func (self *Agent) splitPage(ctx context.Context, run *Run, budget *dreamBudget,
 	if err != nil {
 		return 0, err
 	}
-	said, err := self.dreamThink(ctx, run, budget, "Divided "+page.Path, prompt, false)
+	said, err := run.Think(ctx, budget, "Divided "+page.Path, prompt, false)
 	if err != nil {
 		return 0, err
 	}

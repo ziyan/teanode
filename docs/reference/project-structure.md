@@ -131,7 +131,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/llm` | Selects models and handles provider requests, streaming, tool calls and structured replies. |
 | `internal/sources` | Interprets source definitions that tell the agent how to read external material. |
 | `internal/skills` | Verifies signed skills and runs the tools they declare. |
-| `internal/memoryjobs` | Files facts from conversations with their evidence and records how far each conversation has been read. |
+| `internal/memoryjobs` | Files facts from conversations and runs nightly reading, record linking and memory maintenance. |
 | `internal/mcp` | Discovers and calls tools on connected Model Context Protocol servers. |
 | `internal/mcpserve` | Exposes TeaNode tools to Model Context Protocol clients. |
 | `internal/computer` | Connects a person's computer to the server and executes requests there. |

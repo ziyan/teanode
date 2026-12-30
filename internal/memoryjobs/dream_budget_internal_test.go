@@ -7,8 +7,6 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/config"
-	"github.com/ziyan/teanode/internal/db"
-	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -23,90 +21,36 @@ func TestANightGetsWhatTheDailyLimitHasLeft(t *testing.T) {
 	configuration.Agent.Limits.DailyTokensPerAgent = 200000
 	agent := &models.Agent{}
 
-	first := newDreamBudget(configuration, agent, 0)
+	first := NewDreamBudget(configuration, agent, 0)
 	if first.allowed != 200000 {
 		t.Fatalf("the first night of the day has the whole limit: %d", first.allowed)
 	}
-	second := newDreamBudget(configuration, agent, 150000)
+	second := NewDreamBudget(configuration, agent, 150000)
 	if second.allowed != 50000 {
 		t.Fatalf("the second has what the day left: %d", second.allowed)
 	}
-	if !second.left() {
+	if !second.Left() {
 		t.Fatal("and may still spend it")
 	}
 	// A day with nothing left has nothing, which is not the same number as
 	// a night nothing caps.
-	third := newDreamBudget(configuration, agent, 200000)
-	if third.left() {
+	third := NewDreamBudget(configuration, agent, 200000)
+	if third.Left() {
 		t.Fatal("a night on a day that is spent may not call a model")
 	}
 	// And a deployment that caps nothing still caps nothing, however much
 	// the day has spent.
 	free := config.Default()
 	free.Agent.Limits.DailyTokensPerAgent = 0
-	if uncapped := newDreamBudget(free, agent, 500000); !uncapped.left() {
+	if uncapped := NewDreamBudget(free, agent, 500000); !uncapped.Left() {
 		t.Fatal("no daily limit still means no cap")
 	}
 
 	// An agent's own limit is what binds where the operator set one.
-	own := newDreamBudget(configuration, &models.Agent{DailyTokens: 10000}, 1000)
+	own := NewDreamBudget(configuration, &models.Agent{DailyTokens: 10000}, 1000)
 	if own.allowed != 9000 {
 		t.Fatalf("the person's own limit binds first: %d", own.allowed)
 	}
-}
-
-// What a night is held to is the whole day's spending, every kind of work,
-// from the owner's own midnight.
-func TestTheDaysSpendIsReadBackWhateverTheKind(t *testing.T) {
-	t.Parallel()
-	database, closeDatabase := dbtest.AcquireDatabase(t)
-	defer closeDatabase()
-
-	owner := &models.User{Timezone: "Europe/London"}
-	var agentId string
-	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		person, err := tx.CreateUser(&models.User{Username: "alice", Timezone: owner.Timezone})
-		if err != nil {
-			t.Fatalf("CreateUser: %s", err)
-		}
-		found, err := tx.CreateAgent(&models.Agent{UserID: person.ID, Enabled: true})
-		if err != nil {
-			t.Fatalf("CreateAgent: %s", err)
-		}
-		agentId = found.ID
-	})
-	today := DayStart(owner, time.Now())
-	dbtest.RunTransactionOn(t, database, func(tx db.Transaction) {
-		for _, each := range []struct {
-			kind   string
-			at     time.Time
-			tokens uint64
-		}{
-			// Placed against the owner's own day rather than the clock of
-			// whoever runs the test, so that the hours after the owner's
-			// midnight do not change the answer.
-			{string(models.AgentJobDream), today.Add(time.Minute), 40000},
-			{string(models.AgentJobDream), today.Add(2 * time.Minute), 5000},
-			{"ask", today.Add(time.Minute), 90000},
-			{string(models.AgentJobDream), today.Add(-3 * time.Hour), 70000},
-		} {
-			if err := tx.PutAgentUsage(&db.AgentUsage{
-				AgentID: agentId, Model: "fake:thinker", Kind: each.kind, At: each.at,
-				Values: []uint64{each.tokens, 0, 0, 0, 1},
-			}); err != nil {
-				t.Fatalf("PutAgentUsage: %s", err)
-			}
-		}
-		spent, _, err := SumSpend(tx, config.Default(), agentId, today)
-		if err != nil {
-			t.Fatalf("SumSpend: %s", err)
-		}
-		// The conversation's ninety thousand counts, and yesterday's night
-		// does not.
-		if spent != 135000 {
-			t.Fatalf("today spent 135000, not %d", spent)
-		}
-	})
 }
 
 // Three batches reading at once cannot each be told the whole remainder
@@ -119,7 +63,7 @@ func TestTheDaysSpendIsReadBackWhateverTheKind(t *testing.T) {
 // corrects it with what it really cost when it comes back.
 func TestConcurrentCallsCannotEachSpendTheRemainder(t *testing.T) {
 	t.Parallel()
-	budget := &dreamBudget{allowed: 2 * dreamCallEstimate}
+	budget := &DreamBudget{allowed: 2 * dreamCallEstimate}
 
 	var granted int
 	var mutex sync.Mutex
@@ -128,7 +72,7 @@ func TestConcurrentCallsCannotEachSpendTheRemainder(t *testing.T) {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			if !budget.reserve() {
+			if !budget.Reserve() {
 				return
 			}
 			func() {
@@ -145,12 +89,12 @@ func TestConcurrentCallsCannotEachSpendTheRemainder(t *testing.T) {
 
 	// What they really cost replaces what they were assumed to cost, so
 	// a night of cheap calls is not stopped by its own estimates.
-	budget.settle(llm.Usage{PromptTokens: 100, CompletionTokens: 20})
-	budget.settle(llm.Usage{PromptTokens: 100, CompletionTokens: 20})
+	budget.Settle(llm.Usage{PromptTokens: 100, CompletionTokens: 20})
+	budget.Settle(llm.Usage{PromptTokens: 100, CompletionTokens: 20})
 	if budget.spent != 240 || budget.reserved != 0 {
 		t.Fatalf("spent %d with %d still reserved", budget.spent, budget.reserved)
 	}
-	if !budget.left() {
+	if !budget.Left() {
 		t.Fatal("and the night reads on")
 	}
 }
@@ -161,38 +105,16 @@ func TestConcurrentCallsCannotEachSpendTheRemainder(t *testing.T) {
 // the budget whether to go on.
 func TestARefusedAccountEndsTheNight(t *testing.T) {
 	t.Parallel()
-	budget := &dreamBudget{allowed: 1000000}
-	if !budget.left() {
+	budget := &DreamBudget{allowed: 1000000}
+	if !budget.Left() {
 		t.Fatal("a fresh night has room")
 	}
-	budget.refuse()
-	if budget.left() {
+	budget.Refuse()
+	if budget.Left() {
 		t.Fatal("the night goes on after the provider refused to bill")
 	}
-	if budget.reserve() {
+	if budget.Reserve() {
 		t.Fatal("and it claimed the cost of another call")
-	}
-}
-
-// The night's row said the model did not answer whenever the reading gave
-// up, including when what stopped it was the day's allowance. The two look
-// the same from the reading's side: a turn the allowance stopped is noted
-// and ends without an error, so the batch comes back unanswered either way.
-func TestTheRowSaysWhatStoppedTheReading(t *testing.T) {
-	t.Parallel()
-	quiet := readingStopReason(nil)
-	if quiet != "the model did not answer; the reading stops here" {
-		t.Errorf("with no budget to read: %q", quiet)
-	}
-	if got := readingStopReason(&Budget{Limit: 1000, Used: 10}); got != quiet {
-		t.Errorf("with room left: %q", got)
-	}
-	spent := readingStopReason(&Budget{CostLimit: 70, Cost: 70.01, Currency: "USD"})
-	if !strings.Contains(spent, "is used up") || strings.Contains(spent, "the model did not answer") {
-		t.Errorf("with the day's money gone: %q", spent)
-	}
-	if !strings.HasSuffix(spent, "; the reading stops here") {
-		t.Errorf("and it still says the reading stops: %q", spent)
 	}
 }
 
@@ -225,12 +147,12 @@ func TestANightThatCouldNotReadHasNotCaughtUp(t *testing.T) {
 // own cap and the other is the account behind the provider.
 func TestTheBudgetSaysWhichOneStoppedTheReading(t *testing.T) {
 	t.Parallel()
-	spent := (&dreamBudget{}).whyItStopped()
+	spent := (&DreamBudget{}).whyItStopped()
 	if !strings.Contains(spent, "what the day allows") {
 		t.Errorf("an allowance that ran out: %q", spent)
 	}
-	refused := &dreamBudget{}
-	refused.refuse()
+	refused := &DreamBudget{}
+	refused.Refuse()
 	if got := refused.whyItStopped(); !strings.Contains(got, "would not bill") {
 		t.Errorf("a provider that refused: %q", got)
 	}
@@ -240,10 +162,10 @@ func TestTheBudgetSaysWhichOneStoppedTheReading(t *testing.T) {
 // cannot pay does, and the row says until when.
 func TestALimitedProviderEndsTheNightAndTheRowSaysUntilWhen(t *testing.T) {
 	t.Parallel()
-	budget := &dreamBudget{allowed: 1000000}
+	budget := &DreamBudget{allowed: 1000000}
 	until := time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)
-	budget.refuseForLimit(&llm.LimitError{Provider: "fixture", Until: until, Err: errorprefix.New("agent: rate limit")})
-	if budget.left() || budget.reserve() || budget.reserveBeyondAllowance() {
+	budget.RefuseForLimit(&llm.LimitError{Provider: "fixture", Until: until, Err: errorprefix.New("agent: rate limit")})
+	if budget.Left() || budget.Reserve() || budget.ReserveBeyondAllowance() {
 		t.Fatal("the night went on asking a provider that is out of allowance")
 	}
 	if limit := budget.limitReached(); limit == nil || !limit.Until.Equal(until) {

@@ -8,6 +8,7 @@ import (
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
 )
 
@@ -125,16 +126,16 @@ func TestDecayIsByElapsedTime(t *testing.T) {
 // than to nothing.
 func TestTheDecayFactorIsClampedAtBothEnds(t *testing.T) {
 	t.Parallel()
-	if factor := edgeDecayFactor(0); factor != 1 {
+	if factor := memoryjobs.EdgeDecayFactor(0); factor != 1 {
 		t.Fatalf("no time passed, nothing lost: %v", factor)
 	}
-	if factor := edgeDecayFactor(-time.Hour); factor != 1 {
+	if factor := memoryjobs.EdgeDecayFactor(-time.Hour); factor != 1 {
 		t.Fatalf("a clock that went backwards takes nothing: %v", factor)
 	}
-	if factor := edgeDecayFactor(edgeHalfLife); factor < 0.499 || factor > 0.501 {
+	if factor := memoryjobs.EdgeDecayFactor(memoryjobs.EdgeHalfLife); factor < 0.499 || factor > 0.501 {
 		t.Fatalf("half a life is half: %v", factor)
 	}
-	if factor := edgeDecayFactor(10 * 365 * 24 * time.Hour); factor != edgeDecayFloor {
+	if factor := memoryjobs.EdgeDecayFactor(10 * 365 * 24 * time.Hour); factor != memoryjobs.EdgeDecayFloor {
 		t.Fatalf("ten years is the floor, not %v", factor)
 	}
 }

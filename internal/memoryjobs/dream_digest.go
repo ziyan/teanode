@@ -5,12 +5,10 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 
-	"github.com/ziyan/teanode/internal/computer"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
@@ -18,7 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-// dreamDigest works through what arrived and files what it taught.
+// DreamDigest works through what arrived and files what it taught.
 //
 // By priority rather than by order, because six hundred thousand threads
 // will never all be read: what the person pinned, then what they started,
@@ -26,13 +24,13 @@ import (
 // backlog is larger than anybody would wait for, a stretch at a time
 // instead of an item at a time -- coarser, complete, and marked so it can
 // be done again finely later.
-func (self *Agent) dreamDigest(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget) {
+func (self *Worker) DreamDigest(ctx context.Context, run *DreamRun, record *models.AgentDream, budget *DreamBudget) {
 	previous := int64(-1)
-	for ctx.Err() == nil && budget.left() {
+	for ctx.Err() == nil && budget.Left() {
 		var waiting []*models.AgentDocument
 		var backlog int64
 		if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
-			waiting, backlog, err = tx.ListAgentDocumentsToDigest(run.Agent.ID, chatNamesOf(run.Owner), dreamDigestPage)
+			waiting, backlog, err = tx.ListAgentDocumentsToDigest(run.Agent.ID, self.calls.ChatNamesOf(run.Owner), DreamDigestPage)
 			return err
 		}); err != nil {
 			log.Warningf("cannot list what is waiting to be read: %s", err)
@@ -63,13 +61,13 @@ func (self *Agent) dreamDigest(ctx context.Context, run *Run, record *models.Age
 // records the reason itself once a batch goes unanswered; with no batch ever
 // sent, nothing else would say so, and the night would look like one that
 // caught up.
-func (self *Agent) noteReadingNeverStarted(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget) {
-	if ctx.Err() != nil || budget.left() || record.LastError != "" || record.Digested > 0 {
+func (self *Worker) noteReadingNeverStarted(ctx context.Context, run *DreamRun, record *models.AgentDream, budget *DreamBudget) {
+	if ctx.Err() != nil || budget.Left() || record.LastError != "" || record.Digested > 0 {
 		return
 	}
 	var backlog int64
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		_, backlog, err = tx.ListAgentDocumentsToDigest(run.Agent.ID, chatNamesOf(run.Owner), 1)
+		_, backlog, err = tx.ListAgentDocumentsToDigest(run.Agent.ID, self.calls.ChatNamesOf(run.Owner), 1)
 		return err
 	}); err != nil {
 		log.Warningf("cannot count what is waiting to be read: %s", err)
@@ -139,7 +137,7 @@ func takesPart(document *models.AgentDocument, names []string) bool {
 
 // digestPage reads one page of what is waiting, and says whether the reading
 // has to stop: the allowance is gone, or the model has gone quiet.
-func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.AgentDream, budget *dreamBudget, waiting []*models.AgentDocument) bool {
+func (self *Worker) digestPage(ctx context.Context, run *DreamRun, record *models.AgentDream, budget *DreamBudget, waiting []*models.AgentDocument) bool {
 	// Never coarsely. Reading titles instead of contents made pages and
 	// no facts -- twenty-eight of them with nothing on them -- and a
 	// backlog is pacing: what is not read tonight is read on a later
@@ -164,11 +162,11 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 	// keep their order, and inside one the documents of a source come
 	// together, which matters for coding sources that interleave heavily
 	// newest first. A batch is cut where the source changes.
-	sortDigestPage(waiting, chatNamesOf(run.Owner))
+	sortDigestPage(waiting, self.calls.ChatNamesOf(run.Owner))
 	var mutex sync.Mutex
-	complete := dreamDigestCompletion(record, budget, &mutex)
+	complete := DreamDigestCompletion(record, budget, &mutex)
 	var group sync.WaitGroup
-	slots := make(chan struct{}, dreamScanConcurrency)
+	slots := make(chan struct{}, self.calls.ScanConcurrency)
 	stopped := false
 	// Batches the model has not answered, in a row. One is a slow answer
 	// on a long batch -- a stream that ran past the request timeout
@@ -186,18 +184,18 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 			defer mutex.Unlock()
 			return stopped
 		}()
-		if halt || ctx.Err() != nil || !budget.left() {
+		if halt || ctx.Err() != nil || !budget.Left() {
 			break
 		}
 		// A batch ends at twenty documents, at the source's end, or where
-		// what it is shown of them would pass digestBatchRunes: read
+		// what it is shown of them would pass int64(self.calls.BatchRunes): read
 		// whole, a few long conversations fill a call. A document longer
 		// than a call on its own is read in parts, in calls of its own.
 		end := start + 1
 		shown := shownOf(waiting[start])
-		for end < len(waiting) && end < start+dreamBatch && waiting[end].SourceID == waiting[start].SourceID && shown <= digestBatchRunes {
+		for end < len(waiting) && end < start+dreamBatch && waiting[end].SourceID == waiting[start].SourceID && shown <= int64(self.calls.BatchRunes) {
 			next := shownOf(waiting[end])
-			if shown+next > digestBatchRunes {
+			if shown+next > int64(self.calls.BatchRunes) {
 				break
 			}
 			shown += next
@@ -205,7 +203,7 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 		}
 		batch := waiting[start:end]
 		start = end
-		isInParts := len(batch) == 1 && shown > digestBatchRunes
+		isInParts := len(batch) == 1 && shown > int64(self.calls.BatchRunes)
 		slots <- struct{}{}
 		group.Add(1)
 		go func() {
@@ -217,7 +215,7 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 				if isInParts {
 					_, answered = self.digestInParts(ctx, run, batch[0], budget, complete)
 				} else {
-					_, answered = self.digestBatch(ctx, run, batch, budget, record.Coarse, complete)
+					_, answered = self.DigestBatch(ctx, run, batch, budget, record.Coarse, complete)
 				}
 				return nil
 			})
@@ -227,7 +225,7 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 				// What it did not read waits for a night when it
 				// answers: the batch is not marked read. The reading
 				// goes on past one silence and stops at the third.
-				if !budget.left() {
+				if !budget.Left() {
 					// Except that a batch the allowance could not pay
 					// for is not a silence, and blaming the model for
 					// the night running out of tokens reads as a fault
@@ -255,8 +253,8 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 				}
 				hasUnanswered = true
 				silent++
-				if silent >= dreamSilences {
-					record.LastError = readingStopReason(self.budgetNow(ctx, run))
+				if silent >= DreamSilences {
+					record.LastError = run.StopReason(ctx)
 					stopped = true
 				}
 				return
@@ -266,11 +264,11 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 		}()
 	}
 	group.Wait()
-	// A page with fewer batches than dreamSilences never reaches the
+	// A page with fewer batches than DreamSilences never reaches the
 	// count above, so every batch failing would leave the row saying
 	// nothing was wrong. Said as the loop says it when the model is quiet.
 	if hasUnanswered && !hasAnswered && !stopped && ctx.Err() == nil && record.LastError == "" {
-		record.LastError = readingStopReason(self.budgetNow(ctx, run))
+		record.LastError = run.StopReason(ctx)
 		stopped = true
 	}
 	return stopped
@@ -295,7 +293,7 @@ func (self *Agent) digestPage(ctx context.Context, run *Run, record *models.Agen
 // round as well: a file whose text nothing could extract has a size and
 // no passages. Only a document that both measures call empty is set
 // aside.
-func (self *Agent) markTinyRead(ctx context.Context, run *Run, waiting []*models.AgentDocument) ([]*models.AgentDocument, map[string]int64) {
+func (self *Worker) markTinyRead(ctx context.Context, run *DreamRun, waiting []*models.AgentDocument) ([]*models.AgentDocument, map[string]int64) {
 	documentIds := make([]string, 0, len(waiting))
 	for _, document := range waiting {
 		documentIds = append(documentIds, document.ID)
@@ -331,8 +329,8 @@ func (self *Agent) markTinyRead(ctx context.Context, run *Run, waiting []*models
 	return kept, characters
 }
 
-// digestBatch reads a handful of documents and files what they taught.
-func (self *Agent) digestBatch(ctx context.Context, run *Run, documents []*models.AgentDocument, budget *dreamBudget, coarse bool, complete digestCompletion) (int, bool) {
+// DigestBatch reads a handful of documents and files what they taught.
+func (self *Worker) DigestBatch(ctx context.Context, run *DreamRun, documents []*models.AgentDocument, budget *DreamBudget, coarse bool, complete DigestCompletion) (int, bool) {
 	return self.digestShown(ctx, run, documents, nil, budget, coarse, complete)
 }
 
@@ -341,21 +339,21 @@ func (self *Agent) digestBatch(ctx context.Context, run *Run, documents []*model
 // It is marked read only with its last part: a night that stops partway
 // leaves the whole document for a night that reads it all, rather than a
 // document marked read whose end nobody saw.
-func (self *Agent) digestInParts(ctx context.Context, run *Run, document *models.AgentDocument, budget *dreamBudget, complete digestCompletion) (int, bool) {
-	parts := self.digestPartsOf(ctx, run, document)
+func (self *Worker) digestInParts(ctx context.Context, run *DreamRun, document *models.AgentDocument, budget *DreamBudget, complete DigestCompletion) (int, bool) {
+	parts := run.DigestParts(ctx, document)
 	if len(parts) == 0 {
-		return self.digestBatch(ctx, run, []*models.AgentDocument{document}, budget, false, complete)
+		return self.DigestBatch(ctx, run, []*models.AgentDocument{document}, budget, false, complete)
 	}
 	total := 0
 	for _, part := range parts {
-		if ctx.Err() != nil || !budget.left() {
+		if ctx.Err() != nil || !budget.Left() {
 			return total, false
 		}
-		var completeWith digestCompletion
+		var completeWith DigestCompletion
 		if part.Number == part.Count {
 			completeWith = complete
 		}
-		filed, answered := self.digestShown(ctx, run, []*models.AgentDocument{document}, map[string]*digestPart{document.ID: part}, budget, false, completeWith)
+		filed, answered := self.digestShown(ctx, run, []*models.AgentDocument{document}, map[string]*DigestPart{document.ID: part}, budget, false, completeWith)
 		total += filed
 		if !answered {
 			return total, false
@@ -368,24 +366,23 @@ func (self *Agent) digestInParts(ctx context.Context, run *Run, document *models
 // given up on when the model's window cannot hold it.
 const digestSmallestPart = 2000
 
-// digestShown is digestBatch with the text of some documents given.
-func (self *Agent) digestShown(ctx context.Context, run *Run, documents []*models.AgentDocument, parts map[string]*digestPart, budget *dreamBudget, coarse bool, complete digestCompletion) (int, bool) {
-	ctx = withRecordingEvidence(ctx, documents)
+// digestShown is DigestBatch with the text of some documents given.
+func (self *Worker) digestShown(ctx context.Context, run *DreamRun, documents []*models.AgentDocument, parts map[string]*DigestPart, budget *DreamBudget, coarse bool, complete DigestCompletion) (int, bool) {
+	ctx = run.WithRecordingEvidence(ctx, documents)
 	if complete != nil {
 		originalComplete := complete
 		complete = func(transaction db.Transaction, documents []*models.AgentDocument, filedCount int) error {
-			if err := checkRecordingEvidence(ctx, transaction, run); err != nil {
+			if err := run.CheckRecordingEvidence(ctx, transaction); err != nil {
 				return err
 			}
 			return originalComplete(transaction, documents, filedCount)
 		}
 	}
-	material := self.retrieveDigestParts(ctx, run, documents, parts, coarse)
-	request, err := buildDigestRequest(run.Owner, KnowledgeLanguage(run.Agent, run.Owner), material, coarse)
+	request, err := run.Request(ctx, documents, parts, coarse)
 	if err != nil {
 		return 0, false
 	}
-	thinking, err := self.dreamThought(ctx, run, budget, fmt.Sprintf("Read %d documents", len(documents)), request.Prompt, true)
+	thinking, err := run.Thought(ctx, budget, fmt.Sprintf("Read %d documents", len(documents)), request.Prompt, true)
 	if err != nil {
 		// A batch the model's context cannot hold is cut in two and each
 		// half read on its own. Twenty openings of twelve hundred runes
@@ -397,7 +394,7 @@ func (self *Agent) digestShown(ctx context.Context, run *Run, documents []*model
 		// would ever have been read again.
 		if llm.IsContextLengthError(err) && len(documents) > 1 {
 			if thinking != nil {
-				self.retitle(ctx, run, thinking.Conversation, fmt.Sprintf("Read %d documents: too long for the model, split in two", len(documents)))
+				run.Retitle(ctx, thinking.Conversation, fmt.Sprintf("Read %d documents: too long for the model, split in two", len(documents)))
 			}
 			return self.digestHalves(ctx, run, documents, budget, coarse, complete)
 		}
@@ -408,16 +405,16 @@ func (self *Agent) digestShown(ctx context.Context, run *Run, documents []*model
 		if llm.IsContextLengthError(err) && len(documents) == 1 {
 			if part := parts[documents[0].ID]; part != nil && utf8.RuneCountInString(part.Text) > digestSmallestPart {
 				if thinking != nil {
-					self.retitle(ctx, run, thinking.Conversation, fmt.Sprintf("Read part %d of %d: too long for the model, split in two", part.Number, part.Count))
+					run.Retitle(ctx, thinking.Conversation, fmt.Sprintf("Read part %d of %d: too long for the model, split in two", part.Number, part.Count))
 				}
 				runes := []rune(part.Text)
-				first := &digestPart{Text: string(runes[:len(runes)/2]), Number: part.Number, Count: part.Count}
-				second := &digestPart{Text: string(runes[len(runes)/2:]), Number: part.Number, Count: part.Count}
-				filed, answered := self.digestShown(ctx, run, documents, map[string]*digestPart{documents[0].ID: first}, budget, coarse, nil)
+				first := &DigestPart{Text: string(runes[:len(runes)/2]), Number: part.Number, Count: part.Count}
+				second := &DigestPart{Text: string(runes[len(runes)/2:]), Number: part.Number, Count: part.Count}
+				filed, answered := self.digestShown(ctx, run, documents, map[string]*DigestPart{documents[0].ID: first}, budget, coarse, nil)
 				if !answered {
 					return filed, false
 				}
-				more, answered := self.digestShown(ctx, run, documents, map[string]*digestPart{documents[0].ID: second}, budget, coarse, complete)
+				more, answered := self.digestShown(ctx, run, documents, map[string]*DigestPart{documents[0].ID: second}, budget, coarse, complete)
 				return filed + more, answered
 			}
 		}
@@ -425,8 +422,8 @@ func (self *Agent) digestShown(ctx context.Context, run *Run, documents []*model
 		// next time either: it is marked read, and its run says why, so
 		// the reading moves on rather than stopping at it every dream.
 		if llm.IsContextLengthError(err) && thinking != nil {
-			self.retitle(ctx, run, thinking.Conversation, fmt.Sprintf("Read %d documents: too long for the model, skipped", len(documents)))
-			return 0, completeDigestWithoutFacts(ctx, run, documents, complete)
+			run.Retitle(ctx, thinking.Conversation, fmt.Sprintf("Read %d documents: too long for the model, skipped", len(documents)))
+			return 0, CompleteDigestWithoutFacts(ctx, run, documents, complete)
 		}
 		// Not read: a batch the model never answered is not marked as
 		// read. Four thousand documents were, in ten minutes, while the
@@ -434,7 +431,7 @@ func (self *Agent) digestShown(ctx context.Context, run *Run, documents []*model
 		log.Warningf("a dream's digest could not ask the model: %s", err)
 		return 0, false
 	}
-	answer, err := self.parseDigestResponse(ctx, run, budget, thinking.Text)
+	answer, err := run.Parse(ctx, budget, thinking.Text)
 	if err != nil && ctx.Err() != nil {
 		// An answer cut off by the end of the reading's time is not one
 		// the model garbled: counted as one, a batch cut off twice was let
@@ -443,15 +440,15 @@ func (self *Agent) digestShown(ctx context.Context, run *Run, documents []*model
 		return 0, false
 	}
 	if err != nil {
-		self.retitle(ctx, run, thinking.Conversation, fmt.Sprintf("Read %d documents, and the answer could not be read: %s", len(documents), cutRunes(errorprefix.ForPerson(err), 160)))
-		return 0, self.givingUpOn(ctx, run, documents) && completeDigestWithoutFacts(ctx, run, documents, complete)
+		run.Retitle(ctx, thinking.Conversation, fmt.Sprintf("Read %d documents, and the answer could not be read: %s", len(documents), self.calls.CutRunes(errorprefix.ForPerson(err), 160)))
+		return 0, self.GivingUpOn(ctx, run, documents) && CompleteDigestWithoutFacts(ctx, run, documents, complete)
 	}
 	// Evidence points at the document rather than at a conversation:
 	// these facts came from something read, not something said.
 	// A document is not the person's words for what kind a fact may be or
 	// what it may retract; only a note a source marked as theirs may ask
 	// for its facts to be remembered.
-	filed, err := self.fileWhatWasLearned(ctx, run, answer, nil, models.EvidenceDocument, request.Shown, func(transaction db.Transaction, filed whatWasFiled) error {
+	filed, err := self.File(ctx, run.Run, answer, nil, models.EvidenceDocument, request.Shown, nil, func(transaction db.Transaction, filed Filing) error {
 		if complete == nil {
 			return nil
 		}
@@ -467,15 +464,13 @@ func (self *Agent) digestShown(ctx context.Context, run *Run, documents []*model
 	// the night's runs show how often the model invents rather than only
 	// how much it filed.
 	if checked := filed.Describe(); checked != "" {
-		self.retitle(ctx, run, thinking.Conversation,
+		run.Retitle(ctx, thinking.Conversation,
 			fmt.Sprintf("Read %d documents, filed %d, %s", len(documents), filed.Filed, checked))
 	}
 	return filed.Filed, true
 }
 
-// markRead records that a batch's documents were read, so the reading
-// does not come back to them.
-// givingUpOn records that the night could not make sense of what came
+// GivingUpOn records that the night could not make sense of what came
 // back about these documents, and says whether the batch should now count
 // as read.
 //
@@ -492,13 +487,13 @@ func (self *Agent) digestShown(ctx context.Context, run *Run, documents []*model
 // the count stays on the row, so what was given up on can be found:
 //
 //	metadata ? 'garbled'
-func (self *Agent) givingUpOn(ctx context.Context, run *Run, documents []*models.AgentDocument) bool {
+func (self *Worker) GivingUpOn(ctx context.Context, run *DreamRun, documents []*models.AgentDocument) bool {
 	ids := make([]string, 0, len(documents))
 	for _, document := range documents {
 		ids = append(ids, document.ID)
 	}
 	given := map[string]int{}
-	if err := dreamBookkeeping(ctx, run, func(tx db.Transaction) error {
+	if err := DreamBookkeeping(ctx, run, func(tx db.Transaction) error {
 		found, err := tx.AgentDocumentsGivenUpOn(ids)
 		if err != nil {
 			return err
@@ -524,12 +519,12 @@ func (self *Agent) givingUpOn(ctx context.Context, run *Run, documents []*models
 	return true
 }
 
-func markRead(ctx context.Context, run *Run, documents []*models.AgentDocument) {
+func MarkRead(ctx context.Context, run *DreamRun, documents []*models.AgentDocument) {
 	ids := make([]string, 0, len(documents))
 	for _, document := range documents {
 		ids = append(ids, document.ID)
 	}
-	if err := dreamBookkeeping(ctx, run, func(tx db.Transaction) error {
+	if err := DreamBookkeeping(ctx, run, func(tx db.Transaction) error {
 		return tx.MarkAgentDocumentsDigested(ids, time.Now())
 	}); err != nil {
 		log.Warningf("cannot mark what was read: %s", err)
@@ -544,7 +539,7 @@ func markRead(ctx context.Context, run *Run, documents []*models.AgentDocument) 
 // a half the model never answered leaves only itself for a night that
 // answers: the batch as a whole is not marked read, and what was filed
 // from the first half is not filed again.
-func (self *Agent) digestHalves(ctx context.Context, run *Run, documents []*models.AgentDocument, budget *dreamBudget, coarse bool, complete digestCompletion) (int, bool) {
+func (self *Worker) digestHalves(ctx context.Context, run *DreamRun, documents []*models.AgentDocument, budget *DreamBudget, coarse bool, complete DigestCompletion) (int, bool) {
 	middle := len(documents) / 2
 	total := 0
 	for _, half := range [][]*models.AgentDocument{documents[:middle], documents[middle:]} {
@@ -552,23 +547,17 @@ func (self *Agent) digestHalves(ctx context.Context, run *Run, documents []*mode
 		// half, as the reading checks them before each batch: a half the
 		// night has no time or no tokens for is not read and not marked
 		// read.
-		if ctx.Err() != nil || !budget.left() {
+		if ctx.Err() != nil || !budget.Left() {
 			return total, false
 		}
-		filed, answered := self.digestBatch(ctx, run, half, budget, coarse, complete)
+		filed, answered := self.DigestBatch(ctx, run, half, budget, coarse, complete)
 		total += filed
 		if !answered {
 			return total, false
 		}
 		if complete == nil {
-			markRead(ctx, run, half)
+			MarkRead(ctx, run, half)
 		}
 	}
 	return total, true
-}
-
-// isPersonAuthor is whether an author is the mark a source gives the
-// person.
-func isPersonAuthor(author string) bool {
-	return strings.EqualFold(strings.TrimSpace(author), computer.PersonAuthor)
 }

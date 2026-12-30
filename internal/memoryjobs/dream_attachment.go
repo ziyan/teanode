@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
@@ -48,29 +47,23 @@ const (
 	// twelve hundred runes of an opening, and the decision is worth
 	// making over a spread wide enough to compare within.
 	attachmentBatch = 40
-
-	// pictureLargest is the largest picture the night sends to a model.
-	// The same number the memory tool's `look` holds the person's own
-	// question to, so that what the night would not open is not opened
-	// for them either; tools.PictureLargest says why.
-	pictureLargest = tools.PictureLargest
 )
 
-// declinedByDefault is what is recorded against a file the model was
+// DeclinedByDefault is what is recorded against a file the model was
 // shown, had room to choose, and did not choose. It is written in the
 // person's words rather than the model's because the model said nothing
 // about this one; what it said was which others it wanted.
-const declinedByDefault = "the agent looked at its name, size, kind and the words it came with, and judged it not worth opening"
+const DeclinedByDefault = "the agent looked at its name, size, kind and the words it came with, and judged it not worth opening"
 
-// dreamAttachments decides which of the files a record came with are
+// DreamAttachments decides which of the files a record came with are
 // worth opening, and opens them.
 //
 // It counts nothing onto the night's row. What it opens is not read yet
 // -- it has passages now, and the reading comes for it like any other
 // document -- so counting it here would say twice that one thing was
 // read. What it did is on its own runs, which the person can open.
-func (self *Agent) dreamAttachments(ctx context.Context, run *Run, budget *dreamBudget) {
-	if ctx.Err() != nil || !budget.left() {
+func (self *Worker) DreamAttachments(ctx context.Context, run *DreamRun, budget *DreamBudget) {
+	if ctx.Err() != nil || !budget.Left() {
 		return
 	}
 	var waiting []*models.AgentDocument
@@ -95,18 +88,18 @@ func (self *Agent) dreamAttachments(ctx context.Context, run *Run, budget *dream
 	var considered []*models.AgentDocument
 	refusals := map[string][]string{}
 	for _, document := range waiting {
-		if reason := unopenable(document); reason != "" {
+		if reason := self.calls.Unopenable(document); reason != "" {
 			refusals[reason] = append(refusals[reason], document.ID)
 			continue
 		}
 		considered = append(considered, document)
 	}
 	for reason, documentIds := range refusals {
-		declineAttachments(ctx, run, documentIds, reason)
+		DeclineAttachments(ctx, run, documentIds, reason)
 	}
 
 	for start := 0; start < len(considered); {
-		if ctx.Err() != nil || !budget.left() {
+		if ctx.Err() != nil || !budget.Left() {
 			return
 		}
 		end := min(start+attachmentBatch, len(considered))
@@ -135,83 +128,18 @@ func (self *Agent) dreamAttachments(ctx context.Context, run *Run, budget *dream
 			// it again, which costs the decision twice and is the right
 			// way round -- the alternative marks a file the night meant
 			// to open as one it passed over.
-			if ctx.Err() != nil || !budget.left() {
+			if ctx.Err() != nil || !budget.Left() {
 				continue
 			}
-			self.readPicture(ctx, run, budget, document, why)
+			run.ReadPicture(ctx, budget, document, why)
 		}
-		declineAttachments(ctx, run, declined, declinedByDefault)
+		DeclineAttachments(ctx, run, declined, DeclinedByDefault)
 	}
-}
-
-// emptyFileBytes is below the size of any file with something in it: a
-// blank line, a byte order mark.
-const emptyFileBytes = 8
-
-// unopenable is why nothing here can open this file, and "" for a picture
-// the night could put to a model.
-//
-// Decided from the content type the scan recorded rather than from the
-// bytes, which is the point: this runs before anything is fetched, and a
-// file that is not a picture is never carried out of the store at all.
-func unopenable(document *models.AgentDocument) string {
-	contentType := document.ContentType()
-	if contentType == "" {
-		return "nothing said what kind of file it is, and only a picture can be read here"
-	}
-	if !IsImageAttachment(contentType) {
-		// A text file is read as text where it arrives; one that reached
-		// the night had nothing to read in it, which is the reason to
-		// give, not that it is not a picture.
-		if document.Bytes < emptyFileBytes {
-			return "it is empty, so there is nothing in it to read"
-		}
-		if strings.HasPrefix(contentType, "text/") {
-			return fmt.Sprintf("a %s file, and no words could be read out of it", contentType)
-		}
-		// A PDF or an office file is read on the computer, and one that
-		// arrives here empty is one it could not read: a scan, most often,
-		// which it reads once it has an OCR program, and then files again.
-		if isReadOnTheComputer(contentType) {
-			return fmt.Sprintf("a %s with no text the computer could read in it; a scan is read there "+
-				"once pdftoppm and tesseract are installed, and filed again", documentKindName(contentType))
-		}
-		return fmt.Sprintf("a file of type %s is not a picture, and only a picture can be read here", contentType)
-	}
-	if document.Bytes > pictureLargest {
-		return fmt.Sprintf("%s, larger than the %s a picture may be to be worth sending to a model",
-			formatBytes(document.Bytes), formatBytes(pictureLargest))
-	}
-	return ""
-}
-
-// isReadOnTheComputer says whether a kind of file is one the computer
-// turns into text itself: a PDF or an office document.
-func isReadOnTheComputer(contentType string) bool {
-	for _, marker := range []string{"pdf", "officedocument", "msword", "ms-excel", "ms-powerpoint", "opendocument", "rtf"} {
-		if strings.Contains(contentType, marker) {
-			return true
-		}
-	}
-	return false
-}
-
-// documentKindName is what to call a PDF or an office file in a sentence.
-func documentKindName(contentType string) string {
-	switch {
-	case strings.Contains(contentType, "pdf"):
-		return "PDF"
-	case strings.Contains(contentType, "presentation"), strings.Contains(contentType, "powerpoint"):
-		return "presentation"
-	case strings.Contains(contentType, "sheet"), strings.Contains(contentType, "excel"):
-		return "spreadsheet"
-	}
-	return "document"
 }
 
 // chooseAttachments asks which of a batch are worth opening, and answers
 // with the reason given for each, and whether the model answered at all.
-func (self *Agent) chooseAttachments(ctx context.Context, run *Run, documents []*models.AgentDocument, budget *dreamBudget) (map[string]string, bool) {
+func (self *Worker) chooseAttachments(ctx context.Context, run *DreamRun, documents []*models.AgentDocument, budget *DreamBudget) (map[string]string, bool) {
 	// A decision model first, where one is configured: this is a question
 	// with two answers about a line of text, which is the whole of what
 	// such a model does, and it answers in well under a second without
@@ -223,17 +151,17 @@ func (self *Agent) chooseAttachments(ctx context.Context, run *Run, documents []
 
 	var builder strings.Builder
 	for _, document := range documents {
-		builder.WriteString("[" + document.ID + "] " + attachmentLine(document) + "\n")
+		builder.WriteString("[" + document.ID + "] " + self.calls.AttachmentLine(document) + "\n")
 	}
-	prompt, err := render("attachments.txt", map[string]any{
-		"PersonName": personName(run.Owner),
+	prompt, err := self.calls.Render("attachments.txt", map[string]any{
+		"PersonName": self.calls.PersonName(run.Owner),
 		"Count":      len(documents),
 		"Items":      builder.String(),
 	})
 	if err != nil {
 		return nil, false
 	}
-	thinking, err := self.dreamThought(ctx, run,
+	thinking, err := run.Thought(ctx,
 		budget, fmt.Sprintf("Looked at %d files", len(documents)), prompt, false)
 	if err != nil {
 		log.Warningf("a dream could not ask which files are worth opening: %s", err)
@@ -243,11 +171,11 @@ func (self *Agent) chooseAttachments(ctx context.Context, run *Run, documents []
 	// the words hold the judgement, so they go to one more call with no
 	// tools that has only to write it down.
 	extracted, err := llm.ExtractJSON(thinking.Text)
-	if err != nil && len(thinking.Text) > 200 && !textualToolCall(thinking.Text) {
+	if err != nil && len(thinking.Text) > 200 && !self.calls.TextualToolCall(thinking.Text) {
 		extracted, err = self.attachmentObjectFromWords(ctx, run, budget, thinking.Text)
 	}
 	if err != nil {
-		self.retitle(ctx, run, thinking.Conversation,
+		run.Retitle(ctx, thinking.Conversation,
 			fmt.Sprintf("Looked at %d files, and answered with no object", len(documents)))
 		return nil, false
 	}
@@ -271,7 +199,7 @@ func (self *Agent) chooseAttachments(ctx context.Context, run *Run, documents []
 		} `json:"open"`
 	}
 	if err := json.Unmarshal([]byte(extracted), &answer); err != nil || answer.Open == nil {
-		self.retitle(ctx, run, thinking.Conversation,
+		run.Retitle(ctx, thinking.Conversation,
 			fmt.Sprintf("Looked at %d files, and answered with no object", len(documents)))
 		return nil, false
 	}
@@ -290,22 +218,22 @@ func (self *Agent) chooseAttachments(ctx context.Context, run *Run, documents []
 		}
 		chosen[id] = strings.TrimSpace(wanted.Reason)
 	}
-	self.retitle(ctx, run, thinking.Conversation,
+	run.Retitle(ctx, thinking.Conversation,
 		fmt.Sprintf("Looked at %d files and chose %d to open", len(documents), len(chosen)))
 	return chosen, true
 }
 
 // attachmentObjectFromWords asks once more, with no tools, for the object
 // a judgement given in words should have ended with.
-func (self *Agent) attachmentObjectFromWords(ctx context.Context, run *Run, budget *dreamBudget, words string) (string, error) {
-	prompt, err := render("attachments_object.txt", map[string]any{
-		"PersonName": personName(run.Owner),
-		"Reading":    cutRunes(words, 12000),
+func (self *Worker) attachmentObjectFromWords(ctx context.Context, run *DreamRun, budget *DreamBudget, words string) (string, error) {
+	prompt, err := self.calls.Render("attachments_object.txt", map[string]any{
+		"PersonName": self.calls.PersonName(run.Owner),
+		"Reading":    self.calls.CutRunes(words, 12000),
 	})
 	if err != nil {
 		return "", err
 	}
-	thinking, err := self.dreamThought(ctx, run, budget,
+	thinking, err := run.Thought(ctx, budget,
 		"Wrote the object for a choice given in words", prompt, false)
 	if err != nil {
 		return "", err
@@ -313,122 +241,15 @@ func (self *Agent) attachmentObjectFromWords(ctx context.Context, run *Run, budg
 	return llm.ExtractJSON(thinking.Text)
 }
 
-// readPicture sends one picture to the model and makes what it says the
-// document's text. It answers whether the document ended with passages.
-//
-// Every way of failing leaves the document exactly as it was: no text, no
-// decline, nothing marked read. The bytes may be there tomorrow, the
-// model may answer tomorrow, and a file the night meant to open is worth
-// coming back to. Marking it read on a failure is the one outcome that
-// cannot be undone by trying again, because nothing ever comes back for a
-// document that says it was read.
-func (self *Agent) readPicture(ctx context.Context, run *Run, budget *dreamBudget,
-	document *models.AgentDocument, why string) bool {
-	content, err := DocumentBytes(ctx, run.Storage(), document)
-	if err != nil {
-		log.Warningf("cannot read the bytes of %s: %s", document.Cite(), err)
-		return false
-	}
-	prompt, err := render("picture.txt", map[string]any{
-		"PersonName": personName(run.Owner),
-		"Name":       document.Cite(),
-		"Where":      attachmentWhere(document),
-		"Said":       metadataText(document, "said"),
-		"Why":        why,
-	})
-	if err != nil {
-		return false
-	}
-	thinking, err := self.dreamThoughtAbout(ctx, run, budget, "Looked at "+document.Cite(), prompt,
-		[]llm.ContentPart{{Type: "image", MediaType: document.ContentType(), Data: content}}, false)
-	if err != nil {
-		log.Warningf("a dream could not look at %s: %s", document.Cite(), err)
-		return false
-	}
-	// A model that answered with nothing has described nothing. Filing an
-	// empty text would give the document no passages and leave it in the
-	// same place, but it would also look, on the row, like a picture that
-	// had been read and found to hold nothing.
-	text := strings.TrimSpace(thinking.Text)
-	if text == "" {
-		return false
-	}
-	// Without the cancellation, as the reading's own marking is: a night
-	// out of time has still paid for this description and losing it would
-	// mean paying again.
-	if err := keepDreamPicture(ctx, run, document, text); err != nil {
-		log.Warningf("cannot keep what %s turned out to show: %s", document.Cite(), err)
-		return false
-	}
-	self.retitle(ctx, run, thinking.Conversation, "Read the picture "+document.Cite())
-	return true
-}
-
-// declineAttachments records that the night decided against opening these
+// DeclineAttachments records that the night decided against opening these
 // and why, so that no later night pays to decide again.
-func declineAttachments(ctx context.Context, run *Run, documentIds []string, reason string) {
+func DeclineAttachments(ctx context.Context, run *DreamRun, documentIds []string, reason string) {
 	if len(documentIds) == 0 {
 		return
 	}
-	if err := dreamBookkeeping(ctx, run, func(tx db.Transaction) error {
+	if err := DreamBookkeeping(ctx, run, func(tx db.Transaction) error {
 		return tx.MarkAgentDocumentsDeclined(documentIds, reason, time.Now())
 	}); err != nil {
 		log.Warningf("cannot record what a dream decided against opening: %s", err)
 	}
-}
-
-// attachmentLine is one file as the deciding call is shown it: everything
-// that is free to know about it and nothing that costs anything.
-//
-// One line each, with what was said folded onto a second and its own
-// newlines collapsed, because a message of six lines would otherwise read
-// as six files.
-func attachmentLine(document *models.AgentDocument) string {
-	parts := []string{document.Cite()}
-	if document.Bytes > 0 {
-		parts = append(parts, formatBytes(document.Bytes))
-	}
-	if contentType := document.ContentType(); contentType != "" {
-		parts = append(parts, contentType)
-	}
-	if where := attachmentWhere(document); where != "" {
-		parts = append(parts, where)
-	}
-	if document.HappenedAt != nil {
-		parts = append(parts, document.HappenedAt.Format("2 Jan 2006"))
-	}
-	line := strings.Join(parts, " — ")
-	said := strings.Join(strings.Fields(metadataText(document, "said")), " ")
-	if said == "" {
-		return line
-	}
-	who := document.Author()
-	if who != "" {
-		who += ": "
-	}
-	return line + "\n    " + who + said
-}
-
-// attachmentWhere is where a file came from, in the words a person would
-// use: the channel and the thread the record it arrived with was in.
-func attachmentWhere(document *models.AgentDocument) string {
-	var parts []string
-	if channel := document.Channel(); channel != "" {
-		parts = append(parts, "in "+channel)
-	}
-	if thread := document.Thread(); thread != "" {
-		parts = append(parts, "thread "+thread)
-	}
-	return strings.Join(parts, ", ")
-}
-
-// metadataText is one string a scan recorded about a document.
-func metadataText(document *models.AgentDocument, key string) string {
-	if document == nil || document.Metadata == nil {
-		return ""
-	}
-	if value, ok := document.Metadata[key].(string); ok {
-		return strings.TrimSpace(value)
-	}
-	return ""
 }

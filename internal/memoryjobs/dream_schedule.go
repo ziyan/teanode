@@ -8,19 +8,19 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 )
 
-// queueDreaming queues a nightly run for whoever is due one.
-func (self *Agent) queueDreaming(ctx context.Context, now time.Time) {
-	if now.Sub(self.lastDream) < dreamEvery || self.settings.Registry == nil {
+// QueueDreaming queues a nightly run for whoever is due one.
+func (self *Worker) QueueDreaming(ctx context.Context, now time.Time) {
+	if now.Sub(self.lastDream) < dreamEvery || !self.jobs.HasRegistry() {
 		return
 	}
-	configuration := self.settings.Configuration()
-	if !FeatureAllowed(configuration, "dreaming") {
+	configuration := self.configuration()
+	if !self.jobs.FeatureAllowed(configuration, "dreaming") {
 		return
 	}
 	self.lastDream = now
 
 	var agents []*models.Agent
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
 		agents, err = tx.ListAgents(nil)
 		return err
 	}); err != nil {
@@ -31,15 +31,15 @@ func (self *Agent) queueDreaming(ctx context.Context, now time.Time) {
 		if !agent.Enabled || agent.OperatorDisabledAt != nil {
 			continue
 		}
-		owner := self.ownerOf(ctx, agent)
+		owner := self.jobs.OwnerOf(ctx, agent)
 		if owner == nil {
 			continue
 		}
 		if !self.dreamDue(ctx, agent, owner, now) {
 			continue
 		}
-		if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
-			_, err := self.Enqueue(tx, models.AgentJobDream, agent.ID, "", now.Format("2006-01-02"))
+		if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
+			_, err := self.jobs.Enqueue(tx, models.AgentJobDream, agent.ID, "", now.Format("2006-01-02"))
 			return err
 		}); err != nil {
 			log.Warningf("cannot queue a dream for agent %q: %s", agent.ID, err)
@@ -47,28 +47,15 @@ func (self *Agent) queueDreaming(ctx context.Context, now time.Time) {
 	}
 }
 
-// ownerOf is whose agent this is.
-func (self *Agent) ownerOf(ctx context.Context, agent *models.Agent) *models.User {
-	var owner *models.User
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) (err error) {
-		owner, err = tx.GetUser(agent.UserID)
-		return err
-	}); err != nil {
-		log.Debugf("cannot read the owner of agent %q: %s", agent.ID, err)
-		return nil
-	}
-	return owner
-}
-
 // dreamDue says whether this agent should work tonight.
-func (self *Agent) dreamDue(ctx context.Context, agent *models.Agent, owner *models.User, now time.Time) bool {
+func (self *Worker) dreamDue(ctx context.Context, agent *models.Agent, owner *models.User, now time.Time) bool {
 	// Catching up, the six hours between nights do not apply: the night
 	// runs again at the next tick until nothing waits. The hours and the
 	// quiet rule still do.
 	if !agent.DreamBootstrap && agent.DreamedAt != nil && now.Sub(*agent.DreamedAt) < dreamApart {
 		return false
 	}
-	if !insideWindow(agent, owner, now) {
+	if !self.insideWindow(agent, owner, now) {
 		return false
 	}
 	quiet := dreamQuiet
@@ -82,7 +69,7 @@ func (self *Agent) dreamDue(ctx context.Context, agent *models.Agent, owner *mod
 	// them and starved the ingest, and the second marked the first cut
 	// short while it went on reading.
 	var busy bool
-	if err := self.settings.Database.TransactionContext(ctx, func(tx db.Transaction) error {
+	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {
 		open, err := tx.CountAgentJobs(&db.AgentJobFilter{
 			AgentID:  agent.ID,
 			Kinds:    []models.AgentJobKind{models.AgentJobDream},
@@ -116,12 +103,12 @@ func (self *Agent) dreamDue(ctx context.Context, agent *models.Agent, owner *mod
 }
 
 // insideWindow says whether it is the person's night.
-func insideWindow(agent *models.Agent, owner *models.User, now time.Time) bool {
+func (self *Worker) insideWindow(agent *models.Agent, owner *models.User, now time.Time) bool {
 	from, until := agent.DreamWindow()
 	if from == until {
 		return true // any time
 	}
-	local := now.In(Location(owner))
+	local := now.In(self.jobs.Location(owner))
 	minutes := local.Hour()*60 + local.Minute()
 	start, err := minutesOf(from)
 	if err != nil {

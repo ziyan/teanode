@@ -3,7 +3,6 @@ internal/agent/agent_feed_test.go	1
 internal/agent/ask_batch_internal_test.go	3
 internal/agent/compact_test.go	1
 internal/agent/dream_consolidate_parallel_internal_test.go	1
-internal/agent/dream_share_internal_test.go	1
 internal/agent/feed_test.go	1
 internal/agent/finance_receipt_internal_test.go	1
 internal/agent/goal_background_test.go	1
@@ -69,6 +68,7 @@ internal/db/database_row_locks_test.go	1
 internal/llm/limit_test.go	2
 internal/llm/signin_internal_test.go	1
 internal/llm/timing_internal_test.go	5
+internal/memoryjobs/dream_share_internal_test.go	1
 internal/mx/exchange_delivery_queue_test.go	1
 internal/photo/blob_and_quota_test.go	1
 internal/photo/process_claim_test.go	2

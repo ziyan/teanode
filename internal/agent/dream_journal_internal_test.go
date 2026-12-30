@@ -116,7 +116,7 @@ func TestTheDreamSkipsAPersonWithoutTheJournalAndANightWithoutBudget(t *testing.
 
 	other := newJournalFixture(t, nil)
 	other.words(t, other.dayAgo(1), "marker")
-	spent := &dreamBudget{exhausted: true}
+	spent := spentDreamBudget()
 	other.worker.dreamJournal(t.Context(), other.run, &models.AgentDream{}, spent)
 	if len(other.prompts()) != 0 {
 		t.Errorf("a spent night asked the model %d times", len(other.prompts()))

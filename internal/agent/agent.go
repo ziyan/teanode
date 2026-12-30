@@ -157,7 +157,6 @@ type Agent struct {
 	lastPlaceNaming            time.Time
 	memory                     *memoryjobs.Worker
 	lastIngest                 time.Time
-	lastDream                  time.Time
 	lastSpeak                  time.Time
 	tripLooks                  map[string]*tripLook
 	tripLooksMutex             sync.Mutex
@@ -616,7 +615,7 @@ func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	self.recordings.QueueSummaries(ctx)
 	self.recordings.QueueSpeakerCuration(ctx)
 	self.recordings.QueueKnowledgeSync(ctx)
-	self.queueDreaming(ctx, now)
+	self.memory.QueueDreaming(ctx, now)
 	self.queueSpeakingFirst(ctx, now)
 	self.queueWatching(ctx, now)
 	self.queueFollowUpSweeps(ctx, now)

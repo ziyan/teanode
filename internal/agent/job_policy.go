@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
+	"github.com/ziyan/teanode/internal/memoryjobs"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recordingjobs"
 	"github.com/ziyan/teanode/internal/util/errorprefix"
@@ -41,7 +42,7 @@ func hasOutwaitedLimits(job *models.AgentJob, finishedAt time.Time) bool {
 func jobTimeout(jobKind models.AgentJobKind) time.Duration {
 	switch jobKind {
 	case models.AgentJobDream:
-		return dreamLongest
+		return memoryjobs.DreamLongest
 	case models.AgentJobIngest:
 		return ingestLongest
 	case models.AgentJobRecording:

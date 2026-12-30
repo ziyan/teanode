@@ -179,7 +179,7 @@ func (self *Agent) dreamThemes(ctx context.Context, run *Run, record *models.Age
 	// level-one groups, then the themes of themes over them, then the
 	// parts, largest first, each only once the theme it is a part of has
 	// a page to stand under.
-	canName := func() bool { return ctx.Err() == nil && budget.left() }
+	canName := func() bool { return ctx.Err() == nil && budget.Left() }
 	for _, group := range levelOneGroups {
 		if group.plan != nil {
 			continue

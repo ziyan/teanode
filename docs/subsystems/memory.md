@@ -3,8 +3,9 @@
 What the agent keeps between conversations, how it gets there without
 anybody asking it to, and what happens to it while nobody is watching.
 
-`internal/agent/graph.go`, `remember.go`, `recall.go`, `decay.go`,
-`duplicate.go`, `ingest.go`, `dream.go`, `dream_stages.go`, `digest.go`;
+`internal/agent/graph.go`, `recall.go`, `decay.go`,
+`duplicate.go`, `ingest.go`, `digest.go`;
+`internal/memoryjobs/remember.go`, `dream.go`, `dream_stages.go`;
 `internal/agent/tools/memory/`; `internal/db/database_graph.go`,
 `database_knowledge.go`, `database_dream.go`, `database_revision.go`,
 `database_vector.go`; `internal/computer/scan.go`.
@@ -380,7 +381,7 @@ nothing there can read — a picture, a video, a sound file — arrives with
 no text, and that is what a later night opens with a model.
 
 That night's work is in two steps, and both are in
-`internal/agent/dream_attachment.go`. First it is shown what is free to
+`internal/agent/dream_attachment.go` and `internal/memoryjobs/dream_attachment.go`. First it is shown what is free to
 know about a batch of these files — the name, the size, the kind of file,
 the channel and thread, and the words of the message each arrived with —
 and asked which are worth opening, because there are tens of thousands of

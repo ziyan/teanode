@@ -21,22 +21,22 @@ func TestAFailedRehearsalIsUnknownAndNotAGap(t *testing.T) {
 		name  string
 		said  string
 		shown int
-		want  rehearsalOutcome
+		want  RehearsalOutcome
 	}{
-		{"an answer that is not an object", "I had a look and they mostly do", 5, rehearsalUnknown},
-		{"a no is the graph having been asked and having nothing", `{"answered": false}`, 5, rehearsalGap},
+		{"an answer that is not an object", "I had a look and they mostly do", 5, RehearsalUnknown},
+		{"a no is the graph having been asked and having nothing", `{"answered": false}`, 5, RehearsalGap},
 		// Read into a plain bool this was false when absent, so any
 		// object that was not the one asked for -- a tool call written
 		// out, an object of the model's own design, an error the
 		// provider wrapped in JSON -- passed for the model having
 		// looked and found nothing, and a gap the graph never had went
 		// in front of the person.
-		{"an object that never says whether it answered", `{"result": "not really"}`, 5, rehearsalUnknown},
-		{"and neither does the tool call a model writes instead", `{"name": "memory", "input": {"op": "search"}}`, 5, rehearsalUnknown},
+		{"an object that never says whether it answered", `{"result": "not really"}`, 5, RehearsalUnknown},
+		{"and neither does the tool call a model writes instead", `{"name": "memory", "input": {"op": "search"}}`, 5, RehearsalUnknown},
 		{"a yes naming the note it came from", `{"answered": true, "facts": [2]}`, 5, rehearsalAnswered},
-		{"a yes that can point at nothing", `{"answered": true, "facts": []}`, 5, rehearsalUnknown},
-		{"a yes naming a note it was not shown", `{"answered": true, "facts": [9]}`, 5, rehearsalUnknown},
-		{"and a number nobody counts from", `{"answered": true, "facts": [0]}`, 5, rehearsalUnknown},
+		{"a yes that can point at nothing", `{"answered": true, "facts": []}`, 5, RehearsalUnknown},
+		{"a yes naming a note it was not shown", `{"answered": true, "facts": [9]}`, 5, RehearsalUnknown},
+		{"and a number nobody counts from", `{"answered": true, "facts": [0]}`, 5, RehearsalUnknown},
 	} {
 		if got := rehearsalVerdict(each.said, each.shown); got != each.want {
 			t.Errorf("%s: got %d, want %d", each.name, got, each.want)
@@ -50,10 +50,10 @@ func TestAFailedRehearsalIsUnknownAndNotAGap(t *testing.T) {
 // day.
 func TestRehearsalWithNothingLeftToSpendIsUnknown(t *testing.T) {
 	t.Parallel()
-	worker := &Agent{}
-	spent := &dreamBudget{allowed: 1000, spent: 1000}
+	worker := &Worker{}
+	spent := &DreamBudget{allowed: 1000, spent: 1000}
 	facts := []*models.AgentFact{{Text: "the portal is the site customers log in to"}}
-	if got := worker.factsAnswer(context.Background(), &Run{}, spent, "what is the portal?", facts); got != rehearsalUnknown {
+	if got := worker.factsAnswer(context.Background(), &DreamRun{}, spent, "what is the portal?", facts); got != RehearsalUnknown {
 		t.Fatalf("a question nothing was spent on is unknown, not %d", got)
 	}
 }

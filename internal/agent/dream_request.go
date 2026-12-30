@@ -63,7 +63,7 @@ func (self *Agent) dreamThink(ctx context.Context, run *Run, budget *dreamBudget
 // pages, ask for the synthesize model rather than the scan's. The dream's
 // budget applies to them the same.
 func (self *Agent) dreamThinkFor(ctx context.Context, run *Run, budget *dreamBudget, title, prompt string, lookups bool, work config.AgentWork) (string, error) {
-	thinking, err := self.dreamCall(ctx, run, budget, title, prompt, nil, lookups, work, budget.reserve)
+	thinking, err := self.dreamCall(ctx, run, budget, title, prompt, nil, lookups, work, budget.Reserve)
 	if err != nil {
 		return "", err
 	}
@@ -88,7 +88,7 @@ func (self *Agent) dreamThought(ctx context.Context, run *Run, budget *dreamBudg
 // settled here exactly as it is for a call in words, which is what makes
 // a night that has spent its share stop looking at pictures too.
 func (self *Agent) dreamThoughtAbout(ctx context.Context, run *Run, budget *dreamBudget, title, prompt string, pictures []llm.ContentPart, lookups bool) (*thought, error) {
-	return self.dreamCall(ctx, run, budget, title, prompt, pictures, lookups, config.AgentWorkScan, budget.reserve)
+	return self.dreamCall(ctx, run, budget, title, prompt, pictures, lookups, config.AgentWorkScan, budget.Reserve)
 }
 
 // dreamThoughtBeyondShare is dreamThought for the one call a night makes
@@ -96,7 +96,7 @@ func (self *Agent) dreamThoughtAbout(ctx context.Context, run *Run, budget *drea
 // once a day (see dreamIdeas). Every other call goes through
 // dreamThoughtAbout and stops when the share does.
 func (self *Agent) dreamThoughtBeyondShare(ctx context.Context, run *Run, budget *dreamBudget, title, prompt string, lookups bool) (*thought, error) {
-	return self.dreamCall(ctx, run, budget, title, prompt, nil, lookups, config.AgentWorkScan, budget.reserveBeyondAllowance)
+	return self.dreamCall(ctx, run, budget, title, prompt, nil, lookups, config.AgentWorkScan, budget.ReserveBeyondAllowance)
 }
 
 // dreamCall is the body of all of them, with work naming the model and
@@ -132,14 +132,14 @@ func (self *Agent) dreamCall(ctx context.Context, run *Run, budget *dreamBudget,
 	if thinking != nil {
 		usage = thinking.Usage
 	}
-	budget.settle(usage)
+	budget.Settle(usage)
 	// An account that cannot pay refuses the next call too, and every
 	// stage of the night walks a list: without this the night asked once
 	// per page, per document and per person, and failed every time.
 	if limit, isLimit := llm.LimitOf(err); isLimit {
-		budget.refuseForLimit(limit)
+		budget.RefuseForLimit(limit)
 	} else if llm.IsOutOfCreditError(err) {
-		budget.refuse()
+		budget.Refuse()
 	}
 	return thinking, err
 }
