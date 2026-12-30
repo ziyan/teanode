@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/skills"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Sharing the tools of an installed skill with another person, and the calls
@@ -459,7 +460,7 @@ func (self *graph) ShareSkill(ctx context.Context, arguments ShareSkillArguments
 		PaymentLimitMinor: arguments.PaymentLimitMinor, MonthlyLimitMinor: arguments.MonthlyLimitMinor,
 		CurrencyCode: currencyCode, IsApprovalRequired: arguments.IsApprovalRequired,
 	}); err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, strings.TrimPrefix(err.Error(), "skills: "))
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, strings.TrimPrefix(errorprefix.ForPerson(err), "skills: "))
 	}
 	terms := &models.SkillShare{
 		SkillName: skill.Name, ToolNames: arguments.ToolNames, GranteeUserID: strings.TrimSpace(arguments.GranteeUserID),
@@ -586,16 +587,16 @@ func (self *graph) answerSkillShareCall(ctx context.Context, worker *agent.Agent
 	case err == nil:
 		return answered, nil
 	case errors.Is(err, agent.ErrCallNotWaiting):
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	case errors.Is(err, agent.ErrSharedUnavailable):
 		return nil, api.ErrNotFound
 	case errors.Is(err, agent.ErrSharedOwnerAway):
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	if translated := translateError(err); translated != err {
 		return nil, translated
 	}
 	// The owner's computer is not connected, or the call could not be tried:
 	// the call stays waiting, and the owner is told why.
-	return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+	return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 }

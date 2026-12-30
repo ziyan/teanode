@@ -10,6 +10,7 @@ import (
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func TestDraftCleanupRollbackPreservesMessageBytes(test *testing.T) {
@@ -51,7 +52,7 @@ func TestDraftCleanupRollbackPreservesMessageBytes(test *testing.T) {
 		test.Fatal(err)
 	}
 	resolver := &graph{database: database, storage: files}
-	injected := errors.New("later command failed")
+	injected := errorprefix.New("apigraph: later command failed")
 	err = database.TransactionContext(context.Background(), func(transaction db.Transaction) error {
 		ctx := api.ContextWithTransaction(context.Background(), transaction)
 		if err := resolver.removeDraft(ctx, transaction, mailbox, draft.ID); err != nil {

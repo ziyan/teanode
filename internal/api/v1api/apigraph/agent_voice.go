@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -20,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/voice"
 	"github.com/ziyan/teanode/internal/voicemessage"
 )
@@ -258,11 +258,11 @@ func (self *graph) speakAsWAV(response http.ResponseWriter, request *http.Reques
 	var owner *models.User
 	if err := self.database.Transaction(func(tx db.Transaction) (err error) {
 		if owner, err = tx.GetUser(found.UserID); err != nil || owner == nil {
-			return fmt.Errorf("sign in first")
+			return errorprefix.Errorf("apigraph: sign in first")
 		}
 		return agent.RequireBudget(tx, configuration, found, owner, time.Now())
 	}); err != nil {
-		writeJSON(response, http.StatusForbidden, map[string]string{"error": err.Error()})
+		writeJSON(response, http.StatusForbidden, map[string]string{"error": errorprefix.ForPerson(err)})
 		return
 	}
 	settings := &voice.SpeechSettings{
@@ -279,7 +279,7 @@ func (self *graph) speakAsWAV(response http.ResponseWriter, request *http.Reques
 		agent.RecordUsage(self.database, found.ID, "", provider.Name+":"+settings.SpeechModel, "voice", llm.Usage{PromptTokens: usage.InputTokens, CompletionTokens: usage.OutputTokens})
 	}
 	if err != nil {
-		writeJSON(response, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		writeJSON(response, http.StatusBadGateway, map[string]string{"error": errorprefix.ForPerson(err)})
 		return
 	}
 	response.Header().Set("Content-Type", "audio/wav")
@@ -388,17 +388,17 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 	}
 	found, err := self.agentOfPerson(username)
 	if err != nil {
-		refuse(err.Error())
+		refuse(errorprefix.ForPerson(err))
 		return
 	}
 	var owner *models.User
 	if err := self.database.Transaction(func(tx db.Transaction) (err error) {
 		if owner, err = tx.GetUserByUsername(username); err != nil || owner == nil {
-			return fmt.Errorf("sign in first")
+			return errorprefix.Errorf("apigraph: sign in first")
 		}
 		return agent.RequireBudget(tx, configuration, found, owner, time.Now())
 	}); err != nil {
-		refuse(err.Error())
+		refuse(errorprefix.ForPerson(err))
 		return
 	}
 
@@ -414,7 +414,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 	})
 	if err != nil {
 		log.Warningf("%s's voice session could not start: %s", username, err)
-		refuse("the transcription could not start: " + err.Error())
+		refuse("the transcription could not start: " + errorprefix.ForPerson(err))
 		return
 	}
 	defer func() { _ = session.Close() }()
@@ -454,7 +454,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 		select {
 		case err := <-read:
 			if err != nil {
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the transcription stopped: " + err.Error()})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the transcription stopped: " + errorprefix.ForPerson(err)})
 			}
 		case <-ctx.Done():
 			_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: "the session reached its end; start talking again"})
@@ -523,7 +523,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 				}
 			}()
 			if err := requireBudget(); err != nil {
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentId, ErrorMessage: err.Error()})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentId, ErrorMessage: errorprefix.ForPerson(err)})
 				return
 			}
 			// The person's voice as it is now: they may change it mid-call.
@@ -550,7 +550,7 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 				// Cancelled: the drawer has moved on and wants nothing more.
 			case err != nil:
 				log.Warningf("%s's answer could not be spoken: %s", username, err)
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentId, ErrorMessage: err.Error()})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioFailed, AnswerSegmentID: answerSegmentId, ErrorMessage: errorprefix.ForPerson(err)})
 			default:
 				_ = socket.say(&voice.Event{VoiceEvent: voice.EventAnswerAudioDone, AnswerSegmentID: answerSegmentId})
 			}
@@ -580,12 +580,12 @@ func (self *graph) voiceView(response http.ResponseWriter, request *http.Request
 			if time.Since(budgetCheckedAt) > voiceBudgetRecheck {
 				budgetCheckedAt = time.Now()
 				if err := requireBudget(); err != nil {
-					_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: err.Error()})
+					_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: errorprefix.ForPerson(err)})
 					return
 				}
 			}
 			if err := session.Append(messageBytes); err != nil {
-				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: err.Error()})
+				_ = socket.say(&voice.Event{VoiceEvent: voice.EventError, ErrorMessage: errorprefix.ForPerson(err)})
 				return
 			}
 			continue

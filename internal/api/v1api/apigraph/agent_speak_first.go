@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/api"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // AgentSpeakFirstMutation is what the dashboard tells the agent about the
@@ -101,7 +102,7 @@ func (self *graph) SpeakFirstNow(ctx context.Context, arguments SpeakFirstNowArg
 		return false, fmt.Errorf("%w: no agent worker runs on this server", api.ErrInvalidArguments)
 	}
 	if err := worker.SpeakFirstNow(self.writing(ctx), found, strings.TrimSpace(arguments.SpeakFirstReason)); err != nil {
-		return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return false, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return true, nil
 }

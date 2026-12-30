@@ -1,7 +1,6 @@
 package apigraph
 
 import (
-	"fmt"
 	"math"
 	"strconv"
 
@@ -10,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/config"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // checkGraphWork charges selected fields for the pages requested at their
@@ -53,11 +53,11 @@ func checkGraphWork(schema *graphql.Schema, document *ast.Document, operation *a
 					return err
 				}
 				if multiplier > limits.MaximumWorkCount/pageSize {
-					return fmt.Errorf("GraphQL operation exceeds maximum work count")
+					return errorprefix.Errorf("apigraph: GraphQL operation exceeds maximum work count")
 				}
 				fieldWorkCount := multiplier * pageSize
 				if fieldWorkCount > limits.MaximumWorkCount-workCount {
-					return fmt.Errorf("GraphQL operation exceeds maximum work count")
+					return errorprefix.Errorf("apigraph: GraphQL operation exceeds maximum work count")
 				}
 				workCount += fieldWorkCount
 				var childType graphql.Type
@@ -132,10 +132,10 @@ func graphPageSize(field *graphql.FieldDefinition, selected *ast.Field, variable
 		switch requested := argumentValue.(type) {
 		case float64:
 			if math.IsNaN(requested) || math.IsInf(requested, 0) || math.Trunc(requested) != requested {
-				return 0, fmt.Errorf("GraphQL page size must be an integer")
+				return 0, errorprefix.Errorf("apigraph: GraphQL page size must be an integer")
 			}
 			if requested > math.MaxInt32 {
-				return 0, fmt.Errorf("GraphQL page size exceeds maximum list item count")
+				return 0, errorprefix.Errorf("apigraph: GraphQL page size exceeds maximum list item count")
 			}
 			if requested > 0 {
 				pageSize = int64(requested)
@@ -146,7 +146,7 @@ func graphPageSize(field *graphql.FieldDefinition, selected *ast.Field, variable
 			pageSize = int64(requested)
 		case nil:
 		default:
-			return 0, fmt.Errorf("GraphQL page size must be an integer")
+			return 0, errorprefix.Errorf("apigraph: GraphQL page size must be an integer")
 		}
 		// Nonpositive sizes select a resolver's default page, not an empty
 		// result. Charge the shared upper bound instead of allowing zero cost.
@@ -156,7 +156,7 @@ func graphPageSize(field *graphql.FieldDefinition, selected *ast.Field, variable
 		// GraphQL Int is signed 32-bit, also the narrowest supported Go int.
 		// Keep the conversion safe even if the caller bypassed config validation.
 		if pageSize > math.MaxInt32 || pageSize > int64(maximumListItemCount) {
-			return 0, fmt.Errorf("GraphQL page size exceeds maximum list item count")
+			return 0, errorprefix.Errorf("apigraph: GraphQL page size exceeds maximum list item count")
 		}
 		return int(pageSize), nil
 	}

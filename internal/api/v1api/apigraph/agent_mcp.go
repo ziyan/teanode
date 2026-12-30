@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/mcp"
 	"github.com/ziyan/teanode/internal/mcpserve"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/version"
 )
 
@@ -342,7 +343,7 @@ func (self *mcpCatalog) call(ctx context.Context, name string, arguments json.Ra
 	// Refused here as well as left out of the list, because a caller can
 	// name a tool it was never shown.
 	if self.caller.isProgramHeld && credentialTools[name] {
-		return mcpserve.Answer{}, false, fmt.Errorf("a program authorized by approval cannot make credentials; make one from the dashboard instead")
+		return mcpserve.Answer{}, false, errorprefix.Errorf("apigraph: a program authorized by approval cannot make credentials; make one from the dashboard instead")
 	}
 	// A file the program sends to the main chat says it came from it.
 	ctx = agenttools.WithSenderName(ctx, self.caller.name)

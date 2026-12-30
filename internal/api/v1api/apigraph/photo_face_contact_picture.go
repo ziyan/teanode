@@ -3,7 +3,6 @@ package apigraph
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 
 	"github.com/ziyan/teanode/internal/addressbook"
@@ -15,6 +14,7 @@ import (
 	// Aliased: the package has a test helper of its own named picture.
 	photopicture "github.com/ziyan/teanode/internal/picture"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // giveContactPictureFromGroup gives a contact that has no picture one cut from
@@ -74,11 +74,11 @@ func (self *graph) cutContactPicture(ctx context.Context, userId, photoFaceGroup
 		return nil, err
 	}
 	if preview.PreviewSizeBytes <= 0 || preview.PreviewSizeBytes > maximumFacePreviewBytes {
-		return nil, fmt.Errorf("the large preview of photo %s has %d bytes", face.PhotoID, preview.PreviewSizeBytes)
+		return nil, errorprefix.Errorf("apigraph: the large preview of photo %s has %d bytes", face.PhotoID, preview.PreviewSizeBytes)
 	}
 	files, isStreaming := self.storage.(storage.StreamFiles)
 	if !isStreaming {
-		return nil, errors.New("photo storage is unavailable")
+		return nil, errorprefix.New("apigraph: photo storage is unavailable")
 	}
 	if err := facePictureSlots.Acquire(ctx, 1); err != nil {
 		return nil, err

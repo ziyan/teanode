@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/mx"
 	"github.com/ziyan/teanode/internal/storage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 	"github.com/ziyan/teanode/internal/util/security"
 )
@@ -386,7 +387,7 @@ func (self *graph) prepareDraft(ctx context.Context, tx db.Transaction, mailbox 
 
 	composed, err := self.mailer.ComposeInTransaction(ctx, tx, message)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	recipients := append(append(append([]string{}, message.To...), message.Cc...), message.Bcc...)
 	now := time.Now()

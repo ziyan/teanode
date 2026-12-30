@@ -2,7 +2,6 @@ package apigraph
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storageusage"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // StorageQuery is what the database and the blob store hold, for the
@@ -158,7 +158,7 @@ func (self *graph) StorageUsage(ctx context.Context, arguments StorageUsageArgum
 		breakdownBy = strings.TrimSpace(*arguments.By)
 	}
 	if breakdownBy != StorageBreakdownArea && breakdownBy != StorageBreakdownKind && breakdownBy != StorageBreakdownPerson {
-		return nil, fmt.Errorf("by must be %s, %s or %s", StorageBreakdownArea, StorageBreakdownKind, StorageBreakdownPerson)
+		return nil, errorprefix.Errorf("apigraph: by must be %s, %s or %s", StorageBreakdownArea, StorageBreakdownKind, StorageBreakdownPerson)
 	}
 
 	tx := self.transaction(ctx)

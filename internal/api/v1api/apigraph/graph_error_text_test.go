@@ -9,6 +9,7 @@ import (
 	"github.com/graphql-go/graphql/gqlerrors"
 
 	"github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 type graphTextError string
@@ -24,6 +25,9 @@ func TestGraphErrorKeepsTheDisplayedText(t *testing.T) {
 		{"relay error", computer.ErrKnownMissing, computer.KnownMissingWireText},
 		{"new leaf error", graphTextError("commands: cannot save"), "cannot save"},
 		{"existing database text", graphTextError("db: not found"), "db: not found"},
+		{"existing API text", graphTextError("api: not found"), "api: not found"},
+		{"new graph error", errorprefix.New("apigraph: GraphQL document exceeds maximum size"), "GraphQL document exceeds maximum size"},
+		{"existing graph error", graphTextError("apigraph: token expired"), "apigraph: token expired"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			located := graphql.NewLocatedError(testCase.sourceErr, nil)

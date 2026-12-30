@@ -16,6 +16,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/search"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Search across everything: the person's words looked for in their chats,
@@ -204,7 +205,7 @@ func (self *graph) searchInPhase(find search.Func) search.Func {
 func refusedAsUnavailable(err error) error {
 	var unavailableService *models.ServiceUnavailableError
 	if errors.Is(err, api.ErrNotFound) || errors.Is(err, api.ErrNotLoggedIn) || errors.Is(err, agent.ErrUnavailable) || errors.As(err, &unavailableService) {
-		return fmt.Errorf("%w: %s", search.ErrNotAvailable, err)
+		return fmt.Errorf("%w: %s", search.ErrNotAvailable, errorprefix.ForPerson(err))
 	}
 	return err
 }

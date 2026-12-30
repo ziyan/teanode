@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Goals: the things the agent keeps at in the background for the person,
@@ -286,9 +287,9 @@ func goalWriter(principal *api.Principal) string {
 // missing one is not found.
 func translateGoalError(err error) error {
 	if errors.Is(err, db.ErrNotFound) {
-		return fmt.Errorf("%w: %s", api.ErrNotFound, err)
+		return fmt.Errorf("%w: %s", api.ErrNotFound, errorprefix.ForPerson(err))
 	}
-	return fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+	return fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 }
 
 func (self *graph) TellAgentGoal(ctx context.Context, arguments TellAgentGoalArguments) (*AgentGoalView, error) {
@@ -302,7 +303,7 @@ func (self *graph) TellAgentGoal(ctx context.Context, arguments TellAgentGoalArg
 	}
 	told, err := worker.TellGoal(self.transaction(ctx), found, arguments.ConversationID, arguments.Text)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return goalView(told), nil
 }
@@ -318,7 +319,7 @@ func (self *graph) SetAgentGoalState(ctx context.Context, arguments SetAgentGoal
 	}
 	changed, err := worker.SetGoalState(self.transaction(ctx), found, principal.User, arguments.ConversationID, models.AgentGoalState(strings.ToLower(strings.TrimSpace(arguments.GoalState))))
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	// Whether it runs, changed by a caller that may be the agent, makes it
 	// the agent's, as a change to what it says does.

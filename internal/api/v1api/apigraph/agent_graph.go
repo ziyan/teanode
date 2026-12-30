@@ -18,6 +18,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recordlink"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The graph as the dashboard and the command line reach it: pages
@@ -823,7 +824,7 @@ func (self *graph) AgentGraphPage(ctx context.Context, arguments AgentGraphPageR
 	}
 	path := models.NormalizePath(arguments.Path)
 	if path == "" {
-		return nil, fmt.Errorf("which page?")
+		return nil, errorprefix.Errorf("apigraph: which page?")
 	}
 	tx := self.transaction(ctx)
 	if err := tx.EnsureAgentRoots(found.ID); err != nil {
@@ -1131,7 +1132,7 @@ func (self *graph) AgentGraphNeighbours(ctx context.Context, arguments AgentGrap
 	}
 	path := models.NormalizePath(arguments.Path)
 	if path == "" {
-		return nil, fmt.Errorf("which page?")
+		return nil, errorprefix.Errorf("apigraph: which page?")
 	}
 	tx := self.transaction(ctx)
 	if err := tx.EnsureAgentRoots(found.ID); err != nil {
@@ -1327,7 +1328,7 @@ func (self *graph) SurveyAgentMemory(ctx context.Context, arguments SurveyAgentM
 	}
 	question := strings.TrimSpace(arguments.Question)
 	if question == "" {
-		return nil, fmt.Errorf("ask a question to survey")
+		return nil, errorprefix.Errorf("apigraph: ask a question to survey")
 	}
 	surveyed, err := worker.Survey(ctx, found, principal.User, question, arguments.ScopePath)
 	if err != nil {
@@ -1417,7 +1418,7 @@ func (self *graph) ListAgentPageHistory(ctx context.Context, arguments ListAgent
 	}
 	path := models.NormalizePath(arguments.Path)
 	if path == "" {
-		return nil, fmt.Errorf("which page?")
+		return nil, errorprefix.Errorf("apigraph: which page?")
 	}
 	limit := arguments.First
 	if limit <= 0 || limit > 200 {
@@ -1736,7 +1737,7 @@ func (self *graph) SearchAgentDocuments(ctx context.Context, arguments SearchAge
 		Directory: arguments.Directory, ComputerName: arguments.ComputerName,
 	})
 	if errors.Is(err, indexed.ErrNoSourceHoldsDirectory) {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return result, err
 }
@@ -1800,7 +1801,7 @@ func (self *graph) SaveAgentNode(ctx context.Context, arguments SaveAgentNodeArg
 	}
 	path := models.NormalizePath(arguments.Path)
 	if path == "" {
-		return nil, fmt.Errorf("a page needs a path")
+		return nil, errorprefix.Errorf("apigraph: a page needs a path")
 	}
 	tx := self.writing(ctx)
 	if err := tx.EnsureAgentRoots(found.ID); err != nil {
@@ -1869,7 +1870,7 @@ func (self *graph) AgentOverviewState(ctx context.Context, arguments AgentGraphP
 	}
 	path := models.NormalizePath(arguments.Path)
 	if path == "" {
-		return nil, fmt.Errorf("which page?")
+		return nil, errorprefix.Errorf("apigraph: which page?")
 	}
 	tx := self.transaction(ctx)
 	node, err := tx.GetAgentNode(found.ID, path)
@@ -1877,7 +1878,7 @@ func (self *graph) AgentOverviewState(ctx context.Context, arguments AgentGraphP
 		return nil, err
 	}
 	if node == nil {
-		return nil, fmt.Errorf("there is no page at %q", path)
+		return nil, errorprefix.Errorf("apigraph: there is no page at %q", path)
 	}
 	state, err := agent.OverviewStateOf(tx, found.ID, node)
 	if err != nil {
@@ -1902,7 +1903,7 @@ func (self *graph) RewriteAgentOverview(ctx context.Context, arguments RewriteAg
 		return false, err
 	}
 	if node == nil {
-		return false, fmt.Errorf("there is no page at %q", path)
+		return false, errorprefix.Errorf("apigraph: there is no page at %q", path)
 	}
 	if err := tx.ClearAgentNodeOverviewInputs(found.ID, node.ID); err != nil {
 		return false, err
@@ -1929,7 +1930,7 @@ func (self *graph) DeleteAgentNode(ctx context.Context, arguments DeleteAgentNod
 	// anything; removing one would leave the agent filing into nothing.
 	for _, root := range models.AgentRoots {
 		if root.Path == path {
-			return false, fmt.Errorf("%s is one of the places things are filed, and cannot be removed", path)
+			return false, errorprefix.Errorf("apigraph: %s is one of the places things are filed, and cannot be removed", path)
 		}
 	}
 	removed, err := self.writing(ctx).DeleteAgentNode(found.ID, path)
@@ -1944,7 +1945,7 @@ func (self *graph) SaveAgentFact(ctx context.Context, arguments SaveAgentFactArg
 	path := models.NormalizePath(arguments.Path)
 	text := strings.TrimSpace(arguments.Text)
 	if path == "" || text == "" {
-		return nil, fmt.Errorf("a fact needs a page and something to say")
+		return nil, errorprefix.Errorf("apigraph: a fact needs a page and something to say")
 	}
 	tx := self.writing(ctx)
 	if err := tx.EnsureAgentRoots(found.ID); err != nil {
@@ -2005,7 +2006,7 @@ func (self *graph) SaveAgentFact(ctx context.Context, arguments SaveAgentFactArg
 			return nil, err
 		}
 		if existing == nil {
-			return nil, fmt.Errorf("there is no %s#%d", path, arguments.Number)
+			return nil, errorprefix.Errorf("apigraph: there is no %s#%d", path, arguments.Number)
 		}
 		return tx.UpdateAgentFact(found.ID, existing.ID, func(fact *models.AgentFact) error {
 			fact.Text = text
@@ -2071,7 +2072,7 @@ func (self *graph) MoveAgentFact(ctx context.Context, arguments MoveAgentFactArg
 	}
 	path, to := models.NormalizePath(arguments.Path), models.NormalizePath(arguments.To)
 	if path == "" || to == "" {
-		return nil, fmt.Errorf("move a fact from where to where? give path and to")
+		return nil, errorprefix.Errorf("apigraph: move a fact from where to where? give path and to")
 	}
 	tx := self.writing(ctx)
 	node, err := tx.GetAgentNode(found.ID, path)
@@ -2079,14 +2080,14 @@ func (self *graph) MoveAgentFact(ctx context.Context, arguments MoveAgentFactArg
 		return nil, err
 	}
 	if node == nil {
-		return nil, fmt.Errorf("there is no page at %s", path)
+		return nil, errorprefix.Errorf("apigraph: there is no page at %s", path)
 	}
 	fact, err := tx.GetAgentFact(found.ID, node.ID, arguments.Number)
 	if err != nil {
 		return nil, err
 	}
 	if fact == nil {
-		return nil, fmt.Errorf("there is no %s#%d", path, arguments.Number)
+		return nil, errorprefix.Errorf("apigraph: there is no %s#%d", path, arguments.Number)
 	}
 	// The destination is not made on the way: a typo in a path would
 	// otherwise take the sentence somewhere nobody looks.
@@ -2095,7 +2096,7 @@ func (self *graph) MoveAgentFact(ctx context.Context, arguments MoveAgentFactArg
 		return nil, err
 	}
 	if destination == nil {
-		return nil, fmt.Errorf("there is no page at %s", to)
+		return nil, errorprefix.Errorf("apigraph: there is no page at %s", to)
 	}
 	return tx.MoveAgentFact(found.ID, fact.ID, destination.ID)
 }
@@ -2144,7 +2145,7 @@ func (self *graph) SetMyContact(ctx context.Context, arguments SetMyContactArgum
 			return false, err
 		}
 		if contact == nil {
-			return false, fmt.Errorf("there is no contact %q in their address books", contactId)
+			return false, errorprefix.Errorf("apigraph: there is no contact %q in their address books", contactId)
 		}
 	}
 	return true, tx.SetUserContact(person.UserID(), contactId)
@@ -2165,7 +2166,7 @@ func (self *graph) SaveAgentKnowledgeSource(ctx context.Context, arguments SaveA
 			return nil, err
 		}
 		if existing == nil {
-			return nil, fmt.Errorf("there is no source %q", arguments.SourceID)
+			return nil, errorprefix.Errorf("apigraph: there is no source %q", arguments.SourceID)
 		}
 		source = existing
 		if source.Kind == models.SourceRecording && arguments.Name != "" && arguments.Name != source.Name {
@@ -2236,7 +2237,7 @@ func (self *graph) SaveAgentKnowledgeSource(ctx context.Context, arguments SaveA
 	}
 	if arguments.MaxAttachmentBytes != nil {
 		if *arguments.MaxAttachmentBytes < 0 {
-			return nil, fmt.Errorf("the largest file this source may carry cannot be negative; zero is the server's own limit")
+			return nil, errorprefix.Errorf("apigraph: the largest file this source may carry cannot be negative; zero is the server's own limit")
 		}
 		source.Specification.MaxAttachmentBytes = *arguments.MaxAttachmentBytes
 	}
@@ -2245,13 +2246,13 @@ func (self *graph) SaveAgentKnowledgeSource(ctx context.Context, arguments SaveA
 	}
 	if arguments.CommitsPerPass != nil {
 		if *arguments.CommitsPerPass < 0 {
-			return nil, fmt.Errorf("the commits one pass carries cannot be negative; zero is the pace the program on the machine reads at")
+			return nil, errorprefix.Errorf("apigraph: the commits one pass carries cannot be negative; zero is the pace the program on the machine reads at")
 		}
 		source.Specification.CommitsPerPass = *arguments.CommitsPerPass
 	}
 	if arguments.OwnCommitsAtLeast != nil {
 		if *arguments.OwnCommitsAtLeast < 0 {
-			return nil, fmt.Errorf("the commits of your own a checkout needs cannot be negative; zero is the floor the program on the machine reads at")
+			return nil, errorprefix.Errorf("apigraph: the commits of your own a checkout needs cannot be negative; zero is the floor the program on the machine reads at")
 		}
 		source.Specification.OwnCommitsAtLeast = *arguments.OwnCommitsAtLeast
 	}
@@ -2270,7 +2271,7 @@ func (self *graph) SaveAgentKnowledgeSource(ctx context.Context, arguments SaveA
 		} else if source.Kind == models.SourceRecording {
 			nextRun, err := tools.NextCron(source.Cron, time.Now(), agent.Location(principal.User))
 			if err != nil {
-				return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+				return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 			}
 			source.NextRunAt = &nextRun
 		}
@@ -2478,7 +2479,7 @@ func (self *graph) UnlinkAgentNodes(ctx context.Context, arguments LinkAgentNode
 func (self *graph) endsOfLink(ctx context.Context, agentId string, arguments LinkAgentNodesArguments) (*models.AgentNode, *models.AgentNode, models.AgentEdgeRelation, error) {
 	from, to := models.NormalizePath(arguments.Path), models.NormalizePath(arguments.To)
 	if from == "" || to == "" {
-		return nil, nil, "", fmt.Errorf("link what to what? give path and to")
+		return nil, nil, "", errorprefix.Errorf("apigraph: link what to what? give path and to")
 	}
 	relation := models.AgentEdgeRelation(strings.ToLower(strings.TrimSpace(arguments.Relation)))
 	if relation == "" {
@@ -2489,7 +2490,7 @@ func (self *graph) endsOfLink(ctx context.Context, agentId string, arguments Lin
 		for _, known := range models.AgentEdgeRelations {
 			names = append(names, string(known))
 		}
-		return nil, nil, "", fmt.Errorf("%q is not a relation; use one of %s", arguments.Relation, strings.Join(names, ", "))
+		return nil, nil, "", errorprefix.Errorf("apigraph: %q is not a relation; use one of %s", arguments.Relation, strings.Join(names, ", "))
 	}
 	tx := self.transaction(ctx)
 	fromNode, err := tx.GetAgentNode(agentId, from)
@@ -2497,14 +2498,14 @@ func (self *graph) endsOfLink(ctx context.Context, agentId string, arguments Lin
 		return nil, nil, "", err
 	}
 	if fromNode == nil {
-		return nil, nil, "", fmt.Errorf("there is no page at %s", from)
+		return nil, nil, "", errorprefix.Errorf("apigraph: there is no page at %s", from)
 	}
 	toNode, err := tx.GetAgentNode(agentId, to)
 	if err != nil {
 		return nil, nil, "", err
 	}
 	if toNode == nil {
-		return nil, nil, "", fmt.Errorf("there is no page at %s", to)
+		return nil, nil, "", errorprefix.Errorf("apigraph: there is no page at %s", to)
 	}
 	return fromNode, toNode, relation, nil
 }
@@ -2517,7 +2518,7 @@ func (self *graph) MergeAgentNodes(ctx context.Context, arguments MergeAgentNode
 	path := models.NormalizePath(arguments.Path)
 	for _, root := range models.AgentRoots {
 		if root.Path == path {
-			return nil, fmt.Errorf("%s is one of the places things are filed, and cannot be merged away", path)
+			return nil, errorprefix.Errorf("apigraph: %s is one of the places things are filed, and cannot be merged away", path)
 		}
 	}
 	return self.writing(ctx).MergeAgentNodes(found.ID, path, models.NormalizePath(arguments.Into))
@@ -2529,7 +2530,7 @@ func (self *graph) RereadAgentDocuments(ctx context.Context, arguments RereadAge
 		return 0, err
 	}
 	if arguments.Minutes <= 0 {
-		return 0, fmt.Errorf("how far back? give minutes")
+		return 0, errorprefix.Errorf("apigraph: how far back? give minutes")
 	}
 	put, err := self.writing(ctx).UnmarkAgentDocumentsDigested(found.ID, time.Now().Add(-time.Duration(arguments.Minutes)*time.Minute))
 	return int(put), err

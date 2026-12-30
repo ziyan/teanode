@@ -17,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/photo"
 	"github.com/ziyan/teanode/internal/place"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // PhotoQuery reads the person's photo library, and the photos of the albums
@@ -758,7 +759,7 @@ func (self *graph) ReadPhotoLibrary(ctx context.Context) (*PhotoLibraryView, err
 	}
 	limits := self.config.Current().Photos
 	if limits.MaxFileBytes.Bytes() > math.MaxInt64 || limits.MaxAccountBytes.Bytes() > math.MaxInt64 {
-		return nil, fmt.Errorf("photo limits exceed supported byte sizes")
+		return nil, errorprefix.Errorf("apigraph: photo limits exceed supported byte sizes")
 	}
 	descriptionUnavailableMessage, err := self.photoDescriptionUnavailableMessage(ctx, principal.User.ID)
 	if err != nil {
@@ -840,7 +841,7 @@ func (self *graph) PhotoPlaybackAddress(ctx context.Context, arguments PhotoPlay
 		secret = self.config.Current().Secret()
 	}
 	if len(secret) == 0 {
-		return "", errors.New("the server has no secret to sign an address with")
+		return "", errorprefix.New("apigraph: the server has no secret to sign an address with")
 	}
 	transaction := self.transaction(ctx)
 	// A photo is read through its owner's rows, so the address is signed with
@@ -1154,12 +1155,12 @@ func (self *graph) SavePhotoFromAttachment(ctx context.Context, arguments SavePh
 		var tooLarge *photo.FileTooLargeError
 		var overQuota *photo.QuotaError
 		if errors.As(err, &tooLarge) || errors.As(err, &overQuota) || errors.Is(err, photo.ErrNotAPhoto) || errors.Is(err, photo.ErrEmptyFile) {
-			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		// What went wrong inside (the store, the database, a path) is the
 		// server's to log, not the caller's to read.
 		log.Errorf("cannot keep attachment %s as a photo: %s", arguments.AgentAttachmentID, err)
-		return nil, errors.New("the file could not be saved as a photo; try again in a moment")
+		return nil, errorprefix.New("apigraph: the file could not be saved as a photo; try again in a moment")
 	}
 	return saved, nil
 }

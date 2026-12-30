@@ -9,6 +9,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent"
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The agent's ideas: offers of work it can do for the caller, and what
@@ -206,7 +207,7 @@ func (self *graph) ProposeAgentIdea(ctx context.Context, arguments ProposeAgentI
 	}
 	idea, err := proposal.Idea(time.Now())
 	if err != nil {
-		return nil, fmt.Errorf("%w: expiresOn: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: expiresOn: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	return worker.ProposeIdea(ctx, self.writing(ctx), found, principal.User, idea)
 }

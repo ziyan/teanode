@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Signing a provider in from the dashboard, for one that runs on a
@@ -119,10 +119,10 @@ func (self *graph) BeginAgentProviderSignIn(ctx context.Context, arguments Begin
 	}
 	provider := strings.TrimSpace(arguments.Provider)
 	if provider == "" || strings.Contains(provider, ":") {
-		return nil, errors.New("name the provider to sign in, without a colon")
+		return nil, errorprefix.New("apigraph: name the provider to sign in, without a colon")
 	}
 	if declared := self.config.Current().Agent.Provider(provider); declared != nil && declared.Kind != config.AgentProviderKindCodex {
-		return nil, fmt.Errorf("the provider %q takes a key, not a sign-in", provider)
+		return nil, errorprefix.Errorf("apigraph: the provider %q takes a key, not a sign-in", provider)
 	}
 	endpoints, err := deviceSignInEndpointsFor(config.AgentProviderKindCodex)
 	if err != nil {
@@ -169,7 +169,7 @@ func (self *graph) FinishAgentProviderSignIn(ctx context.Context, arguments Fini
 		return err
 	}); err != nil {
 		if errors.Is(err, db.ErrNotFound) {
-			return nil, errors.New("that sign-in is not waiting any more; start it again")
+			return nil, errorprefix.New("apigraph: that sign-in is not waiting any more; start it again")
 		}
 		return nil, err
 	}
@@ -222,7 +222,7 @@ func keepSignIn(configuration *config.Configuration, provider string, result *ll
 			continue
 		}
 		if declared.Kind != config.AgentProviderKindCodex {
-			return fmt.Errorf("the provider %q takes a key, not a sign-in", provider)
+			return errorprefix.Errorf("apigraph: the provider %q takes a key, not a sign-in", provider)
 		}
 		declared.RefreshToken, declared.Account = result.RefreshToken, result.Account
 		return nil

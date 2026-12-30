@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/skills"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Skills are tools that arrive without a release: a file of declarations
@@ -155,7 +156,7 @@ func (self *graph) skillView(row *models.AgentSkill) *AgentSkillView {
 	}
 	parsed, err := skills.Parse([]byte(row.Content))
 	if err != nil {
-		view.Problem = err.Error()
+		view.Problem = errorprefix.ForPerson(err)
 		return view
 	}
 	view.Readable = true
@@ -279,7 +280,7 @@ func (self *graph) InstallAgentSkill(ctx context.Context, arguments InstallAgent
 		return nil, err
 	}
 	if !strings.EqualFold(parsed.Name, entry.Name) {
-		return nil, fmt.Errorf("skills: the registry calls this %q and the file calls itself %q", entry.Name, parsed.Name)
+		return nil, errorprefix.Errorf("apigraph: skills: the registry calls this %q and the file calls itself %q", entry.Name, parsed.Name)
 	}
 	var stored *models.AgentSkill
 	var nowAsk []*models.SkillShare
@@ -401,7 +402,7 @@ func (self *graph) SetAgentSkillScope(ctx context.Context, arguments SetAgentSki
 	}
 	settled, err := skills.SettledScope(arguments.Scope)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+		return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 	}
 	var stored *models.AgentSkill
 	if err := self.database.TransactionContext(ctx, func(tx db.Transaction) error {

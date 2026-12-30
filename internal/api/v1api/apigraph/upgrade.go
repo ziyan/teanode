@@ -9,6 +9,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/api"
 	"github.com/ziyan/teanode/internal/upgrade"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 type UpgradeQuery interface {
@@ -160,7 +161,7 @@ func (self *graph) ApplyUpgrade(ctx context.Context, arguments ApplyUpgradeArgum
 		// upgrade itself, or one is already going. A caller should see the
 		// sentence, not a five hundred.
 		if errors.Is(err, upgrade.ErrNotApplicable) || errors.Is(err, upgrade.ErrAlreadyRunning) {
-			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, err)
+			return nil, fmt.Errorf("%w: %s", api.ErrInvalidArguments, errorprefix.ForPerson(err))
 		}
 		return nil, err
 	}
