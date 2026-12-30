@@ -39,6 +39,13 @@ struct KnowledgeScreen: View {
             .sheet(isPresented: $isSearchingDocuments) {
                 DocumentsSheet(connection: connection)
             }
+            #if DEBUG
+                .task {
+                    if DemoServer.isRequested, DemoServer.screen?.hasPrefix("knowledge-documents") == true {
+                        isSearchingDocuments = true
+                    }
+                }
+            #endif
     }
 }
 
@@ -1367,6 +1374,10 @@ struct DocumentsSheet: View {
                     if !found.meaningful {
                         Text("Found by words alone, not by meaning.").font(.footnote).foregroundStyle(.secondary)
                     }
+                    if found.isSearchPartial == true {
+                        Text("This search looked at part of the matching passages. Narrow the source or use more specific words.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     let definitions = found.definitions.compactMap { $0 }
                     if !definitions.isEmpty {
                         Section("Defined in") {
@@ -1419,7 +1430,15 @@ struct DocumentsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
-            .task { sources = (try? await connection.knowledgeSources()) ?? [] }
+            .task {
+                sources = (try? await connection.knowledgeSources()) ?? []
+                #if DEBUG
+                    if DemoServer.isRequested, DemoServer.screen?.hasPrefix("knowledge-documents") == true {
+                        words = "seed tray"
+                        search(isMore: false)
+                    }
+                #endif
+            }
         }
     }
 

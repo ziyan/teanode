@@ -44,6 +44,7 @@
     <string name="knowledge_forget_page_question">このページを忘れますか？</string>
     <string name="knowledge_forgotten">忘れました</string>
     <string name="knowledge_found_by_words_alone">意味ではなく語句だけで見つかりました。</string>
+    <string name="knowledge_search_partial">この検索では一致する文章の一部だけを調べました。ソースを絞るか、より具体的な語句を使ってください。</string>
     <string name="knowledge_happened_format">年・月・日のいずれか：2023、2023-06、2023-06-14。</string>
     <string name="knowledge_history">履歴</string>
     <string name="knowledge_in_a_directory">ディレクトリ内（任意）</string>

@@ -298,6 +298,11 @@
             } else if query.contains("AddAgentFollowUp") {
                 // The list is fixed, so an added one is acknowledged and not shown.
                 answer = #"{"data":{"AddAgentFollowUp":{"id":"follow-up-added","followUpTitle":"Added"}}}"#
+            } else if query.contains("ListAgentKnowledgeSources") {
+                answer = #"{"data":{"ListAgentKnowledgeSources":[]}}"#
+            } else if query.contains("SearchAgentDocuments") {
+                let isSearchPartial = Self.screen == "knowledge-documents-partial" ? "true" : "false"
+                answer = #"{"data":{"SearchAgentDocuments":{"passages":[{"documentId":"note-1","externalId":"garden.txt","title":"Garden notes","author":"","source":"Notes","happenedAt":null,"number":1,"text":"The seed tray sits by the window."}],"definitions":[],"directories":[],"meaningful":false,"moreCount":0,"isMoreCountLowerBound":false,"isSearchPartial":\#(isSearchPartial),"nextOffset":0}}}"#
             } else if query.contains("ReadAgent") {
                 answer = Self.agent
             } else if query.contains("ListAgentDreams") {
