@@ -19,7 +19,7 @@ func TestGroupedKnowledgeSearchMatchesTheNumberOfWordsPresent(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	defer connection.Close()
+	defer func() { _ = connection.Close() }()
 	for wordCount := 1; wordCount <= 10; wordCount++ {
 		words := make([]knowledgeSearchWord, wordCount)
 		for position := range words {
@@ -55,7 +55,7 @@ func TestFailedKnowledgeProbeRestoresPlannerForTheNextRead(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	err = database.TransactionContext(context.Background(), func(operation Transaction) error {
 		transaction := operation.(*transaction)
 		budget, err := transaction.knowledgeSearchBudget(time.Now().Add(time.Minute))
