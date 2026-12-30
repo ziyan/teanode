@@ -26730,6 +26730,11 @@ a.feed-file-row:hover {
 
 .coding-next {
   margin-top: 4px;
+  font-size: var(--text-label);
+}
+
+span.warn.coding-next {
+  display: block;
 }
 
 .coding-next-text {
@@ -27407,7 +27412,8 @@ fieldset.coding-choice label:last-child {
     white-space: normal;
   }
 
-  .coding-now-words {
+  .coding-now-words,
+  .coding-next {
     width: 260px;
     white-space: normal;
   }

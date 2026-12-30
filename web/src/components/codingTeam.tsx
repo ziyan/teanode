@@ -768,7 +768,7 @@ function NextWork({ assignment }: { assignment: CodingAssignment }) {
       assignment.assignmentStatus === 'retire_failed'
         ? t('coding.assignment.retireFailed', { session: assignment.paneName })
         : t('coding.assignment.failed', { text })
-    return <span className="warn coding-sub">{[failedText, assignment.failureText].filter(Boolean).join(' · ')}</span>
+    return <span className="warn coding-next">{[failedText, assignment.failureText].filter(Boolean).join(' · ')}</span>
   }
   return (
     <span className="coding-goal coding-next" title={text}>
@@ -849,9 +849,6 @@ function SessionRow({
             </span>
           ) : null}
           <SessionProgress session={session} />
-          {assignments.map((assignment) => (
-            <NextWork key={assignment.id} assignment={assignment} />
-          ))}
         </td>
         <td className="coding-now">
           {session.lastAgentOpeningText || session.lastAgentText ? (
@@ -869,6 +866,9 @@ function SessionRow({
               </span>
             </div>
           ) : null}
+          {assignments.map((assignment) => (
+            <NextWork key={assignment.id} assignment={assignment} />
+          ))}
         </td>
         <td>
           <Tag value={t(`herdr.state.${session.herdrSessionState}` as 'herdr.state.idle')} tone={tone} />
