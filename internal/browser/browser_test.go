@@ -64,6 +64,18 @@ func (self *fakeChrome) takeHistoryFailure() bool {
 	return false
 }
 
+func (self *fakeChrome) historyReadCallback() func() {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	return self.onHistoryRead
+}
+
+func (self *fakeChrome) setHistoryReadCallback(callback func()) {
+	self.mutex.Lock()
+	defer self.mutex.Unlock()
+	self.onHistoryRead = callback
+}
+
 // setHistory says where the page is: its entries, their ids, which is current
 // (an index, or -1 for the last) and the main frame's document.
 func (self *fakeChrome) setHistory(addresses []string, entryIds []int, current int, loaderId string) {
@@ -151,9 +163,7 @@ func (self *fakeChrome) serve(t *testing.T) *httptest.Server {
 					result = map[string]any{"exceptionDetails": map[string]any{"text": self.failEvaluate, "exception": map[string]any{"description": self.failEvaluate}}}
 				}
 			case "Page.getNavigationHistory":
-				self.mutex.Lock()
-				onHistoryRead := self.onHistoryRead
-				self.mutex.Unlock()
+				onHistoryRead := self.historyReadCallback()
 				if onHistoryRead != nil {
 					onHistoryRead()
 				}
