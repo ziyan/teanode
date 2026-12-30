@@ -46,6 +46,8 @@ const (
 	watchStateOpen             = "open"
 	watchStateMerged           = "merged"
 	watchStateClosed           = "closed"
+	watchStateConflict         = "conflict"
+	watchStateConflictOnce     = "conflict once at "
 	watchStateChecksPassedOnce = "checks passed once at "
 )
 
@@ -225,7 +227,7 @@ func changeStateOf(change *computer.RepositoryChange) string {
 	case change.ChangeState != computer.ChangeStateOpen:
 		return ""
 	case change.HasConflict:
-		return "conflict"
+		return watchStateConflict
 	case change.ChangeChecksState != "":
 		return "checks " + change.ChangeChecksState
 	}
@@ -236,7 +238,7 @@ func changeNewsOf(changeUrl, state string) string {
 	switch state {
 	case watchStateMerged, watchStateClosed:
 		return changeUrl + " is " + state
-	case "conflict":
+	case watchStateConflict:
 		return changeUrl + " has a conflict with its target branch"
 	case "checks " + computer.ChangeChecksPassed:
 		return "the checks of " + changeUrl + " passed"
@@ -431,16 +433,23 @@ func (self *Agent) lookAtWatch(ctx context.Context, agentId string, view *teamVi
 			return nil
 		}
 		seenState := watch.SeenStates[watch.ChangeURL]
-		if state == "checks "+computer.ChangeChecksPassed && seenState != "" && seenState != state {
-			// A cached read cannot confirm the first passed report.
-			if firstReadAtText, isPending := strings.CutPrefix(seenState, watchStateChecksPassedOnce); isPending {
+		// Even a new watch can get a conflict cached before the latest push.
+		var pendingPrefix string
+		switch {
+		case state == watchStateConflict:
+			pendingPrefix = watchStateConflictOnce
+		case state == "checks "+computer.ChangeChecksPassed && seenState != "":
+			pendingPrefix = watchStateChecksPassedOnce
+		}
+		if pendingPrefix != "" && seenState != state {
+			if firstReadAtText, isPending := strings.CutPrefix(seenState, pendingPrefix); isPending {
 				firstReadAt, err := time.Parse(time.RFC3339Nano, firstReadAtText)
 				if err != nil || !work.ReadAt.After(firstReadAt) {
 					look.seenStates[watch.ChangeURL] = seenState
 					return look
 				}
 			} else {
-				look.seenStates[watch.ChangeURL] = watchStateChecksPassedOnce + work.ReadAt.UTC().Format(time.RFC3339Nano)
+				look.seenStates[watch.ChangeURL] = pendingPrefix + work.ReadAt.UTC().Format(time.RFC3339Nano)
 				return look
 			}
 		}

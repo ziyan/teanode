@@ -589,6 +589,45 @@ func TestPullRequestPassedChecksNeedTwoFreshReads(t *testing.T) {
 	}
 }
 
+func TestPullRequestConflictNeedsALaterReadEvenOnANewWatch(t *testing.T) {
+	t.Parallel()
+	fixture := newTeamFixture(t)
+	change := &computer.RepositoryChange{ChangeURL: kitchenRepository + "/pull/12", ChangeChecksState: computer.ChangeChecksRunning, ChangeState: computer.ChangeStateOpen}
+	firstReadAt := time.Now().Add(-time.Minute)
+	fixture.world.work = computer.RepositoryWork{RepositoryURL: kitchenRepository, AskedChange: change}
+	for index, step := range []struct {
+		shouldStartWatch bool
+		hasConflict      bool
+		readNumber       int
+		newsLine         string
+	}{
+		{true, true, 0, ""},
+		{true, true, 0, ""},
+		{false, true, 0, ""},
+		{false, false, 1, ""},
+		{false, true, 2, ""},
+		{false, false, 3, ""},
+		{false, true, 4, ""},
+		{false, true, 5, "has a conflict"},
+		{false, true, 6, ""},
+	} {
+		if step.shouldStartWatch {
+			if _, err := fixture.worker.WatchCodingTeam(t.Context(), fixture.agent.ID, &CodingWatchAsk{PaneID: "Sink", ChangeURL: change.ChangeURL}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		fixture.world.change(func() {
+			change.HasConflict = step.hasConflict
+			fixture.world.work.ReadAt = firstReadAt.Add(time.Duration(step.readNumber) * time.Minute)
+		})
+		fixture.look(firstReadAt.Add(time.Duration(index+1) * time.Minute))
+		typed := fixture.world.said()
+		if (step.newsLine == "" && len(typed) != 0) || (step.newsLine != "" && (len(typed) != 1 || !strings.Contains(typed[0], step.newsLine))) {
+			t.Errorf("step %d: %q instead of %q", index, typed, step.newsLine)
+		}
+	}
+}
+
 func TestPullRequestAlreadyPassedWhenWatchStartsIsToldAtOnce(t *testing.T) {
 	t.Parallel()
 	fixture := newTeamFixture(t)
