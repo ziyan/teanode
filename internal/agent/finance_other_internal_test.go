@@ -17,29 +17,6 @@ import (
 	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
-// The categorize model is offered the other category, marked as what fits
-// none of the others whatever the person named it, so a transaction it
-// can read but not place has somewhere to go. Hidden, it is not offered,
-// like any hidden spending category.
-func TestCategorizeModelIsOfferedTheOtherCategory(t *testing.T) {
-	t.Parallel()
-	choices := spendingCategoryChoices([]*models.SpendingCategory{
-		{ID: "groceries", SpendingCategoryName: finance.SpendingCategoryGroceries},
-		{ID: "other", SpendingCategoryName: "odds and ends", IsOther: true},
-		{ID: "own-other", SpendingCategoryName: finance.SpendingCategoryOther},
-	})
-	if choices["other"] != "odds and ends"+otherChoiceSuffix || choices["own-other"] != finance.SpendingCategoryOther || len(choices) != 3 {
-		t.Errorf("the choices: %v", choices)
-	}
-	hidden := spendingCategoryChoices([]*models.SpendingCategory{
-		{ID: "groceries", SpendingCategoryName: finance.SpendingCategoryGroceries},
-		{ID: "other", SpendingCategoryName: finance.SpendingCategoryOther, IsOther: true, IsHidden: true},
-	})
-	if _, isOffered := hidden["other"]; isOffered {
-		t.Errorf("a hidden other category is not offered: %v", hidden)
-	}
-}
-
 // instructionsCategorizer is a decision model that keeps what it was asked
 // and answers nothing, so every finance transaction goes on to the chat
 // model.
@@ -80,7 +57,7 @@ func TestCategorizeModelPlacesWhatFitsNothingInOther(t *testing.T) {
 		t.Fatalf("one batch goes to the chat model: %d calls", model.callCount())
 	}
 	prompt := model.prompts[0]
-	if !strings.Contains(prompt, otherId+": other"+otherChoiceSuffix) || !strings.Contains(prompt, "that is the answer for a transaction that fits nothing") {
+	if !strings.Contains(prompt, otherId+": other (for what fits none of the others)") || !strings.Contains(prompt, "that is the answer for a transaction that fits nothing") {
 		t.Errorf("the chat model is offered other and told what it is for: %s", prompt)
 	}
 	if stall := fixture.transactions(t)["STALL WITH NO SIGN"]; stall.SpendingCategoryID != otherId || stall.CategorizedBy != models.CategorizedByCategorizeModel {

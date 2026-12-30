@@ -6,19 +6,9 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/config"
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/financejobs"
 	"github.com/ziyan/teanode/internal/models"
 )
-
-// isFinanceOffered says the operator offers at least one provider people
-// can link an institution through.
-func isFinanceOffered(configuration *config.Configuration) bool {
-	for _, providerKind := range config.AgentFinanceProviders {
-		if configuration.Agent.Finance.Offers(providerKind) {
-			return true
-		}
-	}
-	return false
-}
 
 // hasFinanceData says the agent holds finance data already: a finance
 // source or an asset. Its person keeps the finance tool for reading what is
@@ -52,7 +42,7 @@ func (self *Agent) hasFinanceData(ctx context.Context, agentId string) bool {
 // the server offers a provider or the person already holds finance data:
 // on a server that offers none, the tool could only say so.
 func (self *Agent) withoutFinanceTools(ctx context.Context, configuration *config.Configuration, agentId string, offered []*tools.Tool) []*tools.Tool {
-	if isFinanceOffered(configuration) {
+	if financejobs.IsFinanceOffered(configuration) {
 		return offered
 	}
 	hasFinanceTool := false

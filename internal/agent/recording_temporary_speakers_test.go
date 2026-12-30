@@ -185,7 +185,7 @@ func TestTemporarySpeakerSamplesAreNotSentForAnotherRecording(test *testing.T) {
 		test.Fatal(err)
 	}
 	capabilities := llm.TranscriptionCapabilities{HasSpeakerReferences: true, MaximumSpeakerReferenceCount: 4}
-	sent, _, err := fixture.worker.recordingSpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
+	sent, _, err := fixture.worker.Recordings().SpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
 	if err != nil || len(sent) != 2 {
 		test.Fatal("the recording's own speakers were not offered", err, len(sent))
 	}
@@ -197,7 +197,7 @@ func TestTemporarySpeakerSamplesAreNotSentForAnotherRecording(test *testing.T) {
 			test.Fatal(err)
 		}
 	})
-	sent, _, err = fixture.worker.recordingSpeakerReferences(test.Context(), fixture.userId, otherSource.ID, capabilities, fixture.files)
+	sent, _, err = fixture.worker.Recordings().SpeakerReferences(test.Context(), fixture.userId, otherSource.ID, capabilities, fixture.files)
 	if err != nil || len(sent) != 0 {
 		test.Fatal("a sample cut from one recording was offered for another", err, len(sent))
 	}
@@ -226,7 +226,7 @@ func TestTheLatestSpeakersAreSentFirstWhenThereAreMoreThanFour(test *testing.T) 
 		}
 	})
 	capabilities := llm.TranscriptionCapabilities{HasSpeakerReferences: true, MaximumSpeakerReferenceCount: 4}
-	sent, _, err := fixture.worker.recordingSpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
+	sent, _, err := fixture.worker.Recordings().SpeakerReferences(test.Context(), fixture.userId, fixture.source.ID, capabilities, fixture.files)
 	if err != nil {
 		test.Fatal(err)
 	}

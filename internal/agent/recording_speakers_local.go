@@ -8,5 +8,5 @@ func CurateRecordingSpeakersLocally(ctx context.Context, settings *Settings, use
 		return ErrUnavailable
 	}
 	localSettings := &Settings{Database: settings.Database, Storage: settings.Storage, Configuration: settings.Configuration}
-	return (&Agent{settings: localSettings}).CurateRecordingSpeakers(ctx, userId, recordingId)
+	return (&Agent{settings: localSettings}).newRecordingJobs().CurateRecordingSpeakers(ctx, userId, recordingId)
 }

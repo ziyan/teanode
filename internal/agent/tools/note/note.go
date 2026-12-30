@@ -9,8 +9,6 @@ package note
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -19,6 +17,7 @@ import (
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/notes"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -103,11 +102,11 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	noteId := strings.TrimSpace(asked.NoteID)
 	action := strings.ToLower(strings.TrimSpace(asked.Action))
 	if noteId == "" && (action == "read" || action == "edit" || action == "append" || action == "remove") {
-		return nil, fmt.Errorf("%s needs note_id; list gives them", action)
+		return nil, errorprefix.Errorf("note: %s needs note_id; list gives them", action)
 	}
 	if action == "write" || action == "edit" || action == "append" || action == "remove" {
 		if permissions := operations.Permissions(); permissions == nil || !permissions.Has(models.PermissionMailWrite) {
-			return nil, fmt.Errorf("note %s is not something they may do", action)
+			return nil, errorprefix.Errorf("note: note %s is not something they may do", action)
 		}
 	}
 	switch action {
@@ -154,7 +153,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	case "write", "edit", "append":
 		text := strings.TrimSpace(asked.Text)
 		if text == "" {
-			return nil, fmt.Errorf("%s needs text", action)
+			return nil, errorprefix.Errorf("note: %s needs text", action)
 		}
 		variables := map[string]any{"mailboxId": mailboxId, "text": text}
 		if action != "write" {
@@ -166,7 +165,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 				return nil, err
 			}
 			if !note.IsEditable {
-				return nil, errors.New(notes.UneditableReason)
+				return nil, errorprefix.Errorf("note: %s", notes.UneditableReason)
 			}
 			if action == "append" {
 				text = strings.TrimRight(note.Text, "\n") + "\n" + text
@@ -193,7 +192,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		}
 		return tools.TextResult("removed the note"), nil
 	default:
-		return nil, fmt.Errorf("%q is not list, read, write, edit, append or remove", action)
+		return nil, errorprefix.Errorf("note: %q is not list, read, write, edit, append or remove", action)
 	}
 }
 
@@ -205,7 +204,7 @@ func getNote(ctx context.Context, operations tools.Operations, mailboxId, noteId
 		return nil, err
 	}
 	if result.GetNote == nil {
-		return nil, fmt.Errorf("no note %q in that mailbox", noteId)
+		return nil, errorprefix.Errorf("note: no note %q in that mailbox", noteId)
 	}
 	return result.GetNote, nil
 }

@@ -3,15 +3,14 @@ package agent
 import (
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/db/dbtest"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/finance/ofx"
+	"github.com/ziyan/teanode/internal/financejobs"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/storage"
 )
@@ -180,7 +179,7 @@ func (self *financeFixture) statementSource(t *testing.T) *models.AgentKnowledge
 	var source *models.AgentKnowledgeSource
 	dbtest.RunTransactionOn(t, self.database, func(tx db.Transaction) {
 		var err error
-		if source, err = findStatementSource(tx, self.agent.ID); err != nil || source == nil {
+		if source, err = financejobs.FindStatementSource(tx, self.agent.ID); err != nil || source == nil {
 			t.Fatalf("findStatementSource: %v %v", source, err)
 		}
 	})
@@ -356,7 +355,7 @@ func (self *financeFixture) statementToken(t *testing.T, source *models.AgentKno
 	var token string
 	dbtest.RunTransactionOn(t, self.database, func(tx db.Transaction) {
 		var err error
-		if token, err = self.worker.statementSecret(tx, source, models.FinanceStatementTokenSecretKey); err != nil {
+		if token, err = self.worker.financeJobs().StatementToken(tx, source); err != nil {
 			t.Fatalf("statementSecret: %s", err)
 		}
 	})
@@ -622,14 +621,9 @@ func TestRefusedTransactionRowsLeaveTheLastImport(t *testing.T) {
 	if lastBefore == nil || before.LastRunAt == nil {
 		t.Fatalf("the file's import was not recorded: %+v", before)
 	}
-	result := &models.FinanceStatementImport{
-		ImportedAt: time.Now(), StatementImportOrigin: models.StatementImportOriginTransactionRows, StatementFileNames: []string{},
-		FinanceAccountIDs: []string{}, FinanceAccountNames: []string{},
-	}
-	builds := []statementBuild{{statementName: "the transactions", build: func(db.Transaction, *models.AgentKnowledgeSource, []byte, []finance.ExistingStatementAccount) (*finance.StatementImport, error) {
-		return nil, fmt.Errorf("%w: the number ending 0042 could be any of two accounts", finance.ErrTransactionRowsRefused)
-	}}}
-	if _, err := fixture.worker.importStatements(t.Context(), fixture.agent, fixture.owner, before, result, nil, builds, "", ""); !errors.Is(err, finance.ErrTransactionRowsRefused) {
+	// The account from the preview is gone by the time the source is locked.
+	check := &finance.TransactionRowsCheck{FinanceAccountID: "removed-account"}
+	if _, err := fixture.worker.financeJobs().ImportPreviewedTransactionRows(t.Context(), fixture.agent, fixture.owner, before, check, ""); !errors.Is(err, finance.ErrTransactionRowsRefused) {
 		t.Fatalf("a refusal under the lock answered %v", err)
 	}
 	after := fixture.statementSource(t)

@@ -17,11 +17,11 @@ import (
 // opening.
 func TestTaxDocumentToken(t *testing.T) {
 	fixture := newFinanceFixture(t, "")
-	token, err := fixture.worker.taxDocumentToken(t.Context(), fixture.agent, false)
+	token, err := fixture.worker.financeJobs().TaxDocumentToken(t.Context(), fixture.agent, false)
 	if err != nil || len(token) != 16 || strings.ToLower(token) != token {
 		t.Fatalf("token %q %v", token, err)
 	}
-	again, err := fixture.worker.taxDocumentToken(t.Context(), fixture.agent, false)
+	again, err := fixture.worker.financeJobs().TaxDocumentToken(t.Context(), fixture.agent, false)
 	if err != nil || again != token {
 		t.Fatalf("asked again, the same token: %q %v", again, err)
 	}
@@ -45,7 +45,7 @@ func TestTaxDocumentToken(t *testing.T) {
 	if isOpen(&models.Mailbox{ID: "mailbox-two", UserID: "somebody-else"}, token) {
 		t.Error("the token opens somebody else's mailbox")
 	}
-	renewed, err := fixture.worker.taxDocumentToken(t.Context(), fixture.agent, true)
+	renewed, err := fixture.worker.financeJobs().TaxDocumentToken(t.Context(), fixture.agent, true)
 	if err != nil || renewed == token || !isOpen(mailbox, renewed) || isOpen(mailbox, token) {
 		t.Errorf("regenerated %q: the new one opens and the old one does not (%v)", renewed, err)
 	}

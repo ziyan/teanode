@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.4] - 2026-12-30
+
+### Fixed
+
+- Spending categorization respects the model budget even when a decision model runs first. Bank sync and link repair discard credentials echoed by a provider. (#1022)
+
 ## [0.263.3] - 2026-12-30
 
 ### Fixed

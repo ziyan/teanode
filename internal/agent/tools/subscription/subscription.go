@@ -11,6 +11,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/agent/tools/mailbox"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -141,10 +142,10 @@ func runSubscription(ctx context.Context, call *tools.Call) (*tools.Result, erro
 		return result, nil
 	}
 	if strings.TrimSpace(arguments.Key) == "" {
-		return nil, fmt.Errorf("%s needs the list's key", arguments.Action)
+		return nil, errorprefix.Errorf("subscription: %s needs the list's key", arguments.Action)
 	}
 	if len(targets) != 1 {
-		return nil, fmt.Errorf("say which mailbox")
+		return nil, errorprefix.Errorf("subscription: say which mailbox")
 	}
 	view := targets[0]
 	var discard map[string]any
@@ -158,7 +159,7 @@ func runSubscription(ctx context.Context, call *tools.Call) (*tools.Result, erro
 		return result, nil
 	case "leave":
 		if !call.Confirmed {
-			return nil, fmt.Errorf("leaving a list asks the sender to stop and needs the person's confirmation")
+			return nil, errorprefix.Errorf("subscription: leaving a list asks the sender to stop and needs the person's confirmation")
 		}
 		var result struct {
 			UnsubscribeMailboxSubscription models.MailboxSubscription `json:"UnsubscribeMailboxSubscription"`
@@ -170,6 +171,6 @@ func runSubscription(ctx context.Context, call *tools.Call) (*tools.Result, erro
 		answer.Note = "left " + result.UnsubscribeMailboxSubscription.Name
 		return answer, nil
 	default:
-		return nil, fmt.Errorf("%q is not list, mute, unmute or leave", arguments.Action)
+		return nil, errorprefix.Errorf("subscription: %q is not list, mute, unmute or leave", arguments.Action)
 	}
 }

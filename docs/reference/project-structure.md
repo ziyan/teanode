@@ -99,6 +99,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/voice` | Streams speech between a person and their agent. |
 | `internal/voicemessage` | Converts a voice message to playable audio and measures its waveform. |
 | `internal/recording` | Stores recordings, transcripts and related evidence separately from chat commands. |
+| `internal/recordingjobs` | Transcribes recordings, curates speakers and prepares summaries and knowledge for the agent. |
 | `internal/linkpreview` | Reads page metadata and prepares the image for a link card. |
 | `internal/avatar` | Crops uploaded profile pictures and removes metadata. |
 | `internal/picture` | Decodes, orients, resizes and encodes images. |
@@ -112,6 +113,7 @@ Fixtures, standalone scripts and third-party dependencies have no row.
 | `internal/finance` | Talks to financial data providers and downloads exchange rates. |
 | `internal/finance/ofx` | Reads bank and card statements in OFX, QFX and QBO files. |
 | `internal/finance/rates` | Updates stored exchange rates and converts amounts between currencies. |
+| `internal/financejobs` | Syncs bank accounts, categorizes spending and processes statements, receipts and tax documents. |
 | `internal/budget` | Projects spending, income and savings and records candidates for budget alerts. |
 | `internal/passwords` | Implements the shared password vault format, passkeys, one-time codes and imports. |
 | `internal/search` | Searches across the records a person may read. |

@@ -22,6 +22,7 @@ import (
 	"github.com/ziyan/teanode/internal/llm"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recording"
+	"github.com/ziyan/teanode/internal/recordingjobs"
 	"github.com/ziyan/teanode/internal/storage"
 )
 
@@ -324,7 +325,7 @@ func liveSpeechWave(durationMS int64, toneStep float64) []byte {
 			binary.LittleEndian.PutUint16(samples[sampleIndex*2:], uint16(int16(4000*math.Sin(float64(sampleIndex)*toneStep))))
 		}
 	}
-	return recordingReferenceWave(samples)
+	return recordingjobs.ReferenceWave(samples)
 }
 
 // addPiece uploads the next piece of the capture, starting gapMS after the
@@ -364,7 +365,7 @@ func (self *liveRecordingFixture) queue(media *models.RecordingMedia) *models.Re
 	var transcriptRun *models.RecordingTranscriptRun
 	dbtest.RunTransactionOn(self.test, self.database, func(transaction db.Transaction) {
 		var err error
-		transcriptRun, err = self.worker.QueueRecordingTranscription(transaction, self.userId, media.ID, "initial", false)
+		transcriptRun, err = self.worker.Recordings().QueueRecordingTranscription(transaction, self.userId, media.ID, "initial", false)
 		if err != nil {
 			self.test.Fatal(err)
 		}
@@ -396,7 +397,7 @@ func (self *liveRecordingFixture) execute(transcriptRun *models.RecordingTranscr
 // to stop the server in the middle of a request.
 func (self *liveRecordingFixture) executeIn(ctx context.Context, transcriptRun *models.RecordingTranscriptRun) error {
 	run := &Run{Job: self.claimedJobs[transcriptRun.ID], Agent: self.assistant, Owner: self.owner, settings: self.worker.settings}
-	return self.worker.runRecording(ctx, run)
+	return self.worker.handlerFor(models.AgentJobRecording)(ctx, run)
 }
 
 // finishJob records how a claimed job ended, the way the worker does, so a
@@ -436,7 +437,7 @@ func (self *liveRecordingFixture) queueWithoutClaim(media *models.RecordingMedia
 	var transcriptRun *models.RecordingTranscriptRun
 	dbtest.RunTransactionOn(self.test, self.database, func(transaction db.Transaction) {
 		var err error
-		transcriptRun, err = self.worker.QueueRecordingTranscription(transaction, self.userId, media.ID, "initial", false)
+		transcriptRun, err = self.worker.Recordings().QueueRecordingTranscription(transaction, self.userId, media.ID, "initial", false)
 		if err != nil {
 			self.test.Fatal(err)
 		}

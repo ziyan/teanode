@@ -8,6 +8,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // sharingRun is a run that is, or is not, a conversation the person started
@@ -89,6 +90,9 @@ func TestSharedRecordingsAreReadOnlyInAConversationThePersonStarted(test *testin
 				if !allowed.isAllowed {
 					if err == nil || result != nil {
 						test.Fatalf("the read was not refused: %+v", result)
+					}
+					if err.Error() != "recording: "+sharedRecordingRefusal || errorprefix.ForPerson(err) != sharedRecordingRefusal {
+						test.Fatalf("the refusal changed: %v", err)
 					}
 					if len(operations.documents) != 0 {
 						test.Fatalf("a refused read still asked the server: %v", operations.documents)

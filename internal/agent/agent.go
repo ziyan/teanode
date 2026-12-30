@@ -15,6 +15,7 @@ import (
 	_ "github.com/ziyan/teanode/internal/agent/tools/all"
 	"github.com/ziyan/teanode/internal/call"
 	"github.com/ziyan/teanode/internal/codingteam"
+	"github.com/ziyan/teanode/internal/recordingjobs"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -146,34 +147,32 @@ type Agent struct {
 
 	// operations makes the API as a person, for runs nobody started from
 	// a request; lastScavenge is when old rows were last swept.
-	operations                           OperationsFactory
-	lastScavenge                         time.Time
-	lastRecordingSummaryId               string
-	lastRecordingMediaId                 string
-	lastRecordingReferenceReconciliation time.Time
-	lastDescribe                         time.Time
-	lastQuietCompaction                  time.Time
-	lastPriceCheck                       time.Time
-	lastStorageSample                    time.Time
-	lastPlaceNaming                      time.Time
-	memory                               *memoryjobs.Worker
-	lastIngest                           time.Time
-	lastDream                            time.Time
-	lastSpeak                            time.Time
-	tripLooks                            map[string]*tripLook
-	tripLooksMutex                       sync.Mutex
-	lastWatch                            time.Time
-	lastFollowUpSweep                    time.Time
-	lastFollowUpBackfill                 time.Time
-	lastLocationJournal                  time.Time
-	lastPhotoReading                     time.Time
-	lastPhotoDocumentBackfill            time.Time
-	photoDocumentBackfills               map[string]*photoDocumentBackfillProgress
-	lastJournalRefresh                   time.Time
-	lastJournalEveningQuestion           time.Time
-	lastVoiceMessageSweep                time.Time
-	lastVoiceMessageHold                 time.Time
-	lastCatchUpSweep                     time.Time
+	operations                 OperationsFactory
+	lastScavenge               time.Time
+	recordings                 *recordingjobs.Worker
+	lastDescribe               time.Time
+	lastQuietCompaction        time.Time
+	lastPriceCheck             time.Time
+	lastStorageSample          time.Time
+	lastPlaceNaming            time.Time
+	memory                     *memoryjobs.Worker
+	lastIngest                 time.Time
+	lastDream                  time.Time
+	lastSpeak                  time.Time
+	tripLooks                  map[string]*tripLook
+	tripLooksMutex             sync.Mutex
+	lastWatch                  time.Time
+	lastFollowUpSweep          time.Time
+	lastFollowUpBackfill       time.Time
+	lastLocationJournal        time.Time
+	lastPhotoReading           time.Time
+	lastPhotoDocumentBackfill  time.Time
+	photoDocumentBackfills     map[string]*photoDocumentBackfillProgress
+	lastJournalRefresh         time.Time
+	lastJournalEveningQuestion time.Time
+	lastVoiceMessageSweep      time.Time
+	lastVoiceMessageHold       time.Time
+	lastCatchUpSweep           time.Time
 
 	// journalWeather asks the weather service for a day's weather: Open-Meteo,
 	// through the server's safe outbound client. A test hands in its own.
@@ -399,10 +398,7 @@ func New(settings *Settings) *Agent {
 	self.memory = self.newMemoryJobs()
 	self.Register(models.AgentJobRemember, self.runRemember)
 	self.Register(models.AgentJobIngest, self.runIngest)
-	self.Register(models.AgentJobRecording, self.runRecording)
-	self.Register(models.AgentJobRecordingSummary, self.runRecordingSummary)
-	self.Register(models.AgentJobRecordingTerms, self.runRecordingTerms)
-	self.Register(models.AgentJobRecordingKnowledge, self.runRecordingKnowledge)
+	self.registerRecordingJobs()
 	self.Register(models.AgentJobDream, self.runDream)
 	self.Register(models.AgentJobSpeakFirst, self.runSpeakFirst)
 	self.Register(models.AgentJobEvaluate, self.runEvaluation)
@@ -586,7 +582,7 @@ func (self *Agent) tick(ctx context.Context) error {
 
 func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	configuration := self.settings.Configuration()
-	self.reconcileRecordingReferences(ctx, now)
+	self.recordings.ReconcileReferences(ctx, now)
 	// Places are named whether or not the agent is on: they are the
 	// person's, and naming them asks a provider, not a model.
 	self.namePlacesInBackground(ctx, now)
@@ -616,10 +612,10 @@ func (self *Agent) tickAt(ctx context.Context, now time.Time) error {
 	self.checkPricesInBackground(ctx, now)
 	self.memory.QueueRemembering(ctx, now)
 	self.queueIngestion(ctx, now)
-	self.queueRecordings(ctx)
-	self.queueRecordingSummaries(ctx)
-	self.queueRecordingSpeakerCuration(ctx)
-	self.queueRecordingKnowledgeSync(ctx)
+	self.recordings.QueueTranscriptions(ctx)
+	self.recordings.QueueSummaries(ctx)
+	self.recordings.QueueSpeakerCuration(ctx)
+	self.recordings.QueueKnowledgeSync(ctx)
 	self.queueDreaming(ctx, now)
 	self.queueSpeakingFirst(ctx, now)
 	self.queueWatching(ctx, now)

@@ -55,9 +55,11 @@ func TestRecordingReferenceReconciliationContinuesWithAgentDisabled(test *testin
 	configuration := config.Default()
 	configuration.Agent.Enabled = false
 	database := &recordingReconciliationDatabase{}
-	worker := &Agent{settings: &Settings{Database: database, Configuration: func() *config.Configuration { return configuration }}}
+	worker := New(&Settings{Database: database, Configuration: func() *config.Configuration { return configuration }})
 	now := time.Now()
 	for _, tickTime := range []time.Time{now, now.Add(5 * time.Second), now.Add(time.Minute)} {
+		// Only the recording sweep is due in this fixture.
+		worker.lastStorageSample, worker.lastPlaceNaming = tickTime, tickTime
 		if err := worker.TickAt(test.Context(), tickTime); err != nil {
 			test.Fatal(err)
 		}
