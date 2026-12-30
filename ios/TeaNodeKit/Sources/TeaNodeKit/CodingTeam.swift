@@ -221,6 +221,29 @@ public struct CodingProjectQuestion: Decodable, Hashable, Sendable, Identifiable
     }
 }
 
+/// A notification puts a project under the question without a visit to that project.
+public enum CodingQuestionRoute: Hashable, Sendable {
+    case waiting
+    case project(String)
+    case notification(String)
+
+    public var projectId: String? {
+        switch self {
+        case .waiting: nil
+        case .project(let id), .notification(let id): id
+        }
+    }
+
+    public func pagesToRemove(isCurrent: Bool, hasMoreQuestions: Bool, hasAskingSessions: Bool, laterQuestionCount: Int) -> Int {
+        guard isCurrent, !hasMoreQuestions else { return 0 }
+        switch self {
+        case .project: return 1
+        case .notification: return 2
+        case .waiting: return hasAskingSessions || laterQuestionCount > 0 ? 1 : 2
+        }
+    }
+}
+
 public struct CodingQuestionReplyDraft: Sendable {
     private var questionId: String?
     private var answerText = ""
