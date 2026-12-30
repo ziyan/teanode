@@ -28,7 +28,7 @@
         /// The screen a screenshot asks for, nil when it is not one of these.
         static func demo(_ screen: String?) -> CodingTeamRoute? {
             switch screen {
-            case "coding-project", "coding-project-lead", "coding-project-work", "coding-project-loading", "coding-project-return": .project("garden")
+            case "coding-project", "coding-project-lead", "coding-project-work", "coding-project-sessions", "coding-project-loading", "coding-project-return": .project("garden")
             case "coding-agents": .agents("garden")
             case "coding-waiting": .waiting
             case "coding-question": .questions(projectId: nil, firstId: nil)

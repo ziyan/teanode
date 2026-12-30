@@ -32,7 +32,9 @@ struct CodingProjectScreen: View {
                             .accessibilityIdentifier("coding-project-placeholder")
                         ProgressView().frame(maxWidth: .infinity)
                     }
-                } else if Self.isWorkShownAlone {
+                } else if Self.isShownAlone("coding-project-sessions") {
+                    sessionsSection(teamProject)
+                } else if Self.isShownAlone("coding-project-work") {
                     sinceSection(teamProject)
                     workSections
                 } else {
@@ -126,11 +128,11 @@ struct CodingProjectScreen: View {
         }
     }
 
-    /// The tables of its work are at the end of a long page, which a
-    /// screenshot does not reach: one screen of the demo shows them alone.
-    private static var isWorkShownAlone: Bool {
+    /// The sessions and the tables of its work are further down a long page,
+    /// which a screenshot does not reach: a screen of the demo shows each alone.
+    private static func isShownAlone(_ screen: String) -> Bool {
         #if DEBUG
-            DemoServer.screen == "coding-project-work"
+            DemoServer.screen == screen
         #else
             false
         #endif
