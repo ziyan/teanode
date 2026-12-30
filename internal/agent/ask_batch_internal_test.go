@@ -37,14 +37,17 @@ type callTimes struct {
 }
 
 func newCallTimes() *callTimes {
-	return &callTimes{started: map[string]time.Time{}, ended: map[string]time.Time{}, canceled: map[string]bool{}, startedCalls: make(chan string, 16)}
+	return &callTimes{started: map[string]time.Time{}, ended: map[string]time.Time{}, canceled: map[string]bool{}}
 }
 
 func (self *callTimes) start(id string) {
 	self.mutex.Lock()
 	defer self.mutex.Unlock()
 	self.started[id] = time.Now()
-	self.startedCalls <- id
+	select {
+	case self.startedCalls <- id:
+	default:
+	}
 }
 
 func (self *callTimes) end(id string, isCanceled bool) {
@@ -215,6 +218,7 @@ func TestStopCancelsTheWholeBatch(t *testing.T) {
 	defer closeDatabase()
 
 	times := newCallTimes()
+	times.startedCalls = make(chan string, 3)
 	worker, run, conversation := batchWorld(t, database,
 		[]string{callsRound([2]string{"call_a", "pond_look"}, [2]string{"call_b", "pond_look"}, [2]string{"call_c", "pond_look"}), saidByModel("Never said.")},
 		slowTool("pond_look", RiskRead, time.Minute, times))

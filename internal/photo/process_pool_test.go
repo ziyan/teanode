@@ -186,6 +186,11 @@ func TestNoMoreThanTwoPhotosAreWorkedOnAtOnce(test *testing.T) {
 	if peak := reader.peakCount(); peak != 2 {
 		test.Fatalf("at most %d photos were worked on at once, want exactly 2", peak)
 	}
+	select {
+	case callNumber := <-reader.entered:
+		test.Fatalf("photo %d started while two were held", callNumber)
+	case <-time.After(150 * time.Millisecond):
+	}
 	releaseOnce.Do(func() { close(release) })
 	select {
 	case err := <-finished:
