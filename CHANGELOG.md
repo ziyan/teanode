@@ -6,6 +6,12 @@ Notable changes to TeaNode. The format follows
 
 ## [Unreleased]
 
+## [0.263.10] - 2026-12-30
+
+### Fixed
+
+- Photo preview repair no longer scans the whole library every minute when nothing has changed. (#1045)
+
 ## [0.263.9] - 2026-12-30
 
 ### Fixed
