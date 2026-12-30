@@ -43,6 +43,23 @@ const project = (id: string, name: string, progress: number | null, headline: st
     : { mergedTodayCount: 0, openCount: 1, failingCount: 0 },
   pictureUrl: id === 'garden' ? '/assets/demo-garden.svg' : '',
 })
+const ago = (hours: number) => new Date(now.getTime() - hours * 60 * 60_000).toISOString()
+const work = (state: string, itemNumber: number, title: string, hours: number, sessionName = '', more: object = {}) => ({
+  teamWorkState: state, itemLabel: `#${itemNumber}`, itemTitle: title, itemUrl: `https://git.example.com/garden/${itemNumber}`,
+  isChange: state !== 'not_started', isDraft: false, hasConflict: false, changeChecksState: '',
+  updatedAt: ago(hours), mergedAt: state === 'merged' ? ago(hours) : null,
+  sessionName, computerName: sessionName ? 'desk' : '', paneId: sessionName ? `workspace:${sessionName}` : '', ...more,
+})
+const workItems = [
+  work('merged', 41, 'The paths are laid and open', 0.4, 'Paths'),
+  work('merged', 39, 'The pond keeps its water through a dry week, and says so when it is low', 3, 'Pond'),
+  work('merged', 38, 'Seed list for spring', 26),
+  work('merging', 44, 'Lamps along the main path', 0.1, 'Paths', { changeChecksState: 'running' }),
+  work('open', 43, 'Move the greenhouse to the sunny side', 1, 'Greenhouse', { isDraft: true, changeChecksState: 'failed', hasConflict: true }),
+  work('open', 42, 'A bench by the pond', 5, 'Pond', { changeChecksState: 'passed' }),
+  work('in_work', 36, 'Water the beds before sunrise', 8, 'Greenhouse'),
+  ...Array.from({ length: 10 }, (_, index) => work('not_started', 20 + index, `Bed ${index + 1}: choose what grows there`, 30 + index * 40)),
+]
 const garden = project('garden', 'Garden', 0.6,
   'Paths are laid. The greenhouse is moving, and the gate waits for you.', [
     { stepLabel: 'Paths', stepState: 'done' }, { stepLabel: 'Pond', stepState: 'done' },
@@ -120,7 +137,7 @@ window.fetch = async (input, options) => {
   let data: Record<string, unknown> = {}
   if (query.includes('GetCodingTeam')) data = { GetCodingTeam: team }
   else if (query.includes('GetCodingProject')) data = { GetCodingProject: {
-    teamProject: garden, sinceAt: since, workItems: [], workFailures: [], isWorkTruncated: false,
+    teamProject: garden, sinceAt: since, workItems, workFailures: [], isWorkTruncated: false,
     metGoalSessionNames: [], answeredPromptCount: 0,
     activity: { activityStartsAt: since, activityStepMinutes: 30,
       workingSessionCounts: [1, 1, 2, 2, 3, 2, 3], mergedAts: [now.toISOString()] },

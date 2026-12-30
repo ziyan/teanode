@@ -20,6 +20,7 @@ import { IconButton } from './iconButton'
 import { HandOffIcon, MoreIcon } from './icons'
 import { Markdown } from './markdown'
 import { MenuButton } from './menuButton'
+import { RelativeTime } from './relativeTime'
 import { useToast } from './toast'
 import { useVisiblePolling } from './visiblePolling'
 
@@ -221,8 +222,11 @@ export interface TeamWorkItem {
   isDraft: boolean
   hasConflict: boolean
   changeChecksState: '' | 'passed' | 'failed' | 'running'
+  updatedAt: string | null
+  mergedAt: string | null
   sessionName: string
   computerName: string
+  paneId: string
 }
 
 export interface CodingProjectRead {
@@ -280,7 +284,7 @@ export const CODING_TEAM_DOCUMENTS = {
   GetCodingProject: `query ($project: String!, $since: DateTime, $isKeptWorkEnough: Boolean!) {
     GetCodingProject(project: $project, since: $since, isKeptWorkEnough: $isKeptWorkEnough) {
     teamProject { ${TEAM_PROJECT_FIELDS} } sinceAt workItems { teamWorkState itemLabel itemTitle itemUrl isChange isDraft hasConflict
-      changeChecksState sessionName computerName } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount
+      changeChecksState updatedAt mergedAt sessionName computerName paneId } workFailures isWorkTruncated metGoalSessionNames answeredPromptCount
       activity { activityStartsAt activityStepMinutes workingSessionCounts mergedAts } } }`,
   ListCodingPrompts: `query ($project: String!, $limit: Int, $offset: Int) {
     ListCodingPrompts(project: $project, limit: $limit, offset: $offset) { totalCount
@@ -575,7 +579,7 @@ export function TeamQuestionRow({
   // Told whether the question was dealt with, or refused.
   onDone: (isDealtWith: boolean) => void
 }) {
-  const { t, language } = useTranslation()
+  const { t } = useTranslation()
   const toast = useToast()
   const [isBusy, setBusy] = useState(false)
   const [isReplying, setReplying] = useState(false)
@@ -619,13 +623,14 @@ export function TeamQuestionRow({
             questionLabel,
             isProjectNamed ? teamQuestion.projectName : '',
             [question.askerName, question.askerComputerName].filter(Boolean).join(', '),
-            shortMomentText(question.createdAt, language),
-            question.suggestedAnswer && question.answerOptions.length > 0
-              ? t('coding.suggested', { answer: question.suggestedAnswer })
-              : '',
           ]
             .filter(Boolean)
-            .join(' · ')}
+            .map((text) => `${text} · `)
+            .join('')}
+          <RelativeTime value={question.createdAt} />
+          {question.suggestedAnswer && question.answerOptions.length > 0
+            ? ` · ${t('coding.suggested', { answer: question.suggestedAnswer })}`
+            : null}
         </p>
       </div>
       <div className="coding-question-answers">
@@ -851,6 +856,8 @@ function SessionRow({
           <span className="coding-sub muted">
             {[session.computerName, session.paneName].filter(Boolean).join(', ')}
           </span>
+        </td>
+        <td className="shrink">
           {(onAssign || session.goalText || !session.isLead || session.runningSubagentCount > 0) && !session.retiringAssignmentId ? (
             <MenuButton label={t('coding.sessionActions')} icon={<MoreIcon />} className="icon-button"
               render={(close) => <>
@@ -865,7 +872,7 @@ function SessionRow({
       </tr>
       {areAgentsShown ? (
         <tr className="coding-agents-row">
-          <td colSpan={5}>
+          <td colSpan={6}>
             <SessionAgents session={session} />
           </td>
         </tr>
@@ -914,6 +921,9 @@ export function SessionsTable({
             <th>{t('coding.state')}</th>
             <th>{t('coding.running')}</th>
             <th>{t('coding.where')}</th>
+            <th className="shrink">
+              <span className="visually-hidden">{t('coding.sessionActions')}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
