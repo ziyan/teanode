@@ -185,13 +185,12 @@ private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssi
         if (shouldFocusLead) {
             val questionItems = if (hasQuestions) 1 + teamProject.screenQuestionSessions.size + teamProject.shownQuestions.size +
                 (if (teamProject.laterQuestionCount > 0) 1 else 0) else 0
-            listState.scrollToItem(2 + (if (read.activity != null) 1 else 0) + questionItems + (if (hasWork) 1 else 0))
+            listState.scrollToItem(2 + (if (read.activity != null) 1 else 0) + questionItems + (if (open.isNotEmpty()) 1 else 0))
         }
     }
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "status") { CodingProjectStatus(teamProject, showNext = true, showPicture = true) }
         read.activity?.let { activity -> item(key = "activity") { CodingProjectActivityGraph(activity) } }
-        item(key = "since") { SinceCard(read) }
         if (hasQuestions) {
             item(key = "waiting") {
                 Text(
@@ -208,6 +207,12 @@ private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssi
                 item(key = "later") { MutedText(pluralStringResource(R.plurals.coding_team_later, laterCount, laterCount), Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
             }
         }
+        item(key = "sessions") {
+            TeamCard(stringResource(R.string.coding_team_sessions)) { TeamSessionRows(teamProject.sessions, observedAt, actions, canRetire = true) }
+        }
+        if (open.isNotEmpty()) item(key = "assignments") { AssignmentsCard(open, actions) }
+        item(key = "lead") { AskLeadCard(project.id, project.commonQuestions, project.leadPaneId.isNotEmpty(), teamProject.lead, actions, shouldFocusLead) }
+        item(key = "since") { SinceCard(read) }
         if (hasWork) {
             item(key = "work") {
                 WorkCard(read, openStates.split(",")) { state ->
@@ -215,11 +220,6 @@ private fun ProjectContent(read: CodingProjectRead, assignments: List<CodingAssi
                     openStates = (if (state in states) states - state else states + state).joinToString(",")
                 }
             }
-        }
-        item(key = "lead") { AskLeadCard(project.id, project.commonQuestions, project.leadPaneId.isNotEmpty(), teamProject.lead, actions, shouldFocusLead) }
-        if (open.isNotEmpty()) item(key = "assignments") { AssignmentsCard(open, actions) }
-        item(key = "sessions") {
-            TeamCard(stringResource(R.string.coding_team_sessions)) { TeamSessionRows(teamProject.sessions, observedAt, actions, canRetire = true) }
         }
     }
 }

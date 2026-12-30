@@ -368,6 +368,40 @@ export function CodingProjectPage() {
         {project.nextText ? <p>{t('coding.nextText', { text: project.nextText })}</p> : null}
         <ProjectActivityGraph activity={projectRead.activity} />
       </section>
+      {screenQuestions.length > 0 || teamProject.shownQuestions.length > 0 || teamProject.laterQuestionCount > 0 ? (
+        <section className="card coding-card" aria-label={t('coding.waitingOnYou')}>
+          <h3>{t('coding.waitingOnYou')}</h3>
+          {screenQuestions.map((session) => (
+            <ScreenQuestion key={sessionKeyOf(session)} session={session} onDone={reload} />
+          ))}
+          {teamProject.shownQuestions.map((teamQuestion) => (
+            <TeamQuestionRow
+              key={teamQuestion.question.id}
+              teamQuestion={teamQuestion}
+              isProjectNamed={false}
+              onDone={reload}
+            />
+          ))}
+          {teamProject.laterQuestionCount > 0 ? (
+            <p className="muted coding-card-foot">
+              {plural(teamProject.laterQuestionCount, { one: 'coding.laterOne', other: 'coding.laterOther' })}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      <section className="card coding-card" aria-label={t('coding.sessions')}>
+        <h3>{t('coding.sessions')}</h3>
+        <SessionsTable sessions={sessions} observedAt={team.observedAt} onChanged={reload}
+          onAssign={(session, isHandoff) => setAssignStart(isHandoff
+            ? { isHandoff: true, sourceKey: sessionKeyOf(session) }
+            : { targetKey: sessionKeyOf(session) })} />
+      </section>
+      <AssignmentsCard
+        assignments={team.assignments.filter((assignment) => sessionKeys.has(sessionKeyOf(assignment)))}
+        onChanged={reload}
+      />
+      <AskTheLead project={project} lead={sessions.find((session) => session.isLead)} onAsked={reload} />
       <section className="card coding-card" aria-label={t('coding.sinceYouLooked')}>
         <div className="coding-card-head">
           <h3>{t('coding.sinceYouLooked')}</h3>
@@ -400,42 +434,7 @@ export function CodingProjectPage() {
           </div>
         ) : null}
       </section>
-
-      {screenQuestions.length > 0 || teamProject.shownQuestions.length > 0 || teamProject.laterQuestionCount > 0 ? (
-        <section className="card coding-card" aria-label={t('coding.waitingOnYou')}>
-          <h3>{t('coding.waitingOnYou')}</h3>
-          {screenQuestions.map((session) => (
-            <ScreenQuestion key={sessionKeyOf(session)} session={session} onDone={reload} />
-          ))}
-          {teamProject.shownQuestions.map((teamQuestion) => (
-            <TeamQuestionRow
-              key={teamQuestion.question.id}
-              teamQuestion={teamQuestion}
-              isProjectNamed={false}
-              onDone={reload}
-            />
-          ))}
-          {teamProject.laterQuestionCount > 0 ? (
-            <p className="muted coding-card-foot">
-              {plural(teamProject.laterQuestionCount, { one: 'coding.laterOne', other: 'coding.laterOther' })}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-
       <WhatIsLeft read={projectRead} />
-      <AskTheLead project={project} lead={sessions.find((session) => session.isLead)} onAsked={reload} />
-      <AssignmentsCard
-        assignments={team.assignments.filter((assignment) => sessionKeys.has(sessionKeyOf(assignment)))}
-        onChanged={reload}
-      />
-      <section className="card coding-card" aria-label={t('coding.sessions')}>
-        <h3>{t('coding.sessions')}</h3>
-        <SessionsTable sessions={sessions} observedAt={team.observedAt} onChanged={reload}
-          onAssign={(session, isHandoff) => setAssignStart(isHandoff
-            ? { isHandoff: true, sourceKey: sessionKeyOf(session) }
-            : { targetKey: sessionKeyOf(session) })} />
-      </section>
 
       {isOpening ? (
         <HerdrOpenDialog

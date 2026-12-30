@@ -42,12 +42,12 @@ struct CodingProjectScreen: View {
                             CodingProjectActivityView(activity: activity)
                         }
                     }
-                    sinceSection(teamProject)
                     waitingSection(teamProject)
-                    workSections
-                    leadSection(teamProject)
-                    assignmentsSection(teamProject)
                     sessionsSection(teamProject)
+                    assignmentsSection(teamProject)
+                    leadSection(teamProject)
+                    sinceSection(teamProject)
+                    workSections
                 }
             } else {
                 Section {
