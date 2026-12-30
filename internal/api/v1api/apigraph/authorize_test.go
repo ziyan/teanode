@@ -4,7 +4,9 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -180,62 +182,119 @@ var unauthenticated = map[string]string{
 // than a quiet hole through which anybody on the internet reads the mail.
 func TestEveryOperationAuthorizes(t *testing.T) {
 	t.Parallel()
-
-	// Every .go file in this directory, read directly. ParseDir is deprecated
-	// for not honoring build tags; there are none here, and reading the files
-	// is clearer than pulling in the packages loader for one test.
-	names, err := filepath.Glob("*.go")
+	findings, checked, err := inspectResolverAuthorizations(".")
 	if err != nil {
-		t.Fatalf("cannot list the package: %s", err)
+		t.Fatal(err)
 	}
-
-	fileSet := token.NewFileSet()
-	checked := 0
-	for _, name := range names {
-		if strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		file, err := parser.ParseFile(fileSet, name, nil, 0)
-		if err != nil {
-			t.Fatalf("cannot parse %s: %s", name, err)
-		}
-
-		{
-			for _, declaration := range file.Decls {
-				function, ok := declaration.(*ast.FuncDecl)
-				if !ok || !isGraphResolver(function) {
-					continue
-				}
-				// Not part of the schema: it registers the routes.
-				if function.Name.Name == "AddRoutes" {
-					continue
-				}
-				checked++
-
-				operation := function.Name.Name
-				if reason, ok := unauthenticated[operation]; ok {
-					if callsAuthorizing(function) && operation != "ChangePassword" {
-						t.Errorf("%s is listed as unauthenticated (%s) but does authorize; "+
-							"remove it from the list", operation, reason)
-					}
-					continue
-				}
-				if !callsAuthorizing(function) {
-					t.Errorf("%s does not authorize the caller. Every resolver must call "+
-						"one of the require helpers, because the GraphQL endpoint is "+
-						"reachable without a session. If it is genuinely safe to leave open, "+
-						"add it to unauthenticated with the reason.", operation)
-				}
-			}
-		}
+	for _, finding := range findings {
+		t.Error(finding)
 	}
-
-	// A parser that silently matched nothing would make this test pass while
-	// checking nothing at all.
 	if checked < 40 {
 		t.Errorf("only found %d resolvers, which is too few; the test is not looking where it thinks", checked)
 	}
 	t.Logf("checked %d resolvers", checked)
+}
+
+func TestResolverAuthorizationGuardRejectsUncoveredOperation(t *testing.T) {
+	t.Parallel()
+	findings, _, err := inspectResolverAuthorizations(filepath.Join("testdata", "unauthorized"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(findings, "\n")
+	if !strings.Contains(joined, "ReadInventedRecord does not authorize the caller") ||
+		!strings.Contains(joined, "ReadInventedRecord is not covered by the schema") ||
+		!strings.Contains(joined, "empty has no covered resolver operations") {
+		t.Fatalf("the fixture escaped the resolver guard: %v", findings)
+	}
+}
+
+func schemaOperations() map[string]bool {
+	operations := make(map[string]bool)
+	for _, surface := range []reflect.Type{
+		reflect.TypeOf((*Query)(nil)).Elem(),
+		reflect.TypeOf((*Mutation)(nil)).Elem(),
+		reflect.TypeOf((*Subscription)(nil)).Elem(),
+	} {
+		for index := 0; index < surface.NumMethod(); index++ {
+			operations[surface.Method(index).Name] = true
+		}
+	}
+	return operations
+}
+
+func inspectResolverAuthorizations(root string) ([]string, int, error) {
+	operations := schemaOperations()
+	fileSet := token.NewFileSet()
+	var findings []string
+	checked := 0
+	packageMethods := make(map[string]int)
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkError error) error {
+		if walkError != nil {
+			return walkError
+		}
+		if entry.IsDir() {
+			if path != root && (entry.Name() == "testdata" || strings.HasPrefix(entry.Name(), ".")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		relativeDirectory, err := filepath.Rel(root, filepath.Dir(path))
+		if err != nil {
+			return err
+		}
+		if relativeDirectory != "." {
+			if _, hasPackage := packageMethods[relativeDirectory]; !hasPackage {
+				packageMethods[relativeDirectory] = 0
+			}
+		}
+		file, err := parser.ParseFile(fileSet, path, nil, 0)
+		if err != nil {
+			return err
+		}
+		for _, declaration := range file.Decls {
+			function, ok := declaration.(*ast.FuncDecl)
+			if !ok || !function.Name.IsExported() || function.Recv == nil {
+				continue
+			}
+			if relativeDirectory == "." && !isGraphResolver(function) {
+				continue
+			}
+			if function.Name.Name == "AddRoutes" && relativeDirectory == "." {
+				continue
+			}
+			if relativeDirectory != "." {
+				packageMethods[relativeDirectory]++
+			}
+			checked++
+			operation := function.Name.Name
+			if relativeDirectory != "." && !operations[operation] {
+				findings = append(findings, operation+" is not covered by the schema")
+			}
+			if reason, ok := unauthenticated[operation]; ok {
+				if callsAuthorizing(function) && operation != "ChangePassword" {
+					findings = append(findings, operation+" is listed as unauthenticated ("+reason+") but does authorize; remove it from the list")
+				}
+				continue
+			}
+			if !callsAuthorizing(function) {
+				findings = append(findings, operation+" does not authorize the caller. Every resolver must call one of the require helpers, because the GraphQL endpoint is reachable without a session. If it is genuinely safe to leave open, add it to unauthenticated with the reason.")
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	for directory, count := range packageMethods {
+		if count == 0 {
+			findings = append(findings, directory+" has no covered resolver operations")
+		}
+	}
+	return findings, checked, nil
 }
 
 // isGraphResolver reports whether a function is an exported method on *graph,

@@ -22,12 +22,7 @@ import (
 // forgetting to check it is a failure of this test rather than a silence.
 func TestClientDocumentsMatchTheSchema(test *testing.T) {
 	test.Parallel()
-
-	component, err := New(nil, nil, nil, nil, nil, nil, nil, nil, nil, &api.Settings{})
-	if err != nil {
-		test.Fatalf("the schema does not build: %s", err)
-	}
-	schema := component.(*graph).schema
+	schema := buildSchemaForValidation(test)
 
 	documents := map[string]string{
 		"ListHealthTypes":                     client.DocumentListHealthTypes,
