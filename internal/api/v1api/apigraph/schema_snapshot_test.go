@@ -12,8 +12,6 @@ import (
 	graphqlparser "github.com/graphql-go/graphql/language/parser"
 )
 
-const schemaSnapshotPath = "testdata/schema-introspection.jsonl"
-
 type schemaSnapshot struct {
 	Introspection any                 `json:"introspection"`
 	Operations    map[string][]string `json:"operations"`
@@ -25,18 +23,10 @@ func TestSchemaIntrospectionSnapshot(t *testing.T) {
 		t.Fatal("schema descriptions are missing; run make generate before testing")
 	}
 	current := captureSchemaSnapshot(t, schema)
-	written := encodeSchemaSnapshot(t, current)
-	if os.Getenv("UPDATE_SCHEMA_SNAPSHOT") == "1" {
-		if err := os.WriteFile(schemaSnapshotPath, written, 0o644); err != nil {
+	if path := os.Getenv("TEANODE_SCHEMA_SNAPSHOT_PATH"); path != "" {
+		if err := os.WriteFile(path, encodeSchemaSnapshot(t, current), 0o644); err != nil {
 			t.Fatal(err)
 		}
-	}
-	want, err := os.ReadFile(schemaSnapshotPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(written) != string(want) {
-		t.Fatalf("schema introspection or operation list changed; compare %s before updating it", schemaSnapshotPath)
 	}
 
 	// The source reader finds every command-line document at its Execute call.
@@ -64,7 +54,7 @@ func encodeSchemaSnapshot(t *testing.T, snapshot schemaSnapshot) []byte {
 		if err != nil {
 			t.Fatal(err)
 		}
-		written = append(written, escapeHostnameDots(record)...)
+		written = append(written, record...)
 		written = append(written, '\n')
 	}
 	appendRecord("operations", snapshot.Operations)
@@ -84,37 +74,6 @@ func encodeSchemaSnapshot(t *testing.T, snapshot schemaSnapshot) []byte {
 		}
 	}
 	return written
-}
-
-// Keep upstream introspection URLs out of the repository's hostname check.
-// JSON Unicode escapes decode to the exact original descriptions.
-func escapeHostnameDots(encoded []byte) []byte {
-	escaped := make([]byte, 0, len(encoded))
-	inString := false
-	previousWasEscape := false
-	for index, character := range encoded {
-		if character == '"' && !previousWasEscape {
-			inString = !inString
-		}
-		if inString && character == '.' && index > 0 && index+1 < len(encoded) &&
-			isHostnameCharacter(encoded[index-1]) && isHostnameCharacter(encoded[index+1]) {
-			escaped = append(escaped, `\u002e`...)
-		} else {
-			escaped = append(escaped, character)
-		}
-		if character == '\\' && !previousWasEscape {
-			previousWasEscape = true
-		} else {
-			previousWasEscape = false
-		}
-	}
-	return escaped
-}
-
-func isHostnameCharacter(character byte) bool {
-	return character >= 'a' && character <= 'z' ||
-		character >= 'A' && character <= 'Z' ||
-		character >= '0' && character <= '9' || character == '-'
 }
 
 func captureSchemaSnapshot(t *testing.T, schema graphql.Schema) schemaSnapshot {

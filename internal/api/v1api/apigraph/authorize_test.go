@@ -5,10 +5,12 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/graphql-go/graphql"
 )
 
 // authorizing are the helpers that establish the caller may do a thing. Every
@@ -182,7 +184,7 @@ var unauthenticated = map[string]string{
 // than a quiet hole through which anybody on the internet reads the mail.
 func TestEveryOperationAuthorizes(t *testing.T) {
 	t.Parallel()
-	findings, checked, err := inspectResolverAuthorizations(".")
+	findings, checked, err := inspectResolverAuthorizations(".", schemaOperations(buildSchemaForValidation(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,38 +199,43 @@ func TestEveryOperationAuthorizes(t *testing.T) {
 
 func TestResolverAuthorizationGuardRejectsUncoveredOperation(t *testing.T) {
 	t.Parallel()
-	findings, _, err := inspectResolverAuthorizations(filepath.Join("testdata", "unauthorized"))
+	fixtureDirectory := filepath.Join("testdata", "unauthorized")
+	written, err := os.ReadFile(filepath.Join(fixtureDirectory, "schema_operations.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	findings, _, err := inspectResolverAuthorizations(fixtureDirectory, map[string]bool{strings.TrimSpace(string(written)): true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	joined := strings.Join(findings, "\n")
 	if !strings.Contains(joined, "ReadInventedRecord does not authorize the caller") ||
 		!strings.Contains(joined, "ReadInventedRecord is not covered by the schema") ||
+		!strings.Contains(joined, "ReadInventedSchemaOperation has no scanned resolver") ||
 		!strings.Contains(joined, "empty has no covered resolver operations") {
 		t.Fatalf("the fixture escaped the resolver guard: %v", findings)
 	}
 }
 
-func schemaOperations() map[string]bool {
+func schemaOperations(schema graphql.Schema) map[string]bool {
 	operations := make(map[string]bool)
-	for _, surface := range []reflect.Type{
-		reflect.TypeOf((*Query)(nil)).Elem(),
-		reflect.TypeOf((*Mutation)(nil)).Elem(),
-		reflect.TypeOf((*Subscription)(nil)).Elem(),
-	} {
-		for index := 0; index < surface.NumMethod(); index++ {
-			operations[surface.Method(index).Name] = true
+	for _, surface := range []*graphql.Object{schema.QueryType(), schema.MutationType(), schema.SubscriptionType()} {
+		if surface == nil {
+			continue
+		}
+		for operation := range surface.Fields() {
+			operations[operation] = true
 		}
 	}
 	return operations
 }
 
-func inspectResolverAuthorizations(root string) ([]string, int, error) {
-	operations := schemaOperations()
+func inspectResolverAuthorizations(root string, operations map[string]bool) ([]string, int, error) {
 	fileSet := token.NewFileSet()
 	var findings []string
 	checked := 0
 	packageMethods := make(map[string]int)
+	seenOperations := make(map[string]bool)
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkError error) error {
 		if walkError != nil {
 			return walkError
@@ -271,6 +278,7 @@ func inspectResolverAuthorizations(root string) ([]string, int, error) {
 			}
 			checked++
 			operation := function.Name.Name
+			seenOperations[operation] = true
 			if relativeDirectory != "." && !operations[operation] {
 				findings = append(findings, operation+" is not covered by the schema")
 			}
@@ -292,6 +300,11 @@ func inspectResolverAuthorizations(root string) ([]string, int, error) {
 	for directory, count := range packageMethods {
 		if count == 0 {
 			findings = append(findings, directory+" has no covered resolver operations")
+		}
+	}
+	for operation := range operations {
+		if !seenOperations[operation] {
+			findings = append(findings, operation+" has no scanned resolver")
 		}
 	}
 	return findings, checked, nil
