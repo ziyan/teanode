@@ -1,5 +1,10 @@
 package llm
 
+import (
+	"slices"
+	"strings"
+)
+
 // Role is who a message is from.
 type Role string
 
@@ -51,6 +56,24 @@ type ContentPart struct {
 	// For an image: the media type and the bytes.
 	MediaType string
 	Data      []byte
+}
+
+// prepareForWire drops blank text on a copy of a message. A tool call and
+// its answer must both survive even when neither has words.
+func (self *ChatMessage) prepareForWire() bool {
+	if len(self.Parts) > 0 {
+		self.Content = ""
+		isBlank := func(part ContentPart) bool { return part.Type != "image" && strings.TrimSpace(part.Text) == "" }
+		if slices.ContainsFunc(self.Parts, isBlank) {
+			self.Parts = slices.DeleteFunc(slices.Clone(self.Parts), isBlank)
+		}
+	} else if strings.TrimSpace(self.Content) == "" {
+		self.Content = ""
+	}
+	if self.Role == RoleSystem {
+		return self.Text() != ""
+	}
+	return self.Content != "" || len(self.Parts) > 0 || len(self.ToolCalls) > 0 || self.Role == RoleTool
 }
 
 // Text is the message's text: Content, or the text parts joined.
