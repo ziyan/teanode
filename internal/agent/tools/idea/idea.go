@@ -14,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/agent/tools/operator"
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // ideasShown is how many ideas a list answers with when nobody says, and
@@ -114,7 +115,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return listIdeas(ctx, asked)
 	case "get":
 		if ideaId == "" {
-			return nil, fmt.Errorf("get needs idea_id")
+			return nil, errorprefix.Errorf("idea: get needs idea_id")
 		}
 		result, err := operator.Execute(ctx, client.DocumentListAgentIdeas, map[string]any{"ideaIds": []string{ideaId}})
 		if err != nil {
@@ -123,7 +124,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		list, _ := result["ListAgentIdeas"].(map[string]any)
 		ideas, _ := list["ideas"].([]any)
 		if len(ideas) == 0 {
-			return nil, fmt.Errorf("there is no idea %q; list with statuses gives the ids of closed ones too", ideaId)
+			return nil, errorprefix.Errorf("idea: there is no idea %q; list with statuses gives the ids of closed ones too", ideaId)
 		}
 		return tools.JSONResult(withoutEmpty(ideas[0]))
 	case "propose":
@@ -147,7 +148,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return answer, nil
 	case "start":
 		if ideaId == "" {
-			return nil, fmt.Errorf("start needs idea_id")
+			return nil, errorprefix.Errorf("idea: start needs idea_id")
 		}
 		current, err := tools.RunFrom(ctx)
 		if err != nil {
@@ -170,7 +171,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		return answer, nil
 	case "done", "dismiss", "reopen":
 		if ideaId == "" {
-			return nil, fmt.Errorf("%s needs idea_id", action)
+			return nil, errorprefix.Errorf("idea: %s needs idea_id", action)
 		}
 		status := map[string]string{"done": "done", "dismiss": "dismissed", "reopen": "open"}[action]
 		result, err := operator.Execute(ctx, client.DocumentSetAgentIdeaStatus, map[string]any{"ideaId": ideaId, "ideaStatus": status})
@@ -184,7 +185,7 @@ func run(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 		answer.Note = "the idea is " + status
 		return answer, nil
 	default:
-		return nil, fmt.Errorf("%q is not list, get, propose, start, done, dismiss or reopen", action)
+		return nil, errorprefix.Errorf("idea: %q is not list, get, propose, start, done, dismiss or reopen", action)
 	}
 }
 

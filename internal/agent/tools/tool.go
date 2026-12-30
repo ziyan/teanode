@@ -294,10 +294,10 @@ func NewCatalog() *Catalog {
 // error.
 func (self *Catalog) Register(tool *Tool) {
 	if tool == nil || tool.Name == "" {
-		panic("tools: agent: a tool needs a name")
+		panic("tools: a tool needs a name")
 	}
 	if _, exists := self.tools[tool.Name]; exists {
-		panic("tools: agent: two tools named " + tool.Name)
+		panic("tools: two tools named " + tool.Name)
 	}
 	if tool.Risk == "" {
 		tool.Risk = RiskRead

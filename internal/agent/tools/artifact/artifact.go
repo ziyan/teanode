@@ -7,13 +7,13 @@ package artifact
 
 import (
 	"context"
-	"fmt"
 	"regexp"
 	"strings"
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 func init() {
@@ -65,13 +65,13 @@ func runArtifact(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	title := strings.TrimSpace(arguments.Title)
 	content := strings.TrimSpace(arguments.Content)
 	if title == "" || content == "" {
-		return nil, fmt.Errorf("an artifact needs a title and its content")
+		return nil, errorprefix.Errorf("artifact: an artifact needs a title and its content")
 	}
 	if len(content) > artifactBytes {
-		return nil, fmt.Errorf("the artifact is larger than %d bytes; make it smaller", artifactBytes)
+		return nil, errorprefix.Errorf("artifact: the artifact is larger than %d bytes; make it smaller", artifactBytes)
 	}
 	if reason := reachesOut(content); reason != "" {
-		return nil, fmt.Errorf("the artifact %s; nothing from another server loads in it — inline every script and style, and draw a chart with /assets/echarts.min.js and teanode.chart from /assets/artifact.js", reason)
+		return nil, errorprefix.Errorf("artifact: the artifact %s; nothing from another server loads in it — inline every script and style, and draw a chart with /assets/echarts.min.js and teanode.chart from /assets/artifact.js", reason)
 	}
 	var contentType, extension string
 	switch arguments.Kind {
@@ -83,7 +83,7 @@ func runArtifact(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	case "markdown":
 		contentType, extension = "text/markdown; charset=utf-8", ".md"
 	default:
-		return nil, fmt.Errorf("%q is not html, svg or markdown", arguments.Kind)
+		return nil, errorprefix.Errorf("artifact: %q is not html, svg or markdown", arguments.Kind)
 	}
 	run, err := tools.RunFrom(ctx)
 	if err != nil {
@@ -91,7 +91,7 @@ func runArtifact(ctx context.Context, call *tools.Call) (*tools.Result, error) {
 	}
 	store := run.Storage()
 	if store == nil {
-		return nil, fmt.Errorf("nowhere to keep an artifact")
+		return nil, errorprefix.Errorf("artifact: nowhere to keep an artifact")
 	}
 	var created *models.AgentAttachment
 	if err := run.Database().TransactionContext(ctx, func(tx db.Transaction) (err error) {
