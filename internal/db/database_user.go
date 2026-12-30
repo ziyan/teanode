@@ -260,7 +260,7 @@ func (self *transaction) CreateUser(user *models.User) (*models.User, error) {
 	now := time.Now()
 	created := *user
 	if created.ID == "" {
-		created.ID = newID()
+		created.ID = newId()
 	}
 	created.CreatedAt = now
 	created.ModifiedAt = now

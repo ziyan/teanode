@@ -233,7 +233,7 @@ func (self *transaction) CreateCircleAddressBook(circleId, name string) (*models
 	}
 	now := time.Now()
 	row := &addressBookModel{
-		ID: newID(), CircleID: &circleId, CreatedAt: now, ModifiedAt: now,
+		ID: newId(), CircleID: &circleId, CreatedAt: now, ModifiedAt: now,
 		Name: truncateRunes(strings.TrimSpace(name), 200),
 	}
 	if row.Name == "" {
@@ -278,7 +278,7 @@ func (self *transaction) CreateAddressBook(book *models.AddressBook) (*models.Ad
 	}
 	now := time.Now()
 	row := &addressBookModel{
-		ID: newID(), UserID: nullableText(book.UserID), CreatedAt: now, ModifiedAt: now,
+		ID: newId(), UserID: nullableText(book.UserID), CreatedAt: now, ModifiedAt: now,
 		Name: truncateRunes(strings.TrimSpace(book.Name), 200), Description: book.Description,
 	}
 	if row.Name == "" {
@@ -498,7 +498,7 @@ func (self *transaction) PutContact(contact *models.Contact) (*models.Contact, e
 		Emails:       strings.Join(contact.Emails, "\n"), Phones: strings.Join(contact.Phones, "\n"),
 	}
 	if row.ID == "" {
-		row.ID = newID()
+		row.ID = newId()
 	}
 	if len(row.UID) > 255 {
 		// Not cut short: every later lookup uses the identifier the card
@@ -554,7 +554,7 @@ func (self *transaction) DeleteContact(addressBookId, contactId string) error {
 // contactGoneSQL holds when the contact ID in the column it is formatted with
 // is in none of the person's address books: a contact is only unique inside
 // its book, so the same ID in another of them is still that person's.
-const contactGoneSQL = `NOT EXISTS (SELECT 1 FROM "contact" JOIN "addressbook" ON "addressbook"."id" = "contact"."addressbook_id"
+const contactGoneSql = `NOT EXISTS (SELECT 1 FROM "contact" JOIN "addressbook" ON "addressbook"."id" = "contact"."addressbook_id"
 	WHERE "addressbook"."user_id" = ? AND "contact"."id" = %s)`
 
 // untieContactsGone takes off what named a contact that is in none of the
@@ -572,12 +572,12 @@ func (self *transaction) untieContactsGone(userId string, contactIds []string) e
 	agents := `SELECT "id" FROM "agent" WHERE "user_id" = ?`
 	pages := self.tx.Model(&agentNodeModel{}).
 		Where(`"agent_id" IN (`+agents+`) AND "contact_id" IS NOT NULL`, userId).
-		Where(fmt.Sprintf(contactGoneSQL, `"agent_node"."contact_id"`), userId)
+		Where(fmt.Sprintf(contactGoneSql, `"agent_node"."contact_id"`), userId)
 	links := self.tx.Where(`"agent_id" IN (`+agents+`) AND "record_kind" = ? AND "record_relation" = ?`,
 		userId, string(models.RecordContact), string(models.RecordRelationIsContact)).
-		Where(fmt.Sprintf(contactGoneSQL, `"agent_record_link"."record_id"`), userId)
+		Where(fmt.Sprintf(contactGoneSql, `"agent_record_link"."record_id"`), userId)
 	account := self.tx.Model(&userModel{}).Where(`"id" = ? AND "contact_id" IS NOT NULL`, userId).
-		Where(fmt.Sprintf(contactGoneSQL, `"user"."contact_id"`), userId)
+		Where(fmt.Sprintf(contactGoneSql, `"user"."contact_id"`), userId)
 	if len(contactIds) > 0 {
 		pages = pages.Where(`"contact_id" IN ?`, contactIds)
 		links = links.Where(`"record_id" IN ?`, contactIds)

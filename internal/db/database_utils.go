@@ -77,7 +77,7 @@ func uniqueStrings(values []string) []string {
 
 // newID mints an identifier: a lowercase ULID, like every other identifier
 // here, sortable by when it was made.
-func newID() string {
+func newId() string {
 	return security.NewULID()
 }
 

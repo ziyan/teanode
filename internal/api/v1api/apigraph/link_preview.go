@@ -38,11 +38,11 @@ import (
 
 const (
 	// linkPreviewMostURLs is how many links one question may be about.
-	linkPreviewMostURLs = 10
+	linkPreviewMostUrls = 10
 
 	// linkPreviewLongestURL is the longest link read, the longest safefetch
 	// will fetch.
-	linkPreviewLongestURL = 2048
+	linkPreviewLongestUrl = 2048
 
 	// linkPreviewTimeToLive is how long a page that was read is trusted, and
 	// linkPreviewFailureTimeToLive how long the news that one could not be.
@@ -181,15 +181,15 @@ type linkPreviewAsked struct {
 }
 
 func (self *graph) ReadLinkPreviews(ctx context.Context, arguments ReadLinkPreviewsArguments) ([]*LinkPreviewView, error) {
-	if len(arguments.URLs) == 0 || len(arguments.URLs) > linkPreviewMostURLs {
-		return nil, fmt.Errorf("%w: give between 1 and %d links", api.ErrInvalidArguments, linkPreviewMostURLs)
+	if len(arguments.URLs) == 0 || len(arguments.URLs) > linkPreviewMostUrls {
+		return nil, fmt.Errorf("%w: give between 1 and %d links", api.ErrInvalidArguments, linkPreviewMostUrls)
 	}
 	asked := make([]*linkPreviewAsked, len(arguments.URLs))
 	var keys []string
 	for index, written := range arguments.URLs {
 		written = strings.TrimSpace(written)
-		if written == "" || len(written) > linkPreviewLongestURL {
-			return nil, fmt.Errorf("%w: a link is between 1 and %d characters", api.ErrInvalidArguments, linkPreviewLongestURL)
+		if written == "" || len(written) > linkPreviewLongestUrl {
+			return nil, fmt.Errorf("%w: a link is between 1 and %d characters", api.ErrInvalidArguments, linkPreviewLongestUrl)
 		}
 		asked[index] = newLinkPreviewAsked(written)
 		if asked[index].key != "" {

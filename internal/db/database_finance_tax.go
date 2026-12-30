@@ -373,7 +373,7 @@ func (self *transaction) PutFinancePaystub(paystub *models.FinancePaystub) (*mod
 			return nil, err
 		}
 		lineRow := &agentFinancePaystubLineModel{
-			ID: newID(), AgentID: paystub.AgentID, LineNumber: line.LineNumber, PaystubLineKind: string(line.PaystubLineKind),
+			ID: newId(), AgentID: paystub.AgentID, LineNumber: line.LineNumber, PaystubLineKind: string(line.PaystubLineKind),
 			Description: line.Description, PaystubTaxKind: string(line.PaystubTaxKind), TaxJurisdictionCode: line.TaxJurisdictionCode,
 			PaystubDeductionKind: string(line.PaystubDeductionKind),
 		}
@@ -429,7 +429,7 @@ func (self *transaction) PutFinancePaystub(paystub *models.FinancePaystub) (*mod
 		before = paystubAudit(previous)
 		row.ID, row.CreatedAt = existing[0].ID, existing[0].CreatedAt
 	} else {
-		row.ID, row.CreatedAt = newID(), now
+		row.ID, row.CreatedAt = newId(), now
 	}
 	stored := row.toModel()
 	stored.PaystubLines = paystub.PaystubLines
@@ -641,7 +641,7 @@ func (self *transaction) PutFinanceTaxForm(taxForm *models.FinanceTaxForm) (*mod
 		return nil, fmt.Errorf("%w: a tax form has at most %d boxes", ErrInvalidArguments, maximumTaxFormEntryCount)
 	}
 	row := &agentFinanceTaxFormModel{
-		AgentID: taxForm.AgentID, AgentAttachmentID: taxForm.AgentAttachmentID, AgentJobID: optionalID(taxForm.AgentJobID),
+		AgentID: taxForm.AgentID, AgentAttachmentID: taxForm.AgentAttachmentID, AgentJobID: optionalId(taxForm.AgentJobID),
 		TaxFormKind: string(taxForm.TaxFormKind), TaxYear: taxForm.TaxYear, IsCorrected: taxForm.IsCorrected,
 		PayerName: taxForm.PayerName, PayerTaxID: taxForm.PayerTaxID, RecipientName: taxForm.RecipientName, RecipientTaxIDMask: taxForm.RecipientTaxIDMask,
 	}
@@ -665,7 +665,7 @@ func (self *transaction) PutFinanceTaxForm(taxForm *models.FinanceTaxForm) (*mod
 			return nil, err
 		}
 		entryRows = append(entryRows, &agentFinanceTaxFormEntryModel{
-			ID: newID(), AgentID: taxForm.AgentID, EntryNumber: entry.EntryNumber, BoxCode: entry.BoxCode, BoxQualifier: entry.BoxQualifier,
+			ID: newId(), AgentID: taxForm.AgentID, EntryNumber: entry.EntryNumber, BoxCode: entry.BoxCode, BoxQualifier: entry.BoxQualifier,
 			Amount: amount, TextValue: entry.TextValue, IsChecked: entry.IsChecked,
 		})
 	}
@@ -695,7 +695,7 @@ func (self *transaction) PutFinanceTaxForm(taxForm *models.FinanceTaxForm) (*mod
 			row.AgentJobID = existing[0].AgentJobID
 		}
 	} else {
-		row.ID, row.CreatedAt = newID(), now
+		row.ID, row.CreatedAt = newId(), now
 	}
 	stored := row.toModel()
 	stored.TaxFormEntries = taxForm.TaxFormEntries

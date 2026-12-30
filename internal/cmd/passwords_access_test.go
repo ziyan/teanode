@@ -559,7 +559,7 @@ func TestPasswordsCircleReach(test *testing.T) {
 		{GranteeCircleID: &circleId, Recipients: []*client.PasswordRecipientView{{UserID: "user-ben"}, {UserID: "user-cora"}}},
 		{GranteeCircleID: &otherCircleId, Recipients: []*client.PasswordRecipientView{{UserID: "user-cora"}}},
 	}
-	circleIds := circleIDsOfRecipients(shares)
+	circleIds := circleIdsOfRecipients(shares)
 	access := &passwords.PasswordAccess{Grantees: []passwords.PasswordGrantee{{CircleID: circleId}}}
 	for userId, wanted := range map[string]bool{"user-ben": true, "user-cora": true, "user-dan": false} {
 		if got := passwords.IsReachedByAccess(access, userId, circleIds[userId]); got != wanted {

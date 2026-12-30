@@ -559,7 +559,7 @@ func (self *transaction) CreatePhoto(photo *models.Photo) (*models.Photo, bool, 
 	}
 	created := photoNow()
 	row := photoModel(*photo)
-	row.ID = newID()
+	row.ID = newId()
 	row.CreatedAt = created
 	row.UpdatedAt = created
 	row.PhotoProcessingState = models.PhotoProcessingWaiting
@@ -721,7 +721,7 @@ func (self *transaction) photosMatchingInScope(userId string, filter *PhotoFilte
 		// The photos of a disabled account, or of one without photos:use, reach
 		// nobody else, as GetPhotoAccess has it, so they are not listed for a
 		// reader who cannot open them.
-		query = query.Where(photoIsOpenToSQL("photo.user_id", "@reader"), sql.Named("reader", userId), sql.Named("permission", string(models.PermissionPhotosUse)))
+		query = query.Where(photoIsOpenToSql("photo.user_id", "@reader"), sql.Named("reader", userId), sql.Named("permission", string(models.PermissionPhotosUse)))
 	} else {
 		query = query.Where("photo.user_id = ?", userId)
 	}
@@ -1447,7 +1447,7 @@ func (self *transaction) ListPhotoFiles(userId string, photoIds []string) ([]*mo
 }
 
 func validPhotoSha256(digest string) bool {
-	return validRecordingSHA256(digest)
+	return validRecordingSha256(digest)
 }
 
 func (self *transaction) GetPhotoBlob(blobSha256 string) (*models.PhotoBlob, error) {

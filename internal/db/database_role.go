@@ -134,7 +134,7 @@ func (self *transaction) CreateRole(role *models.Role) (*models.Role, error) {
 	now := time.Now()
 	created := *role
 	if created.ID == "" {
-		created.ID = newID()
+		created.ID = newId()
 	}
 	created.CreatedAt = now
 	created.ModifiedAt = now

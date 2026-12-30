@@ -90,7 +90,7 @@ func (self *Agent) completeIngestPass(ctx context.Context, source *models.AgentK
 			return err
 		}
 		completion.Counts.Documents, completion.Counts.Chunks = documents, chunks
-		for _, key := range []string{"after", "before", cursorKnownID, cursorKnownSent, cursorPassStarted, cursorPassMarksGone, cursorPassSeen, cursorPassRefused, cursorPassUnfinished} {
+		for _, key := range []string{"after", "before", cursorKnownId, cursorKnownSent, cursorPassStarted, cursorPassMarksGone, cursorPassSeen, cursorPassRefused, cursorPassUnfinished} {
 			delete(completion.Cursor, key)
 		}
 		// A crash before embedding/final bookkeeping must still leave the source due.

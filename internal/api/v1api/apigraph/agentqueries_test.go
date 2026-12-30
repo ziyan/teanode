@@ -170,7 +170,7 @@ func TestVariablesReachTheQueryAsJSONValues(t *testing.T) {
 		Enabled    bool        `json:"enabled"`
 		Conditions []condition `json:"conditions"`
 	}
-	asked, err := asJSONValues(map[string]any{
+	asked, err := asJsonValues(map[string]any{
 		"mailboxId": "mb1",
 		"rules": []rule{
 			{Name: "GitHub", Enabled: true, Conditions: []condition{{Field: "from", Value: "@github.com"}}},

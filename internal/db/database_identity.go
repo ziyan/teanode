@@ -67,7 +67,7 @@ func (self *transaction) ListIdentities(userId string) ([]*models.UserIdentity, 
 func (self *transaction) CreateIdentity(identity *models.UserIdentity) (*models.UserIdentity, error) {
 	now := time.Now()
 	model := &userIdentityModel{
-		ID:         newID(),
+		ID:         newId(),
 		CreatedAt:  now,
 		UserID:     identity.UserID,
 		Provider:   identity.Provider,

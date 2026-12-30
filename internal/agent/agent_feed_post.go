@@ -264,7 +264,7 @@ func (self *Agent) PostFeedItem(ctx context.Context, post *FeedPost) (*models.Ag
 			// The call is named by the card's own new id: a run raises one
 			// question per call, and this card is not a call of any run.
 			interaction, err := tx.CreateAgentInteraction(&models.AgentInteraction{
-				AgentID: found.ID, ConversationID: post.InteractionConversationID, RunID: "feed", CallID: newFeedCallID(),
+				AgentID: found.ID, ConversationID: post.InteractionConversationID, RunID: "feed", CallID: newFeedCallId(),
 				InteractionKind: models.InteractionQuestion, ToolName: "feed", InteractionText: item.Title, InteractionChoices: labels,
 			})
 			if err != nil {
@@ -312,7 +312,7 @@ func (self *Agent) PostFeedItem(ctx context.Context, post *FeedPost) (*models.Ag
 }
 
 // newFeedCallID is a call id for a card's question.
-func newFeedCallID() string {
+func newFeedCallId() string {
 	return "feed-" + fmt.Sprint(time.Now().UnixNano())
 }
 

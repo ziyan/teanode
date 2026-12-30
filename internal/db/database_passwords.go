@@ -562,7 +562,7 @@ func limitPasswordsLockWait(tx *gorm.DB) error {
 // shares the outer deadline and leaves the setting for the outer one to
 // restore.
 func runPasswordsChange(tx *gorm.DB, steps func() error) error {
-	savepointName := "passwords_" + newID()
+	savepointName := "passwords_" + newId()
 	if err := tx.Exec("SAVEPOINT " + savepointName).Error; err != nil {
 		return err
 	}
@@ -1484,7 +1484,7 @@ func (self *transaction) restorePasswordItemVersion(ownerUserId, itemId string, 
 // deleted item reaches nobody. With isStructural, those last three are left
 // out: that is what is left to tidy when a circle is left, and must not undo a
 // key because somebody's role changed for a while.
-func passwordReachSQL(isStructural bool) string {
+func passwordReachSql(isStructural bool) string {
 	query := `(
 	SELECT reached.share_id, reached.item_id, reached.owner_user_id, reached.recipient_user_id FROM (
 		SELECT share.id AS share_id, share.item_id AS item_id, share.owner_user_id AS owner_user_id, share.grantee_user_id AS recipient_user_id
@@ -1507,8 +1507,8 @@ func passwordReachSQL(isStructural bool) string {
 	JOIN "password_item" reached_item ON reached_item.id = reached.item_id AND reached_item.deleted_at IS NULL
 	JOIN "user" owner_user ON owner_user.id = reached.owner_user_id AND owner_user.disabled_at IS NULL
 	JOIN "user" recipient_user ON recipient_user.id = reached.recipient_user_id AND recipient_user.disabled_at IS NULL
-	WHERE ` + userHasPermissionSQL("reached.owner_user_id") + `
-	  AND ` + userHasPermissionSQL("reached.recipient_user_id") + `
+	WHERE ` + userHasPermissionSql("reached.owner_user_id") + `
+	  AND ` + userHasPermissionSql("reached.recipient_user_id") + `
 ) reach`
 }
 
@@ -1529,7 +1529,7 @@ func (self *transaction) reachedPasswordRecipients(itemIds []string) ([]password
 		return nil, nil
 	}
 	var rows []passwordReachRow
-	if err := self.tx.Raw(`SELECT reach.share_id, reach.item_id, reach.owner_user_id, reach.recipient_user_id FROM `+passwordReachSQL(false)+
+	if err := self.tx.Raw(`SELECT reach.share_id, reach.item_id, reach.owner_user_id, reach.recipient_user_id FROM `+passwordReachSql(false)+
 		` WHERE reach.item_id = ANY(CAST(@itemIds AS text[]))`, sql.Named("itemIds", pq.Array(itemIds)), passwordsPermissionArgument()).Scan(&rows).Error; err != nil {
 		return nil, err
 	}
@@ -1855,7 +1855,7 @@ func (self *transaction) ListPasswordItems(viewerUserId string, sinceRevision in
 		JOIN "password_setup" viewer_setup ON viewer_setup.user_id = @viewer
 		JOIN "password_share_key" share_key ON share_key.item_id = item.id AND share_key.recipient_user_id = @viewer
 		  AND share_key.recipient_public_key = viewer_setup.public_key
-		WHERE EXISTS (SELECT 1 FROM `+passwordReachSQL(false)+` WHERE reach.item_id = item.id AND reach.recipient_user_id = @viewer)
+		WHERE EXISTS (SELECT 1 FROM `+passwordReachSql(false)+` WHERE reach.item_id = item.id AND reach.recipient_user_id = @viewer)
 	) fitting WHERE fitting.running_bytes <= @sharedBytesMost AND fitting.running_items <= @sharedItemsMost`,
 		sql.Named("viewer", viewerUserId), sql.Named("sharedBytesMost", int64(models.PasswordsSharedBytesMost)),
 		sql.Named("sharedItemsMost", int64(models.PasswordsSharedItemsMost)), passwordsPermissionArgument()).Scan(&sharedKeys).Error; err != nil {
@@ -1946,7 +1946,7 @@ func (self *transaction) passwordPeopleWhoMayUse(userIds []string) ([]string, er
 	}
 	var allowed []string
 	if err := self.tx.Raw(`SELECT person.id FROM "user" person WHERE person.id = ANY(CAST(@userIds AS text[])) AND person.disabled_at IS NULL AND `+
-		userHasPermissionSQL("person.id"), sql.Named("userIds", pq.Array(userIds)), passwordsPermissionArgument()).Scan(&allowed).Error; err != nil {
+		userHasPermissionSql("person.id"), sql.Named("userIds", pq.Array(userIds)), passwordsPermissionArgument()).Scan(&allowed).Error; err != nil {
 		return nil, err
 	}
 	return allowed, nil
@@ -2191,12 +2191,12 @@ func (self *transaction) setPasswordItemShares(ownerUserId, itemId string, grant
 		}
 	}
 	for userId := range seenUsers {
-		if err := self.tx.Create(&passwordShareModel{ID: newID(), ItemID: itemId, OwnerUserID: ownerUserId, GranteeUserID: &userId, CreatedAt: now}).Error; err != nil {
+		if err := self.tx.Create(&passwordShareModel{ID: newId(), ItemID: itemId, OwnerUserID: ownerUserId, GranteeUserID: &userId, CreatedAt: now}).Error; err != nil {
 			return nil, err
 		}
 	}
 	for circleId := range seenCircles {
-		if err := self.tx.Create(&passwordShareModel{ID: newID(), ItemID: itemId, OwnerUserID: ownerUserId, GranteeCircleID: &circleId, CreatedAt: now}).Error; err != nil {
+		if err := self.tx.Create(&passwordShareModel{ID: newId(), ItemID: itemId, OwnerUserID: ownerUserId, GranteeCircleID: &circleId, CreatedAt: now}).Error; err != nil {
 			return nil, err
 		}
 	}
@@ -2575,7 +2575,7 @@ func (self *transaction) ListWaitingPasswordShares(ownerUserId string) ([]*model
 		}
 		if err := self.tx.Raw(`SELECT DISTINCT reach.item_id AS item_id, reach.recipient_user_id AS recipient_user_id,
 			waiting_item.created_at AS item_created_at
-			FROM `+passwordReachSQL(false)+`
+			FROM `+passwordReachSql(false)+`
 			JOIN "password_item" waiting_item ON waiting_item.id = reach.item_id
 			JOIN "password_setup" recipient_setup ON recipient_setup.user_id = reach.recipient_user_id
 			LEFT JOIN "password_share_key" share_key ON share_key.item_id = reach.item_id AND share_key.recipient_user_id = reach.recipient_user_id
@@ -2978,7 +2978,7 @@ func endPasswordShares(tx *gorm.DB, userId string) error {
 	var keyedItemIds []string
 	if err := tx.Raw(`DELETE FROM "password_share_key" share_key
 		WHERE (share_key.recipient_user_id = @user OR share_key.item_id IN (SELECT id FROM "password_item" WHERE owner_user_id = @user))
-		  AND NOT EXISTS (SELECT 1 FROM `+passwordReachSQL(true)+` WHERE reach.item_id = share_key.item_id AND reach.recipient_user_id = share_key.recipient_user_id)
+		  AND NOT EXISTS (SELECT 1 FROM `+passwordReachSql(true)+` WHERE reach.item_id = share_key.item_id AND reach.recipient_user_id = share_key.recipient_user_id)
 		RETURNING share_key.item_id`, sql.Named("user", userId)).Scan(&keyedItemIds).Error; err != nil {
 		return err
 	}

@@ -559,7 +559,7 @@ func pageLimit(limitCount int) int {
 // in Go. It is done here because choosing the place a point is in is a filter
 // over a person's places, and because internal/place cannot be imported from
 // the database package.
-const placeDistanceSQL = `(2 * 6371000 * asin(least(1, sqrt(
+const placeDistanceSql = `(2 * 6371000 * asin(least(1, sqrt(
 	power(sin(radians(@latitude - place.latitude_degrees) / 2), 2) +
 	cos(radians(place.latitude_degrees)) * cos(radians(@latitude)) *
 	power(sin(radians(@longitude - place.longitude_degrees) / 2), 2)))))`
@@ -577,7 +577,7 @@ func (self *transaction) InsertLocationPoints(userId string, points []*models.Lo
 			return 0, fmt.Errorf("%w: a position needs coordinates on the earth, a time, a source and an accuracy that is not negative", ErrInvalidArguments)
 		}
 		row := locationPointModel{
-			ID:                   newID(),
+			ID:                   newId(),
 			UserID:               userId,
 			LatitudeDegrees:      point.LatitudeDegrees,
 			LongitudeDegrees:     point.LongitudeDegrees,
@@ -668,8 +668,8 @@ func (self *transaction) FindPlaceAt(userId string, latitudeDegrees, longitudeDe
 	if err := self.tx.Raw(`SELECT place.* FROM "place" place
 		WHERE place.user_id = @user
 		  AND place.latitude_degrees BETWEEN @south AND @north
-		  AND `+placeDistanceSQL+` <= place.radius_meters
-		ORDER BY `+placeDistanceSQL+` ASC, place.created_at ASC, place.id ASC
+		  AND `+placeDistanceSql+` <= place.radius_meters
+		ORDER BY `+placeDistanceSql+` ASC, place.created_at ASC, place.id ASC
 		LIMIT 1`,
 		sql.Named("user", userId), sql.Named("latitude", latitudeDegrees),
 		sql.Named("longitude", longitudeDegrees),
@@ -713,7 +713,7 @@ func (self *transaction) CreatePlace(userId string, place *models.Place) (*model
 	}
 	now := time.Now()
 	row := &placeModel{
-		ID:                 newID(),
+		ID:                 newId(),
 		UserID:             userId,
 		PlaceName:          cleanPlaceText(place.PlaceName, placeNameMaximumLength),
 		IsNamedByPerson:    place.IsNamedByPerson,
@@ -816,7 +816,7 @@ func (self *transaction) SavePlace(userId, placeId string, changes PlaceChanges)
 		// place waits to be named again; a place nudged within its radius is
 		// still the same place.
 		var movedMeters float64
-		if err := self.tx.Raw(`SELECT `+placeDistanceSQL+` FROM "place" place WHERE place.id = @place`,
+		if err := self.tx.Raw(`SELECT `+placeDistanceSql+` FROM "place" place WHERE place.id = @place`,
 			sql.Named("latitude", *changes.LatitudeDegrees), sql.Named("longitude", *changes.LongitudeDegrees),
 			sql.Named("place", placeId)).Scan(&movedMeters).Error; err != nil {
 			return nil, err
@@ -900,7 +900,7 @@ func (self *transaction) SavePlace(userId, placeId string, changes PlaceChanges)
 // source of the person's agent, named location:YYYY-MM-DD. A condition on
 // document.happened_at, the start of the day in the person's own time zone,
 // follows it.
-const locationDayDocumentsSQL = `FROM "agent_document" document
+const locationDayDocumentsSql = `FROM "agent_document" document
 	JOIN "agent_source" location_source ON location_source.id = document.source_id AND location_source.kind = 'location'
 	JOIN "agent" owner_agent ON owner_agent.id = location_source.agent_id AND owner_agent.user_id = @user
 	WHERE document.external_id LIKE 'location:%'`
@@ -911,7 +911,7 @@ const locationDayDocumentsSQL = `FROM "agent_document" document
 // clocks go back, so the day ends where the next document begins when there is
 // one within 25 hours, and 25 hours after it began if not: a day with no
 // document after it had nothing in its last hour to be written down.
-const locationDayEndSQL = `LEAST(document.happened_at + interval '25 hours', COALESCE(
+const locationDayEndSql = `LEAST(document.happened_at + interval '25 hours', COALESCE(
 	(SELECT min(later.happened_at) FROM "agent_document" later
 		WHERE later.source_id = document.source_id AND later.external_id LIKE 'location:%' AND later.happened_at > document.happened_at),
 	document.happened_at + interval '25 hours'))`
@@ -927,20 +927,20 @@ func (self *transaction) deleteLocationDayDocuments(userId string, from, until *
 		arguments = append(arguments, sql.Named("until", *until))
 	}
 	if from != nil {
-		conditions += ` AND ` + locationDayEndSQL + ` > @from`
+		conditions += ` AND ` + locationDayEndSql + ` > @from`
 		arguments = append(arguments, sql.Named("from", *from))
 	}
-	return self.tx.Exec(`DELETE FROM "agent_document" WHERE "id" IN (SELECT document.id `+locationDayDocumentsSQL+conditions+`)`,
+	return self.tx.Exec(`DELETE FROM "agent_document" WHERE "id" IN (SELECT document.id `+locationDayDocumentsSql+conditions+`)`,
 		arguments...).Error
 }
 
 // deleteLocationDayDocumentsOfPlace deletes the journal documents of the days
 // on which the person had a visit to the place, since those name it.
 func (self *transaction) deleteLocationDayDocumentsOfPlace(userId, placeId string) error {
-	return self.tx.Exec(`DELETE FROM "agent_document" WHERE "id" IN (SELECT document.id `+locationDayDocumentsSQL+`
+	return self.tx.Exec(`DELETE FROM "agent_document" WHERE "id" IN (SELECT document.id `+locationDayDocumentsSql+`
 		AND EXISTS (SELECT 1 FROM "place_visit" visit
 			WHERE visit.user_id = @user AND visit.place_id = @place
-			  AND COALESCE(visit.arrived_at, visit.departed_at) < `+locationDayEndSQL+`
+			  AND COALESCE(visit.arrived_at, visit.departed_at) < `+locationDayEndSql+`
 			  AND COALESCE(visit.departed_at, now()) >= document.happened_at))`,
 		sql.Named("user", userId), sql.Named("place", placeId)).Error
 }
@@ -1107,7 +1107,7 @@ func (self *transaction) PutPlaceVisit(userId string, visit *models.PlaceVisit) 
 	now := time.Now()
 	key := visit.ClientVisitKey
 	if key == "" {
-		key = newID()
+		key = newId()
 	}
 	existing, err := self.findPlaceVisitByKey(userId, key, true)
 	if err != nil {
@@ -1117,7 +1117,7 @@ func (self *transaction) PutPlaceVisit(userId string, visit *models.PlaceVisit) 
 	var kept placeVisitModel
 	if isNew {
 		kept = placeVisitModel{
-			ID:               newID(),
+			ID:               newId(),
 			UserID:           userId,
 			PlaceID:          visit.PlaceID,
 			ArrivedAt:        visit.ArrivedAt,
@@ -1599,7 +1599,7 @@ func (self *transaction) ClaimPlacesToName(limitCount int, now time.Time) ([]*mo
 		CROSS JOIN LATERAL (
 			SELECT place.id, place.created_at FROM "place" place
 			WHERE place.user_id = waiting.user_id AND place.named_at IS NULL AND (place.naming_claimed_at IS NULL OR place.naming_claimed_at < @cutoff)
-			AND `+userHasPermissionSQL("place.user_id")+`
+			AND `+userHasPermissionSql("place.user_id")+`
 			ORDER BY place.created_at ASC, place.id ASC
 			LIMIT @per_user
 			FOR UPDATE SKIP LOCKED) claimable
@@ -1638,7 +1638,7 @@ func (self *transaction) ClaimPlaceToName(placeId string, now time.Time) (*model
 		WHERE "id" = (
 			SELECT "id" FROM "place"
 			WHERE "id" = @place AND "named_at" IS NULL AND ("naming_claimed_at" IS NULL OR "naming_claimed_at" < @cutoff)
-			AND `+userHasPermissionSQL(`"place"."user_id"`)+`
+			AND `+userHasPermissionSql(`"place"."user_id"`)+`
 			FOR UPDATE SKIP LOCKED)
 		RETURNING *`,
 		sql.Named("now", now), sql.Named("cutoff", now.Add(-placeNamingClaimDuration)), sql.Named("place", placeId),
@@ -1738,10 +1738,10 @@ func (self *transaction) ListPlacesNear(userId string, latitudeDegrees, longitud
 		Place          placeModel `gorm:"embedded"`
 		DistanceMeters float64    `gorm:"column:distance_meters"`
 	}
-	if err := self.tx.Raw(`SELECT place.*, `+placeDistanceSQL+` AS distance_meters FROM "place" place
+	if err := self.tx.Raw(`SELECT place.*, `+placeDistanceSql+` AS distance_meters FROM "place" place
 		WHERE place.user_id = @user
 		  AND place.latitude_degrees BETWEEN @south AND @north
-		  AND `+placeDistanceSQL+` <= GREATEST(@radius, place.radius_meters)
+		  AND `+placeDistanceSql+` <= GREATEST(@radius, place.radius_meters)
 		ORDER BY distance_meters ASC, place.created_at ASC, place.id ASC
 		LIMIT @limit`,
 		sql.Named("user", userId), sql.Named("latitude", latitudeDegrees), sql.Named("longitude", longitudeDegrees),

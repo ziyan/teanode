@@ -223,7 +223,7 @@ func (self *transaction) StartShoppingTrip(userId, storeName string, shoppingLis
 	if err != nil {
 		return nil, nil, err
 	}
-	row := shoppingTripModel{ID: newID(), UserID: userId, StoreName: storeName, StoreKey: storeKey, StartedAt: time.Now()}
+	row := shoppingTripModel{ID: newId(), UserID: userId, StoreName: storeName, StoreKey: storeKey, StartedAt: time.Now()}
 	if err := self.tx.Create(&row).Error; err != nil {
 		return nil, nil, err
 	}
@@ -291,7 +291,7 @@ func (self *transaction) finishOwnShopping(userId string) (*models.ShoppingTrip,
 		if len(carted) == 0 {
 			return nil, nil, fmt.Errorf("%w: nothing is in your cart", ErrInvalidArguments)
 		}
-		row := shoppingTripModel{ID: newID(), UserID: userId, StartedAt: time.Now()}
+		row := shoppingTripModel{ID: newId(), UserID: userId, StartedAt: time.Now()}
 		if err := self.tx.Create(&row).Error; err != nil {
 			return nil, nil, err
 		}

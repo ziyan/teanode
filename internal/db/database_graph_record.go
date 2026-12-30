@@ -100,7 +100,7 @@ func (self *transaction) PutAgentRecordLink(link *models.AgentRecordLink) (*mode
 	}
 	now := time.Now().Truncate(time.Microsecond)
 	row := &agentRecordLinkModel{
-		ID: newID(), AgentID: written.AgentID, NodeID: written.NodeID,
+		ID: newId(), AgentID: written.AgentID, NodeID: written.NodeID,
 		RecordKind: string(written.RecordKind), RecordID: written.RecordID, RecordDetail: detail,
 		PassageStartMS: written.PassageStartMS, PassageEndMS: written.PassageEndMS,
 		RecordRelation: string(written.RecordRelation), LinkStatus: string(written.LinkStatus),

@@ -349,7 +349,7 @@ func (self *transaction) PutAgentSource(source *models.AgentKnowledgeSource) (*m
 	written.Generation++
 	create := written.ID == ""
 	if create {
-		written.ID = newID()
+		written.ID = newId()
 		written.CreatedAt = now
 	}
 	row := &agentSourceModel{
@@ -585,7 +585,7 @@ func (self *transaction) PutAgentDocument(document *models.AgentDocument) (*mode
 		written.CreatedAt = existing.CreatedAt
 		written.IsKeptWhenGone = written.IsKeptWhenGone || existing.IsKeptWhenGone
 	} else {
-		written.ID = newID()
+		written.ID = newId()
 		written.CreatedAt = now
 	}
 	// Writing a document is the source saying it still has it, so the
@@ -1008,7 +1008,7 @@ func (self *transaction) ReplaceAgentChunks(document *models.AgentDocument, chun
 	now := time.Now().Truncate(time.Microsecond)
 	for index, chunk := range chunks {
 		row := &agentChunkModel{
-			ID: newID(), AgentID: document.AgentID, DocumentID: document.ID,
+			ID: newId(), AgentID: document.AgentID, DocumentID: document.ID,
 			SourceID: document.SourceID, Number: index + 1,
 			Text: chunk.Text, Segmented: chunk.Segmented, CreatedAt: now,
 		}

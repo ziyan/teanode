@@ -82,7 +82,7 @@ func (self *transaction) NoteCalendarInvitation(invitation *models.CalendarInvit
 	}
 	now := time.Now()
 	row := &calendarInvitationModel{
-		ID: newID(), UserID: invitation.UserID, MailboxID: invitation.MailboxID,
+		ID: newId(), UserID: invitation.UserID, MailboxID: invitation.MailboxID,
 		ItemID: invitation.ItemID, MailID: invitation.MailID,
 		Recipient: truncateRunes(strings.ToLower(strings.TrimSpace(invitation.Recipient)), 320),
 		CreatedAt: now, ModifiedAt: now,

@@ -275,7 +275,7 @@ func (self *transaction) InsertHealthSamples(userId string, samples []*models.He
 			return 0, err
 		}
 		row := healthSampleModel{
-			ID:                  newID(),
+			ID:                  newId(),
 			UserID:              userId,
 			HealthSampleID:      sample.HealthSampleID,
 			HealthType:          sample.HealthType,

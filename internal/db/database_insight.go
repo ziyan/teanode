@@ -319,13 +319,13 @@ func insightFromModel(model *mailInsightModel) (*models.MailInsight, error) {
 		RunID:         model.RunID,
 		CreatedAt:     model.CreatedAt.In(time.Local),
 	}
-	if err := decodeJSON(model.Proposals, &insight.Proposals); err != nil {
+	if err := decodeJson(model.Proposals, &insight.Proposals); err != nil {
 		return nil, err
 	}
 	if insight.Proposals == nil {
 		insight.Proposals = []models.MailProposal{}
 	}
-	if err := decodeJSON(model.ActionItems, &insight.ActionItems); err != nil {
+	if err := decodeJson(model.ActionItems, &insight.ActionItems); err != nil {
 		return nil, fmt.Errorf("db: cannot read the action items of insight %q: %w", model.MailID, err)
 	}
 	if insight.ActionItems == nil {
@@ -654,13 +654,13 @@ func conversationFromModel(model *agentConversationModel) *models.AgentConversat
 	conversation.GoalEmoji = model.GoalEmoji
 	// Read leniently: a conversation whose goal columns cannot be read is
 	// still a conversation, and its goal is then one without times.
-	if err := decodeJSON(model.GoalTimes, &conversation.GoalTimes); err != nil {
+	if err := decodeJson(model.GoalTimes, &conversation.GoalTimes); err != nil {
 		log.Warningf("cannot read the times of goal %q: %s", model.ID, err)
 	}
-	if err := decodeJSON(model.GoalMailConditions, &conversation.GoalMailConditions); err != nil {
+	if err := decodeJson(model.GoalMailConditions, &conversation.GoalMailConditions); err != nil {
 		log.Warningf("cannot read the mail conditions of goal %q: %s", model.ID, err)
 	}
-	if err := decodeJSON(model.GoalMailArrivals, &conversation.GoalMailArrivals); err != nil {
+	if err := decodeJson(model.GoalMailArrivals, &conversation.GoalMailArrivals); err != nil {
 		log.Warningf("cannot read the mail arrivals of goal %q: %s", model.ID, err)
 	}
 	if model.RememberedAt != nil {
@@ -702,7 +702,7 @@ func (self *transaction) CreateAgentConversation(conversation *models.AgentConve
 	}
 	now := time.Now()
 	model := &agentConversationModel{
-		ID:         newID(),
+		ID:         newId(),
 		CreatedAt:  now,
 		ModifiedAt: now,
 		AgentID:    conversation.AgentID,
@@ -1049,7 +1049,7 @@ func (self *transaction) searchConversationsWithPrivateCalls(conversations any, 
 		stored := make([]*models.AgentMessage, 0, len(rows))
 		for _, row := range rows {
 			message := &models.AgentMessage{ConversationID: row.ConversationID, Role: row.Role, Name: row.Name, Content: row.SubagentAnswer}
-			if err := decodeJSON(row.ToolCalls, &message.ToolCalls); err != nil {
+			if err := decodeJson(row.ToolCalls, &message.ToolCalls); err != nil {
 				return nil, fmt.Errorf("db: cannot read the tool calls of a message of conversation %q: %w", conversationId, err)
 			}
 			stored = append(stored, message)
@@ -1226,7 +1226,7 @@ func (self *transaction) AppendAgentMessage(message *models.AgentMessage) (*mode
 	// carry bytes that are not, and PostgreSQL refuses the row for one of
 	// them; the replacement character keeps the row and marks the spot.
 	model := &agentMessageModel{
-		ID:             newID(),
+		ID:             newId(),
 		CreatedAt:      time.Now(),
 		ConversationID: message.ConversationID,
 		Role:           message.Role,
@@ -1240,7 +1240,7 @@ func (self *transaction) AppendAgentMessage(message *models.AgentMessage) (*mode
 			return nil, err
 		}
 	}
-	if model.Usage, err = encodeJSON(message.Usage); err != nil {
+	if model.Usage, err = encodeJson(message.Usage); err != nil {
 		return nil, err
 	}
 	if len(message.Attachments) > 0 {
@@ -1274,16 +1274,16 @@ func messageFromModel(model *agentMessageModel) (*models.AgentMessage, error) {
 		ToolCallID:     model.ToolCallID,
 		Name:           model.Name,
 	}
-	if err := decodeJSON(model.ToolCalls, &message.ToolCalls); err != nil {
+	if err := decodeJson(model.ToolCalls, &message.ToolCalls); err != nil {
 		return nil, fmt.Errorf("db: cannot read the tool calls of message %q: %w", model.ID, err)
 	}
-	if err := decodeJSON(model.Usage, &message.Usage); err != nil {
+	if err := decodeJson(model.Usage, &message.Usage); err != nil {
 		return nil, fmt.Errorf("db: cannot read the usage of message %q: %w", model.ID, err)
 	}
-	if err := decodeJSON(model.Attachments, &message.Attachments); err != nil {
+	if err := decodeJson(model.Attachments, &message.Attachments); err != nil {
 		return nil, fmt.Errorf("db: cannot read the attachments of message %q: %w", model.ID, err)
 	}
-	if err := decodeJSON(model.References, &message.References); err != nil {
+	if err := decodeJson(model.References, &message.References); err != nil {
 		return nil, fmt.Errorf("db: cannot read the references of message %q: %w", model.ID, err)
 	}
 	return message, nil

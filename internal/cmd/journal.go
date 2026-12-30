@@ -660,7 +660,7 @@ func runJournalDay(ctx context.Context, command *cli.Command) error {
 	if command.Bool("json") {
 		return PrintJSON(view)
 	}
-	isUsUnits := view.Weather != nil && usesUSUnits(ctx, connection)
+	isUsUnits := view.Weather != nil && usesUsUnits(ctx, connection)
 	printJournalDay(view, isUsUnits)
 	return nil
 }

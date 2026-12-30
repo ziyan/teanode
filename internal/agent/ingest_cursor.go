@@ -25,7 +25,7 @@ func readDeviceCursor(cursor map[string]any, now time.Time) (deviceIngestCursor,
 		key    string
 		target *string
 	}{
-		{"after", &position.After}, {cursorKnownID, &position.KnownID}, {cursorKnownSent, &position.KnownSent},
+		{"after", &position.After}, {cursorKnownId, &position.KnownID}, {cursorKnownSent, &position.KnownSent},
 	} {
 		raw := cursor[field.key]
 		if raw == nil {

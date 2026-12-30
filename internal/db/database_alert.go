@@ -169,7 +169,7 @@ func (self *agentAlertCandidateModel) toModel() *models.AgentAlertCandidate {
 	}
 	// A list that cannot be read is no list: the candidate is still told,
 	// from the subject key it carries.
-	if err := decodeJSON(self.FollowUpIDs, &candidate.FollowUpIDs); err != nil {
+	if err := decodeJson(self.FollowUpIDs, &candidate.FollowUpIDs); err != nil {
 		candidate.FollowUpIDs = nil
 	}
 	return candidate
@@ -198,7 +198,7 @@ func (self *transaction) CreateAgentAlertCandidate(candidate *models.AgentAlertC
 		alertSignal = models.AlertSignalNone
 	}
 	model := &agentAlertCandidateModel{
-		ID: newID(), AgentID: candidate.AgentID, MailboxID: candidate.MailboxID, MailID: candidate.MailID,
+		ID: newId(), AgentID: candidate.AgentID, MailboxID: candidate.MailboxID, MailID: candidate.MailID,
 		CandidateKind: string(candidate.CandidateKind), AlertSignal: alertSignal, CandidateReason: candidate.CandidateReason,
 		BurstKey: candidate.BurstKey, BurstCount: candidate.BurstCount, BudgetKey: candidate.BudgetKey, CreatedAt: time.Now(),
 		WatchedSkillName: candidate.WatchedSkillName, WatchedWatchName: candidate.WatchedWatchName, WatchedItemID: candidate.WatchedItemID, WatchedSender: candidate.WatchedSender,
@@ -357,7 +357,7 @@ func (self *agentAlertModel) toModel() (*models.AgentAlert, error) {
 		ID: self.ID, AgentID: self.AgentID, SubjectKey: self.SubjectKey, AlertText: self.AlertText, IsUrgent: self.IsUrgent,
 		CandidateIDs: []string{}, ConversationID: self.ConversationID, MessageID: self.MessageID, SentAt: self.SentAt.In(time.Local),
 	}
-	if err := decodeJSON(self.CandidateIDs, &alert.CandidateIDs); err != nil {
+	if err := decodeJson(self.CandidateIDs, &alert.CandidateIDs); err != nil {
 		return nil, fmt.Errorf("db: cannot read the candidates of alert %q: %w", self.ID, err)
 	}
 	for _, covered := range []struct {
@@ -370,7 +370,7 @@ func (self *agentAlertModel) toModel() (*models.AgentAlert, error) {
 		{self.CoveredMailCategories, &alert.CoveredMailCategories},
 	} {
 		*covered.decoded = []string{}
-		if err := decodeJSON(covered.encoded, covered.decoded); err != nil {
+		if err := decodeJson(covered.encoded, covered.decoded); err != nil {
 			return nil, fmt.Errorf("db: cannot read what alert %q covered: %w", self.ID, err)
 		}
 	}
@@ -396,7 +396,7 @@ func (self *transaction) CreateAgentAlert(alert *models.AgentAlert) (*models.Age
 	}
 	alertId := alert.ID
 	if alertId == "" {
-		alertId = newID()
+		alertId = newId()
 	}
 	model := &agentAlertModel{
 		ID: alertId, AgentID: alert.AgentID, SubjectKey: alert.SubjectKey, AlertText: alert.AlertText, IsUrgent: alert.IsUrgent,
@@ -493,7 +493,7 @@ func (self *transaction) CreateAgentAlertMute(mute *models.AgentAlertMute) (*mod
 		return nil, fmt.Errorf("db: a mute needs an agent, a scope and a target")
 	}
 	model := &agentAlertMuteModel{
-		ID: newID(), AgentID: mute.AgentID, MuteScope: string(mute.MuteScope), MuteTarget: mute.MuteTarget,
+		ID: newId(), AgentID: mute.AgentID, MuteScope: string(mute.MuteScope), MuteTarget: mute.MuteTarget,
 		AlertID: mute.AlertID, CreatedAt: time.Now(),
 	}
 	if err := self.tx.Clauses(clause.OnConflict{DoNothing: true}).Create(model).Error; err != nil {
@@ -573,7 +573,7 @@ func (self *agentFollowUpModel) toModel() (*models.AgentFollowUp, error) {
 		SourceItemIDs: []string{}, ToldState: models.AgentFollowUpToldState(self.ToldState), ToldAt: localTime(self.ToldAt),
 		CreatedAt: self.CreatedAt.In(time.Local), UpdatedAt: self.UpdatedAt.In(time.Local),
 	}
-	if err := decodeJSON(self.SourceItemIDs, &followUp.SourceItemIDs); err != nil {
+	if err := decodeJson(self.SourceItemIDs, &followUp.SourceItemIDs); err != nil {
 		return nil, fmt.Errorf("db: cannot read the messages of follow-up %q: %w", self.ID, err)
 	}
 	return followUp, nil
@@ -642,7 +642,7 @@ func (self *transaction) UpsertAgentFollowUp(followUp *models.AgentFollowUp) (*m
 			return nil, false, err
 		}
 		if len(found) == 0 {
-			incoming.ID, incoming.CreatedAt, incoming.UpdatedAt = newID(), now, now
+			incoming.ID, incoming.CreatedAt, incoming.UpdatedAt = newId(), now, now
 			created := self.tx.Clauses(clause.OnConflict{DoNothing: true}).Create(incoming)
 			if created.Error != nil {
 				return nil, false, created.Error
@@ -655,11 +655,11 @@ func (self *transaction) UpsertAgentFollowUp(followUp *models.AgentFollowUp) (*m
 		}
 		existing := &found[0]
 		var knownIds []string
-		if err := decodeJSON(existing.SourceItemIDs, &knownIds); err != nil {
+		if err := decodeJson(existing.SourceItemIDs, &knownIds); err != nil {
 			return nil, false, fmt.Errorf("db: cannot read the messages of follow-up %q: %w", existing.ID, err)
 		}
 		var newIds []string
-		if err := decodeJSON(incoming.SourceItemIDs, &newIds); err != nil {
+		if err := decodeJson(incoming.SourceItemIDs, &newIds); err != nil {
 			return nil, false, err
 		}
 		sourceItemIds, err := encodeStrings(uniqueStrings(append(knownIds, newIds...)))

@@ -22,14 +22,14 @@ func TestAReadPastTheEndOfAPieceIsSilenceNotAnError(test *testing.T) {
 		test.Fatal(err)
 	}
 	blob := &models.RecordingBlob{ID: "piece-audio", BlobSizeBytes: int64(len(content))}
-	samples, err := readRecordingPCM(test.Context(), files.(storage.StreamFiles), blob, 80, 40)
+	samples, err := readRecordingPcm(test.Context(), files.(storage.StreamFiles), blob, 80, 40)
 	if err != nil {
 		test.Fatal(err)
 	}
 	if len(samples) != 40 || !bytes.Equal(samples[:20], content[80:]) || !bytes.Equal(samples[20:], make([]byte, 20)) {
 		test.Fatal("the read past the end was not the file's bytes and then silence", samples)
 	}
-	samples, err = readRecordingPCM(test.Context(), files.(storage.StreamFiles), blob, 120, 10)
+	samples, err = readRecordingPcm(test.Context(), files.(storage.StreamFiles), blob, 120, 10)
 	if err != nil || !bytes.Equal(samples, make([]byte, 10)) {
 		test.Fatal("a read wholly past the end was not silence", err)
 	}

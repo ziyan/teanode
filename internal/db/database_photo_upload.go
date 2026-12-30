@@ -107,7 +107,7 @@ func (self *transaction) CreatePhotoUpload(upload *models.PhotoUpload) (*models.
 	if openCount >= photoUploadLimit {
 		return nil, ErrTooMuchAsked
 	}
-	row := photoUploadModel{ID: newID(), UserID: upload.UserID, CreatedAt: created, UpdatedAt: created, PhotoUploadState: models.PhotoUploadReceiving, DeclaredSizeBytes: upload.DeclaredSizeBytes, PhotoUploadHeaders: upload.PhotoUploadHeaders}
+	row := photoUploadModel{ID: newId(), UserID: upload.UserID, CreatedAt: created, UpdatedAt: created, PhotoUploadState: models.PhotoUploadReceiving, DeclaredSizeBytes: upload.DeclaredSizeBytes, PhotoUploadHeaders: upload.PhotoUploadHeaders}
 	if err := self.tx.Create(&row).Error; err != nil {
 		return nil, err
 	}

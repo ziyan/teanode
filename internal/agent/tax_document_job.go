@@ -150,10 +150,10 @@ func (self *taxFormAnswer) taxForm() *models.FinanceTaxForm {
 // taxDocumentPDFPageCount is the most pages of a scanned tax document shown
 // to the model: a paystub is a page, a W-2 two, and every page is a
 // picture's worth of tokens.
-const taxDocumentPDFPageCount = 4
+const taxDocumentPdfPageCount = 4
 
 // everyPDFPage asks renderPDFPages for every page of a PDF.
-const everyPDFPage = math.MaxInt32
+const everyPdfPage = math.MaxInt32
 
 // documentSource is what a job reading an uploaded document reads: the
 // upload, and the text or the pictures to show the model, or why it
@@ -195,8 +195,8 @@ func (self *Agent) readDocumentSource(ctx context.Context, run *Run, attachmentI
 			return source, nil
 		}
 		source.pictures = []llm.ContentPart{{Type: "image", MediaType: attachment.ContentType, Data: content}}
-	case isPDFContent(content):
-		text, err := readPDFText(ctx, content)
+	case isPdfContent(content):
+		text, err := readPdfText(ctx, content)
 		if errors.Is(err, ErrPDFReaderMissing) {
 			source.unreadableWhy = "this server cannot read PDFs, so upload a photo or a screenshot of it"
 			return source, nil
@@ -209,7 +209,7 @@ func (self *Agent) readDocumentSource(ctx context.Context, run *Run, attachmentI
 			source.documentText = text
 			return source, nil
 		}
-		pages, err := renderPDFPages(ctx, content, pdfPageCount)
+		pages, err := renderPdfPages(ctx, content, pdfPageCount)
 		if err != nil {
 			source.unreadableWhy = "the PDF has no text and could not be rendered: " + errorprefix.ForPerson(err)
 			return source, nil
@@ -235,7 +235,7 @@ func (self *Agent) runReadTaxDocument(ctx context.Context, run *Run) error {
 	if unreadableWhy := self.receiptModelReady(run.Configuration()); unreadableWhy != "" {
 		return noteTaxDocumentRun(ctx, run, "the document", unreadableWhy)
 	}
-	source, err := self.readDocumentSource(ctx, run, run.Job.SubjectID, taxDocumentPDFPageCount)
+	source, err := self.readDocumentSource(ctx, run, run.Job.SubjectID, taxDocumentPdfPageCount)
 	if err != nil {
 		return err
 	}

@@ -175,16 +175,16 @@ SELECT list.id AS shopping_list_id, list.user_id AS owner_user_id, true AS is_ow
 FROM "shopping_list" list
 JOIN "user" owner_user ON owner_user.id = list.user_id AND owner_user.disabled_at IS NULL
 WHERE list.user_id = @reader AND (@list = '' OR list.id = @list)
-  AND ` + userHasPermissionSQL("list.user_id") + `
+  AND ` + userHasPermissionSql("list.user_id") + `
 UNION ALL
 SELECT list.id, list.user_id, false
 FROM "shopping_list_share" share
 JOIN "shopping_list" list ON list.id = share.shopping_list_id
 JOIN "user" owner_user ON owner_user.id = list.user_id AND owner_user.disabled_at IS NULL
 WHERE list.user_id <> @reader AND (@list = '' OR list.id = @list)
-  AND ` + userHasPermissionSQL("list.user_id") + `
+  AND ` + userHasPermissionSql("list.user_id") + `
   AND EXISTS (SELECT 1 FROM "user" reader_user WHERE reader_user.id = @reader AND reader_user.disabled_at IS NULL)
-  AND ` + userHasPermissionSQL("@reader") + `
+  AND ` + userHasPermissionSql("@reader") + `
   AND (
     (share.grantee_user_id = @reader AND EXISTS (
         SELECT 1 FROM "circle_member" mine
@@ -280,7 +280,7 @@ func (self *transaction) CreateShoppingList(userId, listName string) (*models.Sh
 		return nil, limitReached("you have %d shopping lists, the most one person keeps; delete one you no longer use first", shoppingListsMost)
 	}
 	now := time.Now()
-	row := &shoppingListModel{ID: newID(), UserID: userId, ListName: listName, CreatedAt: now, UpdatedAt: now}
+	row := &shoppingListModel{ID: newId(), UserID: userId, ListName: listName, CreatedAt: now, UpdatedAt: now}
 	if err := self.tx.Create(row).Error; err != nil {
 		return nil, err
 	}
@@ -491,7 +491,7 @@ func (self *transaction) ShareShoppingList(sharerUserId string, share *models.Sh
 		}
 	}
 	row := &shoppingListShareModel{
-		ID: newID(), ShoppingListID: list.ID, GranteeUserID: nullableText(share.GranteeUserID), GranteeCircleID: nullableText(share.GranteeCircleID),
+		ID: newId(), ShoppingListID: list.ID, GranteeUserID: nullableText(share.GranteeUserID), GranteeCircleID: nullableText(share.GranteeCircleID),
 		CreatedByUserID: &sharerUserId, CreatedAt: time.Now(),
 	}
 	conflict := clause.OnConflict{DoNothing: true}
@@ -656,14 +656,14 @@ func (self *transaction) ListShoppingListReaderUserIDs(shoppingListId string) ([
 	if err := self.tx.Raw(`
 		SELECT list.user_id FROM "shopping_list" list
 		JOIN "user" owner_user ON owner_user.id = list.user_id AND owner_user.disabled_at IS NULL
-		WHERE list.id = @list AND `+userHasPermissionSQL("list.user_id")+`
+		WHERE list.id = @list AND `+userHasPermissionSql("list.user_id")+`
 		UNION
 		SELECT share.grantee_user_id FROM "shopping_list_share" share
 		JOIN "shopping_list" list ON list.id = share.shopping_list_id
 		JOIN "user" owner_user ON owner_user.id = list.user_id AND owner_user.disabled_at IS NULL
 		JOIN "user" reader_user ON reader_user.id = share.grantee_user_id AND reader_user.disabled_at IS NULL
 		WHERE share.shopping_list_id = @list
-		  AND `+userHasPermissionSQL("list.user_id")+` AND `+userHasPermissionSQL("share.grantee_user_id")+`
+		  AND `+userHasPermissionSql("list.user_id")+` AND `+userHasPermissionSql("share.grantee_user_id")+`
 		  AND EXISTS (SELECT 1 FROM "circle_member" mine JOIN "circle_member" theirs ON theirs.circle_id = mine.circle_id
 		      WHERE mine.user_id = share.grantee_user_id AND theirs.user_id = list.user_id)
 		UNION
@@ -673,7 +673,7 @@ func (self *transaction) ListShoppingListReaderUserIDs(shoppingListId string) ([
 		JOIN "circle_member" member ON member.circle_id = share.grantee_circle_id
 		JOIN "user" reader_user ON reader_user.id = member.user_id AND reader_user.disabled_at IS NULL
 		WHERE share.shopping_list_id = @list
-		  AND `+userHasPermissionSQL("list.user_id")+` AND `+userHasPermissionSQL("member.user_id")+`
+		  AND `+userHasPermissionSql("list.user_id")+` AND `+userHasPermissionSql("member.user_id")+`
 		  AND EXISTS (SELECT 1 FROM "circle_member" owner_member WHERE owner_member.circle_id = share.grantee_circle_id AND owner_member.user_id = list.user_id)`,
 		sql.Named("list", shoppingListId), sql.Named("permission", string(models.PermissionShoppingUse))).Scan(&userIds).Error; err != nil {
 		return nil, err

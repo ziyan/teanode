@@ -74,7 +74,7 @@ func (self *transaction) CreateAgentInteraction(interaction *models.AgentInterac
 		choices = []string{}
 	}
 	model := &agentInteractionModel{
-		ID: newID(), AgentID: interaction.AgentID, ConversationID: interaction.ConversationID, RunID: interaction.RunID,
+		ID: newId(), AgentID: interaction.AgentID, ConversationID: interaction.ConversationID, RunID: interaction.RunID,
 		CallID: interaction.CallID, InteractionKind: string(interaction.InteractionKind), ToolName: interaction.ToolName,
 		ToolArguments: interaction.ToolArguments, InteractionText: interaction.InteractionText,
 		InteractionChoices: pq.StringArray(choices), ToolRisk: interaction.ToolRisk, CreatedAt: time.Now(),

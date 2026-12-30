@@ -382,7 +382,7 @@ func (self *transaction) ApplyShoppingReceiptMatches(userId, financeReceiptId st
 			continue
 		}
 		match := &shoppingReceiptMatchModel{
-			ID: newID(), FinanceReceiptID: receipt.ID, ReceiptLineNumber: line.LineNumber, ReceiptLineDescription: line.Description, ShoppingItemID: row.ID,
+			ID: newId(), FinanceReceiptID: receipt.ID, ReceiptLineNumber: line.LineNumber, ReceiptLineDescription: line.Description, ShoppingItemID: row.ID,
 			ReceiptMatchState: string(models.ReceiptMatchStateProposed), CreatedAt: time.Now(),
 		}
 		if proposal.IsSure {
@@ -654,7 +654,7 @@ func (self *transaction) MatchShoppingReceiptLine(userId, financeReceiptLineId, 
 	}
 	match := &existing
 	if !isFound {
-		match = &shoppingReceiptMatchModel{ID: newID(), FinanceReceiptID: receipt.ID, ReceiptLineNumber: line.LineNumber, ShoppingItemID: row.ID, CreatedAt: time.Now()}
+		match = &shoppingReceiptMatchModel{ID: newId(), FinanceReceiptID: receipt.ID, ReceiptLineNumber: line.LineNumber, ShoppingItemID: row.ID, CreatedAt: time.Now()}
 	}
 	if err := self.applyShoppingReceiptMatch(userId, receipt, line, row, "", match); err != nil {
 		return nil, "", err
@@ -750,7 +750,7 @@ func (self *transaction) AddShoppingItemFromReceiptLine(userId, financeReceiptLi
 		return nil, err
 	}
 	if !isFound {
-		match = shoppingReceiptMatchModel{ID: newID(), FinanceReceiptID: receipt.ID, ReceiptLineNumber: line.LineNumber, ShoppingItemID: row.ID, CreatedAt: time.Now()}
+		match = shoppingReceiptMatchModel{ID: newId(), FinanceReceiptID: receipt.ID, ReceiptLineNumber: line.LineNumber, ShoppingItemID: row.ID, CreatedAt: time.Now()}
 	}
 	if err := self.applyShoppingReceiptMatch(userId, receipt, line, row, "", &match); err != nil {
 		return nil, err

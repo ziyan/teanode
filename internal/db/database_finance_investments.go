@@ -75,7 +75,7 @@ func (self *agentFinanceSecurityModel) toModel() *models.FinanceSecurity {
 		ID: self.ID, AgentID: self.AgentID, ProviderKind: self.ProviderKind, ProviderSecurityID: self.ProviderSecurityID,
 		TickerSymbol: self.TickerSymbol, SecurityName: self.SecurityName, SecurityKind: models.SecurityKind(self.SecurityKind),
 		CurrencyCode: self.CurrencyCode, ClosePrice: optionalString(self.ClosePrice), ClosePriceOn: formatOptionalDay(self.ClosePriceOn),
-		ProviderMetadata: rawJSON(self.ProviderMetadata),
+		ProviderMetadata: rawJson(self.ProviderMetadata),
 		CreatedAt:        self.CreatedAt.In(time.Local), ModifiedAt: self.ModifiedAt.In(time.Local),
 	}
 }
@@ -109,7 +109,7 @@ func (self *agentFinanceTradeModel) toModel() *models.FinanceTrade {
 		TradedOn: formatDay(self.TradedOn), TradeKind: models.TradeKind(self.TradeKind), TradeSubkind: self.TradeSubkind,
 		TradedQuantity: optionalString(self.TradedQuantity), UnitPrice: optionalString(self.UnitPrice),
 		TradeAmount: self.TradeAmount, FeeAmount: optionalString(self.FeeAmount), CurrencyCode: self.CurrencyCode,
-		Description: self.Description, ProviderMetadata: rawJSON(self.ProviderMetadata),
+		Description: self.Description, ProviderMetadata: rawJson(self.ProviderMetadata),
 		CreatedAt: self.CreatedAt.In(time.Local), ModifiedAt: self.ModifiedAt.In(time.Local),
 	}
 }
@@ -155,7 +155,7 @@ func (self *transaction) upsertFinanceSecurities(agentId, providerKind string, s
 		if closePriceOn != "" {
 			closePriceOnValue = &closePriceOn
 		}
-		providerMetadata, err := providerMetadataJSON(security.ProviderMetadata)
+		providerMetadata, err := providerMetadataJson(security.ProviderMetadata)
 		if err != nil {
 			return nil, err
 		}
@@ -171,7 +171,7 @@ func (self *transaction) upsertFinanceSecurities(agentId, providerKind string, s
 				"close_price_on" = COALESCE(EXCLUDED."close_price_on", "agent_finance_security"."close_price_on"),
 				"provider_metadata" = EXCLUDED."provider_metadata", "modified_at" = EXCLUDED."modified_at"
 			RETURNING "id"`,
-			newID(), agentId, providerKind, security.ProviderSecurityID, strings.TrimSpace(security.TickerSymbol), securityName,
+			newId(), agentId, providerKind, security.ProviderSecurityID, strings.TrimSpace(security.TickerSymbol), securityName,
 			string(securityKind), security.CurrencyCode, closePrice, closePriceOnValue, providerMetadata, now, now).
 			Scan(&securityId).Error; err != nil {
 			return nil, err
@@ -235,7 +235,7 @@ func (self *transaction) upsertFinanceTrade(agentId, financeAccountId string, se
 	if err != nil {
 		return false, err
 	}
-	providerMetadata, err := providerMetadataJSON(trade.ProviderMetadata)
+	providerMetadata, err := providerMetadataJson(trade.ProviderMetadata)
 	if err != nil {
 		return false, err
 	}
@@ -257,7 +257,7 @@ func (self *transaction) upsertFinanceTrade(agentId, financeAccountId string, se
 			IS DISTINCT FROM (EXCLUDED."finance_security_id", EXCLUDED."traded_on", EXCLUDED."trade_kind", EXCLUDED."trade_subkind",
 			EXCLUDED."traded_quantity", EXCLUDED."unit_price", EXCLUDED."trade_amount", EXCLUDED."fee_amount",
 			EXCLUDED."currency_code", EXCLUDED."description")`,
-		newID(), agentId, financeAccountId, securityId, trade.ProviderTradeID, tradedOn, string(tradeKind), trade.TradeSubkind,
+		newId(), agentId, financeAccountId, securityId, trade.ProviderTradeID, tradedOn, string(tradeKind), trade.TradeSubkind,
 		tradedQuantity, unitPrice, tradeAmount, feeAmount, trade.CurrencyCode, trade.Description, providerMetadata, now, now)
 	if written.Error != nil {
 		return false, written.Error
@@ -506,7 +506,7 @@ func (self *transaction) holdingAsset(agentId, financeAccountId, securityId stri
 	}
 
 	model := &agentAssetModel{
-		ID: newID(), AgentID: agentId, AssetName: assetName, AssetKind: string(assetKind), IsLiability: false,
+		ID: newId(), AgentID: agentId, AssetName: assetName, AssetKind: string(assetKind), IsLiability: false,
 		CurrencyCode: currencyCode, FinanceAccountID: &financeAccountId, FinanceSecurityID: &securityId,
 		ValuationSource: string(models.ValuationSourceFinanceSync), CreatedAt: now, ModifiedAt: now,
 	}

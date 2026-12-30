@@ -639,7 +639,7 @@ func (self *transaction) PutAgentNode(node *models.AgentNode) (*models.AgentNode
 			written.UsedAt = existing.UsedAt
 		}
 	} else {
-		written.ID = newID()
+		written.ID = newId()
 		written.CreatedAt = now
 	}
 	written.ModifiedAt = now
@@ -1085,7 +1085,7 @@ func (self *transaction) AddAgentFact(fact *models.AgentFact) (*models.AgentFact
 		return nil, fmt.Errorf("db: no page %q to put a fact on", fact.NodeID)
 	}
 	created := *fact
-	created.ID = newID()
+	created.ID = newId()
 	created.Number = numbers[0]
 	created.CreatedAt = time.Now().Truncate(time.Microsecond)
 	created.ModifiedAt = created.CreatedAt

@@ -40,7 +40,7 @@ func (self *transaction) ReadRecordingPreview(userId, mediaId string) (*models.R
 }
 
 func (self *transaction) ReserveRecordingPreview(userId, mediaId string, blob *models.RecordingBlob, maximumAccountBytes int64) (*models.RecordingBlob, error) {
-	if mediaId == "" || blob == nil || blob.ID != RecordingPreviewFileID(mediaId) || len(blob.ID) > 128 || blob.BlobSizeBytes <= 0 || !validRecordingSHA256(blob.BlobSHA256) || maximumAccountBytes <= 0 {
+	if mediaId == "" || blob == nil || blob.ID != RecordingPreviewFileID(mediaId) || len(blob.ID) > 128 || blob.BlobSizeBytes <= 0 || !validRecordingSha256(blob.BlobSHA256) || maximumAccountBytes <= 0 {
 		return nil, ErrInvalidArguments
 	}
 	// Serialize account quota changes before taking any recording lock, matching

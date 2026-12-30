@@ -149,7 +149,7 @@ func (self *transaction) CreateRecording(recording *models.Recording) (*models.R
 	if recordingTitle != "" {
 		recordingTitleSource = models.RecordingTitleSourceUser
 	}
-	row := recordingModel{ID: newID(), UserID: new(recording.UserID), CreatedAt: time.Now().UTC().Truncate(time.Microsecond), UpdatedAt: time.Now().UTC().Truncate(time.Microsecond), ClientRecordingID: recording.ClientRecordingID, RecordingTitle: recordingTitle, RecordingTitleSource: recordingTitleSource, RecordedAt: recording.RecordedAt, RecordingOrigin: recording.RecordingOrigin, RecordingCaptureState: captureState, CaptureGaps: []models.RecordingGap{}, SourceGeneration: 1}
+	row := recordingModel{ID: newId(), UserID: new(recording.UserID), CreatedAt: time.Now().UTC().Truncate(time.Microsecond), UpdatedAt: time.Now().UTC().Truncate(time.Microsecond), ClientRecordingID: recording.ClientRecordingID, RecordingTitle: recordingTitle, RecordingTitleSource: recordingTitleSource, RecordedAt: recording.RecordedAt, RecordingOrigin: recording.RecordingOrigin, RecordingCaptureState: captureState, CaptureGaps: []models.RecordingGap{}, SourceGeneration: 1}
 	if recording.ChatCallID != "" {
 		row.ChatCallID = new(recording.ChatCallID)
 	}
@@ -297,13 +297,13 @@ func (self *transaction) UpdateRecordingCapture(userId, recordingId string, expe
 	return self.GetRecording(userId, recordingId)
 }
 
-func validRecordingSHA256(digest string) bool {
+func validRecordingSha256(digest string) bool {
 	decoded, err := hex.DecodeString(digest)
 	return err == nil && len(decoded) == 32 && digest == strings.ToLower(digest)
 }
 
 func (self *transaction) CreateRecordingMedia(userId string, media *models.RecordingMedia, maximumMediaBytes, maximumAccountBytes int64) (*models.RecordingMedia, error) {
-	if media == nil || media.OriginalSizeBytes <= 0 || media.OriginalSizeBytes > maximumMediaBytes || maximumAccountBytes <= 0 || maximumMediaBytes <= 0 || media.OriginalSizeBytes > math.MaxInt64-models.RecordingUploadPartBytes || !validRecordingSHA256(media.OriginalSHA256) || media.TimelineStartMS < 0 || media.MediaDurationMS < 0 || media.TimelineStartMS > math.MaxInt64-media.MediaDurationMS || media.ClientMediaID == "" || len(media.ClientMediaID) > 128 || media.OriginalFilename == "" || len(media.OriginalFilename) > 255 || (media.OriginalFilename == "." || media.OriginalFilename == ".." || filepath.Base(media.OriginalFilename) != media.OriginalFilename) || strings.ContainsAny(media.OriginalFilename, "\r\n\\") || len(media.OriginalContentType) > 128 || len(media.SpeakerUserID) > 32 || len(media.SpeakerName) > 100 || (media.SpeakerName != "" && media.SpeakerUserID == "") {
+	if media == nil || media.OriginalSizeBytes <= 0 || media.OriginalSizeBytes > maximumMediaBytes || maximumAccountBytes <= 0 || maximumMediaBytes <= 0 || media.OriginalSizeBytes > math.MaxInt64-models.RecordingUploadPartBytes || !validRecordingSha256(media.OriginalSHA256) || media.TimelineStartMS < 0 || media.MediaDurationMS < 0 || media.TimelineStartMS > math.MaxInt64-media.MediaDurationMS || media.ClientMediaID == "" || len(media.ClientMediaID) > 128 || media.OriginalFilename == "" || len(media.OriginalFilename) > 255 || (media.OriginalFilename == "." || media.OriginalFilename == ".." || filepath.Base(media.OriginalFilename) != media.OriginalFilename) || strings.ContainsAny(media.OriginalFilename, "\r\n\\") || len(media.OriginalContentType) > 128 || len(media.SpeakerUserID) > 32 || len(media.SpeakerName) > 100 || (media.SpeakerName != "" && media.SpeakerUserID == "") {
 		return nil, ErrInvalidArguments
 	}
 	var owner userModel
@@ -351,7 +351,7 @@ func (self *transaction) CreateRecordingMedia(userId string, media *models.Recor
 		return nil, ErrTooMuchAsked
 	}
 	created := *media
-	created.ID = newID()
+	created.ID = newId()
 	created.CreatedAt = time.Now().UTC().Truncate(time.Microsecond)
 	created.RecordingUploadState = models.RecordingUploadPending
 	created.VerifiedAt = nil
@@ -409,7 +409,7 @@ func (self *transaction) ListRecordingMediaParts(userId, mediaId string) ([]*mod
 	return parts, nil
 }
 func (self *transaction) PutRecordingMediaPart(userId string, part *models.RecordingMediaPart) (*models.RecordingMediaPart, error) {
-	if part == nil || !validRecordingSHA256(part.PartSHA256) {
+	if part == nil || !validRecordingSha256(part.PartSHA256) {
 		return nil, ErrInvalidArguments
 	}
 	media, err := self.GetRecordingMedia(userId, part.RecordingMediaID)

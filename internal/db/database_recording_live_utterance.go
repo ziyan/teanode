@@ -74,7 +74,7 @@ func (self *transaction) SaveRecordingLiveUtterance(userId, recordingId string, 
 	if existingCount >= RecordingLiveUtterancesPerRecordingMaximum {
 		return ErrInvalidArguments
 	}
-	row := recordingLiveUtteranceModel{ID: newID(), RecordingID: recordingId, CreatedAt: time.Now().UTC().Truncate(time.Microsecond), UtteranceID: utterance.UtteranceID, UtteranceStartMS: utterance.UtteranceStartMS, UtteranceEndMS: utterance.UtteranceEndMS, TranscriptText: utterance.TranscriptText}
+	row := recordingLiveUtteranceModel{ID: newId(), RecordingID: recordingId, CreatedAt: time.Now().UTC().Truncate(time.Microsecond), UtteranceID: utterance.UtteranceID, UtteranceStartMS: utterance.UtteranceStartMS, UtteranceEndMS: utterance.UtteranceEndMS, TranscriptText: utterance.TranscriptText}
 	return self.tx.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "recording_id"}, {Name: "utterance_id"}},
 		DoUpdates: clause.AssignmentColumns([]string{"utterance_start_ms", "utterance_end_ms", "transcript_text"}),

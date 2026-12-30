@@ -13,7 +13,7 @@ import (
 // newUserAIConsentCommand is "teanode user ai-consent": the AI services this
 // server sends to. It only reads: the server keeps no agreement, and each
 // phone app asks once on its own device.
-func newUserAIConsentCommand() *cli.Command {
+func newUserAiConsentCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "ai-consent",
 		Usage: "see which AI services your assistant sends your data to",
@@ -23,19 +23,19 @@ func newUserAIConsentCommand() *cli.Command {
 			"server's operator set up. Nothing is sent for ads. The server keeps no\n" +
 			"agreement: the phone apps ask once for each sign-in.",
 		Flags:  []cli.Flag{JSONFlag()},
-		Action: runUserAIConsentShow,
+		Action: runUserAiConsentShow,
 		Commands: []*cli.Command{
 			{
 				Name:   "show",
 				Usage:  "list the AI services the server uses and what for",
 				Flags:  []cli.Flag{JSONFlag()},
-				Action: runUserAIConsentShow,
+				Action: runUserAiConsentShow,
 			},
 		},
 	}
 }
 
-func runUserAIConsentShow(ctx context.Context, command *cli.Command) error {
+func runUserAiConsentShow(ctx context.Context, command *cli.Command) error {
 	connection, err := openClient(command)
 	if err != nil {
 		return err
@@ -44,10 +44,10 @@ func runUserAIConsentShow(ctx context.Context, command *cli.Command) error {
 	if err != nil {
 		return describeError(command, err)
 	}
-	return printAIConsent(command, consent)
+	return printAiConsent(command, consent)
 }
 
-func printAIConsent(command *cli.Command, consent *client.AIConsent) error {
+func printAiConsent(command *cli.Command, consent *client.AIConsent) error {
 	if command.Bool("json") {
 		return PrintJSON(consent)
 	}

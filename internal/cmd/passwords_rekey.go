@@ -44,7 +44,7 @@ func (self *passwordsSession) sealItemKeyForAgent(itemId string, itemKey []byte)
 	if err != nil {
 		return "", errors.New("the agent key the server gave is not a key")
 	}
-	ownerId, err := self.currentUserID()
+	ownerId, err := self.currentUserId()
 	if err != nil {
 		return "", err
 	}
@@ -220,7 +220,7 @@ func (self *passwordsSession) rekeyItemWithAccess(item *passwordsItem, isAgentWa
 	if knownErr != nil {
 		fmt.Fprintf(os.Stderr, "note: the file of known keys cannot be used, so nobody is given the new key until it is fixed: %s\n", forTerminal(knownErr.Error()))
 	}
-	circleIds := circleIDsOfRecipients(item.View.Shares)
+	circleIds := circleIdsOfRecipients(item.View.Shares)
 	var reached, waiting, notSealedFor []*client.PasswordRecipientView
 	listedUserIds := []string{}
 	seen := map[string]bool{}
@@ -377,7 +377,7 @@ func (self *passwordsItem) rekeyPlan(changeAccess func(*passwords.PasswordAccess
 		access = changeAccess(access)
 	}
 	plan.IsAgentCopyMade = access != nil && access.IsUsableByAgent && self.View.IsUsableByAgent
-	circleIds := circleIDsOfRecipients(self.View.Shares)
+	circleIds := circleIdsOfRecipients(self.View.Shares)
 	seen := map[string]bool{}
 	for _, recipient := range existingRecipients(self.View) {
 		if seen[recipient.UserID] {

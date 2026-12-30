@@ -333,7 +333,7 @@ func (self *transaction) ShareSkill(ownerUserId string, share *models.SkillShare
 	}
 	now := time.Now()
 	row := &skillShareModel{
-		ID:                 newID(),
+		ID:                 newId(),
 		CreatedAt:          now,
 		ModifiedAt:         now,
 		OwnerAgentID:       owner.ID,
@@ -532,7 +532,7 @@ func (self *transaction) CreateSkillShareCall(call *models.SkillShareCall) (*mod
 		currencyCode = &call.CurrencyCode
 	}
 	now := time.Now()
-	id := newID()
+	id := newId()
 	// Whose skill it was and for whom are the share's, copied onto the call
 	// so that the call still says so when the share is gone.
 	created := self.tx.Exec(`INSERT INTO "skill_share_call"
