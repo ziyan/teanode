@@ -11,6 +11,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/bimi"
 	"github.com/ziyan/teanode/internal/db"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 )
 
@@ -78,7 +79,7 @@ func fetchSenderLogosBatch(ctx context.Context, database db.Database, nameserver
 		record, published, err := bimi.Lookup(ctx, nameserver, domain, bimi.DefaultSelector)
 		switch {
 		case err != nil:
-			logo.Error = err.Error()
+			logo.Error = errorprefix.ForPerson(err)
 		case !published || record.Logo == "":
 			// Nothing published, which is the ordinary answer and worth
 			// remembering so it is not asked again today.
@@ -86,7 +87,7 @@ func fetchSenderLogosBatch(ctx context.Context, database db.Database, nameserver
 			logo.LogoURL = record.Logo
 			content, contentType, err := fetchLogo(ctx, record.Logo)
 			if err != nil {
-				logo.Error = err.Error()
+				logo.Error = errorprefix.ForPerson(err)
 			} else {
 				logo.Content = content
 				logo.ContentType = contentType

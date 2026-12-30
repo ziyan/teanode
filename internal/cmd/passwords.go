@@ -20,6 +20,7 @@ import (
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/passwords"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // passwordsTapPlace is where a change that needs the person's tap is done. Each
@@ -609,7 +610,7 @@ func runPasswordsSetup(ctx context.Context, command *cli.Command) error {
 	fmt.Println("this server can recover them for you. If you lose both, the only way out is to")
 	fmt.Println("erase Passwords and start again.")
 	if unlockErr != nil {
-		fmt.Fprintf(os.Stderr, "note: could not keep Passwords unlocked here: %s\n", unlockErr)
+		fmt.Fprintf(os.Stderr, "note: could not keep Passwords unlocked here: %s\n", errorprefix.ForPerson(unlockErr))
 	}
 	return nil
 }
@@ -1249,7 +1250,7 @@ func valueToCopy(command *cli.Command, item *passwordsItem) (what, value string,
 func oneTimeCodeAddress(typed, name string) (string, error) {
 	address, err := passwords.OneTimeCodeURIFromText(typed, name)
 	if err != nil {
-		return "", usage("--one-time-code is not an otpauth:// address or a base32 secret: " + err.Error())
+		return "", usage("--one-time-code is not an otpauth:// address or a base32 secret: " + errorprefix.ForPerson(err))
 	}
 	return address, nil
 }
@@ -1979,13 +1980,13 @@ func runPasswordsShareWaiting(ctx context.Context, command *cli.Command) error {
 			continue
 		}
 		if err := item.refuseWithoutVerifiedAccess("left alone"); err != nil {
-			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(item.Name()), forTerminal(err.Error()))
+			fmt.Fprintf(os.Stderr, "note: %s: %s\n", forTerminal(item.Name()), forTerminal(errorprefix.ForPerson(err)))
 			continue
 		}
 		if _, err := session.rekeyItem(item, nil, rekeyAutomatic); err != nil {
 			if errors.Is(err, errPasswordsNeedsYou) {
 				// Left for the person: nobody is given a key for this item here.
-				keyNoticeLine(forTerminal(err.Error()))
+				keyNoticeLine(forTerminal(errorprefix.ForPerson(err)))
 				leftForPerson[item.View.ID] = true
 				continue
 			}

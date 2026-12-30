@@ -29,6 +29,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The two APNs hosts: production for App Store and TestFlight builds, the
@@ -233,7 +235,7 @@ func (self *APNs) Send(ctx context.Context, deviceToken string, isSandbox bool, 
 		return ErrGone
 	case http.StatusBadRequest:
 		if refusal.Reason == "BadDeviceToken" || refusal.Reason == "DeviceTokenNotForTopic" {
-			return fmt.Errorf("%w (%s)", ErrGone, refusal.Reason)
+			return errorprefix.Errorf("push: %w (%s)", ErrGone, refusal.Reason)
 		}
 	case http.StatusRequestEntityTooLarge:
 		return ErrTooLarge

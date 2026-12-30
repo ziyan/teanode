@@ -12,6 +12,7 @@ import (
 
 	"github.com/ziyan/teanode/internal/agent/tools"
 	"github.com/ziyan/teanode/internal/computer"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // HTTPClient makes its requests through one of the person's computers rather
@@ -63,7 +64,7 @@ func (self *throughComputer) RoundTrip(request *http.Request) (*http.Response, e
 	if err != nil {
 		// A daemon older than this action says it does not do it. That is
 		// the one failure the person can fix by hand, so say how.
-		if strings.Contains(err.Error(), "is not something this program does") {
+		if strings.Contains(errorprefix.ForPerson(err), "is not something this program does") {
 			return nil, fmt.Errorf("the computer %q runs an older teanode that cannot make requests; update it there and run 'teanode computer start' again", self.device.Name())
 		}
 		return nil, fmt.Errorf("through the computer %q: %w", self.device.Name(), err)

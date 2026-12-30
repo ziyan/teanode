@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Settings are the optional integrations, as the server describes them. Kept
@@ -127,7 +129,7 @@ func readTranscriptionSettings(ctx context.Context, connection *Client, settings
 		GetSettings Settings `json:"GetSettings"`
 	}
 	if err := connection.Execute(ctx, DocumentGetTranscriptionSettings, nil, &additional); err != nil {
-		if strings.Contains(err.Error(), "Cannot query field") && strings.Contains(err.Error(), "transcription") {
+		if strings.Contains(errorprefix.ForPerson(err), "Cannot query field") && strings.Contains(errorprefix.ForPerson(err), "transcription") {
 			return nil
 		}
 		return err

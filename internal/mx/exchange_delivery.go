@@ -19,6 +19,7 @@ import (
 	"github.com/ziyan/teanode/internal/util/arc"
 	"github.com/ziyan/teanode/internal/util/bufferpool"
 	"github.com/ziyan/teanode/internal/util/deferutil"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/mailparse"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 	"github.com/ziyan/teanode/internal/util/smtpc"
@@ -185,13 +186,13 @@ func (self *exchange) deliver(ctx context.Context, delivery *models.Delivery) er
 	// check data
 	if delivery.Mail == nil {
 		err := fmt.Errorf("mx: mail missing for delivery %q", delivery.ID)
-		delivery.Error = err.Error()
+		delivery.Error = errorprefix.ForPerson(err)
 		delivery.Status = models.DeliveryStatusDropped
 		return err
 	}
 	if len(delivery.Mail.Headers) == 0 {
 		err := fmt.Errorf("mx: headers missing for delivery %q", delivery.ID)
-		delivery.Error = err.Error()
+		delivery.Error = errorprefix.ForPerson(err)
 		delivery.Status = models.DeliveryStatusDropped
 		return err
 	}
@@ -200,7 +201,7 @@ func (self *exchange) deliver(ctx context.Context, delivery *models.Delivery) er
 	// delivery cannot be completed.
 	if delivery.Mail.Domain == nil {
 		err := fmt.Errorf("mx: delivery %q is for a domain that is no longer configured", delivery.ID)
-		delivery.Error = err.Error()
+		delivery.Error = errorprefix.ForPerson(err)
 		delivery.Status = models.DeliveryStatusDropped
 		return err
 	}
@@ -209,7 +210,7 @@ func (self *exchange) deliver(ctx context.Context, delivery *models.Delivery) er
 	sender, err := mailparse.SignAddress("dsn", delivery.ID, delivery.Mail.Domain.Hostname(), self.settings.Secret)
 	if err != nil {
 		log.Errorf("failed to sign dsn address: %s", err)
-		delivery.Error = err.Error()
+		delivery.Error = errorprefix.ForPerson(err)
 		delivery.Status = models.DeliveryStatusDropped
 		return err
 	}
@@ -278,7 +279,7 @@ func (self *exchange) deliver(ctx context.Context, delivery *models.Delivery) er
 		})
 		if err != nil {
 			log.Errorf("failed to seal message: %s", err)
-			delivery.Error = err.Error()
+			delivery.Error = errorprefix.ForPerson(err)
 			delivery.Status = models.DeliveryStatusDropped
 			return err
 		}
@@ -316,7 +317,7 @@ func (self *exchange) deliver(ctx context.Context, delivery *models.Delivery) er
 		// forward mail
 		if delivery.Alias == nil {
 			err := fmt.Errorf("mx: alias missing for delivery %q", delivery.ID)
-			delivery.Error = err.Error()
+			delivery.Error = errorprefix.ForPerson(err)
 			delivery.Status = models.DeliveryStatusDropped
 			return err
 		}
@@ -337,7 +338,7 @@ func (self *exchange) deliver(ctx context.Context, delivery *models.Delivery) er
 				// send webhook
 				size, err := self.sendWebhook(ctxWithTimeout, delivery.Alias.Webhook, sender, delivery.Recipient, mailparse.MergeHeaders(arcHeaders, feedbackHeaders, deliveryHeaders, delivery.Mail.Headers), delivery.Mail.Body)
 				if err != nil {
-					delivery.Error = err.Error()
+					delivery.Error = errorprefix.ForPerson(err)
 					return err
 				}
 				delivery.Size = size
@@ -821,7 +822,7 @@ func recordFailure(delivery *models.Delivery, err error) {
 		}
 		return
 	}
-	delivery.Error = err.Error()
+	delivery.Error = errorprefix.ForPerson(err)
 }
 
 // isPermanentReply says whether an SMTP status code means "do not retry".

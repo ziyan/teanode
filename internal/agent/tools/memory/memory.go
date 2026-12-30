@@ -25,6 +25,7 @@ import (
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
 	"github.com/ziyan/teanode/internal/recordlink"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // The bounds.
@@ -1667,7 +1668,7 @@ func batchAction(ctx context.Context, run tools.Run, call *tools.Call, arguments
 			isUntrusted = isUntrusted || result.Untrusted
 		}
 		if err != nil {
-			lines = append(lines, item.Action+" "+item.Path+": "+err.Error())
+			lines = append(lines, item.Action+" "+item.Path+": "+errorprefix.ForPerson(err))
 			continue
 		}
 		lines = append(lines, result.Content)

@@ -108,6 +108,10 @@ check-error-text-clean: ## Keep error text clean at package output boundaries
 	@output="$$( $(GO) run scripts/audit-error-text.go -check-clean ./scripts/testdata/error-text 2>&1 || true )"; \
 		echo "$$output" | grep -q 'error becomes text without errorprefix.ForPerson'
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/api/v1api/apigraph ./internal/finance ./internal/agent/tools/finance ./internal/photo
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/client ./internal/dav ./internal/dns ./internal/models ./internal/mx
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/avatar ./internal/bimi ./internal/decide ./internal/faces ./internal/imap ./internal/mailbox ./internal/mailer ./internal/mcp ./internal/passwords ./internal/push ./internal/skills
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/cmd/...
+	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/agent/tools/...
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/agent
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/sources
 	@$(GO) run scripts/audit-error-text.go -check-clean ./internal/db

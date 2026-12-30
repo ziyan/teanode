@@ -3,7 +3,6 @@ package dav
 import (
 	"context"
 	"encoding/xml"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/ziyan/teanode/internal/calendar/commands"
 	"github.com/ziyan/teanode/internal/db"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Answering a calendar REPORT here rather than letting the protocol library
@@ -309,13 +309,13 @@ func (self *compFilter) carriedOut() error {
 	}
 	for _, filter := range self.PropFilters {
 		if filter.TimeRange != nil {
-			return fmt.Errorf("a condition on when %s falls is not one this server answers", filter.Name)
+			return errorprefix.Errorf("dav: a condition on when %s falls is not one this server answers", filter.Name)
 		}
 		for _, match := range filter.TextMatches {
 			switch strings.ToLower(strings.TrimSpace(match.Collation)) {
 			case "", "default", "i;unicode-casemap", "i;ascii-casemap":
 			default:
-				return fmt.Errorf("a collation of %q is not one this server offers", match.Collation)
+				return errorprefix.Errorf("dav: a collation of %q is not one this server offers", match.Collation)
 			}
 		}
 	}
@@ -423,7 +423,7 @@ func (self *component) serveCalendarReport(writer http.ResponseWriter, request *
 			// Said rather than silently answered as though the condition
 			// had been met, which is how a client gets back events it
 			// carefully asked not to see.
-			http.Error(writer, err.Error(), http.StatusForbidden)
+			http.Error(writer, errorprefix.ForPerson(err), http.StatusForbidden)
 			return true
 		}
 		if !nothing {

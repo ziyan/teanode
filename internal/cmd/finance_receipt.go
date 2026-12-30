@@ -15,6 +15,7 @@ import (
 	"github.com/ziyan/teanode/internal/client"
 	"github.com/ziyan/teanode/internal/finance"
 	"github.com/ziyan/teanode/internal/models"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Annotations and receipts on finance transactions: teanode finance
@@ -345,7 +346,7 @@ func readReceiptFile(path string) (*receiptFile, error) {
 	decoder.UseNumber()
 	var receipt receiptFile
 	if err := decoder.Decode(&receipt); err != nil {
-		return nil, usage("the file is not the receipt record-receipt reads: " + err.Error())
+		return nil, usage("the file is not the receipt record-receipt reads: " + errorprefix.ForPerson(err))
 	}
 	return &receipt, nil
 }

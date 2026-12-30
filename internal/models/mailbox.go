@@ -5,6 +5,8 @@ import (
 	"regexp/syntax"
 	"strings"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Mailbox is a container of folders belonging to one user. A person gets one
@@ -50,12 +52,12 @@ func (self *Mailbox) Validate() error {
 	}
 	for index, rule := range self.Rules {
 		if err := rule.Validate(); err != nil {
-			errors.add("rules", "rule %d: %s", index, err)
+			errors.add("rules", "rule %d: %s", index, errorprefix.ForPerson(err))
 		}
 	}
 	if self.Agent != nil {
 		if err := self.Agent.Validate(); err != nil {
-			errors.add("agent", "%s", err)
+			errors.add("agent", "%s", errorprefix.ForPerson(err))
 		}
 	}
 	return errors.ErrOrNil()

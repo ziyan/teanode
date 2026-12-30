@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 	"github.com/ziyan/teanode/internal/util/safefetch"
 )
 
@@ -210,7 +211,7 @@ func (self *Skill) Run(ctx context.Context, toolName string, arguments map[strin
 		}
 		answer, err := state.one(ctx, step)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", step.Name, err)
+			return nil, errorprefix.Errorf("skills: %s: %w", step.Name, err)
 		}
 		state.steps[step.Name] = answer
 		if step.Quiet {
@@ -344,10 +345,10 @@ func ReadCondition(condition string) (left, operator, right string, err error) {
 		if before, after, found := strings.Cut(condition, candidate); found {
 			left, right = strings.TrimSpace(before), strings.TrimSpace(after)
 			if left == "" || right == "" {
-				return "", "", "", fmt.Errorf("%q compares nothing", condition)
+				return "", "", "", errorprefix.Errorf("skills: %q compares nothing", condition)
 			}
 			if strings.ContainsAny(right, "=<>!&|") {
-				return "", "", "", fmt.Errorf("%q is more than one comparison, which an if cannot be", condition)
+				return "", "", "", errorprefix.Errorf("skills: %q is more than one comparison, which an if cannot be", condition)
 			}
 			return left, candidate, right, nil
 		}
@@ -357,7 +358,7 @@ func ReadCondition(condition string) (left, operator, right string, err error) {
 	// not empty, which is yes: a condition that is always true and never
 	// looks it.
 	if strings.ContainsAny(condition, "<>&|") || strings.ContainsAny(strings.TrimSpace(condition), " \t") {
-		return "", "", "", fmt.Errorf("%q is not a condition an if understands: one value, or two compared with == or !=", condition)
+		return "", "", "", errorprefix.Errorf("skills: %q is not a condition an if understands: one value, or two compared with == or !=", condition)
 	}
 	return condition, "", "", nil
 }
@@ -401,13 +402,13 @@ func truthy(value string) bool {
 
 func (self *run) shellStep(ctx context.Context, name string, command []string, seconds int) (map[string]any, error) {
 	if self.running.Shell == nil {
-		return nil, fmt.Errorf("this runs a command, which needs a computer of the person's attached; ask them to run `teanode computer start` on it")
+		return nil, errorprefix.Errorf("skills: this runs a command, which needs a computer of the person's attached; ask them to run `teanode computer start` on it")
 	}
 	if self.running.Shell.Windows() {
 		// cmd's quoting is not this quoting, and getting it wrong lets a
 		// value become another command. Until that is written and tested,
 		// a skill's commands do not run there.
-		return nil, fmt.Errorf("a skill's commands are not run on a Windows computer yet; the shell tool reaches it directly")
+		return nil, errorprefix.Errorf("skills: a skill's commands are not run on a Windows computer yet; the shell tool reaches it directly")
 	}
 	parts := make([]string, 0, len(command))
 	for _, part := range command {
@@ -478,7 +479,7 @@ func (self *run) httpStep(ctx context.Context, step *Step) (map[string]any, erro
 		if errors.As(err, &wrapped) {
 			cause = wrapped.Err
 		}
-		return nil, fmt.Errorf("%s did not answer: %w", target.Host, cause)
+		return nil, errorprefix.Errorf("skills: %s did not answer: %w", target.Host, cause)
 	}
 	defer func() { _ = response.Body.Close() }()
 	// What the step asks for, up or down, within the hard cap: asking for
@@ -510,7 +511,7 @@ func (self *run) httpStep(ctx context.Context, step *Step) (map[string]any, erro
 		answer = answer[:most]
 	}
 	if response.StatusCode >= 400 {
-		return nil, fmt.Errorf("%s answered %d: %s", target.Host, response.StatusCode, cutTo(strings.TrimSpace(string(answer)), 300))
+		return nil, errorprefix.Errorf("skills: %s answered %d: %s", target.Host, response.StatusCode, cutTo(strings.TrimSpace(string(answer)), 300))
 	}
 	if step.Result == ResultImage || step.Result == ResultFile {
 		return self.fetched(step, response, answer, most, cutShort)
@@ -525,9 +526,9 @@ func (self *run) httpStep(ctx context.Context, step *Step) (map[string]any, erro
 	var parsed any
 	if err := json.Unmarshal(answer, &parsed); err != nil {
 		if cutShort {
-			return nil, fmt.Errorf("%s answered with more than the %d bytes this step reads, so what came back is not whole JSON; raise maxBytes on the step", target.Host, most)
+			return nil, errorprefix.Errorf("skills: %s answered with more than the %d bytes this step reads, so what came back is not whole JSON; raise maxBytes on the step", target.Host, most)
 		}
-		return nil, fmt.Errorf("%s did not answer with JSON: %w", target.Host, err)
+		return nil, errorprefix.Errorf("skills: %s did not answer with JSON: %w", target.Host, err)
 	}
 	if len(step.Select) == 0 {
 		return map[string]any{"json": parsed}, nil
@@ -578,15 +579,15 @@ func (self *run) fetched(step *Step, response *http.Response, answer []byte, mos
 	// A picture has to be one a model can actually be shown; a file may be
 	// anything, since nothing here reads it.
 	if step.Result == ResultImage && !pictureTypes[mediaType] {
-		return nil, fmt.Errorf("the step asked for a picture and %s answered with %s", where, mediaType)
+		return nil, errorprefix.Errorf("skills: the step asked for a picture and %s answered with %s", where, mediaType)
 	}
 	// Half a file is not a file, and half a picture shown to a model is a
 	// refused request rather than an answer.
 	if cutShort {
-		return nil, fmt.Errorf("the %s from %s is longer than the %d bytes this step reads; ask for less of it, or raise maxBytes on the step", wanted, where, most)
+		return nil, errorprefix.Errorf("skills: the %s from %s is longer than the %d bytes this step reads; ask for less of it, or raise maxBytes on the step", wanted, where, most)
 	}
 	if len(answer) == 0 {
-		return nil, fmt.Errorf("%s answered with an empty %s", where, wanted)
+		return nil, errorprefix.Errorf("skills: %s answered with an empty %s", where, wanted)
 	}
 	self.running.Files = append(self.running.Files, Fetched{
 		Step: step.Name, MediaType: mediaType, Data: answer, Look: step.Result == ResultImage,
@@ -610,7 +611,7 @@ func (self *run) authenticate(request *http.Request, name string) error {
 	}
 	profile := self.skill.Profiles[name]
 	if profile == nil {
-		return fmt.Errorf("the skill has no authentication called %q", name)
+		return errorprefix.Errorf("skills: the skill has no authentication called %q", name)
 	}
 	switch profile.Type {
 	case "bearer":
@@ -809,7 +810,7 @@ func (self *run) lookup(name string) (any, bool) {
 func (self *run) missing(name string) error {
 	properties, _ := self.tool.Parameters["properties"].(map[string]any)
 	if _, isParameter := properties[name]; !isParameter {
-		return fmt.Errorf("%s has no value", name)
+		return errorprefix.Errorf("skills: %s has no value", name)
 	}
 	var unknown []string
 	for given := range self.values {
@@ -818,10 +819,10 @@ func (self *run) missing(name string) error {
 		}
 	}
 	if len(unknown) == 0 {
-		return fmt.Errorf("this needs %s, which was not given", name)
+		return errorprefix.Errorf("skills: this needs %s, which was not given", name)
 	}
 	sort.Strings(unknown)
-	return fmt.Errorf("this needs %s, which was not given; %s is not a parameter of %s", name, strings.Join(unknown, ", "), self.tool.Name)
+	return errorprefix.Errorf("skills: this needs %s, which was not given; %s is not a parameter of %s", name, strings.Join(unknown, ", "), self.tool.Name)
 }
 
 // actionsOf is what a tool's action field may say, in the order its schema
@@ -873,9 +874,9 @@ func (self *Skill) required(tool *Tool, values map[string]any) error {
 		}
 		if value, ok := values[name]; !ok || asText(value) == "" {
 			if choices := choicesOf(tool, name); len(choices) > 0 {
-				return fmt.Errorf("%s needs %s, one of %s", tool.Name, name, strings.Join(choices, ", "))
+				return errorprefix.Errorf("skills: %s needs %s, one of %s", tool.Name, name, strings.Join(choices, ", "))
 			}
-			return fmt.Errorf("%s needs %s", tool.Name, name)
+			return errorprefix.Errorf("skills: %s needs %s", tool.Name, name)
 		}
 	}
 	return nil

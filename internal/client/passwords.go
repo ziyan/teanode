@@ -2,8 +2,9 @@ package client
 
 import (
 	"context"
-	"errors"
 	"time"
+
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 // Passwords: the operations behind `teanode passwords`. Every value the
@@ -363,7 +364,7 @@ func CheckPasswordsSetUpAllowed(ctx context.Context, connection *Client) error {
 	}
 	err := connection.Execute(ctx, DocumentSetUpPasswords, map[string]any{"input": &SetUpPasswordsInput{}}, &result)
 	if err == nil {
-		return errors.New("the server accepted an empty setup of Passwords, which it should never do")
+		return errorprefix.New("client: the server accepted an empty setup of Passwords, which it should never do")
 	}
 	if IsTapRequired(err) {
 		return err

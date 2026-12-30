@@ -1011,12 +1011,12 @@ func lookBeforeAdding(ctx context.Context, run tools.Run, computerName, path, fo
 	}
 	if _, err := device.Ask(ctx, "scan", &computer.ScanArguments{Root: path, Format: computer.FormatProbe, Most: 1}, 30*time.Second); err != nil {
 		switch {
-		case strings.Contains(err.Error(), "allowed for scanning"):
+		case strings.Contains(errorprefix.ForPerson(err), "allowed for scanning"):
 			// A daemon from before the list of scannable folders was
 			// dropped still keeps one.
 			return fmt.Errorf("%s runs an older teanode, which scans only folders on a list of its own; update teanode there and ask again; nothing was added", device.Name())
-		case strings.Contains(err.Error(), "no such file") || strings.Contains(err.Error(), "not a directory"):
-			return fmt.Errorf("%s has no folder %s (%s); nothing was added", device.Name(), path, err)
+		case strings.Contains(errorprefix.ForPerson(err), "no such file") || strings.Contains(errorprefix.ForPerson(err), "not a directory"):
+			return fmt.Errorf("%s has no folder %s (%s); nothing was added", device.Name(), path, errorprefix.ForPerson(err))
 		}
 		// An older daemon that does not know the probe: not this check's
 		// to decide.

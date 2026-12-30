@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/ziyan/teanode/internal/picture"
+	"github.com/ziyan/teanode/internal/util/errorprefix"
 )
 
 const (
@@ -71,7 +72,7 @@ type programReader struct {
 func NewReader() (Reader, error) {
 	programPath, err := exec.LookPath(programName)
 	if err != nil {
-		return nil, fmt.Errorf("faces are unavailable: %s was not found on the path", programName)
+		return nil, errorprefix.Errorf("faces: faces are unavailable: %s was not found on the path", programName)
 	}
 	reader := &programReader{
 		programPath:    programPath,
@@ -81,7 +82,7 @@ func NewReader() (Reader, error) {
 	for _, modelPath := range []string{reader.detectorPath, reader.recognizerPath} {
 		info, err := os.Stat(modelPath)
 		if err != nil || !info.Mode().IsRegular() {
-			return nil, fmt.Errorf("faces are unavailable: the model file %s is missing", modelPath)
+			return nil, errorprefix.Errorf("faces: faces are unavailable: the model file %s is missing", modelPath)
 		}
 	}
 	return reader, nil
