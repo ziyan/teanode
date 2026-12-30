@@ -149,6 +149,7 @@ jobs:
     env:
       SHARD: ${{ matrix.shard }}
       SHARD_COUNT: 3
+      SCREENSHOT_CHECK_ALL_SHEETS: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 

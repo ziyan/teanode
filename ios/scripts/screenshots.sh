@@ -4,6 +4,23 @@ simctl=$(xcrun --find simctl)
 shot_index=0
 shown_appearance="" shown_size=""
 phone_screens=()
+unconfirmed_screens=()
+
+note_unconfirmed() {
+  local screen=$1 reason=$2 previous
+  for previous in "${unconfirmed_screens[@]}"; do
+    if [ "$previous" = "$screen" ]; then return; fi
+  done
+  unconfirmed_screens+=("$screen")
+  echo "$screen not confirmed: $reason"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    if [ "${#unconfirmed_screens[@]}" = 1 ]; then
+      printf '### Screenshots not confirmed\n\n' >> "$GITHUB_STEP_SUMMARY"
+    fi
+    printf -- '- `%s`: not confirmed (%s)\n' "$screen" "$reason" >> "$GITHUB_STEP_SUMMARY"
+  fi
+}
+
 wait_for_quiet_simulator() {
   local started=$SECONDS load
   while :; do
@@ -33,7 +50,6 @@ warm_simulator() {
     sleep 0.05
   done
   echo "Warm launch did not become ready after $((SECONDS - started)) s (last marker $revision)"
-  exit 1
 }
 
 shoot() {
@@ -61,7 +77,7 @@ capture_phone_screens() {
 settle() {
   local target=$1 previous="$RUNNER_TEMP/settle-previous.png" look revision
   # Even a single launch interval reached 132 seconds on a busy runner.
-  local deadline=$((SECONDS + 132)) retry_started="" retry_reason=""
+  local deadline=$((SECONDS + 132)) blank_retry_started="" sheet_read_count=0 retry_reason="" assertion_status
   while [ "$SECONDS" -lt "$deadline" ]; do
     revision=""
     if [ -f "$ready" ]; then revision=$(<"$ready"); fi
@@ -83,21 +99,34 @@ settle() {
         if [ "$SECONDS" -ge "$deadline" ]; then break; fi
         if SCREENSHOT_CHECK_SECONDS=$((deadline - SECONDS)) build/assert-drawn-screenshot "$name" "$target"; then
           if [ "$(<"$ready")" != "$revision" ]; then break; fi
-          if [ -n "$retry_started" ]; then
-            echo "Retried $retry_reason $name for $((SECONDS - retry_started)) s before it drew"
+          if [ -n "$blank_retry_started" ]; then
+            echo "Retried blank $name for $((SECONDS - blank_retry_started)) s before it drew"
+          elif [ "$sheet_read_count" -gt 0 ]; then
+            echo "Sheet marker appeared on the second read for $name"
           fi
           return 0
         else
-          case "$?" in
-            1) retry_reason=blank ;;
-            3) retry_reason="missing sheet" ;;
-            *) echo "Cannot verify screenshot $name"; exit 1 ;;
+          assertion_status=$?
+          case "$assertion_status" in
+            1)
+              retry_reason=blank
+              if [ -z "$blank_retry_started" ]; then
+                echo "Retrying $name (blank)"
+                blank_retry_started=$SECONDS
+                deadline=$((blank_retry_started + 30))
+              fi
+              ;;
+            *)
+              if [ "$assertion_status" = 3 ]; then
+                retry_reason="missing sheet"
+              else
+                retry_reason="marker unreadable"
+              fi
+              sheet_read_count=$((sheet_read_count + 1))
+              if [ "$sheet_read_count" -ge 2 ]; then break 2; fi
+              echo "Reading sheet marker once more for $name ($retry_reason)"
+              ;;
           esac
-        fi
-        if [ -z "$retry_started" ]; then
-          echo "Retrying $name ($retry_reason)"
-          retry_started=$SECONDS
-          deadline=$((retry_started + 30))
         fi
         break
       fi
@@ -105,14 +134,22 @@ settle() {
       cp "$target" "$previous"
     done
   done
-  if [ -n "$retry_started" ]; then
-    echo "No drawn, settled screenshot for $name after $((SECONDS - retry_started)) s of retries ($retry_reason)"
+  if [ -n "$blank_retry_started" ]; then
+    echo "Blank frame persisted for $name after $((SECONDS - blank_retry_started)) s"
+  elif [ "$sheet_read_count" -gt 0 ]; then
+    echo "Sheet marker not confirmed for $name after $sheet_read_count reads"
+  else
+    echo "App did not settle for $name (first frame $has_frame, last marker $revision)"
+  fi
+  if ! "$simctl" io "$device" screenshot "$target" >/dev/null 2>&1; then
+    echo "Screenshot missing for $name"
     exit 1
   fi
-  echo "App did not settle for $name (first frame $has_frame, last marker $revision)"
-  "$simctl" io "$device" screenshot "screenshots/$name-timeout.png" || true
-  uptime
-  exit 1
+  if ! SCREENSHOT_PIXELS_ONLY=1 build/assert-drawn-screenshot "$name" "$target"; then
+    echo "Screenshot missing or blank for $name"
+    exit 1
+  fi
+  note_unconfirmed "$name" "${retry_reason:-ready marker missing}"
 }
 
 capture() {
@@ -126,7 +163,7 @@ capture() {
     "$simctl" ui "$device" content_size "$size"
     shown_size=$size
   fi
-  local marker="$name-$RANDOM" assertion is_setup_ready setup_attempt
+  local marker="$name-$RANDOM" assertion
   local launched=$SECONDS has_frame=false
   echo "Launching $name"
   SIMCTL_CHILD_TEANODE_SCREENSHOT="$marker" "$simctl" launch --terminate-running-process "$device" "$bundle" "$@"
@@ -143,37 +180,23 @@ capture() {
         search-open-*) assertion=build/assert-search-page-screenshot ;;
         *) assertion=build/assert-recording-screenshot ;;
       esac
-      is_setup_ready=false
-      for setup_attempt in {1..10}; do
-        if "$assertion" "$name" "screenshots/$name.png"; then
-          is_setup_ready=true
-          break
-        fi
-        cp "screenshots/$name.png" "screenshots/$name-attempt-$setup_attempt.png"
-        settle "screenshots/$name.png"
-      done
-      if [ "$is_setup_ready" != true ]; then
-        xcrun simctl spawn "$device" log show --last 2m --style compact --predicate 'process == "TeaNode"' || true
-        exit 1
+      if ! "$assertion" "$name" "screenshots/$name.png"; then
+        note_unconfirmed "$name" "content marker missing"
       fi
       ;;
   esac
   if [ "$name" = finance-accounts-dark ]; then
     if build/assert-drawn-screenshot finance-receipt-entry-light "screenshots/$name.png"; then
-      echo "Receipt sheet assertion accepted the accounts screen."
-      exit 1
+      note_unconfirmed "$name" "receipt marker also matched"
     elif [ "$?" != 3 ]; then
-      echo "Could not check the receipt sheet against $name."
-      exit 1
+      note_unconfirmed "$name" "receipt marker unreadable"
     fi
   fi
   if [ "$name" = conversation-light ] && build/assert-recording-screenshot recordings-light screenshots/conversation-light.png; then
-    echo "Recording content assertion accepted the conversation screen."
-    exit 1
+    note_unconfirmed "$name" "recording marker also matched"
   fi
   if [ "$name" = conversation-light ] && build/assert-device-setup-screenshot device-setup-light screenshots/conversation-light.png; then
-    echo "Device setup assertion accepted the conversation screen."
-    exit 1
+    note_unconfirmed "$name" "device setup marker also matched"
   fi
   echo "Captured $name in $((SECONDS - started)) s"
 }

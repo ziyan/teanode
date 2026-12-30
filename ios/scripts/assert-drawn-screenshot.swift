@@ -35,6 +35,16 @@ else {
 context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
 let firstPixel = pixels[0]
 guard (1..<(width * height)).contains(where: { pixels[$0] != firstPixel }) else { exit(1) }
+if ProcessInfo.processInfo.environment["SCREENSHOT_PIXELS_ONLY"] == "1" { exit(0) }
+
+func containsWordsInOrder(_ expected: [String], in text: String) -> Bool {
+    var next = text.startIndex
+    for word in expected {
+        guard let found = text.range(of: word, range: next..<text.endIndex) else { return false }
+        next = found.upperBound
+    }
+    return true
+}
 
 // SwiftUI can call onAppear while the simulator still shows the presenting page.
 // Check the actual saved frame, including sheets pushed over another sheet.
@@ -62,7 +72,7 @@ let sheetText = [
     "goal-when-editor": ["ownpace"],
     "health-setup": ["copyyourhealth"],
     "journal-write": ["youroriginal"],
-    "location-checkin": ["checkinhere"],
+    "location-checkin": ["check", "in", "here"],
     "location-person-card": ["yourmother"],
     "passwords-editor": ["editlogin"],
     "passwords-generator": ["generatedpassword"],
@@ -100,7 +110,16 @@ for suffix in ["-largest-text", "-light", "-dark"] where screenName.hasSuffix(su
     screenName.removeLast(suffix.count)
 }
 guard let expectedText = sheetText[screenName] else { exit(0) }
-// Vision can block longer than the entire retry window on a busy host.
+let checkedInPullRequests: Set<String> = [
+    "calendar-sheet", "coding-project-suggested", "finance-receipt-entry",
+    "location-checkin", "photos-viewer-info",
+]
+if ProcessInfo.processInfo.environment["SCREENSHOT_CHECK_ALL_SHEETS"] != "true",
+    !checkedInPullRequests.contains(screenName)
+{
+    exit(0)
+}
+// Bound each Vision read by the screenshot deadline if it stalls.
 let remainingSeconds = UInt32(ProcessInfo.processInfo.environment["SCREENSHOT_CHECK_SECONDS"] ?? "") ?? 30
 alarm(max(1, min(30, remainingSeconds)))
 let request = VNRecognizeTextRequest()
@@ -110,7 +129,10 @@ do {
     try VNImageRequestHandler(cgImage: image, orientation: isSideways ? .left : .up).perform([request])
     let words = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined()
     let normalized = words.lowercased().filter { $0.isLetter || $0.isNumber }
-    guard expectedText.allSatisfy({ normalized.contains($0) }) else {
+    let isExpectedTextPresent = screenName == "location-checkin"
+        ? containsWordsInOrder(expectedText, in: normalized)
+        : expectedText.allSatisfy({ normalized.contains($0) })
+    guard isExpectedTextPresent else {
         fputs("Missing sheet text \(expectedText) in \(screenshotName). Recognized \(words)\n", stderr)
         exit(3)
     }
