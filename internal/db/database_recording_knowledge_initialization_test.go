@@ -391,3 +391,40 @@ func TestRecordingKnowledgeExplicitResumeUsesCurrentCorrections(test *testing.T)
 		}
 	}
 }
+
+func TestRecordingSourceKeepsItsRecordingWhenItsGeneratedNameIsTaken(test *testing.T) {
+	test.Parallel()
+	fixture := newTranscriptFixture(test)
+	completeLegacyRecording(test, fixture)
+	baseName := "recording:" + fixture.media.RecordingID
+	var chosen *models.AgentKnowledgeSource
+	dbtest.RunTransactionOn(test, fixture.database, func(transaction db.Transaction) {
+		var err error
+		chosen, err = transaction.PutAgentSource(&models.AgentKnowledgeSource{
+			AgentID: fixture.agentId, Kind: models.SourceArchive, Name: baseName, Enabled: true,
+			Specification: models.AgentKnowledgeSpecification{Computer: "fixture-computer", Path: "fixture-notes", Format: models.FormatRecords},
+		})
+		if err != nil {
+			test.Fatal(err)
+		}
+		candidates, err := transaction.ListRecordingsAwaitingKnowledgeInitialization("", 10)
+		if err != nil || len(candidates) != 1 {
+			test.Fatalf("recording was not eligible: %v, %v", candidates, err)
+		}
+		if initialized, err := transaction.InitializeRecordingKnowledge(fixture.userId, fixture.media.RecordingID); err != nil || !initialized {
+			test.Fatalf("recording did not initialize: %v, %v", initialized, err)
+		}
+		learning, err := transaction.ReadRecordingLearning(fixture.userId, fixture.media.RecordingID)
+		if err != nil || learning.KnowledgeSource == nil || learning.KnowledgeSource.Name != baseName+" (2)" {
+			test.Fatalf("learning selected %v, %v", learning, err)
+		}
+		selected, err := transaction.GetAgentSourceByName(fixture.agentId, baseName)
+		if err != nil || selected == nil || selected.ID != chosen.ID {
+			test.Fatalf("chosen source selected %v, %v", selected, err)
+		}
+		selected, err = transaction.GetAgentSourceByName(fixture.agentId, baseName+" (2)")
+		if err != nil || selected == nil || selected.ID != learning.KnowledgeSource.ID {
+			test.Fatalf("recording source selected %v, %v", selected, err)
+		}
+	})
+}

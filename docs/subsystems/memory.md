@@ -320,6 +320,15 @@ pass over a checkout or a chat archive is hours of reading and the
 embeddings that went with it, and there is no way to get them back except
 to pay for them again.
 
+The API, command line and knowledge tool select a source by identifier or
+name. An exact name wins; a spelling that matches only without case is used
+when it names one source. When several sources match that way, the answer
+lists their names, kinds and identifiers and changes nothing. A name given
+by a person or the assistant cannot duplicate another source, even with
+different case. Sources named by the server take the next free name, such
+as `Riverbank (2)`, when their ordinary name is already used. Existing
+sources with duplicate names can still be updated without a rename.
+
 ## A chat with other people as a source
 
 A member of a chat (`conversations.md`, Chats) can let their agent remember it:

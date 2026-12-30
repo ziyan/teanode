@@ -366,7 +366,7 @@ func RunScenario(ctx context.Context, settings *ScenarioSettings) (*ScenarioRepo
 		if err = tx.EnsureAgentRoots(found.ID); err != nil {
 			return err
 		}
-		source, err = tx.PutAgentSource(&models.AgentKnowledgeSource{
+		source, err = tx.PutGeneratedAgentSource(&models.AgentKnowledgeSource{
 			AgentID: found.ID, Name: "Scenario records", Kind: models.SourceArchive, Enabled: true,
 			Specification: models.AgentKnowledgeSpecification{Computer: "scenario", Path: settings.RecordsDirectory, Format: models.FormatRecords},
 		})

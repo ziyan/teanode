@@ -57,3 +57,15 @@ func TestCarriedOverKeepsEveryOtherServerWhole(t *testing.T) {
 		t.Fatalf("both are carried: %d", len(carried))
 	}
 }
+
+func TestCarriedOverKeepsCaseVariantServers(t *testing.T) {
+	configuration := &config.Configuration{}
+	configuration.Agent.MCP.Servers = []config.AgentMCPServer{
+		{Name: "Atlas", URL: "https://first.example.invalid"},
+		{Name: "atlas", URL: "https://second.example.invalid"},
+	}
+	carried := carriedOver(configuration, "atlas")
+	if len(carried) != 1 || carried[0]["name"] != "Atlas" {
+		t.Fatalf("declaring atlas removed another server: %v", carried)
+	}
+}
