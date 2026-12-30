@@ -18,16 +18,25 @@ const knowledgeSearchCandidateLimit = 2000
 const knowledgeSearchCandidatesWanted = 200
 
 type knowledgeSearchWord struct {
+	Word      string
+	Term      string
+	Frequency float64
+	IsCommon  bool
+	Position  int
+}
+
+type searchLexeme struct {
 	Word      string  `gorm:"column:word"`
 	Term      string  `gorm:"column:term"`
+	Lexeme    string  `gorm:"column:lexeme"`
 	Frequency float64 `gorm:"column:frequency"`
 	IsCommon  bool    `gorm:"column:is_common"`
 	Position  int     `gorm:"column:position"`
 }
 
-// searchWordStatistics reads the frequencies PostgreSQL collected for a search column.
-func (self *transaction) searchWordStatistics(tableName, query string) ([]knowledgeSearchWord, error) {
-	var words []knowledgeSearchWord
+// searchWordLexemes reads the frequencies of the words PostgreSQL actually indexed.
+func (self *transaction) searchWordLexemes(tableName, query string) ([]searchLexeme, error) {
+	var lexemes []searchLexeme
 	err := self.tx.Raw(`
 		WITH frequency AS (
 			SELECT lower(element.word) AS word, element.share
@@ -38,11 +47,14 @@ func (self *transaction) searchWordStatistics(tableName, query string) ([]knowle
 		), floor AS (SELECT coalesce(min(share), 0.008) AS share FROM frequency),
 		input AS (SELECT word, position FROM unnest(?::text[]) WITH ORDINALITY AS input(word, position))
 		SELECT input.word, plainto_tsquery('simple', input.word)::text AS term,
+			quote_literal(lexeme.word) AS lexeme,
 			coalesce(frequency.share, floor.share) AS frequency,
 			frequency.word IS NOT NULL AS is_common, input.position
-		FROM input CROSS JOIN floor LEFT JOIN frequency ON frequency.word = lower(input.word)
-		ORDER BY input.position`, tableName, pq.Array(strings.Fields(query))).Scan(&words).Error
-	return words, err
+		FROM input CROSS JOIN LATERAL unnest(tsvector_to_array(to_tsvector('simple', input.word)))
+			AS lexeme(word)
+		CROSS JOIN floor LEFT JOIN frequency ON frequency.word = lower(lexeme.word)
+		ORDER BY input.position, lexeme.word`, tableName, pq.Array(strings.Fields(query))).Scan(&lexemes).Error
+	return lexemes, err
 }
 
 type knowledgeSearchScope struct {
@@ -285,10 +297,11 @@ func (self *transaction) knowledgeSearchWords(budget *knowledgeSearchBudget, age
 	if err := budget.before(); err != nil {
 		return nil, err
 	}
-	words, err := self.searchWordStatistics("agent_chunk", query)
+	lexemes, err := self.searchWordLexemes("agent_chunk", query)
 	if err != nil {
 		return nil, err
 	}
+	words := knowledgeWordsFromLexemes(lexemes)
 	seen := map[string]bool{}
 	existing := make([]knowledgeSearchWord, 0, len(words))
 	for _, word := range words {
@@ -310,6 +323,23 @@ func (self *transaction) knowledgeSearchWords(budget *knowledgeSearchBudget, age
 		existing = append(existing, word)
 	}
 	return existing, nil
+}
+
+func knowledgeWordsFromLexemes(lexemes []searchLexeme) []knowledgeSearchWord {
+	words := make([]knowledgeSearchWord, 0, len(lexemes))
+	for _, lexeme := range lexemes {
+		if len(words) == 0 || words[len(words)-1].Position != lexeme.Position {
+			words = append(words, knowledgeSearchWord{
+				Word: lexeme.Word, Term: lexeme.Term, Frequency: lexeme.Frequency,
+				IsCommon: lexeme.IsCommon, Position: lexeme.Position,
+			})
+			continue
+		}
+		word := &words[len(words)-1]
+		word.Frequency = min(word.Frequency, lexeme.Frequency)
+		word.IsCommon = word.IsCommon && lexeme.IsCommon
+	}
+	return words
 }
 
 func knowledgeSearchAllWords(words []knowledgeSearchWord) string {

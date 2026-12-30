@@ -1,6 +1,9 @@
 package db
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+)
 
 const graphCommonWordShare = 0.03
 const graphSearchMinimumRowCount = 10000
@@ -11,8 +14,11 @@ func (self *transaction) graphKeptWords(tableName, agentId, query string) (strin
 	if len(strings.Fields(query)) <= 3 {
 		return "", nil
 	}
-	// The simple dictionary cannot divide some scripts into useful words.
-	if strings.IndexFunc(query, func(letter rune) bool { return letter > 127 }) >= 0 {
+	// The simple dictionary cannot divide scripts written without spaces into useful words.
+	if strings.IndexFunc(query, func(letter rune) bool {
+		return unicode.In(letter, unicode.Han, unicode.Hiragana, unicode.Katakana,
+			unicode.Thai, unicode.Lao, unicode.Khmer, unicode.Myanmar)
+	}) >= 0 {
 		return "", nil
 	}
 	var isEligible bool
@@ -29,20 +35,18 @@ func (self *transaction) graphKeptWords(tableName, agentId, query string) (strin
 	if !isEligible {
 		return "", nil
 	}
-	words, err := self.searchWordStatistics(tableName, query)
+	lexemes, err := self.searchWordLexemes(tableName, query)
 	if err != nil {
 		return "", err
 	}
-	terms := make([]string, 0, len(words))
+	terms := make([]string, 0, len(lexemes))
 	hasFiller := false
-	for _, word := range words {
-		if word.IsCommon && word.Frequency > graphCommonWordShare {
+	for _, lexeme := range lexemes {
+		if lexeme.IsCommon && lexeme.Frequency > graphCommonWordShare {
 			hasFiller = true
 			continue
 		}
-		if word.Term != "" {
-			terms = append(terms, "("+strings.ReplaceAll(word.Term, " & ", " | ")+")")
-		}
+		terms = append(terms, lexeme.Lexeme)
 	}
 	if !hasFiller || len(terms) == 0 {
 		return "", nil

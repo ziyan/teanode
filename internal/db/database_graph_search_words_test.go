@@ -39,8 +39,8 @@ func TestGraphWordSearchKeepsShortQueriesAndPagesTheLongOnes(test *testing.T) {
 		SELECT 'fixture-fact-' || lpad(number::text, 5, '0'), '%s', '%s', number + 1, 'fact',
 		'Fixture fact', now(), now(), to_tsvector('simple', CASE
 			WHEN number <= 200 THEN 'lantern'
-			WHEN number <= 700 THEN 'orchid orchard'
-			ELSE 'orchard basil cedar maple' END)
+			WHEN number <= 700 THEN 'orchid orchard s'
+			ELSE 'orchard basil cedar maple s' END)
 		FROM generate_series(1, 10000) AS number`, agentId, targetNodeId))
 	dbtest.Exec(test, database, fmt.Sprintf(`INSERT INTO "agent_node"
 		("id", "agent_id", "path", "kind", "name", "created_at", "modified_at", "search")
@@ -48,8 +48,8 @@ func TestGraphWordSearchKeepsShortQueriesAndPagesTheLongOnes(test *testing.T) {
 		'projects/fixture-' || number, 'project', 'Fixture', now(), now(),
 		to_tsvector('simple', CASE
 			WHEN number <= 200 THEN 'lantern'
-			WHEN number <= 700 THEN 'orchid orchard'
-			ELSE 'orchard basil cedar maple' END)
+			WHEN number <= 700 THEN 'orchid orchard s'
+			ELSE 'orchard basil cedar maple s' END)
 		FROM generate_series(1, 10000) AS number`, agentId))
 	dbtest.Exec(test, database, fmt.Sprintf(`UPDATE "agent_node" SET "search" = to_tsvector('simple', 'lantern orchid') WHERE "id" = '%s'`, targetNodeId))
 	dbtest.Exec(test, database, fmt.Sprintf(`UPDATE "agent_fact" SET "search" = to_tsvector('simple', 'lantern orchid') WHERE "id" = '%s'`, targetFactId))
@@ -85,6 +85,17 @@ func TestGraphWordSearchKeepsShortQueriesAndPagesTheLongOnes(test *testing.T) {
 			test.Fatal("the next page repeated or changed the first page")
 		}
 	})
+	var mixedApostropheFacts []*models.AgentFact
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		var err error
+		_, mixedApostropheFacts, err = transaction.SearchAgentGraph(agentId, "lantern orchid orchard’s basil cedar maple", 20)
+		if err != nil {
+			test.Fatal(err)
+		}
+	})
+	if len(mixedApostropheFacts) == 0 || mixedApostropheFacts[0].ID != targetFactId {
+		test.Error("a typographic apostrophe prevented the informative words from leading")
+	}
 	// Repeated rare words can lead the kept-word rank despite another fact
 	// holding both query words. Two-word questions retain the old query.
 	dbtest.Exec(test, database, fmt.Sprintf(`INSERT INTO "agent_fact"
@@ -163,6 +174,49 @@ func TestGraphWordSearchKeepsShortQueriesAndPagesTheLongOnes(test *testing.T) {
 	}
 	if graphFactIds(unknownFacts) != oldUnknownFacts || graphNodeIds(unknownNodes) != oldUnknownNodes {
 		test.Fatal("an absent rare word changed the common-word fallback")
+	}
+	var punctuatedFacts, unpunctuatedFacts, apostropheFacts, accentedFacts []*models.AgentFact
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		var err error
+		_, unpunctuatedFacts, err = transaction.SearchAgentGraph(agentId, "lantern orchid basil cedar maple orchard", 20)
+		if err != nil {
+			test.Fatal(err)
+		}
+		_, punctuatedFacts, err = transaction.SearchAgentGraph(agentId, "lantern orchid basil cedar maple orchard.", 20)
+		if err != nil {
+			test.Fatal(err)
+		}
+		_, apostropheFacts, err = transaction.SearchAgentGraph(agentId, "orchard’s basil cedar maple", 20)
+		if err != nil {
+			test.Fatal(err)
+		}
+	})
+	if graphFactIds(punctuatedFacts) != graphFactIds(unpunctuatedFacts) {
+		test.Error("a full stop changed the ranking of the same words")
+	}
+	oldApostropheFacts, err := read.RawQueryString(fmt.Sprintf(`SELECT string_agg("id", ',' ORDER BY score DESC, modified_at DESC, "id" ASC)
+		FROM (SELECT "id", ts_rank("search", words.query) AS score, "modified_at"
+		FROM "agent_fact", (SELECT replace(plainto_tsquery('simple', 'orchard’s basil cedar maple')::text,
+		' & ', ' | ')::tsquery AS query) AS words
+		WHERE "agent_id" = '%s' AND NOT "dormant" AND "superseded_by" IS NULL
+		AND "search" @@ words.query ORDER BY score DESC, "modified_at" DESC, "id" ASC LIMIT 20) AS ranked`, agentId))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if graphFactIds(apostropheFacts) != oldApostropheFacts {
+		test.Fatal("a word made only of common lexemes changed the old ranking")
+	}
+	dbtest.Exec(test, database, fmt.Sprintf(`UPDATE "agent_fact" SET "search" = to_tsvector('simple', 'lantern orchid café') WHERE "id" = '%s'`, targetFactId))
+	dbtest.Exec(test, database, fmt.Sprintf(`UPDATE "agent_node" SET "search" = to_tsvector('simple', 'lantern orchid café') WHERE "id" = '%s'`, targetNodeId))
+	dbtest.RunTransactionOn(test, database, func(transaction db.Transaction) {
+		var err error
+		_, accentedFacts, err = transaction.SearchAgentGraph(agentId, "café orchard basil cedar maple", 20)
+		if err != nil {
+			test.Fatal(err)
+		}
+	})
+	if len(accentedFacts) == 0 || accentedFacts[0].ID != targetFactId {
+		test.Error("an accented word did not take the informative-word path")
 	}
 	oldScriptFacts, err := read.RawQueryString(fmt.Sprintf(`SELECT string_agg("id", ',' ORDER BY score DESC, modified_at DESC, "id" ASC)
 		FROM (SELECT "id", ts_rank("search", words.query) AS score, "modified_at"
